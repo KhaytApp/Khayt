@@ -29,6 +29,7 @@ struct ArabicJobWordTests {
         "mac.pw_no_history": "The PRINTER's own job history («سجل مهام»), not Khayt's job record.",
         "mac.pw_no_history_any": "The same, for a printer of unknown kind.",
         "mac.history_read": "Jobs read from the PRINTER's own history.",
+        "mac.wab_hint": "«واتساب للأعمال» is the product's name, WhatsApp Business; the job is already «الطلب».",
     ]
 
     static func entries() throws -> [(key: String, en: String, ar: String)] {
