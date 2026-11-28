@@ -5586,6 +5586,8 @@ registerLanServer({
   // The library's own folders, so a paired phone can price a model without
   // the file leaving this computer. Rehydrate fetches back a tiered model.
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
+  // A phone's "Printed outside Khayt" (page 29, frame 6): the same two reads as the window's sheet.
+  printedOutsideReads: (machine) => printedOutsideReads(machine),
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). OFF
   // until the phone ships it, as on the Mac: on only for a developer who
   // starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=1. Read here, in main, so
