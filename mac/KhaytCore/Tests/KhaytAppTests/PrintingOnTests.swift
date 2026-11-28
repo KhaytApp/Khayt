@@ -47,7 +47,7 @@ struct PrintingOnTests {
     }
 
     @Test("the row is in the sheet the app opens, not the retired one")
-    func liveSheet() throws {
+    @MainActor func liveSheet() throws {
         #expect(MenuCoverageTests.source("JobSheet.swift").contains("label(\"mac.printing_on\")"))
         #expect(!MenuCoverageTests.source("EditJobSheet.swift").contains("mac.printing_on"))
     }
