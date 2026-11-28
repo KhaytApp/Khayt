@@ -83,9 +83,14 @@ enum PrintedOutside {
             }
             let when = endedAt.map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)) } ?? "—"
             let time = durationS.map { PrintedOutside.duration($0) } ?? "—"
-            return L10n.format(key, when, time)
+            return L10n.format(key, PrintedOutside.isolated(when), PrintedOutside.isolated(time))
         }
     }
+
+    /// A name, size or date set inside an Arabic sentence keeps its own order
+    /// ("59 MB" never becomes «MB 59»): first-strong isolates, as the care
+    /// pages and the expense sheet do.
+    static func isolated(_ s: String) -> String { "\u{2068}" + s + "\u{2069}" }
 
     /// "2 h 8 m", in the app's own digits.
     static func duration(_ seconds: Double) -> String {

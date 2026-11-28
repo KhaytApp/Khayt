@@ -100,7 +100,7 @@ struct PrintedOutsideContent: View {
     let onKeep: () -> Void
 
     private var machine: MachineInfo? { printers.first { $0.id == machineId } }
-    private var machineName: String { machine.map { $0.name ?? $0.id } ?? "—" }
+    private var machineName: String { PrintedOutside.isolated(machine.map { $0.name ?? $0.id } ?? "—") }
     private var prints: [PrintedOutside.Print] {
         if case .prints(let p)? = history { return p } else { return [] }
     }
@@ -108,7 +108,7 @@ struct PrintedOutsideContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L10n.format("outside.for", order.displayTitle))
+            Text(L10n.format("outside.for", PrintedOutside.isolated(order.displayTitle)))
                 .font(.khayt(14, relativeTo: .subheadline))
                 .foregroundStyle(KhaytDesign.note)
                 .fixedSize(horizontal: false, vertical: true)
@@ -164,7 +164,7 @@ struct PrintedOutsideContent: View {
                                 .font(.khayt(12.5, relativeTo: .footnote).monospacedDigit())
                                 .foregroundStyle(KhaytDesign.note)
                             if let size = p.timelapse?.sizeBytes {
-                                Label(L10n.format("outside.lapse", PrintedOutside.size(size)), systemImage: "video")
+                                Label(L10n.format("outside.lapse", PrintedOutside.isolated(PrintedOutside.size(size))), systemImage: "video")
                                     .font(.khayt(12.5, .medium, relativeTo: .footnote))
                                     .foregroundStyle(KhaytDesign.brand)
                             }
@@ -174,7 +174,7 @@ struct PrintedOutsideContent: View {
             case .notServed:
                 line(L10n.tr("outside.not_served"), tone: KhaytDesign.attention)
             case .unreadable(let why):
-                line(L10n.format("outside.unreadable", machineName, why), tone: KhaytDesign.late)
+                line(L10n.format("outside.unreadable", machineName, PrintedOutside.isolated(why)), tone: KhaytDesign.late)
             case .unreachable:
                 line(L10n.tr("outside.unreachable"), tone: KhaytDesign.late)
             }
@@ -198,11 +198,23 @@ struct PrintedOutsideContent: View {
             }
             if PrintedOutside.offersFinish(status: order.status) {
                 if print.timelapse != nil { Divider().overlay(KhaytDesign.hairline) }
-                Toggle(L10n.tr("outside.mark_finished"), isOn: $finish)
-                    .font(.khayt(14.5, .medium, relativeTo: .subheadline))
-                    .foregroundStyle(KhaytDesign.ink)
-                    .tint(KhaytDesign.brand)
+                // A box, as on the Mac (and a `Toggle` is a placeholder to
+                // `ImageRenderer`, so the shots could not show it).
+                Button { finish.toggle() } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: finish ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(finish ? KhaytDesign.brand : KhaytDesign.note)
+                        Text(L10n.tr("outside.mark_finished"))
+                            .font(.khayt(14.5, .medium, relativeTo: .subheadline))
+                            .foregroundStyle(KhaytDesign.ink)
+                        Spacer(minLength: 0)
+                    }
                     .padding(.horizontal, 14).frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(saving)
+                .accessibilityAddTraits(finish ? .isSelected : [])
             }
         }
     }

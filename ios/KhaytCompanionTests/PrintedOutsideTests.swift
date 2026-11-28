@@ -54,7 +54,7 @@ final class PrintedOutsideTests: XCTestCase {
         XCTAssertEqual(prints[0].timelapse?.sizeBytes, 59_000_000)
         XCTAssertEqual(prints[1].endedAt, ISO8601DateFormatter().date(from: "2026-11-28T03:20:00Z"))
         XCTAssertNil(prints[1].timelapse)
-        XCTAssertTrue(prints[0].line().hasPrefix("Cancelled "))
+        XCTAssertTrue(prints[0].line().hasPrefix("Cancelled \u{2068}"), "the date is isolated in the sentence")
         XCTAssertTrue(prints[1].line().hasPrefix("Finished "))
         XCTAssertEqual(OutsideMac.asked, ["GET /api/machines/u1/history"])
         XCTAssertTrue(OutsideMac.signedRequests.allSatisfy { $0 }, "signed by this phone")
@@ -178,9 +178,9 @@ final class PrintedOutsideTests: XCTestCase {
                         MachineInfo(id: "u2", name: "Big U1", type: nil, status: nil, hasPrinterApi: true)]
         let prints = [
             PrintedOutside.Print(id: "00004E", filename: "Bracket_PLA_0.2mm.gcode", status: "completed",
-                                 endedAt: Date(timeIntervalSince1970: 1_764_331_200), durationS: 7680, timelapse: .init(sizeBytes: 59_000_000)),
+                                 endedAt: Date(timeIntervalSince1970: 1_795_867_200), durationS: 7680, timelapse: .init(sizeBytes: 59_000_000)),
             PrintedOutside.Print(id: "00004D", filename: "Hook.gcode", status: "cancelled",
-                                 endedAt: Date(timeIntervalSince1970: 1_764_300_000), durationS: 1500, timelapse: nil),
+                                 endedAt: Date(timeIntervalSince1970: 1_795_836_000), durationS: 1500, timelapse: nil),
         ]
         let looks: [(String, PrintedOutside.History?, String?, String?)] = [
             ("chosen", .prints(prints), "00004E", nil),
@@ -237,12 +237,12 @@ final class OutsideMac: URLProtocol, @unchecked Sendable {
         let body = request.httpBody ?? request.httpBodyStream.map(Self.read)
         let (status, text, sign): (Int, String, Bool) = Self.lock.withLock {
             if path.hasSuffix("/history") || path.hasSuffix("/printed-outside") {
-                asked.append("\(method) \(path)")
-                signedRequests.append(request.value(forHTTPHeaderField: "x-khayt-device") != nil)
+                Self.asked.append("\(method) \(path)")
+                Self.signedRequests.append(request.value(forHTTPHeaderField: "x-khayt-device") != nil)
             }
-            if path.hasSuffix("/printed-outside") { lastBody = body }
-            if path.hasSuffix("/history") { return history }
-            if path.hasSuffix("/printed-outside") { return keep }
+            if path.hasSuffix("/printed-outside") { Self.lastBody = body }
+            if path.hasSuffix("/history") { return Self.history }
+            if path.hasSuffix("/printed-outside") { return Self.keep }
             return (404, #"{"error":"Not found"}"#, true)
         }
         let data = Data(text.utf8)
