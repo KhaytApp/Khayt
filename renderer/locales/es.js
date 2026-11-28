@@ -4485,6 +4485,7 @@
   "slicer.not_set_up": "No hay ningún laminador configurado.",
   "slicer.no_model": "Ese archivo de modelo no está.",
   "slicer.too_long": "{name} tardó demasiado.",
+  "slicer.packed_profiles": "La configuración de esta impresora está en los perfiles empaquetados del laminador (OrcaSlicer 2.5), que Khayt aún no puede leer. Lamine este archivo en el propio laminador o elija su impresora en Snapmaker Orca.",
   "slicer.note": "Laminado con {slicer}: {weight} g · {time} h",
   "slicer.note_presets": "Ajustes del laminador: {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}: {time} h · {weight} g — peso calculado del volumen del laminador con la densidad de tu filamento.",

@@ -4485,6 +4485,7 @@
   "slicer.not_set_up": "Hiçbir dilimleyici ayarlanmadı.",
   "slicer.no_model": "Bu model dosyası yok.",
   "slicer.too_long": "{name} çok uzun sürdü.",
+  "slicer.packed_profiles": "Bu yazıcının ayarları dilimleyicinin paketlenmiş profillerinde (OrcaSlicer 2.5) ve Khayt bunları henüz okuyamıyor. Bu dosyayı dilimleyicinin kendisinde dilimleyin ya da yazıcınızı Snapmaker Orca'da seçin.",
   "slicer.note": "{slicer} ile dilimlendi: {weight} g · {time} sa",
   "slicer.note_presets": "Dilimleyici ayarları: {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}: {time} sa · {weight} g — ağırlık, dilimleyicinin hacminden filament yoğunluğunuzla hesaplandı.",

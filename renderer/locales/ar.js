@@ -4485,6 +4485,7 @@
   "slicer.not_set_up": "لم يُضبط أي برنامج تقطيع.",
   "slicer.no_model": "ملف النموذج هذا غير موجود.",
   "slicer.too_long": "استغرق {name} وقتاً أطول من اللازم.",
+  "slicer.packed_profiles": "إعدادات هذه الطابعة موجودة في ملفات التعريف المضغوطة لبرنامج التقطيع (OrcaSlicer 2.5)، ولا يستطيع خيط قراءتها بعد. قطّع هذا الملف في برنامج التقطيع نفسه، أو اختر طابعتك في Snapmaker Orca.",
   "slicer.note": "تم التقطيع بواسطة {slicer}: {weight} غ · {time} ساعة",
   "slicer.note_presets": "إعدادات المقطِّع: {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}: {time} ساعة · {weight} غ — حُسب الوزن من حجم الشرائح حسب كثافة خيطك.",

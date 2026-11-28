@@ -4485,6 +4485,7 @@
   "slicer.not_set_up": "スライサーが設定されていません。",
   "slicer.no_model": "そのモデルファイルが見つかりません。",
   "slicer.too_long": "{name} の処理に時間がかかりすぎました。",
+  "slicer.packed_profiles": "このプリンターの設定はスライサーのパック形式のプロファイル（OrcaSlicer 2.5）にあり、Khayt はまだ読み込めません。スライサー本体でこのファイルをスライスするか、Snapmaker Orca でプリンターを選択してください。",
   "slicer.note": "{slicer} でスライス: {weight} g · {time} h",
   "slicer.note_presets": "スライサーの設定: {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}: {time} 時間 · {weight} g — 重量はスライサーの体積とフィラメント密度から算出。",

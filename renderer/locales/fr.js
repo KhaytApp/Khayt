@@ -4485,6 +4485,7 @@
   "slicer.not_set_up": "Aucun trancheur n’est configuré.",
   "slicer.no_model": "Ce fichier de modèle est introuvable.",
   "slicer.too_long": "{name} a mis trop de temps.",
+  "slicer.packed_profiles": "Les réglages de cette imprimante sont dans les profils compressés du trancheur (OrcaSlicer 2.5), que Khayt ne sait pas encore lire. Tranchez ce fichier dans le trancheur lui-même, ou choisissez votre imprimante dans Snapmaker Orca.",
   "slicer.note": "Tranché avec {slicer} : {weight} g · {time} h",
   "slicer.note_presets": "Réglages du trancheur : {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer} : {time} h · {weight} g — poids calculé à partir du volume du trancheur et de la densité de votre filament.",
