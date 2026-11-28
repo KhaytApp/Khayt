@@ -6220,14 +6220,28 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 .mheads { flex-basis: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .mheads:empty { display: none; }
 .mheads-eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.mhead { display: flex; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
-.mhead-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); }
-.mhead-dot.mhead-empty { background: transparent; border-style: dashed; }
-.mhead-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mhead-title { font-size: 13px; font-weight: 600; }
-.mhead-sub { font-size: 12px; color: var(--text-muted); }
-.mhead-sub.mhead-ink { color: var(--text); }
-.mhead-sub.mhead-amber { color: var(--warning); }
+/* The heads as NOZZLES (Figma page 29, frames 0 and 4): one column per tool,
+   tool 1 first in reading order (on the right in Arabic: the row follows the
+   page's direction). */
+.mnoz-row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.mnoz { width: 120px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+  background: none; border: 0; padding: 4px 0; border-radius: var(--radius-sm, 6px); color: inherit; font: inherit; }
+button.mnoz { cursor: pointer; }
+button.mnoz:hover { background: var(--bg-elev); }
+button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mnoz-glyph { display: flex; flex-direction: column; align-items: center; margin-bottom: 6px; }
+.mnoz-block { width: 34px; height: 34px; border-radius: 7px; box-shadow: 0 0 0 1px var(--border-strong, rgba(127,127,127,0.6)); }
+.mnoz-block.mnoz-empty { background: transparent; box-shadow: none; border: 1.5px dashed var(--text-muted); }
+.mnoz-block.mnoz-offline { background: var(--border-soft, #d9dce1); }
+.mnoz-block.mnoz-faded { opacity: .55; }
+.mnoz-tip { width: 16px; height: 14px; margin-top: -1px; background: var(--text-muted); opacity: .7;
+  clip-path: polygon(0 0, 100% 0, 62% 100%, 38% 100%); }
+.mnoz-tool { font-size: 11.5px; color: var(--text-muted); }
+.mnoz-type { font-size: 13.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.mnoz-size { font-size: 11.5px; color: var(--text-muted); }
+.mnoz-status { font-size: 11.5px; line-height: 1.3; }
+.mnoz-status.mnoz-green { color: var(--success); }
+.mnoz-status.mnoz-amber { color: var(--warning); }
 .mheads-add { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--primary); font-size: 12px; font-weight: 600; cursor: pointer; }
 .mheads-note { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
 .mlink-from, .mlink-note { font-size: 12.5px; color: var(--text-muted); margin: 0 0 10px; }
