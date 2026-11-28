@@ -632,9 +632,18 @@ final class LanServer {
                     // can hold a megabyte of body, and nothing stopped a
                     // visitor opening thousands. Sep 2026 scan.
                     let who = Self.throttleKey(Self.remote(of: connection))
-                    guard self.open < Self.maxConnections,
-                          (self.openBy[who] ?? 0) < Self.maxConnectionsPerAddress else {
-                        connection.cancel(); return
+                    // A connection only WAITING for its next request (keep-
+                    // alive) gives way to one with a request: the oldest idle
+                    // one from this address, else the oldest idle one at all,
+                    // is closed and this one is served. Its count goes when
+                    // its `serve` unwinds, a moment later.
+                    let atCap = self.open >= Self.maxConnections
+                    let atAddressCap = (self.openBy[who] ?? 0) >= Self.maxConnectionsPerAddress
+                    if atCap || atAddressCap {
+                        guard let victim = Self.idleToClose(self.waiting, who: who, addressOnly: atAddressCap && !atCap)
+                        else { connection.cancel(); return }
+                        self.waiting[victim].connection.cancel()
+                        self.waiting.remove(at: victim)
                     }
                     self.open += 1
                     self.openBy[who, default: 0] += 1
@@ -741,9 +750,18 @@ final class LanServer {
             // as before.
             var served = 0
             var idle: TimeInterval? = nil
+            let who = Self.throttleKey(Self.remote(of: connection))
             while true {
-                guard let request = try await readRequest(connection, on: queue, remote: remote, slot: slot,
-                                                          idle: idle) else { return }
+                // Waiting for a NEXT request is what may be given up for a new
+                // connection at the cap (see the listener).
+                let id = ObjectIdentifier(connection)
+                if idle != nil { self.waiting.append(IdleConnection(id: id, who: who, connection: connection)) }
+                let read: Request?
+                do {
+                    defer { self.waiting.removeAll { $0.id == id } }
+                    read = try await readRequest(connection, on: queue, remote: remote, slot: slot, idle: idle)
+                }
+                guard let request = read else { return }
                 // The spooled body goes once it is answered, BEFORE the answer is
                 // written: removed in a defer it outlived the reply, and a client
                 // that looked straight after its 201 could still find it.
@@ -3166,6 +3184,21 @@ final class LanServer {
     /// Connections open now, in all and per `throttleKey`.
     private var open = 0
     private var openBy: [String: Int] = [:]
+    /// A kept-alive connection waiting for its next request, oldest first.
+    struct IdleConnection {
+        let id: ObjectIdentifier
+        let who: String
+        let connection: NWConnection
+    }
+    var waiting: [IdleConnection] = []
+
+    /// Which idle connection to close for a new one: the oldest from the same
+    /// address when that address is at its cap, else the oldest of all.
+    nonisolated static func idleToClose(_ idle: [IdleConnection], who: String, addressOnly: Bool) -> Int? {
+        if let mine = idle.firstIndex(where: { $0.who == who }) { return mine }
+        return addressOnly ? nil : (idle.isEmpty ? nil : 0)
+    }
+
     nonisolated static let maxConnections = 64
     nonisolated static let maxConnectionsPerAddress = 16
 

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import KhaytCore
+import Network
 @testable import KhaytApp
 
 /// One connection, several requests: the Mac's LAN server answered every
@@ -58,6 +59,76 @@ struct LanKeepAliveTests {
                 "the second request was answered on the SAME connection")
         #expect(results[2].status == 200 && results[2].connection == "close")
         #expect(results[2].closedAfter, "the server hung up after the answer to Connection: close")
+    }
+
+    /// Idle keep-alive connections at the caps give way to a new request.
+    @Test("a full house of idle connections from one address still lets the next request in")
+    @MainActor func idleGivesWay() async throws {
+        let bench = try await LanServerTests.Bench()
+        defer { bench.stop() }
+        let port = bench.port
+        let cap = LanServer.maxConnectionsPerAddress
+        // `cap` sockets, each asks once and then sits idle, kept alive.
+        let held = await offPool { Self.idleSockets(port: port, count: cap) }
+        defer { for fd in held { close(fd) } }
+        #expect(held.count == cap, "every one was answered and kept")
+        // The one more: served, by closing an idle one, not refused.
+        let next = await offPool { Self.exchange(port: port) }
+        #expect(next.first?.status == 200, Comment(rawValue: "\(next)"))
+    }
+
+    @Test("which idle connection gives way")
+    func whichGivesWay() {
+        func entry(_ who: String) -> LanServer.IdleConnection {
+            LanServer.IdleConnection(id: ObjectIdentifier(NSObject()), who: who,
+                                     connection: .init(host: "127.0.0.1", port: 1, using: .tcp))
+        }
+        let idle = [entry("a"), entry("b"), entry("a")]
+        #expect(LanServer.idleToClose(idle, who: "a", addressOnly: true) == 0, "the oldest from the same address")
+        #expect(LanServer.idleToClose(idle, who: "b", addressOnly: false) == 1)
+        #expect(LanServer.idleToClose(idle, who: "c", addressOnly: true) == nil,
+                "at an address's own cap, another address's idle one is not closed for it")
+        #expect(LanServer.idleToClose(idle, who: "c", addressOnly: false) == 0, "at the total cap, the oldest of all")
+        #expect(LanServer.idleToClose([], who: "a", addressOnly: false) == nil)
+    }
+
+    /// Open `count` connections, one GET each, answered and left open.
+    nonisolated static func idleSockets(port: UInt16, count: Int) -> [Int32] {
+        var out: [Int32] = []
+        for _ in 0..<count {
+            let fd = socket(AF_INET, SOCK_STREAM, 0)
+            guard fd >= 0 else { break }
+            var addr = sockaddr_in()
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = port.bigEndian
+            addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+            let ok = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            }
+            guard ok == 0 else { close(fd); break }
+            var tv = timeval(tv_sec: 10, tv_usec: 0)
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+            let text = Data("GET /manifest.json HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".utf8)
+            _ = text.withUnsafeBytes { write(fd, $0.baseAddress, text.count) }
+            var got = Data()
+            var buf = [UInt8](repeating: 0, count: 4096)
+            // Read the whole answer: head, then Content-Length of body.
+            while true {
+                if let end = got.range(of: Data("\r\n\r\n".utf8)) {
+                    let head = String(decoding: got[got.startIndex..<end.lowerBound], as: UTF8.self).lowercased()
+                    let length = head.components(separatedBy: "\r\n")
+                        .first { $0.hasPrefix("content-length:") }
+                        .flatMap { Int($0.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) } ?? 0
+                    if got.count >= end.upperBound - got.startIndex + length { break }
+                }
+                let n = read(fd, &buf, buf.count)
+                guard n > 0 else { break }
+                got.append(contentsOf: buf[0..<n])
+            }
+            guard String(decoding: got, as: UTF8.self).lowercased().contains("connection: keep-alive") else { close(fd); break }
+            out.append(fd)
+        }
+        return out
     }
 
     struct Answer: Sendable { let status: Int; let connection: String; let closedAfter: Bool }
