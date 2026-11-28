@@ -1516,7 +1516,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
   const r = slicerPresets.choosePresets(io, { conf, user: roots.user, system: roots.system, bundled: roots.bundled });
-  if (!r.ok) return { error: r.error };
+  if (!r.ok) return { error: r.error, code: r.code };
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
@@ -1556,6 +1556,13 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   // The slicer path picks the default template: an Orca/Bambu fork has no --export-gcode.
   // A model with no settings of its own also needs the fork's presets (#1778).
   const bare = bareModelPresets(slicerPath, args, modelPath, outDir);
+  // The printer's settings are in OrcaSlicer 2.5's packed profiles, which
+  // Khayt cannot read yet (lib/slicer-presets.js). Stop here: slicing the bare
+  // model anyway would use the slicer's defaults, not the shop's printer.
+  if (bare && bare.code === 'packed-profiles') {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return { ok: false, error: bare.error };
+  }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).
   let target;
