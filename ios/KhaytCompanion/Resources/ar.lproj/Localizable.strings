@@ -415,6 +415,11 @@
 "order.detail.complete" = "الطلب مكتمل";
 "order.detail.due_date" = "تاريخ التسليم";
 "order.detail.printer" = "الطابعة";
+"order.detail.printing_on" = "يُطبع على";
+"order.detail.choose_printer" = "اختر طابعة…";
+"order.detail.printing_on_unknown" = "لا يعرف خيط أي طابعة تطبع هذا الطلب، فلا يمكن حفظ صورة الانتهاء والتصوير المتسارع معه. اختر الطابعة التي يُطبع عليها.";
+"order.detail.printing_on_kept" = "عند انتهاء هذه الطباعة على %@ تُحفظ صورة الانتهاء والتصوير المتسارع مع هذا الطلب، كما لو أُرسل من خيط.";
+"order.detail.no_longer_printing" = "لم يعد هذا الطلب قيد الطباعة، فلم تُغيَّر طابعته.";
 
 "stage.short.pending" = "بانتظار";
 "stage.short.printing" = "طباعة";
