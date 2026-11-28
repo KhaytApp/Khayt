@@ -4486,6 +4486,7 @@
   "slicer.not_set_up": "Nenhum fatiador está configurado.",
   "slicer.no_model": "Esse arquivo de modelo não está lá.",
   "slicer.too_long": "{name} demorou demais.",
+  "slicer.packed_profiles": "As configurações desta impressora estão nos perfis compactados do fatiador (OrcaSlicer 2.5), que o Khayt ainda não consegue ler. Fatie este arquivo no próprio fatiador ou escolha sua impressora no Snapmaker Orca.",
   "slicer.note": "Fatiado com {slicer}: {weight} g · {time} h",
   "slicer.note_presets": "Configurações do fatiador: {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}: {time} h · {weight} g — peso calculado do volume do fatiador com a densidade do seu filamento.",

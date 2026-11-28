@@ -4485,6 +4485,7 @@
   "slicer.not_set_up": "Es ist kein Slicer eingerichtet.",
   "slicer.no_model": "Diese Modelldatei ist nicht vorhanden.",
   "slicer.too_long": "{name} hat zu lange gebraucht.",
+  "slicer.packed_profiles": "Die Einstellungen dieses Druckers liegen in den gepackten Profilen des Slicers (OrcaSlicer 2.5), die Khayt noch nicht lesen kann. Slicen Sie diese Datei im Slicer selbst oder wählen Sie Ihren Drucker in Snapmaker Orca.",
   "slicer.note": "Gesliced mit {slicer}: {weight} g · {time} h",
   "slicer.note_presets": "Einstellungen aus dem Slicer: {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}: {time} h · {weight} g — Gewicht aus dem Volumen des Slicers mit Ihrer Filamentdichte berechnet.",

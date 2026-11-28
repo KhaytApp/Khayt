@@ -4485,6 +4485,7 @@
   "slicer.not_set_up": "尚未设置切片软件。",
   "slicer.no_model": "找不到该模型文件。",
   "slicer.too_long": "{name} 耗时过长。",
+  "slicer.packed_profiles": "此打印机的设置位于切片软件的打包配置文件中（OrcaSlicer 2.5），Khayt 目前还无法读取。请在切片软件中直接切片此文件，或在 Snapmaker Orca 中选择您的打印机。",
   "slicer.note": "已用 {slicer} 切片: {weight} g · {time} h",
   "slicer.note_presets": "切片软件设置：{machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}：{time} 小时 · {weight} 克 — 重量由切片体积按您的耗材密度算出。",

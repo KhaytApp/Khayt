@@ -4486,6 +4486,7 @@
   "slicer.not_set_up": "No slicer is set up.",
   "slicer.no_model": "That model file is not there.",
   "slicer.too_long": "{name} took too long.",
+  "slicer.packed_profiles": "This printer's settings are in the slicer's packed profiles (OrcaSlicer 2.5), which Khayt cannot read yet. Slice this file in the slicer itself, or choose your printer in Snapmaker Orca.",
   "slicer.note": "Sliced with {slicer}: {weight} g · {time} h",
   "slicer.note_presets": "Settings from the slicer: {machine} · {process} · {filament}",
   "slicer.note_derived": "{slicer}: {time} h · {weight} g — weight worked out from the slicer's volume at your filament density.",
