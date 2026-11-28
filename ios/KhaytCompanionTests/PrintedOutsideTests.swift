@@ -70,6 +70,19 @@ final class PrintedOutsideTests: XCTestCase {
         XCTAssertEqual(prints[0].endedAt, Date(timeIntervalSince1970: 1_764_300_100))
     }
 
+    /// The Mac's `TimelapseLine.size`, the same expression: «59 MB» in
+    /// English, the Arabic unit in Arabic, never the Latin «MB» there.
+    func testASizeIsWrittenAsTheMacWritesIt() {
+        XCTAssertEqual(PrintedOutside.size(59_000_000, locale: Locale(identifier: "en")), "59 MB")
+        let ar = PrintedOutside.size(34_000_000, locale: Locale(identifier: "ar"))
+        let mac = Measurement(value: 34, unit: UnitInformationStorage.megabytes)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                    numberFormatStyle: .number.precision(.fractionLength(0))).locale(Locale(identifier: "ar")))
+        XCTAssertEqual(ar, mac)
+        XCTAssertFalse(ar.contains("MB"), "Arabic writes its own unit: \(ar)")
+        XCTAssertEqual(PrintedOutside.size(0), "—")
+    }
+
     func testAMacWithoutTheRouteIsSaidPlainly() async {
         OutsideMac.history = (404, #"{"error":"Not found"}"#, true)
         let answer = await client().printerHistory(machineId: "u1")

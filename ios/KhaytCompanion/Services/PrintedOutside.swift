@@ -103,9 +103,15 @@ enum PrintedOutside {
         return f.string(from: max(60, seconds)) ?? "—"
     }
 
-    /// "59 MB".
-    static func size(_ bytes: Int) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    /// "59 MB", and in Arabic the Mac's own unit: the same expression as the
+    /// Mac's `TimelapseLine.size` (megabytes, abbreviated, no decimals, in the
+    /// app's language), so the two apps write the same size the same way.
+    static func size(_ bytes: Int, locale: Locale = L10n.locale) -> String {
+        guard bytes > 0 else { return "—" }
+        let mb = Measurement(value: Double(bytes) / 1_000_000, unit: UnitInformationStorage.megabytes)
+        return mb.formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                         numberFormatStyle: .number.precision(.fractionLength(0)))
+                            .locale(locale))
     }
 
     /// What the history route answered.
