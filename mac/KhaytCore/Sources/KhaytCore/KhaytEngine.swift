@@ -4868,6 +4868,21 @@ public actor KhaytEngine {
                            signal.map(JSONValue.string) ?? .null], as: String.self)
     }
 
+    /// `lib/slicers.js sliceFailure`: Khayt's own sentence as a catalogue key
+    /// and its parameters, or the slicer's own line as text alone.
+    public struct SliceFailure: Decodable, Sendable, Equatable {
+        public let key: String?
+        public let params: [String: String]?
+        public let text: String
+    }
+
+    public func sliceFailure(stderr: String, stdout: String, code: Int,
+                             signal: String? = nil) throws -> SliceFailure {
+        try runtime.call2("KhaytSlicers.sliceFailure({ stderr: ARG0, stdout: ARG1, code: ARG2, signal: ARG3 })",
+                          [.string(stderr), .string(stdout), .number(Double(code)),
+                           signal.map(JSONValue.string) ?? .null], as: SliceFailure.self)
+    }
+
     public func slicerDisplayName(path: String) throws -> String {
         try runtime.call2("KhaytSlicers.slicerDisplayName(ARG0)", [.string(path)], as: String.self)
     }

@@ -61,6 +61,19 @@ enum SlicerRun {
             case .failed(let why): why
             }
         }
+
+        /// The same, in the shop's language: Khayt's own sentences from the
+        /// shared catalogue (`slicer.*`), the slicer's own words as it said them.
+        @MainActor func said(_ words: Words) -> String {
+            switch self {
+            case .notAllowed(let name): words.callIt("slicer.not_allowed", ["name": .string(name)])
+            case .noSlicer: words.callIt("slicer.not_set_up")
+            case .missingModel: words.callIt("slicer.no_model")
+            case .producedNothing(let why): words.callIt("slicer.no_gcode") + " " + why
+            case .tookTooLong(let name): words.callIt("slicer.too_long", ["name": .string(name)])
+            case .failed(let why): why
+            }
+        }
     }
 
     /// What the slicer said about the model.
