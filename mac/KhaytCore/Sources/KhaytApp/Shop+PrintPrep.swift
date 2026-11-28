@@ -79,6 +79,15 @@ extension Shop {
         // fork's own presets, never with preset flags (`SlicerRun.sliceInput`).
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir)
+        // The printer's settings can't be read (OrcaSlicer 2.5's packed
+        // profiles): the slicer is not run, and the shop is told why, rather
+        // than sent G-code sliced for the slicer's default printer.
+        if input.stops {
+            let said = words.callIt("slicer.fail") + " " + (input.problem ?? "")
+            printerProblem[machine.id] = said
+            sendNote = said
+            return
+        }
         guard let argv = try? await engine.sliceArgv(template: slicer.args, model: input.model.path,
                                                      output: output.path, outdir: dir.path,
                                                      slicer: slicer.path, presets: .null) else {
