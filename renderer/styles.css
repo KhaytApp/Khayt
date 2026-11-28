@@ -6263,3 +6263,6 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .jp-lapse-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .jp-lapse-bar { height: 4px; border-radius: 2px; background: var(--bg-soft); overflow: hidden; margin-top: 6px; }
 .jp-lapse-bar i { display: block; height: 100%; background: var(--primary); }
+/* "Printing on" in the job sheet (Figma page 29, frame 5). */
+.js-printing-on { font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.js-printing-on.is-warn { color: var(--warning); }
