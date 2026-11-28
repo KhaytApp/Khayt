@@ -1,5 +1,4 @@
 import SwiftUI
-import KhaytWidgetData
 import KhaytCore
 
 /// "Printed outside Khayt" (page 29, frame 6): which printer, which print from
@@ -161,10 +160,8 @@ struct PrintedOutsideSheet: View {
         case "cancelled": "mac.outside_cancelled"
         default: "mac.outside_stopped"
         }
-        let when = p.endedAt.map {
-            $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened)
-                .locale(Digits.locale(language: words.language)))
-        } ?? ""
+        // The book's calendar and the shop's digits (`Words.say`).
+        let when = p.endedAt.map { words.say($0, Date.FormatStyle(date: .abbreviated, time: .shortened)) } ?? ""
         let time = p.seconds.map { PrinterWatch.spell($0, words) } ?? ""
         return words.callIt(key, ["when": .string(when), "time": .string(time)])
     }

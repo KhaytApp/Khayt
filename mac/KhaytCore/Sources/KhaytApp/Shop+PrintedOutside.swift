@@ -63,16 +63,17 @@ extension Shop {
         for row in jobs {
             guard case .object(let o) = row,
                   let file = plainString(o["filename"]), !file.isEmpty,
-                  let status = plainString(o["status"]), ["completed", "cancelled", "error"].contains(status)
+                  let ended = plainString(o["status"]), ["completed", "cancelled", "error"].contains(ended)
             else { continue }
             let id = plainString(o["job_id"]) ?? file
-            let ended = plainNumber(o["end_time"]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
+            let endedAt = plainNumber(o["end_time"]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
             let seconds = plainNumber(o["print_duration"]).flatMap { $0 >= 0 ? $0 : nil }
             var lapse: KhaytEngine.TimelapseMatch?
-            if status == "completed", let files {
+            // Moonraker's word for how the PRINT ended, not a job's status.
+            if ended == "completed", let files {
                 lapse = (try? await engine.matchTimelapse(job: row, files: .object(files))) ?? nil
             }
-            out.append(OutsidePrint(id: id, filename: file, status: status, endedAt: ended,
+            out.append(OutsidePrint(id: id, filename: file, status: ended, endedAt: endedAt,
                                     seconds: seconds, lapse: lapse))
         }
         return out
