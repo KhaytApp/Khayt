@@ -1,4 +1,5 @@
 import SwiftUI
+import KhaytWidgetData
 import KhaytCore
 
 /// "Printed outside Khayt" (page 29, frame 6): which printer, which print from
@@ -23,7 +24,12 @@ struct PrintedOutsideSheet: View {
     @State private var started = false
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
-    private var printers: [Machine] { shop.historyPrinters }
+    /// A capture's printer stands in for one that keeps a history: the
+    /// sample's machines have no connection.
+    private var printers: [Machine] {
+        if let pretend { return shop.machines.filter { $0.id == pretend.machineId } }
+        return shop.historyPrinters
+    }
     private var machine: Machine? { printers.first { $0.id == machineId } }
     private var picked: OutsidePrint? { prints?.first { $0.id == chosen } }
     /// Already past printing: there is nothing to finish.
