@@ -161,10 +161,11 @@ struct EditJobSheet: View {
             HStack(spacing: 10) {
                 Text(shop.words.callIt("mac.printing_on")).foregroundStyle(.secondary).fixedSize()
                 Picker("", selection: $printingOn) {
+                    ForEach(printers) { m in Text(verbatim: m.name).tag(m.id) }
+                    // What the menu shows until a printer is chosen.
                     if printingOn.isEmpty || !printers.contains(where: { $0.id == printingOn }) {
                         Text(shop.words.callIt("mac.choose_printer")).tag(printingOn)
                     }
-                    ForEach(printers) { m in Text(verbatim: m.name).tag(m.id) }
                 }
                 .labelsHidden().fixedSize()
             }
