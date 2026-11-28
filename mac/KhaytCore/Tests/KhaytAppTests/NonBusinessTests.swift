@@ -124,7 +124,7 @@ struct NonBusinessTests {
     func reachable() throws {
         #expect(try Self.source("OrdersTable.swift").contains("await shop.setNonBusiness(job.id, on)"))
         // Edit job hands the box to the SAME write as its fields (below).
-        #expect(try Self.source("EditJobSheet.swift").contains("await shop.editJob(id, fields: fields, nonBusiness: mark, printingOn: machine)"))
+        #expect(try Self.source("EditJobSheet.swift").contains("await shop.editJob(id, fields: fields, nonBusiness: mark)"))
         #expect(try Self.source("Reports.swift").contains("mac.pnl_unpriced"),
                 "the P&L no longer says why a margin is negative")
         #expect(try Self.source("Reports.swift").contains("callIt(\"pnl.cogs\")"),
