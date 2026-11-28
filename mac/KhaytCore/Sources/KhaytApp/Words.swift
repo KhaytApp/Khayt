@@ -972,6 +972,10 @@ final class Words {
         "mac.outside_empty": ["en": "{machine} has no finished or cancelled prints in its history.", "ar": "لا توجد في سجل {machine} طباعات منتهية أو ملغاة."],
         "mac.outside_no_printer": ["en": "None of this shop’s printers keeps a history Khayt can read. Klipper printers (Moonraker) do.", "ar": "لا تحتفظ أي من طابعات الورشة بسجل يستطيع خيط قراءته. طابعات Klipper ‏(Moonraker) تحتفظ به."],
         "mac.outside_unreadable": ["en": "Could not read {machine}’s history: {why}", "ar": "تعذّرت قراءة سجل {machine}: {why}"],
+        "mac.printing_on": ["en": "Printing on", "ar": "يُطبع على"],
+        "mac.choose_printer": ["en": "Choose a printer…", "ar": "اختر طابعة…"],
+        "mac.printing_on_unknown": ["en": "Khayt does not know which printer is printing this job, so its finish photo and time-lapse cannot be kept with it. Choose the printer it is on.", "ar": "لا يعرف خيط أي طابعة تطبع هذا الطلب، فلا يمكن حفظ صورة الانتهاء والتصوير المتسارع معه. اختر الطابعة التي يُطبع عليها."],
+        "mac.printing_on_kept": ["en": "When this print finishes on {machine}, its finish photo and time-lapse are kept with this job, as for a job sent from Khayt.", "ar": "عند انتهاء هذه الطباعة على {machine} تُحفظ صورة الانتهاء والتصوير المتسارع مع هذا الطلب، كما لو أُرسل من خيط."],
         "mac.priority_normal": ["en": "Normal",       "ar": "عادي"],
         // Taking a job
         "mac.new_job":       ["en": "New Job",        "ar": "عمل جديد"],

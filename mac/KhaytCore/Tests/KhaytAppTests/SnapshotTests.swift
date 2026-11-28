@@ -513,6 +513,11 @@ import KhaytCore
             ]
             try render(PrintedOutsideSheet(shop: shop, subject: subject, pretend: (printer.id, prints)),
                        "21c-printed-outside", size: CGSize(width: PrintedOutsideSheet.width, height: 560))
+        // Page 29, frame 5, in the sheet the app OPENS for Edit Job (JobSheet,
+        // not the retired EditJobSheet above): a printing job's "Printing on".
+        if let printing = shop.orders.first(where: { $0.status == "printing" }) {
+            try render(JobSheet(shop: shop, subject: Shop.PendingHold(id: printing.id, project: printing.project)),
+                       "21b-job-sheet-printing-on", size: CGSize(width: 760, height: 900))
         }
         try render(QcFailSheet(shop: shop, subject: subject),
                    "22-qc-fail-words", size: CGSize(width: QcFailSheet.width, height: 228))
