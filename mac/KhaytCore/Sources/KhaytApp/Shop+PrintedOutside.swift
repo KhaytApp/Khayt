@@ -58,31 +58,24 @@ extension Shop {
     /// running is not "printed outside", it is printing.
     static func outsidePrints(history: [String: JSONValue], files: [String: JSONValue]?,
                               engine: KhaytEngine) async -> [OutsidePrint] {
-        guard case .object(let result)? = history["result"], case .array(let jobs)? = result["jobs"] else { return [] }
-        var out: [OutsidePrint] = []
-        for row in jobs {
-            guard case .object(let o) = row,
-                  let file = plainString(o["filename"]), !file.isEmpty,
-                  let ended = plainString(o["status"]), ["completed", "cancelled", "error"].contains(ended)
-            else { continue }
-            let id = plainString(o["job_id"]) ?? file
-            let endedAt = plainNumber(o["end_time"]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
-            let seconds = plainNumber(o["print_duration"]).flatMap { $0 >= 0 ? $0 : nil }
-            var lapse: KhaytEngine.TimelapseMatch?
-            // Moonraker's word for how the PRINT ended, not a job's status.
-            if ended == "completed", let files {
-                lapse = (try? await engine.matchTimelapse(job: row, files: .object(files))) ?? nil
-            }
-            out.append(OutsidePrint(id: id, filename: file, status: ended, endedAt: endedAt,
-                                    seconds: seconds, lapse: lapse))
-        }
-        return out
+        // The shared rule (`lib/printed-outside.js prints`), so the sheet,
+        // the desktop and a phone list the same prints from the same replies.
+        guard let prints = try? await engine.printedOutsidePrints(history: history, files: files) else { return [] }
+        return outsidePrints(from: prints, engine: engine)
     }
 
     /// Read one printer's recent prints. Two GETs; a camera folder that does
     /// not answer only means no time-lapses are offered.
     func outsidePrints(on machine: Machine) async throws -> [OutsidePrint] {
         guard let engine else { return [] }
+        return Self.outsidePrints(from: try await outsideReads(machine), engine: engine)
+    }
+
+    /// The printer's prints as the SHARED rule reads them (`lib/printed-
+    /// outside.js prints`): what the sheet lists and what a phone is sent.
+    /// The two GETs are this Mac's; deciding what they say is the rule's.
+    func outsideReads(_ machine: Machine) async throws -> JSONValue {
+        guard let engine else { return .array([]) }
         // As `PrinterWatch.history` refuses: a printer this Mac does not watch is not asked.
         guard PrinterWatch.notWatched(machine) == nil else {
             throw PrinterWatch.Refusal.notALanAddress(machine.printerApi?.host ?? "")
@@ -99,7 +92,29 @@ extension Shop {
                                                  key: key, type: "moonraker", timeout: 15)
         let files = try? await PrinterWatch.get(base, path: "/server/files/list?root=camera",
                                                 key: key, type: "moonraker", timeout: 15)
-        return await Self.outsidePrints(history: history, files: files, engine: engine)
+        return try await engine.printedOutsidePrints(history: history, files: files)
+    }
+
+    /// The rule's prints as the sheet draws them.
+    static func outsidePrints(from prints: JSONValue, engine: KhaytEngine) -> [OutsidePrint] {
+        guard case .array(let rows) = prints else { return [] }
+        return rows.compactMap { row -> OutsidePrint? in
+            guard case .object(let o) = row, let id = plainString(o["id"]), let file = plainString(o["filename"]),
+                  let status = plainString(o["status"]) else { return nil }
+            var lapse: KhaytEngine.TimelapseMatch?
+            if case .object(let l)? = o["lapse"], let video = plainString(l["video"]) {
+                lapse = .init(video: video, cover: plainString(l["cover"]), bytes: plainNumber(l["bytes"]))
+            }
+            return OutsidePrint(id: id, filename: file, status: status,
+                                endedAt: plainNumber(o["endedAt"]).map { Date(timeIntervalSince1970: $0) },
+                                seconds: plainNumber(o["seconds"]), lapse: lapse)
+        }
+    }
+
+    /// For the LAN server's phone routes: one machine's prints, by its id.
+    func outsideReads(machineId: String) async throws -> JSONValue {
+        guard let machine = machines.first(where: { $0.id == machineId }) else { return .array([]) }
+        return try await outsideReads(machine)
     }
 
     /// The job as "Keep with this job" leaves it: the printer it was printed

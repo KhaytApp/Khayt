@@ -20,6 +20,14 @@ struct LanServerTests {
 
     /// A server on loopback, an ephemeral port, the sample book, a fixed clock.
     @MainActor final class PrinterCalls { var calls: [String] = [] }
+    /// What "the printer's history" says on the bench (page 29, frame 6): the
+    /// prints in `lib/printed-outside.js prints` shape, the machines asked,
+    /// and a printer that does not answer.
+    @MainActor final class OutsideReads {
+        var prints: JSONValue = .array([])
+        var calls: [String] = []
+        var fails = false
+    }
 
     @MainActor final class Bench {
         let shop: Shop
@@ -42,6 +50,7 @@ struct LanServerTests {
         let photoCalls = PrinterCalls()
         /// What `/api/printer/{id}/bed-clear` handed the stubbed hook, in order.
         let bedCalls = PrinterCalls()
+        let outside = OutsideReads()
         /// What `/api/network/switch` handed the stubbed hook: the device's name and the body, in order.
         let switchCalls = PrinterCalls()
         /// What reached the expense hook: the body's size, once per call.
@@ -181,6 +190,12 @@ struct LanServerTests {
             host.networkSwitch = { body, name in
                 switchCalls.calls.append(name + " " + String(decoding: body, as: UTF8.self))
                 return (200, #"{"ok":true,"network":{"offline":true,"keep":[],"changedAt":"2026-11-23T10:00:00.000Z","changedBy":"stub"}}"#)
+            }
+            let outside = self.outside
+            host.printedOutsideReads = { id in
+                outside.calls.append(id)
+                if outside.fails { throw URLError(.cannotConnectToHost) }
+                return outside.prints
             }
             let bedCalls = self.bedCalls
             host.bedClear = { id in

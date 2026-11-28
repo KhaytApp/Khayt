@@ -207,6 +207,10 @@ final class LanServer {
         /// Unset, the route is not here and the phone reads the 404 as "this
         /// Mac predates it".
         var bedClear: (@MainActor (_ machineId: String) async -> (Int, String))? = nil
+        /// A printer's recent prints, as `lib/printed-outside.js prints` reads
+        /// this Mac's two GETs (`Shop.outsideReads`). Nil: the phone's
+        /// "Printed outside Khayt" routes are not served (page 29, frame 6).
+        var printedOutsideReads: (@MainActor (_ machineId: String) async throws -> JSONValue)? = nil
         /// An owner's phone turning the shop's "Make no internet calls" on or
         /// off (`Shop.phoneSetOutbound`). Unset, the route is not here (404)
         /// and `/api/devices/self` does not advertise it.
@@ -1611,6 +1615,25 @@ final class LanServer {
             }
             let (status, body) = await host.bedClear!(Self.bedClearPath(path)!)
             return .json(status, body)
+
+        // ── PRINTED OUTSIDE KHAYT, FROM A PHONE (page 29, frame 6) ───────
+        //
+        // SIGNED PHONES ONLY, like bed-clear: the gate asks the device's role
+        // (`machines:read`, `orders:write` in `lib/device-roles.js`), and a
+        // bare PIN or an API token is refused here. Answers are signed back.
+        case (_, true) where host.printedOutsideReads != nil && Self.historyPath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            return signedForPhone(await printedOutsideHistory(Self.historyPath(path)!), request)
+        case (_, false) where request.method == "POST" && host.printedOutsideReads != nil
+                && Self.printedOutsidePath(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            return signedForPhone(await printedOutsideKeep(request, orderId: Self.printedOutsidePath(path)!), request)
 
         // ── A PHONE TELLS A PRINTER WHAT TO DO ───────────────────────────
         //
@@ -3575,6 +3598,10 @@ extension Shop {
         }
         host.networkSwitch = { [weak self] body, name in
             await self?.phoneSetOutbound(body: body, deviceName: name) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.printedOutsideReads = { [weak self] id in
+            guard let self else { return .array([]) }
+            return try await self.outsideReads(machineId: id)
         }
         host.bedClear = { [weak self] id in
             await self?.phoneBedClear(id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
