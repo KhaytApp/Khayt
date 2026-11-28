@@ -32,8 +32,8 @@ struct SheetsAreOpenedTests {
 
     /// The `…Sheet` views declared in a file.
     static func sheets(in text: String) -> [String] {
-        let pattern = /struct (\w+Sheet)\s*:\s*View\b/
-        return text.matches(of: pattern).map { String($0.output.1) }
+        guard let pattern = try? Regex(#"struct (\w+Sheet)\s*:\s*View\b"#) else { return [] }
+        return text.matches(of: pattern).compactMap { $0.output[1].substring.map(String.init) }
     }
 
     @Test("every sheet is constructed somewhere in the app, or named as retired")
