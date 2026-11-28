@@ -67,3 +67,22 @@ test('the two reads are the Mac\'s: ten jobs of history, and the camera folder',
   assert.equal(PO.HISTORY_PATH, '/server/history/list?limit=10');
   assert.equal(PO.CAMERA_PATH, '/server/files/list?root=camera');
 });
+
+test('the e2e stand-in for a printer is dead in a packaged app, whatever the environment says', async () => {
+  const R = require('../lib/main/e2e-printer-reads.js');
+  const env = { KHAYT_E2E_PRINTER_READS: '/tmp/fake.json' };
+  assert.equal(R.standInFile({ isPackaged: true, env }), null, 'packaged: the real printer');
+  assert.equal(R.standInFile({ env }), null, 'not known to be unpackaged: the real printer');
+  assert.equal(R.standInFile({ isPackaged: 'false', env }), null, 'only an explicit false counts');
+  assert.equal(R.standInFile({ isPackaged: false, env: {} }), null, 'no file named: the real printer');
+  assert.equal(R.standInFile({ isPackaged: false, env }), '/tmp/fake.json', 'an unpackaged e2e run');
+  const read = R.standInReader('x', async () => JSON.stringify({ '/a': { ok: 1 } }));
+  assert.deepEqual(await read('/a'), { ok: 1 });
+  await assert.rejects(read('/b'), /404/);
+  await assert.rejects(read('__proto__'), /404/, 'no inherited keys');
+  // main.js asks it at the read, with the app's own isPackaged, every time.
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const fn = src.slice(src.indexOf('async function printedOutsideReads('), src.indexOf("ipcMain.handle('hub:printed-outside-list'"));
+  assert.match(fn, /E2EReads\.standInFile\(\{ isPackaged: app\.isPackaged, env: process\.env \}\)/);
+  assert.ok(!/process\.env\.KHAYT_E2E_PRINTER_READS/.test(src), 'main.js never reads the variable itself; only the gated module does');
+});

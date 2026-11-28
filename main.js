@@ -6672,13 +6672,11 @@ ipcMain.handle('hub:printer-history', async (_e, { machine, limit } = {}) =>
  * KHAYT_E2E_TRASH_DIR stands in for the Trash: an e2e has no printer. */
 const PrintedOutside = require('./lib/printed-outside.js');
 async function printedOutsideReads(machine) {
-  const stand = !app.isPackaged && process.env.KHAYT_E2E_PRINTER_READS;
+  // Asked on every read, and null in a packaged app whatever the variable says.
+  const E2EReads = require('./lib/main/e2e-printer-reads.js');
+  const stand = E2EReads.standInFile({ isPackaged: app.isPackaged, env: process.env });
   const read = stand
-    ? async (p) => {
-      const all = JSON.parse(await fs.promises.readFile(stand, 'utf8'));
-      if (!(p in all)) throw new Error('Printer answered HTTP 404');
-      return all[p];
-    }
+    ? E2EReads.standInReader(stand, fs.promises.readFile)
     : (p) => moonrakerRead(machine, p, 15000);
   const type = machine && machine.printerApi && machine.printerApi.type;
   if (type !== 'moonraker') throw new Error(`Only Klipper/Moonraker printers keep a job history ${FLAVOR_NAME} can read`);
