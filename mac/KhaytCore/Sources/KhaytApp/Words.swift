@@ -954,6 +954,10 @@ final class Words {
                                  "ar": "يُسلَّم العمل بعد إتمامه."],
         "mac.edit_job":      ["en": "Edit Job",       "ar": "تعديل العمل"],
         "mac.no_due_date":   ["en": "No due date",    "ar": "بلا تاريخ تسليم"],
+        "mac.printing_on": ["en": "Printing on", "ar": "يُطبع على"],
+        "mac.choose_printer": ["en": "Choose a printer…", "ar": "اختر طابعة…"],
+        "mac.printing_on_unknown": ["en": "Khayt does not know which printer is printing this job, so its finish photo and time-lapse cannot be kept with it. Choose the printer it is on.", "ar": "لا يعرف خيط أي طابعة تطبع هذا الطلب، فلا يمكن حفظ صورة الانتهاء والتصوير المتسارع معه. اختر الطابعة التي يُطبع عليها."],
+        "mac.printing_on_kept": ["en": "When this print finishes on {machine}, its finish photo and time-lapse are kept with this job, as for a job sent from Khayt.", "ar": "عند انتهاء هذه الطباعة على {machine} تُحفظ صورة الانتهاء والتصوير المتسارع مع هذا الطلب، كما لو أُرسل من خيط."],
         "mac.priority_normal": ["en": "Normal",       "ar": "عادي"],
         // Taking a job
         "mac.new_job":       ["en": "New Job",        "ar": "عمل جديد"],

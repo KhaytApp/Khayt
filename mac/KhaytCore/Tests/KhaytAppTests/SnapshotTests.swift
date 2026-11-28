@@ -497,6 +497,12 @@ import KhaytCore
                    "20-payment-words", size: CGSize(width: PaymentSheet.width, height: 281))
         try render(EditJobSheet(shop: shop, subject: subject),
                    "21-edit-job-words", size: CGSize(width: EditJobSheet.width, height: 330))
+        // Page 29, frame 5, in the sheet the app OPENS for Edit Job (JobSheet,
+        // not the retired EditJobSheet above): a printing job's "Printing on".
+        if let printing = shop.orders.first(where: { $0.status == "printing" }) {
+            try render(JobSheet(shop: shop, subject: Shop.PendingHold(id: printing.id, project: printing.project)),
+                       "21b-job-sheet-printing-on", size: CGSize(width: 760, height: 900))
+        }
         try render(QcFailSheet(shop: shop, subject: subject),
                    "22-qc-fail-words", size: CGSize(width: QcFailSheet.width, height: 228))
         // The paper rather than the whole sheet: `ImageRenderer` draws nothing
