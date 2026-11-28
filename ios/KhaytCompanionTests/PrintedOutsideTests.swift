@@ -197,15 +197,45 @@ final class PrintedOutsideTests: XCTestCase {
                         .padding(16).frame(width: 393).background(KhaytDesign.ground)
                         .environment(\.layoutDirection, lang == .ar ? .rightToLeft : .leftToRight)
                         .environment(\.colorScheme, dark ? .dark : .light)
-                    let r = ImageRenderer(content: view)
-                    r.scale = 3
-                    let image = try XCTUnwrap(r.uiImage, name)
+                    let image = try Self.hosted(view, dark: dark)
                     XCTAssertGreaterThan(image.size.height, 200, "\(name) \(lang) drew")
                     if let out, let png = image.pngData() {
                         try png.write(to: out.appending(path: "outside-\(name)-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
                     }
                 }
             }
+        }
+    }
+}
+
+extension PrintedOutsideTests {
+    /// The view drawn in a real window, as the screen draws it: unlike
+    /// `ImageRenderer`, this draws a `Toggle` (and any other UIKit-backed
+    /// control) instead of a placeholder.
+    static func hosted(_ view: some View, dark: Bool, width: CGFloat = 393) throws -> UIImage {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        // The height SwiftUI lays the content out at, measured by
+        // `ImageRenderer` (whose layout is right even where its drawing of a
+        // control is not); `sizeThatFits` on the host came out short and
+        // squeezed the rows together.
+        let measure = ImageRenderer(content: view.frame(width: width))
+        measure.scale = 1
+        let height = try XCTUnwrap(measure.uiImage).size.height
+        let host = UIHostingController(rootView: AnyView(view))
+        host.safeAreaRegions = []
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        window.frame = CGRect(x: 0, y: 0, width: width, height: max(1, height))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
     }
 }

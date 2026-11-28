@@ -83,8 +83,9 @@ struct PrintedOutsideSheet: View {
     }
 }
 
-/// The sheet's content, on its own so it can be rendered and checked:
-/// plain stacks, no `Form` or `Picker`, which `ImageRenderer` cannot draw.
+/// The sheet's content, on its own so it can be rendered and checked: plain
+/// stacks, no `Form` or `Picker`. The shots host it in a window
+/// (`drawHierarchy`), so its `Toggle` is drawn as iOS draws it.
 struct PrintedOutsideContent: View {
     let order: QueueOrder
     let printers: [MachineInfo]
@@ -198,23 +199,14 @@ struct PrintedOutsideContent: View {
             }
             if PrintedOutside.offersFinish(status: order.status) {
                 if print.timelapse != nil { Divider().overlay(KhaytDesign.hairline) }
-                // A box, as on the Mac (and a `Toggle` is a placeholder to
-                // `ImageRenderer`, so the shots could not show it).
-                Button { finish.toggle() } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: finish ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(finish ? KhaytDesign.brand : KhaytDesign.note)
-                        Text(L10n.tr("outside.mark_finished"))
-                            .font(.khayt(14.5, .medium, relativeTo: .subheadline))
-                            .foregroundStyle(KhaytDesign.ink)
-                        Spacer(minLength: 0)
-                    }
+                // A native switch: the iOS idiom (the Mac's checkbox is the
+                // macOS one).
+                Toggle(L10n.tr("outside.mark_finished"), isOn: $finish)
+                    .font(.khayt(14.5, .medium, relativeTo: .subheadline))
+                    .foregroundStyle(KhaytDesign.ink)
+                    .tint(KhaytDesign.brand)
+                    .disabled(saving)
                     .padding(.horizontal, 14).frame(minHeight: 48)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(saving)
-                .accessibilityAddTraits(finish ? .isSelected : [])
             }
         }
     }
