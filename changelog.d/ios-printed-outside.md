@@ -1,0 +1,1 @@
+- iPhone: "Printed outside Khayt…" on a job, as on the Mac (#2751). For a print started on the printer itself or straight from a slicer, choose the printer and the print from its own history; the Mac or desktop keeps its time-lapse with the job and can mark the job finished. A Mac or desktop that cannot read printer histories for the phone yet is said to, plainly.
