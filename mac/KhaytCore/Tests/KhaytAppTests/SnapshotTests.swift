@@ -513,6 +513,7 @@ import KhaytCore
             ]
             try render(PrintedOutsideSheet(shop: shop, subject: subject, pretend: (printer.id, prints)),
                        "21c-printed-outside", size: CGSize(width: PrintedOutsideSheet.width, height: 560))
+        }
         // Page 29, frame 5, in the sheet the app OPENS for Edit Job (JobSheet,
         // not the retired EditJobSheet above): a printing job's "Printing on".
         if let printing = shop.orders.first(where: { $0.status == "printing" }) {
