@@ -415,6 +415,11 @@
 "order.detail.complete" = "Pedido concluído";
 "order.detail.due_date" = "Data de vencimento";
 "order.detail.printer" = "Impressora";
+"order.detail.printing_on" = "Imprimindo em";
+"order.detail.choose_printer" = "Escolher uma impressora…";
+"order.detail.printing_on_unknown" = "O Khayt não sabe qual impressora está imprimindo este trabalho, então a foto final e o timelapse não podem ser guardados com ele. Escolha a impressora.";
+"order.detail.printing_on_kept" = "Quando esta impressão terminar em %@, a foto final e o timelapse serão guardados com este trabalho, como num trabalho enviado pelo Khayt.";
+"order.detail.no_longer_printing" = "Este trabalho não está mais sendo impresso, então a impressora não foi alterada.";
 
 "stage.short.pending" = "Pendente";
 "stage.short.printing" = "Imprimindo";

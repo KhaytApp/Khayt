@@ -2049,12 +2049,22 @@ final class KhaytAPIClient: ObservableObject {
         return []
     }
 
-    func assignMachine(orderId: String, machineId: String?) async throws {
+    /// `onlyWhilePrinting` is "Printing on": written only to a job that is
+    /// still printing — checked inside the book's write, or, with no book, on
+    /// a fresh read of the job just before the `PATCH`, because `orderPatch`
+    /// itself does not look at the status.
+    func assignMachine(orderId: String, machineId: String?, onlyWhilePrinting: Bool = false) async throws {
         if let reader, let book, book.exists {
             let machines = (try? await reader.machines()) ?? []
             if try await writeLocally({
-                try $0.assignMachine(orderId: orderId, machineId: machineId, machines: machines)
+                try $0.assignMachine(orderId: orderId, machineId: machineId, machines: machines,
+                                     onlyWhilePrinting: onlyWhilePrinting)
             }) { return }
+        }
+        if onlyWhilePrinting {
+            guard machineId?.isEmpty == false,
+                  let fresh = try await fetchQueue().first(where: { $0.id == orderId }),
+                  fresh.status == OrderStatus.printing.rawValue else { throw BookWriter.NotPrinting() }
         }
         let encodedId = try encodeOrderIdForPath(orderId)
         // [String: String?] encodes a nil value as JSON null (unassign).
