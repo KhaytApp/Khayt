@@ -220,6 +220,81 @@ extension LanServer {
         }
     }
 
+    // ── PRINTED OUTSIDE KHAYT, FROM A PHONE (page 29, frame 6) ───────────
+    //
+    // The phone cannot reach a printer, so this Mac reads the printer's own
+    // history for it: `GET /api/machines/:id/history` and `POST
+    // /api/orders/:id/printed-outside`, as `lib/lan-server.js` serves them.
+    // The rules are `lib/lan-rest.js` historyTarget / historyBody /
+    // printedOutside; the two GETs are this Mac's (`Shop.outsideReads`), and
+    // the phone never hands over a path or a URL: it names a machine, a print
+    // and a job, and the time-lapse is matched HERE from a fresh read.
+
+    nonisolated static func historyPath(_ path: String) -> String? {
+        guard let (id, rest) = restSegment(path, under: "/api/machines/"), rest == "history", !id.isEmpty else { return nil }
+        return id
+    }
+
+    nonisolated static func printedOutsidePath(_ path: String) -> String? {
+        guard let (id, rest) = restSegment(path, under: "/api/orders/"), rest == "printed-outside", !id.isEmpty else { return nil }
+        return id
+    }
+
+    static func unreadable(_ error: Error) -> Response {
+        let said = String(String(describing: error).prefix(160))
+        return .json(502, jsonText(["error": .string("Could not read the printer's history: \(said)"),
+                                    "code": .string("printer-unreadable")]))
+    }
+
+    /// The printer's recent prints, by size only, for a signed phone.
+    func printedOutsideHistory(_ machineId: String) async -> Response {
+        guard let read = host.printedOutsideReads else { return .json(404, Self.errorBody("Not found")) }
+        guard let target = try? await host.engine.lanRest("historyTarget", store: restBookNow,
+                                                          args: [.string(machineId)]) else {
+            return .json(500, Self.errorBody("The book could not be read"))
+        }
+        // `{ machine }` is "go ahead"; anything else is the refusal itself.
+        guard target.status == 200, case .object(let o) = target.body, o["machine"] != nil else {
+            return Self.restResponse(target)
+        }
+        do {
+            let prints = try await read(machineId)
+            return Self.restResponse(try await host.engine.lanHistoryBody(prints: prints))
+        } catch {
+            return Self.unreadable(error)
+        }
+    }
+
+    /// Keep a print from the printer's history with a job, for a signed phone.
+    /// Every refusal is decided BEFORE the printer is asked anything: the rule
+    /// with no prints can only fail on the print itself ("not in history")
+    /// when everything else is fine.
+    func printedOutsideKeep(_ request: Request, orderId: String) async -> Response {
+        guard let write = host.restWrite, let read = host.printedOutsideReads else {
+            return .json(404, Self.errorBody("Not found"))
+        }
+        guard let body = Self.body(request.body) else { return .json(400, #"{"error":"Invalid JSON"}"#) }
+        func ctx(_ prints: JSONValue) -> JSONValue {
+            guard case .object(var c) = restContext() else { return .object(["prints": prints]) }
+            c["prints"] = prints
+            return .object(c)
+        }
+        guard let pre = try? await host.engine.lanRest("printedOutside", store: restBookNow,
+                                                       args: [.string(orderId), body, ctx(.array([]))]) else {
+            return .json(500, Self.errorBody("The book could not be read"))
+        }
+        let notInHistory: Bool = {
+            guard pre.status == 409, case .object(let b) = pre.body else { return false }
+            return b["code"] == .string("not-in-history")
+        }()
+        guard notInHistory, case .object(let o) = body, case .string(let machineId)? = o["machineId"] else {
+            return Self.restResponse(pre)
+        }
+        let prints: JSONValue
+        do { prints = try await read(machineId) } catch { return Self.unreadable(error) }
+        return await commit("printedOutside", [.string(orderId), body, ctx(prints)], write: write)
+    }
+
     nonisolated static func restResponse(_ out: KhaytEngine.LanRestOutcome) -> Response {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -377,6 +452,9 @@ extension Shop {
     static func applyLanRestWrite(into root: inout [String: JSONValue], engine: KhaytEngine, words: Words,
                                   op: String, args: [JSONValue]) async throws -> LanRestApplied {
         if op == "orderApprove" { return try await applyLanRestApproval(into: &root, engine: engine, args: args) }
+        if op == "printedOutside" {
+            return try await applyLanPrintedOutside(into: &root, engine: engine, words: words, args: args)
+        }
         guard op == "orderPatch", let (id, stage) = lanStatusMove(in: root, args: args) else {
             return LanRestApplied(outcome: try await applyLanRest(into: &root, engine: engine, op: op, args: args))
         }
@@ -400,6 +478,39 @@ extension Shop {
         // move on the board does.
         clearPrintNext(&moved, acceptedFrom: before,
                        now: rows(moved, "printLog").first { recordId($0) == id })
+        root = moved
+        let out = try await applyLanRest(into: &root, engine: engine, op: op, args: args)
+        return LanRestApplied(outcome: out, move: LanRestMove(jobId: id, before: before, outcome: move))
+    }
+
+    /// `POST /api/orders/:id/printed-outside` inside the write (page 29,
+    /// frame 6). The rule decides on the book as it is now; with `finish`, the
+    /// move to Completed is THIS Mac's move (`applyMove`: the filament off the
+    /// shelf, the log, and what the move owes once the write commits), as
+    /// `orderPatch`'s status is above. Then the rule runs again on the moved
+    /// book, where the job is finished, so it sets only the printer and the
+    /// time-lapse.
+    static func applyLanPrintedOutside(into root: inout [String: JSONValue], engine: KhaytEngine, words: Words,
+                                       args: [JSONValue]) async throws -> LanRestApplied {
+        let op = "printedOutside"
+        let check = try await engine.lanRest(op, store: .object(lanRestBook(from: root)), args: args)
+        guard check.changed != nil, args.count >= 2, case .string(let id) = args[0],
+              case .object(let body) = args[1], body["finish"] == .bool(true),
+              let before = rows(root, "printLog").first(where: { recordId($0) == id }),
+              case .object(let job) = before, case .string(let status)? = job["status"],
+              !Shop.finishedStatuses.contains(status) else {
+            return LanRestApplied(outcome: try await applyLanRest(into: &root, engine: engine, op: op, args: args))
+        }
+        var moved = root
+        let move: MoveOutcome
+        do {
+            move = try await applyMove(to: &moved, id: id, stage: .completed, engine: engine, words: words, actor: nil)
+        } catch let refused as MoveRefused {
+            let body: JSONValue = .object(["error": .string("Move refused"),
+                                           "code": .string(refused.code ?? "refused"),
+                                           "params": .object(refused.params)])
+            return LanRestApplied(outcome: KhaytEngine.LanRestOutcome(status: 409, body: body, store: nil))
+        }
         root = moved
         let out = try await applyLanRest(into: &root, engine: engine, op: op, args: args)
         return LanRestApplied(outcome: out, move: LanRestMove(jobId: id, before: before, outcome: move))

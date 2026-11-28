@@ -92,8 +92,6 @@ struct FinishedStatusTests {
          "The maintenance card's cache key, same reason: the real meter is KhaytMaintenance.hoursMeter."),
         ("canMoveJobs && job.status == \"completed\" && job.deliveredAt == nil",
          "Offers Mark Delivered. An older book's \"delivered\" status is already handed over, so it must NOT match."),
-        ("if ended == \"completed\", let files {",
-         "Moonraker's word for how a PRINT in the printer's own history ended, not a job's status (Printed outside Khayt)."),
     ]
 
     @Test("no screen decides on its own what finished means")
