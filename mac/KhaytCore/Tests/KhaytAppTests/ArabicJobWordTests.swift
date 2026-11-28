@@ -73,6 +73,29 @@ struct ArabicJobWordTests {
             """))
     }
 
+    /// The widget's strings live apart, in `.strings` files, English beside Arabic.
+    @Test("the widget says «الطلب» too")
+    func widget() throws {
+        let dir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/KhaytWidgets/Localization")
+        func read(_ lang: String) throws -> [String: String] {
+            let text = try String(contentsOf: dir.appending(path: "\(lang).lproj/Localizable.strings"), encoding: .utf8)
+            let line = try Regex(#""([^"]+)"\s*=\s*"((?:[^"\\]|\\.)*)";"#)
+            return Dictionary(text.matches(of: line).compactMap { m in
+                m.output[1].substring.flatMap { k in m.output[2].substring.map { (String(k), String($0)) } }
+            }, uniquingKeysWith: { a, _ in a })
+        }
+        let en = try read("en"), ar = try read("ar")
+        #expect(!en.isEmpty && !ar.isEmpty, "the widget's strings moved")
+        let job = try Regex(#"(?i)\bjobs?\b"#)
+        let offences = en.filter { $0.value.contains(job) }.compactMap { key, _ -> String? in
+            guard let a = ar[key], !Self.arabicWords(a).intersection(Self.retired).isEmpty else { return nil }
+            return "\(key): «\(a)»"
+        }
+        #expect(offences.isEmpty, Comment(rawValue: offences.sorted().joined(separator: "\n")))
+    }
+
     @Test("the strings named as mixed still exist and still say job")
     func mixedIsCurrent() throws {
         let all = Dictionary(try Self.entries().map { ($0.key, $0.en) }, uniquingKeysWith: { a, _ in a })
