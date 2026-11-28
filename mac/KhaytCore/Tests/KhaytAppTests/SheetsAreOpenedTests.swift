@@ -39,7 +39,9 @@ struct SheetsAreOpenedTests {
     @Test("every sheet is constructed somewhere in the app, or named as retired")
     func opened() throws {
         let files = try Self.sources()
-        let declared = files.flatMap { f in Self.sheets(in: f.text).map { (sheet: $0, file: f.name) } }
+        // A capture scene's own props (`StatusLabelSheet`) are not app sheets.
+        let declared = files.filter { !$0.name.hasPrefix("Snapshot") }
+            .flatMap { f in Self.sheets(in: f.text).map { (sheet: $0, file: f.name) } }
         #expect(declared.count > 20, "the sheets moved — this test is reading the wrong directory")
         let app = files.filter { !$0.name.hasPrefix("Snapshot") }
         var unopened: [String] = []
