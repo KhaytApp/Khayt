@@ -94,7 +94,7 @@ struct Review51Tests {
         #expect(en.counting(1, "mac.board_unplaced").hasPrefix("1 job is"))
         let ar = Words()
         await ar.load("ar", engine: try KhaytEngine())
-        #expect(ar.counting(2, "mac.board_finished_elsewhere").hasPrefix("عملان"))
+        #expect(ar.counting(2, "mac.board_finished_elsewhere").hasPrefix("طلبان"))
         #expect(ar.counting(1, "mac.board_finished_elsewhere").contains("واحد"))
         #expect(!ar.counting(1, "mac.board_finished_elsewhere").contains("1 "))
         for key in ["mac.board_finished_elsewhere", "mac.board_unplaced"] {
