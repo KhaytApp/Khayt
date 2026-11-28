@@ -40,20 +40,34 @@ final class PrintedOutsideTests: XCTestCase {
     // ── The history ──────────────────────────────────────────────────
 
     func testTheHistoryIsTheEndedPrintsNewestFirst() async throws {
+        // The pinned shape (Dev Hub with Electron): `{prints:[…]}`, endedAt
+        // ISO 8601 UTC.
         OutsideMac.history = (200, #"""
-        [{"id":"00004D","filename":"Hook.gcode","status":"completed","endedAt":1764300000,"durationS":3600,"timelapse":null},
+        {"prints":[
+         {"id":"00004D","filename":"Hook.gcode","status":"completed","endedAt":"2026-11-28T03:20:00Z","durationS":3600,"timelapse":null},
          {"id":"00004F","filename":"Lid.gcode","status":"in_progress","endedAt":null,"durationS":100,"timelapse":null},
-         {"id":"00004E","filename":"Bracket.gcode","status":"cancelled","endedAt":"2026-11-28T10:00:00Z","durationS":7680,"timelapse":{"sizeBytes":59000000}}]
+         {"id":"00004E","filename":"Bracket.gcode","status":"cancelled","endedAt":"2026-11-28T10:00:00.250Z","durationS":7680,"timelapse":{"sizeBytes":59000000}}]}
         """#, true)
         let answer = await client().printerHistory(machineId: "u1")
         guard case .prints(let prints) = answer else { return XCTFail("\(answer)") }
         XCTAssertEqual(prints.map(\.id), ["00004E", "00004D"], "a running print is not offered; newest first")
         XCTAssertEqual(prints[0].timelapse?.sizeBytes, 59_000_000)
-        XCTAssertEqual(prints[1].endedAt, Date(timeIntervalSince1970: 1_764_300_000), "epoch seconds")
+        XCTAssertEqual(prints[1].endedAt, ISO8601DateFormatter().date(from: "2026-11-28T03:20:00Z"))
+        XCTAssertNil(prints[1].timelapse)
         XCTAssertTrue(prints[0].line().hasPrefix("Cancelled "))
         XCTAssertTrue(prints[1].line().hasPrefix("Finished "))
         XCTAssertEqual(OutsideMac.asked, ["GET /api/machines/u1/history"])
         XCTAssertTrue(OutsideMac.signedRequests.allSatisfy { $0 }, "signed by this phone")
+    }
+
+    /// Not the pinned shape, still read: a bare array, epoch seconds or
+    /// milliseconds.
+    func testOtherSpellingsOfTheHistoryAreStillRead() {
+        let body = Data(#"[{"id":7,"status":"completed","endedAt":1764300000},{"id":"8","status":"error","endedAt":1764300100000}]"#.utf8)
+        guard case .prints(let prints) = PrintedOutside.readHistory(status: 200, body: body, signed: true) else { return XCTFail() }
+        XCTAssertEqual(prints.map(\.id), ["8", "7"])
+        XCTAssertEqual(prints[1].endedAt, Date(timeIntervalSince1970: 1_764_300_000))
+        XCTAssertEqual(prints[0].endedAt, Date(timeIntervalSince1970: 1_764_300_100))
     }
 
     func testAMacWithoutTheRouteIsSaidPlainly() async {
