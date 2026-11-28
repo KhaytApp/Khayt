@@ -1,0 +1,1 @@
+- **Tests: the printers' own serial numbers and network addresses are made-up ones now.** Test data and one code comment used a real printer's serial, CPU serial and MAC address; they are replaced with synthetic values of the same shape (inside the recorded network packets too, at the same length). Nothing the app does changes.
