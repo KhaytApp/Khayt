@@ -6657,6 +6657,56 @@ ipcMain.handle('hub:set-app-language', (_e, lang, strings) => {
 ipcMain.handle('hub:printer-history', async (_e, { machine, limit } = {}) =>
   fetchPrinterHistory(machine, limit));
 
+/* PRINTED OUTSIDE KHAYT (Figma page 29, frame 6; the Mac's #2751). Two
+ * read-only GETs on a Klipper printer, its recent history and its camera
+ * folder; the rules are lib/printed-outside.js. Nothing is sent to the
+ * printer, and nothing is written here: the window keeps the print with the
+ * job in its own save.
+ *
+ * The window is told each print's time-lapse by SIZE only. The stored record
+ * (camera file names, lib/webcam.js timelapseRecord) is worked out here from a
+ * fresh read when the shop chooses a print, so the window never builds a name.
+ *
+ * KHAYT_E2E_PRINTER_READS, honoured only in an unpackaged build, names a JSON
+ * file of { "<path>": <body> } that stands in for the printer, as
+ * KHAYT_E2E_TRASH_DIR stands in for the Trash: an e2e has no printer. */
+const PrintedOutside = require('./lib/printed-outside.js');
+async function printedOutsideReads(machine) {
+  const stand = !app.isPackaged && process.env.KHAYT_E2E_PRINTER_READS;
+  const read = stand
+    ? async (p) => {
+      const all = JSON.parse(await fs.promises.readFile(stand, 'utf8'));
+      if (!(p in all)) throw new Error('Printer answered HTTP 404');
+      return all[p];
+    }
+    : (p) => moonrakerRead(machine, p, 15000);
+  const type = machine && machine.printerApi && machine.printerApi.type;
+  if (type !== 'moonraker') throw new Error(`Only Klipper/Moonraker printers keep a job history ${FLAVOR_NAME} can read`);
+  const history = await read(PrintedOutside.HISTORY_PATH);
+  // A camera folder that does not answer only means no time-lapses are offered.
+  let files = null;
+  try { files = await read(PrintedOutside.CAMERA_PATH); } catch (_) { files = null; }
+  return PrintedOutside.prints(history, files);
+}
+
+ipcMain.handle('hub:printed-outside-list', async (_e, { machine } = {}) => {
+  try {
+    const list = await printedOutsideReads(machine);
+    return { ok: true, prints: list.map((p) => ({
+      id: p.id, filename: p.filename, status: p.status, endedAt: p.endedAt, seconds: p.seconds,
+      lapse: p.lapse ? { bytes: p.lapse.bytes } : null,
+    })) };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
+ipcMain.handle('hub:printed-outside-record', async (_e, { machine, historyId } = {}) => {
+  try {
+    const p = PrintedOutside.printById(await printedOutsideReads(machine), historyId);
+    if (!p) return { ok: false, error: 'not_in_history' };
+    return { ok: true, record: p.lapse ? PrintedOutside.record(machine.id, p.lapse, new Date().toISOString()) : null };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
 // Inventory ▸ Import from Spoolman. Read-only, on this network only (the same
 // guard as a printer host), no redirects, 8 s a page — lib/main/spoolman-fetch.js.
 // The window maps the rows with lib/spoolman-import.js and adds them.
