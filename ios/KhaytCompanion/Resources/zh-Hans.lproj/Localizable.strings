@@ -415,6 +415,11 @@
 "order.detail.complete" = "订单完成";
 "order.detail.due_date" = "截止日期";
 "order.detail.printer" = "打印机";
+"order.detail.printing_on" = "正在打印的打印机";
+"order.detail.choose_printer" = "选择打印机…";
+"order.detail.printing_on_unknown" = "Khayt 不知道哪台打印机在打印此任务，因此无法保存其完成照片和延时摄影。请选择所用的打印机。";
+"order.detail.printing_on_kept" = "此打印在 %@ 上完成时，其完成照片和延时摄影会像从 Khayt 发送的任务一样保存到此任务。";
+"order.detail.no_longer_printing" = "此任务已不在打印，因此未更改其打印机。";
 
 "stage.short.pending" = "待处理";
 "stage.short.printing" = "打印中";

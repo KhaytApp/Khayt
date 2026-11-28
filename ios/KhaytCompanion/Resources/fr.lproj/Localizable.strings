@@ -415,6 +415,11 @@
 "order.detail.complete" = "Commande terminée";
 "order.detail.due_date" = "Date d’échéance";
 "order.detail.printer" = "Imprimante";
+"order.detail.printing_on" = "Imprimé sur";
+"order.detail.choose_printer" = "Choisir une imprimante…";
+"order.detail.printing_on_unknown" = "Khayt ne sait pas quelle imprimante imprime ce travail : sa photo de fin et son timelapse ne peuvent pas y être joints. Choisissez l’imprimante.";
+"order.detail.printing_on_kept" = "Quand cette impression se termine sur %@, sa photo de fin et son timelapse sont joints à ce travail, comme pour un travail envoyé depuis Khayt.";
+"order.detail.no_longer_printing" = "Ce travail n’est plus en impression : son imprimante n’a pas été changée.";
 
 "stage.short.pending" = "En attente";
 "stage.short.printing" = "En impression";
