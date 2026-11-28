@@ -598,7 +598,8 @@ async function renderMachineHeads() {
     const entry = ((typeof machineStatusCache !== 'undefined' && machineStatusCache) || {})[m.id];
     const answering = !!(entry && !entry.error);
     const had = _headTags.get(m.id);
-    if (answering && window.hubAPI?.printerSpoolTags && (!had || Date.now() - had.at > HEAD_TAGS_EVERY_MS)) {
+    // Only a printer that says how many heads it has is asked what they hold.
+    if (answering && Number.isInteger(entry.heads) && entry.heads > 0 && window.hubAPI?.printerSpoolTags && (!had || Date.now() - had.at > HEAD_TAGS_EVERY_MS)) {
       _headTags.set(m.id, { at: Date.now(), heads: had ? had.heads : [] });
       window.hubAPI.printerSpoolTags(m).then((r) => {
         if (r && r.ok) { _headTags.set(m.id, { at: Date.now(), heads: Array.isArray(r.heads) ? r.heads : [] }); paintMachineHeads(m.id); }
@@ -632,7 +633,11 @@ function machineHeadsRows(m) {
   const LC = (typeof KhaytLoadedColours !== 'undefined') ? KhaytLoadedColours : null;
   const live = LC ? LC.normalizeLoaded(entry.loaded) : [];
   const links = (m.headSpools && typeof m.headSpools === 'object') ? m.headSpools : {};
-  const count = Math.max(4, tags.length, live.length ? Math.max(...live.map((l) => l.slot)) + 1 : 0);
+  // As many heads as the printer SAYS it has (status.heads: Klipper's
+  // extruder, extruder1…, lib/moonraker.js discover). No count, no heads:
+  // a single nozzle with an AMS has one head, and a tray is not a head
+  // (Figma page 29; Dev Hub, Nov 28).
+  const count = Number.isInteger(entry.heads) && entry.heads > 0 ? entry.heads : 0;
   const rows = [];
   for (let i = 0; i < Math.min(count, 16); i++) {
     const tag = tags[i] || null;
@@ -643,33 +648,77 @@ function machineHeadsRows(m) {
   return rows;
 }
 
+/**
+ * One head as a NOZZLE (Figma page 29, frames 0 and 4): a block in the
+ * spool's colour on a nozzle tip, then the tool, the colour's NAME in bold,
+ * the material, the nozzle size and what the head holds; the same as the Mac's
+ * sheet (#2705). Never a colour code. ("Filament type, not colour name" is the
+ * compact Shop floor tile's rule, not this card's.) A head with a link opens the Link dialog.
+ */
+function _headNozzleHtml(m, r, ctx) {
+  const n = String(r.head + 1);
+  const tool = t('mach.heads_tool', { n });
+  const nozzle = ctx.nozzle;   // the machine's (no head carries its own yet); never invented
+  const material = r.tag ? [r.tag.material, r.tag.sub].filter(Boolean).join(' ')
+    : (r.live ? r.live.material : (r.spool && r.spool.material) || '');
+  const HS = (typeof KhaytHeadSpools !== 'undefined') ? KhaytHeadSpools : null;
+  const reportsEmpty = ctx.answering && !r.tag && !r.live;
+  let state;   // 'offline' | 'empty' | 'not-in-printer' | 'linked' | 'no-match' | 'not-linked'
+  if (!ctx.answering) state = 'offline';
+  else if (r.spool && (HS ? HS.shown(r.spool.id, reportsEmpty) : (reportsEmpty ? 'not-in-printer' : 'linked')) === 'not-in-printer') state = 'not-in-printer';
+  else if (!r.tag && !r.live) state = 'empty';
+  else if (r.spool) state = 'linked';
+  else if (r.tag && ctx.RT && ctx.RT.spoolMatch(r.tag, inventory).action === 'new') state = 'no-match';
+  else state = 'not-linked';
+  const hex = state === 'not-in-printer' ? (r.spool && r.spool.color) : r.hex;
+  const colourWord = hex && typeof spoolColourWord === 'function'
+    ? spoolColourWord({ hex, known: (r.spool && r.spool.colourVariant) || '' }) : '';
+  // The bold line is the colour's NAME (frame 4; the type alone is the Shop
+  // floor tile's), the material under it. No colour known: the material is the bold line.
+  const nameLine = state === 'offline' ? '—' : (state === 'empty' ? t('mach.heads_empty') : (colourWord || material));
+  const materialLine = (state === 'offline' || state === 'empty' || !colourWord) ? '' : material;
+  const status = {
+    offline: [t('mach.heads_not_answering'), ''],
+    empty: ['', ''],
+    'not-in-printer': [t('mach.heads_not_in_printer'), 'mnoz-amber'],
+    linked: [t('mach.heads_left', { left: _kgOrG(r.spool && r.spool.weight) || '0 g' }), 'mnoz-green'],
+    'no-match': [t('mach.heads_link'), 'mnoz-amber'],
+    'not-linked': [t('mach.heads_not_linked'), ''],
+  }[state];
+  const sizeLine = nozzle ? t('mach.heads_mm', { n: String(nozzle) }) : '';
+  const block = (state === 'offline' || state === 'empty' || !hex)
+    ? `<span class="mnoz-block mnoz-${state === 'offline' ? 'offline' : 'empty'}"></span>`
+    : `<span class="mnoz-block${state === 'not-in-printer' ? ' mnoz-faded' : ''}" style="background:${safeCssColor(hex)}"></span>`;
+  const glyph = `<span class="mnoz-glyph" aria-hidden="true">${block}<span class="mnoz-tip"></span></span>`;
+  const text = `<span class="mnoz-tool">${escapeHtml(tool)}</span>`
+    + `<span class="mnoz-name">${escapeHtml(nameLine)}</span>`
+    + (materialLine ? `<span class="mnoz-material">${escapeHtml(materialLine)}</span>` : '')
+    + (sizeLine ? `<span class="mnoz-size">${escapeHtml(sizeLine)}</span>` : '')
+    + (status[0] ? `<span class="mnoz-status ${status[1]}">${escapeHtml(status[0])}</span>` : '');
+  // Everything a screen reader needs, the colour by its name.
+  const label = [tool, nameLine, materialLine, sizeLine, status[0]].filter(Boolean).join(', ');
+  const linkable = state !== 'offline' && state !== 'empty';
+  return linkable
+    ? `<button type="button" class="mnoz" data-head-link="${escapeHtml(m.id)}" data-head="${r.head}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${glyph}${text}</button>`
+    : `<div class="mnoz mnoz-static" role="group" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${glyph}${text}</div>`;
+}
+
 function paintMachineHeads(machineId) {
   const el = document.querySelector(`#machinesList [data-machine-heads="${CSS.escape(machineId)}"]`);
   const m = machines.find((x) => x.id === machineId);
   if (!el || !m) return;
-  const RT = (typeof KhaytRfidTray !== 'undefined') ? KhaytRfidTray : null;
-  const rows = machineHeadsRows(m).map((r) => {
-    const n = String(r.head + 1);
-    const src = r.tag || r.live;
-    if (!src && !r.spool) return `<div class="mhead"><span class="mhead-dot mhead-empty" aria-hidden="true"></span><div class="mhead-text"><div class="mhead-title">${escapeHtml(t('mach.heads_nothing', { n }))}</div></div></div>`;
-    const maker = r.tag ? (r.tag.manufacturer || r.tag.vendor || '') : '';
-    const material = r.tag ? [r.tag.material, r.tag.sub].filter(Boolean).join(' ') : (r.live ? r.live.material : (r.spool && r.spool.material) || '');
-    // What the head holds, by colour NAME: the linked spool's own name when it
-    // has one, else the nearest everyday name for the colour shown; never its code.
-    const colourWord = r.hex && typeof spoolColourWord === 'function'
-      ? spoolColourWord({ hex: r.hex, known: (r.spool && r.spool.colourVariant) || '' }) : '';
-    const title = [t('mach.heads_tool', { n }), material, maker, colourWord].filter(Boolean).join(' · ');
-    const how = r.tag ? [t('mach.heads_tag_read'), _kgOrG(r.tag.weightG) ? t('mach.heads_spool_of', { size: _kgOrG(r.tag.weightG) }) : ''].filter(Boolean).join(' · ')
-      : (r.live ? t('mach.heads_set_on_printer') : '');
-    let linkLine;
-    if (r.spool) linkLine = `<div class="mhead-sub mhead-ink">${escapeHtml(t('mach.heads_linked', { spool: _spoolLabel(r.spool), left: _kgOrG(r.spool.weight) || '0 g' }))}</div>`;
-    else if (r.tag && RT && RT.spoolMatch(r.tag, inventory).action === 'new') linkLine = `<div class="mhead-sub mhead-amber">${escapeHtml(t('mach.heads_no_match'))}</div>`;
-    else linkLine = `<div class="mhead-sub">${escapeHtml(t('mach.heads_not_linked'))}</div>`;
-    const dot = r.hex ? `<span class="mhead-dot" style="background:${safeCssColor(r.hex)};box-shadow:0 0 0 1px var(--border-strong, rgba(127,127,127,0.6));" aria-hidden="true"></span>` : '<span class="mhead-dot mhead-empty" aria-hidden="true"></span>';
-    return `<div class="mhead">${dot}<div class="mhead-text"><div class="mhead-title">${escapeHtml(title)}</div>${how ? `<div class="mhead-sub">${escapeHtml(how)}</div>` : ''}${linkLine}</div>
-      <button type="button" class="btn small" data-head-link="${escapeHtml(m.id)}" data-head="${r.head}">${escapeHtml(t(r.spool ? 'mach.heads_change' : 'mach.heads_link'))}</button></div>`;
-  }).join('');
-  el.innerHTML = `<div class="mheads-eyebrow">${escapeHtml(t('mach.heads_title'))}</div>${rows}
+  const rows = machineHeadsRows(m);
+  // No head count from the printer: no strip at all (it reads :empty and hides).
+  if (!rows.length) { el.innerHTML = ''; return; }
+  const entry = ((typeof machineStatusCache !== 'undefined' && machineStatusCache) || {})[m.id] || {};
+  const ctx = {
+    answering: !!(entry && !entry.error),
+    nozzle: Number(m.nozzleDiameter) > 0 ? Number(m.nozzleDiameter) : null,
+    RT: (typeof KhaytRfidTray !== 'undefined') ? KhaytRfidTray : null,
+  };
+  // Tool 1 first in reading order: on the left, and on the right in Arabic (the row follows the page's direction).
+  el.innerHTML = `<div class="mheads-eyebrow">${escapeHtml(t('mach.heads_title'))}</div>
+    <div class="mnoz-row">${rows.map((r) => _headNozzleHtml(m, r, ctx)).join('')}</div>
     <button type="button" class="btn-link mheads-add" data-heads-add="1">${escapeHtml(t('mach.heads_add'))}</button>
     <div class="mheads-note">${escapeHtml(t('mach.heads_note'))}</div>`;
 }
@@ -854,7 +903,7 @@ function renderMachines() {
           : `<button class="btn danger small" data-act="del-mach" data-id="${m.id}">${escapeHtml(t('common.delete'))}</button>`}
         <div data-machine-detail="${escapeHtml(m.id)}" style="flex-basis:100%;">${retired ? '' : machineLiveDetailHtml(m)}</div>
         ${retired ? '' : `<div class="mach-needs" data-machine-needs="${escapeHtml(m.id)}" hidden></div>`}
-        ${(!retired && machineCatalogId(m) === 'snapmaker-u1') ? `<div class="mheads" data-machine-heads="${escapeHtml(m.id)}"></div>` : ''}
+        ${(!retired && m.printerApi && m.printerApi.type === 'moonraker') ? `<div class="mheads" data-machine-heads="${escapeHtml(m.id)}"></div>` : ''}
         ${nozzleHtml}
         ${specsHtml}
         ${(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m)) ? `

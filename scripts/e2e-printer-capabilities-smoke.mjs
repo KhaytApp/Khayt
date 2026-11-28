@@ -18,7 +18,7 @@ const api = (type, host) => ({ type, host, serial: 'SN', accessCode: 'x' });
 const machines = [
   { id: 'X1', name: 'Bambu X1C', color: '#3b82f6', printerModelName: 'Bambu Lab X1 Carbon', printerApi: api('bambu', '192.0.2.10') },
   { id: 'P1', name: 'Bambu P1P', color: '#f97316', printerModelName: 'Bambu Lab P1P', printerApi: api('bambu', '192.0.2.11') },
-  { id: 'U1', name: 'Workshop U1', color: '#22c55e', printerModelName: 'Snapmaker U1', printerApi: { type: 'moonraker', host: '192.0.2.12' } },
+  { id: 'U1', name: 'Workshop U1', color: '#22c55e', printerModelName: 'Snapmaker U1', nozzleDiameter: 0.4, printerApi: { type: 'moonraker', host: '192.0.2.12' } },
   { id: 'RS', name: 'Resin bay', color: '#a855f7', printerModelName: 'Elegoo Saturn 4 Ultra', printerApi: { type: 'moonraker', host: '192.0.2.13' } },
   { id: 'A1', name: 'Garage A1', color: '#eab308', printerModelName: 'Bambu Lab A1', printerApi: api('bambu', '192.0.2.14') },
 ];
@@ -29,7 +29,8 @@ const now = Date.now();
 const cache = {
   X1: { state: 'printing', progress: 62, lastUpdated: now },
   P1: { state: 'printing', progress: 18, lastUpdated: now },
-  U1: { state: 'idle', lastUpdated: now, loaded: [
+  // heads: what lib/moonraker.js discover counts (extruder, extruder1…), #2742.
+  U1: { state: 'idle', lastUpdated: now, heads: 4, loaded: [
     { slot: 0, hex: '#080A0D', material: 'PLA' }, { slot: 1, hex: '#FFFFFF', material: 'PETG' }, { slot: 2, hex: '#D62828', material: 'PLA' } ] },
   RS: { state: 'printing', progress: 40, lastUpdated: now },
   A1: { state: 'idle', lastUpdated: now },
@@ -86,15 +87,26 @@ async function run(lang) {
     ok(a1.switches.includes('light') && a1.note.length > 0, `${lang}: an A1's light is shown, with "not known"`);
     if (lang === 'en') ok(/Edit printer › Accessories/.test(p1.note), 'the P1P note says where to fix it');
 
-    // U1-1: what each head holds.
-    const heads = await window.evaluate(() => [...document.querySelectorAll('[data-machine-heads="U1"] .mhead')].map((h) => h.innerText.replace(/\s+/g, ' ')));
-    ok(heads.length === 4, `${lang}: four heads listed`);
+    // U1-1 / page 29 frame 4: each head as a nozzle in its spool colour, the
+    // tool, its colour NAME in bold, the material, the nozzle size, what it holds.
+    const nozzles = () => window.evaluate(() => [...document.querySelectorAll('[data-machine-heads="U1"] .mnoz')].map((h) => {
+      const r = h.getBoundingClientRect();
+      return { text: h.innerText.replace(/\s+/g, ' ').trim(), label: h.getAttribute('aria-label') || '', button: h.tagName === 'BUTTON',
+        dashed: !!h.querySelector('.mnoz-block.mnoz-empty'), bold: h.querySelector('.mnoz-name')?.textContent || '', x: r.left };
+    }));
+    const heads = await nozzles();
+    ok(heads.length === 4, `${lang}: four nozzles, as many as the printer says it has`);
+    ok(heads.every((h) => !/#[0-9a-f]{6}/i.test(h.text + h.label)), `${lang}: no head shows a colour code, in its text or its label`);
     if (lang === 'en') {
-      ok(/Tool 1 · PLA · Snapmaker/.test(heads[0]) && /Linked to Snapmaker PLA Black · 640 g left/.test(heads[0]) && /Change…/.test(heads[0]), 'tool 1: its tag, and the spool it is linked to');
-      ok(/No spool in your inventory matches this tag/.test(heads[1]), 'tool 2: a tag that matches nothing says so');
-      ok(/Set on the printer · no tag/.test(heads[2]) && /Not linked to a spool/.test(heads[2]), 'tool 3: set on the printer, no tag');
-      ok(/Tool 4 · Nothing loaded/.test(heads[3]), 'tool 4: nothing loaded');
+      ok(heads[0].text === 'Tool 1 Black PLA 0.4 mm 640 g left' && heads[0].button, 'tool 1: Black, PLA, its nozzle, the linked spool\'s grams left');
+      ok(heads[0].bold === 'Black' && /Black/.test(heads[0].label), 'tool 1: its colour by name in bold, and in its label');
+      ok(heads[1].text === 'Tool 2 White PETG 0.4 mm Link…', 'tool 2: a tag that matches no spool offers Link…');
+      ok(heads[2].text === 'Tool 3 Red PLA 0.4 mm Not linked to a spool', 'tool 3: set on the printer, not linked');
+      ok(heads[3].text === 'Tool 4 Empty 0.4 mm' && heads[3].dashed && !heads[3].button, 'tool 4: empty, dashed, nothing to click');
+    } else {
+      ok(heads[0].x > heads[3].x, `${lang}: right to left, tool 1 on the right`);
     }
+    ok(await window.evaluate(() => !document.querySelector('[data-machine-heads="X1"] .mnoz')), `${lang}: a printer that gives no head count draws no heads`);
     if (shot) await (await window.$('#machinesList')).screenshot({ path: path.join(shot, `p134-cap1-u1-1-${lang}.png`) });
 
     // U1-2: link tool 2 to a new spool filled in from its tag.
@@ -153,11 +165,23 @@ async function run(lang) {
       const moved = await window.evaluate(() => machines.find((m) => m.id === 'U1').headSpools);
       ok(moved['2'] === 'S2' && !('0' in moved), 'linking it to tool 3 took it out of tool 1');
       ok(moved['1'] === after.made.id, 'tool 2 keeps its own spool');
-      const shown = await window.evaluate(() => [...document.querySelectorAll('[data-machine-heads="U1"] .mhead')].map((h) => h.innerText.replace(/\s+/g, ' ')));
-      ok(!/Linked to Snapmaker PLA Black/.test(shown[0]) && /Linked to Snapmaker PLA Black/.test(shown[2]), 'the card shows it in tool 3 only');
+      const shown = await nozzles();
+      ok(!/640 g left/.test(shown[0].text) && /640 g left/.test(shown[2].text), 'the card shows it in tool 3 only');
       // Colours by NAME, never a code (lib/colour-name.js, #2736; Turki, Nov 27).
-      ok(shown.every((h) => !/#[0-9a-f]{6}/i.test(h)), 'no head row shows a hex code');
-      ok(/Tool 3 · PLA · Snapmaker · Black/.test(shown[2]), 'tool 3 names its colour');
+      ok(shown.every((h) => !/#[0-9a-f]{6}/i.test(h.text + h.label)), 'no head shows a hex code');
+      ok(shown[2].bold === 'Black' && /Black/.test(shown[2].label), 'tool 3 names its colour');
+      // A linked spool the printer no longer reports: the link stays, and says so.
+      await window.evaluate(() => {
+        machineStatusCache.U1 = Object.assign({}, machineStatusCache.U1, { loaded: machineStatusCache.U1.loaded.filter((l) => l.slot !== 2) });
+        setHeadTags('U1', [null, null, null, null]); renderMachines();
+      });
+      await window.waitForTimeout(250);
+      ok((await nozzles())[2].text === 'Tool 3 Black PLA 0.4 mm Not in the printer now', 'tool 3: its spool was taken out, the link kept and said');
+      // The printer stops answering: every head says so.
+      await window.evaluate(() => { machineStatusCache.U1 = Object.assign({}, machineStatusCache.U1, { error: 'timeout' }); renderMachines(); });
+      await window.waitForTimeout(250);
+      ok((await nozzles()).every((h) => /Printer not answering/.test(h.text) && !h.button), 'a printer that is not answering: every head says so, and none links');
+      await window.evaluate((c) => { machineStatusCache.U1 = c; }, cache.U1);
       const row = await window.evaluate((id) => {
         if (typeof renderInventory === 'function') renderInventory();
         const r = document.querySelector(`tr[data-inv-id="${id}"]`);

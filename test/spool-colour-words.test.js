@@ -41,7 +41,9 @@ test('every place the window shows a spool\'s colour asks for its words, not its
   assert.match(inv, /const tagColour = spoolColourWord\(\{ hex: nfcData\.hex, known: nfcData\.colorName \|\| '' \}\);/, 'NFC scan');
   assert.match(read('dashboard.js'), /dash-low-spool">\$\{colourSwatchHtml\(i\.color, 8\)\}/, 'dashboard low stock');
   const mach = read('machines.js');
-  assert.match(mach, /spoolColourWord\(\{ hex: r\.hex, known: \(r\.spool && r\.spool\.colourVariant\) \|\| '' \}\)/, 'printer head rows');
+  // A head as a nozzle: its colour by NAME in bold, the material under it (page 29, frame 4).
+  assert.match(mach, /spoolColourWord\(\{ hex, known: \(r\.spool && r\.spool\.colourVariant\) \|\| '' \}\)/, 'printer heads');
+  assert.match(mach, /const nameLine = state === 'offline' \? '—' : \(state === 'empty' \? t\('mach\.heads_empty'\) : \(colourWord \|\| material\)\);/, 'a head\'s bold line is its colour name');
   assert.match(mach, /const word = typeof spoolColourWord === 'function' \? spoolColourWord\(s\)/, 'a linked spool\'s label');
   assert.match(read('kanban.js'), /const word = spoolColourWord\(inv\);/, 'job card swatch');
   const conv = read('converter-spools.js');
