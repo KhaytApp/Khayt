@@ -35,6 +35,9 @@ struct OrderDetailPage: View {
     let onChanged: () async -> Void
 
     @State private var machines: [MachineInfo] = []
+    /// Set when "Printing on" was refused because the job had stopped
+    /// printing and the queue no longer holds it to say what it is now.
+    @State private var stoppedPrinting = false
     @State private var isUpdating = false
     @State private var errorMessage: String?
     @State private var payment: BookWriter.PaymentState?
@@ -144,6 +147,7 @@ struct OrderDetailPage: View {
                                    live: order.status == "printing" ? printers.reading(for: order.machineId) : nil,
                                    trackCurrent: rule.flatMap(JobSteps.trackCurrent),
                                    isUpdating: isUpdating, machines: machines,
+                                   printingOnOffered: !stoppedPrinting,
                                    onSetStatus: { st in Task { await setStatus(st) } },
                                    onAssignMachine: { id in Task { await assignMachine(id) } })
                     // A viewer's cloud sign-in moves nothing (`ReadOnlyGate`).
@@ -554,10 +558,12 @@ struct OrderDetailPage: View {
     }
 
     private func assignMachine(_ machineId: String?) async {
+        guard !isUpdating else { return }
         isUpdating = true
         defer { isUpdating = false }
+        let printingOn = order.status == OrderStatus.printing.rawValue
         do {
-            try await api.assignMachine(orderId: order.id, machineId: machineId)
+            try await api.assignMachine(orderId: order.id, machineId: machineId, onlyWhilePrinting: printingOn)
             CompanionHaptics.success()
             errorMessage = nil
             let name = machines.first { $0.id == machineId }?.name
@@ -565,6 +571,17 @@ struct OrderDetailPage: View {
         } catch {
             errorMessage = error.localizedDescription
             CompanionHaptics.warning()
+            // It stopped printing since the page was drawn: show it as it is,
+            // so the picker goes away with the stage that offered it.
+            if error is BookWriter.NotPrinting {
+                await onChanged()
+                if let fresh = (try? await api.fetchQueue())?.first(where: { $0.id == order.id }) {
+                    order = fresh
+                }
+                // Gone from the queue is finished or cancelled: not printing
+                // either way, whatever the page last read.
+                stoppedPrinting = order.status == OrderStatus.printing.rawValue
+            }
         }
     }
 
@@ -572,6 +589,7 @@ struct OrderDetailPage: View {
     /// moved to Done leaves the queue, so the page keeps what it wrote rather
     /// than going blank under the person who just finished it.
     private func refresh(status: String, machineId: String?, machine: String?) async {
+        stoppedPrinting = false
         await onChanged()
         if let fresh = (try? await api.fetchQueue())?.first(where: { $0.id == order.id }) {
             order = fresh
@@ -782,6 +800,8 @@ struct OrderDetailContent: View {
     var trackCurrent: OrderStatus? = nil
     let isUpdating: Bool
     var machines: [MachineInfo] = []
+    /// False once a "Printing on" write found the job no longer printing.
+    var printingOnOffered = true
     let onSetStatus: (String) -> Void
     var onAssignMachine: ((String?) -> Void)? = nil
 
@@ -870,9 +890,21 @@ struct OrderDetailContent: View {
         return parts.joined(separator: " · ")
     }
 
+    private var isPrinting: Bool { order.status == OrderStatus.printing.rawValue && printingOnOffered }
+    /// The printers a job can be on: not retired, not under service — the
+    /// same in-service list the Mac's "Printing on" menu offers.
+    private var inService: [MachineInfo] { machines.filter(\.isAssignable) }
+    /// The in-service printer this job names, if it names one.
+    private var printingOnMachine: MachineInfo? {
+        guard let id = order.machineId, !id.isEmpty else { return nil }
+        return inService.first { $0.id == id }
+    }
+
     @ViewBuilder
     private var printerRow: some View {
-        if let onAssignMachine, !machines.isEmpty {
+        if isPrinting {
+            printingOnRow
+        } else if let onAssignMachine, !machines.isEmpty {
             Menu {
                 Button { onAssignMachine(nil) } label: {
                     Label(L10n.tr("common.unassigned"), systemImage: order.machineId == nil ? "checkmark" : "circle")
@@ -894,6 +926,72 @@ struct OrderDetailContent: View {
             .disabled(isUpdating)
         } else {
             row(L10n.tr("order.detail.printer")) { Text(order.machine ?? "—").foregroundStyle(KhaytDesign.ink) }
+        }
+    }
+
+    /// "Printing on" (Mac #2745, Figma page 29 frame 5): for a job that is
+    /// printing only. A print started on the printer itself has no printer in
+    /// Khayt, so its finish photo and time-lapse have no job to go to until
+    /// one is chosen here. No "Unassigned": the job is printing somewhere.
+    private var printingOnRow: some View {
+        let current = printingOnMachine
+        return VStack(alignment: .leading, spacing: 0) {
+            if let onAssignMachine, !inService.isEmpty {
+                Menu {
+                    ForEach(inService) { m in
+                        Button { onAssignMachine(m.id) } label: {
+                            Label(m.name ?? m.id, systemImage: current?.id == m.id ? "checkmark" : "printer")
+                        }
+                    }
+                } label: {
+                    printingOnValue(current, chevron: true)
+                }
+                .disabled(isUpdating)
+            } else {
+                printingOnValue(current, chevron: false)
+            }
+            printingOnNote(current)
+        }
+    }
+
+    /// The row: the printer, or "Choose a printer…" in amber. The same view
+    /// inside the menu and without it (no write, or the shots: `ImageRenderer`
+    /// cannot draw a `Menu`).
+    private func printingOnValue(_ current: MachineInfo?, chevron: Bool) -> some View {
+        let name = current.map { $0.name ?? $0.id } ?? (inService.isEmpty ? order.machine : nil)
+        return row(L10n.tr("order.detail.printing_on")) {
+            HStack(spacing: 6) {
+                Text(name ?? L10n.tr("order.detail.choose_printer"))
+                    .foregroundStyle(name == nil ? KhaytDesign.attention : KhaytDesign.ink)
+                if chevron {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2).foregroundStyle(KhaytDesign.note)
+                }
+            }
+        }
+    }
+
+    /// Amber when Khayt does not know the printer (none, or one that is not in
+    /// service); otherwise what choosing it does. Nothing while the printers
+    /// are still being read and the job names one.
+    @ViewBuilder
+    private func printingOnNote(_ current: MachineInfo?) -> some View {
+        if let current {
+            Text(L10n.format("order.detail.printing_on_kept", current.name ?? current.id))
+                .font(.khayt(12.5, relativeTo: .footnote))
+                .foregroundStyle(KhaytDesign.note)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14).padding(.bottom, 12)
+        } else if (order.machineId ?? "").isEmpty || !machines.isEmpty {
+            Label {
+                Text(L10n.tr("order.detail.printing_on_unknown"))
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+            }
+            .font(.khayt(12.5, .medium, relativeTo: .footnote))
+            .foregroundStyle(KhaytDesign.attention)
+            .padding(.horizontal, 14).padding(.bottom, 12)
         }
     }
 

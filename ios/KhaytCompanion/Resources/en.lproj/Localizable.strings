@@ -415,6 +415,11 @@
 "order.detail.complete" = "Order complete";
 "order.detail.due_date" = "Due date";
 "order.detail.printer" = "Printer";
+"order.detail.printing_on" = "Printing on";
+"order.detail.choose_printer" = "Choose a printer…";
+"order.detail.printing_on_unknown" = "Khayt does not know which printer is printing this job, so its finish photo and time-lapse cannot be kept with it. Choose the printer it is on.";
+"order.detail.printing_on_kept" = "When this print finishes on %@, its finish photo and time-lapse are kept with this job, as for a job sent from Khayt.";
+"order.detail.no_longer_printing" = "This job is no longer printing, so its printer was not changed.";
 
 "stage.short.pending" = "Pending";
 "stage.short.printing" = "Printing";

@@ -415,6 +415,11 @@
 "order.detail.complete" = "注文を完了";
 "order.detail.due_date" = "納期";
 "order.detail.printer" = "プリンター";
+"order.detail.printing_on" = "印刷中のプリンター";
+"order.detail.choose_printer" = "プリンターを選択…";
+"order.detail.printing_on_unknown" = "Khayt はこのジョブを印刷しているプリンターを知らないため、完成写真とタイムラプスを保存できません。プリンターを選択してください。";
+"order.detail.printing_on_kept" = "%@ でこの印刷が終わると、完成写真とタイムラプスが Khayt から送信したジョブと同じようにこのジョブに保存されます。";
+"order.detail.no_longer_printing" = "このジョブはもう印刷中ではないため、プリンターは変更されませんでした。";
 
 "stage.short.pending" = "保留中";
 "stage.short.printing" = "印刷中";
