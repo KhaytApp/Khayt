@@ -49,6 +49,8 @@ struct EditJobSheet: View {
     @State private var started = false
     /// A test, a gift, something for the shop itself. See `lib/business-scope.js`.
     @State private var nonBusiness = false
+    /// The printer a PRINTING job is on (page 29, frame 5). "" is "not known".
+    @State private var printingOn = ""
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
 
@@ -108,6 +110,13 @@ struct EditJobSheet: View {
                 }
             }
 
+            // PAGE 29, FRAME 5: a job printing on a printer Khayt did not send
+            // it to. Without its printer the finish photo and time-lapse have
+            // no job to go to (`print-finish-photo.jobFor` matches by machine).
+            if job?.status == "printing" {
+                printingOnRow
+            }
+
             // In the other app's words, which the shared catalogue has in every
             // language: it leaves the money, and it does not pretend the print
             // never ran.
@@ -140,7 +149,41 @@ struct EditJobSheet: View {
             priority = was.priority
             nonBusiness = job?.nonBusiness == true
             name = job?.project ?? subject.project
+            printingOn = job?.machineId ?? ""
         }
+    }
+
+    /// The machines a print can be on: in service, as the poller watches them.
+    private var printers: [Machine] { shop.machines.filter(\.inService) }
+
+    @ViewBuilder private var printingOnRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Text(shop.words.callIt("mac.printing_on")).foregroundStyle(.secondary).fixedSize()
+                Picker("", selection: $printingOn) {
+                    if printingOn.isEmpty || !printers.contains(where: { $0.id == printingOn }) {
+                        Text(shop.words.callIt("mac.choose_printer")).tag(printingOn)
+                    }
+                    ForEach(printers) { m in Text(verbatim: m.name).tag(m.id) }
+                }
+                .labelsHidden().fixedSize()
+            }
+            if let m = printers.first(where: { $0.id == printingOn }) {
+                Text(shop.words.callIt("mac.printing_on_kept", ["machine": .string(m.name)]))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Label(shop.words.callIt("mac.printing_on_unknown"), systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// The printer to write, or nil when it was not changed (or not chosen).
+    static func printer(was: String?, chosen: String, printing: Bool) -> String? {
+        guard printing, !chosen.isEmpty, chosen != (was ?? "") else { return nil }
+        return chosen
     }
 
     /// Khayt names the two raised levels and not the ordinary one, so this app
@@ -209,10 +252,14 @@ struct EditJobSheet: View {
         shop.moveProblem = nil
         // Only when it changed: an edit that did not touch it writes nothing.
         let mark: Bool? = nowNonBusiness != wasNonBusiness ? nowNonBusiness : nil
+        let machine = Self.printer(was: job?.machineId, chosen: printingOn, printing: job?.status == "printing")
         Task {
-            // ONE write for the fields and the Not business box. They were two,
-            // and a quit between them kept the first and dropped the second.
-            if !fields.isEmpty || mark != nil { await shop.editJob(id, fields: fields, nonBusiness: mark) }
+            // ONE write for the fields, the Not business box and the printer.
+            // They were two, and a quit between them kept the first and
+            // dropped the second.
+            if !fields.isEmpty || mark != nil || machine != nil {
+                await shop.editJob(id, fields: fields, nonBusiness: mark, printingOn: machine)
+            }
             if shop.moveProblem == nil { shop.clearQuestion() }
         }
     }

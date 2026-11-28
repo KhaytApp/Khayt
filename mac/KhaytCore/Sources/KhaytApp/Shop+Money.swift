@@ -1023,10 +1023,12 @@ extension Shop {
     /// between the two (⌘Q holds for a write in flight, and none was) saved
     /// the fields and dropped the box. One write is also one undo.
     @discardableResult
-    func editJob(_ id: Order.ID, fields: [String: JSONValue], nonBusiness: Bool? = nil) async -> Bool {
+    func editJob(_ id: Order.ID, fields: [String: JSONValue], nonBusiness: Bool? = nil,
+                 printingOn: String? = nil) async -> Bool {
         guard permitted("orders", "edit") else { return false }
         return await writeToOneOrder(id, named: words.callIt("mac.edit_job"), as: .person("orders", "edit")) { order, engine, root in
             OneOrderEdit(order: try await Self.jobEdited(order, fields: fields, nonBusiness: nonBusiness,
+                                                         printingOn: printingOn,
                                                          settings: Self.settings(root), engine: engine,
                                                          now: Date(), editId: Self.uid("edit")))
         }
@@ -1038,6 +1040,7 @@ extension Shop {
     /// write. With nothing to change the order comes back untouched, so the
     /// write path finds no change, stamps nothing and syncs nothing.
     static func jobEdited(_ order: JSONValue, fields: [String: JSONValue], nonBusiness: Bool?,
+                          printingOn: String? = nil,
                           settings: [String: JSONValue], engine: KhaytEngine,
                           now: Date, editId: String) async throws -> JSONValue {
         var out = order
@@ -1048,6 +1051,15 @@ extension Shop {
                                            now: now, editId: editId).order
         }
         if let nonBusiness { out = try await engine.setNonBusiness(out, on: nonBusiness) }
+        // The printer a PRINTING job is on (page 29, frame 5): `machineId` and
+        // nothing else, as `accept` sets it, so the finish photo and time-lapse
+        // find this job. Re-checked here, inside the write: a job that stopped
+        // printing since the sheet opened is left as it is.
+        if let printingOn, !printingOn.isEmpty, case .object(var o) = out,
+           case .string("printing")? = o["status"] {
+            o["machineId"] = .string(printingOn)
+            out = .object(o)
+        }
         return out
     }
 
