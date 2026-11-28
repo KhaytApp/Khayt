@@ -48,7 +48,8 @@ const openMenu = async (id) => {
   await window.waitForSelector('#jobPage .jp-more', { timeout: 8000 });
   await window.evaluate(() => { document.querySelector('#jobPage .jp-more').open = true; });
 };
-const runs = () => window.evaluate(() => [...document.querySelectorAll('#modalMount .pout-run')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()));
+// Isolates (U+2068/U+2069) keep a figure's own direction inside Arabic; they are invisible, so read without them.
+const runs = () => window.evaluate(() => [...document.querySelectorAll('#modalMount .pout-run')].map((r) => r.innerText.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()));
 
 try {
   await dismissWizard(window);
@@ -93,6 +94,9 @@ try {
       ok(/Cancelled/.test(list[1]) && !/Time-lapse/.test(list[1]), 'print 2: cancelled, no time-lapse');
     } else {
       ok(await window.evaluate(() => getComputedStyle(document.querySelector('#modalMount .pout')).direction) === 'rtl', 'ar: the sheet runs right to left');
+      // "34 MB" inside an Arabic line stays "34 MB", not "MB 34" (bidi): the size is isolated.
+      ok(await window.evaluate(() => /\u206834 MB\u2069/.test(document.querySelector('#modalMount .pout-lapse').textContent)), 'ar: the size keeps its own order inside Arabic');
+      ok(await window.evaluate(() => /\u2068SB Sphere Bolt · OUT-2\u2069/.test(document.querySelector('#modalMount .pout-for').textContent)), 'ar: the job keeps its own order inside Arabic');
     }
     await window.click('#modalMount .pout-run input[value="0000A1"]');
     ok(await window.$('#modalMount [data-pout="keepLapse"]') !== null, `${lang}: a print with a time-lapse offers to keep it`);

@@ -16,6 +16,9 @@
   'use strict';
 
   const PO = () => global.KhaytPrintedOutside;
+  /** A value placed inside a sentence keeps its own direction (U+2068…U+2069):
+   *  "34 MB" or "SB Sphere Bolt · OUT-2" inside Arabic otherwise reorders. */
+  const iso = (v) => (v ? `\u2068${v}\u2069` : '');
 
   /** "34 MB": a time-lapse is tens of MB, a whole number is enough. */
   const sizeText = (n) => {
@@ -49,7 +52,7 @@
   }
 
   function statusLine(p) {
-    const vars = { when: whenText(p.endedAt), time: durationText(p.seconds) };
+    const vars = { when: iso(whenText(p.endedAt)), time: iso(durationText(p.seconds)) };
     // Moonraker's word for how the PRINT ended, not a job's status.
     const key = ({ completed: 'pout.finished', cancelled: 'pout.cancelled' })[p.status] || 'pout.stopped';
     return t(key, vars).replace(/\s·\s$/, '');
@@ -63,7 +66,7 @@
       machineId: (order.machineId && printers.some((m) => m.id === order.machineId)) ? order.machineId : printers[0].id,
       prints: null, error: '', chosen: '', keepLapse: true, finish: false, seq: 0,
     };
-    const job = [order.project, order.jobNumber || order.id].filter(Boolean).join(' · ');
+    const job = iso([order.project, order.jobNumber || order.id].filter(Boolean).join(' · '));
     const machineOf = (id) => printers.find((m) => m.id === id);
 
     const bodyHtml = `<div class="pout">
@@ -92,7 +95,7 @@
           // Offered only for a print with a time-lapse, on a job that has none yet.
           q('lapseBox').innerHTML = p && p.lapse && !order.printerTimelapse
             ? `<label class="pout-check"><input type="checkbox" data-pout="keepLapse"${st.keepLapse ? ' checked' : ''}>
-                 <span>${escapeHtml(t('pout.keep_lapse'))}<small class="pout-hint">${escapeHtml(t('pout.keep_lapse_hint', { machine: (m && m.name) || '' }))}</small></span></label>`
+                 <span>${escapeHtml(t('pout.keep_lapse'))}<small class="pout-hint">${escapeHtml(t('pout.keep_lapse_hint', { machine: iso((m && m.name) || '') }))}</small></span></label>`
             : '';
           save.disabled = !p;
         };
@@ -100,16 +103,16 @@
           const m = machineOf(st.machineId);
           const name = (m && m.name) || '';
           let html;
-          if (st.prints === null && !st.error) html = `<p class="pout-muted">${escapeHtml(t('pout.reading', { machine: name }))}</p>`;
-          else if (st.error) html = `<p class="pout-warn" role="alert">${escapeHtml(t('pout.unreadable', { machine: name, why: st.error }))}</p>`;
-          else if (!st.prints.length) html = `<p class="pout-muted">${escapeHtml(t('pout.empty', { machine: name }))}</p>`;
+          if (st.prints === null && !st.error) html = `<p class="pout-muted">${escapeHtml(t('pout.reading', { machine: iso(name) }))}</p>`;
+          else if (st.error) html = `<p class="pout-warn" role="alert">${escapeHtml(t('pout.unreadable', { machine: iso(name), why: st.error }))}</p>`;
+          else if (!st.prints.length) html = `<p class="pout-muted">${escapeHtml(t('pout.empty', { machine: iso(name) }))}</p>`;
           else {
-            html = `<div class="pout-eyebrow">${escapeHtml(t('pout.on', { machine: name }))}</div>
-              <div class="pout-runs" role="radiogroup" aria-label="${escapeHtml(t('pout.on', { machine: name }))}">${st.prints.map((p) => `
+            html = `<div class="pout-eyebrow">${escapeHtml(t('pout.on', { machine: iso(name) }))}</div>
+              <div class="pout-runs" role="radiogroup" aria-label="${escapeHtml(t('pout.on', { machine: iso(name) }))}">${st.prints.map((p) => `
               <label class="pout-run${p.id === st.chosen ? ' on' : ''}" data-pout-run="${escapeHtml(p.id)}">
                 <input type="radio" name="poutRun" value="${escapeHtml(p.id)}"${p.id === st.chosen ? ' checked' : ''}>
                 <span class="pout-run-text"><bdi class="pout-file">${escapeHtml(p.filename)}</bdi><span class="pout-sub">${escapeHtml(statusLine(p))}</span></span>
-                ${p.lapse && sizeText(p.lapse.bytes) ? `<span class="pout-lapse">${escapeHtml(t('pout.lapse', { size: sizeText(p.lapse.bytes) }))}</span>` : (p.lapse ? `<span class="pout-lapse">${escapeHtml(t('pout.lapse', { size: '' }).replace(/\s·\s*$/, ''))}</span>` : '')}
+                ${p.lapse && sizeText(p.lapse.bytes) ? `<span class="pout-lapse">${escapeHtml(t('pout.lapse', { size: iso(sizeText(p.lapse.bytes)) }))}</span>` : (p.lapse ? `<span class="pout-lapse">${escapeHtml(t('pout.lapse', { size: '' }).replace(/\s·\s*$/, ''))}</span>` : '')}
               </label>`).join('')}</div>`;
           }
           q('list').innerHTML = html;
