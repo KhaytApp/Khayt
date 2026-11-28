@@ -650,10 +650,10 @@ function machineHeadsRows(m) {
 
 /**
  * One head as a NOZZLE (Figma page 29, frames 0 and 4): a block in the
- * spool's colour on a nozzle tip, then the tool, the filament TYPE (Turki,
- * Nov 28: "show filament type not color name"), the nozzle size and what the
- * head holds. The colour's NAME is in the head's tooltip and accessible label;
- * never a colour code. A head with a link opens the Link dialog.
+ * spool's colour on a nozzle tip, then the tool, the colour's NAME in bold,
+ * the material, the nozzle size and what the head holds; the same as the Mac's
+ * sheet (#2705). Never a colour code. ("Filament type, not colour name" is the
+ * compact Shop floor tile's rule, not this card's.) A head with a link opens the Link dialog.
  */
 function _headNozzleHtml(m, r, ctx) {
   const n = String(r.head + 1);
@@ -673,7 +673,10 @@ function _headNozzleHtml(m, r, ctx) {
   const hex = state === 'not-in-printer' ? (r.spool && r.spool.color) : r.hex;
   const colourWord = hex && typeof spoolColourWord === 'function'
     ? spoolColourWord({ hex, known: (r.spool && r.spool.colourVariant) || '' }) : '';
-  const typeLine = state === 'offline' ? '—' : (state === 'empty' ? t('mach.heads_empty') : material);
+  // The bold line is the colour's NAME (frame 4; the type alone is the Shop
+  // floor tile's), the material under it. No colour known: the material is the bold line.
+  const nameLine = state === 'offline' ? '—' : (state === 'empty' ? t('mach.heads_empty') : (colourWord || material));
+  const materialLine = (state === 'offline' || state === 'empty' || !colourWord) ? '' : material;
   const status = {
     offline: [t('mach.heads_not_answering'), ''],
     empty: ['', ''],
@@ -688,11 +691,12 @@ function _headNozzleHtml(m, r, ctx) {
     : `<span class="mnoz-block${state === 'not-in-printer' ? ' mnoz-faded' : ''}" style="background:${safeCssColor(hex)}"></span>`;
   const glyph = `<span class="mnoz-glyph" aria-hidden="true">${block}<span class="mnoz-tip"></span></span>`;
   const text = `<span class="mnoz-tool">${escapeHtml(tool)}</span>`
-    + `<span class="mnoz-type">${escapeHtml(typeLine)}</span>`
+    + `<span class="mnoz-name">${escapeHtml(nameLine)}</span>`
+    + (materialLine ? `<span class="mnoz-material">${escapeHtml(materialLine)}</span>` : '')
     + (sizeLine ? `<span class="mnoz-size">${escapeHtml(sizeLine)}</span>` : '')
     + (status[0] ? `<span class="mnoz-status ${status[1]}">${escapeHtml(status[0])}</span>` : '');
   // Everything a screen reader needs, the colour by its name.
-  const label = [tool, typeLine, colourWord, sizeLine, status[0]].filter(Boolean).join(', ');
+  const label = [tool, nameLine, materialLine, sizeLine, status[0]].filter(Boolean).join(', ');
   const linkable = state !== 'offline' && state !== 'empty';
   return linkable
     ? `<button type="button" class="mnoz" data-head-link="${escapeHtml(m.id)}" data-head="${r.head}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${glyph}${text}</button>`

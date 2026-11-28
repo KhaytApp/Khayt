@@ -88,20 +88,20 @@ async function run(lang) {
     if (lang === 'en') ok(/Edit printer › Accessories/.test(p1.note), 'the P1P note says where to fix it');
 
     // U1-1 / page 29 frame 4: each head as a nozzle in its spool colour, the
-    // tool, the filament TYPE (Turki, Nov 28), the nozzle size, what it holds.
+    // tool, its colour NAME in bold, the material, the nozzle size, what it holds.
     const nozzles = () => window.evaluate(() => [...document.querySelectorAll('[data-machine-heads="U1"] .mnoz')].map((h) => {
       const r = h.getBoundingClientRect();
       return { text: h.innerText.replace(/\s+/g, ' ').trim(), label: h.getAttribute('aria-label') || '', button: h.tagName === 'BUTTON',
-        dashed: !!h.querySelector('.mnoz-block.mnoz-empty'), x: r.left };
+        dashed: !!h.querySelector('.mnoz-block.mnoz-empty'), bold: h.querySelector('.mnoz-name')?.textContent || '', x: r.left };
     }));
     const heads = await nozzles();
     ok(heads.length === 4, `${lang}: four nozzles, as many as the printer says it has`);
     ok(heads.every((h) => !/#[0-9a-f]{6}/i.test(h.text + h.label)), `${lang}: no head shows a colour code, in its text or its label`);
     if (lang === 'en') {
-      ok(heads[0].text === 'Tool 1 PLA 0.4 mm 640 g left' && heads[0].button, 'tool 1: PLA, its nozzle, the linked spool\'s grams left');
-      ok(/Black/.test(heads[0].label) && !/Black/.test(heads[0].text), 'tool 1: its colour by name in the label, the filament type on screen');
-      ok(heads[1].text === 'Tool 2 PETG 0.4 mm Link…', 'tool 2: a tag that matches no spool offers Link…');
-      ok(heads[2].text === 'Tool 3 PLA 0.4 mm Not linked to a spool', 'tool 3: set on the printer, not linked');
+      ok(heads[0].text === 'Tool 1 Black PLA 0.4 mm 640 g left' && heads[0].button, 'tool 1: Black, PLA, its nozzle, the linked spool\'s grams left');
+      ok(heads[0].bold === 'Black' && /Black/.test(heads[0].label), 'tool 1: its colour by name in bold, and in its label');
+      ok(heads[1].text === 'Tool 2 White PETG 0.4 mm Link…', 'tool 2: a tag that matches no spool offers Link…');
+      ok(heads[2].text === 'Tool 3 Red PLA 0.4 mm Not linked to a spool', 'tool 3: set on the printer, not linked');
       ok(heads[3].text === 'Tool 4 Empty 0.4 mm' && heads[3].dashed && !heads[3].button, 'tool 4: empty, dashed, nothing to click');
     } else {
       ok(heads[0].x > heads[3].x, `${lang}: right to left, tool 1 on the right`);
@@ -169,14 +169,14 @@ async function run(lang) {
       ok(!/640 g left/.test(shown[0].text) && /640 g left/.test(shown[2].text), 'the card shows it in tool 3 only');
       // Colours by NAME, never a code (lib/colour-name.js, #2736; Turki, Nov 27).
       ok(shown.every((h) => !/#[0-9a-f]{6}/i.test(h.text + h.label)), 'no head shows a hex code');
-      ok(/Black/.test(shown[2].label), 'tool 3 names its colour, in its label');
+      ok(shown[2].bold === 'Black' && /Black/.test(shown[2].label), 'tool 3 names its colour');
       // A linked spool the printer no longer reports: the link stays, and says so.
       await window.evaluate(() => {
         machineStatusCache.U1 = Object.assign({}, machineStatusCache.U1, { loaded: machineStatusCache.U1.loaded.filter((l) => l.slot !== 2) });
         setHeadTags('U1', [null, null, null, null]); renderMachines();
       });
       await window.waitForTimeout(250);
-      ok((await nozzles())[2].text === 'Tool 3 PLA 0.4 mm Not in the printer now', 'tool 3: its spool was taken out, the link kept and said');
+      ok((await nozzles())[2].text === 'Tool 3 Black PLA 0.4 mm Not in the printer now', 'tool 3: its spool was taken out, the link kept and said');
       // The printer stops answering: every head says so.
       await window.evaluate(() => { machineStatusCache.U1 = Object.assign({}, machineStatusCache.U1, { error: 'timeout' }); renderMachines(); });
       await window.waitForTimeout(250);
