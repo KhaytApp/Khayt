@@ -1,0 +1,141 @@
+import Foundation
+import KhaytCore
+
+/// ── PRINTED OUTSIDE KHAYT (page 29, frame 6) ─────────────────────────────
+///
+/// A job printed from the printer's own screen, or sent by a slicer, never
+/// went through Khayt: no printer on the job, no finish photo, no time-lapse.
+/// The printer remembers it all the same. This reads the printer's OWN history
+/// (`/server/history/list`) and its camera folder (`/server/files/list?root=
+/// camera`), two GETs, lets the shop say which print was this job, and keeps
+/// that print's time-lapse with it — as a link to the printer, exactly as a
+/// print Khayt sent keeps one (`writeTimelapse`, `lib/webcam.js`).
+///
+/// NOTHING IS SENT TO THE PRINTER. Both requests are reads. A finish photo
+/// cannot be taken now: the plate has moved on, and the sheet says so.
+///
+/// Klipper (Moonraker) only: it is the one protocol here that keeps a history
+/// Khayt can read (`PrinterWatch.keepsHistory`).
+
+/// One print from a printer's own history.
+struct OutsidePrint: Identifiable, Equatable, Sendable {
+    /// The printer's own job id.
+    let id: String
+    let filename: String
+    /// `completed`, `cancelled`, or `error` — Moonraker's words.
+    let status: String
+    let endedAt: Date?
+    /// How long it printed, in seconds.
+    let seconds: Double?
+    /// Its time-lapse in the camera folder, matched by name and time.
+    let lapse: KhaytEngine.TimelapseMatch?
+}
+
+extension Shop {
+
+    /// How many of the printer's jobs to ask for: a day or two of a busy
+    /// printer, and a sheet that still fits on a laptop.
+    static let outsideHistoryLimit = 10
+
+    /// Printers whose own history can be read, in service.
+    var historyPrinters: [Machine] {
+        machines.filter { $0.inService && PrinterWatch.keepsHistory($0) }
+    }
+
+    /// May "Printed outside Khayt…" be offered for this job?
+    func mayKeepOutsidePrint(_ job: Order) -> Bool {
+        canMoveJobs && !historyPrinters.isEmpty
+            && !["quote", "cancelled", "shipped", "delivered"].contains(job.status)
+    }
+
+    /// The prints a history lists, newest first, each with its time-lapse
+    /// when the camera folder has one. Only prints that ENDED: one still
+    /// running is not "printed outside", it is printing.
+    static func outsidePrints(history: [String: JSONValue], files: [String: JSONValue]?,
+                              engine: KhaytEngine) async -> [OutsidePrint] {
+        guard case .object(let result)? = history["result"], case .array(let jobs)? = result["jobs"] else { return [] }
+        var out: [OutsidePrint] = []
+        for row in jobs {
+            guard case .object(let o) = row,
+                  let file = plainString(o["filename"]), !file.isEmpty,
+                  let status = plainString(o["status"]), ["completed", "cancelled", "error"].contains(status)
+            else { continue }
+            let id = plainString(o["job_id"]) ?? file
+            let ended = plainNumber(o["end_time"]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
+            let seconds = plainNumber(o["print_duration"]).flatMap { $0 >= 0 ? $0 : nil }
+            var lapse: KhaytEngine.TimelapseMatch?
+            if status == "completed", let files {
+                lapse = (try? await engine.matchTimelapse(job: row, files: .object(files))) ?? nil
+            }
+            out.append(OutsidePrint(id: id, filename: file, status: status, endedAt: ended,
+                                    seconds: seconds, lapse: lapse))
+        }
+        return out
+    }
+
+    /// Read one printer's recent prints. Two GETs; a camera folder that does
+    /// not answer only means no time-lapses are offered.
+    func outsidePrints(on machine: Machine) async throws -> [OutsidePrint] {
+        guard let engine else { return [] }
+        // As `PrinterWatch.history` refuses: a printer this Mac does not watch is not asked.
+        guard PrinterWatch.notWatched(machine) == nil else {
+            throw PrinterWatch.Refusal.notALanAddress(machine.printerApi?.host ?? "")
+        }
+        guard PrinterWatch.keepsHistory(machine) else {
+            throw PrinterWatch.Refusal.noHistoryKept(machine.printerApi?.type ?? "")
+        }
+        let base = try await PrinterWatch.baseURL(machine, engine: engine)
+        var key = ""
+        if let sealed = machine.printerApi?.apiKey, !sealed.isEmpty, let build = source.build {
+            key = (try? await Secrets.open(sealed, for: build)) ?? ""
+        }
+        let history = try await PrinterWatch.get(base, path: "/server/history/list?limit=\(Self.outsideHistoryLimit)",
+                                                 key: key, type: "moonraker", timeout: 15)
+        let files = try? await PrinterWatch.get(base, path: "/server/files/list?root=camera",
+                                                key: key, type: "moonraker", timeout: 15)
+        return await Self.outsidePrints(history: history, files: files, engine: engine)
+    }
+
+    /// The job as "Keep with this job" leaves it: the printer it was printed
+    /// on, and the time-lapse when one is kept and the job has none yet. The
+    /// status is NOT touched here: finishing is the ordinary move, after.
+    nonisolated static func keptOutside(_ job: [String: JSONValue], machineId: String,
+                                        lapse: JSONValue?) -> [String: JSONValue] {
+        var out = job
+        out["machineId"] = .string(machineId)
+        if let lapse, lapse != .null, out["printerTimelapse"] == nil { out["printerTimelapse"] = lapse }
+        return out
+    }
+
+    /// Keep a print from the printer's history with this job: ONE write, then
+    /// — when asked — the ordinary finish, which asks what the job took.
+    @discardableResult
+    func keepOutsidePrint(_ jobId: String, machine: Machine, print: OutsidePrint,
+                          keepLapse: Bool, markFinished: Bool, now: Date = Date()) async -> Bool {
+        moveProblem = nil
+        guard permitted("orders", "edit") else { return false }
+        guard let engine, let build = source.build, canWrite else {
+            moveProblem = words.callIt("mac.move_sample"); return false
+        }
+        var record: JSONValue?
+        if keepLapse, let lapse = print.lapse {
+            record = try? await engine.timelapseRecord(machineId: machine.id, match: lapse,
+                                                       at: ISO8601DateFormatter().string(from: now))
+        }
+        let machineId = machine.id
+        let lapse = record
+        do {
+            try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: jobId) { job in
+                job = Self.keptOutside(job, machineId: machineId, lapse: lapse)
+            }
+        } catch {
+            moveProblem = said(error); return false
+        }
+        await load(source)
+        clearQuestion()
+        if markFinished {
+            if let ask = questionFor(jobId, moving: .completed) { ask() } else { await moveJob(jobId, to: .completed) }
+        }
+        return true
+    }
+}
