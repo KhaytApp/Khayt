@@ -13,7 +13,9 @@
  */
 (function (global) {
   // Translate with graceful English fallback (follows language switches).
-  const tr = (k, d) => { const s = (typeof t === 'function') ? t(k) : null; return (s && s !== k) ? s : d; };
+  // The shop's language only, never an English fallback: every key is in all
+  // nine locales (test/shell-chrome-words.test.js holds it to that).
+  const tr = (k, params) => ((typeof t === 'function') ? t(k, params) : k);
 
   // Grouped layout: ordered groups of nav tabs. Tabs not listed here keep
   // their original position (e.g. dashboard stays at top, settings in footer).
@@ -102,7 +104,7 @@
       const head = document.createElement('div');
       head.className = 'eyebrow khayt-navhead nav-group-label';
       head.dataset.wbGroupHead = '1';
-      head.textContent = tr(grp.labelKey, grp.label);
+      head.textContent = tr(grp.labelKey);
       wrap.appendChild(head);
       grp.tabs.forEach((tabId) => {
         const btn = document.querySelector(`.khayt-nav .tab-btn[data-tab="${tabId}"]`);
@@ -165,7 +167,7 @@
   function relabelGroups() {
     document.querySelectorAll('[data-wb-group-head]').forEach((head) => {
       const grp = activeGroups().find((g) => g.key === head.closest('[data-wb-group]')?.dataset.wbGroup);
-      if (grp) head.textContent = tr(grp.labelKey, grp.label);
+      if (grp) head.textContent = tr(grp.labelKey);
     });
   }
 
@@ -226,7 +228,7 @@
       // NOT aria-hidden: the open-orders count moved here from the dashboard,
       // so hiding the bar hides that number from assistive tech entirely.
       bar.setAttribute('role', 'status');
-      bar.setAttribute('aria-label', tr('workbench.status.aria', 'Shop status'));
+      bar.setAttribute('aria-label', tr('workbench.status.aria'));
       appRoot.appendChild(bar); // sits below .khayt-body in the column
     }
     return bar;
@@ -270,17 +272,17 @@
       const api = window.KhaytCloudSync;
       let state = 'off';
       try { if (api && api.isOn && api.isOn()) state = String(api.status() || 'idle'); } catch (_) { state = 'error'; }
-      const seg = (cls, key, dflt, tick) =>
-        ({ html: `<span class="${cls}">${escapeHtml(tr(key, dflt))}${tick ? ' ✓' : ''}</span>`, state });
+      const seg = (cls, key, tick) =>
+        ({ html: `<span class="${cls}">${escapeHtml(tr(key))}${tick ? ' ✓' : ''}</span>`, state });
       switch (state) {
         case 'off':      return { html: '', dot: 'var(--wb-green)', state };
         case 'synced':
-        case 'idle':     return { ...seg('wb-ok', 'workbench.status.synced', 'synced', true), dot: 'var(--wb-green)' };
-        case 'syncing':  return { ...seg('wb-dim', 'workbench.status.syncing', 'syncing…', false), dot: 'var(--wb-blue)' };
-        case 'offline':  return { ...seg('wb-warn', 'workbench.status.offline', 'offline', false), dot: 'var(--wb-amber)' };
-        case 'locked':   return { ...seg('wb-warn', 'workbench.status.locked', 'sync locked', false), dot: 'var(--wb-amber)' };
-        case 'conflict': return { ...seg('wb-warn', 'workbench.status.conflict', 'sync conflict', false), dot: 'var(--wb-amber)' };
-        default:         return { ...seg('wb-bad', 'workbench.status.sync_error', 'sync error', false), dot: 'var(--wb-red)' };
+        case 'idle':     return { ...seg('wb-ok', 'workbench.status.synced', true), dot: 'var(--wb-green)' };
+        case 'syncing':  return { ...seg('wb-dim', 'workbench.status.syncing', false), dot: 'var(--wb-blue)' };
+        case 'offline':  return { ...seg('wb-warn', 'workbench.status.offline', false), dot: 'var(--wb-amber)' };
+        case 'locked':   return { ...seg('wb-warn', 'workbench.status.locked', false), dot: 'var(--wb-amber)' };
+        case 'conflict': return { ...seg('wb-warn', 'workbench.status.conflict', false), dot: 'var(--wb-amber)' };
+        default:         return { ...seg('wb-bad', 'workbench.status.sync_error', false), dot: 'var(--wb-red)' };
       }
     }
 
@@ -292,14 +294,14 @@
 
     bar.innerHTML = `
       <span class="wb-dot" style="background:${sync.dot}"></span>
-      <span><b>${escapeHtml(String(openOrders))}</b> ${escapeHtml(tr('workbench.status.orders', 'orders'))}</span>
+      <span><b>${escapeHtml(String(openOrders))}</b> ${escapeHtml(tr('workbench.status.orders'))}</span>
       <span class="sepr">·</span>
-      <span><b style="color:var(--wb-blue)">${escapeHtml(String(printing))}</b> ${escapeHtml(tr('workbench.status.printing', 'printing'))}</span>
+      <span><b style="color:var(--wb-blue)">${escapeHtml(String(printing))}</b> ${escapeHtml(tr('workbench.status.printing'))}</span>
       <span class="sepr">·</span>
-      <span><b>${escapeHtml(kgToday)} kg</b> ${escapeHtml(tr('workbench.status.today', 'today'))}</span>
+      <span><b>${escapeHtml(tr('workbench.status.kg', { n: kgToday }))}</b> ${escapeHtml(tr('workbench.status.today'))}</span>
       ${sync.html ? `<span class="sepr">·</span>${sync.html}` : ''}
       <span class="wb-sb-right">
-        <span>${escapeHtml(tr('workbench.status.updated', 'Updated'))} ${escapeHtml(clock)}</span>
+        <span>${escapeHtml(tr('workbench.status.updated'))} ${escapeHtml(clock)}</span>
       </span>`;
   }
 

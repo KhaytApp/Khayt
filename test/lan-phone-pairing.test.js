@@ -152,6 +152,18 @@ test('refused reveals: a short nonce, an all-zero key, a key that is not the one
 
 let store, handlers, lanIdentity, lanDevices, mono = 0, pairOn = true;
 let switchCalls = [];
+let readsAsked = [], readsFail = false;
+const LAPSE_START = Date.UTC(2026, 10, 28, 22, 40, 0) / 1000;
+const lapseStamp = (t) => new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14);
+const U1_HISTORY = { result: { jobs: [
+  { job_id: '0000A1', filename: 'SB_SPHERE_BOLT_PLA_18m.gcode', status: 'completed', start_time: LAPSE_START, end_time: LAPSE_START + 1080, print_duration: 1080.4 },
+  { job_id: '0000A0', filename: 'Gold_Whip_Handle.gcode', status: 'cancelled', start_time: LAPSE_START - 13000, end_time: LAPSE_START - 12800, print_duration: 180 },
+  { job_id: '00009F', filename: 'Now.gcode', status: 'in_progress', start_time: LAPSE_START + 4000 },
+] } };
+const U1_CAMERA = { result: [
+  { path: `SB_SPHERE_BOLT_PLA_18m_${lapseStamp(LAPSE_START)}.mp4`, modified: LAPSE_START + 1115, size: 35651584 },
+  { path: `SB_SPHERE_BOLT_PLA_18m_${lapseStamp(LAPSE_START)}.jpg`, modified: LAPSE_START + 1081, size: 90000 },
+] };
 const ipc = (name, arg) => handlers.get(name)(null, arg);
 function start(pin) { return ipc('hub:start-lan-server', { port: PORT, pin, bindLan: 'loopback' }); }
 before(async () => {
@@ -196,6 +208,12 @@ before(async () => {
       highestSeen: () => null,
       notify: (n) => switchCalls.push({ notify: n }),
     }),
+    // The two printer GETs (main.js printedOutsideReads), standing in: a U1's answers.
+    printedOutsideReads: async (machine) => {
+      readsAsked.push(machine && machine.id);
+      if (readsFail) throw new Error('Printer answered HTTP 503');
+      return require('../lib/printed-outside.js').prints(U1_HISTORY, U1_CAMERA);
+    },
   });
   assert.ok((await start(PIN)).ok);
 });
@@ -652,4 +670,87 @@ test('POST /api/network/switch: stale, refused and malformed requests change not
     assert.equal(kept.status, 200, kept.text);
     assert.deepEqual(store.settings.network.keep, ['cloud', 'a-purpose-from-a-newer-app']);
   } finally { store.settings = prev; }
+});
+
+// ── Printed outside Khayt, from a phone (Figma page 29, frame 6) ────────────
+const U1M = { id: 'mu1', name: 'Baby U1', printerApi: { type: 'moonraker', host: '192.168.1.20' } };
+const X1M = { id: 'mx1', name: 'X1C', printerApi: { type: 'bambu', host: '192.168.1.21' } };
+
+test('GET /api/machines/{id}/history: a signed phone gets the ended prints, newest first, each time-lapse by size only', async () => {
+  store.machines = [U1M, X1M, { id: 'mold', name: 'Old', status: 'retired', printerApi: { type: 'moonraker', host: '192.168.1.22' } }];
+  readsAsked = []; readsFail = false;
+  const viewer = await pairPhone('viewer');
+  const r = await signed(viewer, 'GET', '/api/machines/mu1/history');
+  assert.equal(r.status, 200, r.text);
+  assert.ok(macOk(viewer, r), 'signed back');
+  assert.deepEqual(r.json, { prints: [
+    { id: '0000A1', filename: 'SB_SPHERE_BOLT_PLA_18m.gcode', status: 'completed', endedAt: '2026-11-28T22:58:00.000Z', durationS: 1080, timelapse: { sizeBytes: 35651584 } },
+    { id: '0000A0', filename: 'Gold_Whip_Handle.gcode', status: 'cancelled', endedAt: new Date((LAPSE_START - 12800) * 1000).toISOString(), durationS: 180, timelapse: null },
+  ] }, 'the one still printing is left out; no camera name or path is sent');
+  assert.ok(!/\.mp4|\.jpg|https?:/.test(r.text), 'no file name, path or URL reaches the phone');
+  assert.deepEqual(readsAsked, ['mu1']);
+  assert.deepEqual([(await signed(viewer, 'GET', '/api/machines/nope/history')).status, (await signed(viewer, 'GET', '/api/machines/nope/history')).json], [404, { error: 'Machine not found' }]);
+  assert.equal((await signed(viewer, 'GET', '/api/machines/mold/history')).status, 404, 'a retired printer is not found');
+  const bambu = await signed(viewer, 'GET', '/api/machines/mx1/history');
+  assert.equal(bambu.status, 409);
+  assert.match(bambu.json.error, /does not keep a history/);
+  readsFail = true;
+  const down = await signed(viewer, 'GET', '/api/machines/mu1/history');
+  readsFail = false;
+  assert.deepEqual([down.status, down.json.code], [502, 'printer-unreadable']);
+  const bare = await call('GET', '/api/machines/mu1/history', { headers: { 'x-khayt-pin': PIN } });
+  assert.deepEqual([bare.status, bare.json], [403, { ok: false, reason: 'device-key-required' }], 'the bare PIN is refused');
+});
+
+test('POST /api/orders/{id}/printed-outside: one write (printer, time-lapse when none, finish when asked); the server matches the video itself', async () => {
+  store.machines = [U1M, X1M];
+  store.printLog = [
+    { id: 'po1', project: 'Bolt', status: 'printing', date: '2026-11-28', parts: [] },
+    { id: 'po2', project: 'Had one', status: 'pending', date: '2026-11-28', printerTimelapse: { machineId: 'mu1', video: 'Earlier_20260101000000.mp4', at: 'x' } },
+    { id: 'poq', project: 'Quote', status: 'quote', date: '2026-11-28' },
+  ];
+  const viewer = await pairPhone('viewer');
+  const operator = await pairPhone('operator');
+  const job = (id) => store.printLog.find((o) => o.id === id);
+  // A viewer may not write; nothing is read from the printer for it.
+  readsAsked = [];
+  const v = await signed(viewer, 'POST', '/api/orders/po1/printed-outside', { machineId: 'mu1', historyId: '0000A1', finish: false });
+  assert.deepEqual([v.status, v.json.reason], [403, 'role-scope']);
+  assert.deepEqual(readsAsked, [], 'refused before the printer is asked');
+  // Refusals before the printer is asked.
+  const ask = (id, b) => signed(operator, 'POST', `/api/orders/${id}/printed-outside`, b);
+  assert.deepEqual([(await ask('nope', { machineId: 'mu1', historyId: '0000A1' })).status, (await ask('nope', { machineId: 'mu1', historyId: '0000A1' })).json], [404, { error: 'Order not found' }]);
+  assert.equal((await ask('poq', { machineId: 'mu1', historyId: '0000A1' })).status, 409, 'a quote is not given a print');
+  assert.deepEqual((await ask('po1', { machineId: 'nope', historyId: '0000A1' })).json, { error: 'Machine not found' });
+  assert.equal((await ask('po1', { machineId: 'mx1', historyId: '0000A1' })).status, 409, 'a printer with no history');
+  assert.equal((await ask('po1', { machineId: 'mu1', historyId: '0000A1', finish: 'yes' })).status, 400);
+  assert.deepEqual(readsAsked, [], 'none of those asked the printer');
+  // A print the history does not hold, and a path or URL the phone tries to slip in, change nothing.
+  const gone = await ask('po1', { machineId: 'mu1', historyId: 'ffffff', video: 'http://evil/x.mp4', printerTimelapse: { video: '../../etc/passwd' } });
+  assert.deepEqual([gone.status, gone.json.code], [409, 'not-in-history']);
+  assert.equal(job('po1').machineId, undefined);
+  // The write.
+  const ok = await ask('po1', { machineId: 'mu1', historyId: '0000A1', finish: false, printerTimelapse: { video: 'evil.mp4' } });
+  assert.equal(ok.status, 200, ok.text);
+  assert.ok(macOk(operator, ok), 'signed back');
+  assert.equal(ok.json.timelapseKept, true);
+  assert.equal(job('po1').machineId, 'mu1');
+  assert.equal(job('po1').status, 'printing', 'finish: false leaves the status');
+  assert.equal(job('po1').printerTimelapse.video, `SB_SPHERE_BOLT_PLA_18m_${lapseStamp(LAPSE_START)}.mp4`, 'the server\'s own match, never the phone\'s');
+  assert.equal(job('po1').printerTimelapse.machineId, 'mu1');
+  assert.ok(!job('po1').printRuns, 'not a send: no printRun');
+  // A job that has a time-lapse keeps its own; finish runs the ordinary move.
+  const kept = await ask('po2', { machineId: 'mu1', historyId: '0000A1', finish: true });
+  assert.equal(kept.status, 200, kept.text);
+  assert.equal(kept.json.timelapseKept, false);
+  assert.equal(job('po2').printerTimelapse.video, 'Earlier_20260101000000.mp4');
+  assert.equal(job('po2').status, 'completed', 'finish: the ordinary move to completed');
+  // The bare PIN is refused.
+  const bare = await call('POST', '/api/orders/po1/printed-outside', { headers: { 'x-khayt-pin': PIN, 'content-type': 'application/json' }, body: JSON.stringify({ machineId: 'mu1', historyId: '0000A1' }) });
+  assert.deepEqual([bare.status, bare.json], [403, { ok: false, reason: 'device-key-required' }]);
+});
+
+test('the two routes are mapped for a phone\'s role: reading a printer\'s history, and writing a job', () => {
+  assert.equal(Roles.requiredScope('/api/machines/mu1/history', 'GET'), 'machines:read');
+  assert.equal(Roles.requiredScope('/api/orders/o1/printed-outside', 'POST'), 'orders:write');
 });

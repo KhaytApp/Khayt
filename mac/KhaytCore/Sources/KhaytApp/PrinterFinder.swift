@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import dnssd
 import os
 import KhaytCore
 
@@ -99,7 +100,7 @@ final class PrinterFinder {
     /// Ask for each instance's address.
     ///
     /// A Bonjour browse says a service is THERE; the address comes from
-    /// resolving it, which is one short connection per device.
+    /// resolving it (DNS-SD, then the system resolver: no connection).
     private func resolveAll() async {
         await withTaskGroup(of: (String, String?, Int?).self) { group in
             for (key, found) in seen {
@@ -117,45 +118,69 @@ final class PrinterFinder {
         }
     }
 
+    /// The service's address and port, WITHOUT connecting to it.
+    ///
+    /// It used to open a TCP connection to the service and read the address
+    /// off the socket. A Snapmaker U1 advertises `_snapmaker._tcp` on its MQTT
+    /// port, 1884, so every search opened a socket to each U1's MQTT broker —
+    /// nothing was sent, but it was a connection Khayt had no reason to make
+    /// (Nov 27 run). Now: DNS-SD says which host and port the service is on,
+    /// and the system resolver says the host's address. Neither touches the
+    /// printer beyond the multicast question every Bonjour lookup asks.
     private nonisolated static func resolve(name: String, type: String) async -> (String?, Int?) {
         await withCheckedContinuation { continuation in
-            let endpoint = NWEndpoint.service(name: name, type: type, domain: "local.", interface: nil)
-            let connection = NWConnection(to: endpoint, using: .tcp)
-            // Answered once, whichever way it goes: a continuation resumed twice
-            // is a crash, and a browser that finds two printers would find it.
-            let done = OSAllocatedUnfairLock(initialState: false)
-            let finish: @Sendable (String?, Int?) -> Void = { host, port in
-                let first = done.withLock { was -> Bool in
-                    if was { return false }
-                    was = true
-                    return true
+            DispatchQueue.global(qos: .utility).async {
+                guard let (target, port) = serviceTarget(name: name, type: type, within: 3) else {
+                    continuation.resume(returning: (nil, nil)); return
                 }
-                guard first else { return }
-                connection.cancel()
-                continuation.resume(returning: (host, port))
-            }
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    if case .hostPort(let host, let port)? = connection.currentPath?.remoteEndpoint {
-                        // `fe80::1%en0` — the interface is not part of the address.
-                        let text = String("\(host)".split(separator: "%").first ?? "")
-                        finish(text, Int(port.rawValue))
-                    } else { finish(nil, nil) }
-                case .failed, .cancelled:
-                    finish(nil, nil)
-                default:
-                    break
-                }
-            }
-            connection.start(queue: .global(qos: .utility))
-            // A printer that advertises and will not answer must not hold the
-            // scan open.
-            Task {
-                try? await Task.sleep(for: .seconds(3))
-                finish(nil, nil)
+                continuation.resume(returning: (ipv4(of: target), port))
             }
         }
+    }
+
+    /// DNS-SD's answer for one instance: its host name and port.
+    private nonisolated static func serviceTarget(name: String, type: String,
+                                                  within seconds: Double) -> (String, Int)? {
+        final class Answer: @unchecked Sendable { var target: String?; var port: Int? }
+        let answer = Answer()
+        var ref: DNSServiceRef?
+        let made = DNSServiceResolve(&ref, 0, 0, name, type, "local.", { _, _, _, code, _, host, port, _, _, context in
+            guard code == DNSServiceErrorType(kDNSServiceErr_NoError), let host, let context else { return }
+            let answer = Unmanaged<Answer>.fromOpaque(context).takeUnretainedValue()
+            answer.target = String(cString: host)
+            answer.port = Int(UInt16(bigEndian: port))
+        }, Unmanaged.passUnretained(answer).toOpaque())
+        guard made == DNSServiceErrorType(kDNSServiceErr_NoError), let ref else { return nil }
+        defer { DNSServiceRefDeallocate(ref) }
+        let fd = DNSServiceRefSockFD(ref)
+        let deadline = Date().addingTimeInterval(seconds)
+        while answer.target == nil {
+            let left = deadline.timeIntervalSinceNow
+            guard left > 0 else { break }
+            var poller = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            guard poll(&poller, 1, Int32(left * 1000)) > 0 else { break }
+            guard DNSServiceProcessResult(ref) == DNSServiceErrorType(kDNSServiceErr_NoError) else { break }
+        }
+        guard let target = answer.target, let port = answer.port else { return nil }
+        return (target, port)
+    }
+
+    /// The host's IPv4 address, from the system resolver (mDNS for `.local`).
+    /// IPv4 because the shared rule and the LAN guard both read one.
+    private nonisolated static func ipv4(of host: String) -> String? {
+        var hints = addrinfo()
+        hints.ai_family = AF_INET
+        hints.ai_socktype = SOCK_STREAM
+        var list: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return nil }
+        defer { freeaddrinfo(first) }
+        guard let address = first.pointee.ai_addr else { return nil }
+        var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        let ok = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin -> Bool in
+            var addr = sin.pointee.sin_addr
+            return inet_ntop(AF_INET, &addr, &text, socklen_t(INET_ADDRSTRLEN)) != nil
+        }
+        return ok ? String(cString: text) : nil
     }
 
     /// What the system found, in the record shape the shared rule reads.

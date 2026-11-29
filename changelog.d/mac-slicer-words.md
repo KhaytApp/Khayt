@@ -1,0 +1,1 @@
+- **Mac: a failed slice is explained in the shop's language.** "The slicer crashed", "The slicer produced no G-code", "No slicer is set up" and the others now come in all nine languages, on the Mac's Send to printer; the slicer's own error line is still shown as the slicer wrote it. The words are in the shared catalogue, ready for the desktop too.

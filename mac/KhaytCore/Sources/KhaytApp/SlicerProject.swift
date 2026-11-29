@@ -28,6 +28,12 @@ enum SlicerProject {
         /// Said to the shop when no project could be made (the slice is still
         /// attempted on the model, as before).
         var problem: String?
+        /// Do not slice at all: the printer's settings exist but Khayt cannot
+        /// read them (OrcaSlicer 2.5's packed profiles, `choosePresets` code
+        /// `packed-profiles`). Slicing the bare model anyway would use the
+        /// slicer's own defaults, not the shop's printer — G-code that looks
+        /// fine and is for the wrong machine. `problem` says why.
+        var stops = false
     }
 
     // MARK: - The mesh, as the rule writes it

@@ -1316,6 +1316,89 @@ An **owner's phone** turning the shop's "Make no internet calls" on or off (iPho
 
 **How a phone knows the route is there.** `GET /api/devices/self` carries `"can": ["network-switch"]` for an owner's phone on a computer that serves this route (see below). No `can`, or a list without it: show the switch read-only.
 
+### `GET /api/printer/{machineId}/trays`
+
+> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+
+The spool tags a printer's heads read (a Snapmaker U1), each matched against the shop's spools. Only the Mac holds the printer, so the phone asks and the Mac reads: one read-only `GET` of the printer's `filament_detect`. Nothing else is sent to the printer.
+
+**Requires a signed, enrolled phone.** The owner PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`: the answer names the shop's spools.
+
+**Role:** `inventory:read` in `lib/device-roles.js`. `GET /api/devices/self` lists `"trays"` in `can` when this Mac serves the routes and the phone's role may read them.
+
+**Response 200:**
+
+```json
+{"ok":true,"trays":[
+  {"head":1,
+   "tag":{"vendor":"Snapmaker","manufacturer":"Polymaker","material":"PLA","sub":"SnapSpeed",
+          "colours":["#080A0D"],"weightG":500,"diameterMm":1.75,"official":true},
+   "key":"…",
+   "match":{"kind":"link","spoolId":"INV-1"},
+   "prefill":{"material":"PLA SnapSpeed","color":"#080A0D","brand":"Polymaker","weight":500},
+   "linked":null},
+  {"head":3,"tag":null,"key":"","match":{"kind":"none"},"prefill":null,"linked":null}
+]}
+```
+
+- `head` counts from one, in the printer's order. One row per head, tagged or not.
+- `tag` is `null` when the head reads no tag. A head with no tag may still hold filament.
+- `key` is everything the tag says. Send it back as `seen` when linking. Two identical spools have the same key: the printer reports no number of the tag's own.
+- `match.kind` is the shared rule's answer (`lib/rfid-tray.js spoolMatch`): `link` (exactly one spool matches strongly: `spoolId`; `candidates` is that spool first, then the near matches, for **Choose another**), `ask` (several, or only near ones: `candidates`, spool ids, best first), `new` (nothing like it on the shelf), `none` (no tag).
+- `prefill` is what **Add spool from the tag** would add (`null` with no tag). No price: that is the shop's to set.
+- `linked` is the spool already recorded in this head, or `null`. A link to a spool no longer on the shelf is not reported.
+
+**The answer is signed** (`x-khayt-reply-mac`, as `/api/devices/self` is), and so are the link route's answers: a phone should act only on an answer whose signature it has checked.
+
+**A printer with no tags to read answers `200 {"ok":true}` with no `trays`** (not a Moonraker printer, not connected, or firmware with no `filament_detect`). The phone shows nothing for it.
+
+**Refusals:** `{"ok":false,"reason":…,"message"?:…}`
+
+| Status | `reason` |
+|---|---|
+| 404 | `not-found`: no machine with that id |
+| 502 | `printer-unreachable`: the printer was asked and did not answer; `message` says why |
+| 503 | `busy`: the app is starting |
+
+### `POST /api/printer/{machineId}/trays/{head}/spool`
+
+> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+
+Says which of the shop's spools is in a head. `head` counts from one, 1 to 16.
+
+**Body**, exactly one of:
+
+```json
+{"seen":"<the row's key>","spoolId":"INV-1"}
+{"seen":"<the row's key>","create":true}
+```
+
+`seen` is required: the `key` of the row the phone was showing. `create` adds one spool from the tag (its `prefill`) and links it. Any other field, both, or neither is `400 bad-body`.
+
+**What it writes, and nothing else:** `machines[].headSpools[head - 1]` = the spool's id (the record the Windows/Linux app writes, keyed from zero as it keys it), and with `create` one new spool with no price. **An existing spool is never changed.** The printer is told nothing: the Mac reads the tags again before writing, with the same read-only `GET`.
+
+**Requires a signed, enrolled phone**, as above.
+
+**Role:** `inventory:write` in `lib/device-roles.js`: an operator's, a manager's or the owner's phone. That is the computers' own rule for the same acts (adding a spool is inventory/create, linking is printers/edit, and an operator has both). A viewer's phone is refused with `403 {"reason":"role-scope","required":"inventory:write"}`.
+
+**Response 200** (linked) or **201** (a spool was added): `{"ok":true,"head":2,"spoolId":"INV-9","created":true,"spool":{"id":"INV-9","material":"PLA SnapSpeed","color":"#E2DEDB","brand":"Polymaker","weight":500}}`.
+
+**Refusals:** `{"ok":false,"reason":…,"message"?:…,"trays"?:[…]}`
+
+| Status | `reason` |
+|---|---|
+| 400 | `bad-body` |
+| 404 | `not-found` (the machine), `no-head` (the printer has no such head), `no-spool` (no such spool on the shelf) |
+| 409 | `changed`: the head's tag is not the one the phone was showing (taken out or swapped since); `trays` holds what is there now, and nothing was written |
+| 409 | `no-trays`: this printer has no tags to read |
+| 409 | `tag-unusable`: the tag names no material a spool could be made from |
+| 409 | `read-only`: this Mac is showing the sample book |
+| 500 | `not-saved`: the write failed (another computer holds the book, for one); `message` says why |
+| 502 | `printer-unreachable` |
+| 503 | `busy`: the app is starting |
+
+Sending the same link twice writes the same link. Sending `create` twice adds two spools: the phone must not retry a `create` whose answer it did not see without reading the trays again (the first one's spool is then `linked`).
+
 ### `GET /api/devices`
 
 > **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it. (`POST /api/devices` is enrolment, as before.)
@@ -1377,6 +1460,131 @@ A paired phone saying a machine's plate is empty: the phone's **"Bed is clear"**
 | 503 | `busy`: the app is starting |
 
 It is not refused while the printer is printing: a stamp made before a print ends is simply older than that print's end, and the rules ignore it. Sending it twice writes a newer stamp and changes nothing else.
+
+### `GET /api/orders/{id}/timelapse`
+
+> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+
+Whether a finished job has a time-lapse on its printer, and whether it has been kept with the job.
+
+**Requires a signed, enrolled phone.** The owner PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`.
+
+**Role:** `orders:read` in `lib/device-roles.js`.
+
+**Response 200:** `{"ok":true,"state":…,"bytes"?:…,"maxBytes"?:…,"reason"?:…,"url"?:…,"copying"?:true}`
+
+| `state` | Meaning |
+|---|---|
+| `none` | The job has no time-lapse (or its printer is no longer one of the shop's) |
+| `available` | On the printer, and small enough to keep. `bytes` is the printer's own figure |
+| `kept` | Copied into the job's files. `bytes` is the size of the copy |
+| `link` | On the printer, and it will not be copied: `reason` is `over-budget` (over `maxBytes`, 150 MB) or `size-unknown` (the printer did not say) |
+
+**The answer is signed** (`x-khayt-reply-mac`), and so are the keep route's answers. **A phone must open `url` only from an answer whose signature it has checked**: unsigned, anything on the network answering in the Mac's place could hand over any address.
+
+`url` (with `available` and `link`) is where the printer serves the video, on the shop's network: for **Open on the printer**. It works only on the shop's Wi-Fi, and stops working when the printer clears its camera folder. `copying` is present while the Mac is copying it.
+
+**Refusals:** `404 not-found` (no such job), `503 busy` (the app is starting).
+
+### `POST /api/orders/{id}/timelapse/keep`
+
+> **Native Mac only** (Nov 2026). `lib/lan-server.js` does not serve it.
+
+**Keep as proof**: the Mac copies the job's time-lapse from the printer into the job's files (`order-files/`, the folder the Windows/Linux app keeps a job's files in) and adds it to the job's `attachedFiles`, as the other app's own button does. No body. **The answer comes when the copy is done**, which over the shop's network can take a minute for a large video: use a long timeout.
+
+**What it does, and nothing else:** one `GET` to the printer for that one file; one file written; one row added to the job. The printer is told nothing.
+
+**Limits:** a video the printer says is over 150 MB, or whose size it does not state, is not fetched at all (`state":"link"`). The limit is on what is **read**: a printer that under-states its size is cut off at 150 MB and nothing is left on disk. The file is fetched only from the job's own printer, at its address on the shop's network, with no redirect followed.
+
+**Requires a signed, enrolled phone**, as above.
+
+**Role:** `orders:write` in `lib/device-roles.js`: an operator's, a manager's or the owner's phone, the phone's form of the computers' own rule (whoever may edit jobs). A viewer's phone is refused with `403 {"reason":"role-scope","required":"orders:write"}`. `GET /api/devices/self` lists `"timelapse-keep"` in `can` when this Mac serves it and the role may ask.
+
+**Response 201:** `{"ok":true,"state":"kept","bytes":35651584,"filename":"J-12-timelapse-mb3k2a1.mp4"}`. `bytes` is what was written.
+**Response 200:** `{"ok":true,"state":"kept"}` (it was kept already), or `{"ok":true,"state":"link","reason":"over-budget"|"size-unknown","bytes"?:…,"maxBytes":157286400}` (not copied; it stays on the printer).
+
+**Refusals:** `{"ok":false,"reason":…,"message"?:…}`
+
+| Status | `reason` |
+|---|---|
+| 404 | `not-found`: no such job |
+| 409 | `no-timelapse`: the job has none a copy could be made of |
+| 409 | `no-machine`: its printer is no longer one of the shop's Moonraker printers |
+| 409 | `copying`: a copy for this job is already running |
+| 409 | `read-only`: this Mac is showing the sample book, or another computer holds the book |
+| 500 | `not-saved`: the copy was made and the job could not be written (the copy is removed); `message` says why |
+| 502 | `printer-unreachable`: the printer did not hand the file over |
+| 503 | `busy`: the app is starting |
+### `GET /api/machines/{machineId}/history`
+
+> **Served by both apps** (Nov 2026, drafts), through the shared rules
+> `lib/lan-rest.js` `historyTarget` / `historyBody` and `lib/printed-outside.js`:
+> `lib/lan-server.js` (Windows/Linux) now; the native Mac's `LanServer.swift` is
+> wired to the same functions next. Until a computer serves it, it answers the
+> server's generic `404 {"error":"Not found"}`, which the phone reads as "not
+> served yet".
+
+A Klipper printer's own recent prints, read by the computer for the phone (Figma page 29, frame 6, "Printed outside Khayt"): the phone cannot reach a printer. The computer makes two read-only GETs on the printer, `/server/history/list?limit=10` and `/server/files/list?root=camera`, and nothing is sent to the printer.
+
+**Requires a signed, enrolled phone**: the owner PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`. **Role:** `machines:read` (`lib/device-roles.js`).
+
+**Response 200** (signed): the prints that ENDED, newest first, as the printer lists them. One still printing is left out.
+
+```json
+{"prints":[
+  {"id":"0000A1","filename":"SB_SPHERE_BOLT_PLA_18m.gcode","status":"completed",
+   "endedAt":"2026-11-28T22:58:00.000Z","durationS":1080,"timelapse":{"sizeBytes":35651584}},
+  {"id":"0000A0","filename":"Gold_Whip_Handle.gcode","status":"cancelled",
+   "endedAt":"2026-11-28T19:18:00.000Z","durationS":180,"timelapse":null}
+]}
+```
+
+- `id`: the printer's own job id. The phone sends it back as `historyId`.
+- `status`: `"completed"`, `"cancelled"` or `"error"` (Moonraker's words for how the print ended).
+- `endedAt`: ISO 8601 UTC, or `null` when the printer did not say. `durationS`: whole seconds of printing, or `null`.
+- `timelapse`: present only for a completed print whose video the camera folder holds, matched by name and time (`lib/webcam.js matchTimelapse`). It gives the **size only**. No file name, path or URL ever reaches the phone. `sizeBytes` is `null` when the printer gave no size.
+
+**Refusals:**
+
+| Status | Body |
+|---|---|
+| 404 | `{"error":"Machine not found"}`: no machine in use with that id (a retired printer is not one) |
+| 409 | `{"error":"This printer does not keep a history Khayt can read. …","code":"no-history"}`: not a Klipper (Moonraker) printer, or under service |
+| 502 | `{"error":"Could not read the printer's history: …","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`) |
+
+### `POST /api/orders/{id}/printed-outside`
+
+> **Served by both apps** (Nov 2026, drafts), through the shared rule
+> `lib/lan-rest.js` `printedOutside`: `lib/lan-server.js` now, the Mac's
+> `LanServer.swift` next. Unserved, it is the generic `404 {"error":"Not found"}`.
+
+Keep a print from the printer's history with this job, as the computers' own "Printed outside Khayt…" sheet does. Body: `{"machineId":"…","historyId":"0000A1","finish":false}`.
+
+**The phone never sends a path or a URL.** The computer re-reads the printer's history and camera folder itself, finds `historyId` there, and matches the time-lapse itself. Any other field in the body is ignored, including a `printerTimelapse` or a video name.
+
+**ONE write:**
+- `machineId` on the job (and its `machine` name);
+- `printerTimelapse` (camera file names, never a URL: `lib/webcam.js timelapseRecord`), only when the job has none yet;
+- when `finish` is `true`, the ordinary move to `completed`. It is the same gate and effects as `PATCH /api/orders/{id}` `{"status":"completed"}`, and is skipped for a job that is already finished.
+
+It is not a send: no `printRuns`.
+
+**Requires a signed, enrolled phone** (the bare PIN or a token: `403 device-key-required`). **Role:** `orders:write`. Unknown orders and machines, a quote, and a printer that keeps no history are refused **before** the printer is asked anything.
+
+**Response 200** (signed): `{"ok":true,"order":{"id":"…","status":"printing","machineId":"…","machine":"Baby U1"},"timelapseKept":true}`. The desktop's window takes the changed fields through `lan-order-updated`, as for a status move.
+
+**Refusals:**
+
+| Status | Body |
+|---|---|
+| 400 | `{"error":"finish must be true or false"}`, or invalid JSON |
+| 404 | `{"error":"Order not found"}`, or `{"error":"Machine not found"}` |
+| 409 | `code: "not-for-this-job"`: a quote, or a cancelled, shipped or delivered job |
+| 409 | `code: "no-history"`: as for the history route |
+| 409 | `code: "not-in-history"`: `historyId` is not in the printer's recent history any more (read it again) |
+| 409 | `{"error":"Move refused","code":…}`: `finish` was refused by the status rule, as `PATCH` would be |
+| 502 | `code: "printer-unreadable"` |
+| 500 / 503 | `not-saved` / `busy`, as for `bed-clear` |
 
 ### `POST /api/orders/{id}/photos`
 

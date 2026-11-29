@@ -61,6 +61,8 @@ struct JobSheet: View {
         var priority = "normal"
         var notes = ""
         var nonBusiness = false
+        /// The printer a PRINTING job is on (page 29, frame 5). "" is "not known".
+        var printingOn = ""
         var discount = ""
         /// A typed total. Empty is "leave the price to the arithmetic".
         var price = ""
@@ -94,6 +96,27 @@ struct JobSheet: View {
     @State private var recalculating = false
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
+    /// The machines a print can be on: in service, as the poller watches them.
+    private var printers: [Machine] { shop.machines.filter(\.inService) }
+
+    /// Under "Printing on": what choosing it does, or why it matters.
+    @ViewBuilder private var printingOnLine: some View {
+        if let m = printers.first(where: { $0.id == form.printingOn }) {
+            Text(shop.words.callIt("mac.printing_on_kept", ["machine": .string(m.name)]))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Label(shop.words.callIt("mac.printing_on_unknown"), systemImage: "exclamationmark.triangle")
+                .font(.caption).foregroundStyle(Khayt.attention)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The printer to write, or nil when it was not changed (or not chosen).
+    static func printer(was: String, chosen: String, printing: Bool) -> String? {
+        guard printing, !chosen.isEmpty, chosen != was else { return nil }
+        return chosen
+    }
     private var currency: String { (job?.currency.isEmpty == false ? job?.currency : nil) ?? shop.currency }
     private var partsChanged: Bool { parts != openedParts }
     private var partsLocked: Bool { lock?.edit == false }
@@ -201,6 +224,26 @@ struct JobSheet: View {
                 TextField("", text: $form.notes, axis: .vertical)
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...4)
+            }
+            // PAGE 29, FRAME 5: a job printing on a printer Khayt did not send
+            // it to. Without its printer the finish photo and time-lapse have
+            // no job to go to.
+            if job?.status == "printing" {
+                GridRow {
+                    label("mac.printing_on")
+                    Picker("", selection: $form.printingOn) {
+                        ForEach(printers) { m in Text(verbatim: m.name).tag(m.id) }
+                        // What the menu shows until a printer is chosen.
+                        if !printers.contains(where: { $0.id == form.printingOn }) {
+                            Text(shop.words.callIt("mac.choose_printer")).tag(form.printingOn)
+                        }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+                GridRow {
+                    Color.clear.frame(width: 1, height: 1)
+                    printingOnLine
+                }
             }
             GridRow {
                 Color.clear.frame(width: 1, height: 1)
@@ -459,6 +502,7 @@ struct JobSheet: View {
         was.priority = shop.priorityOf(job)
         was.notes = Shop.plainString(fields["notes"]) ?? ""
         was.nonBusiness = job?.nonBusiness == true
+        was.printingOn = job?.machineId ?? ""
         was.discount = Self.percent(Shop.plainNumber(fields["discountPct"]) ?? 0)
         form = was
         opened = was
@@ -526,6 +570,8 @@ struct JobSheet: View {
             save.customer = .some(form.customerId.isEmpty ? nil : form.customerId)
         }
         if form.nonBusiness != opened.nonBusiness { save.nonBusiness = form.nonBusiness }
+        save.printingOn = Self.printer(was: opened.printingOn, chosen: form.printingOn,
+                                       printing: job?.status == "printing")
         if partsChanged {
             save.parts = await shop.partsForSave(subject.id, drafts: parts,
                                                  clientId: form.customerId.isEmpty ? nil : form.customerId)
