@@ -799,7 +799,7 @@ function wireEvents() {
         ? KhaytStl.fromSettings(typeof settings !== 'undefined' ? settings : {}).densityGPerCm3
         : null;
       const r = await window.hubAPI.slice({ modelPath, slicerPath: sl.path, args: sl.args, densityGPerCm3: density });
-      if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
+      if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       const g = r.filamentGrams != null ? Math.round(r.filamentGrams * 10) / 10 : null;
       const h = r.printTimeMins != null ? Math.round((r.printTimeMins / 60) * 100) / 100 : null;
       if (g != null) { const w = $('#printWeight'); if (w) { w.value = g; w.dispatchEvent(new Event('input', { bubbles: true })); } }
@@ -820,7 +820,7 @@ function wireEvents() {
       if (typeof updateGrandTotal === 'function') updateGrandTotal();
     } catch (err) {
       console.error('slice:', err);
-      toast(`${t('slicer.fail')} ${err.message}`, 'error');
+      toast(`${t('slicer.fail')} ${sliceFailureText(err.said, err.message)}`, 'error');
     } finally { btn.disabled = false; btn.textContent = orig; }
   });
 

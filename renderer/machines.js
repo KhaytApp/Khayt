@@ -2529,10 +2529,10 @@ async function sliceAndPrintForMachine(machineId) {
     const r = isGcode
       ? await window.hubAPI.printerSendGcode({ machine, gcodePath: filePath, startPrint: true })
       : await window.hubAPI.sliceAndPrint({ modelPath: filePath, slicerPath: sl.path, args: sl.args, machine, startPrint: true });
-    if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
+    if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
     toast(t('slicer.sent', { name: machine.name }), 'success');
   } catch (e) {
-    toast(`${t('slicer.fail')} ${explainRefusal(e.message)}`, 'error');
+    toast(`${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error');
   }
 }
 
