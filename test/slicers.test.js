@@ -234,3 +234,21 @@ test('a failed slice says the slicer\'s own reason, not its usage text', () => {
   assert.equal(S.sliceFailureReason({ stderr: usage, stdout: '', code: 1 }), 'setup params error');
   assert.equal(S.sliceFailureReason({ stderr: '', stdout: '', code: 3 }), 'exit 3');
 });
+
+test('sliceFailure: Khayt\'s own sentence as a key every locale has; the slicer\'s own line as text', () => {
+  const crashed = S.sliceFailure({ signal: 'SIGSEGV' });
+  assert.equal(crashed.key, 'slicer.crashed');
+  assert.deepEqual(crashed.params, { why: 'SIGSEGV' });
+  assert.equal(crashed.text, S.sliceFailureReason({ signal: 'SIGSEGV' }));
+  assert.equal(S.sliceFailure({ code: 139 }).params.why, 'exit 139');
+  const own = S.sliceFailure({ code: 1, stdout: '[x][error] File Version 2.3 not supported' });
+  assert.equal(own.key, undefined);
+  assert.equal(own.text, 'File Version 2.3 not supported');
+  for (const lang of ['en', 'ar', 'de', 'fr', 'es', 'pt-BR', 'ja', 'zh', 'tr']) {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'renderer', 'locales', lang + '.js'), 'utf8');
+    for (const key of ['slicer.crashed', 'slicer.no_gcode', 'slicer.not_allowed', 'slicer.not_set_up', 'slicer.no_model', 'slicer.too_long']) {
+      assert.ok(src.includes('"' + key + '"'), lang + ' has ' + key);
+    }
+    assert.ok(/"slicer\.crashed": "[^"]*\{why\}/.test(src), lang + ' keeps {why}');
+  }
+});

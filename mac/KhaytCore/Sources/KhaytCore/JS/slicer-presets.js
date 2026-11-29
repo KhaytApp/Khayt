@@ -178,6 +178,8 @@
     return false;
   }
 
+  // The same sentence is `slicer.packed_profiles` in every locale: a screen
+  // that can translate says the key; `error` stays the English.
   const PACKED = 'This printer\'s settings are in the slicer\'s packed profiles (OrcaSlicer 2.5), which Khayt cannot read yet. '
     + 'Slice this file in the slicer itself, or choose your printer in Snapmaker Orca.';
 
@@ -255,7 +257,7 @@
       // the printer itself, or the parent the shop's copy inherits from.
       const chain = machineLineage(io, roots, machineName);
       const missing = chain[chain.length - 1] || machineName;
-      if (packed.length && packCarries(io, packed, missing)) return { ok: false, code: 'packed-profiles', error: PACKED };
+      if (packed.length && packCarries(io, packed, missing)) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'printer-missing', error: `The slicer's printer "${machineName}" could not be found in its profiles.` };
     }
     const dp = asList(machine.default_print_profile)[0] || '';
@@ -265,14 +267,14 @@
     const process = pick(io, roots, 'process', machineName, [w.process, used.process, dp], tag,
       (n) => (/\b0\.20\s*mm?\b|0\.20mm/i.test(n) ? 2 : 0) + (/standard/i.test(n) ? 1 : 0), lineage);
     if (!process) {
-      if (packed.length) return { ok: false, code: 'packed-profiles', error: PACKED };
+      if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'process-missing', error: `No print profile in the slicer fits "${machineName}".` };
     }
     const df = asList(machine.default_filament_profile);
     const filament = pick(io, roots, 'filament', machineName, [w.filament].concat(used.filaments, df), tag,
       (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage);
     if (!filament) {
-      if (packed.length) return { ok: false, code: 'packed-profiles', error: PACKED };
+      if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'filament-missing', error: `No filament profile in the slicer fits "${machineName}".` };
     }
     return { ok: true, machine, process, filament };

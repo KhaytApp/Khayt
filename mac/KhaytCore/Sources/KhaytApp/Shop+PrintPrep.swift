@@ -121,10 +121,12 @@ extension Shop {
             // shared words (`lib/slicers.js sliceFailureReason`), not as
             // "produced no G-code. signal 11", which read as Khayt's fault
             // to the shop that saw it (Nov 27, Snapmaker Orca on a U1).
-            var why = failure.description
+            // In the shop's language (`slicer.*` in the shared catalogue):
+            // these sentences were English on every Mac (ISSUES item 17).
+            var why = failure.said(words)
             if case .producedNothing(let raw) = failure, raw.hasPrefix("signal "),
-               let worded = try? await engine.sliceFailureReason(stderr: "", stdout: "", code: 0, signal: raw) {
-                why = worded
+               let worded = try? await engine.sliceFailure(stderr: "", stdout: "", code: 0, signal: raw) {
+                why = worded.key.map { words.callIt($0, (worded.params ?? [:]).mapValues(JSONValue.string)) } ?? worded.text
             }
             let said = words.callIt("slicer.fail") + " " + why
             printerProblem[machine.id] = said
