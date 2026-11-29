@@ -1,0 +1,1 @@
+- **Mac: Slice & print slices for the right printer.** It used to slice for whichever printer was last picked in the slicer, so a Snapmaker U1 job could be sliced for another printer. Now it uses the job's machine, then the printer the project was made for, and only then the slicer's last one.

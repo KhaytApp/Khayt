@@ -4688,6 +4688,9 @@ public actor KhaytEngine {
         public let filament: JSONValue?
         /// One filament preset per head slot, when `want.filaments` asked.
         public let filaments: [JSONValue]?
+        /// Which printer was sliced for, when `from` asked (`printerFor`):
+        /// "job", "project" or "last-used". For the choice sheet to say so.
+        public let printerSource: String?
     }
 
     /// The printer, print and filament presets for a bare-model slice, chosen
@@ -4699,8 +4702,14 @@ public actor KhaytEngine {
     /// three roots given, so nothing the rule is passed — a preset name, an
     /// `inherits` — can walk it anywhere else. A file over 4 MB reads as
     /// nothing; a preset is a few kilobytes.
+    /// `from`: `{jobPrinter, projectConfig}` for `printerFor`, the shared rule
+    /// for WHICH printer to slice for (the job's machine, then the project's
+    /// own printer, then the slicer's last one). Asked in the same call, with
+    /// the same reader of the preset folders; its machine fills `want`'s
+    /// unless `want` names one.
     public func choosePresets(conf: String, user: String, system: String,
-                              bundled: String, want: JSONValue? = nil) throws -> PresetChoice {
+                              bundled: String, want: JSONValue? = nil,
+                              from: JSONValue? = nil) throws -> PresetChoice {
         // Symlinks RESOLVED, on the roots and on every path, before the
         // inside-the-roots test: a link under user/ naming a file elsewhere
         // passed a test on the text of the path, and was read. Only regular
@@ -4733,18 +4742,23 @@ public actor KhaytEngine {
             "__kioRead": readText, "__kioList": listDir, "__kioIsFile": isFile,
         ]) {
             try runtime.call2("""
-                (function (roots, want) {
+                (function (roots, want, from) {
                   var io = {
                     readText: function (p) { var t = __kioRead(p); if (t == null) throw new Error('unreadable'); return t; },
                     listDir: function (p) { return __kioList(p); },
                     isFile: function (p) { return __kioIsFile(p); },
                     join: function () { return Array.prototype.slice.call(arguments).filter(Boolean).join('/'); }
                   };
-                  return KhaytSlicerPresets.choosePresets(io, roots, want || undefined);
-                })(ARG0, ARG1)
+                  var pick = from ? KhaytSlicerPresets.printerFor(io, roots, from) : null;
+                  var w = want ? Object.assign({}, want) : {};
+                  if (pick && pick.machine && !w.machine) w.machine = pick.machine;
+                  var r = KhaytSlicerPresets.choosePresets(io, roots, w);
+                  if (pick) r.printerSource = pick.source;
+                  return r;
+                })(ARG0, ARG1, ARG2)
                 """,
                 [.object(["conf": .string(conf), "user": .string(user),
-                          "system": .string(system), "bundled": .string(bundled)]), want ?? .null],
+                          "system": .string(system), "bundled": .string(bundled)]), want ?? .null, from ?? .null],
                 as: PresetChoice.self)
         }
     }
