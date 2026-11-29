@@ -1673,6 +1673,44 @@
 "success.counts" = "%1$d terminadas, %2$d fallidas";
 "success.cancelled" = "%d canceladas no contadas";
 "success.not_enough" = "Aún no hay suficientes impresiones: %1$d de %2$d necesarias";
+/* A spool tag on a head (signed frame 7a; Mac #2697) */
+"tray.kg" = "%d kg";
+"tray.g" = "%d g";
+"tray.match.link" = "Coincide con tu bobina «%@»";
+"tray.match.ask" = "Más de una de tus bobinas podría ser esta";
+"tray.match.new" = "No hay ninguna bobina así en tu estante";
+"tray.linked" = "En este cabezal: «%@»";
+"tray.do.link" = "Vincular a esta bobina";
+"tray.do.choose" = "Elegir otra";
+"tray.do.choose_first" = "Elegir la bobina";
+"tray.do.add" = "Añadir bobina desde la etiqueta";
+"tray.done.linked" = "Vinculada.";
+"tray.done.created" = "Añadida a tu estante y vinculada. Aún no tiene precio.";
+"tray.why.changed" = "La etiqueta de este cabezal cambió, así que no se vinculó nada. Esto es lo que hay ahora.";
+"tray.why.no_answer" = "El Mac no respondió. Esto es lo que muestra ahora; compruébalo antes de intentarlo de nuevo.";
+"tray.why.no-spool" = "Esa bobina ya no está en el estante.";
+"tray.why.tag-unusable" = "La etiqueta no indica qué filamento es, así que no se puede crear una bobina con ella.";
+"tray.why.printer-unreachable" = "El Mac no pudo conectar con la impresora.";
+"tray.why.read-only" = "El Mac muestra la tienda de muestra, que no se puede cambiar.";
+"tray.why.not-saved" = "El Mac no pudo guardarlo ahora. Inténtalo de nuevo.";
+"tray.why.busy" = "La app del Mac se está iniciando. Inténtalo en un momento.";
+"tray.why.role-scope" = "El rol de este teléfono no lo permite. Pregunta al propietario.";
+"tray.why.device-key-required" = "Este teléfono necesita emparejarse de nuevo con el Mac primero.";
+"tray.why.no-trays" = "Esta impresora no tiene ahora ninguna etiqueta que leer ahí.";
+"tray.why.not-offered" = "Actualiza la app del Mac para vincular bobinas desde el teléfono.";
+"tray.why.unreachable" = "No se pudo completar. No se cambió nada.";
+"tray.linked.unnamed" = "Hay una bobina registrada en este cabezal";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"loaded.title" = "Cargado";
+"loaded.tool" = "Herramienta %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "No vinculada a una bobina";
+"loaded.link" = "Vincular…";
+"loaded.left" = "Quedan %@";
+"loaded.empty" = "Vacío";
+"loaded.not_in_printer" = "No está en la impresora ahora";
+"loaded.not_answering" = "La impresora no responde";
+"loaded.foot" = "Los teléfonos del propietario y del gerente pueden vincular una bobina desde aquí; un teléfono de taller solo ve los cabezales.";
 
 /* Printed outside Khayt (Mac #2751, page 29 frame 6) */
 "outside.menu" = "Impreso fuera de Khayt…";
