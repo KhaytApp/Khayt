@@ -1626,7 +1626,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   // The shop's density lets a profile-less slice still be weighed: PrusaSlicer
   // reports the volume exactly but writes 0.00 g when no filament profile is
   // loaded, which is most of the time from a bare STL.
-  return { ok: true, gcodePath: gpath, outDir, presets: bare.names || null, meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
+  return { ok: true, gcodePath: gpath, outDir, project: target.path, presets: bare.names || null, meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
 }
 const rmDir = (d) => { try { if (d) fs.rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } };
 
@@ -2027,6 +2027,15 @@ const slicedSends = require('./lib/main/sliced-sends.js').createSlicedSends({
   realpath: (p) => fs.realpathSync(p),
 });
 
+/** A PNG scaled to exactly w x h, as a PNG (Electron's own image code); null when it will not decode. */
+function scalePng(png, w, h) {
+  const { nativeImage } = require('electron');
+  const img = nativeImage.createFromBuffer(png);
+  if (!img || img.isEmpty()) return null;
+  const out = img.resize({ width: w, height: h, quality: 'best' }).toPNG();
+  return out && out.length ? out : null;
+}
+
 /** A model to slice for a send: a path the window gives (as slice-and-print took it), or a job's attached file. */
 function sliceSourceOf({ modelPath, orderFile } = {}) {
   if (orderFile) {
@@ -2046,6 +2055,9 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     const r = await runSlice({ modelPath: source, slicerPath, args });
     if (!r.ok) return r;
     outDir = r.outDir;
+    // The picture a headless slice leaves out, from the project's own plate
+    // picture (lib/main/gcode-picture.js; the Mac's SlicerPicture).
+    try { require('./lib/main/gcode-picture.js').addPicture(r.gcodePath, r.project, { scale: scalePng }); } catch (_) { /* no picture is not a failed slice */ }
     const facts = await readSendFacts(fs.realpathSync(r.gcodePath));
     if (!facts || facts.ok === false) return { ok: false, error: (facts && facts.error) || 'Khayt could not read the sliced file.' };
     const token = slicedSends.keep({ gcodePath: r.gcodePath, outDir, machineId: machine && machine.id });
