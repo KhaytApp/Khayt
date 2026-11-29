@@ -31,9 +31,21 @@ test('invalid JSON throws, as JSON.parse does', () => {
   assert.throws(() => safeJsonParse(''), SyntaxError);
 });
 
-test('a deeply nested document does not overflow the walk', () => {
-  const deep = '['.repeat(5000) + '{"__proto__":1,"k":2}' + ']'.repeat(5000);
-  let v = safeJsonParse(deep);
-  for (let i = 0; i < 5000; i++) v = v[0];
+test('depth: up to MAX_DEPTH is read (keys stripped down there too); deeper is refused with a RangeError, as the old reviver refused it', () => {
+  const { MAX_DEPTH } = require('../lib/safe-json');
+  assert.equal(MAX_DEPTH, 1000);
+  const ok = '['.repeat(MAX_DEPTH) + '{"__proto__":1,"k":2}' + ']'.repeat(MAX_DEPTH);
+  let v = safeJsonParse(ok);
+  for (let i = 0; i < MAX_DEPTH; i++) v = v[0];
   assert.deepEqual(v, { k: 2 });
+  // 5,000 deep: the reviver overflowed its stack here (RangeError); refused the same way.
+  assert.throws(() => safeJsonParse('['.repeat(5000) + ']'.repeat(5000)), RangeError);
+  assert.throws(() => safeJsonParse('{"a":'.repeat(MAX_DEPTH + 2) + '1' + '}'.repeat(MAX_DEPTH + 2)), RangeError);
+});
+
+test('wide: 200,000 values in one array and one object are read in one pass', () => {
+  const arr = '[' + Array.from({ length: 200000 }, (_, i) => '{"i":' + i + '}').join(',') + ']';
+  assert.equal(safeJsonParse(arr).length, 200000);
+  const obj = '{' + Array.from({ length: 200000 }, (_, i) => '"k' + i + '":' + i).join(',') + '}';
+  assert.equal(Object.keys(safeJsonParse(obj)).length, 200000);
 });
