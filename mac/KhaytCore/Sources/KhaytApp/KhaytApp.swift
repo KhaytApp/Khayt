@@ -322,6 +322,8 @@ final class Activator: NSObject, NSApplicationDelegate {
         // ⌘→, ⌘← and ⌘⌫ go to the text being typed before the menu bar can
         // take them (`TypingKeys`).
         TypingKeys.install()
+        // Off unless asked for (`MainStallWatch`): durations only, to the log.
+        MainStallWatch.startIfWanted()
         if Bundle.main.bundleIdentifier == nil {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
