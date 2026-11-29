@@ -193,7 +193,9 @@ function sendChecksFor(machine, facts) {
   // reaches the printer, so its NAME is not checked against what the printer
   // takes: the G-code the slicer writes is (review: "Slice & send" was blocked
   // as type-unsupported for every model). Only the bed and live checks run.
-  const file = f.sliced ? { name: f.name || '' } : {};
+  // Judged by the file that GOES: a sliced model's G-code (`sentAs`), not the
+  // model's own name, which is only shown.
+  const file = f.sliced ? { name: f.sentAs || f.name || '' } : {};
   if (f.sliced) {
     file.filaments = f.filaments || [];
     file.header = f.header || null;

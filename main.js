@@ -2162,7 +2162,10 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     const token = slicedSends.keep({ gcodePath: r.gcodePath, outDir, machineId: machine && machine.id });
     if (!token) return { ok: false, error: 'Khayt could not keep the sliced file for sending.' };
     outDir = null;   // kept: the token owns it now
-    return { ok: true, token, facts: Object.assign({}, facts, { name: path.basename(source) }), presets: r.presets || null, meta: r.meta };
+    // `name` is the model's, for the shop to read; `sentAs` is the G-code's,
+    // the file that goes and the one the checks judge (a model's own name read
+    // as "has to be sliced first" and blocked every Slice & print).
+    return { ok: true, token, facts: Object.assign({}, facts, { name: path.basename(source), sentAs: path.basename(r.gcodePath) }), presets: r.presets || null, meta: r.meta };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   finally { if (outDir) rmDir(outDir); }
 });
