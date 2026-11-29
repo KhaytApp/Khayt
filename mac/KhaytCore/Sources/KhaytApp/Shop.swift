@@ -2164,6 +2164,9 @@ final class Shop {
 
     /// The books whose linked folders this launch has already rescanned.
     var linkedScannedBooks: Set<String> = []
+    /// Cloud sync's own engine, and the making of it (`engineForSync`).
+    @ObservationIgnored var syncEngine: KhaytEngine?
+    @ObservationIgnored var syncEngineMaking: Task<KhaytEngine?, Never>?
     /// That pass in flight, so the storage pass can wait its turn.
     var linkedScan: Task<Void, Never>?
     /// Whether a linked file is kept online only — `LinkedCloud.isOnlineOnly`.

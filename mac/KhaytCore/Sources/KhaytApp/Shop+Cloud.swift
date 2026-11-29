@@ -591,6 +591,24 @@ extension Shop {
     /// `byPerson: false` is auto-sync, which runs whoever is signed in — the
     /// owner switched it on, and a lock must not stop a shop's book reaching
     /// its own cloud. A person pressing Send asks the lock (`cloud`).
+    /// The engine cloud sync runs its whole-book work on: one of its own, on a
+    /// thread of its own (`KhaytEngine(dedicated:)`), made once, off the main
+    /// thread, the first time a sync needs it. A merge of the whole book no
+    /// longer holds the engine the window asks for its figures (hang samples,
+    /// Nov 29). The shared engine stands in if this one cannot be made.
+    func engineForSync() async -> KhaytEngine? {
+        if let syncEngine { return syncEngine }
+        if let making = syncEngineMaking { return await making.value ?? engine }
+        let task = Task<KhaytEngine?, Never> {
+            await PinWork.run(qos: .utility) { try? KhaytEngine(dedicated: "khayt.sync") }
+        }
+        syncEngineMaking = task
+        let made = await task.value
+        syncEngine = made
+        syncEngineMaking = nil
+        return made ?? engine
+    }
+
     func sendToCloud(byPerson: Bool = true) async {
         if byPerson { guard permitted("cloud", "edit") else { cloudProblem = moveProblem; return } }
         cloudProblem = nil
@@ -598,7 +616,9 @@ extension Shop {
         guard !restoreInProgress else { cloudProblem = words.callIt("mac.restore_wait_sync"); return }
         cloudBusy = true
         defer { cloudBusy = false }
-        guard let build = source.build, let engine, let dek = cloudDek else {
+        // Sync's own engine (`engineForSync`): its whole-book merges must not
+        // hold the engine the window draws with.
+        guard let build = source.build, let dek = cloudDek, let engine = await engineForSync() else {
             cloudProblem = words.callIt("mac.move_sample"); return
         }
         do {
@@ -777,7 +797,9 @@ extension Shop {
         guard !restoreInProgress else { cloudProblem = words.callIt("mac.restore_wait_sync"); return }
         cloudBusy = true
         defer { cloudBusy = false }
-        guard let build = source.build, let engine, let dek = cloudDek else {
+        // Sync's own engine (`engineForSync`): its whole-book merges must not
+        // hold the engine the window draws with.
+        guard let build = source.build, let dek = cloudDek, let engine = await engineForSync() else {
             cloudProblem = words.callIt("mac.move_sample"); return
         }
         guard canMoveJobs else {
