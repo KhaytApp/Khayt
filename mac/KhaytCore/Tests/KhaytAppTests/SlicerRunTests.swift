@@ -42,7 +42,7 @@ struct SlicerRunTests {
                      "/Applications/Snapmaker Orca.app/Contents/MacOS/Snapmaker Orca"] {
             let orca = try await engine.sliceArgv(template: "", model: "m.stl", output: "o.gcode",
                                                   outdir: "/tmp/d", slicer: path)
-            #expect(orca == ["--slice", "0", "--outputdir", "/tmp/d", "m.stl"], Comment(rawValue: path))
+            #expect(orca == ["--allow-newer-file", "--slice", "0", "--outputdir", "/tmp/d", "m.stl"], Comment(rawValue: path))
             // A fork still carrying the old PrusaSlicer default is given its own too.
             let stale = try await engine.sliceArgv(template: "--export-gcode -o {output} {model}",
                                                    model: "m.stl", output: "o.gcode",
