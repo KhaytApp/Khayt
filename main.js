@@ -1499,11 +1499,20 @@ function bareModelPresets(slicerPath, args, modelPath, outDir) {
 function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   if (slicerFamily(slicerPath) !== 'orca' || !usesDefaultArgs(args, slicerPath)) return {};
   let entries = null;
+  // A project's own settings, to tell one the slicer will refuse
+  // (lib/slicer-presets.js foreignProject): a BambuStudio project for a U1
+  // with an H2D process. As the Mac's SlicerRun reads it.
+  let projectConfig = null;
   if (/\.3mf$/i.test(modelPath)) {
-    try { entries = require('./lib/zip-read').listEntries(fs.readFileSync(modelPath)).map((e) => e.name); }
-    catch (_) { entries = null; }
+    try {
+      const buf = fs.readFileSync(modelPath);
+      const listed = require('./lib/zip-read').listEntries(buf);
+      entries = listed.map((e) => e.name);
+      projectConfig = require('./lib/main/orca-project.js').readProjectConfig(buf, listed);
+    } catch (_) { entries = null; projectConfig = null; }
   }
-  if (!slicerPresets.needsPresets(modelPath, entries)) return {};
+  const foreign = slicerPresets.foreignProject(projectConfig);
+  if (!slicerPresets.needsPresets(modelPath, entries, projectConfig)) return {};
   const io = {
     readText: (p) => fs.readFileSync(p, 'utf8'),
     listDir: (p) => fs.readdirSync(p),
@@ -1520,7 +1529,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
-  return { flat: { machine: r.machine, process: r.process, filament: r.filament }, entries,
+  return { flat: { machine: r.machine, process: r.process, filament: r.filament }, entries, foreign,
            names: { machine: r.machine.name, process: r.process.name, filament: r.filament.name } };
 }
 
@@ -1533,14 +1542,17 @@ function sliceTarget(bare, modelPath, outDir) {
   if (!bare || !bare.flat) return { ok: true, path: modelPath };
   const SlicerProject = require('./lib/slicer-project.js');
   const OrcaProject = require('./lib/main/orca-project.js');
-  const kind = SlicerProject.plan(modelPath, bare.entries);
+  // 'replace-config': a foreign project (bare.foreign) has its own settings
+  // swapped for the slicer's presets for its printer; 'add-config': a 3MF with
+  // none gets them. Both through addProjectConfig, which writes exactly one.
+  const kind = SlicerProject.plan(modelPath, bare.entries, bare.foreign === true);
   if (kind === 'as-is') return { ok: true, path: modelPath };
   if (kind === 'unsupported') return { ok: false, error: 'Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.' };
   const settingsJson = slicerPresets.projectSettingsJson(bare.flat.machine, bare.flat.process, bare.flat.filament);
   const outPath = path.join(outDir, 'khayt-project.3mf');
-  return kind === 'stl'
-    ? OrcaProject.buildStlProject({ stlPath: modelPath, outPath, settingsJson, machine: bare.flat.machine })
-    : OrcaProject.addProjectConfig({ modelPath, outPath, settingsJson });
+  if (kind === 'stl') return OrcaProject.buildStlProject({ stlPath: modelPath, outPath, settingsJson, machine: bare.flat.machine });
+  if (kind === 'add-config' || kind === 'replace-config') return OrcaProject.addProjectConfig({ modelPath, outPath, settingsJson });
+  return { ok: false, error: 'Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.' };
 }
 
 const SLICE_TIMEOUT_MS = 180000;

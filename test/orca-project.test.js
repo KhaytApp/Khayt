@@ -138,3 +138,104 @@ test('main.js: a model that needs presets is sliced as a project, with NO preset
   const tgt = src.slice(src.indexOf('function sliceTarget('), src.indexOf('async function runSlice('));
   for (const k of ["'as-is'", "'unsupported'", 'buildStlProject', 'addProjectConfig', 'projectSettingsJson']) assert.ok(tgt.includes(k), k);
 });
+
+/* A FOREIGN PROJECT (#2771, the Mac's SlicerRun; Turki's U1 test, Nov 29).
+ * BambuStudio 2.8 saved a Snapmaker U1 project with the process "0.20mm
+ * Standard @BBL H2D", which fits only the Bambu Lab H2D; Snapmaker Orca's
+ * command line refuses it. The desktop reads the project's own settings,
+ * sees it is foreign, and swaps in the slicer's own presets for its printer.
+ * Sample names only: no real device. */
+const U1_NAME = 'Snapmaker U1 (0.4 nozzle)';
+const H2D_CONFIG = {
+  printer_settings_id: U1_NAME,
+  print_settings_id: '0.20mm Standard @BBL H2D',
+  print_compatible_printers: ['Bambu Lab H2D 0.4 nozzle'],
+  layer_height: '0.2',
+  from: 'project',
+};
+const foreignProject = (dir, configName = 'Metadata/project_settings.config', config = H2D_CONFIG) => {
+  const src = path.join(dir, 'u1-from-bambustudio.3mf');
+  fs.writeFileSync(src, ZipWrite.writeZip([
+    { name: '[Content_Types].xml', data: '<Types/>' },
+    { name: '3D/3dmodel.model', data: GOLDEN },
+    { name: configName, data: typeof config === 'string' ? config : JSON.stringify(config) },
+    { name: 'Metadata/model_settings.config', data: '<config/>', store: true },
+  ]));
+  return src;
+};
+
+test('the H2D-on-U1 project is read, found foreign, planned replace-config, and rebuilt with exactly one settings file: Khayt\'s', () => {
+  const SP = require('../lib/slicer-presets.js');
+  const dir = tmpdir();
+  try {
+    const src = foreignProject(dir);
+    const buf = fs.readFileSync(src);
+    const listed = ZipRead.listEntries(buf);
+    const config = O.readProjectConfig(buf, listed);
+    assert.deepEqual(config, H2D_CONFIG, 'the project\'s own settings, parsed');
+    const names = listed.map((e) => e.name);
+    assert.equal(SP.foreignProject(config), true, 'its process does not fit its printer');
+    assert.equal(SP.needsPresets(src, names, config), true, 'so it needs the slicer\'s presets');
+    assert.equal(P.plan(src, names, SP.foreignProject(config)), 'replace-config');
+    const u1Settings = P.configMember(JSON.stringify({ printer_settings_id: U1_NAME, print_settings_id: '0.20mm Standard @Snapmaker U1 (0.4 nozzle)', from: 'project' })).text;
+    const out = path.join(dir, 'project.3mf');
+    const r = O.addProjectConfig({ modelPath: src, outPath: out, settingsJson: u1Settings });
+    assert.equal(r.ok, true, r.error);
+    const after = ZipRead.listEntries(fs.readFileSync(out));
+    const configs = after.filter((e) => e.name.toLowerCase() === 'metadata/project_settings.config');
+    assert.equal(configs.length, 1, 'exactly one settings file');
+    assert.equal(ZipRead.readEntry(fs.readFileSync(out), configs[0]).toString('utf8'), u1Settings, 'and it is the U1\'s, not the H2D project\'s');
+    assert.deepEqual(after.map((e) => e.name).filter((n) => !/project_settings/i.test(n)), names.filter((n) => !/project_settings/i.test(n)), 'every other member kept');
+    // A project whose process fits its printer is left as it is.
+    const fits = Object.assign({}, H2D_CONFIG, { print_compatible_printers: [U1_NAME] });
+    assert.equal(SP.needsPresets(src, names, fits), false);
+    assert.equal(P.plan(src, names, SP.foreignProject(fits)), 'as-is');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the project\'s settings file is replaced whatever case it is spelled in: never two (a silent wrong slice)', () => {
+  const dir = tmpdir();
+  try {
+    for (const spelled of ['METADATA/Project_Settings.config', 'metadata/project_settings.CONFIG', 'Metadata/project_settings.config']) {
+      const src = foreignProject(dir, spelled);
+      const out = path.join(dir, 'project.3mf');
+      const r = O.addProjectConfig({ modelPath: src, outPath: out, settingsJson: SETTINGS });
+      assert.equal(r.ok, true, r.error);
+      const buf = fs.readFileSync(out);
+      const configs = ZipRead.listEntries(buf).filter((e) => e.name.toLowerCase() === 'metadata/project_settings.config');
+      assert.equal(configs.length, 1, `${spelled}: exactly one settings file`);
+      assert.equal(configs[0].name, 'Metadata/project_settings.config', `${spelled}: the slicer's own spelling`);
+      assert.equal(ZipRead.readEntry(buf, configs[0]).toString('utf8'), SETTINGS, `${spelled}: Khayt's settings`);
+      // And it is found to be read, whatever its case (the Mac's SlicerRun.projectConfig).
+      assert.deepEqual(O.readProjectConfig(fs.readFileSync(src), ZipRead.listEntries(fs.readFileSync(src))), H2D_CONFIG, `${spelled}: read`);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a project\'s settings that are missing, not JSON, or implausibly large are not read', () => {
+  const dir = tmpdir();
+  try {
+    const none = path.join(dir, 'none.3mf');
+    fs.writeFileSync(none, ZipWrite.writeZip([{ name: '3D/3dmodel.model', data: GOLDEN }]));
+    assert.equal(O.readProjectConfig(fs.readFileSync(none), ZipRead.listEntries(fs.readFileSync(none))), null);
+    const junk = foreignProject(dir, 'Metadata/project_settings.config', 'not json {');
+    assert.equal(O.readProjectConfig(fs.readFileSync(junk), ZipRead.listEntries(fs.readFileSync(junk))), null);
+    const arr = foreignProject(dir, 'Metadata/project_settings.config', '[1,2]');
+    assert.equal(O.readProjectConfig(fs.readFileSync(arr), ZipRead.listEntries(fs.readFileSync(arr))), null, 'an array is not settings');
+    // Declared over the cap: refused before it is inflated.
+    const fake = [{ name: 'Metadata/project_settings.config', size: O.MAX_PROJECT_CONFIG + 1, method: 8 }];
+    assert.equal(O.readProjectConfig(Buffer.alloc(0), fake), null);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('main.js wires it as the Mac\'s SlicerRun: the project\'s settings to needsPresets, foreign to plan, replace-config to addProjectConfig', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const bare = src.slice(src.indexOf('function bareModelPresetsUnsafe('), src.indexOf('function sliceTarget('));
+  assert.match(bare, /projectConfig = require\('\.\/lib\/main\/orca-project\.js'\)\.readProjectConfig\(buf, listed\);/);
+  assert.match(bare, /const foreign = slicerPresets\.foreignProject\(projectConfig\);/);
+  assert.match(bare, /slicerPresets\.needsPresets\(modelPath, entries, projectConfig\)/);
+  assert.match(bare, /entries, foreign,/, 'foreign is handed on to the plan');
+  const target = src.slice(src.indexOf('function sliceTarget('), src.indexOf('const SLICE_TIMEOUT_MS'));
+  assert.match(target, /SlicerProject\.plan\(modelPath, bare\.entries, bare\.foreign === true\)/);
+  assert.match(target, /kind === 'add-config' \|\| kind === 'replace-config'\) return OrcaProject\.addProjectConfig/);
+});
