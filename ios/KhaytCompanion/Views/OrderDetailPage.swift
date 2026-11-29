@@ -35,6 +35,8 @@ struct OrderDetailPage: View {
     let onChanged: () async -> Void
 
     @State private var machines: [MachineInfo] = []
+    /// "Printed outside Khayt", being shown.
+    @State private var showingOutside = false
     /// Set when "Printing on" was refused because the job had stopped
     /// printing and the queue no longer holds it to say what it is now.
     @State private var stoppedPrinting = false
@@ -93,6 +95,10 @@ struct OrderDetailPage: View {
     /// or shipment with its address): never offered on a floor phone.
     static let moneySteps: Set<String> = ["send_quote", "take_job", "record_payment", "hand_over", "ship"]
     private var canShip: Bool { !(shipChoices ?? []).isEmpty }
+    private var offersPrintedOutside: Bool {
+        api.canAddJobPhoto && PrintedOutside.offered(status: order.status) && !order.voided
+            && !PrintedOutside.printers(machines).isEmpty
+    }
     private var canRecordPayment: Bool { payment.map { $0.status != "paid" } ?? false }
 
     /// The customer page link for this job, when there is one to send.
@@ -176,6 +182,11 @@ struct OrderDetailPage: View {
                 }
             }
             .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showingOutside) {
+            PrintedOutsideSheet(order: order, machines: machines) {
+                await refresh(status: order.status, machineId: order.machineId, machine: order.machine)
+            }
         }
         .sheet(isPresented: $recordingPayment) {
             if let payment {
@@ -405,6 +416,13 @@ struct OrderDetailPage: View {
                 Button { run(step) } label: { Text(verb) }
                     .disabled(step.blocked != nil || !api.canWrite || isUpdating)
             }
+        }
+        // A print that never went through Khayt, found in the printer's own
+        // history (Mac #2751): a signed phone that may write jobs, a job that
+        // is not a quote or cancelled, and a printer that keeps a history.
+        if offersPrintedOutside {
+            Button { showingOutside = true } label: { Label(L10n.tr("outside.menu"), systemImage: "clock.arrow.circlepath") }
+                .disabled(!api.canWrite || isUpdating)
         }
         // Below this line everything is money, a customer or the book's
         // papers: none of it is a floor phone's (D-P6 a), whatever is left

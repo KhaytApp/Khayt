@@ -83,7 +83,9 @@ extension Shop {
         // profiles): the slicer is not run, and the shop is told why, rather
         // than sent G-code sliced for the slicer's default printer.
         if input.stops {
-            let said = words.callIt("slicer.fail") + " " + (input.problem ?? "")
+            // In the shop's language: the lib's `problem` is the English of
+            // this same key (`lib/slicer-presets.js`, #2758).
+            let said = words.callIt("slicer.fail") + " " + words.callIt("slicer.packed_profiles")
             printerProblem[machine.id] = said
             sendNote = said
             return

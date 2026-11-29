@@ -94,6 +94,27 @@ enum ContractDecoder {
             }
         }
 
+        // Printed outside Khayt (Figma page 29, frame 6): answers to a signed,
+        // enrolled phone, captured signed. A rename here empties the sheet:
+        // the phone reads an answer it cannot decode as "could not read".
+        check("machineHistory", PrintedOutside.HistoryAnswer.self) { h in
+            if h.prints.map(\.id) != ["0000A1", "0000A0"] {
+                failures.append("machineHistory: expected the completed and the cancelled print, newest first, got \(h.prints.map(\.id))")
+            }
+            if h.prints.contains(where: { $0.endedAt == nil || !$0.hasEnded }) {
+                failures.append("machineHistory: a print with no end time, or one not ended, reached the phone")
+            }
+            if h.prints.first?.timelapse?.sizeBytes == nil {
+                failures.append("machineHistory: the completed print's time-lapse size did not decode")
+            }
+            notes.append("machineHistory: \(h.prints.count) ended prints, time-lapse \(h.prints.first?.timelapse?.sizeBytes ?? 0) bytes")
+        }
+        check("printedOutside", PrintedOutside.KeptAnswer.self) { k in
+            if !k.ok || k.order?.machineId != "m-u1" || k.timelapseKept != true {
+                failures.append("printedOutside: expected ok, the printer on the job and the time-lapse kept, got ok=\(k.ok) machineId=\(k.order?.machineId ?? "nil") timelapseKept=\(String(describing: k.timelapseKept))")
+            }
+        }
+
         if !notes.isEmpty {
             print("\nObservations:")
             for n in notes { print("  - \(n)") }

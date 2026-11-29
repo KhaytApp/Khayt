@@ -1481,7 +1481,7 @@ ipcMain.handle('hub:read-receipt-qr', async (event) => {
 // all three call sites here kept the denylist, so every one of the binaries
 // above was accepted as a slicer for as long as it existed. Measured, not
 // assumed — the denylist said yes to all ten.
-const { isAllowedSlicerBinary, sliceArgv, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
+const { isAllowedSlicerBinary, sliceArgv, sliceFailure, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
 const slicerPresets = require('./lib/slicer-presets');
 
 /**
@@ -1516,7 +1516,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
   const r = slicerPresets.choosePresets(io, { conf, user: roots.user, system: roots.system, bundled: roots.bundled });
-  if (!r.ok) return { error: r.error, code: r.code };
+  if (!r.ok) return { error: r.error, code: r.code, key: r.key };
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
@@ -1543,12 +1543,17 @@ function sliceTarget(bare, modelPath, outDir) {
     : OrcaProject.addProjectConfig({ modelPath, outPath, settingsJson });
 }
 
+const SLICE_TIMEOUT_MS = 180000;
 async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   const { spawn } = require('node:child_process');
   const os = require('os');
-  if (!slicerPath || !fs.existsSync(slicerPath)) return { ok: false, error: 'Slicer not found — set its path in Settings → Slicer.' };
-  if (!isAllowedSlicerBinary(slicerPath)) return { ok: false, error: 'That program is not allowed as a slicer.' };
-  if (!modelPath || !fs.existsSync(modelPath)) return { ok: false, error: 'Model file not found.' };
+  // `said`: the same failure as parts the window says in the shop's language
+  // (#2758's slicer.* keys); `error` stays the English, for logs and tests.
+  // A part is { key, params } for Khayt's own sentence, or { text } for the
+  // slicer's own line, which is kept as the slicer wrote it.
+  if (!slicerPath || !fs.existsSync(slicerPath)) return { ok: false, error: 'Slicer not found — set its path in Settings → Slicer.', said: [{ key: 'slicer.not_set_up' }] };
+  if (!isAllowedSlicerBinary(slicerPath)) return { ok: false, error: 'That program is not allowed as a slicer.', said: [{ key: 'slicer.not_allowed', params: { name: path.basename(String(slicerPath)) } }] };
+  if (!modelPath || !fs.existsSync(modelPath)) return { ok: false, error: 'Model file not found.', said: [{ key: 'slicer.no_model' }] };
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-slice-'));
   const outPath = path.join(outDir, 'out.gcode');
   // Split then fill, in `lib/slicers.js` — the same argv the Mac builds, and
@@ -1561,7 +1566,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   // model anyway would use the slicer's defaults, not the shop's printer.
   if (bare && bare.code === 'packed-profiles') {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    return { ok: false, error: bare.error };
+    return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key } : { text: bare.error }] };
   }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).
@@ -1573,13 +1578,14 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
     return { ok: false, error: target.error };
   }
   const argv = sliceArgv(args, { model: target.path, output: outPath, outdir: outDir, slicer: slicerPath });
+  const startedAt = Date.now();
   const result = await new Promise((resolve) => {
     // Both streams: the Orca forks log their real reason ("File Version 2.3.0.4 not
     // supported…") to STDOUT and leave stderr with a usage dump or nothing.
     let stderr = '';
     let stdout = '';
     let child;
-    try { child = spawn(slicerPath, argv, { cwd: outDir, timeout: 180000, windowsHide: true }); }
+    try { child = spawn(slicerPath, argv, { cwd: outDir, timeout: SLICE_TIMEOUT_MS, windowsHide: true }); }
     catch (err) { return resolve({ code: -1, stderr: String(err && err.message || err), stdout }); }
     child.stderr?.on('data', (d) => { stderr = (stderr + d.toString()).slice(-8000); });
     child.stdout?.on('data', (d) => { stdout = (stdout + d.toString()).slice(-8000); });
@@ -1595,7 +1601,12 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     // Why there were no presets says more than the validation error that follows from it.
     const why = bare.error ? ` ${bare.error}` : '';
-    return { ok: false, error: 'No G-code produced. ' + sliceFailureReason(result) + why };
+    // Killed by its own 180 s timeout: it took too long, it did not crash.
+    const timedOut = !!result.signal && Date.now() - startedAt >= SLICE_TIMEOUT_MS - 1000;
+    const f = timedOut ? { key: 'slicer.too_long', params: { name: path.basename(String(slicerPath)) } } : sliceFailure(result);
+    const said = [{ key: 'slicer.no_gcode' }, f.key ? { key: f.key, params: f.params || {} } : { text: f.text }];
+    if (bare.error) said.push(bare.key ? { key: bare.key } : { text: bare.error });
+    return { ok: false, error: 'No G-code produced. ' + (timedOut ? `${path.basename(String(slicerPath))} took too long.` : sliceFailureReason(result)) + why, said };
   }
   const buf = fs.readFileSync(gpath);
   const head = buf.subarray(0, 65536).toString('utf8');
@@ -1849,7 +1860,7 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
   const fit = printerUpload.check(type, gcodePath);
   if (!fit.ok) {
     if (fit.code === 'unsupported') return { ok: false, error: `Send-to-printer isn't supported for ${type || 'this printer'} yet (OctoPrint, Moonraker, PrusaLink, Bambu Lab).` };
-    if (fit.code === 'not_sliced') return { ok: false, error: 'That file has to be sliced first.' };
+    if (fit.code === 'not_sliced') return { ok: false, error: 'That file has to be sliced first.', said: [{ key: 'slicer.not_sliced' }] };
     return { ok: false, error: `This printer cannot run a .${fit.kind} file.` };
   }
   const bytes = fs.readFileSync(gcodePath);
@@ -2000,7 +2011,12 @@ ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPa
   try {
     const full = path.join(orderFilesDir(), path.basename(String(orderFile || '')));
     if (!orderFile || !fs.existsSync(full)) return { ok: false, error: 'Attached file not found.' };
-    if (/\.(gcode|gco|g|nc)$/i.test(full)) return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint));
+    // Already sliced, and a kind this printer runs: sent as it is
+    // (lib/printer-upload.js sendsAsIs). A .gcode.3mf goes straight to a
+    // Bambu; it used to be sliced again.
+    if (printerUpload.sendsAsIs(machine && machine.printerApi && machine.printerApi.type, full)) {
+      return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint));
+    }
     const r = await runSlice({ modelPath: full, slicerPath, args });
     if (!r.ok) return r;
     outDir = r.outDir;
@@ -5586,6 +5602,8 @@ registerLanServer({
   // The library's own folders, so a paired phone can price a model without
   // the file leaving this computer. Rehydrate fetches back a tiered model.
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
+  // A phone's "Printed outside Khayt" (page 29, frame 6): the same two reads as the window's sheet.
+  printedOutsideReads: (machine) => printedOutsideReads(machine),
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). OFF
   // until the phone ships it, as on the Mac: on only for a developer who
   // starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=1. Read here, in main, so
