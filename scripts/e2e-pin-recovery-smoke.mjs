@@ -33,8 +33,25 @@ const padState = () => window.evaluate(() => {
     pinError: txt('#pinError'), recoveryError: txt('#pinRecoveryError'), newPinError: txt('#pinNewError'),
     activeOperatorId: typeof settings !== 'undefined' ? settings.activeOperatorId : '(no settings)',
     unlocked: window.__unlocked,
+    // What Save will read (sample test PINs, not secrets), and whether a second
+    // pad or a second set of fields is on the page (#2787's first CI run said
+    // "not the same" after 12 / 12 had been typed).
+    newA: q('#pinNewA') ? q('#pinNewA').value : null, newB: q('#pinNewB') ? q('#pinNewB').value : null,
+    pads: document.querySelectorAll('#pinPadOverlay').length, newAFields: document.querySelectorAll('#pinNewA').length,
+    focused: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : null,
   };
 }).catch((e) => ({ unreadable: String(e && e.message || e) }));
+// Both new-PIN fields filled, and SEEN to hold what was typed, before Save.
+const fillNewPin = async (pin, again) => {
+  await window.fill('#pinNewA', ''); await window.fill('#pinNewB', '');
+  await window.fill('#pinNewA', pin); await window.fill('#pinNewB', again);
+  await waitUntil(`the new-PIN fields to hold ${pin} / ${again}`, ([x, y]) => {
+    const a = document.querySelectorAll('#pinNewA'), b = document.querySelectorAll('#pinNewB');
+    return a.length === 1 && b.length === 1 && a[0].value === x && b[0].value === y;
+  }, [pin, again]);
+  // Each Save is then judged by ITS answer, not a line left from the one before.
+  await window.evaluate(() => { const e = document.querySelector('#pinNewError'); if (e) e.textContent = ''; });
+};
 const waitUntil = async (what, fn, arg) => {
   try { await window.waitForFunction(fn, arg, { timeout: LIMIT }); }
   catch (e) { throw new Error(`timed out after ${LIMIT} ms waiting for ${what}; the pad: ${JSON.stringify(await padState())}`); }
@@ -95,15 +112,15 @@ try {
   await window.mouse.click(5, 5);   // the backdrop
   ok(!!(await window.$('#pinNewA')), 'the backdrop does not close it');
   ok(await window.evaluate((o) => settings.activeOperatorId !== o, ids.owner), 'nobody is signed in until the new PIN is saved');
-  await window.fill('#pinNewA', '12'); await window.fill('#pinNewB', '12');
+  await fillNewPin('12', '12');
   await window.click('[data-act="pin-new-save"]');
   await waitUntil('"too short"', () => /4 to 8 digits/.test(document.querySelector('#pinNewError')?.textContent || ''));
   ok(true, 'too short: refused');
-  await window.fill('#pinNewA', '2468'); await window.fill('#pinNewB', '2469');
+  await fillNewPin('2468', '2469');
   await window.click('[data-act="pin-new-save"]');
   await waitUntil('"not the same"', () => /not the same/.test(document.querySelector('#pinNewError')?.textContent || ''));
   ok(true, 'not the same twice: refused');
-  await window.fill('#pinNewA', '2468'); await window.fill('#pinNewB', '2468');
+  await fillNewPin('2468', '2468');
   await window.click('[data-act="pin-new-save"]');
   // Save PIN is two ordered writes (the owner's sign-in, then the new PIN as
   // the owner); the pad closes and afterUnlock runs only after both.
