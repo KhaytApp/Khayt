@@ -69,6 +69,15 @@ extension LibraryEditPerfTests {
                 ReloadCost.say("screen   models folded by it: \(shop.libraryMemo.work.folds - folds)")
             }
             shop.search = ""
+            // An edit, a breath (the refold runs off the main thread), then a
+            // keystroke: what typing after a save costs once the library has
+            // been folded again in the background (`refoldLibrary`).
+            edit(6)
+            try? await Task.sleep(for: .milliseconds(1500))
+            let settledFolds = shop.libraryMemo.work.folds
+            timed("search keystroke after the background refold") { shop.search = "part" }
+            ReloadCost.say("screen   models folded by it: \(shop.libraryMemo.work.folds - settledFolds)")
+            shop.search = ""
             edit(5)
             await timedAsync("library health") { await shop.checkLibraryHealth() }
         }

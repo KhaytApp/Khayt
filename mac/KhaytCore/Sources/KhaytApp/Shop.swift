@@ -75,7 +75,7 @@ final class Shop {
         if next != orders { orders = next }
         ordersSettled = settled
     }
-    private(set) var files: [LibraryFile] = [] { didSet { bookRevision &+= 1; filesRevision &+= 1 } }
+    private(set) var files: [LibraryFile] = [] { didSet { bookRevision &+= 1; filesRevision &+= 1; refoldLibrary() } }
 
     /// The library on screen, patched in place by a library edit
     /// (`Shop+LibraryWrites.swift`) rather than by reloading the whole book.
