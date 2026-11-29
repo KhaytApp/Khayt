@@ -491,6 +491,31 @@ function initAppShell() {
   });
 }
 
+/**
+ * The words around the page: the title and the date under it, and the
+ * theme's own chrome (Workbench's and Vivid's section headings and status
+ * bar, Command's page head). Drawn on a tab switch AND on a language change:
+ * they were drawn once, so switching to Arabic left "Work", "Money",
+ * "Updated 07:56" and an English date standing until the next tab switch.
+ */
+function syncChromeForTab(tabId) {
+  syncTopbarTitle(tabId);
+  if (typeof KhaytWorkbenchShell?.syncWorkbenchPageHead === 'function') {
+    KhaytWorkbenchShell.syncWorkbenchPageHead(tabId);
+  }
+  if (typeof KhaytCommandShell?.syncCommandPageHead === 'function') {
+    KhaytCommandShell.syncCommandPageHead(tabId);
+  }
+  if (typeof KhaytVividShell?.syncVividPageHead === 'function') {
+    KhaytVividShell.syncVividPageHead(tabId);
+  }
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('languagechange', () => {
+    syncChromeForTab(document.querySelector('.tab-content.active')?.id || 'dashboard-tab');
+  });
+}
+
 function syncTopbarTitle(tabId) {
   const activeBtn = $(`.tab-btn[data-tab="${tabId}"]`);
   const titleKey = activeBtn?.querySelector('[data-i18n]')?.getAttribute('data-i18n');
@@ -669,16 +694,7 @@ function switchTab(tabId) {
     btn.setAttribute('aria-current', btn.dataset.tab === tabId ? 'page' : 'false');
   });
 
-  syncTopbarTitle(tabId);
-  if (typeof KhaytWorkbenchShell?.syncWorkbenchPageHead === 'function') {
-    KhaytWorkbenchShell.syncWorkbenchPageHead(tabId);
-  }
-  if (typeof KhaytCommandShell?.syncCommandPageHead === 'function') {
-    KhaytCommandShell.syncCommandPageHead(tabId);
-  }
-  if (typeof KhaytVividShell?.syncVividPageHead === 'function') {
-    KhaytVividShell.syncVividPageHead(tabId);
-  }
+  syncChromeForTab(tabId);
   // The panel stands in for the screen: do not draw what it hides.
   if (tabGate) return;
 
