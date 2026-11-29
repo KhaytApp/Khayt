@@ -283,6 +283,7 @@ final class Spotlight {
             item(for: $0, printedTimes: printed[$0.printCount], roots: roots)
         }
         // The ledger on disk is no longer true from here until the batch ends.
+        // lock: system — Spotlight's own ledger cache of this Mac's index, never the book or the shop's files.
         try? FileManager.default.removeItem(at: ledgerURL)
         // Withdraw first, so a model deleted from the book leaves the index.
         // A domain delete is not one of the calls a batch takes (the header:
@@ -332,6 +333,7 @@ final class Spotlight {
     }()
 
     nonisolated static func saveLedger(_ saved: SavedLedger) {
+        // lock: system — Spotlight's own ledger cache of this Mac's index, never the book or the shop's files.
         try? FileManager.default.createDirectory(at: ledgerURL.deletingLastPathComponent(),
                                                  withIntermediateDirectories: true)
         try? JSONEncoder().encode(saved).write(to: ledgerURL, options: .atomic)
@@ -424,6 +426,7 @@ final class Spotlight {
                              reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
             Spotlight.queue.async {
                 Spotlight.ledger.indexed = nil
+                // lock: system — Spotlight's own ledger cache of this Mac's index, never the book or the shop's files.
                 try? FileManager.default.removeItem(at: Spotlight.ledgerURL)
             }
             Task { @MainActor in Spotlight.shared.reindexAgain() }
@@ -435,6 +438,7 @@ final class Spotlight {
                              acknowledgementHandler: @escaping () -> Void) {
             Spotlight.queue.async {
                 for id in identifiers { Spotlight.ledger.indexed?[id] = nil }
+                // lock: system — Spotlight's own ledger cache of this Mac's index, never the book or the shop's files.
                 try? FileManager.default.removeItem(at: Spotlight.ledgerURL)
             }
             Task { @MainActor in Spotlight.shared.reindexAgain() }
@@ -513,6 +517,7 @@ final class Spotlight {
 
     /// Everything out, on `queue`.
     private nonisolated static func withdrawAll() {
+        // lock: system — Spotlight's own ledger cache of this Mac's index, never the book or the shop's files.
         ledger.indexed = nil
         try? FileManager.default.removeItem(at: ledgerURL)
         moveOffDefaultOnce()
