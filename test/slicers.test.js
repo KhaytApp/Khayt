@@ -212,9 +212,9 @@ test('an Orca/Bambu fork with no template slices with --slice 0 into the output 
     'C:\\Program Files\\OrcaSlicer\\orca-slicer.exe',
     '/opt/QIDIStudio/qidi-studio',
   ]) {
-    assert.deepEqual(S.sliceArgv('', { ...paths, slicer }), ['--slice', '0', '--outputdir', '/t', '/m/a b.3mf'], slicer);
+    assert.deepEqual(S.sliceArgv('', { ...paths, slicer }), ['--allow-newer-file', '--slice', '0', '--outputdir', '/t', '/m/a b.3mf'], slicer);
     // The PrusaSlicer default can only fail on a fork, so it is replaced too.
-    assert.deepEqual(S.sliceArgv(S.DEFAULT_SLICE_ARGS, { ...paths, slicer }), ['--slice', '0', '--outputdir', '/t', '/m/a b.3mf'], slicer);
+    assert.deepEqual(S.sliceArgv(S.DEFAULT_SLICE_ARGS, { ...paths, slicer }), ['--allow-newer-file', '--slice', '0', '--outputdir', '/t', '/m/a b.3mf'], slicer);
   }
 });
 

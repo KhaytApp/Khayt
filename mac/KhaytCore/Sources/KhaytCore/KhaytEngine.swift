@@ -4657,10 +4657,15 @@ public actor KhaytEngine {
 
     /// False only for a project that carries its own settings. `entries` is a
     /// 3MF's member names, nil for any other file.
-    public func needsPresets(model: String, entries: [String]?) throws -> Bool {
-        try runtime.call2("KhaytSlicerPresets.needsPresets(ARG0, ARG1)",
-                          [.string(model), entries.map { .array($0.map(JSONValue.string)) } ?? .null],
+    public func needsPresets(model: String, entries: [String]?, projectConfig: JSONValue? = nil) throws -> Bool {
+        try runtime.call2("KhaytSlicerPresets.needsPresets(ARG0, ARG1, ARG2)",
+                          [.string(model), entries.map { .array($0.map(JSONValue.string)) } ?? .null, projectConfig ?? .null],
                           as: Bool.self)
+    }
+
+    /// `slicer-presets.js foreignProject`: a project the slicer refuses as it stands.
+    public func foreignProject(_ projectConfig: JSONValue?) throws -> Bool {
+        try runtime.call2("KhaytSlicerPresets.foreignProject(ARG0)", [projectConfig ?? .null], as: Bool.self)
     }
 
     public struct PresetChoice: Decodable, Sendable {
@@ -4749,9 +4754,9 @@ public actor KhaytEngine {
     }
 
     /// "stl", "add-config", "as-is" or "unsupported": what a slice runs on.
-    public func slicerProjectPlan(model: String, entries: [String]?) throws -> String {
-        try runtime.call2("KhaytSlicerProject.plan(ARG0, ARG1)",
-                          [.string(model), entries.map { .array($0.map(JSONValue.string)) } ?? .null],
+    public func slicerProjectPlan(model: String, entries: [String]?, foreign: Bool = false) throws -> String {
+        try runtime.call2("KhaytSlicerProject.plan(ARG0, ARG1, ARG2)",
+                          [.string(model), entries.map { .array($0.map(JSONValue.string)) } ?? .null, .bool(foreign)],
                           as: String.self)
     }
 

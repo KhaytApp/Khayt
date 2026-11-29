@@ -143,12 +143,12 @@ test('presets go on the argv only for a fork running the arguments Khayt chose',
   const base = { model: '/m/part.stl', output: '/t/out.gcode', outdir: '/t', presets };
   assert.deepEqual(S.sliceArgv('', { ...base, slicer: '/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer' }),
     ['--load-settings', '/t/khayt-machine.json;/t/khayt-process.json', '--load-filaments', '/t/khayt-filament.json',
-     '--slice', '0', '--outputdir', '/t', '/m/part.stl']);
+     '--allow-newer-file', '--slice', '0', '--outputdir', '/t', '/m/part.stl']);
   assert.deepEqual(S.sliceArgv('--slice 1 --outputdir {outdir} {model}', { ...base, slicer: '/x/OrcaSlicer' }),
     ['--slice', '1', '--outputdir', '/t', '/m/part.stl'], 'the shop\'s own arguments are left alone');
   assert.deepEqual(S.sliceArgv('', { ...base, slicer: '/x/PrusaSlicer' }), ['--export-gcode', '-o', '/t/out.gcode', '/m/part.stl']);
   assert.deepEqual(S.sliceArgv('', { ...base, slicer: '/x/OrcaSlicer', presets: { settings: ['a;b'] } }),
-    ['--slice', '0', '--outputdir', '/t', '/m/part.stl'], 'a path that would split the list is refused');
+    ['--allow-newer-file', '--slice', '0', '--outputdir', '/t', '/m/part.stl'], 'a path that would split the list is refused');
 });
 
 test('a slicer that crashed is said to have crashed', () => {
@@ -300,3 +300,29 @@ test('the desktop stops before the slicer runs when the presets are packed (main
       } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     });
 }
+
+// Turki's U1 test (Nov 29): a BambuStudio 2.8 project for a Snapmaker U1 with
+// an H2D process. Snapmaker Orca's CLI refuses it ("process not compatible
+// with printer", then Bambu-only values), so it is sliced with the slicer's
+// own presets for its printer — its settings REPLACED, its mesh kept.
+test('a project whose process does not fit its own printer is foreign, and is re-set with the slicer\'s presets', () => {
+  const P = require('../lib/slicer-presets.js');
+  const J = require('../lib/slicer-project.js');
+  const foreign = { printer_settings_id: 'Snapmaker U1 (0.4 nozzle)', print_settings_id: '0.20mm Standard @BBL H2D',
+    print_compatible_printers: ['Bambu Lab H2D 0.4 nozzle'] };
+  const fits = { printer_settings_id: 'Snapmaker U1 (0.4 nozzle)', print_compatible_printers: ['Snapmaker U1 (0.4 nozzle)'] };
+  const open = { printer_settings_id: 'Snapmaker U1 (0.4 nozzle)', print_compatible_printers: [] };
+  assert.equal(P.foreignProject(foreign), true);
+  assert.equal(P.foreignProject(fits), false);
+  assert.equal(P.foreignProject(open), false, 'a process that names no printers fits any');
+  assert.equal(P.foreignProject(null), false);
+  assert.equal(P.foreignProject({ print_compatible_printers: ['X'] }), false, 'no printer named: not judged');
+  const entries = ['3D/3dmodel.model', 'Metadata/project_settings.config'];
+  assert.equal(P.needsPresets('a.3mf', entries, foreign), true);
+  assert.equal(P.needsPresets('a.3mf', entries, fits), false);
+  assert.equal(P.needsPresets('a.3mf', entries), false, 'a project read without its config is sliced as it is, as before');
+  assert.equal(J.plan('a.3mf', entries, true), 'replace-config');
+  assert.equal(J.plan('a.3mf', entries, false), 'as-is');
+  assert.equal(J.plan('a.3mf', ['3D/3dmodel.model']), 'add-config');
+  assert.equal(J.plan('a.stl', [], true), 'stl');
+});

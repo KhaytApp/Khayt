@@ -161,10 +161,14 @@ enum SlicerRun {
         guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
               (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
         else { return asIs }
-        let entries = model.pathExtension.lowercased() == "3mf"
-            ? (try? Zip.entries(of: model))?.map(\.name) : nil
-        guard (try? await engine.needsPresets(model: model.path, entries: entries)) == true,
-              let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries)
+        let zipped = model.pathExtension.lowercased() == "3mf" ? (try? Zip.entries(of: model)) : nil
+        let entries = zipped?.map(\.name)
+        // A project's own settings, to tell one this slicer will refuse
+        // (`foreignProject`): a BambuStudio project for a U1 with an H2D process.
+        let config = Self.projectConfig(model, entries: zipped)
+        let foreign = (try? await engine.foreignProject(config)) == true
+        guard (try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)) == true,
+              let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
         else { return asIs }
         if plan == "unsupported" {
             return SlicerProject.Prepared(model: model, problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.")
@@ -193,6 +197,15 @@ enum SlicerRun {
     /// printer's settings are there and unreadable, so its defaults would be
     /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
     nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" }
+
+    /// A 3MF project's `Metadata/project_settings.config`, parsed; nil when it
+    /// has none, or it is not JSON, or it is implausibly large.
+    static func projectConfig(_ model: URL, entries: [Zip.Entry]?) -> JSONValue? {
+        guard let entry = entries?.first(where: {
+            $0.name.caseInsensitiveCompare(SlicerProject.configMember) == .orderedSame
+        }), let data = try? Zip.data(of: entry, in: model, limit: 8 << 20) else { return nil }
+        return try? JSONValue.decode(JSONValue.self, from: data)
+    }
 
     /// A directory of our own to slice into, so nothing lands beside the model.
     static func scratch() throws -> URL {

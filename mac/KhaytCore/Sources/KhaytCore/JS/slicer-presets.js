@@ -409,12 +409,32 @@
    * Does this model need presets handed to it? Only a project that carries its own settings
    * slices without them. `entries` is the 3MF's member list (names), or null for other files.
    */
-  function needsPresets(modelPath, entries) {
+  function needsPresets(modelPath, entries, projectConfig) {
     if (!/\.3mf$/i.test(String(modelPath || ''))) return true;
-    return !(Array.isArray(entries) && entries.some((n) => /(^|\/)Metadata\/project_settings\.config$/i.test(String(n))));
+    if (!(Array.isArray(entries) && entries.some((n) => /(^|\/)Metadata\/project_settings\.config$/i.test(String(n))))) return true;
+    return foreignProject(projectConfig);
   }
 
-  const api = { presetRoots, needsPresets, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
+  /**
+   * A project the slicer will refuse as it stands: its process names the
+   * printers it fits, and its own printer is not one of them. BambuStudio 2.8
+   * saves a Snapmaker U1 project with "0.20mm Standard @BBL H2D" (for "Bambu
+   * Lab H2D 0.4 nozzle"), and Snapmaker Orca's CLI stops with "process not
+   * compatible with printer" — then on Bambu-only values it rejects
+   * (Turki's U1 test, Nov 29). Such a project is sliced with the slicer's OWN
+   * presets for its printer, as a 3MF with no settings is. `projectConfig` is
+   * the parsed `Metadata/project_settings.config`; anything else is not foreign.
+   */
+  function foreignProject(projectConfig) {
+    const c = projectConfig && typeof projectConfig === 'object' ? projectConfig : null;
+    if (!c) return false;
+    const fits = Array.isArray(c.print_compatible_printers) ? c.print_compatible_printers.map(String).filter(Boolean) : [];
+    if (!fits.length) return false;
+    const printer = String(c.printer_settings_id || '');
+    return !!printer && fits.indexOf(printer) < 0;
+  }
+
+  const api = { presetRoots, needsPresets, foreignProject, parseAppConfig, lastUsed, resolve, compatibleWith, choosePresets, presetFileJson, projectSettingsJson, isSafeName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerPresets = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
