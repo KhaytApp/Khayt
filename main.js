@@ -1490,13 +1490,13 @@ const slicerPresets = require('./lib/slicer-presets');
  * filament it accepts, flattened and written into the slice's own temp folder. Returns
  * { presets } or { error } — never throws; a slice without presets is still attempted.
  */
-function bareModelPresets(slicerPath, args, modelPath, outDir) {
+function bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter) {
   // "Never throws" is a promise runSlice relies on: it already made outDir, and a throw
   // here skipped the cleanup and left the temp folder behind.
-  try { return bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir); }
+  try { return bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter); }
   catch (e) { return { error: `Could not read the slicer's settings (${String((e && e.message) || e).slice(0, 120)}).` }; }
 }
-function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
+function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter) {
   if (slicerFamily(slicerPath) !== 'orca' || !usesDefaultArgs(args, slicerPath)) return {};
   let entries = null;
   // A project's own settings, to tell one the slicer will refuse
@@ -1524,13 +1524,18 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   if (!roots) return { error: 'Open the slicer once and pick your printer, so Khayt can use its settings.' };
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
-  const r = slicerPresets.choosePresets(io, { conf, user: roots.user, system: roots.system, bundled: roots.bundled });
+  const presetRoots = { conf, user: roots.user, system: roots.system, bundled: roots.bundled };
+  // WHICH printer (lib/slicer-presets.js printerFor): the job's machine, then
+  // the project's own printer, then the one last used in the slicer. A U1
+  // project is no longer sliced for whatever was picked there last.
+  const pick = slicerPresets.printerFor(io, presetRoots, { jobPrinter, projectConfig });
+  const r = slicerPresets.choosePresets(io, presetRoots, pick.machine ? { machine: pick.machine } : undefined);
   if (!r.ok) return { error: r.error, code: r.code, key: r.key };
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
   return { flat: { machine: r.machine, process: r.process, filament: r.filament }, entries, foreign,
-           names: { machine: r.machine.name, process: r.process.name, filament: r.filament.name } };
+           names: { machine: r.machine.name, process: r.process.name, filament: r.filament.name, printerFrom: pick.source } };
 }
 
 /**
@@ -1555,8 +1560,20 @@ function sliceTarget(bare, modelPath, outDir) {
   return { ok: false, error: 'Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.' };
 }
 
+/**
+ * The printer preset a job's machine names, for printerFor's first choice:
+ * its model, which Edit printer offers from the slicer's own printer list
+ * (hub:orca-printers). A model the slicer has no preset by is simply passed
+ * over (printerFor falls through).
+ */
+function jobPrinterOf(machine) {
+  const m = machine && typeof machine === 'object' ? machine : null;
+  const n = m && (m.printerModel || m.printerModelName);
+  return typeof n === 'string' && n.trim() ? n.trim() : undefined;
+}
+
 const SLICE_TIMEOUT_MS = 180000;
-async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
+async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinter }) {
   const { spawn } = require('node:child_process');
   const os = require('os');
   // `said`: the same failure as parts the window says in the shop's language
@@ -1572,7 +1589,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   // the reason substitution never happens before the split.
   // The slicer path picks the default template: an Orca/Bambu fork has no --export-gcode.
   // A model with no settings of its own also needs the fork's presets (#1778).
-  const bare = bareModelPresets(slicerPath, args, modelPath, outDir);
+  const bare = bareModelPresets(slicerPath, args, modelPath, outDir, jobPrinter);
   // The printer's settings are in OrcaSlicer 2.5's packed profiles, which
   // Khayt cannot read yet (lib/slicer-presets.js). Stop here: slicing the bare
   // model anyway would use the slicer's defaults, not the shop's printer.
@@ -2004,7 +2021,8 @@ ipcMain.handle('hub:slice-and-print', async (_e, { modelPath, slicerPath, args, 
   if (!gate.ok) return gate;
   let outDir;
   try {
-    const r = await runSlice({ modelPath, slicerPath, args });
+    // The machine it is sent to names the printer to slice for, when its model is a slicer printer.
+    const r = await runSlice({ modelPath, slicerPath, args, jobPrinter: jobPrinterOf(machine) });
     if (!r.ok) return r;
     outDir = r.outDir;
     const up = await yieldingFor(machine, () => uploadGcodeToPrinter(machine, r.gcodePath, startPrint));
@@ -2029,7 +2047,7 @@ ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPa
     if (printerUpload.sendsAsIs(machine && machine.printerApi && machine.printerApi.type, full)) {
       return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint));
     }
-    const r = await runSlice({ modelPath: full, slicerPath, args });
+    const r = await runSlice({ modelPath: full, slicerPath, args, jobPrinter: jobPrinterOf(machine) });
     if (!r.ok) return r;
     outDir = r.outDir;
     const up = await yieldingFor(machine, () => uploadGcodeToPrinter(machine, r.gcodePath, startPrint));
