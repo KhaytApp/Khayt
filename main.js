@@ -2876,10 +2876,19 @@ let _diskStoreVersion = null;
  * Returns { store } or { error }. A guard that throws refuses.
  */
 function guardWindowStore(normalized) {
-  let merged = mergeStoreSecretsFromDisk(normalized);
+  /* THE BOOK ON DISK, READ ONCE (desktop hang plan B, Nov 30). The secrets'
+   * merge and the guards each read and parsed the whole file: two reads of a
+   * 7 MB book on every save, ~0.4 s of main's time at 16k models. This is
+   * synchronous, so nothing can write the file between what were the two
+   * reads: one read is what both saw. Each still gets its OWN copy, because
+   * the merge hands parts of its copy on by reference.
+   *
+   * A failed read throws, as the merge's own read did (the save then fails,
+   * rather than putting masks over secrets it could not read back). */
+  const disk0 = readStoreDecryptedFromDisk();
+  let merged = mergeStoreSecretsFromDisk(normalized, disk0 ? JSON.parse(JSON.stringify(disk0)) : disk0);
   const refused = [];
-  let guardDisk = null;
-  try { guardDisk = readStoreDecryptedFromDisk(); } catch (_) { guardDisk = null; }
+  let guardDisk = disk0;
   if (!guardDisk || !guardDisk.settings) guardDisk = (lanServerStore && lanServerStore.settings) ? lanServerStore : guardDisk;
   if (guardDisk && guardDisk.settings && !(normalized && normalized.settings && typeof normalized.settings === 'object' && !Array.isArray(normalized.settings))) {
     console.error('store guard: refused a book with no settings');
