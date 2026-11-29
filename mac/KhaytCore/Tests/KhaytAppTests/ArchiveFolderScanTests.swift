@@ -212,7 +212,12 @@ struct ArchiveFolderScanTests {
         }
         let said = try ArchiveMembers.runTar(["-x", "-O", "-f", zip.path, "--passphrase", ArchiveMembers.noPassphrase,
                                               "--", "a.stl"], timeout: 120, keepOut: 1 << 20, every: 0.25)
-        #expect(said.status != 0 && ArchiveFolder.saysLocked(String(decoding: said.stderr, as: UTF8.self)))
+        // Said in full when it fails: CI once saw status 1 and no lock in the
+        // words (run 46277413874), with nothing to tell a late reader from a
+        // different message. `BoundedProcess` now keeps what was written.
+        let words = String(decoding: said.stderr, as: UTF8.self)
+        #expect(said.status != 0 && ArchiveFolder.saysLocked(words),
+                "status \(said.status), timedOut \(said.timedOut), signal \(said.signal.map(String.init) ?? "-"), stderr: \(words)")
     }
 
     @Test("a symlink wearing a model's name is not a model, and is never followed")
