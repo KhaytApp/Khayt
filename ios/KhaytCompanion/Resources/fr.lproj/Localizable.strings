@@ -1711,3 +1711,25 @@
 "loaded.not_in_printer" = "Pas dans l’imprimante en ce moment";
 "loaded.not_answering" = "L’imprimante ne répond pas";
 "loaded.foot" = "Les téléphones du propriétaire et du gérant peuvent lier une bobine d’ici ; un téléphone d’atelier ne voit que les têtes.";
+
+/* Printed outside Khayt (Mac #2751, page 29 frame 6) */
+"outside.menu" = "Imprimé hors de Khayt…";
+"outside.title" = "Imprimé hors de Khayt";
+"outside.for" = "Pour %@. Choisissez où il a été imprimé, et quelle impression c’était.";
+"outside.printer" = "Imprimante";
+"outside.on" = "Impressions récentes sur %@";
+"outside.finished" = "Terminée %1$@ · %2$@";
+"outside.cancelled" = "Annulée %1$@ · %2$@";
+"outside.stopped" = "Arrêtée %1$@ · %2$@";
+"outside.lapse" = "Timelapse · %@";
+"outside.keep_lapse" = "Joindre son timelapse à ce travail";
+"outside.keep_lapse_hint" = "Enregistré par %@ pour cette impression. Conservé comme lien vers l’imprimante, comme pour un travail envoyé depuis Khayt.";
+"outside.mark_finished" = "Marquer le travail comme terminé";
+"outside.note" = "Lu dans l’historique de l’imprimante. Rien n’est envoyé à l’imprimante. Une photo de fin ne peut plus être prise : l’impression a été retirée ou le plateau est passé à autre chose.";
+"outside.keep" = "Joindre à ce travail";
+"outside.reading" = "Lecture de l’historique de %@…";
+"outside.empty" = "%@ n’a aucune impression terminée ou annulée dans son historique.";
+"outside.no_printer" = "Aucune imprimante de cet atelier ne tient un historique lisible par Khayt. Les imprimantes Klipper (Moonraker), si.";
+"outside.unreadable" = "Impossible de lire l’historique de %1$@ : %2$@";
+"outside.not_served" = "Votre Mac ou ordinateur ne peut pas encore lire l’historique d’une imprimante pour l’iPhone. Mettez Khayt à jour dessus, ou utilisez « Imprimé hors de Khayt » sur le Mac.";
+"outside.unreachable" = "Impossible de joindre le Mac. Rien n’a été modifié ; il faut le Wi-Fi de l’atelier.";

@@ -182,6 +182,10 @@ struct MachineInfo: Codable, Identifiable, Sendable {
     /// So the rule is applied here, where both paths pass: the wire's boolean
     /// when it is sent, derived from `printerApi` when it is not.
     var hasPrinterApi: Bool?
+    /// The connection's protocol (`printerApi.type`: `moonraker`, `bambu`…),
+    /// when this came from the book; the wire sends only `hasPrinterApi`.
+    /// Never encoded: it is the book's, read here.
+    var printerApiKind: String?
     /// Set by hand on the Mac when a machine is down for a while.
     var isOffline: Bool?
     /// When the machine was retired. The Mac keeps a retired machine in the
@@ -230,6 +234,7 @@ struct MachineInfo: Codable, Identifiable, Sendable {
             // rather than a connection.
             let kind = api.type
             hasPrinterApi = (kind != nil && !kind!.isEmpty && kind != "none")
+            printerApiKind = hasPrinterApi == true ? kind : nil
         } else {
             hasPrinterApi = nil
         }

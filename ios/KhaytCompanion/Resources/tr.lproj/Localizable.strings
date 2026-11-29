@@ -1711,3 +1711,25 @@
 "loaded.not_in_printer" = "Şu an yazıcıda değil";
 "loaded.not_answering" = "Yazıcı yanıt vermiyor";
 "loaded.foot" = "Sahip ve yönetici telefonları buradan makara bağlayabilir; atölye telefonu yalnızca kafaları görür.";
+
+/* Printed outside Khayt (Mac #2751, page 29 frame 6) */
+"outside.menu" = "Khayt dışında yazdırıldı…";
+"outside.title" = "Khayt dışında yazdırıldı";
+"outside.for" = "%@ için. Nerede yazdırıldığını ve hangi baskı olduğunu seçin.";
+"outside.printer" = "Yazıcı";
+"outside.on" = "%@ üzerindeki son baskılar";
+"outside.finished" = "Bitti %1$@ · %2$@";
+"outside.cancelled" = "İptal edildi %1$@ · %2$@";
+"outside.stopped" = "Durdu %1$@ · %2$@";
+"outside.lapse" = "Hızlandırılmış video · %@";
+"outside.keep_lapse" = "Hızlandırılmış videosunu bu işe ekle";
+"outside.keep_lapse_hint" = "%@ bu baskı için kaydetti. Khayt’tan gönderilen bir işteki gibi yazıcıya bağlantı olarak saklanır.";
+"outside.mark_finished" = "İşi bitti olarak işaretle";
+"outside.note" = "Yazıcının kendi geçmişinden okundu. Yazıcıya hiçbir şey gönderilmez. Bitiş fotoğrafı artık çekilemez: baskı alınmış ya da tabla başka işe geçmiş.";
+"outside.keep" = "Bu işe ekle";
+"outside.reading" = "%@ geçmişi okunuyor…";
+"outside.empty" = "%@ geçmişinde biten veya iptal edilen baskı yok.";
+"outside.no_printer" = "Bu atölyenin hiçbir yazıcısı Khayt’ın okuyabileceği bir geçmiş tutmuyor. Klipper (Moonraker) yazıcılar tutar.";
+"outside.unreadable" = "%1$@ geçmişi okunamadı: %2$@";
+"outside.not_served" = "Mac’iniz veya bilgisayarınız henüz iPhone için bir yazıcının geçmişini okuyamıyor. Oradaki Khayt’ı güncelleyin ya da Mac’te “Khayt dışında yazdırıldı” özelliğini kullanın.";
+"outside.unreachable" = "Mac’e ulaşılamadı. Hiçbir şey değişmedi; bunun için atölyenin Wi-Fi ağı gerekir.";

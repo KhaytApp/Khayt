@@ -1711,3 +1711,25 @@
 "loaded.not_in_printer" = "当前不在打印机中";
 "loaded.not_answering" = "打印机无响应";
 "loaded.foot" = "店主和经理的手机可在此关联料盘；车间手机只能查看喷头。";
+
+/* Printed outside Khayt (Mac #2751, page 29 frame 6) */
+"outside.menu" = "在 Khayt 之外打印…";
+"outside.title" = "在 Khayt 之外打印";
+"outside.for" = "用于 %@。选择它在哪台打印机上打印，以及是哪一次打印。";
+"outside.printer" = "打印机";
+"outside.on" = "%@ 上的最近打印";
+"outside.finished" = "完成于 %1$@ · %2$@";
+"outside.cancelled" = "已取消 %1$@ · %2$@";
+"outside.stopped" = "已停止 %1$@ · %2$@";
+"outside.lapse" = "延时摄影 · %@";
+"outside.keep_lapse" = "将其延时摄影保存到此任务";
+"outside.keep_lapse_hint" = "由 %@ 为此次打印录制。像从 Khayt 发送的任务一样，以指向打印机的链接保存。";
+"outside.mark_finished" = "将任务标记为已完成";
+"outside.note" = "从打印机自身的历史记录读取。不会向打印机发送任何内容。现在无法拍摄完成照片：打印件已被取下，或打印板已用于其他打印。";
+"outside.keep" = "保存到此任务";
+"outside.reading" = "正在读取 %@ 的历史记录…";
+"outside.empty" = "%@ 的历史记录中没有已完成或已取消的打印。";
+"outside.no_printer" = "此店铺的打印机都没有 Khayt 可读取的历史记录。Klipper（Moonraker）打印机有。";
+"outside.unreadable" = "无法读取 %1$@ 的历史记录：%2$@";
+"outside.not_served" = "你的 Mac 或电脑还不能为 iPhone 读取打印机的历史记录。请在那里更新 Khayt，或在 Mac 上使用“在 Khayt 之外打印”。";
+"outside.unreachable" = "无法连接 Mac。未做任何更改；这需要店铺的 Wi-Fi。";

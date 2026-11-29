@@ -79,6 +79,17 @@ extension Shop {
         // fork's own presets, never with preset flags (`SlicerRun.sliceInput`).
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir)
+        // The printer's settings can't be read (OrcaSlicer 2.5's packed
+        // profiles): the slicer is not run, and the shop is told why, rather
+        // than sent G-code sliced for the slicer's default printer.
+        if input.stops {
+            // In the shop's language: the lib's `problem` is the English of
+            // this same key (`lib/slicer-presets.js`, #2758).
+            let said = words.callIt("slicer.fail") + " " + words.callIt("slicer.packed_profiles")
+            printerProblem[machine.id] = said
+            sendNote = said
+            return
+        }
         guard let argv = try? await engine.sliceArgv(template: slicer.args, model: input.model.path,
                                                      output: output.path, outdir: dir.path,
                                                      slicer: slicer.path, presets: .null) else {
@@ -112,10 +123,12 @@ extension Shop {
             // shared words (`lib/slicers.js sliceFailureReason`), not as
             // "produced no G-code. signal 11", which read as Khayt's fault
             // to the shop that saw it (Nov 27, Snapmaker Orca on a U1).
-            var why = failure.description
+            // In the shop's language (`slicer.*` in the shared catalogue):
+            // these sentences were English on every Mac (ISSUES item 17).
+            var why = failure.said(words)
             if case .producedNothing(let raw) = failure, raw.hasPrefix("signal "),
-               let worded = try? await engine.sliceFailureReason(stderr: "", stdout: "", code: 0, signal: raw) {
-                why = worded
+               let worded = try? await engine.sliceFailure(stderr: "", stdout: "", code: 0, signal: raw) {
+                why = worded.key.map { words.callIt($0, (worded.params ?? [:]).mapValues(JSONValue.string)) } ?? worded.text
             }
             let said = words.callIt("slicer.fail") + " " + why
             printerProblem[machine.id] = said

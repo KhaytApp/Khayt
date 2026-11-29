@@ -168,6 +168,8 @@ const ROUTES = Object.freeze([
   { path: ['queue'], read: 'queue:read' },
   { path: ['machines'], read: 'machines:read' },
   { path: ['machines', 'live'], read: 'machines:read' },
+  // A printer's own recent prints, read by the computer for the phone (page 29, frame 6).
+  { path: ['machines', 'id', 'history'], read: 'machines:read' },
   { path: ['printer', 'id', 'pause'], write: 'machines:control' },
   { path: ['printer', 'id', 'resume'], write: 'machines:control' },
   { path: ['printer', 'id', 'stop'], write: 'machines:control' },
@@ -175,11 +177,21 @@ const ROUTES = Object.freeze([
   // "Bed is clear" / "Taken off": a person saying the plate is empty, so the
   // printer may be offered again. The floor's call, as pause and stop are.
   { path: ['printer', 'id', 'bed-clear'], write: 'machines:control' },
+  // The spool tags a printer's heads read (a Snapmaker U1), matched against
+  // the shelf, and saying which of the shop's spools is in a head. Reading
+  // names the shop's spools; the write notes the link on the machine and may
+  // add one spool from the tag. Stock's scopes: adding a spool is
+  // inventory/create and linking is printers/edit at the computer, and an
+  // operator has both (lib/rbac.js). Served by the native Mac.
+  { path: ['printer', 'id', 'trays'], read: 'inventory:read' },
+  { path: ['printer', 'id', 'trays', 'id', 'spool'], write: 'inventory:write' },
   // Jobs. A quote's customer link and approving a quote for the customer are
   // pricing, so they need quote:write (a manager), not orders:write.
   { path: ['orders'], read: 'orders:read', write: 'orders:write' },
   { path: ['orders', 'id'], read: 'orders:read', write: 'orders:write' },
   { path: ['orders', 'id', 'photos'], write: 'orders:write' },
+  // Keep a print from the printer's history with the job: the job's printer and time-lapse.
+  { path: ['orders', 'id', 'printed-outside'], write: 'orders:write' },
   { path: ['orders', 'id', 'quote-url'], read: 'quote:write' },
   { path: ['orders', 'id', 'approve'], write: 'quote:write' },
   // Stock and the shop floor's logs.

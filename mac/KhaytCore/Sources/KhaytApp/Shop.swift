@@ -2514,6 +2514,9 @@ final class Shop {
 
     /// The job being edited.
     var pendingEdit: PendingHold?
+    /// A job whose print is being found in a printer's own history
+    /// ("Printed outside Khayt", page 29 frame 6).
+    var pendingOutside: PendingHold?
     /// The job open in the whole order editor — notes, tags, discount,
     /// shipping, extra charges, the address and who is on it.
     var pendingDetails: PendingHold?
@@ -2632,6 +2635,12 @@ final class Shop {
     var updateGateFetchForTests: (@Sendable (String) async -> String?)?
     /// TESTS ONLY: the version this Mac runs (a test build has none).
     var updateGateRunningForTests: String?
+    /// TESTS ONLY, for the spool-tag routes (`Shop+PhoneTrays.swift`): the
+    /// book to read and write instead of the one on disk, the printer's
+    /// address, and its answers.
+    var trayBookForTests: [String: JSONValue]?
+    var trayBaseForTests: URL?
+    var trayFetchForTests: ((URLRequest) async throws -> (Data, URLResponse))?
     var launchGateHasBookForTests: Bool?
 
     /// What is low and has not already been ordered.

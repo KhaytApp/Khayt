@@ -57,7 +57,7 @@ test('the U1 that moved from .77 to .56 is found again, from its own announcemen
   assert.equal(moves.length, 1, 'the moved printer was not offered a new address');
   assert.equal(moves[0].from, '192.168.68.77');
   assert.equal(moves[0].to, '192.168.68.56');
-  assert.equal(moves[0].serial, '8110026060810400D73X');
+  assert.equal(moves[0].serial, '8110026000000002TB02');
   // No serial was ever recorded for this machine, so identity cannot be proved —
   // this is the model fallback, and it must say so rather than overstating.
   assert.equal(moves[0].confidence, R.CONFIDENCE.MODEL);
@@ -66,7 +66,7 @@ test('the U1 that moved from .77 to .56 is found again, from its own announcemen
   // identity rather than a guess. That is the whole point of carrying it.
   const fixed = R.applyRelocation(machine, moves[0]);
   assert.equal(fixed.printerApi.host, '192.168.68.56');
-  assert.equal(fixed.printerApi.serial, '8110026060810400D73X');
+  assert.equal(fixed.printerApi.serial, '8110026000000002TB02');
   assert.equal(fixed.printerApi.apiKey, '', 'unrelated printerApi fields were dropped');
   assert.equal(machine.printerApi.host, '192.168.68.77', 'the input machine was mutated');
 
@@ -84,7 +84,7 @@ test('a serial match is identity, and outranks every other signal', () => {
   const machine = {
     ...staleU1(),
     name: 'Old Ender', vendor: 'Creality', printerModel: 'ender-3', printerModelName: 'Ender 3',
-    printerApi: { type: 'moonraker', host: '192.168.68.77', port: 7125, serial: '8110026060810400D73X' },
+    printerApi: { type: 'moonraker', host: '192.168.68.77', port: 7125, serial: '8110026000000002TB02' },
   };
   const { moves } = R.planRelocations({ machines: [machine], discovered, statusCache: offline(machine.id) });
   assert.equal(moves.length, 1);
@@ -197,7 +197,7 @@ test('a reachable machine acquires the serial that will identify it next time', 
   // strongest match left is a guess.
   const machine = { ...staleU1(), printerApi: { type: 'moonraker', host: '192.168.68.56', port: 7125 } };
   const learned = R.learnSerials({ machines: [machine], discovered });
-  assert.deepEqual(learned, [{ machineId: machine.id, serial: '8110026060810400D73X' }]);
+  assert.deepEqual(learned, [{ machineId: machine.id, serial: '8110026000000002TB02' }]);
 
   // Already known: nothing to do, and certainly nothing to overwrite.
   const known = { ...machine, printerApi: { ...machine.printerApi, serial: 'ALREADY' } };
@@ -227,7 +227,7 @@ test('hosts compare equal however they are spelled', () => {
 });
 
 test('serials compare on their characters, not their punctuation', () => {
-  assert.ok(R.sameSerial('8110026060810400D73X', '8110026060810400d73x'));
+  assert.ok(R.sameSerial('8110026000000002TB02', '8110026000000002tb02'));
   assert.ok(R.sameSerial('SN-123-456', 'sn123456'));
   assert.ok(!R.sameSerial('', ''), 'two absent serials are not a match');
   assert.ok(!R.sameSerial('AAA', 'BBB'));

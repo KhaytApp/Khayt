@@ -61,6 +61,19 @@ enum SlicerRun {
             case .failed(let why): why
             }
         }
+
+        /// The same, in the shop's language: Khayt's own sentences from the
+        /// shared catalogue (`slicer.*`), the slicer's own words as it said them.
+        @MainActor func said(_ words: Words) -> String {
+            switch self {
+            case .notAllowed(let name): words.callIt("slicer.not_allowed", ["name": .string(name)])
+            case .noSlicer: words.callIt("slicer.not_set_up")
+            case .missingModel: words.callIt("slicer.no_model")
+            case .producedNothing(let why): words.callIt("slicer.no_gcode") + " " + why
+            case .tookTooLong(let name): words.callIt("slicer.too_long", ["name": .string(name)])
+            case .failed(let why): why
+            }
+        }
     }
 
     /// What the slicer said about the model.
@@ -168,10 +181,18 @@ enum SlicerRun {
                                                             system: roots.system, bundled: roots.bundled)
         else { return asIs }
         guard choice.ok, let machine = choice.machine, let process = choice.process,
-              let filament = choice.filament else { return SlicerProject.Prepared(model: model, problem: choice.error) }
+              let filament = choice.filament else {
+            return SlicerProject.Prepared(model: model, problem: choice.error,
+                                          stops: Self.stops(choice.code))
+        }
         return await SlicerProject.prepare(model, plan: plan, machine: machine, process: process, filament: filament,
                                            engine: engine, outDir: outDir)
     }
+
+    /// The preset rule's refusals that mean "do not run the slicer": the
+    /// printer's settings are there and unreadable, so its defaults would be
+    /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
+    nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" }
 
     /// A directory of our own to slice into, so nothing lands beside the model.
     static func scratch() throws -> URL {
