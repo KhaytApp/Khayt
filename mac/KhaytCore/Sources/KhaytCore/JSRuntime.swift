@@ -28,6 +28,7 @@ public enum KhaytJSError: Error, CustomStringConvertible {
 /// thin, testable part.
 public final class JSRuntime {
     private let context: JSContext
+
     private var lastException: String?
     /// How many arguments this context has parsed (`EngineFaults.LargeParse`).
     private var parses = 0

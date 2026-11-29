@@ -1,0 +1,1 @@
+- **Mac: the app no longer waits on cloud sync.** Syncing the whole book with Khayt Cloud used the same engine the window asks for its figures, so buttons and cards waited for every sync to finish, which felt like the app hanging. Sync now has an engine of its own; on a 16,000-model book a window request that waited 1.4 s now waits none.

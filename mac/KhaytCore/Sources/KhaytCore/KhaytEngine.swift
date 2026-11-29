@@ -1319,6 +1319,7 @@ public actor KhaytEngine {
         // why not one each).
         let thread = EngineThread.forNewEngine()
         self.thread = thread
+        ownsThread = false
         // Made ON the engine's thread, so the VM's timers are scheduled on
         // that thread's run loop and not on the caller's (the main one).
         nonisolated(unsafe) let bundle = bundle
@@ -1327,10 +1328,35 @@ public actor KhaytEngine {
         }
     }
 
+    /// An engine on a thread of its OWN, for calls that take seconds: cloud
+    /// sync's whole-book merges (hang samples, Nov 29: for the whole of 8 of 9
+    /// samples the one engine thread was inside `foldDeltas` /
+    /// `storeForCloud`, and everything the window asked of the engine waited
+    /// behind it). On a pooled thread it would hold up every engine sharing
+    /// it — `forNewEngine` picks the lightest, which can be the UI's.
+    public init(dedicated name: String, bundle: Bundle? = nil) throws {
+        let thread = EngineThread.dedicated(name: name)
+        self.thread = thread
+        ownsThread = true
+        nonisolated(unsafe) let bundle = bundle
+        do {
+            runtime = try thread.sync {
+                try JSRuntime(modules: Self.modules, locales: Self.eagerLocales, bundle: bundle)
+            }
+        } catch {
+            // An engine that could not be made has no `deinit` to stop its thread.
+            thread.retire()
+            throw error
+        }
+    }
+
+    /// Whether `thread` is this engine's alone, and ends with it.
+    private let ownsThread: Bool
+
     /// Isolated, so it runs on the engine's thread like every call: the
     /// context is let go there, never on whichever thread happened to drop
-    /// the last reference.
-    isolated deinit {}
+    /// the last reference. A dedicated thread ends with its engine.
+    isolated deinit { if ownsThread { thread.retire() } }
 
     /// Where engine calls run: on its own thread, never the main one, and with
     /// the stack it was given. For the test that holds it to that.
