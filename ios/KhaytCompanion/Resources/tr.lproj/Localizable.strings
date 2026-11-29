@@ -415,6 +415,11 @@
 "order.detail.complete" = "Sipariş tamamlandı";
 "order.detail.due_date" = "Termin";
 "order.detail.printer" = "Yazıcı";
+"order.detail.printing_on" = "Yazdırıldığı yazıcı";
+"order.detail.choose_printer" = "Yazıcı seçin…";
+"order.detail.printing_on_unknown" = "Khayt bu işi hangi yazıcının yazdırdığını bilmiyor, bu yüzden bitiş fotoğrafı ve hızlandırılmış videosu işe eklenemez. Yazıcıyı seçin.";
+"order.detail.printing_on_kept" = "Bu baskı %@ üzerinde bittiğinde, bitiş fotoğrafı ve hızlandırılmış videosu Khayt’tan gönderilen bir işteki gibi bu işe eklenir.";
+"order.detail.no_longer_printing" = "Bu iş artık yazdırılmıyor, bu yüzden yazıcısı değiştirilmedi.";
 
 "stage.short.pending" = "Beklemede";
 "stage.short.printing" = "Baskıda";

@@ -2514,6 +2514,9 @@ final class Shop {
 
     /// The job being edited.
     var pendingEdit: PendingHold?
+    /// A job whose print is being found in a printer's own history
+    /// ("Printed outside Khayt", page 29 frame 6).
+    var pendingOutside: PendingHold?
     /// The job open in the whole order editor — notes, tags, discount,
     /// shipping, extra charges, the address and who is on it.
     var pendingDetails: PendingHold?

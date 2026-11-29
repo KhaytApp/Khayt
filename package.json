@@ -103,6 +103,8 @@
     "test:e2e:sendchecks": "node scripts/e2e-send-checks-smoke.mjs",
     "test:e2e:needs": "node scripts/e2e-machine-needs-smoke.mjs",
     "test:e2e:capabilities": "node scripts/e2e-printer-capabilities-smoke.mjs",
+    "test:e2e:printingon": "node scripts/e2e-printing-on-smoke.mjs",
+    "test:e2e:printedoutside": "node scripts/e2e-printed-outside-smoke.mjs",
     "test:e2e:internetuse": "node scripts/e2e-internet-use-smoke.mjs",
     "test:e2e:netswitchcloud": "node scripts/e2e-network-switch-cloud-smoke.mjs",
     "test:e2e:quitflush": "node scripts/e2e-quit-flush-smoke.mjs",

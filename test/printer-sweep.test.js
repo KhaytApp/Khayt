@@ -10,10 +10,10 @@ const R = require('../lib/printer-relocate.js');
 const U1 = {
   host: '192.168.68.56',
   was: '192.168.68.77',
-  mac: '40:fd:f3:d9:2a:4c',
-  serial: '18b6619254671b87',
+  mac: '02:00:00:00:b0:02',
+  serial: '00000000000b0b02',
   info: { result: { state: 'ready', hostname: 'lava', software_version: '1.5.2.13_20260722102206' } },
-  sysinfo: { result: { system_info: { cpu_info: { serial_number: '18b6619254671b87' } } } },
+  sysinfo: { result: { system_info: { cpu_info: { serial_number: '00000000000b0b02' } } } },
 };
 
 test('the case this exists for: mDNS finds nothing, the subnet finds the printer', () => {
@@ -37,7 +37,7 @@ test('the case this exists for: mDNS finds nothing, the subnet finds the printer
 test('a recorded hardware address is identity, and outranks a guess', () => {
   const machine = {
     id: 'm1', name: 'Snapmaker U1',
-    printerApi: { type: 'moonraker', host: U1.was, port: 7125, mac: '40:FD:F3:D9:2A:4C' },
+    printerApi: { type: 'moonraker', host: U1.was, port: 7125, mac: '02:00:00:00:B0:02' },
   };
   const offline = { m1: { error: 'offline', consecutiveFailures: 3 } };
 
@@ -118,10 +118,10 @@ test('the durable identity is read the way the printer actually publishes it', (
 
 test('one neighbour-table parser, four platform layouts', () => {
   const lines = {
-    macos: '? (192.168.68.56) at 40:fd:f3:d9:2a:4c on en0 ifscope [ethernet]',
-    linuxArp: '? (192.168.68.56) at 40:fd:f3:d9:2a:4c [ether] on eth0',
-    ipNeigh: '192.168.68.56 dev eth0 lladdr 40:fd:f3:d9:2a:4c REACHABLE',
-    windows: '  192.168.68.56        40-fd-f3-d9-2a-4c     dynamic',
+    macos: '? (192.168.68.56) at 02:00:00:00:b0:02 on en0 ifscope [ethernet]',
+    linuxArp: '? (192.168.68.56) at 02:00:00:00:b0:02 [ether] on eth0',
+    ipNeigh: '192.168.68.56 dev eth0 lladdr 02:00:00:00:b0:02 REACHABLE',
+    windows: '  192.168.68.56        02-00-00-00-b0-02     dynamic',
   };
   for (const [name, line] of Object.entries(lines)) {
     assert.deepEqual(S.parseArpTable(line), { '192.168.68.56': U1.mac }, name);

@@ -477,6 +477,12 @@ jobs:
       # their spools (Figma page 134).
       - name: E2E smoke (printer capabilities and U1 heads)
         run: xvfb-run -a npm run test:e2e:capabilities
+      # A printing job's printer, chosen in the job sheet (Figma page 29, frame 5).
+      - name: E2E smoke (Printing on)
+        run: xvfb-run -a npm run test:e2e:printingon
+      # A print from the printer's own history kept with its job (Figma page 29, frame 6).
+      - name: E2E smoke (Printed outside Khayt)
+        run: xvfb-run -a npm run test:e2e:printedoutside
 
       - name: E2E smoke (Internet use settings)
         run: xvfb-run -a npm run test:e2e:internetuse

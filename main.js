@@ -1516,7 +1516,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
   const r = slicerPresets.choosePresets(io, { conf, user: roots.user, system: roots.system, bundled: roots.bundled });
-  if (!r.ok) return { error: r.error };
+  if (!r.ok) return { error: r.error, code: r.code };
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
@@ -1556,6 +1556,13 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   // The slicer path picks the default template: an Orca/Bambu fork has no --export-gcode.
   // A model with no settings of its own also needs the fork's presets (#1778).
   const bare = bareModelPresets(slicerPath, args, modelPath, outDir);
+  // The printer's settings are in OrcaSlicer 2.5's packed profiles, which
+  // Khayt cannot read yet (lib/slicer-presets.js). Stop here: slicing the bare
+  // model anyway would use the slicer's defaults, not the shop's printer.
+  if (bare && bare.code === 'packed-profiles') {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return { ok: false, error: bare.error };
+  }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).
   let target;
@@ -6656,6 +6663,54 @@ ipcMain.handle('hub:set-app-language', (_e, lang, strings) => {
 
 ipcMain.handle('hub:printer-history', async (_e, { machine, limit } = {}) =>
   fetchPrinterHistory(machine, limit));
+
+/* PRINTED OUTSIDE KHAYT (Figma page 29, frame 6; the Mac's #2751). Two
+ * read-only GETs on a Klipper printer, its recent history and its camera
+ * folder; the rules are lib/printed-outside.js. Nothing is sent to the
+ * printer, and nothing is written here: the window keeps the print with the
+ * job in its own save.
+ *
+ * The window is told each print's time-lapse by SIZE only. The stored record
+ * (camera file names, lib/webcam.js timelapseRecord) is worked out here from a
+ * fresh read when the shop chooses a print, so the window never builds a name.
+ *
+ * KHAYT_E2E_PRINTER_READS, honoured only in an unpackaged build, names a JSON
+ * file of { "<path>": <body> } that stands in for the printer, as
+ * KHAYT_E2E_TRASH_DIR stands in for the Trash: an e2e has no printer. */
+const PrintedOutside = require('./lib/printed-outside.js');
+async function printedOutsideReads(machine) {
+  // Asked on every read, and null in a packaged app whatever the variable says.
+  const E2EReads = require('./lib/main/e2e-printer-reads.js');
+  const stand = E2EReads.standInFile({ isPackaged: app.isPackaged, env: process.env });
+  const read = stand
+    ? E2EReads.standInReader(stand, fs.promises.readFile)
+    : (p) => moonrakerRead(machine, p, 15000);
+  const type = machine && machine.printerApi && machine.printerApi.type;
+  if (type !== 'moonraker') throw new Error(`Only Klipper/Moonraker printers keep a job history ${FLAVOR_NAME} can read`);
+  const history = await read(PrintedOutside.HISTORY_PATH);
+  // A camera folder that does not answer only means no time-lapses are offered.
+  let files = null;
+  try { files = await read(PrintedOutside.CAMERA_PATH); } catch (_) { files = null; }
+  return PrintedOutside.prints(history, files);
+}
+
+ipcMain.handle('hub:printed-outside-list', async (_e, { machine } = {}) => {
+  try {
+    const list = await printedOutsideReads(machine);
+    return { ok: true, prints: list.map((p) => ({
+      id: p.id, filename: p.filename, status: p.status, endedAt: p.endedAt, seconds: p.seconds,
+      lapse: p.lapse ? { bytes: p.lapse.bytes } : null,
+    })) };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
+ipcMain.handle('hub:printed-outside-record', async (_e, { machine, historyId } = {}) => {
+  try {
+    const p = PrintedOutside.printById(await printedOutsideReads(machine), historyId);
+    if (!p) return { ok: false, error: 'not_in_history' };
+    return { ok: true, record: p.lapse ? PrintedOutside.record(machine.id, p.lapse, new Date().toISOString()) : null };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
 
 // Inventory ▸ Import from Spoolman. Read-only, on this network only (the same
 // guard as a printer host), no redirects, 8 s a page — lib/main/spoolman-fetch.js.

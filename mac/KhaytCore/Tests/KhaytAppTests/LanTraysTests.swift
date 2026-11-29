@@ -280,10 +280,13 @@ struct LanTraysTests {
         }
         book = try #require(shop.trayBookForTests)
         guard case .object(let after)? = Shop.rows(book, "machines").first else { Issue.record("shape"); return }
-        #expect(after["headSpools"] == .object(["0": .string("S1"), "1": .string("S9"), "3": .string("S9")]))
+        // One spool, one head (`lib/head-spools.js`): S9 moves into head 2 and
+        // OUT of head 4, where it was — it was the old write that left one
+        // spool in two heads (Baby U1, Nov 27).
+        #expect(after["headSpools"] == .object(["0": .string("S1"), "1": .string("S9")]))
         #expect(Shop.rows(book, "inventory") == [s1, s9])
         // And the next read says so.
-        #expect(Self.rows(await shop.phoneTrays("U1").1).map { $0["linked"] as? String } == ["S1", "S9", nil, "S9"])
+        #expect(Self.rows(await shop.phoneTrays("U1").1).map { $0["linked"] as? String } == ["S1", "S9", nil, nil])
     }
 
     @Test("\"Add spool from the tag\" adds one spool, with no price, and links it")

@@ -402,7 +402,12 @@ struct BookWriter {
     /// — it looks the machine up and stores both — and a record carrying only
     /// the id reads as "Unassigned" on every screen that has not been handed a
     /// machine list.
-    func assignMachine(orderId: String, machineId: String?, machines: [MachineInfo]) throws {
+    func assignMachine(orderId: String, machineId: String?, machines: [MachineInfo],
+                       onlyWhilePrinting: Bool = false) throws {
+        if onlyWhilePrinting {
+            try setPrintingOn(orderId: orderId, machineId: machineId, machines: machines)
+            return
+        }
         // Taking a job off a printer clears both fields — a name left behind
         // outlives the assignment and reads as a job still on that machine.
         guard let machineId, !machineId.isEmpty else {
@@ -423,6 +428,41 @@ struct BookWriter {
             record["machineId"] = .string(machineId)
             if let name = machine.name, !name.isEmpty { record["machine"] = .string(name) }
         }
+    }
+
+    /// "Printing on" (Mac #2745): the printer a job that is ALREADY printing
+    /// is on, for a print started on the printer itself, which Khayt did not
+    /// send and so has no `machineId`. `print-finish-photo.jobFor` matches a
+    /// finished print to its job by machine; without one the finish photo and
+    /// the time-lapse have no job to go to.
+    ///
+    /// It sets `machineId` (and the name) and nothing else: no `printRuns`
+    /// entry, because choosing a printer is not a send. The status is checked
+    /// INSIDE the write, on the book as it is now: a job that stopped printing
+    /// since the page was drawn is left alone and says so. That refusal is
+    /// not a `Refusal`, so the caller does not fall through to the desktop's
+    /// `PATCH`, which does not check the status.
+    func setPrintingOn(orderId: String, machineId: String?, machines: [MachineInfo]) throws {
+        guard let machineId, !machineId.isEmpty else { throw NotPrinting() }
+        guard let machine = machines.first(where: { $0.id == machineId }) else {
+            throw Refusal.noSuchMachine
+        }
+        var found = false
+        var printing = false
+        try book.updateRecord(collection: "printLog", id: orderId) { record in
+            found = true
+            guard case .string(OrderStatus.printing.rawValue)? = record["status"] else { return }
+            printing = true
+            record["machineId"] = .string(machineId)
+            if let name = machine.name, !name.isEmpty { record["machine"] = .string(name) }
+        }
+        guard found else { throw Refusal.noSuchOrder }
+        guard printing else { throw NotPrinting() }
+    }
+
+    /// The job is no longer printing, so "Printing on" was not written.
+    struct NotPrinting: Error, LocalizedError, Equatable {
+        var errorDescription: String? { L10n.tr("order.detail.no_longer_printing") }
     }
 
     enum Refusal: Error, LocalizedError, Equatable {

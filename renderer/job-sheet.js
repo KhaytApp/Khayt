@@ -92,6 +92,24 @@
    * is carried onto the job (lib/order-new.js fromSlicer), and `opts.asQuote`
    * makes Save keep it as a quote.
    */
+  /* "PRINTING ON" (Figma page 29, frame 5; the Mac's EditJobSheet, #2745). A
+   * print started outside Khayt (from the slicer, or the printer's own screen)
+   * has no printer on its job, so its finish photo and time-lapse cannot find
+   * it (lib/print-finish-photo.js jobFor matches on machineId). A PRINTING job
+   * can be given one here, from the printers in service (lib/machine-status.js
+   * inService, as the Mac). It sets `machineId` and nothing else: it is not a
+   * send, so no printRun and no status change. */
+  const inService = () => {
+    const MS = global.KhaytMachineStatus;
+    return list('machines').filter((m) => m && (MS ? MS.inService(m) : true));
+  };
+  const printingOnLine = (machineId) => {
+    const m = machineId ? inService().find((x) => x.id === machineId) : null;
+    return m
+      ? `<p class="js-printing-on" data-js-printing-on="kept">${escapeHtml(t('js.printing_on_kept', { machine: m.name || '' }))}</p>`
+      : `<p class="js-printing-on is-warn" data-js-printing-on="unknown">⚠ ${escapeHtml(t('js.printing_on_unknown'))}</p>`;
+  };
+
   function openJobSheet(orderId, opts) {
     const isNew = !orderId;
     const order = isNew
@@ -149,6 +167,10 @@
     // (The rule's own answer: lib/order-edit.js nonBusinessLock.)
     const nbLock = isNew ? null : ED().nonBusinessLock(order, { clients: list('clients') });
 
+    // Only a job that is printing is asked which printer it is on. Its own
+    // printer is chosen already when that printer is in service.
+    const printingNow = !isNew && order.status === 'printing';
+    const printingOnAtOpen = printingNow && order.machineId && inService().some((m) => m.id === order.machineId) ? order.machineId : '';
     const bodyHtml = `<div class="job-sheet">
       ${isNew ? '' : `<div class="js-sub">${escapeHtml(ref)}${order.project ? ' · ' + escapeHtml(order.project) : ''}</div>`}
       <h4 class="js-sec">${escapeHtml(t('js.sec_job'))}</h4>
@@ -160,6 +182,11 @@
       </div>
       <p class="js-hint" data-js="dueHint" hidden>${escapeHtml(t('js.due_suggested'))}</p>
       <div data-js="capacity"></div>
+      ${printingNow ? `${field(t('js.printing_on'), `<select data-js="printingOn">
+          <option value="">${escapeHtml(t('js.choose_printer'))}</option>
+          ${inService().map((m) => `<option value="${escapeHtml(m.id)}"${m.id === printingOnAtOpen ? ' selected' : ''}>${escapeHtml(m.name || m.id)}</option>`).join('')}
+        </select>`)}
+      <div data-js="printingOnLine">${printingOnLine(printingOnAtOpen)}</div>` : ''}
       <div class="js-field"><span>${escapeHtml(t('js.priority'))}</span>
         <div class="js-seg" role="radiogroup" aria-label="${escapeHtml(t('js.priority'))}">
           ${['normal', 'high', 'urgent'].map((l) => `<button type="button" role="radio" data-js-pr="${l}" aria-checked="${l === level}" class="${l === level ? 'on' : ''}">${escapeHtml(t('js.pr_' + l))}</button>`).join('')}
@@ -622,7 +649,10 @@
           }
         };
         modal.addEventListener('input', (e) => { syncLine(e.target); if (!e.target.closest('[data-js="addRow"]')) refresh(); });
-        modal.addEventListener('change', (e) => { if (!e.target.closest('[data-js="addRow"]')) refresh(); });
+        modal.addEventListener('change', (e) => {
+          if (e.target.dataset && e.target.dataset.js === 'printingOn') { q('printingOnLine').innerHTML = printingOnLine(e.target.value); return; }
+          if (!e.target.closest('[data-js="addRow"]')) refresh();
+        });
         modal.addEventListener('click', (e) => {
           const pr = e.target.closest('[data-js-pr]');
           if (pr) {
@@ -701,7 +731,20 @@
           if (line) { line.textContent = reasonText(verdict); line.hidden = false; }
           return false;
         }
-        if (verdict.changed) {
+        // The printer it is on, in the same save: machineId only, and only
+        // while the job is STILL printing (it may have finished while the
+        // sheet was open). "Choose a printer…" changes nothing.
+        let printerSet = false;
+        if (printingNow && q('printingOn')) {
+          const chosen = q('printingOn').value;
+          const live = list('printLog').find((o) => o.id === order.id) || order;
+          if (chosen && chosen !== order.machineId && live.status === 'printing' && order.status === 'printing'
+              && inService().some((m) => m.id === chosen)) {
+            order.machineId = chosen;
+            printerSet = true;
+          }
+        }
+        if (verdict.changed || printerSet) {
           saveAll();
           if (typeof renderLogs === 'function') renderLogs();
           if (typeof renderDashboard === 'function') renderDashboard();
