@@ -129,6 +129,10 @@ enum SendChecks {
             }
             return Line(title: words.callIt("mac.sc_material", ["n": tool, "have": .string(loadedWord(have)), "want": .string(want)]),
                         hint: words.callIt("mac.sc_load_hint", ["n": tool, "want": .string(want)]))
+        case "head-empty":
+            let want = wantWord(f.want)
+            return Line(title: words.callIt("mac.sc_head_empty", ["n": tool, "want": .string(want)]),
+                        hint: words.callIt("mac.sc_load_hint", ["n": tool, "want": .string(want)]))
         case "colour-far":
             let want = wantWord(f.want)
             return Line(title: words.callIt("mac.sc_colour", ["n": tool, "have": .string(f.have.map(loadedWord) ?? ""), "want": .string(want)]),

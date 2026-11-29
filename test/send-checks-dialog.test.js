@@ -29,8 +29,10 @@ test('S1: fits, a material mismatch, a bed nobody cleared, a head not reported',
   const findings = SC.sendChecks(file, u1, loaded, live, {});
   const rows = View.rows(findings, { printer: u1.name, bed: u1.bed, bounds: file.bounds, time: () => '14:02' });
   // lib/send-checks.js's order: worst first, then by tool (the bed has none).
-  assert.deepEqual(rows.map((r) => r.code), ['fits', 'bed-not-cleared', 'material-mismatch', 'head-not-reported']);
-  assert.deepEqual(rows.map((r) => r.kind), ['ok', 'warn', 'warn', 'info']);
+  // A material mismatch BLOCKS since Nov 29 (Turki: the wrong filament on a
+  // head stops the send), so it comes before the bed's warning.
+  assert.deepEqual(rows.map((r) => r.code), ['fits', 'material-mismatch', 'bed-not-cleared', 'head-not-reported']);
+  assert.deepEqual(rows.map((r) => r.kind), ['ok', 'block', 'warn', 'info']);
   const by = (c) => rows.find((r) => r.code === c);
   assert.equal(plain(by('fits').title), 'Fits the bed: 182 × 140 mm on 270 × 270 mm');
   assert.match(plain(by('material-mismatch').title), /^Tool 2 has PETG\s+loaded; the file asks for PLA/);
@@ -40,7 +42,7 @@ test('S1: fits, a material mismatch, a bed nobody cleared, a head not reported',
   assert.equal(plain(by('bed-not-cleared').hint), 'Clear the bed, then press “Bed is clear”, or send anyway if it is clear.');
   assert.equal(plain(by('head-not-reported').title), 'Tool 4: the printer didn’t say what is loaded');
   assert.equal(plain(by('head-not-reported').hint), 'Not checked. Nothing is assumed.');
-  assert.equal(SC.blocks(findings), false);
+  assert.equal(SC.blocks(findings), true, 'PLA for tool 2 with PETG loaded holds the send');
 });
 
 test('S1b: too big on the placed extents is a stop, and no "Fits" line', () => {

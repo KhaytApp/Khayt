@@ -43,8 +43,12 @@
     const loaded = LC().fromPrintTaskConfig(printTaskConfig);
     const out = {};
     for (const [name, s] of Object.entries(sensors && typeof sensors === 'object' ? sensors : {})) {
+      // Only the two Klipper sensor kinds (lib/filament-sensors.js: not
+      // Snapmaker's entangle detector, not the RFID reader), and only one
+      // switched ON: a disabled sensor still publishes a meaningless reading.
+      if (!/^filament_(motion|switch)_sensor\s/.test(name)) continue;
       const m = /\be(\d+)/.exec(name);
-      if (m && s && typeof s === 'object' && s.filament_detected === false) out[Number(m[1])] = true;
+      if (m && s && typeof s === 'object' && s.enabled !== false && s.filament_detected === false) out[Number(m[1])] = true;
     }
     return loaded.map((h) => (out[h.slot] ? Object.assign({}, h, { runout: true }) : h));
   }
@@ -194,7 +198,57 @@
     return out;
   }
 
-  const api = { fromU1, projectFilaments, usedFilaments, mapToHeads, remapExtruders, slots };
+  /**
+   * Whether the send may go, and if not, what to say (P0; Turki, Nov 29: a
+   * colour that is far from what is loaded STOPS the send — no warn-and-send;
+   * the choice sheet will let him pick a substitute on purpose).
+   *
+   * Every problem stops it: no-type, no-head and colour-far alike, and a
+   * printer that reported no heads at all (`loaded` empty), since a send then
+   * goes to T0 blind, which is the bug this module exists for.
+   *
+   * @param {object} map        mapToHeads' answer (or null when not asked)
+   * @param {object} ctx        { filaments, loaded, painted? } — what was mapped
+   * @returns {{ ok:true } | { ok:false, key:string, wanted:object[], heads:object[] }}
+   *   `wanted`: [{colour, material}] the job needs and cannot have;
+   *   `heads`:  [{colour, material, head}] what the printer holds (head from 1).
+   */
+  function verdict(map, ctx) {
+    const c = ctx || {};
+    const live = (Array.isArray(c.loaded) ? c.loaded : []).filter((h) => h && h.runout !== true && h.hex);
+    const heads = live.map((h) => ({ colour: h.hex, material: h.material || '', head: h.slot + 1 }));
+    if (!live.length) return { ok: false, key: 'slicer.head_unknown', wanted: [], heads };
+    if (c.painted) return { ok: false, key: 'slicer.head_painted', wanted: [], heads };
+    const problems = map && Array.isArray(map.problems) ? map.problems : [];
+    if (!problems.length && map && map.ok) return { ok: true };
+    const byIndex = {};
+    for (const f of Array.isArray(c.filaments) ? c.filaments : []) byIndex[f.index] = f;
+    const wanted = problems.map((p) => byIndex[p.index]).filter(Boolean)
+      .map((f) => ({ colour: f.colour || '', material: LC().family(f.type) || f.type || '' }));
+    const code = problems.some((p) => p.code === 'no-type') ? 'no-type'
+      : problems.some((p) => p.code === 'no-head') ? 'no-head' : 'colour-far';
+    return { ok: false, key: 'slicer.head_' + code.replace('-', '_'), wanted, heads };
+  }
+
+  /**
+   * The verdict as one sentence, through the app's own translator
+   * `t(key, params)`: both apps word it the same way. Colours are named
+   * (`lib/colour-name.js`), never a hex.
+   */
+  function say(v, t, lang, printer) {
+    if (!v || v.ok) return '';
+    const CN = typeof require === 'function' ? require('./colour-name') : global.KhaytColourName;
+    const sep = lang === 'ar' ? '، ' : (lang === 'zh' || lang === 'ja') ? '、' : ', ';
+    const spool = (s) => {
+      const colour = (CN && s.colour && CN.colourName(s.colour, lang)) || '';
+      return colour ? t('slicer.head_spool', { colour, material: s.material || '' }).trim() : (s.material || '');
+    };
+    const wanted = v.wanted.map(spool).filter(Boolean).join(sep);
+    const heads = v.heads.map((h) => t('slicer.head_in', { spool: spool(h), n: h.head })).join(sep);
+    return t(v.key, { printer: printer || '', wanted, heads });
+  }
+
+  const api = { fromU1, projectFilaments, usedFilaments, mapToHeads, remapExtruders, slots, verdict, say };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytHeadMap = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

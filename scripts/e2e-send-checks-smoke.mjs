@@ -117,21 +117,23 @@ async function run(lang) {
       U1: { state: 'complete', progress: 100, lastActivityAt: ended, lastUpdated: now,
         loaded: [{ slot: 1, hex: '#FFFFFF', material: 'PETG' }, { slot: 3, hex: null, material: 'NONE' }] },
     });
-    ok(s1.rows.map((r) => r.code).join() === 'fits,bed-not-cleared,material-mismatch,head-not-reported',
+    // The wrong material on a head STOPS the send since Nov 29 (Turki: no
+    // "send anyway" for a filament mismatch), so it is drawn first, as a block.
+    ok(s1.rows.map((r) => r.code).join() === 'fits,material-mismatch,bed-not-cleared,head-not-reported',
       `${lang} S1: main read the file and the four checks are drawn (${s1.rows.map((r) => r.code)})`);
-    ok(s1.rows.map((r) => r.kind).join() === 'ok,warn,warn,info', `${lang} S1: tick, two warnings, one not checked`);
-    ok(!s1.send.disabled, `${lang} S1: a warning never stops the send`);
+    ok(s1.rows.map((r) => r.kind).join() === 'ok,block,warn,info', `${lang} S1: tick, a stop, a warning, one not checked (${s1.rows.map((r) => r.kind)})`);
+    ok(s1.send.disabled, `${lang} S1: the wrong material on a head stops the send`);
     ok(s1.file === 'bracket-kit-plate-2.gcode', `${lang} S1: the file's own name`);
     if (lang === 'en') {
-      ok(s1.head === 'Send to Workshop U1' && s1.send.label === 'Send anyway', 'S1: "Send to Workshop U1", and Send anyway');
+      ok(s1.head === 'Send to Workshop U1' && s1.send.label === 'Send', `S1: "Send to Workshop U1", and plain Send, off (${s1.send.label})`);
       ok(s1.meta === '1 h 12 min · 38 g', 'S1: the slicer\'s time and weight');
       ok(s1.rows[0].text.includes('Fits the bed: 182 × 140 mm on 270 × 270 mm'), 'S1: Fits the bed, from the placed extents');
-      ok(/Tool 2 has PETG\s+loaded; the file asks for PLA/.test(s1.rows[2].text), 'S1: tool 2 is PETG, the file asks for PLA');
+      ok(/Tool 2 has PETG\s+loaded; the file asks for PLA/.test(s1.rows[1].text), 'S1: tool 2 is PETG, the file asks for PLA');
       ok(/Tool 4: the printer didn’t say what is loaded/.test(s1.rows[3].text), 'S1: tool 4 not reported, nothing assumed');
-      ok(/Bed is clear/.test(s1.rows[1].text), 'S1: the bed line names the Bed is clear button');
+      ok(/Bed is clear/.test(s1.rows[2].text), 'S1: the bed line names the Bed is clear button');
     } else {
       ok(s1.dir === 'rtl', 'ar S1: the dialog runs right to left');
-      ok(s1.head.startsWith('إرسال إلى') && s1.send.label === 'أرسل على أي حال', 'ar S1: Arabic title and Send anyway');
+      ok(s1.head.startsWith('إرسال إلى') && s1.send.label === 'إرسال', `ar S1: Arabic title, and plain Send, off (${s1.send.label})`);
       const bdi = await window.evaluate(() => document.querySelectorAll('.sc-dialog bdi').length);
       ok(bdi >= 8, `ar S1: names, sizes and materials are isolated in <bdi> (${bdi})`);
     }

@@ -329,7 +329,16 @@
       message: machineMessage(o),
       // What is loaded, head by head, when the machine says. `[]` means it
       // does not report it, not that it is empty; see loaded-colours.js.
-      loaded: (() => { const L = loadedColours(); return L ? L.fromPrintTaskConfig(o.print_task_config) : []; })(),
+      // A head whose sensor reports run out is marked `runout` (lib/head-map.js
+      // fromU1): the config still remembers its last colour, and the Big U1
+      // job was sent to such a head (P0, Nov 29).
+      loaded: (() => {
+        const HM = (global && global.KhaytHeadMap)
+          || (typeof require === 'function' ? (() => { try { return require('./head-map.js'); } catch (_) { return null; } })() : null);
+        if (HM) { try { return HM.fromU1(o.print_task_config, o); } catch (_) { /* fall through */ } }
+        const L = loadedColours();
+        return L ? L.fromPrintTaskConfig(o.print_task_config) : [];
+      })(),
       // How many toolheads, from discovery's object list (no request of its
       // own). Null when discovery did not run or found none.
       heads: (sensorNames && !Array.isArray(sensorNames) && Number.isInteger(sensorNames.heads)

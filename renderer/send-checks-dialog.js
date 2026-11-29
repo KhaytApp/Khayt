@@ -116,6 +116,12 @@ function rows(findings, ctx) {
         title = say('sc.mismatch', { n: tool, have: have || bdi('?'), want });
         hint = say('sc.colour_far_hint', { n: tool, want });
         break;
+      // A head its sensor reports run out (P0, Nov 29): the Big U1 job went to
+      // one and paused at 0.1%. Blocks; loading it is the only way on.
+      case 'head-empty':
+        title = say('sc.head_empty', { n: tool, want });
+        hint = say('sc.mismatch_hint', { n: tool, want });
+        break;
       case 'head-not-reported':
         title = say('sc.unreported', { n: tool });
         hint = say('sc.not_checked');

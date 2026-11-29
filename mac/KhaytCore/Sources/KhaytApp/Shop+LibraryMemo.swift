@@ -130,8 +130,16 @@ final class LibraryMemo {
     var colourTokens: [LibraryFile.ID: [String]] = [:]
 
     /// Each model's search text, folded, for the book revision it was made at.
+    /// The `filesRevision` the whole of `folded` was last made for, off the
+    /// main thread (`refoldLibrary`). Equal: every entry is current, and a
+    /// lookup takes it as it is. Behind: an entry is taken only while the
+    /// fields it was folded from are unchanged (`foldedKeys`).
     var foldedRevision = -1
     var folded: [LibraryFile.ID: Folded] = [:]
+    /// Each entry's `Folded.key`: what it was folded FROM.
+    var foldedKeys: [LibraryFile.ID: Int] = [:]
+    /// The refold waiting or running, replaced by each newer one.
+    var refold: Task<Void, Never>?
 
     /// One model's text, folded once: what the free search reads, and what
     /// each kind of token (`LibrarySearch.Field`) reads.
@@ -148,6 +156,22 @@ final class LibraryMemo {
         var category: [[UInt8]]
         var materials: [[UInt8]]
         var creators: [[UInt8]]
+
+        /// The fields `init` folds, hashed: equal, and the folded text is the
+        /// same. A fraction of the cost of folding (no ICU), so a lookup can
+        /// tell an entry still current without folding it again.
+        static func key(_ file: LibraryFile) -> Int {
+            var h = Hasher()
+            h.combine(file.searchFields)
+            h.combine(file.tags ?? [])
+            h.combine(file.groupName ?? "")
+            h.combine(file.category ?? "")
+            h.combine(file.material ?? "")
+            h.combine(file.parsed?.filamentType ?? "")
+            h.combine(file.creator ?? "")
+            h.combine(file.source ?? "")
+            return h.finalize()
+        }
 
         init(_ file: LibraryFile) {
             func f(_ list: [String]) -> [[UInt8]] { list.map(Self.bytes).filter { !$0.isEmpty } }
@@ -343,17 +367,63 @@ extension Shop {
 
     /// One model's folded text, from the memo.
     func foldedText(_ file: LibraryFile) -> LibraryMemo.Folded {
+        // ── A LIBRARY EDIT NO LONGER REFOLDS EVERY MODEL ON A KEYSTROKE ───
+        //
+        // Hang plan B (Nov 29): every library write moved `filesRevision`,
+        // which threw the whole folded memo away, so the next keystroke in the
+        // search box folded every model on the main thread: 775 ms for 15,885
+        // models on a real book (`libraryScreenCost`). Now nothing is thrown
+        // away: an entry folded from fields that have not changed is kept, and
+        // the refold runs off the main thread (`refoldLibrary`). Exact at every
+        // moment: an entry is taken only if it is current.
         let memo = libraryMemo
-        if memo.foldedRevision != filesRevision {
-            memo.foldedRevision = filesRevision
-            memo.folded = [:]
-        }
-        if let known = memo.folded[file.id] { return known }
+        if memo.foldedRevision == filesRevision, let known = memo.folded[file.id] { return known }
+        let key = LibraryMemo.Folded.key(file)
+        if let known = memo.folded[file.id], memo.foldedKeys[file.id] == key { return known }
         let made = LibraryMemo.Folded(file)
         memo.folded[file.id] = made
+        memo.foldedKeys[file.id] = key
         memo.work.folds += 1
         return made
     }
+
+    /// The whole library folded again OFF the main thread, after it moved: the
+    /// entries still current kept, the rest folded, the gone ones dropped. Put
+    /// up only if the library has not moved again meanwhile. Called from
+    /// `files`'s `didSet`; a newer call replaces an older one.
+    func refoldLibrary() {
+        let memo = libraryMemo
+        memo.refold?.cancel()
+        let revision = filesRevision, snapshot = files
+        let prior = memo.folded, priorKeys = memo.foldedKeys
+        memo.refold = Task { [weak self] in
+            // A burst of edits (a scan, a drop of fifty files) is one refold.
+            try? await Task.sleep(for: .milliseconds(50))
+            guard !Task.isCancelled else { return }
+            let made = await LibraryFoldWork.run { Self.refolded(snapshot, prior: prior, keys: priorKeys) }
+            guard !Task.isCancelled, let self, self.filesRevision == revision else { return }
+            memo.folded = made.folded
+            memo.foldedKeys = made.keys
+            memo.foldedRevision = revision
+        }
+    }
+
+    nonisolated static func refolded(_ files: [LibraryFile], prior: [LibraryFile.ID: LibraryMemo.Folded],
+                                     keys: [LibraryFile.ID: Int])
+        -> (folded: [LibraryFile.ID: LibraryMemo.Folded], keys: [LibraryFile.ID: Int]) {
+        var folded: [LibraryFile.ID: LibraryMemo.Folded] = [:]
+        var made: [LibraryFile.ID: Int] = [:]
+        folded.reserveCapacity(files.count)
+        made.reserveCapacity(files.count)
+        for file in files {
+            let key = LibraryMemo.Folded.key(file)
+            made[file.id] = key
+            if let known = prior[file.id], keys[file.id] == key { folded[file.id] = known }
+            else { folded[file.id] = LibraryMemo.Folded(file) }
+        }
+        return (folded, made)
+    }
+
 
     /// The test a search puts each model to, made once per pass: what
     /// `printer:` asks is worked out here for the whole book (which models are
@@ -520,5 +590,16 @@ extension Shop {
     func forgetLibraryDisk() {
         libraryMemo.thumbs = [:]
         libraryDiskEpoch &+= 1
+    }
+}
+
+/// The library's folding, on a queue of its own: never the main thread, never
+/// `BookWork` (a reload's seconds-long read would hold it up), never the
+/// cooperative pool (seconds of CPU there starve every other task).
+enum LibraryFoldWork {
+    static let queue = DispatchQueue(label: "khayt.library-fold", qos: .utility)
+
+    static func run<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { done in queue.async { done.resume(returning: work()) } }
     }
 }

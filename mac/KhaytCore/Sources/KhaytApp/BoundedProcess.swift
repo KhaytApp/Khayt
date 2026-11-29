@@ -50,7 +50,8 @@ enum BoundedProcess {
                     tailOut: Bool = false,
                     every: TimeInterval = 0.25,
                     stdoutTo file: FileHandle? = nil,
-                    watch: (@Sendable () -> Bool)? = nil) throws -> Outcome {
+                    watch: (@Sendable () -> Bool)? = nil,
+                    endGrace: TimeInterval = grace) throws -> Outcome {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
@@ -97,9 +98,18 @@ enum BoundedProcess {
             }
         }
 
-        out.waitForEnd(grace)
-        err.waitForEnd(grace)
-        out.detach(); err.detach()
+        out.waitForEnd(endGrace)
+        err.waitForEnd(endGrace)
+        // ── WHAT THE PROGRAM SAID, EVEN ON A BUSY MAC ──────────────────────
+        //
+        // The end-of-file is awaited for `grace`, then the reading stops: a
+        // grandchild still holding the pipe must not hold us. On a loaded
+        // machine the reader can be late past that, and what the program had
+        // already written — all of it, it has exited — was thrown away: CI saw
+        // bsdtar refuse a locked zip with an EMPTY stderr (run 46277413874),
+        // and the app reads that very text to know an archive is locked. So
+        // what is already in the pipe is read too, without waiting for more.
+        out.finish(); err.finish()
         let signalled = !process.isRunning && process.terminationReason == .uncaughtSignal
         return Outcome(status: process.isRunning ? -1 : process.terminationStatus,
                        stdout: out.data, stderr: err.data,
@@ -120,23 +130,52 @@ enum BoundedProcess {
 
         init(keep: Int, tail: Bool) { self.keep = keep; self.tail = tail }
 
+        private var sawEnd = false
+
         func attach(_ h: FileHandle) {
             handle = h
             h.readabilityHandler = { [self] h in
                 let chunk = h.availableData
                 if chunk.isEmpty {
                     h.readabilityHandler = nil
+                    lock.lock(); sawEnd = true; lock.unlock()
                     ended.signal()
                     return
                 }
-                lock.lock(); defer { lock.unlock() }
-                if tail {
-                    bytes.append(chunk)
-                    if bytes.count > keep { bytes.removeFirst(bytes.count - keep) }
-                } else if bytes.count < keep {
-                    bytes.append(chunk.prefix(keep - bytes.count))
+                keepChunk(chunk)
+            }
+        }
+
+        private func keepChunk(_ chunk: Data) {
+            lock.lock(); defer { lock.unlock() }
+            if tail {
+                bytes.append(chunk)
+                if bytes.count > keep { bytes.removeFirst(bytes.count - keep) }
+            } else if bytes.count < keep {
+                bytes.append(chunk.prefix(keep - bytes.count))
+            }
+        }
+
+        /// Stop reading, and keep what is already in the pipe when the end
+        /// was never seen: read without blocking, so a writer that never lets
+        /// go (a grandchild) cannot hold this up.
+        func finish() {
+            guard let h = handle else { return }
+            h.readabilityHandler = nil
+            lock.lock(); let done = sawEnd; lock.unlock()
+            if !done {
+                let fd = h.fileDescriptor
+                let flags = fcntl(fd, F_GETFL)
+                if flags >= 0, fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0 {
+                    var buffer = [UInt8](repeating: 0, count: 64 << 10)
+                    while true {
+                        let n = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+                        if n <= 0 { break }
+                        keepChunk(Data(buffer[0..<n]))
+                    }
                 }
             }
+            handle = nil
         }
 
         func waitForEnd(_ seconds: TimeInterval) { _ = ended.wait(timeout: .now() + seconds) }
