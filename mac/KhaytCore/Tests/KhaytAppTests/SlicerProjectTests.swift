@@ -168,7 +168,7 @@ struct SlicerProjectTests {
                        "/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer"] {
             let argv = try await engine.sliceArgv(template: "", model: "/d/khayt-project.3mf", output: "/d/out.gcode",
                                                   outdir: "/d", slicer: slicer, presets: .null)
-            #expect(argv == ["--slice", "0", "--outputdir", "/d", "/d/khayt-project.3mf"], Comment(rawValue: slicer))
+            #expect(argv == ["--allow-newer-file", "--slice", "0", "--outputdir", "/d", "/d/khayt-project.3mf"], Comment(rawValue: slicer))
         }
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "Sources/KhaytApp")
