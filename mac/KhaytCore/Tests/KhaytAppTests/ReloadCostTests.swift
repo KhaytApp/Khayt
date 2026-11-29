@@ -14,9 +14,11 @@ import KhaytCore
 /// `KHAYT_PERF_BOOK=/path/khayt-store.json` measures a copy of a real book
 /// instead: a local run only, from a scratch folder, never committed.
 /// `KHAYT_RELOAD_LOOP=n` reloads n more times, each timed (and sample-able).
+///
+/// In `LibraryEditPerfTests` (`@Suite(.serialized)`): the one suite that may set
+/// the test support folder and the load hooks, both globals.
 @MainActor
-@Suite(.serialized)
-struct ReloadCostTests {
+enum ReloadCost {
 
     static func book() throws -> [String: JSONValue] {
         if let path = ProcessInfo.processInfo.environment["KHAYT_PERF_BOOK"], !path.isEmpty {
@@ -45,27 +47,31 @@ struct ReloadCostTests {
         return (total, await meter.stop())
     }
 
+}
+
+extension LibraryEditPerfTests {
+
     @Test("a reload that changes nothing keeps the library's revisions, its memos and the selection")
     func noOpReload() async throws {
-        try await withPerfBook(try Self.book()) { shop, _ in
+        try await withPerfBook(try ReloadCost.book()) { shop, _ in
             await shop.settleLibraryWrites()
-            await Self.drawn(shop)
-            Self.say("\(shop.files.count) models, \(shop.orders.count) jobs")
+            await ReloadCost.drawn(shop)
+            ReloadCost.say("\(shop.files.count) models, \(shop.orders.count) jobs")
             let chosen = Set(shop.files.prefix(3).map(\.id))
             shop.fileSelection = chosen
             let key = { [shop.filesRevision, shop.bookRevision, shop.libraryRowsRevision,
                          shop.fileRowsRevision, shop.libraryDerivedRevision, shop.facetMemoKey()] }
             let before = key()
 
-            let first = await Self.timedReload(shop)
-            Self.say(String(format: "no-op reload: %.0f ms, worst main stall %.0f ms", first.total, first.stall))
+            let first = await ReloadCost.timedReload(shop)
+            ReloadCost.say(String(format: "no-op reload: %.0f ms, worst main stall %.0f ms", first.total, first.stall))
             #expect(key() == before, "a reload that changed nothing moved a revision the library's memos are keyed on")
             #expect(shop.fileSelection == chosen, "a reload that changed nothing let go of the selection")
 
             if let n = Int(ProcessInfo.processInfo.environment["KHAYT_RELOAD_LOOP"] ?? "") {
                 for i in 0..<n {
-                    let r = await Self.timedReload(shop)
-                    Self.say(String(format: "loop %d: %.0f ms, worst main stall %.0f ms", i, r.total, r.stall))
+                    let r = await ReloadCost.timedReload(shop)
+                    ReloadCost.say(String(format: "loop %d: %.0f ms, worst main stall %.0f ms", i, r.total, r.stall))
                 }
             }
         }
@@ -75,7 +81,7 @@ struct ReloadCostTests {
     func changedReload() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 400)) { shop, url in
             await shop.settleLibraryWrites()
-            await Self.drawn(shop)
+            await ReloadCost.drawn(shop)
             let ids = shop.files.map(\.id)
             let kept = ids[0], gone = ids[1]
             shop.fileSelection = [kept, gone]
