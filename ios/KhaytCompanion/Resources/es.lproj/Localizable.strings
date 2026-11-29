@@ -1674,9 +1674,6 @@
 "success.cancelled" = "%d canceladas no contadas";
 "success.not_enough" = "Aún no hay suficientes impresiones: %1$d de %2$d necesarias";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · cabezal %2$d";
-"tray.tag_says" = "La etiqueta dice: %@";
-"tray.tag_unknown" = "una bobina sin nombre";
 "tray.kg" = "%d kg";
 "tray.g" = "%d g";
 "tray.match.link" = "Coincide con tu bobina «%@»";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "Elegir otra";
 "tray.do.choose_first" = "Elegir la bobina";
 "tray.do.add" = "Añadir bobina desde la etiqueta";
-"tray.foot" = "A través del Mac. Nada cambia una bobina sin un toque.";
 "tray.done.linked" = "Vinculada.";
 "tray.done.created" = "Añadida a tu estante y vinculada. Aún no tiene precio.";
 "tray.why.changed" = "La etiqueta de este cabezal cambió, así que no se vinculó nada. Esto es lo que hay ahora.";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "Actualiza la app del Mac para vincular bobinas desde el teléfono.";
 "tray.why.unreachable" = "No se pudo completar. No se cambió nada.";
 "tray.linked.unnamed" = "Hay una bobina registrada en este cabezal";
-"tray.not_in_printer" = "No está en la impresora ahora. Sigue vinculada a este cabezal.";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "Cargado";
+"heads.tool" = "Herramienta %d";
+"heads.mm" = "%@ mm";
+"heads.not_linked" = "No vinculada a una bobina";
+"heads.link" = "Vincular…";
+"heads.left" = "Quedan %@";
+"heads.empty" = "Vacío";
+"heads.not_in_printer" = "No está en la impresora ahora";
+"heads.not_answering" = "La impresora no responde";
+"heads.foot" = "Los teléfonos del propietario y del gerente pueden vincular una bobina desde aquí; un teléfono de taller solo ve los cabezales.";

@@ -1674,9 +1674,6 @@
 "success.cancelled" = "%d cancelled not counted";
 "success.not_enough" = "Not enough prints yet: %1$d of %2$d needed";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · head %2$d";
-"tray.tag_says" = "The tag says %@";
-"tray.tag_unknown" = "a spool it does not name";
 "tray.kg" = "%d kg";
 "tray.g" = "%d g";
 "tray.match.link" = "Matches your spool “%@”";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "Choose another";
 "tray.do.choose_first" = "Choose the spool";
 "tray.do.add" = "Add spool from the tag";
-"tray.foot" = "Through the Mac. Nothing changes a spool without a tap.";
 "tray.done.linked" = "Linked.";
 "tray.done.created" = "Added to your shelf and linked. It has no price yet.";
 "tray.why.changed" = "The tag in this head changed, so nothing was linked. This is what is there now.";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "Update the app on the Mac to link spools from the phone.";
 "tray.why.unreachable" = "That did not go through. Nothing was changed.";
 "tray.linked.unnamed" = "A spool is recorded in this head";
-"tray.not_in_printer" = "Not in the printer now. Still linked to this head.";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "Loaded";
+"heads.tool" = "Tool %d";
+"heads.mm" = "%@ mm";
+"heads.not_linked" = "Not linked to a spool";
+"heads.link" = "Link…";
+"heads.left" = "%@ left";
+"heads.empty" = "Empty";
+"heads.not_in_printer" = "Not in the printer now";
+"heads.not_answering" = "Printer not answering";
+"heads.foot" = "Owner and manager phones can link a spool from here; a floor phone sees the heads only.";

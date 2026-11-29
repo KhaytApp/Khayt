@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 import KhaytCore
 @testable import KhaytCompanion
 
@@ -56,7 +57,7 @@ final class PrinterTraysTests: XCTestCase {
         XCTAssertEqual(rows[1].weightWords, "1 kg")
         XCTAssertNil(rows[3].weightWords)
         XCTAssertEqual(rows[0].colourHex, "#080A0D")
-        XCTAssertEqual(L10n.format("tray.title", "Snapmaker U1", 2), "Snapmaker U1 · head 2")
+        XCTAssertEqual(L10n.format("heads.tool", 2), "Tool 2")
         XCTAssertEqual(SpoolTagCards.matchWords(rows[0], spools: shelf), "Matches your spool “Polymaker PLA Black”")
         XCTAssertEqual(SpoolTagCards.matchWords(rows[1], spools: shelf), "More than one of your spools could be this one")
         XCTAssertEqual(SpoolTagCards.matchWords(rows[3], spools: shelf), "In this head: “Sample PETG Amber”", "already recorded wins")
@@ -88,13 +89,12 @@ final class PrinterTraysTests: XCTestCase {
         XCTAssertEqual(SpoolTagCards.colourWord(" Galaxy Black "), "Galaxy Black")
     }
 
-    func testTheCardDrawsTheSwatchAndNeverPrintsTheCode() throws {
+    func testTheCardDrawsTheNozzleAndNeverPrintsTheCode() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let card = try String(contentsOf: root.appending(path: "KhaytCompanion/Views/SpoolTagCards.swift"), encoding: .utf8)
-        XCTAssertTrue(card.contains("if !Self.swatches(tray, spools: spools).isEmpty { colour(tray) }"), "every tagged colour is shown")
-        XCTAssertTrue(card.contains("let name = names[tray.head]"), "the name is the shared rule's")
-        XCTAssertTrue(card.contains("SpoolSwatch(hex: $0.element, size: 22)"), "the shared ringed swatch")
-        XCTAssertTrue(card.contains(#".accessibilityLabel(name ?? L10n.tr("spool.form.colour"))"#), "VoiceOver hears a name, never a code")
+        XCTAssertTrue(card.contains("let colourName = names[tray.head]"), "the name is the shared rule's")
+        XCTAssertTrue(card.contains("HeadNozzle(hex: hex"), "each head is a nozzle in its spool's colour")
+        XCTAssertTrue(card.contains(".accessibilityLabel(label)"), "VoiceOver hears the head's words, never a code")
         XCTAssertFalse(card.contains("Text(tray.colourHex"), "the code is never shown as text")
         XCTAssertFalse(card.contains("Text(hex"))
     }
@@ -227,10 +227,10 @@ final class PrinterTraysTests: XCTestCase {
         XCTAssertEqual(PrinterTrays.words("something-new"), "That did not go through. Nothing was changed.")
     }
 
-    /// The role gate is one line (`PrinterTrays.mayLink`): the Mac's
-    /// `inventory:write` today. Frame 7a's "owner/manager only" is with Turki.
+    /// The role gate is one line (`PrinterTrays.mayLink`): owner and manager
+    /// phones (page 29 frame 3: "a floor phone sees the heads only").
     func testWhoMayLink() {
-        for (role, may) in [("owner", true), ("manager", true), ("operator", true), ("viewer", false)] {
+        for (role, may) in [("owner", true), ("manager", true), ("operator", false), ("viewer", false)] {
             XCTAssertEqual(PrinterTrays.mayLink(role: role), may, role)
         }
         XCTAssertTrue(PrinterTrays.asks(macInReach: true, sampleShop: false))
@@ -241,12 +241,102 @@ final class PrinterTraysTests: XCTestCase {
     func testTheWordsAreInAllNineLanguages() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
-        let keys = en.keys.filter { $0.hasPrefix("tray.") }
-        XCTAssertEqual(keys.count, 31)
+        let keys = en.keys.filter { $0.hasPrefix("tray.") || $0.hasPrefix("heads.") }
+        XCTAssertEqual(keys.count, 36)
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)
             for key in keys { XCTAssertFalse((table[key] ?? "").isEmpty, "\(lang): \(key)") }
+        }
+    }
+
+    // ── Page 29 frame 3: the heads as nozzles ─────────────────────────
+
+    func testEachHeadSaysWhatTheDesktopSays() {
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        let r = rows
+        typealias S = SpoolTagCards
+        XCTAssertEqual(S.state(r[0], notInPrinter: [], answering: true), .notLinked, "a tag, a match, not linked yet")
+        XCTAssertEqual(S.state(r[2], notInPrinter: [], answering: true), .empty)
+        XCTAssertEqual(S.state(r[3], notInPrinter: [], answering: true), .linked)
+        let new = PrinterTray(head: 2, tag: .init(material: "PETG"), key: "k", match: .init(kind: "new"), linked: nil)
+        XCTAssertEqual(S.state(new, notInPrinter: [], answering: true), .noMatch)
+        let out = PrinterTray(head: 3, tag: nil, key: "", match: .init(kind: "none"), linked: "INV-2")
+        XCTAssertEqual(S.state(out, notInPrinter: [3], answering: true), .notInPrinter)
+        XCTAssertEqual(S.state(r[3], notInPrinter: [], answering: false), .offline, "a printer not answering, every head")
+
+        XCTAssertEqual(S.status(.noMatch, tray: new, spools: shelf)?.0, "Link…")
+        XCTAssertEqual(S.status(.notLinked, tray: r[0], spools: shelf)?.0, "Not linked to a spool")
+        XCTAssertEqual(S.status(.notInPrinter, tray: out, spools: shelf)?.0, "Not in the printer now")
+        XCTAssertEqual(S.status(.offline, tray: r[0], spools: shelf)?.0, "Printer not answering")
+        XCTAssertNil(S.status(.empty, tray: r[2], spools: shelf))
+        let left = try? JSONDecoder().decode([InventorySpool].self, from: Data(#"[{"id":"INV-2","material":"PETG","weight":640}]"#.utf8))
+        XCTAssertEqual(S.status(.linked, tray: r[3], spools: left ?? [])?.0, "640 g left")
+        XCTAssertEqual(S.grams(1200), "1.2 kg")
+
+        XCTAssertEqual(S.material(r[0], spools: shelf), "PLA SnapSpeed", "the tag's material and its kind")
+        XCTAssertEqual(S.material(out, spools: shelf), "PETG", "a spool that came out: its own material")
+        XCTAssertEqual(S.size(0.4), "0.4 mm")
+        XCTAssertNil(S.size(nil), "no size on the machine: none shown, never invented")
+    }
+
+    func testOnlyAHeadWithAChoiceIsAButton() {
+        typealias S = SpoolTagCards
+        XCTAssertTrue(S.offers(rows[0], unanswered: [], spools: shelf), "the Mac's match")
+        XCTAssertTrue(S.offers(rows[1], unanswered: [], spools: shelf), "the Mac's near ones")
+        XCTAssertFalse(S.offers(rows[2], unanswered: [], spools: shelf), "an empty head")
+        let linkedToMatch = PrinterTray(head: 1, tag: .init(material: "PLA"), key: "k",
+                                        match: .init(kind: "link", spoolId: "INV-1", candidates: ["INV-1"]), linked: "INV-1")
+        XCTAssertFalse(S.offers(linkedToMatch, unanswered: [], spools: shelf), "already the spool the Mac matched, nothing else")
+        let change = PrinterTray(head: 1, tag: .init(material: "PETG"), key: "k",
+                                 match: .init(kind: "ask", candidates: ["INV-2", "INV-3"]), linked: "INV-2")
+        XCTAssertEqual(S.choices(change, spools: shelf).map(\.id), ["INV-3"], "the linked one is not offered again")
+    }
+
+    func testAPrinterNotAnsweringKeepsItsHeads() {
+        let body = Data(#"{"ok":false,"reason":"printer-unreachable","message":"timed out"}"#.utf8)
+        XCTAssertEqual(PrinterTrays.read(status: 502, body: body, signed: true), .printerUnreachable)
+        XCTAssertEqual(PrinterTrays.read(status: 502, body: body, signed: false), .rows([]), "unsigned: nothing believed")
+        XCTAssertEqual(PrinterTrays.read(status: 200, body: Data(answer.utf8), signed: true), .rows(rows))
+    }
+
+    func testTheNozzleSizeIsTheMachines() throws {
+        let m = try JSONDecoder().decode([MachineInfo].self, from: Data(#"[{"id":"a","nozzleDiameter":0.4},{"id":"b","nozzleDiameter":"0.6"},{"id":"c","nozzleDiameter":0},{"id":"d"}]"#.utf8))
+        XCTAssertEqual(m.map(\.nozzleDiameter), [0.4, 0.6, nil, nil])
+    }
+
+    /// Frame 3 beside the phone: four heads two by two, in English and in
+    /// Arabic (tool 1 top right), light and dark. With
+    /// `TEST_RUNNER_KHAYT_SHOTS=<dir>` each look is written there as a PNG.
+    func testTheLoadedCardDraws() throws {
+        let out = ProcessInfo.processInfo.environment["KHAYT_SHOTS"].map { URL(filePath: $0) }
+        let heads = [
+            PrinterTray(head: 1, tag: .init(manufacturer: "Polymaker", material: "PLA", sub: "SnapSpeed", colours: ["#080A0D"]),
+                        key: "k1", match: .init(kind: "link", spoolId: "INV-1"), linked: "INV-1"),
+            PrinterTray(head: 2, tag: .init(material: "PETG", colours: ["#E2DEDB"]), key: "k2", match: .init(kind: "new"), linked: nil),
+            PrinterTray(head: 3, tag: nil, key: "", match: .init(kind: "none"), linked: "INV-3"),
+            PrinterTray(head: 4, tag: nil, key: "", match: .init(kind: "none"), linked: nil),
+        ]
+        let shop = (try? JSONDecoder().decode([InventorySpool].self, from: Data(#"[{"id":"INV-1","material":"PLA","color":"Black","weight":640},{"id":"INV-3","material":"PLA Basic","color":"#BFF0DC"}]"#.utf8))) ?? []
+        for lang in [AppLanguage.en, .ar] {
+            L10n.setLanguage(lang)
+            defer { L10n.setLanguage(.system) }
+            let names = lang == .ar ? [1: "أسود", 2: "أبيض", 3: "نعناعي"] : [1: "Black", 2: "White", 3: "Mint"]
+            for dark in [false, true] {
+                let view = HeadsCardContent(trays: heads, spools: shop, names: names, notInPrinter: [3], nozzle: 0.4,
+                                            tappable: [2]) { _ in }
+                    .padding(16).frame(width: 390).background(KhaytDesign.ground)
+                    .environment(\.layoutDirection, lang == .ar ? .rightToLeft : .leftToRight)
+                    .environment(\.colorScheme, dark ? .dark : .light)
+                let r = ImageRenderer(content: view)
+                r.scale = 3
+                let image = try XCTUnwrap(r.uiImage)
+                XCTAssertGreaterThan(image.size.height, 300, "four heads, two rows, drew")
+                if let out, let png = image.pngData() {
+                    try png.write(to: out.appending(path: "heads-\(lang.rawValue)-\(dark ? "dark" : "light").png"))
+                }
+            }
         }
     }
 }

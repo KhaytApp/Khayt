@@ -1,11 +1,14 @@
 import SwiftUI
 import KhaytCore
 
-/// A spool tag on a head (signed frame 7a): "Snapmaker U1 · head 2 / The tag
-/// says … / Matches your spool …" with Link to this spool and Choose another,
-/// or "No spool like it on your shelf" with Add spool from the tag. Everything
-/// shown is the Mac's reading and the Mac's match; a tap asks the Mac to
-/// record it. Khayt never changes a spool without a tap.
+/// A printer's heads (Figma page 29, frame 3, signed Nov 28): one "Loaded"
+/// card, the heads drawn as nozzles in their spool's colour, two by two
+/// (tool 1 top left; top right in Arabic). Under each: the tool, the colour's
+/// name, the material, the machine's nozzle size and what the head holds,
+/// in the desktop's words (`mach.heads_*`). A tap on a head opens what can be
+/// done with its tag (frame 7a): link the spool the Mac matched, choose
+/// another, or add one from the tag. Everything shown is the Mac's reading
+/// and the Mac's match; Khayt never changes a spool without a tap.
 struct SpoolTagCards: View {
     let machineId: String
     let machineName: String
@@ -15,8 +18,15 @@ struct SpoolTagCards: View {
     @EnvironmentObject private var health: ConnectionHealth
     @State private var trays: [PrinterTray] = []
     @State private var spools: [InventorySpool] = []
+    /// The machine's nozzle size, from the book. Nil: no size line.
+    @State private var nozzle: Double?
+    /// False once the printer stops answering after it was read: the heads
+    /// stay, each says so.
+    @State private var answering = true
     @State private var working: Int?
     @State private var notes: [Int: String] = [:]
+    /// The head whose actions are open.
+    @State private var asking: PrinterTray?
     /// Heads where "Add spool from the tag" was sent and no answer came
     /// (keyed by head and tag). The Mac may still be adding it, and a read
     /// taken at once can come back before its write: until a read shows the
@@ -38,22 +48,93 @@ struct SpoolTagCards: View {
 
     private var mayLink: Bool { PrinterTrays.mayLink(role: settings.effectiveRole) }
 
+    /// Whether a tap on this head has anything to offer: the Mac's match (when
+    /// it is not already the one linked), Add from the tag, or another spool
+    /// the Mac proposed. A head that offers nothing is not a button.
+    static func offers(_ tray: PrinterTray, unanswered: Set<String>, spools: [InventorySpool]) -> Bool {
+        guard tray.tag != nil else { return false }
+        if tray.match.kind == "link", let id = tray.match.spoolId, id != tray.linked { return true }
+        return mayOfferAdd(tray, unanswered: unanswered) || !choices(tray, spools: spools).isEmpty
+    }
+
     var body: some View {
-        VStack(spacing: 12) {
-            ForEach(PrinterTrays.shown(trays, notInPrinter: notInPrinter)) { tray in card(tray) }
-            if !PrinterTrays.shown(trays, notInPrinter: notInPrinter).isEmpty {
-                Text(L10n.tr("tray.foot"))
-                    .font(.khayt(12, relativeTo: .caption))
-                    .foregroundStyle(KhaytDesign.note)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        // Nothing for a printer with no heads to read (any but a U1).
+        VStack(spacing: 0) { if !trays.isEmpty { loaded } }
+            .task(id: health.macInReach) { await load() }
+    }
+
+    private var loaded: some View {
+        HeadsCardContent(trays: trays, spools: spools, names: names, notInPrinter: notInPrinter, nozzle: nozzle,
+                         answering: answering, working: working, notes: notes,
+                         tappable: mayLink ? Set(trays.filter { Self.offers($0, unanswered: addUnanswered, spools: spools) }.map(\.head)) : []) { asking = $0 }
+        .confirmationDialog(asking.map { L10n.format("heads.tool", $0.head) } ?? "",
+                            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
+                            titleVisibility: .visible, presenting: asking) { tray in
+            actions(tray)
+        } message: { tray in
+            Text(Self.matchWords(tray, spools: spools))
         }
-        .task(id: health.macInReach) { await load() }
+    }
+
+    // MARK: - A head
+
+    /// What a head says, by the desktop's rule (`_headNozzleHtml`).
+    enum HeadState: Equatable { case offline, empty, notInPrinter, linked, noMatch, notLinked }
+
+    static func state(_ tray: PrinterTray, notInPrinter: Set<Int>, answering: Bool) -> HeadState {
+        if !answering { return .offline }
+        if tray.tag == nil { return notInPrinter.contains(tray.head) ? .notInPrinter : .empty }
+        if tray.linked != nil { return .linked }
+        return tray.match.kind == "new" ? .noMatch : .notLinked
+    }
+
+    /// The material under the name: the tag's ("PLA SnapSpeed"), or, for a
+    /// spool that came out, the linked spool's own.
+    static func material(_ tray: PrinterTray, spools: [InventorySpool]) -> String {
+        if let tag = tray.tag {
+            return [tag.material, tag.sub].compactMap { $0?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        return spools.first { $0.id == tray.linked }?.material?.trimmingCharacters(in: .whitespaces) ?? ""
+    }
+
+    /// "0.4 mm": the machine's size, never invented.
+    static func size(_ mm: Double?) -> String? {
+        guard let mm, mm > 0, mm.isFinite else { return nil }
+        return L10n.format("heads.mm", mm.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.locale)))
+    }
+
+    /// "640 g" / "1.2 kg", what is left on the linked spool.
+    static func grams(_ g: Double?) -> String {
+        let g = max(0, g ?? 0)
+        let m = g >= 1000 ? Measurement(value: g / 1000, unit: UnitMass.kilograms) : Measurement(value: g.rounded(), unit: UnitMass.grams)
+        return m.formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                        numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(L10n.locale))
+    }
+
+    /// The status line and its tone.
+    static func status(_ state: HeadState, tray: PrinterTray, spools: [InventorySpool]) -> (String, Color)? {
+        switch state {
+        case .offline: return (L10n.tr("heads.not_answering"), KhaytDesign.note)
+        case .empty: return nil
+        case .notInPrinter: return (L10n.tr("heads.not_in_printer"), KhaytDesign.attention)
+        case .linked: return (L10n.format("heads.left", grams(spools.first { $0.id == tray.linked }?.remainingGrams)), KhaytDesign.done)
+        case .noMatch: return (L10n.tr("heads.link"), KhaytDesign.attention)
+        case .notLinked: return (L10n.tr("heads.not_linked"), KhaytDesign.note)
+        }
     }
 
     private func load() async {
         guard PrinterTrays.asks(macInReach: health.macInReach, sampleShop: settings.isSampleShop) else { trays = []; return }
-        trays = await api.printerTrays(machineId: machineId)
+        nozzle = (try? await api.fetchMachines())?.first { $0.id == machineId }?.nozzleDiameter
+        switch await api.printerTraysRead(machineId: machineId) {
+        case .rows(let rows):
+            trays = rows
+            answering = true
+        case .printerUnreachable:
+            // The heads read last stay, each saying the printer is not answering.
+            answering = false
+            return
+        }
         // A head that now shows its spool has been answered.
         for tray in trays where tray.linked != nil { addUnanswered.remove(Self.slot(tray)) }
         if !trays.isEmpty { spools = (try? await api.fetchInventory()) ?? [] }
@@ -136,89 +217,19 @@ struct SpoolTagCards: View {
         }
     }
 
-    /// The tag's colour, shown: a swatch per colour it names (the shared
-    /// ringed swatch, so near-black shows on a dark card and off-white on a
-    /// light one), and the colour's name beside it when it has one.
-    private func colour(_ tray: PrinterTray) -> some View {
-        let name = names[tray.head]
-        return HStack(spacing: 8) {
-            HStack(spacing: -6) {
-                ForEach(Array(Self.swatches(tray, spools: spools).enumerated()), id: \.offset) { SpoolSwatch(hex: $0.element, size: 22) }
-            }
-            if let name {
-                Text(name)
-                    .font(.khayt(14, relativeTo: .subheadline))
-                    .foregroundStyle(KhaytDesign.ink)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name ?? L10n.tr("spool.form.colour"))
-    }
-
-    private func card(_ tray: PrinterTray) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.format("tray.title", machineName, tray.head))
-                .font(.khayt(17, .semibold, relativeTo: .headline))
-                .foregroundStyle(KhaytDesign.ink)
-            if !Self.swatches(tray, spools: spools).isEmpty { colour(tray) }
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tray.tag == nil ? L10n.tr("tray.not_in_printer")
-                                         : L10n.format("tray.tag_says", tray.tagWords ?? L10n.tr("tray.tag_unknown")))
-                        .font(.khayt(14.5, relativeTo: .subheadline))
-                        .foregroundStyle(KhaytDesign.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(Self.matchWords(tray, spools: spools))
-                        .font(.khayt(12, relativeTo: .caption))
-                        .foregroundStyle(KhaytDesign.note)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 12)
-                if let weight = tray.weightWords {
-                    Text(weight)
-                        .font(.khayt(13, .semibold, relativeTo: .footnote))
-                        .foregroundStyle(KhaytDesign.note)
-                }
-            }
-            if mayLink, tray.linked == nil { buttons(tray) }
-            if let note = notes[tray.head] {
-                Text(note)
-                    .font(.khayt(12, relativeTo: .caption))
-                    .foregroundStyle(KhaytDesign.note)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(KhaytDesign.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
-    }
-
+    /// What a tapped head offers (frame 7a's buttons, as the dialog's).
     @ViewBuilder
-    private func buttons(_ tray: PrinterTray) -> some View {
-        let busy = working != nil
-        HStack(spacing: 10) {
-            if tray.match.kind == "link", let id = tray.match.spoolId {
-                Button(L10n.tr("tray.do.link")) { Task { await ask(tray, .link(spoolId: id)) } }
-                    .buttonStyle(.borderedProminent).tint(KhaytDesign.brand)
-            }
-            if Self.mayOfferAdd(tray, unanswered: addUnanswered) {
-                Button(L10n.tr("tray.do.add")) { Task { await ask(tray, .create) } }
-                    .buttonStyle(.borderedProminent).tint(KhaytDesign.brand)
-            }
-            if !choices(tray).isEmpty {
-                Menu(L10n.tr(tray.match.kind == "link" ? "tray.do.choose" : "tray.do.choose_first")) {
-                    ForEach(choices(tray)) { spool in
-                        Button(Self.spoolName(spool.id, in: spools) ?? spool.id) { Task { await ask(tray, .link(spoolId: spool.id)) } }
-                    }
-                }
-                .buttonStyle(.bordered)
-            }
-            if working == tray.head { ProgressView() }
+    private func actions(_ tray: PrinterTray) -> some View {
+        if tray.match.kind == "link", let id = tray.match.spoolId, id != tray.linked {
+            Button(L10n.tr("tray.do.link")) { Task { await ask(tray, .link(spoolId: id)) } }
         }
-        .font(.khayt(13, .semibold, relativeTo: .footnote))
-        .disabled(busy)
+        if Self.mayOfferAdd(tray, unanswered: addUnanswered) {
+            Button(L10n.tr("tray.do.add")) { Task { await ask(tray, .create) } }
+        }
+        ForEach(choices(tray)) { spool in
+            Button(Self.spoolName(spool.id, in: spools) ?? spool.id) { Task { await ask(tray, .link(spoolId: spool.id)) } }
+        }
+        Button(L10n.tr("common.cancel"), role: .cancel) {}
     }
 
     /// The spools "Choose another" offers: ONLY the ones the Mac itself
@@ -234,7 +245,7 @@ struct SpoolTagCards: View {
         let suggested = tray.match.kind == "link" ? tray.match.spoolId : nil
         var seen: Set<String> = []
         return (tray.match.candidates ?? []).compactMap { id in
-            guard id != suggested, seen.insert(id).inserted else { return nil }
+            guard id != suggested, id != tray.linked, seen.insert(id).inserted else { return nil }
             return spools.first { $0.id == id }
         }
     }
@@ -253,7 +264,7 @@ struct SpoolTagCards: View {
             await load()
         case .changed(let now):
             notes[tray.head] = L10n.tr("tray.why.changed")
-            if now.isEmpty { await load() } else { trays = now }
+            if now.isEmpty { await load() } else { trays = now; answering = true }
         case .refused(let reason):
             notes[tray.head] = PrinterTrays.words(reason)
         case .noAnswer:
@@ -263,5 +274,140 @@ struct SpoolTagCards: View {
             if what == .create { addUnanswered.insert(Self.slot(tray)) }
             await load()
         }
+    }
+}
+
+/// A printer head drawn as a nozzle (page 29, the Head component; the Mac's
+/// `NozzleMark`): a block in the spool's colour over a tapered tip, ringed so
+/// a near-black or near-white spool still has an edge. Dashed when empty,
+/// grey when the printer is not answering, faded when the spool came out.
+struct HeadNozzle: View {
+    let hex: String?
+    var empty = false
+    var offline = false
+    var faded = false
+
+    var body: some View {
+        let fill: Color = offline ? KhaytDesign.hairline : (hex.flatMap { Color(hex: $0) } ?? .clear)
+        let dashed = empty || (hex == nil && !offline)
+        VStack(spacing: -1) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(fill)
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(KhaytDesign.swatchRing, style: StrokeStyle(lineWidth: 1.5, dash: dashed ? [3, 3] : [])))
+                .frame(width: 34, height: 32)
+            NozzleTipShape().fill(KhaytDesign.note.opacity(0.55))
+                .overlay(NozzleTipShape().stroke(KhaytDesign.swatchRing, lineWidth: 1.5))
+                .frame(width: 15, height: 16)
+        }
+        .opacity(faded ? 0.5 : 1)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The tapered tip under the block.
+struct NozzleTipShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.midX + r.width * 0.18, y: r.maxY - 2))
+        p.addQuadCurve(to: CGPoint(x: r.midX - r.width * 0.18, y: r.maxY - 2), control: CGPoint(x: r.midX, y: r.maxY + 1))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The "Loaded" card itself (page 29 frame 3), on its own so it can be
+/// rendered and checked without a Mac.
+struct HeadsCardContent: View {
+    let trays: [PrinterTray]
+    let spools: [InventorySpool]
+    let names: [Int: String]
+    let notInPrinter: Set<Int>
+    let nozzle: Double?
+    var answering = true
+    var working: Int?
+    var notes: [Int: String] = [:]
+    /// Heads a tap does something on (the role allows it and there is a choice).
+    var tappable: Set<Int> = []
+    let onTap: (PrinterTray) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.tr("heads.title").uppercased(with: L10n.locale))
+                .font(.khayt(11, .semibold, relativeTo: .caption2))
+                .tracking(0.6)
+                .foregroundStyle(KhaytDesign.note)
+            // Two by two, tool 1 first in reading order (top right in Arabic).
+            Grid(horizontalSpacing: 12, verticalSpacing: 16) {
+                ForEach(Array(stride(from: 0, to: trays.count, by: 2)), id: \.self) { i in
+                    GridRow(alignment: .top) {
+                        head(trays[i])
+                        if i + 1 < trays.count { head(trays[i + 1]) } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                    }
+                }
+            }
+            ForEach(trays.filter { notes[$0.head] != nil }) { tray in
+                Text("\(L10n.format("heads.tool", tray.head)): \(notes[tray.head]!)")
+                    .font(.khayt(12, relativeTo: .caption))
+                    .foregroundStyle(KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(L10n.tr("heads.foot"))
+                .font(.khayt(12, relativeTo: .caption))
+                .foregroundStyle(KhaytDesign.note)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(KhaytDesign.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+    }
+
+    private func head(_ tray: PrinterTray) -> some View {
+        let state = SpoolTagCards.state(tray, notInPrinter: notInPrinter, answering: answering)
+        let hex = state == .offline || state == .empty ? nil : SpoolTagCards.swatches(tray, spools: spools).first
+        let material = SpoolTagCards.material(tray, spools: spools)
+        let colourName = names[tray.head]
+        let name: String = switch state {
+        case .offline: "—"
+        case .empty: L10n.tr("heads.empty")
+        default: colourName ?? (material.isEmpty ? "—" : material)
+        }
+        let materialLine = (state == .offline || state == .empty || colourName == nil) ? nil : (material.isEmpty ? nil : material)
+        let status = SpoolTagCards.status(state, tray: tray, spools: spools)
+        let canTap = working == nil && state != .offline && tappable.contains(tray.head)
+        let label = [L10n.format("heads.tool", tray.head), name, materialLine, SpoolTagCards.size(nozzle), status?.0].compactMap { $0 }.joined(separator: ", ")
+        return Button { onTap(tray) } label: {
+            VStack(spacing: 2) {
+                HeadNozzle(hex: hex, empty: state == .empty, offline: state == .offline, faded: state == .notInPrinter)
+                    .padding(.bottom, 6)
+                Text(L10n.format("heads.tool", tray.head))
+                    .font(.khayt(11.5, relativeTo: .caption2)).foregroundStyle(KhaytDesign.note)
+                Text(name)
+                    .font(.khayt(14, .semibold, relativeTo: .subheadline)).foregroundStyle(state == .empty ? KhaytDesign.note : KhaytDesign.ink)
+                if let materialLine {
+                    Text(materialLine).font(.khayt(12, relativeTo: .caption)).foregroundStyle(KhaytDesign.ink)
+                }
+                if let size = SpoolTagCards.size(nozzle) {
+                    Text(size).font(.khayt(12, relativeTo: .caption).monospacedDigit()).foregroundStyle(KhaytDesign.note)
+                }
+                if let status {
+                    Text(status.0).font(.khayt(12, .medium, relativeTo: .caption)).foregroundStyle(status.1)
+                }
+                if working == tray.head { ProgressView().padding(.top, 4) }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!canTap)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(canTap ? .isButton : [])
     }
 }

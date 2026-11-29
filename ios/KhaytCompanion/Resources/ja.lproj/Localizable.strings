@@ -1674,9 +1674,6 @@
 "success.cancelled" = "キャンセル %d は対象外";
 "success.not_enough" = "まだ印刷数が足りません: 必要 %2$d 中 %1$d";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · ヘッド %2$d";
-"tray.tag_says" = "タグの内容: %@";
-"tray.tag_unknown" = "名前のないスプール";
 "tray.kg" = "%d kg";
 "tray.g" = "%d g";
 "tray.match.link" = "お手持ちのスプール「%@」と一致";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "別のものを選ぶ";
 "tray.do.choose_first" = "スプールを選ぶ";
 "tray.do.add" = "タグからスプールを追加";
-"tray.foot" = "Mac 経由。タップしない限りスプールは変更されません。";
 "tray.done.linked" = "リンクしました。";
 "tray.done.created" = "棚に追加してリンクしました。価格はまだありません。";
 "tray.why.changed" = "このヘッドのタグが変わったため、何もリンクされませんでした。現在の内容はこちらです。";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "電話からスプールをリンクするには、Mac のアプリを更新してください。";
 "tray.why.unreachable" = "完了できませんでした。何も変更されていません。";
 "tray.linked.unnamed" = "このヘッドにはスプールが記録されています";
-"tray.not_in_printer" = "今はプリンターに入っていません。このヘッドとのリンクはそのままです。";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "装填中";
+"heads.tool" = "ツール %d";
+"heads.mm" = "%@ mm";
+"heads.not_linked" = "スプールにリンクされていません";
+"heads.link" = "リンク…";
+"heads.left" = "残り %@";
+"heads.empty" = "空";
+"heads.not_in_printer" = "現在プリンターにありません";
+"heads.not_answering" = "プリンターが応答しません";
+"heads.foot" = "オーナーとマネージャーの電話はここからスプールをリンクできます。現場の電話はヘッドを見るだけです。";

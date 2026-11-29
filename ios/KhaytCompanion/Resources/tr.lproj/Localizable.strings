@@ -1674,9 +1674,6 @@
 "success.cancelled" = "%d iptal sayılmadı";
 "success.not_enough" = "Henüz yeterli baskı yok: gereken %2$d baskıdan %1$d";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · kafa %2$d";
-"tray.tag_says" = "Etikette yazan: %@";
-"tray.tag_unknown" = "adı belirtilmemiş bir makara";
 "tray.kg" = "%d kg";
 "tray.g" = "%d g";
 "tray.match.link" = "“%@” makaranızla eşleşiyor";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "Başka birini seç";
 "tray.do.choose_first" = "Makarayı seç";
 "tray.do.add" = "Etiketten makara ekle";
-"tray.foot" = "Mac üzerinden. Dokunmadan hiçbir makara değişmez.";
 "tray.done.linked" = "Bağlandı.";
 "tray.done.created" = "Rafınıza eklendi ve bağlandı. Henüz fiyatı yok.";
 "tray.why.changed" = "Bu kafadaki etiket değişti, bu yüzden hiçbir şey bağlanmadı. Şu an orada olan bu.";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "Telefondan makara bağlamak için Mac’teki uygulamayı güncelleyin.";
 "tray.why.unreachable" = "İşlem tamamlanamadı. Hiçbir şey değişmedi.";
 "tray.linked.unnamed" = "Bu kafada kayıtlı bir makara var";
-"tray.not_in_printer" = "Şu an yazıcıda değil. Bu kafaya hâlâ bağlı.";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "Takılı";
+"heads.tool" = "Araç %d";
+"heads.mm" = "%@ mm";
+"heads.not_linked" = "Bir makaraya bağlı değil";
+"heads.link" = "Bağla…";
+"heads.left" = "%@ kaldı";
+"heads.empty" = "Boş";
+"heads.not_in_printer" = "Şu an yazıcıda değil";
+"heads.not_answering" = "Yazıcı yanıt vermiyor";
+"heads.foot" = "Sahip ve yönetici telefonları buradan makara bağlayabilir; atölye telefonu yalnızca kafaları görür.";

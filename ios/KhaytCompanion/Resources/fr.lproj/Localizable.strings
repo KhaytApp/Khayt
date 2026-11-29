@@ -1674,9 +1674,6 @@
 "success.cancelled" = "%d annulées non comptées";
 "success.not_enough" = "Pas encore assez d’impressions : %1$d sur %2$d nécessaires";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · tête %2$d";
-"tray.tag_says" = "L’étiquette indique : %@";
-"tray.tag_unknown" = "une bobine non nommée";
 "tray.kg" = "%d kg";
 "tray.g" = "%d g";
 "tray.match.link" = "Correspond à votre bobine « %@ »";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "Choisir une autre";
 "tray.do.choose_first" = "Choisir la bobine";
 "tray.do.add" = "Ajouter la bobine depuis l’étiquette";
-"tray.foot" = "Via le Mac. Rien ne modifie une bobine sans un appui.";
 "tray.done.linked" = "Liée.";
 "tray.done.created" = "Ajoutée à votre étagère et liée. Elle n’a pas encore de prix.";
 "tray.why.changed" = "L’étiquette de cette tête a changé, rien n’a donc été lié. Voici ce qui s’y trouve maintenant.";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "Mettez à jour l’app sur le Mac pour lier des bobines depuis le téléphone.";
 "tray.why.unreachable" = "Cela n’a pas abouti. Rien n’a été modifié.";
 "tray.linked.unnamed" = "Une bobine est enregistrée dans cette tête";
-"tray.not_in_printer" = "Pas dans l’imprimante pour l’instant. Toujours liée à cette tête.";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "Chargé";
+"heads.tool" = "Outil %d";
+"heads.mm" = "%@ mm";
+"heads.not_linked" = "Liée à aucune bobine";
+"heads.link" = "Lier…";
+"heads.left" = "Reste %@";
+"heads.empty" = "Vide";
+"heads.not_in_printer" = "Pas dans l’imprimante en ce moment";
+"heads.not_answering" = "L’imprimante ne répond pas";
+"heads.foot" = "Les téléphones du propriétaire et du gérant peuvent lier une bobine d’ici ; un téléphone d’atelier ne voit que les têtes.";

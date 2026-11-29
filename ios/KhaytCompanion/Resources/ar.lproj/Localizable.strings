@@ -1674,9 +1674,6 @@
 "success.cancelled" = "%d ملغاة غير محسوبة";
 "success.not_enough" = "لا توجد طبعات كافية بعد: %1$d من %2$d مطلوبة";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · الرأس %2$d";
-"tray.tag_says" = "تقول البطاقة: %@";
-"tray.tag_unknown" = "بكرة لا تسمّيها";
 "tray.kg" = "%d كغ";
 "tray.g" = "%d غ";
 "tray.match.link" = "تطابق بكرتك «%@»";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "اختيار أخرى";
 "tray.do.choose_first" = "اختيار البكرة";
 "tray.do.add" = "إضافة بكرة من البطاقة";
-"tray.foot" = "عبر الماك. لا يتغيّر شيء في بكرة دون نقرة.";
 "tray.done.linked" = "تم الربط.";
 "tray.done.created" = "أُضيفت إلى رفّك ورُبطت. لا سعر لها بعد.";
 "tray.why.changed" = "تغيّرت البطاقة في هذا الرأس، فلم يُربط شيء. هذا ما فيه الآن.";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "حدّث التطبيق على الماك لربط البكرات من الهاتف.";
 "tray.why.unreachable" = "لم يتم ذلك. لم يتغيّر شيء.";
 "tray.linked.unnamed" = "توجد بكرة مسجّلة في هذا الرأس";
-"tray.not_in_printer" = "ليست في الطابعة الآن. ما زالت مربوطة بهذا الرأس.";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "المحمّل";
+"heads.tool" = "الأداة %d";
+"heads.mm" = "%@ مم";
+"heads.not_linked" = "غير مرتبطة ببكرة";
+"heads.link" = "ربط…";
+"heads.left" = "بقي %@";
+"heads.empty" = "فارغ";
+"heads.not_in_printer" = "ليست في الطابعة الآن";
+"heads.not_answering" = "الطابعة لا تجيب";
+"heads.foot" = "يمكن لهاتف المالك والمدير ربط بكرة من هنا؛ هاتف الأرضية يرى الرؤوس فقط.";

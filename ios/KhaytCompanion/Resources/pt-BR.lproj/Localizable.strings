@@ -1674,9 +1674,6 @@
 "success.cancelled" = "%d canceladas não contadas";
 "success.not_enough" = "Ainda não há impressões suficientes: %1$d de %2$d necessárias";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · cabeçote %2$d";
-"tray.tag_says" = "A etiqueta diz: %@";
-"tray.tag_unknown" = "um carretel sem nome";
 "tray.kg" = "%d kg";
 "tray.g" = "%d g";
 "tray.match.link" = "Corresponde ao seu carretel “%@”";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "Escolher outro";
 "tray.do.choose_first" = "Escolher o carretel";
 "tray.do.add" = "Adicionar carretel pela etiqueta";
-"tray.foot" = "Pelo Mac. Nada altera um carretel sem um toque.";
 "tray.done.linked" = "Vinculado.";
 "tray.done.created" = "Adicionado à sua prateleira e vinculado. Ainda não tem preço.";
 "tray.why.changed" = "A etiqueta deste cabeçote mudou, então nada foi vinculado. Isto é o que está lá agora.";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "Atualize o app no Mac para vincular carretéis pelo telefone.";
 "tray.why.unreachable" = "Não foi possível concluir. Nada foi alterado.";
 "tray.linked.unnamed" = "Há um carretel registrado neste cabeçote";
-"tray.not_in_printer" = "Não está na impressora agora. Continua vinculada a este cabeçote.";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "Carregado";
+"heads.tool" = "Ferramenta %d";
+"heads.mm" = "%@ mm";
+"heads.not_linked" = "Sem carretel vinculado";
+"heads.link" = "Vincular…";
+"heads.left" = "Restam %@";
+"heads.empty" = "Vazio";
+"heads.not_in_printer" = "Não está na impressora agora";
+"heads.not_answering" = "A impressora não responde";
+"heads.foot" = "Celulares do dono e do gerente podem vincular um carretel daqui; um celular da oficina só vê os cabeçotes.";

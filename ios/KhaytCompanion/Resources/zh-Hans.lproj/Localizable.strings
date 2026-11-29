@@ -1674,9 +1674,6 @@
 "success.cancelled" = "%d 次取消不计入";
 "success.not_enough" = "打印次数还不够：需要 %2$d 次，已有 %1$d 次";
 /* A spool tag on a head (signed frame 7a; Mac #2697) */
-"tray.title" = "%1$@ · 喷头 %2$d";
-"tray.tag_says" = "标签显示：%@";
-"tray.tag_unknown" = "未标明的料盘";
 "tray.kg" = "%d kg";
 "tray.g" = "%d g";
 "tray.match.link" = "与你的料盘“%@”匹配";
@@ -1687,7 +1684,6 @@
 "tray.do.choose" = "选择其他";
 "tray.do.choose_first" = "选择料盘";
 "tray.do.add" = "根据标签添加料盘";
-"tray.foot" = "通过 Mac 完成。未经点按不会更改任何料盘。";
 "tray.done.linked" = "已关联。";
 "tray.done.created" = "已添加到货架并关联。尚未设置价格。";
 "tray.why.changed" = "此喷头中的标签已更换，因此未作关联。这是当前的内容。";
@@ -1704,4 +1700,14 @@
 "tray.why.not-offered" = "请更新 Mac 上的应用，以便从手机关联料盘。";
 "tray.why.unreachable" = "未能完成。未作任何更改。";
 "tray.linked.unnamed" = "此喷头已记录有料盘";
-"tray.not_in_printer" = "现在不在打印机中。仍与此打印头关联。";
+// A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
+"heads.title" = "已装载";
+"heads.tool" = "工具 %d";
+"heads.mm" = "%@ mm";
+"heads.not_linked" = "未关联料盘";
+"heads.link" = "关联…";
+"heads.left" = "剩余 %@";
+"heads.empty" = "空";
+"heads.not_in_printer" = "当前不在打印机中";
+"heads.not_answering" = "打印机无响应";
+"heads.foot" = "店主和经理的手机可在此关联料盘；车间手机只能查看喷头。";

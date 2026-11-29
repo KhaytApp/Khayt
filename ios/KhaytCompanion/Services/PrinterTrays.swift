@@ -91,11 +91,10 @@ enum PrinterTrays {
     /// and this phone's role may read them.
     static let capability = "trays"
 
-    /// THE ROLE GATE for linking or adding a spool, in one line: the Mac's
-    /// `inventory:write` (operator and up). Frame 7a says "owner/manager
-    /// only"; Dev Hub is asking Turki which it is. To follow the frame, make
-    /// this `role == "owner" || role == "manager"`. The Mac checks either way.
-    static func mayLink(role: String) -> Bool { DeviceRole.allows(role, "inventory:write") }
+    /// THE ROLE GATE for linking or adding a spool, in one line: owner and
+    /// manager phones only (page 29 frame 3, signed Nov 28: "a floor phone
+    /// sees the heads only"). The Mac checks its own `inventory:write` either way.
+    static func mayLink(role: String) -> Bool { role == "owner" || role == "manager" }
 
     /// The trays are asked for only in reach of the Mac, never on the sample
     /// shop. Whether this phone may read them is the Mac's answer: a role it
@@ -196,7 +195,30 @@ enum PrinterTrays {
     }
 }
 
+extension PrinterTrays {
+    /// A read of the heads: the rows (none for a printer with nothing to
+    /// read, a computer without the route, or an answer not signed), or the
+    /// Mac saying, signed, that the printer did not answer.
+    enum Read: Equatable, Sendable {
+        case rows([PrinterTray])
+        case printerUnreachable
+    }
+
+    static func read(status: Int, body: Data, signed: Bool) -> Read {
+        if signed, status == 502, case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body),
+           o["reason"] == .string("printer-unreachable") { return .printerUnreachable }
+        return .rows(rows(status: status, body: body, signed: signed))
+    }
+}
+
 extension KhaytAPIClient {
+    /// The printer's heads, or that it is not answering.
+    func printerTraysRead(machineId: String) async -> PrinterTrays.Read {
+        let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
+        guard let answer = await signedLanAnswer(path: "/api/printer/\(id)/trays", method: "GET") else { return .rows([]) }
+        return PrinterTrays.read(status: answer.status, body: answer.body, signed: answer.signed)
+    }
+
     /// The printer's tagged heads, or none (no route, no tags, no answer, or
     /// an answer the Mac did not sign).
     func printerTrays(machineId: String) async -> [PrinterTray] {
