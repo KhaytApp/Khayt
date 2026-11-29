@@ -37,6 +37,9 @@ enum SlicerProject {
         /// Already in the shop's language: why the slice did not run (a
         /// printer's heads that cannot take this job — `KhaytEngine.headCheck`).
         var said: String? = nil
+        /// Which printer it was sliced for (`printerFor`'s source): "job",
+        /// "project" or "last-used". Carried for the choice sheet.
+        var printerSource: String? = nil
     }
 
     /// Which printer, and what its heads hold, for a slice that has to land on

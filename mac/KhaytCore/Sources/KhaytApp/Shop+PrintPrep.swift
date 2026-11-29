@@ -63,6 +63,21 @@ extension Shop {
                      lang: words.language, templates: templates)
     }
 
+    /// The printer preset the target machine names, for `printerFor`'s first
+    /// choice: its model, which Edit printer offers from the slicer's own
+    /// list (as the desktop's `jobPrinterOf`). One the slicer has no preset
+    /// by is passed over.
+    func jobPrinter(of machine: Machine) -> String? {
+        guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }),
+              let o = Shop.asObject(row) else { return nil }
+        for key in ["printerModel", "printerModelName"] {
+            if case .string(let s)? = o[key], !s.trimmingCharacters(in: .whitespaces).isEmpty {
+                return s.trimmingCharacters(in: .whitespaces)
+            }
+        }
+        return nil
+    }
+
     func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil) async {
         guard let engine else { return }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
@@ -98,7 +113,8 @@ extension Shop {
         // fork's own presets, never with preset flags (`SlicerRun.sliceInput`).
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir,
-                                               heads: headTarget(for: machine, jobId: jobId))
+                                               heads: headTarget(for: machine, jobId: jobId),
+                                               jobPrinter: jobPrinter(of: machine))
         // The printer's heads cannot take this job (`KhaytEngine.headCheck`):
         // nothing is sliced or sent, and the shop is told why, in its words.
         if let said = input.said {
