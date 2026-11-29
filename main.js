@@ -2883,8 +2883,12 @@ function guardWindowStore(normalized) {
    * reads: one read is what both saw. Each still gets its OWN copy, because
    * the merge hands parts of its copy on by reference.
    *
-   * A failed read throws, as the merge's own read did (the save then fails,
-   * rather than putting masks over secrets it could not read back). */
+   * A read that fails does NOT throw: readStoreRawFromDisk catches and gives
+   * null for a missing, unreadable, corrupt, partial, oversized (> 50 MB) or
+   * too-deep file. The merge then has nothing to put back, and masked
+   * secrets the window sent would be written as they are. That is as it was
+   * before this read was shared (both reads saw the same null); refusing
+   * such a save is its own change (security review of #2793). */
   const disk0 = readStoreDecryptedFromDisk();
   let merged = mergeStoreSecretsFromDisk(normalized, disk0 ? JSON.parse(JSON.stringify(disk0)) : disk0);
   const refused = [];
