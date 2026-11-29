@@ -147,7 +147,7 @@ extension Shop {
     /// Step 1 for a delete: off the screen now.
     func removeFromScreen(_ ids: Set<LibraryFile.ID>) {
         guard !ids.isEmpty else { return }
-        showLibraryFiles(files.filter { !ids.contains($0.id) })
+        showLibraryFiles(files.filter { !ids.contains($0.id) }, changed: ids)
         let keep: (JSONValue) -> Bool = { row in !(Self.recordId(row).map(ids.contains) ?? false) }
         libraryRows = libraryRows.filter(keep)
         fileRows = fileRows.filter(keep)
@@ -180,7 +180,7 @@ extension Shop {
         guard !edited.isEmpty else { return }
         var next = files
         for i in next.indices { if let file = edited[next[i].id] { next[i] = file } }
-        showLibraryFiles(next)
+        showLibraryFiles(next, changed: Set(edited.keys))
     }
 
     /// Step 3: the book as written, on screen — the touched records only.
@@ -208,7 +208,7 @@ extension Shop {
         // app's delete of a model this app had just edited).
         next.removeAll { touched.contains($0.id) && changed[$0.id] == nil }
         for i in next.indices { if let file = changed[next[i].id] { next[i] = file } }
-        showLibraryFiles(next)
+        showLibraryFiles(next, changed: touched)
         reapplyPendingLibraryChanges()
         let settings = settingsDict
         libraryGroupKinds = GroupKinds.read(settings)
