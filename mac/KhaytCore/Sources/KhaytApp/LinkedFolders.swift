@@ -1,4 +1,5 @@
 import Foundation
+import os
 import KhaytCore
 
 /// Folders the library INDEXES WHERE THEY ARE — a NAS, an external drive, a
@@ -191,11 +192,15 @@ extension Shop {
         // THE WALK, metadata only, on a dispatch queue (`PinWork`) — not a
         // detached Task holding a cooperative thread for a whole Drive.
         let settings = settingsDict
-        let walked = await PinWork.run {
+        // Nobody pressed anything at launch: the scan yields to the window.
+        let qos: DispatchQoS.QoSClass = byPerson ? .userInitiated : .utility
+        let scanStart = ContinuousClock.now
+        let walked = await PinWork.run(qos: qos) {
             let known = Set(externals.map { URL(fileURLWithPath: $0).standardizedFileURL.path })
             return Shop.linkedWalk(folders.map { URL(fileURLWithPath: $0) }, skippingAll: vaults, known: known,
                                    settings: settings, stop: stop)
         }
+        Self.scanLog.notice("linked scan (\(byPerson ? "asked" : "launch", privacy: .public)): walk \(Self.scanMs(scanStart), privacy: .public) ms, \(walked.reduce(0) { $0 + $1.models.count }, privacy: .public) models, \(walked.reduce(0) { $0 + $1.fresh.count }, privacy: .public) new")
         if stopped() { libraryMoveNote = words.callIt("mac.scan_stopped", ["n": .number(0)]); return }
 
         // THE RECORDS ALREADY HERE, filed again once per book.
@@ -420,6 +425,7 @@ extension Shop {
             let mine = root.standardizedFileURL.path
             let inner = linkedPaths.filter { $0 != mine && LibraryMove.under($0, mine) }
             func isInner(_ path: String) -> Bool { inner.contains { LibraryMove.under(path, $0) } }
+            let walkStart = ContinuousClock.now
             let walker = FileManager.default.enumerator(at: root,
                                                         includingPropertiesForKeys: LibraryImport.fileKeys + [.creationDateKey],
                                                         options: [.skipsHiddenFiles, .skipsPackageDescendants])
@@ -446,12 +452,20 @@ extension Shop {
                 guard LibraryImport.isRegularFile(next), !isInVault(path), !isInner(path) else { continue }
                 if isModel { models.append(next) } else { images.append(next) }
             }
+            let walkMs = scanMs(walkStart)
             models.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
             images.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            var t = ContinuousClock.now
             let births = Self.births(of: models + images, under: root)
+            let birthsMs = scanMs(t); t = ContinuousClock.now
             let plan = sortedPlan(root: root, models: models, images: images, settings: settings, births: births)
+            let planMs = scanMs(t); t = ContinuousClock.now
             let new = models.filter { !known.contains($0.standardizedFileURL.path) }
-            let photos = ModelPhoto.candidates(for: new, everyModel: models, boundary: root)
+            // Pictures are matched for NEW models only; with none, nothing to do
+            // (it walked every model and picture of the folder regardless).
+            let photos = new.isEmpty ? [:] : ModelPhoto.candidates(for: new, everyModel: models, boundary: root)
+            let photosMs = scanMs(t)
+            scanLog.notice("linked root: \(models.count, privacy: .public) models, \(images.count, privacy: .public) pictures, \(new.count, privacy: .public) new; walk \(walkMs, privacy: .public) ms, births \(birthsMs, privacy: .public) ms, plan \(planMs, privacy: .public) ms, pictures \(photosMs, privacy: .public) ms")
             let fresh = new.map { url -> LibraryImport.Incoming in
                 let p = plan.placement(of: url)
                 var file = LibraryImport.Incoming(url: url, group: p?.group, title: p?.title)
@@ -616,5 +630,18 @@ extension Shop {
         } catch {
             cloudLibraryProblem = words.callIt("mac.cloudlib_bring_back_failed") + " " + ErrorText.plain(error)
         }
+    }
+}
+
+extension Shop {
+    /// The linked-folder scan's own timings, per root and per phase, so a slow
+    /// launch says where its minutes went (hang samples, Nov 29: one launch
+    /// scan held a full core for four minutes). Counts and milliseconds only:
+    /// never a path, never a model's name.
+    nonisolated static let scanLog = Logger(subsystem: "app.khayt.mac", category: "linked-scan")
+
+    nonisolated static func scanMs(_ start: ContinuousClock.Instant) -> Int {
+        let d = ContinuousClock.now - start
+        return Int(d.components.seconds) * 1000 + Int(d.components.attoseconds / 1_000_000_000_000_000)
     }
 }
