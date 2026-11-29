@@ -19,73 +19,7 @@ import KhaytCore
 /// Both are a signed, enrolled phone's only, and both answers are believed
 /// only when the Mac signed them. A Mac or desktop that does not serve the
 /// routes yet answers 404 and is said to, in so many words.
-enum PrintedOutside {
-
-    /// One ended print in the printer's own history. No paths: the server
-    /// keeps those.
-    struct Print: Decodable, Identifiable, Equatable, Sendable {
-        let id: String
-        let filename: String?
-        /// Moonraker's word for how the PRINT ended (`completed`,
-        /// `cancelled`, `error`), not a job's status.
-        let status: String
-        let endedAt: Date?
-        let durationS: Double?
-        let timelapse: Lapse?
-
-        struct Lapse: Decodable, Equatable, Sendable { let sizeBytes: Int? }
-
-        private enum CodingKeys: String, CodingKey { case id, filename, status, endedAt, durationS, timelapse }
-
-        init(id: String, filename: String?, status: String, endedAt: Date?, durationS: Double?, timelapse: Lapse?) {
-            self.id = id; self.filename = filename; self.status = status
-            self.endedAt = endedAt; self.durationS = durationS; self.timelapse = timelapse
-        }
-
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            // Moonraker's job ids are hex strings; a number is read as one too.
-            if let s = try? c.decode(String.self, forKey: .id) { id = s }
-            else { id = String(try c.decode(Int.self, forKey: .id)) }
-            filename = try? c.decodeIfPresent(String.self, forKey: .filename)
-            status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? ""
-            durationS = try? c.decodeIfPresent(Double.self, forKey: .durationS)
-            timelapse = try? c.decodeIfPresent(Lapse.self, forKey: .timelapse)
-            endedAt = Self.when(c)
-        }
-
-        /// Epoch seconds (Moonraker's `end_time`), epoch milliseconds, or ISO
-        /// 8601: the route's shape is new, so any of the three is read.
-        private static func when(_ c: KeyedDecodingContainer<CodingKeys>) -> Date? {
-            if let n = try? c.decode(Double.self, forKey: .endedAt), n > 0 {
-                return Date(timeIntervalSince1970: n > 100_000_000_000 ? n / 1000 : n)
-            }
-            if let s = try? c.decode(String.self, forKey: .endedAt) {
-                let f = ISO8601DateFormatter()
-                f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                if let d = f.date(from: s) { return d }
-                f.formatOptions = [.withInternetDateTime]
-                return f.date(from: s)
-            }
-            return nil
-        }
-
-        /// Ended prints only: a running one is not offered.
-        var hasEnded: Bool { ["completed", "cancelled", "error"].contains(status) }
-
-        /// "Finished 28 Nov, 14:20 · 2 h 8 m": the Mac's words, how it ended,
-        /// when, and how long it ran.
-        func line(now: Date = Date()) -> String {
-            let key = switch status {
-            case "completed": "outside.finished"
-            case "cancelled": "outside.cancelled"
-            default: "outside.stopped"
-            }
-            let when = endedAt.map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)) } ?? "—"
-            let time = durationS.map { PrintedOutside.duration($0) } ?? "—"
-            return L10n.format(key, PrintedOutside.isolated(when), PrintedOutside.isolated(time))
-        }
-    }
+extension PrintedOutside {
 
     /// A name, size or date set inside an Arabic sentence keeps its own order
     /// ("59 MB" never becomes «MB 59»): first-strong isolates, as the care
@@ -215,5 +149,20 @@ extension KhaytAPIClient {
         let kept = PrintedOutside.readKept(status: answer.status, body: answer.body, signed: answer.signed)
         if kept == .kept, let book { _ = try? await pullBook(into: book) }
         return kept
+    }
+}
+
+extension PrintedOutside.Print {
+    /// "Finished 28 Nov, 14:20 · 2 h 8 m": the Mac's words, how it ended,
+    /// when, and how long it ran.
+    func line(now: Date = Date()) -> String {
+        let key = switch status {
+        case "completed": "outside.finished"
+        case "cancelled": "outside.cancelled"
+        default: "outside.stopped"
+        }
+        let when = endedAt.map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)) } ?? "—"
+        let time = durationS.map { PrintedOutside.duration($0) } ?? "—"
+        return L10n.format(key, PrintedOutside.isolated(when), PrintedOutside.isolated(time))
     }
 }

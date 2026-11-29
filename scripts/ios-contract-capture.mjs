@@ -15,7 +15,9 @@
  * structs from `KhaytModels.swift`.
  */
 import { createRequire } from 'node:module';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -69,11 +71,16 @@ const store = {
     // that the happy path decodes.
     ...desktopStatuses().map((status) => ({ id: `o-${status}`, status })),
     { id: 'o-done', status: 'completed', completedAt: `${localDay()}T09:00:00.000Z` },
+    // Printed on the U1's own screen: no printer, no time-lapse yet.
+    { id: 'o-outside', project: 'Sphere bolt', status: 'printing', date: '2026-11-28' },
   ],
   machines: [
     { id: 'm-1', name: 'Prusa CORE One', type: 'fdm', status: 'idle',
       printerApi: { type: 'prusalink', host: '10.0.0.5' } },
     { id: 'm-sparse' },
+    // A Klipper printer (Moonraker): the one kind whose own history Khayt
+    // reads, for "Printed outside Khayt" (Figma page 29, frame 6).
+    { id: 'm-u1', name: 'Baby U1', type: 'fdm', printerApi: { type: 'moonraker', host: '10.0.0.6' } },
   ],
   inventory: [
     { id: 's-full', material: 'PLA', brand: 'Prusament', color: 'Galaxy Black',
@@ -101,6 +108,32 @@ const noop = () => {};
 let current = store;
 
 const { registerLanServer } = require(path.join(ROOT, 'lib/lan-server.js'));
+const { createLanIdentity } = require(path.join(ROOT, 'lib/lan-identity.js'));
+const Devices = require(path.join(ROOT, 'lib/lan-devices.js'));
+
+// A paired phone: some routes answer a signed, enrolled device only, and
+// their answers are signed back. Keys live in a scratch folder for the run;
+// the "sealing" is a stand-in, as in the tests.
+const KEYS = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-ios-contract-'));
+const seal = (t) => Buffer.from(Buffer.from(t, 'utf8').map((b) => b ^ 0x5a));
+const unseal = (b) => Buffer.from(b.map((x) => x ^ 0x5a)).toString('utf8');
+const lanIdentity = createLanIdentity({ fs, keyPath: path.join(KEYS, 'id.key'), seal, unseal });
+const lanDevices = Devices.createLanDevices({ fs, keyPath: path.join(KEYS, 'devices.key'), seal, unseal });
+
+// What a U1 answers to Moonraker's /server/history/list and the camera
+// folder: one completed print with its time-lapse, one cancelled, one still
+// printing (which is left out). main.js does these two GETs; here they stand in.
+const LAPSE_START = Date.UTC(2026, 10, 28, 22, 40, 0) / 1000;
+const lapseStamp = (t) => new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14);
+const U1_HISTORY = { result: { jobs: [
+  { job_id: '0000A1', filename: 'SB_SPHERE_BOLT_PLA_18m.gcode', status: 'completed', start_time: LAPSE_START, end_time: LAPSE_START + 1080, print_duration: 1080.4 },
+  { job_id: '0000A0', filename: 'Gold_Whip_Handle.gcode', status: 'cancelled', start_time: LAPSE_START - 13000, end_time: LAPSE_START - 12800, print_duration: 180 },
+  { job_id: '00009F', filename: 'Now.gcode', status: 'in_progress', start_time: LAPSE_START + 4000 },
+] } };
+const U1_CAMERA = { result: [
+  { path: `SB_SPHERE_BOLT_PLA_18m_${lapseStamp(LAPSE_START)}.mp4`, modified: LAPSE_START + 1115, size: 35651584 },
+  { path: `SB_SPHERE_BOLT_PLA_18m_${lapseStamp(LAPSE_START)}.jpg`, modified: LAPSE_START + 1081, size: 90000 },
+] };
 
 registerLanServer({
   fs,
@@ -116,6 +149,7 @@ registerLanServer({
   ensureLanCalendarToken: () => ({ token: 'cal', generated: false }),
   writeStoreToDisk: async () => {},
   persistLanStoreUpdate: async () => {},
+  updateStoreOnDisk: async (fn) => { current = fn(current); return current; },
   getLanServerStore: () => current,
   setLanServerStore: (s) => { current = s; },
   getMainWindow: () => null,
@@ -125,6 +159,9 @@ registerLanServer({
     'm-1': { state: 'printing', progress: 42.7, filename: 'bracket.gcode',
              timeRemaining: 900.4, tempNozzle: 214.6, tempBed: 59.8 },
   }),
+  lanIdentity,
+  lanDevices,
+  printedOutsideReads: async () => require(path.join(ROOT, 'lib/printed-outside.js')).prints(U1_HISTORY, U1_CAMERA),
 });
 
 const start = handlers.get('hub:start-lan-server');
@@ -182,6 +219,50 @@ for (const [name, ep] of Object.entries(ENDPOINTS)) {
   fs.writeFileSync(path.join(OUT, `${name}.json`), body);
   summary[name] = body.length;
 }
+
+// ── A paired phone's routes: signed requests, signed answers ────────────────
+// Enrolled with the owner PIN (POST /api/devices), then every request is
+// signed as the phone signs it, and the answer is checked for the server's
+// reply signature, as the phone checks it before believing a word.
+{
+  const pair = crypto.generateKeyPairSync('x25519');
+  const rawPub = crypto.createPublicKey(pair.privateKey).export({ type: 'spki', format: 'der' }).subarray(12).toString('base64');
+  const r = await fetch(`http://127.0.0.1:${PORT}/api/devices`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-pin': PIN },
+    body: JSON.stringify({ publicKey: rawPub, name: 'Contract phone' }),
+  });
+  const enrolled = await r.json();
+  if (r.status !== 200) throw new Error(`/api/devices → HTTP ${r.status}: ${JSON.stringify(enrolled)}`);
+  const macPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), Buffer.from(enrolled.publicKey, 'base64')]), format: 'der', type: 'spki' });
+  const key = Devices.deriveDeviceKey(crypto.diffieHellman({ privateKey: pair.privateKey, publicKey: macPub }), enrolled.deviceId);
+
+  const SIGNED = [
+    // Printed outside Khayt (page 29, frame 6): the printer's history, then
+    // keeping its completed print with the job.
+    ['machineHistory', 'GET', '/api/machines/m-u1/history', null],
+    ['printedOutside', 'POST', '/api/orders/o-outside/printed-outside', { machineId: 'm-u1', historyId: '0000A1', finish: false }],
+  ];
+  for (const [name, method, target, payload] of SIGNED) {
+    const text = payload == null ? undefined : JSON.stringify(payload);
+    const time = String(Math.floor(Date.now() / 1000));
+    const nonce = crypto.randomBytes(16).toString('hex');
+    const mac = Devices.requestMac(key, Devices.canonicalRequest(method, target, time, nonce, text ? Buffer.from(text) : undefined));
+    const res2 = await fetch(`http://127.0.0.1:${PORT}${target}`, {
+      method,
+      headers: { Accept: 'application/json', 'content-type': 'application/json',
+                 'x-khayt-device': enrolled.deviceId, 'x-khayt-time': time, 'x-khayt-nonce': nonce, 'x-khayt-mac': mac },
+      body: text,
+    });
+    const body = await res2.text();
+    if (res2.status !== 200) throw new Error(`${method} ${target} → HTTP ${res2.status}: ${body.slice(0, 200)}`);
+    if (res2.headers.get('x-khayt-reply-mac') !== Devices.replyMac(key, nonce, res2.status, Buffer.from(body))) {
+      throw new Error(`${method} ${target}: the answer is not signed for the phone, so the phone would not believe it`);
+    }
+    fs.writeFileSync(path.join(OUT, `${name}.json`), body);
+    summary[name] = body.length;
+  }
+}
+fs.rmSync(KEYS, { recursive: true, force: true });
 
 console.log(JSON.stringify(summary, null, 2));
 const stop = handlers.get('hub:stop-lan-server');
