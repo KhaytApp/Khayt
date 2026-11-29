@@ -2523,7 +2523,7 @@ async function sliceAndPrintForMachine(machineId) {
     if (!r.ok) return;   // the shop closed the checks
     toast(t('slicer.sent', { name: machine.name }), 'success');
   } catch (e) {
-    toast(`${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error', 8000);
+    toast(e.refusal || `${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error', e.refusal ? 10000 : 8000);
   }
 }
 

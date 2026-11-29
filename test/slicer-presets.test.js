@@ -270,9 +270,9 @@ test('a printer in no pack and no folder is still "could not be found"; loose pr
 test('the desktop stops before the slicer runs when the presets are packed (main.js runSlice)', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
   const run = src.slice(src.indexOf('async function runSlice('), src.indexOf('const argv = sliceArgv(', src.indexOf('async function runSlice(')));
-  assert.match(run, /bare && bare\.code === 'packed-profiles'[\s\S]*?return \{ ok: false, error: bare\.error, said: \[/,
+  assert.match(run, /bare && \(bare\.code === 'packed-profiles' \|\| bare\.stop\)[\s\S]*?return \{ ok: false, error: bare\.error, said: \[/,
     'a packed-profile printer is never sliced with the slicer\'s defaults');
-  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key \};/, 'bareModelPresets passes the code and the key on');
+  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, stop: !!heads \};/, 'bareModelPresets passes the code and the key on');
 });
 
 // GOLDEN, on a real install: this Mac's OrcaSlicer 2.5 (packed only). Skipped
@@ -382,11 +382,14 @@ test('main.js asks printerFor with the job\'s machine and the project\'s setting
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
   const bare = src.slice(src.indexOf('function bareModelPresetsUnsafe('), src.indexOf('function sliceTarget('));
   assert.match(bare, /const pick = slicerPresets\.printerFor\(io, presetRoots, \{ jobPrinter, projectConfig \}\);/);
-  assert.match(bare, /slicerPresets\.choosePresets\(io, presetRoots, pick\.machine \? \{ machine: pick\.machine \} : undefined\)/);
+  // The job's machine, and (for a printer with heads) one filament per head (lib/head-map.js forSlice).
+  assert.match(bare, /const want = Object\.assign\(\{\}, pick\.machine \? \{ machine: pick\.machine \} : \{\}, heady \? \{ filaments: heady\.want\.filaments \} : \{\}\);/);
+  assert.match(bare, /slicerPresets\.choosePresets\(io, presetRoots, Object\.keys\(want\)\.length \? want : undefined\)/);
+  assert.match(bare, /if \(heady && !heady\.ok\) return \{ stop: true, verdict: heady\.verdict,/, 'no head can take it: nothing is sliced');
   assert.match(bare, /printerFrom: pick\.source/, 'which rule chose it travels with the presets, for the notice');
-  assert.match(src, /async function runSlice\(\{ modelPath, slicerPath, args, densityGPerCm3, jobPrinter \}\)/);
+  assert.match(src, /async function runSlice\(\{ modelPath, slicerPath, args, densityGPerCm3, jobPrinter, heads \}\)/);
   // Since the send checks (Nov 29) both buttons slice through hub:slice-for-send, which passes the machine.
   const forSend = src.slice(src.indexOf("ipcMain.handle('hub:slice-for-send'"), src.indexOf("ipcMain.handle('hub:printer-send-sliced'"));
-  assert.match(forSend, /runSlice\(\{ modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf\(machine\) \}\)/, 'the send slices for its machine');
+  assert.match(forSend, /runSlice\(\{ modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf\(machine\), heads: await headsFor\(machine, material\) \}\)/, 'the send slices for its machine and its heads, read now');
   assert.equal((src.match(/runSlice\(\{[^}]*\}\)/g) || []).filter((c) => !/jobPrinter/.test(c) && !/modelPath, slicerPath, args, densityGPerCm3/.test(c)).length, 0, 'no send-side slice without the machine');
 });

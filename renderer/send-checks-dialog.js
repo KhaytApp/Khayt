@@ -106,7 +106,7 @@ function rows(findings, ctx) {
       case 'material-mismatch':
         if (have) {
           title = say('sc.mismatch', { n: tool, have, want });
-          hint = say('sc.mismatch_hint', { n: tool, want });
+          hint = say('sc.load_hint', { n: tool, want });
         } else {
           title = say('sc.no_tool', { n: tool });
           hint = say('sc.slice_for', { printer });
@@ -114,13 +114,13 @@ function rows(findings, ctx) {
         break;
       case 'colour-far':
         title = say('sc.mismatch', { n: tool, have: have || bdi('?'), want });
-        hint = say('sc.colour_far_hint', { n: tool, want });
+        hint = say('sc.load_hint', { n: tool, want });
         break;
       // A head its sensor reports run out (P0, Nov 29): the Big U1 job went to
       // one and paused at 0.1%. Blocks; loading it is the only way on.
       case 'head-empty':
         title = say('sc.head_empty', { n: tool, want });
-        hint = say('sc.mismatch_hint', { n: tool, want });
+        hint = say('sc.load_hint', { n: tool, want });
         break;
       case 'head-not-reported':
         title = say('sc.unreported', { n: tool });
@@ -270,16 +270,28 @@ function openSendChecks(opts) {
  * opts: { machine, model: bool, path?: string (a picked file), orderFile?: string (a job's file),
  *         slicer?: { path, args } }
  * Resolves { ok:true, sent: <the upload's answer> }, { ok:false, cancelled:true },
- * or throws an Error with `said` (the parts sliceFailureText says) for a refusal.
+ * or throws an Error with `said` (the parts sliceFailureText says) for a refusal,
+ * and `refusal` (one sentence) when the printer's heads cannot take the job.
+ * opts.material: the job's material, for a model that names none.
  */
 async function sendToPrinterChecked(opts) {
   const o = opts || {};
   const api = (typeof window !== 'undefined' && window.hubAPI) || {};
   const machine = o.machine;
-  const fail = (r) => Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said, verdict: r && r.verdict });
+  // The printer's heads cannot take the job (lib/head-map.js verdict): ONE
+  // sentence in the shop's words (`refusal`), said instead of "slicing
+  // failed", because nothing failed: it was not sliced, on purpose.
+  const fail = (r) => {
+    const e = Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said, verdict: r && r.verdict });
+    if (r && r.verdict && !r.verdict.ok && typeof KhaytHeadMap !== 'undefined') {
+      const lang = (typeof i18n !== 'undefined' && i18n.current) || 'en';
+      e.refusal = KhaytHeadMap.say(r.verdict, (k, p) => tr(k, p), lang, (machine && machine.name) || '');
+    }
+    return e;
+  };
   if (o.model) {
     const sl = o.slicer || {};
-    const r = await api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine });
+    const r = await api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material });
     if (!r || !r.ok) throw fail(r);
     const ok = await openSendChecks({ machine, facts: r.facts, model: false });
     if (!ok) { try { await api.sliceDiscard({ token: r.token }); } catch (_) { /* gone anyway when it expires */ } return { ok: false, cancelled: true }; }
