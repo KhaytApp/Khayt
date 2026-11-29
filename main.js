@@ -1481,7 +1481,7 @@ ipcMain.handle('hub:read-receipt-qr', async (event) => {
 // all three call sites here kept the denylist, so every one of the binaries
 // above was accepted as a slicer for as long as it existed. Measured, not
 // assumed — the denylist said yes to all ten.
-const { isAllowedSlicerBinary, sliceArgv, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
+const { isAllowedSlicerBinary, sliceArgv, sliceFailure, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
 const slicerPresets = require('./lib/slicer-presets');
 
 /**
@@ -1516,7 +1516,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
   const r = slicerPresets.choosePresets(io, { conf, user: roots.user, system: roots.system, bundled: roots.bundled });
-  if (!r.ok) return { error: r.error, code: r.code };
+  if (!r.ok) return { error: r.error, code: r.code, key: r.key };
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
@@ -1543,12 +1543,17 @@ function sliceTarget(bare, modelPath, outDir) {
     : OrcaProject.addProjectConfig({ modelPath, outPath, settingsJson });
 }
 
+const SLICE_TIMEOUT_MS = 180000;
 async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   const { spawn } = require('node:child_process');
   const os = require('os');
-  if (!slicerPath || !fs.existsSync(slicerPath)) return { ok: false, error: 'Slicer not found — set its path in Settings → Slicer.' };
-  if (!isAllowedSlicerBinary(slicerPath)) return { ok: false, error: 'That program is not allowed as a slicer.' };
-  if (!modelPath || !fs.existsSync(modelPath)) return { ok: false, error: 'Model file not found.' };
+  // `said`: the same failure as parts the window says in the shop's language
+  // (#2758's slicer.* keys); `error` stays the English, for logs and tests.
+  // A part is { key, params } for Khayt's own sentence, or { text } for the
+  // slicer's own line, which is kept as the slicer wrote it.
+  if (!slicerPath || !fs.existsSync(slicerPath)) return { ok: false, error: 'Slicer not found — set its path in Settings → Slicer.', said: [{ key: 'slicer.not_set_up' }] };
+  if (!isAllowedSlicerBinary(slicerPath)) return { ok: false, error: 'That program is not allowed as a slicer.', said: [{ key: 'slicer.not_allowed', params: { name: path.basename(String(slicerPath)) } }] };
+  if (!modelPath || !fs.existsSync(modelPath)) return { ok: false, error: 'Model file not found.', said: [{ key: 'slicer.no_model' }] };
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-slice-'));
   const outPath = path.join(outDir, 'out.gcode');
   // Split then fill, in `lib/slicers.js` — the same argv the Mac builds, and
@@ -1561,7 +1566,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   // model anyway would use the slicer's defaults, not the shop's printer.
   if (bare && bare.code === 'packed-profiles') {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    return { ok: false, error: bare.error };
+    return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key } : { text: bare.error }] };
   }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).
@@ -1573,13 +1578,14 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
     return { ok: false, error: target.error };
   }
   const argv = sliceArgv(args, { model: target.path, output: outPath, outdir: outDir, slicer: slicerPath });
+  const startedAt = Date.now();
   const result = await new Promise((resolve) => {
     // Both streams: the Orca forks log their real reason ("File Version 2.3.0.4 not
     // supported…") to STDOUT and leave stderr with a usage dump or nothing.
     let stderr = '';
     let stdout = '';
     let child;
-    try { child = spawn(slicerPath, argv, { cwd: outDir, timeout: 180000, windowsHide: true }); }
+    try { child = spawn(slicerPath, argv, { cwd: outDir, timeout: SLICE_TIMEOUT_MS, windowsHide: true }); }
     catch (err) { return resolve({ code: -1, stderr: String(err && err.message || err), stdout }); }
     child.stderr?.on('data', (d) => { stderr = (stderr + d.toString()).slice(-8000); });
     child.stdout?.on('data', (d) => { stdout = (stdout + d.toString()).slice(-8000); });
@@ -1595,7 +1601,12 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     // Why there were no presets says more than the validation error that follows from it.
     const why = bare.error ? ` ${bare.error}` : '';
-    return { ok: false, error: 'No G-code produced. ' + sliceFailureReason(result) + why };
+    // Killed by its own 180 s timeout: it took too long, it did not crash.
+    const timedOut = !!result.signal && Date.now() - startedAt >= SLICE_TIMEOUT_MS - 1000;
+    const f = timedOut ? { key: 'slicer.too_long', params: { name: path.basename(String(slicerPath)) } } : sliceFailure(result);
+    const said = [{ key: 'slicer.no_gcode' }, f.key ? { key: f.key, params: f.params || {} } : { text: f.text }];
+    if (bare.error) said.push(bare.key ? { key: bare.key } : { text: bare.error });
+    return { ok: false, error: 'No G-code produced. ' + (timedOut ? `${path.basename(String(slicerPath))} took too long.` : sliceFailureReason(result)) + why, said };
   }
   const buf = fs.readFileSync(gpath);
   const head = buf.subarray(0, 65536).toString('utf8');

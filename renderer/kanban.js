@@ -1334,7 +1334,7 @@ function renderMachineQueues() {
     toast(t('slicer.sending') || 'Slicing & sending…', 'info');
     try {
       const r = await window.hubAPI.printOrderFile({ orderFile: file.filename, machine, slicerPath: sl.path, args: sl.args, startPrint: true });
-      if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
+      if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       toast(t('slicer.sent', { name: machine.name }), 'success');
       // The print has started: a failure to note it must not read as a failed
       // send, or the shop sends it a second time.
@@ -1344,7 +1344,7 @@ function renderMachineQueues() {
       // (printRuns[].sentAs, lib/printer-actuals.js actualsJob).
       try { recordPrintRun(order.id, machine.id, !!r.started, file.originalName || file.filename, r.filename); }
       catch (e) { console.warn('[kanban] could not record the print run', e); }
-    } catch (e) { toast(`${t('slicer.fail')} ${explainRefusal(e.message)}`, 'error'); }
+    } catch (e) { toast(`${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error'); }
   }
 
   // The job records the machine it was sent to (lib/print-runs.js), the same

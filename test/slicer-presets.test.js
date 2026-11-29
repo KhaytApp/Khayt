@@ -270,9 +270,9 @@ test('a printer in no pack and no folder is still "could not be found"; loose pr
 test('the desktop stops before the slicer runs when the presets are packed (main.js runSlice)', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
   const run = src.slice(src.indexOf('async function runSlice('), src.indexOf('const argv = sliceArgv(', src.indexOf('async function runSlice(')));
-  assert.match(run, /bare && bare\.code === 'packed-profiles'[\s\S]*?return \{ ok: false, error: bare\.error \}/,
+  assert.match(run, /bare && bare\.code === 'packed-profiles'[\s\S]*?return \{ ok: false, error: bare\.error, said: \[/,
     'a packed-profile printer is never sliced with the slicer\'s defaults');
-  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code \};/, 'bareModelPresets passes the code on');
+  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key \};/, 'bareModelPresets passes the code and the key on');
 });
 
 // GOLDEN, on a real install: this Mac's OrcaSlicer 2.5 (packed only). Skipped
