@@ -53,7 +53,18 @@ test('a file the printer cannot run is refused before anything is sent', () => {
   assert.deepEqual(U.check('moonraker', 'a.gcode'), { ok: true, kind: 'gcode' });
   assert.deepEqual(U.check('prusalink', 'a.bgcode'), { ok: true, kind: 'bgcode' });
   assert.deepEqual(U.check('bambu', 'a.gcode.3mf'), { ok: true, kind: '3mf' });
-  assert.equal(U.check('moonraker', 'a.3mf').code, 'wrong_kind', 'Klipper cannot print a 3MF');
+  // A plain .3mf is a model to a printer that does not run 3MF: sliced first,
+  // as an STL is (Turki's U1 test, Nov 29: "the printer can't run a 3mf file").
+  for (const type of ['moonraker', 'octoprint', 'prusalink']) {
+    for (const name of ['a.3mf', 'Projekt - Size S.3MF', 'dir/a.b.3mf']) {
+      assert.deepEqual(U.check(type, name), { ok: false, code: 'not_sliced' }, `${type} ${name}`);
+    }
+    // A SLICED Bambu project is a file this printer cannot run, not a model.
+    assert.deepEqual(U.check(type, 'a.gcode.3mf'), { ok: false, code: 'wrong_kind', kind: '3mf' }, `${type} .gcode.3mf`);
+    assert.deepEqual(U.check(type, 'A.GCODE.3MF'), { ok: false, code: 'wrong_kind', kind: '3mf' }, `${type} upper case`);
+  }
+  // Bambu runs either, as before.
+  assert.deepEqual(U.check('bambu', 'a.3mf'), { ok: true, kind: '3mf' });
   assert.equal(U.check('octoprint', 'a.bgcode').code, 'wrong_kind');
   assert.equal(U.check('prusalink', 'dragon.stl').code, 'not_sliced');
   assert.equal(U.check('duet', 'a.gcode').code, 'unsupported');

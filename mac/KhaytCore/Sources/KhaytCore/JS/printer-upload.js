@@ -60,8 +60,16 @@
     if (SUPPORTED.indexOf(type) === -1) return { ok: false, code: 'unsupported' };
     const kind = kindOf(sourceName);
     if (!kind) return { ok: false, code: 'not_sliced' };
-    // A plain .3mf is a model; only Bambu runs a sliced project, and a
-    // project that was never sliced fails on the printer, not here.
+    // A plain .3mf is a MODEL (or a slicer's project with no G-code in it) to
+    // a printer that does not run 3MF projects: it goes through the slicer,
+    // as an STL does. It was 'wrong_kind', so the Send sheet said "This
+    // printer cannot run a .3mf file" and never offered to slice it (Turki's
+    // U1 test, Nov 29). A `.gcode.3mf` is a SLICED Bambu project: still a
+    // kind a Klipper printer cannot run. Only Bambu runs a 3MF, and a project
+    // that was never sliced fails on the printer, not here.
+    if (kind === '3mf' && RUNS[type].indexOf('3mf') === -1 && !/\.gcode\.3mf$/i.test(String(sourceName))) {
+      return { ok: false, code: 'not_sliced' };
+    }
     if (RUNS[type].indexOf(kind) === -1) return { ok: false, code: 'wrong_kind', kind };
     return { ok: true, kind };
   }
