@@ -30,7 +30,7 @@ enum SlicerPicture {
     /// `png` scaled to exactly `w` x `h`, as a PNG; nil when it will not decode.
     static func scaled(_ png: Data, w: Int, h: Int) -> Data? {
         guard let source = CGImageSourceCreateWithData(png as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let image = ProductPhotos.upright(source),
               let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -48,6 +48,7 @@ enum SlicerPicture {
     /// 64 KB and last window are read into memory.
     @discardableResult
     static func add(to gcode: URL, from project: URL, engine: KhaytEngine) async -> Bool {
+        // lock: callers — sliceAndSend
         guard let png = platePicture(in: project),
               let handle = try? FileHandle(forReadingFrom: gcode) else { return false }
         let headData = (try? handle.read(upToCount: 64 << 10)) ?? Data()
@@ -65,6 +66,7 @@ enum SlicerPicture {
     /// `insert` written into `file` at byte `at`, through a sibling file that
     /// replaces it: the rest is copied in 1 MB pieces, never held whole.
     static func splice(_ file: URL, at: Int, insert: Data) -> Bool {
+        // lock: callers — add
         let tmp = file.deletingLastPathComponent().appending(path: ".\(file.lastPathComponent).picture")
         guard FileManager.default.createFile(atPath: tmp.path, contents: nil),
               let input = try? FileHandle(forReadingFrom: file),
