@@ -1,0 +1,1 @@
+- **Mac: a paired phone can say a job was printed outside Khayt.** The phone asks the Mac for a printer's recent prints (the Mac reads the printer's own history; the phone never reaches the printer), picks the one that was this job, and the Mac keeps it with the job: its printer, its time-lapse as a link, and, if asked, the job finished. A signed, enrolled phone only.

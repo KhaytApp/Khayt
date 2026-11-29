@@ -8700,12 +8700,31 @@ public actor KhaytEngine {
     /// can never be anything but one of these functions.
     public static let lanRestReads: Set<String> = [
         "ordersList", "machinesList", "inventoryList", "waitingList", "clientsList", "orderQuoteUrl",
-        "quotePart",
+        "quotePart", "historyTarget",
     ]
     public static let lanRestWrites: Set<String> = [
         "orderCreate", "orderPatch", "orderApprove", "inventoryCreate", "inventoryPatch",
-        "inventoryDelete", "waitingListPatch", "wasteCreate", "printerEvent",
+        "inventoryDelete", "waitingListPatch", "wasteCreate", "printerEvent", "printedOutside",
     ]
+
+    /// A printer's recent ENDED prints from its own history and camera folder
+    /// (`lib/printed-outside.js prints`): `{ id, filename, status, endedAt
+    /// (unix s), seconds, lapse }`, newest first. The rule the desktop, the
+    /// Mac's sheet and the phone route all read.
+    public func printedOutsidePrints(history: [String: JSONValue], files: [String: JSONValue]?) throws -> JSONValue {
+        try runtime.call2("globalThis.KhaytPrintedOutside.prints(ARG0, ARG1)",
+                          [.object(history), files.map(JSONValue.object) ?? .null], as: JSONValue.self)
+    }
+
+    /// What a phone is told of those prints (`lib/lan-rest.js historyBody`).
+    public func lanHistoryBody(prints: JSONValue) throws -> LanRestOutcome {
+        try runtime.call2("""
+            (function () {
+              var r = globalThis.KhaytLanRest.historyBody(ARG0);
+              return { status: r.status, body: r.body, store: null };
+            })()
+            """, [prints], as: LanRestOutcome.self)
+    }
 
     /// Run `KhaytLanRest.<op>(store, ...args)`. A read's answer is its body
     /// with status 200; a write's is `{ status, body, store? }`. Run on the
