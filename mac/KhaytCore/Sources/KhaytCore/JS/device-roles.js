@@ -168,6 +168,8 @@ const ROUTES = Object.freeze([
   { path: ['queue'], read: 'queue:read' },
   { path: ['machines'], read: 'machines:read' },
   { path: ['machines', 'live'], read: 'machines:read' },
+  // A printer's own recent prints, read by the computer for the phone (page 29, frame 6).
+  { path: ['machines', 'id', 'history'], read: 'machines:read' },
   { path: ['printer', 'id', 'pause'], write: 'machines:control' },
   { path: ['printer', 'id', 'resume'], write: 'machines:control' },
   { path: ['printer', 'id', 'stop'], write: 'machines:control' },
@@ -194,6 +196,8 @@ const ROUTES = Object.freeze([
   // jobs (orders/edit at the computer). Served by the native Mac.
   { path: ['orders', 'id', 'timelapse'], read: 'orders:read' },
   { path: ['orders', 'id', 'timelapse', 'keep'], write: 'orders:write' },
+  // Keep a print from the printer's history with the job: the job's printer and time-lapse.
+  { path: ['orders', 'id', 'printed-outside'], write: 'orders:write' },
   { path: ['orders', 'id', 'quote-url'], read: 'quote:write' },
   { path: ['orders', 'id', 'approve'], write: 'quote:write' },
   // Stock and the shop floor's logs.

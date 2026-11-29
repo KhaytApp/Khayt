@@ -2295,7 +2295,7 @@ final class KhaytAPIClient: ObservableObject {
         return error is URLError
     }
 
-    private func encodeOrderIdForPath(_ orderId: String) throws -> String {
+    func encodeOrderIdForPath(_ orderId: String) throws -> String {
         let trimmed = orderId.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
               trimmed.count <= 128,
