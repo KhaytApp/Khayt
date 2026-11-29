@@ -843,6 +843,16 @@
    "POST",
    "/api/printer/m1/trays/1/spool",
    "inventory:write"
+  ],
+  [
+   "GET",
+   "/api/machines/m1/history",
+   "machines:read"
+  ],
+  [
+   "POST",
+   "/api/orders/o1/printed-outside",
+   "orders:write"
   ]
  ],
  "requests": [
