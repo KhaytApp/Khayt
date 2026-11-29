@@ -405,7 +405,9 @@ struct HeadsCardContent: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!canTap)
+        // Not `.disabled`: that greys the words, and a head with nothing to
+        // choose still reads in full ink (page 29). It just is not a button.
+        .allowsHitTesting(canTap)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(canTap ? .isButton : [])
