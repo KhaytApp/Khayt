@@ -318,7 +318,7 @@ final class PrinterTraysTests: XCTestCase {
             PrinterTray(head: 3, tag: nil, key: "", match: .init(kind: "none"), linked: "INV-3"),
             PrinterTray(head: 4, tag: nil, key: "", match: .init(kind: "none"), linked: nil),
         ]
-        let shop = (try? JSONDecoder().decode([InventorySpool].self, from: Data(#"[{"id":"INV-1","material":"PLA","color":"Black","weight":640},{"id":"INV-3","material":"PLA Basic","color":"#BFF0DC"}]"#.utf8))) ?? []
+        let shop = (try? JSONDecoder().decode([InventorySpool].self, from: Data(##"[{"id":"INV-1","material":"PLA","color":"Black","weight":640},{"id":"INV-3","material":"PLA Basic","color":"#BFF0DC"}]"##.utf8))) ?? []
         for lang in [AppLanguage.en, .ar] {
             L10n.setLanguage(lang)
             defer { L10n.setLanguage(.system) }
