@@ -1,0 +1,120 @@
+/**
+ * E2E: forgot your PIN, the recovery code on the PIN pad (#2782; Figma
+ * 7Iqw0GcrLLRW7CLDEhTa1P page 139:151, signed off), with real clicks.
+ * Sample data only.
+ *
+ * A secured shop: an owner, and Sara with her own PIN. Sara forgets it: the
+ * pad's "Forgot your PIN?" takes the recovery code, which signs in the OWNER;
+ * a new PIN for Sara is then required. After: the owner is signed in, Sara's
+ * new PIN works and her old one does not, and nothing else in the book has
+ * changed. The code is never written to the console. Wrong tries count
+ * towards the pad's attempt limit, which says when it opens again.
+ *
+ * Run: npm run test:e2e:pinrecovery
+ */
+import { launchApp, dismissWizard, makeUserDataDir } from './e2e/helpers.mjs';
+
+const ok = (c, m) => { if (!c) throw new Error('ASSERT FAILED: ' + m); console.log('  ✓ ' + m); };
+const CODE = 'KHAYT-K7QM-2XPA-9RTD';
+const { electronApp, window } = await launchApp(makeUserDataDir());
+const logged = [];
+window.on('console', (m) => logged.push(m.text()));
+let failed = false;
+
+// The parts of the book a PIN change must not touch.
+const bookOf = () => window.evaluate(() => JSON.stringify({
+  printLog: printLog.map((o) => [o.id, o.status, o.price]),
+  clients: (typeof clients !== 'undefined' ? clients : []).map((c) => c.id),
+  inventory: (typeof inventory !== 'undefined' ? inventory : []).map((i) => [i.id, i.weight]),
+  machines: (typeof machines !== 'undefined' ? machines : []).map((m) => m.id),
+}));
+
+try {
+  await dismissWizard(window);
+  const ids = await window.evaluate(async (code) => {
+    printLog.unshift({ id: 'PR-1', jobNumber: 'PR-1', status: 'pending', currency: 'SAR', date: '2026-11-29', project: 'Bracket', price: 40, paidAmount: 0, parts: [] });
+    await setupAdminSecurity({ pin: '4242', recoveryCodePlain: code });
+    const owner = operators[0];
+    operators.push({ id: 'OP-SARA', name: 'Sara', role: 'Operator', roleKey: 'operator', active: true, hourlyRate: 0, pinHash: await hashPin('1357') });
+    saveAll();
+    await flushSave();
+    // Signed out: the start lock screen.
+    settings.activeOperatorId = null;
+    saveAll();
+    await flushSave();
+    return { owner: owner.id };
+  }, CODE);
+  const before = await bookOf();
+
+  await window.evaluate(() => { window.__unlocked = false; openPinPadModal(() => { window.__unlocked = true; }); });
+  await window.waitForSelector('#pinPadOverlay #pinOpSelect', { timeout: 5_000 });
+  ok(/Who is signing in/.test(await window.textContent('#pinPadOverlay')), 'the picker says "Who is signing in"');
+  await window.selectOption('#pinPadOverlay #pinOpSelect', 'OP-SARA');
+  const link = await window.$('#pinPadOverlay [data-act="pin-forgot"]');
+  ok(!!link && /Forgot your PIN\? Use the recovery code/.test(await link.innerText()), 'the pad offers the recovery code');
+  await link.click();
+  await window.waitForSelector('#pinRecoveryInput', { timeout: 5_000 });
+  ok(/new PIN for Sara/.test(await window.textContent('#pinPadOverlay')), 'it says it signs in the owner, then a new PIN for Sara');
+
+  // A wrong code: told it did not work, nothing about how close.
+  await window.fill('#pinRecoveryInput', 'KHAYT-K7QM-2XPA-9RTX');
+  await window.click('[data-act="pin-recover"]');
+  await window.waitForFunction(() => /didn’t work/.test(document.querySelector('#pinRecoveryError')?.textContent || ''), null, { timeout: 5_000 });
+  ok((await window.textContent('#pinRecoveryError')).trim() === 'That code didn’t work. Check it and try again.', 'a wrong code: only that it did not work');
+  ok(await window.inputValue('#pinRecoveryInput') === '', 'the tried code is not left on screen');
+
+  // The right code: the required new PIN.
+  await window.fill('#pinRecoveryInput', CODE.toLowerCase().replace(/-/g, ' '));
+  await window.click('[data-act="pin-recover"]');
+  await window.waitForSelector('#pinNewA', { timeout: 5_000 });
+  ok(/Choose a new PIN for Sara/.test(await window.textContent('#pinPadOverlay')), 'the right code (any case or spacing): a new PIN for Sara');
+  ok(!(await window.$('#pinPadOverlay [data-act="cancel-pin"]')) && (await window.$$('#pinPadOverlay .modal-footer button')).length === 1, 'required: Save PIN only, no Cancel');
+  await window.mouse.click(5, 5);   // the backdrop
+  ok(!!(await window.$('#pinNewA')), 'the backdrop does not close it');
+  ok(await window.evaluate((o) => settings.activeOperatorId !== o, ids.owner), 'nobody is signed in until the new PIN is saved');
+  await window.fill('#pinNewA', '12'); await window.fill('#pinNewB', '12');
+  await window.click('[data-act="pin-new-save"]');
+  await window.waitForFunction(() => /4 to 8 digits/.test(document.querySelector('#pinNewError')?.textContent || ''), null, { timeout: 5_000 });
+  ok(true, 'too short: refused');
+  await window.fill('#pinNewA', '2468'); await window.fill('#pinNewB', '2469');
+  await window.click('[data-act="pin-new-save"]');
+  await window.waitForFunction(() => /not the same/.test(document.querySelector('#pinNewError')?.textContent || ''), null, { timeout: 5_000 });
+  ok(true, 'not the same twice: refused');
+  await window.fill('#pinNewA', '2468'); await window.fill('#pinNewB', '2468');
+  await window.click('[data-act="pin-new-save"]');
+  await window.waitForFunction(() => !document.querySelector('#pinPadOverlay') && window.__unlocked === true, null, { timeout: 10_000 });
+  ok(await window.evaluate((o) => settings.activeOperatorId === o, ids.owner), 'the OWNER is signed in');
+
+  // Sara's PINs, checked by main (the same check the pad makes).
+  const newOk = await window.evaluate(() => window.hubAPI.verifyOperatorPin({ operatorId: 'OP-SARA', pin: '2468' }));
+  ok(newOk && newOk.ok === true, 'Sara\'s new PIN works');
+  const oldOk = await window.evaluate(() => window.hubAPI.verifyOperatorPin({ operatorId: 'OP-SARA', pin: '1357' }));
+  ok(oldOk && oldOk.ok === false, 'Sara\'s old PIN does not');
+  ok(await bookOf() === before, 'nothing else in the book changed');
+  ok(!logged.some((l) => /K7QM|2XPA|9RTD/i.test(l)), 'the recovery code was never written to the console');
+
+  // The attempt limit: wrong codes count with the PINs; the pad says when it opens.
+  await window.evaluate(() => { settings.activeOperatorId = null; openPinPadModal(() => {}); });
+  await window.waitForSelector('#pinPadOverlay [data-act="pin-forgot"]', { timeout: 5_000 });
+  await window.click('#pinPadOverlay [data-act="pin-forgot"]');
+  let cooling = '';
+  for (let i = 0; i < 12 && !cooling; i++) {
+    await window.fill('#pinRecoveryInput', 'KHAYT-AAAA-AAAA-AAAA');
+    await window.click('[data-act="pin-recover"]');
+    await window.waitForTimeout(150);
+    const said = (await window.textContent('#pinRecoveryError')) || '';
+    if (/Too many tries/.test(said)) cooling = said;
+  }
+  ok(/Too many tries\. Try again in \d+:\d\d\./.test(cooling), `wrong codes reach the limit; it says when the pad opens (${cooling.trim()})`);
+  const refused = await window.evaluate(() => window.hubAPI.verifyOperatorPin({ operatorId: 'OP-SARA', pin: '2468' }));
+  ok(refused && refused.error === 'cooling_down' && refused.until > Date.now(), 'while it cools down even the right PIN waits (one lock, enforced in main)');
+  ok(refused.until - Date.now() <= 15 * 60 * 1000, 'and the wait never passes fifteen minutes');
+
+  console.log('e2e-pin-recovery: ok');
+} catch (err) {
+  failed = true;
+  console.error('e2e-pin-recovery FAILED:', err && err.message);
+} finally {
+  await electronApp.close();
+  process.exit(failed ? 1 : 0);
+}

@@ -5425,7 +5425,24 @@ async function migrateLegacyStatusPages() {
   }
 }
 
+// The PIN pad's attempt limit, the Mac's (lib/main/pin-lockout.js): operator
+// PINs, the admin PIN and the recovery code count together; a cooldown always
+// ends. Kept in userData, not the book. Separate from the LAN server's throttle.
+let _pinLockout = null;
+function pinLockout() {
+  if (_pinLockout) return _pinLockout;
+  const file = path.join(app.getPath('userData'), 'pin-lockout.json');
+  _pinLockout = require('./lib/main/pin-lockout.js').createPinLockout({
+    load: () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } },
+    save: (rec) => { try { fs.writeFileSync(file, JSON.stringify(rec)); } catch (_) { /* kept in memory */ } },
+  });
+  return _pinLockout;
+}
+
 ipcMain.handle('hub:verify-operator-pin', async (_event, { operatorId, pin } = {}) => {
+  // Refused while the pad cools down: nothing is checked, nothing said about the PIN.
+  const cooling = pinLockout().coolingUntil();
+  if (cooling) return { ok: false, error: 'cooling_down', until: cooling };
   if (!lanServerStore?.operators?.length) syncLanServerStoreFromDisk();
   const op = (lanServerStore?.operators || []).find(o => o.id === operatorId);
   if (!op) return { ok: false, error: 'operator_not_found' };
@@ -5437,7 +5454,11 @@ ipcMain.handle('hub:verify-operator-pin', async (_event, { operatorId, pin } = {
   // renderer re-prompts to set a fresh PIN.
   if (!isManagedHash(op.pinHash)) return { ok: false, error: 'legacy_pin' };
   const ok = verifyPin(String(pin || ''), op.pinHash);
-  if (ok) noteVerified(op.id);
+  if (ok) { noteVerified(op.id); pinLockout().right(); }
+  else {
+    const until = pinLockout().wrong();
+    if (until) return { ok: false, error: 'cooling_down', until };
+  }
   // A correct PIN against a LEGACY hash is the moment to replace it — the only
   // moment, because it is the only time the plaintext is in hand. See the note
   // on `hub:verify-pin`. The caller writes it; this cannot, because the store's
@@ -5467,7 +5488,15 @@ ipcMain.handle('hub:hash-pin', async (_e, pin) => hashPinSalted(String(pin ?? ''
 // an operator's `pinHash`, `settings.recoveryCodeHash` — and guessing would be
 // worse than handing it back to the one place that does know.
 ipcMain.handle('hub:verify-pin', async (_e, plain, stored, forOperatorId) => {
+  // The same lock as the pad: the admin PIN and the recovery code count with it.
+  const cooling = pinLockout().coolingUntil();
+  if (cooling) return { ok: false, error: 'cooling_down', until: cooling };
   const ok = verifyPin(String(plain ?? ''), stored);
+  if (ok) pinLockout().right();
+  else {
+    const until = pinLockout().wrong();
+    if (until) return { ok: false, error: 'cooling_down', until };
+  }
   // Whose PIN was it? The operator the screen asked for when it says (an
   // unsalted legacy hash can be shared by two people, so not every match:
   // #2592 re-check, L5), else the owner's admin PIN / recovery code: main
