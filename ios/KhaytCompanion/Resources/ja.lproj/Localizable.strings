@@ -1673,3 +1673,25 @@
 "success.counts" = "完了 %1$d、失敗 %2$d";
 "success.cancelled" = "キャンセル %d は対象外";
 "success.not_enough" = "まだ印刷数が足りません: 必要 %2$d 中 %1$d";
+
+/* Printed outside Khayt (Mac #2751, page 29 frame 6) */
+"outside.menu" = "Khayt 以外で印刷…";
+"outside.title" = "Khayt 以外で印刷";
+"outside.for" = "%@ の印刷場所と、どの印刷だったかを選んでください。";
+"outside.printer" = "プリンター";
+"outside.on" = "%@ の最近の印刷";
+"outside.finished" = "完了 %1$@ · %2$@";
+"outside.cancelled" = "キャンセル %1$@ · %2$@";
+"outside.stopped" = "停止 %1$@ · %2$@";
+"outside.lapse" = "タイムラプス · %@";
+"outside.keep_lapse" = "このタイムラプスをこのジョブに保存";
+"outside.keep_lapse_hint" = "%@ がこの印刷で記録したものです。Khayt から送信したジョブと同様に、プリンターへのリンクとして保存されます。";
+"outside.mark_finished" = "ジョブを完了にする";
+"outside.note" = "プリンター自身の履歴から読み取りました。プリンターには何も送信しません。完成写真は撮影できません。造形物はすでに取り外されたか、プレートは次に進んでいます。";
+"outside.keep" = "このジョブに保存";
+"outside.reading" = "%@ の履歴を読み込み中…";
+"outside.empty" = "%@ の履歴に完了またはキャンセルした印刷はありません。";
+"outside.no_printer" = "このショップのプリンターには Khayt が読める履歴がありません。Klipper（Moonraker）のプリンターにはあります。";
+"outside.unreadable" = "%1$@ の履歴を読み込めませんでした: %2$@";
+"outside.not_served" = "Mac またはコンピューターは、まだ iPhone のためにプリンターの履歴を読めません。そちらの Khayt をアップデートするか、Mac で「Khayt 以外で印刷」を使ってください。";
+"outside.unreachable" = "Mac に接続できませんでした。何も変更されていません。ショップの Wi-Fi が必要です。";

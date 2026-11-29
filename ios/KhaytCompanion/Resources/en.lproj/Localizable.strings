@@ -1673,3 +1673,25 @@
 "success.counts" = "%1$d finished, %2$d failed";
 "success.cancelled" = "%d cancelled not counted";
 "success.not_enough" = "Not enough prints yet: %1$d of %2$d needed";
+
+/* Printed outside Khayt (Mac #2751, page 29 frame 6) */
+"outside.menu" = "Printed outside Khayt…";
+"outside.title" = "Printed outside Khayt";
+"outside.for" = "For %@. Choose where it was printed, and which print it was.";
+"outside.printer" = "Printer";
+"outside.on" = "Recent prints on %@";
+"outside.finished" = "Finished %1$@ · %2$@";
+"outside.cancelled" = "Cancelled %1$@ · %2$@";
+"outside.stopped" = "Stopped %1$@ · %2$@";
+"outside.lapse" = "Time-lapse · %@";
+"outside.keep_lapse" = "Keep its time-lapse with this job";
+"outside.keep_lapse_hint" = "Recorded by %@ for this print. Kept as a link to the printer, as for a job sent from Khayt.";
+"outside.mark_finished" = "Mark the job finished";
+"outside.note" = "Read from the printer’s own history. Nothing is sent to the printer. A finish photo cannot be taken now: the print has already been removed or the plate has moved on.";
+"outside.keep" = "Keep with this job";
+"outside.reading" = "Reading %@’s history…";
+"outside.empty" = "%@ has no finished or cancelled prints in its history.";
+"outside.no_printer" = "None of this shop’s printers keeps a history Khayt can read. Klipper printers (Moonraker) do.";
+"outside.unreadable" = "Could not read %1$@’s history: %2$@";
+"outside.not_served" = "Your Mac or computer cannot read a printer’s history for the iPhone yet. Update Khayt there, or use “Printed outside Khayt” on the Mac.";
+"outside.unreachable" = "Couldn’t reach the Mac. Nothing was changed; this needs the shop’s Wi-Fi.";
