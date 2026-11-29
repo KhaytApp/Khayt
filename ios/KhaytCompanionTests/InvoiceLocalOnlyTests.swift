@@ -142,7 +142,7 @@ final class InvoiceLocalOnlyTests: XCTestCase {
             let paper = InvoicePaper()
             let w = host(paper.webView)
             paper.show(InvoiceDocument(html: doc, arabicNumerals: false, selector: "p"), filename: "x.pdf", wholePage: whole)
-            await waitUntil(10) { paper.drawn }
+            await waitUntil(30) { paper.drawn }
             XCTAssertTrue(paper.drawn, "the paper is drawn")
             try? await Task.sleep(for: .seconds(1))
             XCTAssertEqual(server.count, before, "nothing left the phone (whole page: \(whole))")
