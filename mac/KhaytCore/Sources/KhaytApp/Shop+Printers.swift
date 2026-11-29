@@ -48,11 +48,18 @@ extension Shop {
         // `serial`, `model`, `firmware` and `port`, and a Swift struct that
         // named only some of them is exactly how the serial went missing in the
         // first place.
-        let discovered: [JSONValue] = found.compactMap { printer in
+        //
+        // And ASKED WHO IT IS, as the background search asks: a printer found
+        // by its announcement carries no serial or network card of its own, so
+        // a machine with either recorded could never match one (the rule looks
+        // for those first, and stops at the serial).
+        var discovered: [JSONValue] = []
+        for printer in found {
             guard let data = try? JSONEncoder().encode(printer),
-                  let value = try? JSONValue.decode(JSONValue.self, from: data)
-            else { return nil }
-            return value
+                  let value = try? JSONValue.decode(JSONValue.self, from: data),
+                  (try? await engine.printerHostAllowed(printer.host)) == true else { continue }
+            discovered.append(await PrinterSweep.identified(value, type: printer.connection ?? "",
+                                                            host: printer.host, engine: engine))
         }
         // Not a retired printer: it is not coming back to be found, and its
         // old address is not a subnet worth sweeping (alpha.82 review).
@@ -77,7 +84,8 @@ extension Shop {
             let offline = offlineMachineHosts()
             if !offline.isEmpty {
                 sweeping = true
-                let swept = await PrinterSweep.look(from: offline, engine: engine)
+                let swept = await PrinterSweep.look(from: offline, types: offlineMachineTypes(),
+                                                    skip: answeringMachineHosts(), engine: engine)
                 sweeping = false
                 if !swept.isEmpty {
                     relocations = (try? await engine.planRelocations(
@@ -112,6 +120,32 @@ extension Shop {
             guard looksUnreachable(id) else { continue }
             let bare = host.split(separator: ":").first.map(String.init) ?? host
             if !bare.isEmpty { out.append(bare) }
+        }
+        return out
+    }
+
+    /// The protocols of the machines that are not answering.
+    func offlineMachineTypes() -> Set<String> {
+        var out: Set<String> = []
+        for row in machineRowsInUse {
+            guard case .object(let m) = row, case .string(let id)? = m["id"],
+                  case .object(let api)? = m["printerApi"], case .string(let type)? = api["type"],
+                  looksUnreachable(id) else { continue }
+            out.insert(type.lowercased())
+        }
+        return out
+    }
+
+    /// The addresses where the book's printers ARE answering: a sweep has
+    /// nothing to learn from them.
+    func answeringMachineHosts() -> Set<String> {
+        var out: Set<String> = []
+        for row in machineRowsInUse {
+            guard case .object(let m) = row, case .string(let id)? = m["id"],
+                  case .object(let api)? = m["printerApi"], case .string(let host)? = api["host"],
+                  !looksUnreachable(id), printers.statusCache[id] != nil else { continue }
+            let bare = host.split(separator: ":").first.map(String.init) ?? host
+            if !bare.isEmpty { out.insert(bare) }
         }
         return out
     }
