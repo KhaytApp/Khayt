@@ -2001,7 +2001,14 @@ async function readSendFacts(resolved) {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
 
-ipcMain.handle('hub:printer-send-facts', async (_e, { gcodePath } = {}) => {
+ipcMain.handle('hub:printer-send-facts', async (_e, { gcodePath, orderFile } = {}) => {
+  // A job's attached file, confined to the order-files folder: the job card's
+  // send is checked on the same facts as a picked file (P0, Nov 29).
+  if (orderFile) {
+    const full = path.join(orderFilesDir(), path.basename(String(orderFile)));
+    if (!fs.existsSync(full)) return { ok: false, error: 'Attached file not found.' };
+    return readSendFacts(full);
+  }
   const resolved = path.resolve(String(gcodePath || ''));
   if (!gcodePath || !pickedFiles.includes(resolved)) return { ok: false, error: 'not_picked' };
   // One pick, one read (review): a path picked earlier is not readable for ever.
@@ -2064,20 +2071,6 @@ ipcMain.handle('hub:printer-send-sliced', async (_e, { token, machine, startPrin
 // The checks were closed without sending: the slice is deleted.
 ipcMain.handle('hub:slice-discard', async (_e, { token } = {}) => ({ ok: slicedSends.discard(token) }));
 
-ipcMain.handle('hub:slice-and-print', async (_e, { modelPath, slicerPath, args, machine, startPrint } = {}) => {
-  const gate = printerGate('send');
-  if (!gate.ok) return gate;
-  let outDir;
-  try {
-    const r = await runSlice({ modelPath, slicerPath, args });
-    if (!r.ok) return r;
-    outDir = r.outDir;
-    const up = await yieldingFor(machine, () => uploadGcodeToPrinter(machine, r.gcodePath, startPrint));
-    return up.ok ? { ok: true, meta: r.meta, ...up } : up;
-  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
-  finally { rmDir(outDir); }
-});
-
 // Print an order's attached file straight to a machine: resolve the file inside
 // the order-files folder (confined), slice it if it's a model or upload directly
 // if it's already G-code, then start the print.
@@ -2094,11 +2087,9 @@ ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPa
     if (printerUpload.sendsAsIs(machine && machine.printerApi && machine.printerApi.type, full)) {
       return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint));
     }
-    const r = await runSlice({ modelPath: full, slicerPath, args });
-    if (!r.ok) return r;
-    outDir = r.outDir;
-    const up = await yieldingFor(machine, () => uploadGcodeToPrinter(machine, r.gcodePath, startPrint));
-    return up.ok ? { ok: true, meta: r.meta, ...up } : up;
+    // A model is never sliced and sent here in one go: it goes through
+    // hub:slice-for-send, the checks, then hub:printer-send-sliced (P0, Nov 29).
+    return { ok: false, error: 'That file has to be sliced first.', said: [{ key: 'slicer.not_sliced' }] };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   finally { rmDir(outDir); }
 });

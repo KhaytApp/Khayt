@@ -67,9 +67,8 @@ test('the three slice toasts say it through sliceFailureText', () => {
     'renderer/kanban.js': /sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)/,
     'renderer/machines.js': /sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)/,
   };
-  for (const [f, re] of Object.entries(sites)) {
-    const src = read(f);
-    assert.match(src, re, f);
-    assert.match(src, /Object\.assign\(new Error\(\(r && r\.error\) \|\| 'failed'\), \{ said: r && r\.said \}\)/, `${f} carries the parts`);
-  }
+  for (const [f, re] of Object.entries(sites)) assert.match(read(f), re, f);
+  // The calculator throws its own; the two sends throw from sendToPrinterChecked (Nov 29), once.
+  assert.match(read('renderer/wire-events.js'), /Object\.assign\(new Error\(\(r && r\.error\) \|\| 'failed'\), \{ said: r && r\.said \}\)/, 'the calculator carries the parts');
+  assert.match(read('renderer/send-checks-dialog.js'), /const fail = \(r\) => Object\.assign\(new Error\(\(r && r\.error\) \|\| 'failed'\), \{ said: r && r\.said, verdict: r && r\.verdict \}\);/, 'the sends carry the parts');
 });

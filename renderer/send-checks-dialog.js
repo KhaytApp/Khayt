@@ -253,9 +253,50 @@ function openSendChecks(opts) {
   });
 }
 
-const api = { rows, metaLine, sendChecksFor, openSendChecks };
+/**
+ * EVERY SEND TO A PRINTER GOES THROUGH HERE (P0, Nov 29;
+ * ~/Khayt-proposals/desktop-send-checks-wiring.md). A model is SLICED FIRST
+ * and its checks are judged on what was sliced (hub:slice-for-send), then sent
+ * by a one-use token (hub:printer-send-sliced). A G-code is checked on its own
+ * facts, then sent as it is. Nothing is sent without the checks; a `block`
+ * finding leaves no send button.
+ *
+ * opts: { machine, model: bool, path?: string (a picked file), orderFile?: string (a job's file),
+ *         slicer?: { path, args } }
+ * Resolves { ok:true, sent: <the upload's answer> }, { ok:false, cancelled:true },
+ * or throws an Error with `said` (the parts sliceFailureText says) for a refusal.
+ */
+async function sendToPrinterChecked(opts) {
+  const o = opts || {};
+  const api = (typeof window !== 'undefined' && window.hubAPI) || {};
+  const machine = o.machine;
+  const fail = (r) => Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said, verdict: r && r.verdict });
+  if (o.model) {
+    const sl = o.slicer || {};
+    const r = await api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine });
+    if (!r || !r.ok) throw fail(r);
+    const ok = await openSendChecks({ machine, facts: r.facts, model: false });
+    if (!ok) { try { await api.sliceDiscard({ token: r.token }); } catch (_) { /* gone anyway when it expires */ } return { ok: false, cancelled: true }; }
+    const sent = await api.printerSendSliced({ token: r.token, machine, startPrint: true });
+    if (!sent || !sent.ok) throw fail(sent);
+    return { ok: true, sent };
+  }
+  const facts = (o.orderFile ? await api.printerSendFacts({ orderFile: o.orderFile }) : await api.printerSendFacts({ gcodePath: o.path }))
+    || { name: String(o.path || o.orderFile || '').split(/[\\/]/).pop() };
+  if (!facts.name) facts.name = String(o.path || o.orderFile || '').split(/[\\/]/).pop();
+  const ok = await openSendChecks({ machine, facts, model: false });
+  if (!ok) return { ok: false, cancelled: true };
+  const sent = o.orderFile
+    ? await api.printOrderFile({ orderFile: o.orderFile, machine, startPrint: true })
+    : await api.printerSendGcode({ machine, gcodePath: o.path, startPrint: true });
+  if (!sent || !sent.ok) throw fail(sent);
+  return { ok: true, sent };
+}
+
+const api = { rows, metaLine, sendChecksFor, openSendChecks, sendToPrinterChecked };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytSendChecksView = api;
 global.openSendChecks = openSendChecks;
+global.sendToPrinterChecked = sendToPrinterChecked;
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

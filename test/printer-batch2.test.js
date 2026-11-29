@@ -72,7 +72,9 @@ test('C6 desktop: every send and control path yields, and the poll skips a print
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
   const calls = main.match(/(?<!function )\b(uploadGcodeToPrinter|sendPrinterCommand|sendPrinterControl)\(machine/g) || [];
   const wrapped = main.match(/yieldingFor\(machine, \(\) => (uploadGcodeToPrinter|sendPrinterCommand|sendPrinterControl)\(machine/g) || [];
-  assert.ok(calls.length >= 6, `${calls.length} calls`);
+  // 5 since Nov 29: slice-and-print and a job file's slice-and-send became
+  // hub:slice-for-send + hub:printer-send-sliced (one upload, after the checks).
+  assert.ok(calls.length >= 5, `${calls.length} calls`);
   assert.equal(wrapped.length, calls.length, 'each call goes through yieldingFor');
   const ex = main.slice(main.indexOf("ipcMain.handle('hub:printer-exclude-object'"));
   const body = ex.slice(0, ex.indexOf('\n});'));
