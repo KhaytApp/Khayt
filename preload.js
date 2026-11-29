@@ -129,6 +129,9 @@ const hubAPI = {
   // Send checks (Figma 129): facts about a file just picked, before it goes.
   printerSendFacts: (opts) => ipcRenderer.invoke('hub:printer-send-facts', opts),
   printOrderFile: (opts) => ipcRenderer.invoke('hub:print-order-file', opts),
+  sliceForSend:      (opts) => ipcRenderer.invoke('hub:slice-for-send', opts),
+  printerSendSliced: (opts) => ipcRenderer.invoke('hub:printer-send-sliced', opts),
+  sliceDiscard:      (opts) => ipcRenderer.invoke('hub:slice-discard', opts),
   sliceTest: (opts) => ipcRenderer.invoke('hub:slice-test', opts),
   detectSlicers: () => ipcRenderer.invoke('hub:detect-slicers'),
 

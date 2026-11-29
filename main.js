@@ -1961,11 +1961,13 @@ function notePickedFile(p) {
 // walked (no toolpath bounds): a 100 MB file read whole and walked on the
 // main thread stalled the window, the LAN server and the polls (review).
 const SEND_FACTS_WHOLE_MAX = 16 * 1024 * 1024;
-ipcMain.handle('hub:printer-send-facts', async (_e, { gcodePath } = {}) => {
-  const resolved = path.resolve(String(gcodePath || ''));
-  if (!gcodePath || !pickedFiles.includes(resolved)) return { ok: false, error: 'not_picked' };
-  // One pick, one read (review): a path picked earlier is not readable for ever.
-  pickedFiles.splice(pickedFiles.indexOf(resolved), 1);
+/**
+ * What the send checks read from a G-code: its filaments (each tool's type and
+ * colour), header, time, grams and placed bounds. ONE reader for a file the
+ * shop picked (hub:printer-send-facts) and for a model main just sliced
+ * (hub:slice-for-send), so both are judged on the same facts (P0, Nov 29).
+ */
+async function readSendFacts(resolved) {
   const out = { ok: true, name: path.basename(resolved), sliced: false };
   if (!/\.(gcode|gco|g)$/i.test(resolved)) return out;
   try {
@@ -1997,7 +1999,70 @@ ipcMain.handle('hub:printer-send-facts', async (_e, { gcodePath } = {}) => {
       bounds: bounds ? { x: bounds.x, y: bounds.y, z: bounds.z, source: bounds.source } : null,
     };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+}
+
+ipcMain.handle('hub:printer-send-facts', async (_e, { gcodePath } = {}) => {
+  const resolved = path.resolve(String(gcodePath || ''));
+  if (!gcodePath || !pickedFiles.includes(resolved)) return { ok: false, error: 'not_picked' };
+  // One pick, one read (review): a path picked earlier is not readable for ever.
+  pickedFiles.splice(pickedFiles.indexOf(resolved), 1);
+  return readSendFacts(resolved);
 });
+
+/* SLICE, CHECK, THEN SEND (P0, Nov 29; ~/Khayt-proposals/desktop-send-checks-wiring.md).
+ * A model was sliced and uploaded in one call, so nothing checked the G-code
+ * that actually went: Turki's U1 got one filament on an empty T0 and paused at
+ * 0.1%. Now: hub:slice-for-send slices and returns what the checks read (the
+ * same reader as a picked G-code) with a ONE-USE token; the window shows the
+ * checks; hub:printer-send-sliced sends by that token only. */
+const slicedSends = require('./lib/main/sliced-sends.js').createSlicedSends({
+  rmDir: (d) => rmDir(d),
+  realpath: (p) => fs.realpathSync(p),
+});
+
+/** A model to slice for a send: a path the window gives (as slice-and-print took it), or a job's attached file. */
+function sliceSourceOf({ modelPath, orderFile } = {}) {
+  if (orderFile) {
+    const full = path.join(orderFilesDir(), path.basename(String(orderFile)));
+    return fs.existsSync(full) ? full : null;
+  }
+  return modelPath && fs.existsSync(String(modelPath)) ? String(modelPath) : null;
+}
+
+ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine } = {}) => {
+  const gate = printerGate('send');
+  if (!gate.ok) return gate;
+  const source = sliceSourceOf({ modelPath, orderFile });
+  if (!source) return { ok: false, error: orderFile ? 'Attached file not found.' : 'Model file not found.', said: [{ key: 'slicer.no_model' }] };
+  let outDir;
+  try {
+    const r = await runSlice({ modelPath: source, slicerPath, args });
+    if (!r.ok) return r;
+    outDir = r.outDir;
+    const facts = await readSendFacts(fs.realpathSync(r.gcodePath));
+    if (!facts || facts.ok === false) return { ok: false, error: (facts && facts.error) || 'Khayt could not read the sliced file.' };
+    const token = slicedSends.keep({ gcodePath: r.gcodePath, outDir, machineId: machine && machine.id });
+    if (!token) return { ok: false, error: 'Khayt could not keep the sliced file for sending.' };
+    outDir = null;   // kept: the token owns it now
+    return { ok: true, token, facts: Object.assign({}, facts, { name: path.basename(source) }), presets: r.presets || null, meta: r.meta };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  finally { if (outDir) rmDir(outDir); }
+});
+
+// The one send of a model sliced by hub:slice-for-send, by its token only.
+ipcMain.handle('hub:printer-send-sliced', async (_e, { token, machine, startPrint } = {}) => {
+  const gate = printerGate('send');
+  if (!gate.ok) return gate;
+  const kept = slicedSends.take(token, machine && machine.id);
+  if (!kept) return { ok: false, error: 'This slice was already sent, has expired, or is for another printer. Slice it again.' };
+  try {
+    return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, kept.gcodePath, startPrint));
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  finally { rmDir(kept.outDir); }
+});
+
+// The checks were closed without sending: the slice is deleted.
+ipcMain.handle('hub:slice-discard', async (_e, { token } = {}) => ({ ok: slicedSends.discard(token) }));
 
 ipcMain.handle('hub:slice-and-print', async (_e, { modelPath, slicerPath, args, machine, startPrint } = {}) => {
   const gate = printerGate('send');
