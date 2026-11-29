@@ -964,7 +964,7 @@ final class Words {
         "mac.outside_stopped": ["en": "Stopped {when} · {time}", "ar": "توقفت {when} · {time}"],
         "mac.outside_lapse": ["en": "Time-lapse · {size}", "ar": "تصوير متسارع · {size}"],
         "mac.outside_keep_lapse": ["en": "Keep its time-lapse with this job", "ar": "احفظ تصويرها المتسارع مع هذا الطلب"],
-        "mac.outside_keep_lapse_hint": ["en": "Recorded by {machine} for this print. Kept as a link to the printer, as for a job sent from Khayt.", "ar": "سجّلته {machine} لهذه الطباعة. يُحفظ رابطاً إلى الطابعة، كما لو أُرسل الطلب من خيط."],
+        "mac.outside_keep_lapse_hint": ["en": "Recorded by {machine} for this print. Kept as a link to the printer; “Keep as proof” on the job copies it to this Mac.", "ar": "سجّلته {machine} لهذه الطباعة. يُحفظ رابطاً إلى الطابعة، و«احتفظ به كإثبات» في الطلب ينسخه إلى هذا الماك."],
         "mac.outside_mark_finished": ["en": "Mark the job finished", "ar": "علّم الطلب منتهياً"],
         "mac.outside_note": ["en": "Read from the printer’s own history. Nothing is sent to the printer. A finish photo cannot be taken now: the print has already been removed or the plate has moved on.", "ar": "مقروء من سجل الطابعة نفسها. لا يُرسل شيء إلى الطابعة. لا يمكن التقاط صورة الانتهاء الآن: فقد أُزيلت الطباعة أو انتقلت اللوحة إلى غيرها."],
         "mac.outside_keep": ["en": "Keep with this job", "ar": "احفظ مع هذا الطلب"],

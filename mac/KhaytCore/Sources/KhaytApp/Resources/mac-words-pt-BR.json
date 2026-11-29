@@ -1821,7 +1821,7 @@
  "mac.outside_stopped": "Interrompida {when} · {time}",
  "mac.outside_lapse": "Timelapse · {size}",
  "mac.outside_keep_lapse": "Guardar o timelapse com este trabalho",
- "mac.outside_keep_lapse_hint": "Gravado por {machine} para esta impressão. Guardado como link para a impressora, como num trabalho enviado pelo Khayt.",
+ "mac.outside_keep_lapse_hint": "Gravado por {machine} para esta impressão. Guardado como link para a impressora; “Guardar como prova” no trabalho o copia para este Mac.",
  "mac.outside_mark_finished": "Marcar o trabalho como concluído",
  "mac.outside_note": "Lido do próprio histórico da impressora. Nada é enviado à impressora. Não é possível tirar a foto final agora: a impressão já foi retirada ou a placa passou para outra.",
  "mac.outside_keep": "Guardar com este trabalho",

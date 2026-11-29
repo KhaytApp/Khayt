@@ -17,10 +17,9 @@ import KhaytCore
 /// Klipper (Moonraker) only: it is the one protocol here that keeps a history
 /// Khayt can read (`PrinterWatch.keepsHistory`).
 ///
-/// TODO(#2703): frame 6's time-lapse hint ends "“Keep as proof” on the job
-/// copies it to this Mac". The Mac has no Keep as proof on main, so
-/// `mac.outside_keep_lapse_hint` leaves that clause out. Put it back when
-/// #2703 (U1-held) lands.
+/// The hint says, as frame 6 does, that "Keep as proof" on the job copies the
+/// video to this Mac (#2703, `Shop.keepTimelapse`): the link is the default,
+/// the copy is the shop's choice.
 
 /// One print from a printer's own history.
 struct OutsidePrint: Identifiable, Equatable, Sendable {

@@ -1821,7 +1821,7 @@
  "mac.outside_stopped": "停止 {when} · {time}",
  "mac.outside_lapse": "タイムラプス · {size}",
  "mac.outside_keep_lapse": "このタイムラプスをこのジョブに保存",
- "mac.outside_keep_lapse_hint": "{machine} がこの印刷で記録したものです。Khayt から送信したジョブと同様に、プリンターへのリンクとして保存されます。",
+ "mac.outside_keep_lapse_hint": "{machine} がこの印刷で記録したものです。プリンターへのリンクとして保存され、ジョブの「証拠として保存」でこの Mac にコピーできます。",
  "mac.outside_mark_finished": "ジョブを完了にする",
  "mac.outside_note": "プリンター自身の履歴から読み取りました。プリンターには何も送信しません。完成写真は撮影できません。造形物はすでに取り外されたか、プレートは次に進んでいます。",
  "mac.outside_keep": "このジョブに保存",

@@ -1821,7 +1821,7 @@
  "mac.outside_stopped": "Arrêtée {when} · {time}",
  "mac.outside_lapse": "Timelapse · {size}",
  "mac.outside_keep_lapse": "Joindre son timelapse à ce travail",
- "mac.outside_keep_lapse_hint": "Enregistré par {machine} pour cette impression. Conservé comme lien vers l’imprimante, comme pour un travail envoyé depuis Khayt.",
+ "mac.outside_keep_lapse_hint": "Enregistré par {machine} pour cette impression. Conservé comme lien vers l’imprimante ; « Garder comme preuve » sur le travail le copie sur ce Mac.",
  "mac.outside_mark_finished": "Marquer le travail comme terminé",
  "mac.outside_note": "Lu dans l’historique de l’imprimante. Rien n’est envoyé à l’imprimante. Une photo de fin ne peut plus être prise : l’impression a été retirée ou le plateau est passé à autre chose.",
  "mac.outside_keep": "Joindre à ce travail",

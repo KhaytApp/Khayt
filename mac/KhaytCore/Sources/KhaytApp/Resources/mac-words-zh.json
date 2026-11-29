@@ -1821,7 +1821,7 @@
  "mac.outside_stopped": "已停止 {when} · {time}",
  "mac.outside_lapse": "延时摄影 · {size}",
  "mac.outside_keep_lapse": "将其延时摄影保存到此任务",
- "mac.outside_keep_lapse_hint": "由 {machine} 为此次打印录制。像从 Khayt 发送的任务一样，以指向打印机的链接保存。",
+ "mac.outside_keep_lapse_hint": "由 {machine} 为此次打印录制。以指向打印机的链接保存；在任务中点“保留为凭证”可将其复制到这台 Mac。",
  "mac.outside_mark_finished": "将任务标记为已完成",
  "mac.outside_note": "从打印机自身的历史记录读取。不会向打印机发送任何内容。现在无法拍摄完成照片：打印件已被取下，或打印板已用于其他打印。",
  "mac.outside_keep": "保存到此任务",

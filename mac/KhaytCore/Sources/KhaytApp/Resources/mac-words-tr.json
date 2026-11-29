@@ -1821,7 +1821,7 @@
  "mac.outside_stopped": "Durdu {when} · {time}",
  "mac.outside_lapse": "Hızlandırılmış video · {size}",
  "mac.outside_keep_lapse": "Hızlandırılmış videosunu bu işe ekle",
- "mac.outside_keep_lapse_hint": "{machine} bu baskı için kaydetti. Khayt’tan gönderilen bir işteki gibi yazıcıya bağlantı olarak saklanır.",
+ "mac.outside_keep_lapse_hint": "{machine} bu baskı için kaydetti. Yazıcıya bağlantı olarak saklanır; işteki “Kanıt olarak sakla” onu bu Mac’e kopyalar.",
  "mac.outside_mark_finished": "İşi bitti olarak işaretle",
  "mac.outside_note": "Yazıcının kendi geçmişinden okundu. Yazıcıya hiçbir şey gönderilmez. Bitiş fotoğrafı artık çekilemez: baskı alınmış ya da tabla başka işe geçmiş.",
  "mac.outside_keep": "Bu işe ekle",
