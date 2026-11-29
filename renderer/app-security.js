@@ -59,15 +59,25 @@
    *   four-digit PIN can be read straight out of, for ever.
    */
   async function verifyHash(plain, hash, onUpgraded, forOperatorId) {
-    if (typeof hash !== 'string' || !hash) return false;
+    return (await verifySecret(plain, hash, onUpgraded, forOperatorId)).ok;
+  }
+
+  /**
+   * As verifyHash, with the PIN pad's cooldown: `{ ok, until }`, where `until`
+   * (epoch ms) is set while main refuses every check because there were too
+   * many wrong ones in a row (lib/main/pin-lockout.js, the Mac's limit).
+   */
+  async function verifySecret(plain, hash, onUpgraded, forOperatorId) {
+    if (typeof hash !== 'string' || !hash) return { ok: false };
     if (window.hubAPI?.verifyPin) {
       try {
         const answer = await window.hubAPI.verifyPin(String(plain), hash, forOperatorId || undefined);
+        if (answer && answer.error === 'cooling_down') return { ok: false, until: Number(answer.until) || 0 };
         // `{ ok, upgraded }` since the handler learned to re-hash. A plain
         // boolean is still accepted: this file also runs against an older main
         // process during a partial update, and refusing a correct PIN because
         // the reply changed shape is the worst possible way to be strict.
-        if (typeof answer === 'boolean') return answer;
+        if (typeof answer === 'boolean') return { ok: answer };
         if (answer && typeof answer.ok === 'boolean') {
           if (answer.ok && answer.upgraded && typeof onUpgraded === 'function') {
             // Never fail the unlock over the upgrade. The PIN was right; if the
@@ -75,20 +85,37 @@
             // again.
             try { onUpgraded(answer.upgraded); } catch (e) { console.warn('pin upgrade:', e); }
           }
-          return answer.ok;
+          return { ok: answer.ok };
         }
       } catch (_) { /* fall through to legacy */ }
     }
     if (/^[0-9a-f]{64}$/i.test(hash) && typeof sha256Hex === 'function') {
       const entered = await sha256Hex(String(plain));
-      return timingSafeEqualHex(entered, hash);
+      return { ok: timingSafeEqualHex(entered, hash) };
     }
-    return false;
+    return { ok: false };
   }
 
   async function verifyRecoveryCode(code, hash, onUpgraded) {
-    if (!hash || !isValidRecoveryCode(code)) return false;
-    return verifyHash(normalizeRecoveryCode(code), hash, onUpgraded);
+    return (await verifyRecoveryCodeDetailed(code, hash, onUpgraded)).ok;
+  }
+
+  /**
+   * The recovery code, with the cooldown (`{ ok, until }`). A code that is not
+   * even the right shape is still asked of main, so it counts as a wrong try,
+   * as the Mac counts it (OperatorLock.signInWithRecovery): otherwise a guess
+   * of the wrong length would be free.
+   */
+  async function verifyRecoveryCodeDetailed(code, hash, onUpgraded) {
+    if (!hash) return { ok: false };
+    const plain = isValidRecoveryCode(code) ? normalizeRecoveryCode(code) : '';
+    return verifySecret(plain, hash, onUpgraded);
+  }
+
+  /** "4:32": the time left until `until` (epoch ms), for the cooldown line. */
+  function cooldownLeft(until) {
+    const s = Math.max(0, Math.ceil((Number(until) - Date.now()) / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
   function isValidPin(pin) {
@@ -154,10 +181,14 @@
   }
 
   async function verifyAdminPin(pin) {
+    return (await verifyAdminPinDetailed(pin)).ok;
+  }
+
+  async function verifyAdminPinDetailed(pin) {
     const admin = getAdminOperator();
-    if (!admin?.pinHash) return false;
-    if (isLegacyPin?.(admin.pinHash)) return false; // very-old base64 → re-prompt
-    return verifyHash(String(pin || ''), admin.pinHash, (upgraded) => {
+    if (!admin?.pinHash) return { ok: false };
+    if (isLegacyPin?.(admin.pinHash)) return { ok: false }; // very-old base64 → re-prompt
+    return verifySecret(String(pin || ''), admin.pinHash, (upgraded) => {
       admin.pinHash = upgraded;
       if (typeof saveAll === 'function') saveAll();
     }, admin.id);
@@ -224,14 +255,15 @@
         overlay.querySelector('[data-act="ok"]').addEventListener('click', async () => {
           const val = input.value.trim();
           const err = overlay.querySelector('#secVerifyError');
-          let ok = false;
-          if (mode === 'pin') ok = await verifyAdminPin(val);
-          else ok = await verifyRecoveryCode(val, settings.recoveryCodeHash, (upgraded) => {
+          let r;
+          if (mode === 'pin') r = await verifyAdminPinDetailed(val);
+          else r = await verifyRecoveryCodeDetailed(val, settings.recoveryCodeHash, (upgraded) => {
             settings.recoveryCodeHash = upgraded;
             if (typeof saveAll === 'function') saveAll();
           });
-          if (ok) { overlay.remove(); resolve(true); return; }
-          if (err) err.textContent = mode === 'pin' ? t('sec.pin_invalid') : t('sec.recovery_invalid');
+          if (r.ok) { overlay.remove(); resolve(true); return; }
+          if (err) err.textContent = r.until ? t('pin.cooldown', { time: cooldownLeft(r.until) })
+            : (mode === 'pin' ? t('sec.pin_invalid') : t('sec.recovery_invalid'));
         });
       };
       render();
@@ -282,6 +314,8 @@
     formatRecoveryCode,
     isValidRecoveryCode,
     verifyRecoveryCode,
+    verifyRecoveryCodeDetailed,
+    cooldownLeft,
     isValidPin,
     isWeakPin,
     securityIsEnabled,
