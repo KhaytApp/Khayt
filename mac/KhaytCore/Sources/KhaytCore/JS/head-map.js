@@ -1,0 +1,200 @@
+/**
+ * Which loaded head each filament of a slice prints from (P0, Nov 29 2026).
+ *
+ * Turki's U1 was sent a G-code for ONE filament on T0 while head 1 was empty
+ * and heads 2 and 3 held black and brown PLA: it paused at 0.1% on "e0
+ * filament runout". The slice put its filament on the first tool because
+ * nothing asked what the printer had loaded.
+ *
+ * Here:
+ *   fromU1(printTaskConfig, sensors)  the U1's loaded heads, run-out ones marked
+ *   projectFilaments(config)          a 3MF project's filaments: type, colour, preset
+ *   usedFilaments(modelSettingsXml)   which of them the plate prints with
+ *   mapToHeads(filaments, loaded)     filament → head, or why not
+ *   remapExtruders(xml, assign)       the project's objects moved onto those heads
+ *   slots(assign, count)              per head, which filament it carries
+ *
+ * Heads and filament indexes are numbered from 0 (T0 is head 0, which the
+ * U1's screen calls head 1). A 3MF numbers extruders from 1.
+ *
+ * Pure; shared by the desktop (main.js) and the Mac (KhaytEngine).
+ * The search is the Electron lane's draft (Nov 29), kept as written.
+ */
+(function (global) {
+  'use strict';
+
+  const LC = () => (typeof require === 'function' ? require('./loaded-colours') : global.KhaytLoadedColours);
+  const KC = () => (typeof require === 'function' ? require('./color-mix') : global.KhaytColor);
+
+  function round1(n) { return Math.round(n * 10) / 10; }
+
+  /**
+   * A U1's loaded heads from two Moonraker status objects: `print_task_config`
+   * (what each head holds) and the motion sensors (`filament_motion_sensor
+   * e0_filament` …, `filament_detected`). A head the sensor says is empty is
+   * marked `runout` and is never used, whatever the config remembers: the
+   * config keeps the last spool's colour after it runs out.
+   *
+   * @param {object} printTaskConfig
+   * @param {Object<string, {filament_detected?: boolean}>} [sensors] status objects by name
+   * @returns {Array<{slot:number, hex:string, material:string, runout?:boolean}>}
+   */
+  function fromU1(printTaskConfig, sensors) {
+    const loaded = LC().fromPrintTaskConfig(printTaskConfig);
+    const out = {};
+    for (const [name, s] of Object.entries(sensors && typeof sensors === 'object' ? sensors : {})) {
+      const m = /\be(\d+)/.exec(name);
+      if (m && s && typeof s === 'object' && s.filament_detected === false) out[Number(m[1])] = true;
+    }
+    return loaded.map((h) => (out[h.slot] ? Object.assign({}, h, { runout: true }) : h));
+  }
+
+  /** A project's filaments, from its parsed `Metadata/project_settings.config`. */
+  function projectFilaments(config) {
+    const c = config && typeof config === 'object' ? config : {};
+    const list = (k) => (Array.isArray(c[k]) ? c[k] : (c[k] == null ? [] : [c[k]]));
+    const types = list('filament_type'), colours = list('filament_colour'), names = list('filament_settings_id');
+    const n = Math.max(types.length, colours.length, names.length);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      out.push({ index: i, type: String(types[i] || ''), colour: String(colours[i] || ''), preset: String(names[i] || '') });
+    }
+    return out;
+  }
+
+  /**
+   * Which filaments (0-based) the plate prints with: every object's and part's
+   * `extruder` in `Metadata/model_settings.config`; filament 0 when none says.
+   */
+  function usedFilaments(modelSettingsXml) {
+    const used = new Set();
+    const re = /key="extruder"\s+value="(\d+)"/g;
+    let m;
+    while ((m = re.exec(String(modelSettingsXml || ''))) !== null) {
+      const n = Number(m[1]);
+      if (n >= 1) used.add(n - 1);
+    }
+    if (!used.size) used.add(0);
+    return Array.from(used).sort((a, b) => a - b);
+  }
+
+  /**
+   * Every filament of the slice gets its OWN loaded head:
+   *   - never an empty head, nor one whose sensor reports a run-out;
+   *   - never a head of another material family (PLA is not PETG) when both
+   *     are known; PLA and "PLA SnapSpeed" are one family;
+   *   - the assignment that places the MOST filaments wins, then the smallest
+   *     total colour distance (CIEDE2000), then the fewest filaments moved off
+   *     their own head number.
+   * 'no-head' (every head of its family taken) and 'no-type' (none of its
+   * family loaded) stop the send; 'colour-far' is placed and flagged.
+   *
+   * @param {Array<{index:number, type?:string, colour?:string}>} filaments
+   * @param {Array<{slot:number, hex?:string, material?:string, runout?:boolean}>} loaded
+   * @param {{ tolerance?: number }} [opts]
+   * @returns {{ ok: boolean,
+   *             assign: Array<{index:number, head:number, deltaE:number|null}>,
+   *             problems: Array<{index:number, code:'no-head'|'no-type'|'colour-far', head?:number, deltaE?:number}> }}
+   */
+  function mapToHeads(filaments, loaded, opts) {
+    const L = LC();
+    const tolerance = (opts && isFinite(opts.tolerance)) ? Number(opts.tolerance) : L.DEFAULT_TOLERANCE;
+    const hexOf = (v) => { const h = L.normalizeLoaded([{ hex: v }])[0]; return h ? h.hex : null; };
+    const fils = (Array.isArray(filaments) ? filaments : [])
+      .filter((f) => f && Number.isInteger(f.index) && f.index >= 0)
+      .map((f) => ({ index: f.index, fam: L.family(f.type), hex: hexOf(f.colour) }));
+    const live = (Array.isArray(loaded) ? loaded : []).filter((h) => h && h.runout !== true);
+    const heads = L.normalizeLoaded(live).map((h) => ({ head: h.slot, fam: L.family(h.material), hex: h.hex }));
+    const cost = (f, h) => {
+      if (f.fam && h.fam && f.fam !== h.fam) return null;
+      if (f.hex && h.hex) return KC().deltaE(f.hex, h.hex);
+      return 0;
+    };
+    const n = fils.length;
+    let best = null;
+    const consider = (picks) => {
+      let placed = 0, dist = 0, moved = 0;
+      picks.forEach((h, i) => {
+        if (h === null) return;
+        placed += 1; dist += cost(fils[i], heads[h]); if (heads[h].head !== fils[i].index) moved += 1;
+      });
+      const score = [placed, -dist, -moved];
+      if (!best || score[0] > best.score[0] || (score[0] === best.score[0] && (score[1] > best.score[1] + 1e-9
+          || (Math.abs(score[1] - best.score[1]) <= 1e-9 && score[2] > best.score[2])))) {
+        best = { score, picks: picks.slice() };
+      }
+    };
+    // Exhaustive: a printer has a handful of heads (a U1 four, an H2D two).
+    // Past eight filaments, greedy.
+    if (n <= 8 && heads.length <= 16) {
+      const picks = new Array(n).fill(null);
+      const used = new Array(heads.length).fill(false);
+      const walk = (i) => {
+        if (i === n) { consider(picks); return; }
+        for (let h = 0; h < heads.length; h++) {
+          if (used[h] || cost(fils[i], heads[h]) === null) continue;
+          used[h] = true; picks[i] = h; walk(i + 1); used[h] = false;
+        }
+        picks[i] = null; walk(i + 1);
+      };
+      walk(0);
+    } else {
+      const used = new Set();
+      consider(fils.map((f) => {
+        let pick = null, d = Infinity;
+        heads.forEach((h, j) => { const c = cost(f, h); if (!used.has(j) && c !== null && c < d) { d = c; pick = j; } });
+        if (pick !== null) used.add(pick);
+        return pick;
+      }));
+    }
+    const assign = [], problems = [];
+    fils.forEach((f, i) => {
+      const j = best ? best.picks[i] : null;
+      if (j === null || j === undefined) {
+        problems.push({ index: f.index, code: heads.some((h) => cost(f, h) !== null) ? 'no-head' : 'no-type' });
+        return;
+      }
+      const d = f.hex && heads[j].hex ? round1(KC().deltaE(f.hex, heads[j].hex)) : null;
+      assign.push({ index: f.index, head: heads[j].head, deltaE: d });
+      if (d !== null && d > tolerance) problems.push({ index: f.index, code: 'colour-far', head: heads[j].head, deltaE: d });
+    });
+    return { ok: !problems.some((p) => p.code === 'no-head' || p.code === 'no-type'), assign, problems };
+  }
+
+  /**
+   * The project's objects and parts moved onto their heads: each `extruder`
+   * value in `Metadata/model_settings.config` (1-based) rewritten by `assign`.
+   * A painted model keeps its filament numbers inside its triangles, which
+   * this does not rewrite, so a painted model is refused unless nothing moves.
+   *
+   * @returns {{ ok:true, xml:string } | { ok:false, code:'painted' }}
+   */
+  function remapExtruders(modelSettingsXml, assign, opts) {
+    const to = {};
+    for (const a of Array.isArray(assign) ? assign : []) to[a.index] = a.head;
+    const moves = Object.keys(to).some((i) => Number(i) !== to[i]);
+    if (moves && opts && opts.painted) return { ok: false, code: 'painted' };
+    const xml = String(modelSettingsXml || '').replace(/(key="extruder"\s+value=")(\d+)(")/g, (all, a, n, b) => {
+      const head = to[Number(n) - 1];
+      return head === undefined ? all : a + String(head + 1) + b;
+    });
+    return { ok: true, xml };
+  }
+
+  /**
+   * Per head, which project filament it carries (or null): the filament list a
+   * project for this printer is written with. `count` is the printer's head
+   * count; never fewer than the highest head used.
+   */
+  function slots(assign, count) {
+    const list = Array.isArray(assign) ? assign : [];
+    const n = Math.max(Number.isInteger(count) ? count : 0, ...list.map((a) => a.head + 1), 1);
+    const out = new Array(n).fill(null);
+    for (const a of list) out[a.head] = a.index;
+    return out;
+  }
+
+  const api = { fromU1, projectFilaments, usedFilaments, mapToHeads, remapExtruders, slots };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  global.KhaytHeadMap = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
