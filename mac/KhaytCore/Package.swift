@@ -153,6 +153,18 @@ let package = Package(
                               // keeps the folders, which is the whole point:
                               // the language IS the folder.
                               .copy("Help"),
+                          ],
+                          // AVKit, linked by name. `Timelapse.swift` imports it
+                          // but uses only SwiftUI's `VideoPlayer`, so autolink
+                          // pulled in `_AVKit_SwiftUI` and never AVKit itself:
+                          // `VideoPlayer`'s view is an `AVPlayerView`, which the
+                          // runtime could not resolve, and "Watch timelapse"
+                          // quit the app on the spot ("failed to demangle
+                          // superclass of VideoPlayerView", Turki's U1 test,
+                          // Nov 29; latent since #2025). `make-app.sh` checks
+                          // the built binary lists it.
+                          linkerSettings: [
+                              .linkedFramework("AVKit"),
                           ]),
         // What Finder shows for a .3mf. Depends on KhaytCore for the zip
         // reader and the rule about which member of a 3MF is the picture —
