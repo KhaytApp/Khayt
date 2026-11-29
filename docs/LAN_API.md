@@ -1515,6 +1515,76 @@ Whether a finished job has a time-lapse on its printer, and whether it has been 
 | 500 | `not-saved`: the copy was made and the job could not be written (the copy is removed); `message` says why |
 | 502 | `printer-unreachable`: the printer did not hand the file over |
 | 503 | `busy`: the app is starting |
+### `GET /api/machines/{machineId}/history`
+
+> **Served by both apps** (Nov 2026, drafts), through the shared rules
+> `lib/lan-rest.js` `historyTarget` / `historyBody` and `lib/printed-outside.js`:
+> `lib/lan-server.js` (Windows/Linux) now; the native Mac's `LanServer.swift` is
+> wired to the same functions next. Until a computer serves it, it answers the
+> server's generic `404 {"error":"Not found"}`, which the phone reads as "not
+> served yet".
+
+A Klipper printer's own recent prints, read by the computer for the phone (Figma page 29, frame 6, "Printed outside Khayt"): the phone cannot reach a printer. The computer makes two read-only GETs on the printer, `/server/history/list?limit=10` and `/server/files/list?root=camera`, and nothing is sent to the printer.
+
+**Requires a signed, enrolled phone**: the owner PIN sent bare, or an API token, is `403 {"ok":false,"reason":"device-key-required"}`. **Role:** `machines:read` (`lib/device-roles.js`).
+
+**Response 200** (signed): the prints that ENDED, newest first, as the printer lists them. One still printing is left out.
+
+```json
+{"prints":[
+  {"id":"0000A1","filename":"SB_SPHERE_BOLT_PLA_18m.gcode","status":"completed",
+   "endedAt":"2026-11-28T22:58:00.000Z","durationS":1080,"timelapse":{"sizeBytes":35651584}},
+  {"id":"0000A0","filename":"Gold_Whip_Handle.gcode","status":"cancelled",
+   "endedAt":"2026-11-28T19:18:00.000Z","durationS":180,"timelapse":null}
+]}
+```
+
+- `id`: the printer's own job id. The phone sends it back as `historyId`.
+- `status`: `"completed"`, `"cancelled"` or `"error"` (Moonraker's words for how the print ended).
+- `endedAt`: ISO 8601 UTC, or `null` when the printer did not say. `durationS`: whole seconds of printing, or `null`.
+- `timelapse`: present only for a completed print whose video the camera folder holds, matched by name and time (`lib/webcam.js matchTimelapse`). It gives the **size only**. No file name, path or URL ever reaches the phone. `sizeBytes` is `null` when the printer gave no size.
+
+**Refusals:**
+
+| Status | Body |
+|---|---|
+| 404 | `{"error":"Machine not found"}`: no machine in use with that id (a retired printer is not one) |
+| 409 | `{"error":"This printer does not keep a history Khayt can read. …","code":"no-history"}`: not a Klipper (Moonraker) printer, or under service |
+| 502 | `{"error":"Could not read the printer's history: …","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`) |
+
+### `POST /api/orders/{id}/printed-outside`
+
+> **Served by both apps** (Nov 2026, drafts), through the shared rule
+> `lib/lan-rest.js` `printedOutside`: `lib/lan-server.js` now, the Mac's
+> `LanServer.swift` next. Unserved, it is the generic `404 {"error":"Not found"}`.
+
+Keep a print from the printer's history with this job, as the computers' own "Printed outside Khayt…" sheet does. Body: `{"machineId":"…","historyId":"0000A1","finish":false}`.
+
+**The phone never sends a path or a URL.** The computer re-reads the printer's history and camera folder itself, finds `historyId` there, and matches the time-lapse itself. Any other field in the body is ignored, including a `printerTimelapse` or a video name.
+
+**ONE write:**
+- `machineId` on the job (and its `machine` name);
+- `printerTimelapse` (camera file names, never a URL: `lib/webcam.js timelapseRecord`), only when the job has none yet;
+- when `finish` is `true`, the ordinary move to `completed`. It is the same gate and effects as `PATCH /api/orders/{id}` `{"status":"completed"}`, and is skipped for a job that is already finished.
+
+It is not a send: no `printRuns`.
+
+**Requires a signed, enrolled phone** (the bare PIN or a token: `403 device-key-required`). **Role:** `orders:write`. Unknown orders and machines, a quote, and a printer that keeps no history are refused **before** the printer is asked anything.
+
+**Response 200** (signed): `{"ok":true,"order":{"id":"…","status":"printing","machineId":"…","machine":"Baby U1"},"timelapseKept":true}`. The desktop's window takes the changed fields through `lan-order-updated`, as for a status move.
+
+**Refusals:**
+
+| Status | Body |
+|---|---|
+| 400 | `{"error":"finish must be true or false"}`, or invalid JSON |
+| 404 | `{"error":"Order not found"}`, or `{"error":"Machine not found"}` |
+| 409 | `code: "not-for-this-job"`: a quote, or a cancelled, shipped or delivered job |
+| 409 | `code: "no-history"`: as for the history route |
+| 409 | `code: "not-in-history"`: `historyId` is not in the printer's recent history any more (read it again) |
+| 409 | `{"error":"Move refused","code":…}`: `finish` was refused by the status rule, as `PATCH` would be |
+| 502 | `code: "printer-unreadable"` |
+| 500 / 503 | `not-saved` / `busy`, as for `bed-clear` |
 
 ### `POST /api/orders/{id}/photos`
 

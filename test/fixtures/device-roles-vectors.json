@@ -908,6 +908,16 @@
    "POST",
    "/api/orders/o_123/timelapse/keep",
    "orders:write"
+  ],
+  [
+   "GET",
+   "/api/machines/m1/history",
+   "machines:read"
+  ],
+  [
+   "POST",
+   "/api/orders/o1/printed-outside",
+   "orders:write"
   ]
  ],
  "requests": [

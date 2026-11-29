@@ -1326,7 +1326,9 @@ function renderMachineQueues() {
     if (!machine || !(machine.printerApi && machine.printerApi.type && machine.printerApi.type !== 'none')) { toast(t('slicer.no_printer') || 'Assign this order to a machine with a printer API first.', 'error'); return; }
     const file = (order.attachedFiles || []).find(f => /\.(stl|3mf|obj|step|stp|gcode|gco|g|nc)$/i.test(f.filename || f.originalName || ''));
     if (!file) return;
-    const isGcode = /\.(gcode|gco|g|nc)$/i.test(file.filename || file.originalName || '');
+    // Sent as it is when it is already sliced and this printer runs it (a
+    // .gcode.3mf to a Bambu); otherwise sliced first (lib/printer-upload.js).
+    const isGcode = KhaytPrinterUpload.sendsAsIs(machine.printerApi && machine.printerApi.type, file.filename || file.originalName || '');
     const sl = settings.slicer || {};
     if (!isGcode && !sl.path) { toast(t('slicer.no_config'), 'error'); return; }
     const ok = await confirmModal(t(isGcode ? 'slicer.send_gcode_confirm' : 'slicer.start_confirm', { name: machine.name }));
@@ -1334,7 +1336,7 @@ function renderMachineQueues() {
     toast(t('slicer.sending') || 'Slicing & sending…', 'info');
     try {
       const r = await window.hubAPI.printOrderFile({ orderFile: file.filename, machine, slicerPath: sl.path, args: sl.args, startPrint: true });
-      if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
+      if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
       toast(t('slicer.sent', { name: machine.name }), 'success');
       // The print has started: a failure to note it must not read as a failed
       // send, or the shop sends it a second time.
@@ -1344,7 +1346,7 @@ function renderMachineQueues() {
       // (printRuns[].sentAs, lib/printer-actuals.js actualsJob).
       try { recordPrintRun(order.id, machine.id, !!r.started, file.originalName || file.filename, r.filename); }
       catch (e) { console.warn('[kanban] could not record the print run', e); }
-    } catch (e) { toast(`${t('slicer.fail')} ${explainRefusal(e.message)}`, 'error'); }
+    } catch (e) { toast(`${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error'); }
   }
 
   // The job records the machine it was sent to (lib/print-runs.js), the same
