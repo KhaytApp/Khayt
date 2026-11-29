@@ -195,6 +195,9 @@ swift build -c release --product Khayt --package-path "$PKG" \
   -Xswiftc -Xfrontend -Xswiftc "$AI_PROTOCOLS"
 BIN="$PKG/.build/release/Khayt"
 [ -x "$BIN" ] || { echo "no binary at $BIN"; exit 1; }
+# AVKit must be LINKED, not only reached through `_AVKit_SwiftUI`: without it
+# "Watch timelapse" quits the app (Package.swift, KhaytApp's linkerSettings).
+otool -L "$BIN" | grep -q '/AVKit.framework/' || { echo "the app does not link AVKit: Watch timelapse would quit it"; exit 1; }
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
