@@ -46,7 +46,35 @@ final class Shop {
     private(set) var source: Source
     // Each one bumps `bookRevision`, which is how ⌘K knows its index is stale
     // (`Shop+GoTo.swift`) without being rebuilt on every keystroke.
-    private(set) var orders: [Order] = [] { didSet { bookRevision &+= 1 } }
+    private(set) var orders: [Order] = [] { didSet { bookRevision &+= 1; ordersSettled = false } }
+    /// The jobs as the last load decoded them, before anything was resolved
+    /// onto them (owed, figures, late): what a reload's read is compared with.
+    @ObservationIgnored private var ordersAsRead: [Order] = []
+    /// What the library's figures on screen were worked out from: the
+    /// models' revision, and the rest of `LoadFigures.Inputs` as rows.
+    @ObservationIgnored private var figuredFrom: (files: Int, inputs: FigureInputs)?
+    struct FigureInputs: Equatable, Sendable {
+        let machines: [JSONValue]
+        let settings: [String: JSONValue]
+        let orders: [JSONValue]
+        let nozzle: Double?
+    }
+    /// Nothing but a load, and the figures it resolves, has written `orders`
+    /// since: the rows on screen are `ordersAsRead`, resolved. Any other write
+    /// (an edit shown before it is saved) clears it, so the next reload puts
+    /// the book's rows back up whatever the comparison says.
+    @ObservationIgnored private var ordersSettled = false
+
+    /// Change every job at once, and say so once — or not at all. A loop over
+    /// `orders[i]` fired `didSet` per row: 4 × 28 revision bumps and redraw
+    /// notices on every reload of a 28-job book, for figures that had not moved.
+    private func patchOrders(_ change: (inout Order) -> Void) {
+        let settled = ordersSettled
+        var next = orders
+        for i in next.indices { change(&next[i]) }
+        if next != orders { orders = next }
+        ordersSettled = settled
+    }
     private(set) var files: [LibraryFile] = [] { didSet { bookRevision &+= 1; filesRevision &+= 1 } }
 
     /// The library on screen, patched in place by a library edit
@@ -66,7 +94,13 @@ final class Shop {
     /// chip, the Times printed range, the Last run and Printed sorts, ⌘J, the
     /// inspector and the phone's library all read the same answer.
     func withPrintHistory(_ next: [LibraryFile]) -> [LibraryFile] {
-        let history = printHistory
+        Self.withPrintHistory(next, history: printHistory)
+    }
+
+    /// `withPrintHistory`, off the main thread: a reload asks it of the book it
+    /// read, to tell whether the library on screen would change at all.
+    nonisolated static func withPrintHistory(_ next: [LibraryFile],
+                                             history: [String: PrintHistory.Entry]) -> [LibraryFile] {
         guard !history.isEmpty || next.contains(where: { $0.printed != nil }) else { return next }
         return next.map { file in
             var f = file
@@ -991,7 +1025,8 @@ final class Shop {
         // are read (`lockReady`), and nobody signed in. A reload of the same
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
-        if source != next { lockReady = false; lockSessionId = nil; clearPrivacyProblem() }
+        let sourceChanged = source != next
+        if sourceChanged { lockReady = false; lockSessionId = nil; clearPrivacyProblem() }
         source = next
         problem = nil
         skipped = []
@@ -1019,6 +1054,23 @@ final class Shop {
             // by the time the rows below are taken, a write has landed in
             // between, and its rows are the newer ones.
             var readMark = libraryEpoch
+            // ── A RELOAD THAT CHANGES NOTHING COSTS NOTHING ──────────────
+            //
+            // Almost every write ends in a reload, and nearly all of them
+            // leave the library as it was. Assigning it anyway moved
+            // `filesRevision`, which threw away every library memo, so the
+            // next draw re-filtered and re-sorted every model on the main
+            // thread, and the selection was cleared under the shop's hand
+            // (Mac hang plan, Nov 29: "the app hangs a lot"). So the read
+            // compares what it found with what was on screen when it began,
+            // off the main thread, and the screen is left alone when they are
+            // the same AND nothing has changed it since (the revisions).
+            let shownFiles = files, shownOrders = ordersAsRead, ordersWereSettled = ordersSettled
+            let filesStamp = filesRevision, bookStamp = bookRevision
+            var sameLibrary = false, sameOrders = false
+            let shownLibraryRows = libraryRows, shownFileRows = fileRows
+            let libraryRowsStamp = libraryRowsRevision, fileRowsStamp = fileRowsRevision
+            var sameLibraryRows = false, sameFileRows = false
             switch next {
             case .sample:
                 guard let url = AppResources.bundle.url(forResource: "sample-shop", withExtension: "json"),
@@ -1064,10 +1116,15 @@ final class Shop {
                         // reload, and every phone fold and cloud pull reloads
                         // (Mac review, Nov 2026). A job that will not decode
                         // is reported as before, so nil only on a thrown read.
+                        let orders = try? Self.decodeOrders(raw)
+                        let history = PrintHistory.byFile(Self.rows(raw, "printLog"))
+                        let printRows = Self.rows(raw, "printFiles")
                         return BookRead(root: raw, files: files.items, skipped: files.skipped, holds: holds,
-                                        orders: try? Self.decodeOrders(raw),
-                                        history: PrintHistory.byFile(Self.rows(raw, "printLog")),
-                                        fromRollback: fromRollback)
+                                        orders: orders, history: history, fromRollback: fromRollback,
+                                        sameLibrary: Self.withPrintHistory(files.items, history: history) == shownFiles,
+                                        sameOrders: orders?.items == shownOrders,
+                                        sameLibraryRows: printRows == shownLibraryRows,
+                                        sameFileRows: printRows == shownFileRows)
                     }
                     if let hook = Self.afterBookReadForTests { await hook() }
                     // A later load started while this one was reading: it has
@@ -1085,6 +1142,10 @@ final class Shop {
                 }
                 library = (items: read.files, skipped: read.skipped)
                 if let orders = read.orders { preDecoded = (orders, read.history) }
+                sameLibrary = read.sameLibrary
+                sameOrders = read.sameOrders && read.orders != nil && ordersWereSettled
+                sameLibraryRows = read.sameLibraryRows
+                sameFileRows = read.sameFileRows
                 // This book is now the library on screen: a write it already
                 // holds, heard late, patches from THIS, never from older rows.
                 libraryShownSequence = max(libraryShownSequence, read.holds)
@@ -1104,31 +1165,61 @@ final class Shop {
             libraryEpoch += 1
             readMark = libraryEpoch
             let decoded = try preDecoded?.orders ?? Self.decodeOrders(root)
-            orders = decoded.items
+            // `bookRevision` unmoved: nothing has put other jobs (or models,
+            // or machines) up since the read's snapshot.
+            if !(sameOrders && ordersSettled && bookRevision == bookStamp) { orders = decoded.items }
+            ordersAsRead = decoded.items
+            ordersSettled = true
             skipped = decoded.skipped
-            machines = Self.decode(root, "machines", as: Machine.self)
-            spools = Self.decode(root, "inventory", as: Spool.self)
-            consumables = Self.decode(root, "consumables", as: Consumable.self)
+            // A few dozen rows each: compared here, assigned only if changed,
+            // so the screens that read them are not redrawn for nothing.
+            let nextMachines = Self.decode(root, "machines", as: Machine.self)
+            if nextMachines != machines { machines = nextMachines }
+            let nextSpools = Self.decode(root, "inventory", as: Spool.self)
+            if nextSpools != spools { spools = nextSpools }
+            let nextConsumables = Self.decode(root, "consumables", as: Consumable.self)
+            if nextConsumables != consumables { consumables = nextConsumables }
             let decodedFiles = library ?? Self.decodeFiles(root)
             // The jobs this book holds, before the models are shown: what
             // each model's finished jobs say is put on it as it goes up.
             printHistory = preDecoded?.history ?? PrintHistory.byFile(Self.rows(root, "printLog"))
-            files = withPrintHistory(decodedFiles.items)
+            // Left alone only when the read matched the screen, nothing has
+            // patched the library since (`filesRevision`), and no edit is
+            // waiting to be put back over it.
+            let libraryUnchanged = sameLibrary && filesRevision == filesStamp && pendingLibraryChanges.isEmpty
+            if !libraryUnchanged { files = withPrintHistory(decodedFiles.items) }
             skipped += decodedFiles.skipped
             // In the same breath, not after the seconds of work below: a
             // model being deleted must not reappear (and be choosable) for
             // the length of a reload.
             reapplyPendingLibraryChanges()
-            libraryGroupKinds = GroupKinds.read(Self.settings(root))
-            libraryGroupCovers = GroupKinds.covers(Self.settings(root))
+            let groupKinds = GroupKinds.read(Self.settings(root))
+            if groupKinds != libraryGroupKinds { libraryGroupKinds = groupKinds }
+            let covers = GroupKinds.covers(Self.settings(root))
+            if covers != libraryGroupCovers { libraryGroupCovers = covers }
             if let hook = Self.whileLoadingForTests { await hook() }
             if overtaken() { return }
             libraryRoots = next.build.map { build in
                 LibraryLocation.resolveRoots(settings: Self.librarySettings(root),
                                              defaultRoot: LibraryLocation.defaultRoot(for: build))
             }
-            fileSelection = []
-            groupSelection = []
+            // ── THE SELECTION SURVIVES A RELOAD ──────────────────────────
+            //
+            // Another book: nothing carries over. The same book: a background
+            // sync or a phone write no longer drops what the shop has chosen.
+            // A model that is gone is let go; group tiles, whose paths a
+            // changed library can move, are let go only when it did change.
+            if sourceChanged {
+                fileSelection = []
+                groupSelection = []
+            } else if !libraryUnchanged {
+                if !fileSelection.isEmpty {
+                    let here = Set(files.lazy.map(\.id))
+                    let kept = fileSelection.filter(here.contains)
+                    if kept != fileSelection { fileSelection = kept }
+                }
+                if !groupSelection.isEmpty { groupSelection = [] }
+            }
             // Read, never taken. This app does not write, and a reader that
             // claimed ownership would lock a shop out of its own app for
             // nothing. When writing arrives, this is the check that gates it.
@@ -1157,7 +1248,11 @@ final class Shop {
                 // Owed a write only for jobs it can be written to (`writable`).
                 owedPartIds = !Self.writable(made, in: Self.rows(root, "printLog")).isEmpty
                 root["printLog"] = .array(made.orders)
-                if let again = try? Self.decodeOrders(root) { orders = again.items }
+                if let again = try? Self.decodeOrders(root) {
+                    if again.items != orders { orders = again.items }
+                    ordersAsRead = again.items
+                    ordersSettled = true
+                }
             }
             // `settings.lang` and not the system language: a Riyadh shop on an
             // English Mac still keeps its book in Arabic, and the book is what
@@ -1254,7 +1349,8 @@ final class Shop {
                 // are newer than this read's (`readMark`).
                 fileRows = libraryShownRows
             } else if case .array(let library)? = root["printFiles"] {
-                fileRows = library
+                // The same rows, untouched since the read began: left as they are.
+                if !(sameFileRows && fileRowsRevision == fileRowsStamp) { fileRows = library }
             } else {
                 fileRows = []
             }
@@ -1275,7 +1371,10 @@ final class Shop {
             let catalogued = (try? await engine?.catalogue(
                 productRows, language: words.language, settings: Self.settings(root))) ?? []
             if overtaken() { return }
-            catalogueRows = catalogued
+            // With the planned rates the last report put on them
+            // (`stampPerHour`), or every reload "changes" the catalogue.
+            let nextCatalogue = Self.stamped(catalogued, perHour: profitPerHour)
+            if nextCatalogue != catalogueRows { catalogueRows = nextCatalogue }
             // The first of two products sharing an id wins, as in every other
             // id-keyed map: a book an older build wrote with a duplicated
             // product must open, not trap on every launch.
@@ -1334,11 +1433,12 @@ final class Shop {
             if case .array(let saved)? = root[MessageTemplate.collection] {
                 messageTemplates = MessageTemplate.from(saved)
             } else { messageTemplates = [] }
-            clients = Self.decodeClients(root)
+            let nextClients = Self.decodeClients(root)
+            if nextClients != clients { clients = nextClients }
             let names = (try? await engine?.customerNames(
                 clientRows, language: words.language, settings: Self.settings(root))) ?? [:]
             if overtaken() { return }
-            clientNames = names
+            if names != clientNames { clientNames = names }
             await keepTheDaysBackup()
             if overtaken() { return }
             expenses = Self.decode(root, "expenses", as: Expense.self)
@@ -1360,11 +1460,29 @@ final class Shop {
             let kinds = (try? await engine?.machineKinds(machineRows)) ?? [:]
             if overtaken() { return }
             machineKinds = kinds
+            // ── THE SAME QUESTION, NOT ASKED AGAIN ───────────────────────
+            //
+            // Every model's figures come from the models, the machines, the
+            // settings and the jobs. A reload that changed none of them was
+            // working every figure out again and putting it up, which moved
+            // `libraryDerivedRevision` and threw the library's memos away.
+            // Comparing the answers instead is 16k fits each holding a
+            // machine row: seconds on the main thread. So the QUESTION is
+            // compared, off it: the models by revision, the rest as rows.
+            let figureInputs = FigureInputs(
+                machines: Self.modelMachineRows(machineRowsInUse, kinds: kinds),
+                settings: Self.settings(root), orders: orderRows, nozzle: nozzleForRisk)
+            var sameFigures = false
+            if let held = figuredFrom, held.files == filesRevision {
+                sameFigures = (try? await BookWork.run { held.inputs == figureInputs }) ?? false
+                if overtaken() { return }
+            }
+            if !(sameFigures && figuredFrom?.files == filesRevision) {
             let figured = files
             let worked = await LoadFigures.work(
-                .init(files: figured, machines: Self.modelMachineRows(machineRowsInUse, kinds: kinds),
-                      settings: Self.settings(root),
-                      orders: orderRows, nozzle: nozzleForRisk),
+                .init(files: figured, machines: figureInputs.machines,
+                      settings: figureInputs.settings,
+                      orders: figureInputs.orders, nozzle: figureInputs.nozzle),
                 engine: engine, wanted: { generation == self.loadGeneration })
             if let hook = Self.whileFiguringForTests { await hook() }
             guard let worked, !overtaken() else { return }
@@ -1381,6 +1499,8 @@ final class Shop {
             // Merged, as `judge` always did one model at a time: a summary
             // the rule could not judge keeps the report it had.
             risks.merge(figures.risks) { _, new in new }
+            figuredFrom = (filesRevision, figureInputs)
+            }
             let when = try? await engine?.riskWhen(settings: Self.settings(root))
             if overtaken() { return }
             riskWhen = when
@@ -1424,7 +1544,7 @@ final class Shop {
             if libraryEpoch != readMark {
                 libraryRows = libraryShownRows
             } else if case .array(let rows)? = root["printFiles"] {
-                libraryRows = rows
+                if !(sameLibraryRows && libraryRowsRevision == libraryRowsStamp) { libraryRows = rows }
             } else {
                 libraryRows = []
             }
@@ -1734,9 +1854,7 @@ final class Shop {
         guard let owed = try? await engine.owedByOrder(
             rows, settings: Self.settings(root), clients: clients,
             currencies: Invoice.currencyTable(self)), ticket == loadGeneration else { return }
-        for i in orders.indices {
-            if let amount = owed[orders[i].id] { orders[i].owedResolved = amount }
-        }
+        patchOrders { if let amount = owed[$0.id] { $0.owedResolved = amount } }
         // Kept whole, not just on the rows: `payment-reminder` asks what each
         // order still owes, converted, and this is the converted answer.
         owedByOrderId = owed
@@ -1745,7 +1863,7 @@ final class Shop {
         if let billedPaid = try? await engine.billedAndPaidByOrder(
             rows, settings: Self.settings(root), clients: clients,
             currencies: Invoice.currencyTable(self)), ticket == loadGeneration {
-            for i in orders.indices { orders[i].billedPaidResolved = billedPaid[orders[i].id] }
+            patchOrders { $0.billedPaidResolved = billedPaid[$0.id] }
         }
         // And each job's figures in its OWN currency, for the rows that print
         // money beside the job's currency mark — owed, billed, and the price
@@ -1753,7 +1871,7 @@ final class Shop {
         let figures = try? await engine.orderFigures(rows, settings: Self.settings(root), clients: clients)
         guard ticket == loadGeneration else { return }
         if let figures {
-            for i in orders.indices { orders[i].figures = figures[orders[i].id] }
+            patchOrders { $0.figures = figures[$0.id] }
         }
         let jobs: [JSONValue]
         if case .array(let rows)? = root["printLog"] { jobs = rows } else { jobs = [] }
@@ -1774,7 +1892,7 @@ final class Shop {
         let ticket = loadGeneration
         guard let late = try? await engine.lateOrders(
             rows, machines: fleet, settings: settings, now: now), ticket == loadGeneration else { return }
-        for i in orders.indices { orders[i].isLateResolved = late.contains(orders[i].id) }
+        patchOrders { $0.isLateResolved = late.contains($0.id) }
         // Each job's next step, from the shared rule, with the same late list
         // (`Shop+NextStep`). Read-only is this app's to say per person and
         // per book, at the control (`canMoveJobs`), so the rule is not told.
@@ -3843,4 +3961,14 @@ struct BookRead: Sendable {
     var history: [String: PrintHistory.Entry]
     /// The book would not parse and its rollback was opened in its place.
     var fromRollback = false
+    /// The library this read puts up is the one on screen when it began, and
+    /// the jobs likewise: compared OFF the main thread (16k models, ~19 ms).
+    var sameLibrary = false
+    var sameOrders = false
+    /// The raw print-file rows are the ones `libraryRows` / `fileRows` held
+    /// when the read began. Compared off the main thread too: assigning them
+    /// made Observation compare 16k rows on it, and moved the revisions the
+    /// library's memos and its chip counts are keyed on.
+    var sameLibraryRows = false
+    var sameFileRows = false
 }

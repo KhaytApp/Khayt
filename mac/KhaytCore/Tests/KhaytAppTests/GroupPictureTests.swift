@@ -144,7 +144,7 @@ struct GroupPictureTests {
         #expect(grid.components(separatedBy: "GroupPictureItems(shop: shop, path:").count - 1 == 2,
                 "the tile's right-click and the crumb both offer the picture")
         let shop = MenuCoverageTests.source("Shop.swift")
-        #expect(shop.contains("libraryGroupCovers = GroupKinds.covers(Self.settings(root))"))
+        #expect(shop.contains("let covers = GroupKinds.covers(Self.settings(root))"))
     }
 
     @Test("the words exist in English and Arabic")
