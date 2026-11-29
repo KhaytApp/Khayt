@@ -12,7 +12,8 @@ import KhaytCore
 /// write. Every "write, then await the reload" path in the app had it; the
 /// full suite's crowded main thread is what made the background reloads
 /// (part ids, slicer figures) land in that window.
-/// In `LibraryEditPerfTests`: it sets the support folder and the load hooks.
+/// In `LibraryEditPerfTests`, which is `@Suite(.serialized)`: it sets the
+/// support folder and the load hooks, both shared statics.
 extension LibraryEditPerfTests {
     @Test("an overtaken load returns only once the newer one has put the book up")
     @MainActor func overtakenLoadWaitsForTheNewer() async throws {
