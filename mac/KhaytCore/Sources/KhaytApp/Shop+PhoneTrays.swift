@@ -222,7 +222,7 @@ extension Shop {
         if let error = linked.error { throw TrayRefused(status: 409, reason: error) }
         let changed = Set(linked.changed)
         work["machines"] = .array(linked.machines.map { row -> JSONValue in
-            guard changed.contains(recordId(row)), case .object(var m) = row else { return row }
+            guard let id = recordId(row), changed.contains(id), case .object(var m) = row else { return row }
             StoreWriter.stamp(&m)
             return .object(m)
         })
