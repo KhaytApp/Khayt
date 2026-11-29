@@ -1276,7 +1276,13 @@ async function restoreSnapshotForWindow(parsed, event, label) {
   // `__refused` travels with the book (normalizeStoreSnapshot drops keys it
   // does not know), so the window can skip "Restore successful" over a
   // restore that put parts back as they were (correctness review of #2609).
-  return JSON.stringify(refused.length ? Object.assign({}, r.masked, { __refused: refused }) : r.masked);
+  // `__reenter`: secrets the restore could not carry forward and left empty,
+  // named by area (and machine) for the window's "set these again" line.
+  // Never a value (lib/secret-names.js).
+  const extra = {};
+  if (refused.length) extra.__refused = refused;
+  if (Array.isArray(r.reenter) && r.reenter.length) extra.__reenter = r.reenter;
+  return JSON.stringify(Object.keys(extra).length ? Object.assign({}, r.masked, extra) : r.masked);
 }
 
 ipcMain.handle('hub:restore-backup', async (event, backupPath) => {
