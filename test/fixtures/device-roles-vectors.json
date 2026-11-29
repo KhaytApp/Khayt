@@ -756,6 +756,16 @@
    "GET",
    "/api/printer/m1/bed-clear",
    "owner"
+  ],
+  [
+   "GET",
+   "/api/machines/m1/history",
+   "machines:read"
+  ],
+  [
+   "POST",
+   "/api/orders/o1/printed-outside",
+   "orders:write"
   ]
  ],
  "requests": [
