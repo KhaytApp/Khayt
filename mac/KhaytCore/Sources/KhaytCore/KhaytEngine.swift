@@ -234,6 +234,10 @@ public actor KhaytEngine {
         // converter applies for that. Pure; reads `loaded-colours` above it
         // through its global for the material family.
         "spool-match",
+        // Which LOADED head each filament of a slice prints from, a U1's heads
+        // read with their run-out sensors, and a project's objects moved onto
+        // them (P0, Nov 29). Reads `loaded-colours` and `color-mix` above it.
+        "head-map",
         // Groups and categories. Pure, and bundled rather than ported because
         // the rule that matters is not the reading — it is that a name matching
         // one already in use IS that name and adopts its spelling. "Saudi Kings"
@@ -1208,6 +1212,9 @@ public actor KhaytEngine {
         // preset flags (Nov 27 2026): what to slice, the settings member, and
         // the model XML the Mac's streaming writer is held to.
         "slicer-project",
+        // The picture block a headless slice lacks, from the project's own
+        // plate picture: sizes, block and where it goes (P0, Nov 29).
+        "gcode-thumbnail",
         // One spool, one head: linking takes a spool out of every other head
         // (Baby U1, Nov 27 2026: one spool in two heads).
         "head-spools",
@@ -4679,6 +4686,8 @@ public actor KhaytEngine {
         public let machine: JSONValue?
         public let process: JSONValue?
         public let filament: JSONValue?
+        /// One filament preset per head slot, when `want.filaments` asked.
+        public let filaments: [JSONValue]?
     }
 
     /// The printer, print and filament presets for a bare-model slice, chosen
@@ -4691,7 +4700,7 @@ public actor KhaytEngine {
     /// `inherits` — can walk it anywhere else. A file over 4 MB reads as
     /// nothing; a preset is a few kilobytes.
     public func choosePresets(conf: String, user: String, system: String,
-                              bundled: String) throws -> PresetChoice {
+                              bundled: String, want: JSONValue? = nil) throws -> PresetChoice {
         // Symlinks RESOLVED, on the roots and on every path, before the
         // inside-the-roots test: a link under user/ naming a file elsewhere
         // passed a test on the text of the path, and was read. Only regular
@@ -4724,18 +4733,18 @@ public actor KhaytEngine {
             "__kioRead": readText, "__kioList": listDir, "__kioIsFile": isFile,
         ]) {
             try runtime.call2("""
-                (function (roots) {
+                (function (roots, want) {
                   var io = {
                     readText: function (p) { var t = __kioRead(p); if (t == null) throw new Error('unreadable'); return t; },
                     listDir: function (p) { return __kioList(p); },
                     isFile: function (p) { return __kioIsFile(p); },
                     join: function () { return Array.prototype.slice.call(arguments).filter(Boolean).join('/'); }
                   };
-                  return KhaytSlicerPresets.choosePresets(io, roots);
-                })(ARG0)
+                  return KhaytSlicerPresets.choosePresets(io, roots, want || undefined);
+                })(ARG0, ARG1)
                 """,
                 [.object(["conf": .string(conf), "user": .string(user),
-                          "system": .string(system), "bundled": .string(bundled)])],
+                          "system": .string(system), "bundled": .string(bundled)]), want ?? .null],
                 as: PresetChoice.self)
         }
     }
@@ -4752,9 +4761,112 @@ public actor KhaytEngine {
     // carrying the same presets slices. See the module's header.
 
     /// The three chosen presets as one `project_settings.config`.
-    public func projectSettingsJson(machine: JSONValue, process: JSONValue, filament: JSONValue) throws -> String {
-        try runtime.call2("KhaytSlicerPresets.projectSettingsJson(ARG0, ARG1, ARG2)",
-                          [machine, process, filament], as: String.self)
+    /// `filament` may be an ARRAY, one preset per head slot, with `colours`
+    /// saying what each slot holds (`lib/head-map.js`).
+    public func projectSettingsJson(machine: JSONValue, process: JSONValue, filament: JSONValue,
+                                    colours: [String]? = nil) throws -> String {
+        try runtime.call2("KhaytSlicerPresets.projectSettingsJson(ARG0, ARG1, ARG2, ARG3)",
+                          [machine, process, filament,
+                           colours.map { .object(["colours": .array($0.map(JSONValue.string))]) } ?? .null],
+                          as: String.self)
+    }
+
+    // MARK: - Which loaded head each filament prints from (`lib/head-map.js`)
+    //
+    // P0, Nov 29 2026: a U1 job was sliced for one filament on T0 while head 1
+    // was empty. See the module's header.
+
+    public struct LoadedHead: Codable, Sendable, Equatable {
+        public let slot: Int
+        public let hex: String?
+        public let material: String?
+        public let runout: Bool?
+        public init(slot: Int, hex: String?, material: String?, runout: Bool? = nil) {
+            self.slot = slot; self.hex = hex; self.material = material; self.runout = runout
+        }
+    }
+
+    public struct ProjectFilament: Codable, Sendable, Equatable {
+        public let index: Int
+        public let type: String
+        public let colour: String
+        public let preset: String
+    }
+
+    public struct HeadMap: Decodable, Sendable, Equatable {
+        public struct Assign: Decodable, Sendable, Equatable {
+            public let index: Int
+            public let head: Int
+            public let deltaE: Double?
+        }
+        public struct Problem: Decodable, Sendable, Equatable {
+            public let index: Int
+            public let code: String
+            public let head: Int?
+            public let deltaE: Double?
+        }
+        public let ok: Bool
+        public let assign: [Assign]
+        public let problems: [Problem]
+    }
+
+    /// A U1's heads from its `print_task_config` and motion-sensor objects.
+    public func u1Heads(printTaskConfig: JSONValue, sensors: JSONValue) throws -> [LoadedHead] {
+        try runtime.call2("KhaytHeadMap.fromU1(ARG0, ARG1)", [printTaskConfig, sensors], as: [LoadedHead].self)
+    }
+
+    public func projectFilaments(_ config: JSONValue) throws -> [ProjectFilament] {
+        try runtime.call2("KhaytHeadMap.projectFilaments(ARG0)", [config], as: [ProjectFilament].self)
+    }
+
+    public func usedFilaments(modelSettings: String) throws -> [Int] {
+        try runtime.call2("KhaytHeadMap.usedFilaments(ARG0)", [.string(modelSettings)], as: [Int].self)
+    }
+
+    public func mapToHeads(_ filaments: [ProjectFilament], loaded: [LoadedHead]) throws -> HeadMap {
+        let fils = try JSONValue.decode(JSONValue.self, from: JSONEncoder().encode(filaments))
+        let heads = try JSONValue.decode(JSONValue.self, from: JSONEncoder().encode(loaded))
+        return try runtime.call2("KhaytHeadMap.mapToHeads(ARG0, ARG1)", [fils, heads], as: HeadMap.self)
+    }
+
+    public struct Remapped: Decodable, Sendable { public let ok: Bool; public let xml: String?; public let code: String? }
+
+    /// `model_settings.config` with each object on its head; refused for a
+    /// painted model that would move.
+    public func remapExtruders(modelSettings: String, assign: [HeadMap.Assign], painted: Bool) throws -> Remapped {
+        let list = JSONValue.array(assign.map { .object(["index": .number(Double($0.index)), "head": .number(Double($0.head))]) })
+        return try runtime.call2("KhaytHeadMap.remapExtruders(ARG0, ARG1, ARG2)",
+                                 [.string(modelSettings), list, .object(["painted": .bool(painted)])], as: Remapped.self)
+    }
+
+    /// Per head slot, the project filament it carries (nil for none).
+    public func headSlots(_ assign: [HeadMap.Assign], count: Int) throws -> [Int?] {
+        let list = JSONValue.array(assign.map { .object(["index": .number(Double($0.index)), "head": .number(Double($0.head))]) })
+        return try runtime.call2("KhaytHeadMap.slots(ARG0, ARG1)", [list, .number(Double(count))], as: [Int?].self)
+    }
+
+    // MARK: - A picture inside a sliced G-code (`lib/gcode-thumbnail.js`)
+
+    public struct ThumbnailSize: Decodable, Sendable, Equatable { public let w: Int; public let h: Int }
+
+    /// The sizes the G-code's own `thumbnails` setting asks for (from its text).
+    public func thumbnailSizes(gcodeText: String) throws -> [ThumbnailSize] {
+        try runtime.call2("KhaytGcodeThumbnail.sizes(KhaytGcodeThumbnail.setting(ARG0))", [.string(gcodeText)],
+                          as: [ThumbnailSize].self)
+    }
+
+    public func gcodeHasThumbnail(head: String) throws -> Bool {
+        try runtime.call2("KhaytGcodeThumbnail.has(ARG0)", [.string(head)], as: Bool.self)
+    }
+
+    /// The block for these PNGs, and the byte offset in `head` it goes at.
+    public func thumbnailBlock(_ images: [(w: Int, h: Int, png: Data)], head: String) throws -> (block: String, at: Int) {
+        let list = JSONValue.array(images.map {
+            .object(["w": .number(Double($0.w)), "h": .number(Double($0.h)), "base64": .string($0.png.base64EncodedString())])
+        })
+        let block = try runtime.call2("KhaytGcodeThumbnail.block(ARG0)", [list], as: String.self)
+        let at = try runtime.call2("KhaytGcodeThumbnail.insertAt(ARG0)", [.string(head)], as: Int.self)
+        return (block, at)
     }
 
     /// "stl", "add-config", "as-is" or "unsupported": what a slice runs on.
