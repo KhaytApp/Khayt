@@ -4488,6 +4488,7 @@
   "slicer.fail": "Slicing failed:",
   "slicer.crashed": "The slicer crashed ({why}). Try another slicer, or slice the file in the slicer itself.",
   "slicer.no_gcode": "The slicer produced no G-code.",
+  "slicer.not_sliced": "This file has to be sliced first.",
   "slicer.not_allowed": "That program is not allowed as a slicer: {name}",
   "slicer.not_set_up": "No slicer is set up.",
   "slicer.no_model": "That model file is not there.",

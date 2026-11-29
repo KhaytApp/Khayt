@@ -4488,6 +4488,7 @@
   "slicer.fail": "O fatiamento falhou:",
   "slicer.crashed": "O fatiador travou ({why}). Tente outro fatiador ou fatie o arquivo no próprio fatiador.",
   "slicer.no_gcode": "O fatiador não gerou G-code.",
+  "slicer.not_sliced": "Este arquivo precisa ser fatiado primeiro.",
   "slicer.not_allowed": "Esse programa não é permitido como fatiador: {name}",
   "slicer.not_set_up": "Nenhum fatiador está configurado.",
   "slicer.no_model": "Esse arquivo de modelo não está lá.",

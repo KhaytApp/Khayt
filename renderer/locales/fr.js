@@ -4487,6 +4487,7 @@
   "slicer.fail": "Échec de la découpe :",
   "slicer.crashed": "Le trancheur a planté ({why}). Essayez un autre trancheur, ou tranchez le fichier dans le trancheur lui-même.",
   "slicer.no_gcode": "Le trancheur n’a produit aucun G-code.",
+  "slicer.not_sliced": "Ce fichier doit d’abord être tranché.",
   "slicer.not_allowed": "Ce programme n’est pas autorisé comme trancheur : {name}",
   "slicer.not_set_up": "Aucun trancheur n’est configuré.",
   "slicer.no_model": "Ce fichier de modèle est introuvable.",
