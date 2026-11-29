@@ -123,7 +123,9 @@ enum SlicerProject {
         let out = outDir.appending(path: "khayt-project.3mf")
         do {
             switch plan {
-            case "add-config":
+            // A foreign project's settings are REPLACED the same way: `addConfig`
+            // drops the old member and writes the slicer's own.
+            case "add-config", "replace-config":
                 try addConfig(to: model, settings: settings, writing: out)
             case "stl":
                 guard let size = (try? FileManager.default.attributesOfItem(atPath: model.path))?[.size] as? Int,
