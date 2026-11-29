@@ -1,0 +1,1 @@
+- **Mac: the Library's filter chips recount faster after you change a model.** Editing, starring or deleting a model used to make Khayt work out every model's printer fit and figures again before the chips could update; now only the changed models are worked out again. On a 16,000-model library the longest freeze while recounting fell from about 0.5 s to about 0.3 s.
