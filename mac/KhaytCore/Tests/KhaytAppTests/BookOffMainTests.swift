@@ -35,7 +35,7 @@ struct BookOffMainTests {
     @Test("a reload decodes the jobs and their print history with the library, off the main thread")
     func reloadDecodesOffMain() {
         let shop = MenuCoverageTests.source("Shop.swift")
-        #expect(shop.contains("orders: try? Self.decodeOrders(raw)"))
+        #expect(shop.contains("let orders = try? Self.decodeOrders(raw)"))
         #expect(shop.contains("let decoded = try preDecoded?.orders ?? Self.decodeOrders(root)"))
     }
 
