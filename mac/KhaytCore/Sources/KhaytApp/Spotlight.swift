@@ -1,6 +1,7 @@
 import Foundation
 import CoreSpotlight
 import UniformTypeIdentifiers
+import os
 
 /// The shop's print library, in Spotlight.
 ///
@@ -128,6 +129,8 @@ final class Spotlight {
     /// the diff is always against what the pass before it handed over.
     private final class Ledger: @unchecked Sendable {
         var indexed: [String: String]?
+        /// The ledger saved by the last run has been read (or found unusable).
+        var loaded = false
     }
     private nonisolated static let ledger = Ledger()
 
@@ -225,7 +228,11 @@ final class Spotlight {
         }
         let roots = shop.libraryRoots?.roots
         let wording = printed
+        let book = shop.source.build?.rawValue ?? ""
+        lastShop = shop
         Self.queue.async {
+            Self.moveOffDefaultOnce()
+            Self.restoreLedger(book: book)
             guard let files = Self.indexable(source: gate.source, files: all,
                                              wanted: gate.wanted, lockOn: gate.lockOn) else {
                 // Not an early return with nothing done: a book that WAS
@@ -234,21 +241,34 @@ final class Spotlight {
                 Self.withdrawAll()
                 return
             }
-            let plan = Self.plan(before: Self.ledger.indexed, files: files)
-            guard !plan.isEmpty else { return }
-            Self.ledger.indexed = plan.now
-            let failed = Self.write(plan, printed: wording, roots: roots)
-            guard let failed else { return }
-            // Spotlight declining is not worth a banner — nobody asked for
-            // this, it happens in the background, and the app is entirely
-            // usable without it. But what was indexed must be forgotten, or
-            // the failure is remembered as a success and the library stays
-            // out of search until something else changes.
-            Self.ledger.indexed = nil
+            guard let failed = Self.pass(files: files, book: book, printed: wording, roots: roots) else { return }
             Task { @MainActor in
                 Spotlight.shared.problem = failed
             }
         }
+    }
+
+    /// One pass, on `queue` (or a test's thread): the plan against what is
+    /// known, handed to the index. Why it failed, or nil.
+    nonisolated static func pass(files: [LibraryFile], book: String, printed: [Int: String],
+                                 roots: [String]?) -> String? {
+        let plan = Self.plan(before: Self.ledger.indexed, files: files)
+        guard !plan.isEmpty else { return nil }
+        Self.ledger.indexed = plan.now
+        let failed = Self.write(plan, printed: printed, roots: roots, book: book)
+        // Spotlight declining is not worth a banner — nobody asked for
+        // this, it happens in the background, and the app is entirely
+        // usable without it. But what was indexed must be forgotten, or
+        // the failure is remembered as a success and the library stays
+        // out of search until something else changes.
+        if failed != nil { Self.ledger.indexed = nil }
+        return failed
+    }
+
+    /// TESTS ONLY: as if the app had just launched (nothing known in memory).
+    nonisolated static func relaunchForTests() {
+        ledger.indexed = nil
+        ledger.loaded = false
     }
 
     /// The plan, handed to the index, on `queue`. Returns why it failed, or
@@ -258,32 +278,194 @@ final class Spotlight {
     /// on the main actor: a thumbnail on a NAS is a round trip, and an inline
     /// photo is a base64 decode of up to a few hundred kilobytes.
     private nonisolated static func write(_ plan: Plan, printed: [Int: String],
-                                          roots: [String]?) -> String? {
+                                          roots: [String]?, book: String) -> String? {
         let items = plan.changed.map {
             item(for: $0, printedTimes: printed[$0.printCount], roots: roots)
         }
-        let index = CSSearchableIndex.default()
-        let outcome = Outcome()
-        func wait(_ call: (@escaping @Sendable (Error?) -> Void) -> Void) {
-            guard outcome.error == nil else { return }
+        // The ledger on disk is no longer true from here until the batch ends.
+        try? FileManager.default.removeItem(at: ledgerURL)
+        // Withdraw first, so a model deleted from the book leaves the index.
+        // A domain delete is not one of the calls a batch takes (the header:
+        // "Batching is supported for indexSearchableItems
+        // deleteSearchableItemsWithIdentifiers"), so it goes before the batch.
+        if plan.everything, let error = index.deleteDomain(domain) { return error }
+        let token = UUID().uuidString
+        index.beginBatch()
+        var failed: String?
+        if !plan.everything, !plan.removed.isEmpty { failed = index.delete(identifiers: plan.removed) }
+        if failed == nil, !items.isEmpty { failed = index.add(items) }
+        // Ended always, so the index is never left inside a batch; the token is
+        // what proves the ledger below still describes it (`restoreLedger`).
+        let ended = index.endBatch(clientState: Data(token.utf8))
+        if let failed = failed ?? ended { return failed }
+        saveLedger(SavedLedger(token: token, book: book, indexed: plan.now))
+        return nil
+    }
+
+    // MARK: - The ledger, kept across launches (hang plan, Nov 29)
+    //
+    // It lived in memory only, so every launch began with nothing known: the
+    // first pass withdrew the whole domain and re-described every model —
+    // ~16,000 cards, thumbnails and inline photos — while the launch scan and
+    // the first sync ran (hang samples, 17:26). Now the ledger is saved, and
+    // trusted at launch only when the index itself proves it is current: the
+    // index keeps a client state (a token, < 250 bytes) that each pass ends
+    // its batch with, and loses it whenever it is emptied — Spotlight reset,
+    // rebuilt, or the domain withdrawn. Matching token: start from the saved
+    // ledger. Anything else: a full pass, as before. Test builds and the app
+    // in /Applications share a bundle identifier, so they share the index and
+    // its token: switching between them is a full pass, never a wrong one.
+
+    struct SavedLedger: Codable, Equatable {
+        var token: String
+        /// The book it describes (`StoreReader.Build.rawValue`).
+        var book: String
+        var indexed: [String: String]
+    }
+
+    /// Where the ledger is kept: this Mac's caches, never the book.
+    nonisolated(unsafe) static var ledgerURL: URL = {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return caches.appending(path: Bundle.main.bundleIdentifier ?? "app.khayt.mac")
+            .appending(path: "spotlight-ledger.json")
+    }()
+
+    nonisolated static func saveLedger(_ saved: SavedLedger) {
+        try? FileManager.default.createDirectory(at: ledgerURL.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
+        try? JSONEncoder().encode(saved).write(to: ledgerURL, options: .atomic)
+    }
+
+    /// Once per run, on `queue`: the saved ledger, if the index's own client
+    /// state proves it current and it describes this book; else nothing known.
+    nonisolated static func restoreLedger(book: String) {
+        guard !ledger.loaded else { return }
+        ledger.loaded = true
+        guard let data = try? Data(contentsOf: ledgerURL),
+              let saved = try? JSONDecoder().decode(SavedLedger.self, from: data),
+              saved.book == book, !book.isEmpty,
+              let state = index.lastClientState(), state == Data(saved.token.utf8) else {
+            log.notice("spotlight: no ledger the index vouches for; a full pass")
+            return
+        }
+        ledger.indexed = saved.indexed
+        log.notice("spotlight: ledger restored, \(saved.indexed.count, privacy: .public) items; an incremental pass")
+    }
+
+    nonisolated static let log = Logger(subsystem: "app.khayt.mac", category: "spotlight")
+
+    // MARK: - The index
+
+    /// What this file asks of the index. A protocol so the tests use a fake
+    /// one: no test writes into a real Mac's Spotlight.
+    protocol Index: AnyObject, Sendable {
+        func deleteDomain(_ domain: String) -> String?
+        func delete(identifiers: [String]) -> String?
+        func add(_ items: [CSSearchableItem]) -> String?
+        func beginBatch()
+        func endBatch(clientState: Data) -> String?
+        func lastClientState() -> Data?
+    }
+
+    /// The index this library lives in. NAMED, because batching and the client
+    /// state are unsupported on the default index (CSSearchableIndex.h:
+    /// "Batching is unsupported for the CSSearchableIndex returned by the
+    /// defaultSearchableIndex method").
+    nonisolated(unsafe) static var index: Index = NamedIndex(name: "app.khayt.mac.library")
+
+    final class NamedIndex: Index, @unchecked Sendable {
+        let index: CSSearchableIndex
+        /// Strong: the index holds its delegate weakly.
+        let delegate = Reindexer()
+        init(name: String) {
+            index = CSSearchableIndex(name: name)
+            index.indexDelegate = delegate
+        }
+        private func wait(_ call: (@escaping @Sendable (Error?) -> Void) -> Void) -> String? {
             let done = DispatchSemaphore(value: 0)
+            let outcome = Outcome()
             call { error in
                 if let error { outcome.error = String(describing: error) }
                 done.signal()
             }
             done.wait()
+            return outcome.error
         }
-        // Withdraw first, so a model deleted from the book leaves the index.
-        if plan.everything {
+        func deleteDomain(_ domain: String) -> String? {
             wait { index.deleteSearchableItems(withDomainIdentifiers: [domain], completionHandler: $0) }
-        } else if !plan.removed.isEmpty {
-            let removed = plan.removed
-            wait { index.deleteSearchableItems(withIdentifiers: removed, completionHandler: $0) }
         }
-        if !items.isEmpty {
+        func delete(identifiers: [String]) -> String? {
+            wait { index.deleteSearchableItems(withIdentifiers: identifiers, completionHandler: $0) }
+        }
+        func add(_ items: [CSSearchableItem]) -> String? {
             wait { index.indexSearchableItems(items, completionHandler: $0) }
         }
-        return outcome.error
+        func beginBatch() { index.beginBatch() }
+        func endBatch(clientState: Data) -> String? {
+            wait { index.endBatch(withClientState: clientState, completionHandler: $0) }
+        }
+        func lastClientState() -> Data? {
+            let done = DispatchSemaphore(value: 0)
+            let box = StateBox()
+            index.fetchLastClientState { data, _ in box.data = data; done.signal() }
+            done.wait()
+            return box.data
+        }
+        private final class StateBox: @unchecked Sendable { var data: Data? }
+    }
+
+    /// When Spotlight asks for its data again (its index was lost, or some
+    /// items could not be indexed): the ledger is forgotten — what it said is
+    /// no longer true — and the library is put in again. Acknowledged at once,
+    /// as the header allows for a client that keeps its state in batches.
+    final class Reindexer: NSObject, CSSearchableIndexDelegate, @unchecked Sendable {
+        func searchableIndex(_ searchableIndex: CSSearchableIndex,
+                             reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
+            Spotlight.queue.async {
+                Spotlight.ledger.indexed = nil
+                try? FileManager.default.removeItem(at: Spotlight.ledgerURL)
+            }
+            Task { @MainActor in Spotlight.shared.reindexAgain() }
+            acknowledgementHandler()
+        }
+
+        func searchableIndex(_ searchableIndex: CSSearchableIndex,
+                             reindexSearchableItemsWithIdentifiers identifiers: [String],
+                             acknowledgementHandler: @escaping () -> Void) {
+            Spotlight.queue.async {
+                for id in identifiers { Spotlight.ledger.indexed?[id] = nil }
+                try? FileManager.default.removeItem(at: Spotlight.ledgerURL)
+            }
+            Task { @MainActor in Spotlight.shared.reindexAgain() }
+            acknowledgementHandler()
+        }
+    }
+
+    /// The shop last indexed, for a reindex Spotlight asks for.
+    private weak var lastShop: Shop?
+    func reindexAgain() { if let lastShop { reindex(shop: lastShop) } }
+
+    /// Once ever on this Mac: this library out of the DEFAULT index, where it
+    /// lived before it had a named one of its own. Only this app's domain is
+    /// withdrawn, nothing else of anyone's. Marked done only when it worked,
+    /// so it is tried again until it does; doing it twice withdraws nothing.
+    nonisolated static let movedKey = "mac.spotlight.namedIndex"
+    nonisolated static func moveOffDefaultOnce() {
+        guard !UserDefaults.standard.bool(forKey: movedKey) else { return }
+        let done = DispatchSemaphore(value: 0)
+        let outcome = Outcome()
+        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain]) { error in
+            if let error { outcome.error = String(describing: error) }
+            done.signal()
+        }
+        done.wait()
+        if let failed = outcome.error {
+            log.error("spotlight: withdrawing \(domain, privacy: .public) from the default index failed: \(failed, privacy: .public)")
+            return
+        }
+        UserDefaults.standard.set(true, forKey: movedKey)
+        log.notice("spotlight: \(domain, privacy: .public) withdrawn from the default index (once)")
     }
 
     /// Where a completion handler leaves its error for the queue that is
@@ -332,10 +514,9 @@ final class Spotlight {
     /// Everything out, on `queue`.
     private nonisolated static func withdrawAll() {
         ledger.indexed = nil
-        let done = DispatchSemaphore(value: 0)
-        CSSearchableIndex.default()
-            .deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in done.signal() }
-        done.wait()
+        try? FileManager.default.removeItem(at: ledgerURL)
+        moveOffDefaultOnce()
+        _ = index.deleteDomain(domain)
     }
 
     /// Everything that would change what a result says, and nothing else.
