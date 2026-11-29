@@ -10,7 +10,7 @@ import KhaytCore
 struct SendModel3mfTests {
 
     @Test("a plain .3mf to a Klipper printer is a model to slice; a sliced Bambu project is not")
-    func rule() async throws {
+    @MainActor func rule() async throws {
         let engine = OperatorLockTests.sharedEngine
         let mine = try await engine.printerUploadCheck(type: "moonraker",
                                                        fileName: "Projekt - Standard - Size S - V4 Snapmaker U1.3mf")
