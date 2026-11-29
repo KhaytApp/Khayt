@@ -75,12 +75,26 @@ final class Shop {
         if next != orders { orders = next }
         ordersSettled = settled
     }
-    private(set) var files: [LibraryFile] = [] { didSet { bookRevision &+= 1; filesRevision &+= 1 } }
+    private(set) var files: [LibraryFile] = [] { didSet { bookRevision &+= 1; filesRevision &+= 1; refoldLibrary() } }
 
     /// The library on screen, patched in place by a library edit
     /// (`Shop+LibraryWrites.swift`) rather than by reloading the whole book.
     /// Only ever the book's own records: a put-aside model stays in here.
-    func showLibraryFiles(_ next: [LibraryFile]) { files = withPrintHistory(next) }
+    ///
+    /// `changed`: the models this edit touched, when the caller knows them. The
+    /// search's folded text of every OTHER model is then still current: only
+    /// these are dropped, to be folded again when next searched, and nothing
+    /// is refolded in the background (hang plan B: the first keystroke after
+    /// a save no longer pays for 15,885 models it did not touch).
+    func showLibraryFiles(_ next: [LibraryFile], changed: Set<LibraryFile.ID>? = nil) {
+        let memo = libraryMemo
+        let wasCurrent = memo.foldedRevision == filesRevision
+        files = withPrintHistory(next)
+        guard wasCurrent, let changed else { return }
+        for id in changed { memo.folded[id] = nil; memo.foldedKeys[id] = nil }
+        memo.foldedRevision = filesRevision
+        memo.refold?.cancel()
+    }
 
     /// Each model's history off the jobs (`PrintHistory`, `lib/print-history.js`),
     /// worked out once per book read — O(jobs) — and put on the models as they
