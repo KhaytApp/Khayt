@@ -280,6 +280,10 @@ final class LanServer {
         /// A body streamed to disk instead of held in `body` — only a slicer
         /// upload (`LanServer+SlicerUpload`). Deleted once answered.
         var bodyFile: URL? = nil
+        /// The connection may carry another request after this one: HTTP/1.1,
+        /// the client did not say `Connection: close`, and nothing arrived past
+        /// this request's own bytes (see `serve`). Set by `readRequest`.
+        var persistent = false
         /// An API token was presented, verified, and holds the scope this
         /// route needs (`LanServer+Rest`). Set by the server, never the wire.
         var tokenScoped = false
@@ -628,9 +632,18 @@ final class LanServer {
                     // can hold a megabyte of body, and nothing stopped a
                     // visitor opening thousands. Sep 2026 scan.
                     let who = Self.throttleKey(Self.remote(of: connection))
-                    guard self.open < Self.maxConnections,
-                          (self.openBy[who] ?? 0) < Self.maxConnectionsPerAddress else {
-                        connection.cancel(); return
+                    // A connection only WAITING for its next request (keep-
+                    // alive) gives way to one with a request: the oldest idle
+                    // one from this address, else the oldest idle one at all,
+                    // is closed and this one is served. Its count goes when
+                    // its `serve` unwinds, a moment later.
+                    let atCap = self.open >= Self.maxConnections
+                    let atAddressCap = (self.openBy[who] ?? 0) >= Self.maxConnectionsPerAddress
+                    if atCap || atAddressCap {
+                        guard let victim = Self.idleToClose(self.waiting, who: who, addressOnly: atAddressCap && !atCap)
+                        else { connection.cancel(); return }
+                        self.waiting[victim].connection.cancel()
+                        self.waiting.remove(at: victim)
                     }
                     self.open += 1
                     self.openBy[who, default: 0] += 1
@@ -726,16 +739,43 @@ final class LanServer {
         defer { if slot.held { largeBodies -= 1 } }
         defer { if slot.slicer { slicerUploads -= 1 } }
         do {
-            guard let request = try await readRequest(connection, on: queue, remote: remote, slot: slot) else { return }
-            // The spooled body goes once it is answered, BEFORE the answer is
-            // written: removed in a defer it outlived the reply, and a client
-            // that looked straight after its 201 could still find it.
-            let response: Response
-            do {
-                defer { if let file = request.bodyFile { try? FileManager.default.removeItem(at: file) } } // scratch
-                response = await respond(to: request)
+            // ── ONE CONNECTION, SEVERAL REQUESTS (keep-alive) ─────────────
+            //
+            // Every reply said `Connection: close`, so a phone opening the
+            // dashboard paid a new TCP handshake for each of its dozen
+            // requests. Now an ordinary HTTP/1.1 request leaves the connection
+            // open for the next, idle for at most `keepAliveIdle` and for at
+            // most `keepAliveMax` requests. Uploads, large bodies, refusals
+            // and anything pipelined still close after their answer, exactly
+            // as before.
+            var served = 0
+            var idle: TimeInterval? = nil
+            let who = Self.throttleKey(Self.remote(of: connection))
+            while true {
+                // Waiting for a NEXT request is what may be given up for a new
+                // connection at the cap (see the listener).
+                let id = ObjectIdentifier(connection)
+                if idle != nil { self.waiting.append(IdleConnection(id: id, who: who, connection: connection)) }
+                let read: Request?
+                do {
+                    defer { self.waiting.removeAll { $0.id == id } }
+                    read = try await readRequest(connection, on: queue, remote: remote, slot: slot, idle: idle)
+                }
+                guard let request = read else { return }
+                // The spooled body goes once it is answered, BEFORE the answer is
+                // written: removed in a defer it outlived the reply, and a client
+                // that looked straight after its 201 could still find it.
+                let response: Response
+                do {
+                    defer { if let file = request.bodyFile { try? FileManager.default.removeItem(at: file) } } // scratch
+                    response = await respond(to: request)
+                }
+                served += 1
+                let again = Self.staysOpen(request, served: served, slotHeld: slot.held || slot.slicer)
+                try await write(response, method: request.method, to: connection, keepAlive: again)
+                guard again else { return }
+                idle = Self.keepAliveIdle
             }
-            try await write(response, method: request.method, to: connection)
         // ── A REFUSAL FROM THE HEAD IS ANSWERED, THEN LINGERED ON ─────────
         //
         // Each of these is decided before the body is read, so the client is
@@ -779,9 +819,12 @@ final class LanServer {
     /// deadline outlives the read, so a slow READER is never cut off halfway
     /// through the answer it asked for.
     private func readRequest(_ connection: NWConnection, on queue: DispatchQueue, remote: String,
-                             slot: LargeBodySlot = LargeBodySlot()) async throws -> Request? {
+                             slot: LargeBodySlot = LargeBodySlot(),
+                             idle: TimeInterval? = nil) async throws -> Request? {
         let headEnd = Data("\r\n\r\n".utf8)
-        let headPhase = try await Self.gather(connection, on: queue, from: Data(), timeout: readTimeout) { buffer in
+        // A kept-alive connection waits `idle` for its next request; the first
+        // waits the whole read timeout, as it always did.
+        let headPhase = try await Self.gather(connection, on: queue, from: Data(), timeout: idle ?? readTimeout) { buffer in
             if buffer.count > 64 * 1024 { throw URLError(.badServerResponse) }
             return buffer.range(of: headEnd) != nil
         }
@@ -879,19 +922,42 @@ final class LanServer {
         if body.count < length {
             // What is left of the client's time; a body that ends early is
             // taken short, as it always was.
-            let left = readTimeout - headPhase.waited
+            let left = idle == nil ? readTimeout - headPhase.waited : readTimeout
             body = try await Self.gather(connection, on: queue, from: body, timeout: left) { $0.count >= length }.data
         }
         // Bytes past the stated length (a pipelined request, or a client
-        // that over-sent) are not this request's body.
-        if body.count > length { body = Data(body.prefix(length)) }
+        // that over-sent) are not this request's body — and since they are
+        // dropped, the connection must not be read again: it closes.
+        let overSent = body.count > length
+        if overSent { body = Data(body.prefix(length)) }
         // The target: path and query, the query percent-decoded.
         let target = requestLine[1]
         let components = URLComponents(string: target.hasPrefix("/") ? "http://localhost\(target)" : target)
         var query: [String: String] = [:]
         for item in components?.queryItems ?? [] { query[item.name] = item.value ?? "" }
-        return Request(method: requestLine[0].uppercased(), path: components?.path ?? target,
-                       query: query, headers: headers, body: body, remote: remote, target: target)
+        var request = Request(method: requestLine[0].uppercased(), path: components?.path ?? target,
+                              query: query, headers: headers, body: body, remote: remote, target: target)
+        request.persistent = !overSent && Self.wantsKeepAlive(version: requestLine.count > 2 ? requestLine[2] : "",
+                                                               connection: headers["connection"])
+        return request
+    }
+
+    /// How long a kept-alive connection waits for its next request, and how
+    /// many it carries before closing anyway.
+    nonisolated static let keepAliveIdle: TimeInterval = 5
+    nonisolated static let keepAliveMax = 100
+
+    /// HTTP/1.1 is persistent unless the client says `close`; HTTP/1.0 is
+    /// not, and this server does not speak 1.0's keep-alive.
+    nonisolated static func wantsKeepAlive(version: String, connection: String?) -> Bool {
+        guard version.uppercased() == "HTTP/1.1" else { return false }
+        let tokens = (connection ?? "").lowercased().split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return !tokens.contains("close")
+    }
+
+    /// Whether this connection is read again after this answer.
+    nonisolated static func staysOpen(_ request: Request, served: Int, slotHeld: Bool) -> Bool {
+        request.persistent && request.bodyFile == nil && !slotHeld && served < keepAliveMax
     }
 
     /// What one phase of reading a request came back with.
@@ -1056,11 +1122,11 @@ final class LanServer {
         }
     }
 
-    private func write(_ response: Response, method: String, to connection: NWConnection) async throws {
+    private func write(_ response: Response, method: String, to connection: NWConnection,
+                       keepAlive: Bool = false) async throws {
         var lines = ["HTTP/1.1 \(response.status) \(Self.reason(response.status))"]
-        var headers = response.headers
+        var headers = Self.connectionHeaders(response.headers, keepAlive: keepAlive)
         headers["Content-Length"] = String(response.body.count)
-        headers["Connection"] = "close"
         for (name, value) in headers.sorted(by: { $0.key < $1.key }) { lines.append("\(name): \(value)") }
         var data = Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
         if method != "HEAD" { data.append(response.body) }
@@ -1069,6 +1135,19 @@ final class LanServer {
                 if let error { cont.resume(throwing: error) } else { cont.resume() }
             })
         }
+    }
+
+    /// `Connection` (and `Keep-Alive`) as this answer leaves the connection.
+    nonisolated static func connectionHeaders(_ headers: [String: String], keepAlive: Bool) -> [String: String] {
+        var out = headers
+        if keepAlive {
+            out["Connection"] = "keep-alive"
+            out["Keep-Alive"] = "timeout=\(Int(keepAliveIdle)), max=\(keepAliveMax)"
+        } else {
+            out["Connection"] = "close"
+            out["Keep-Alive"] = nil
+        }
+        return out
     }
 
     nonisolated static func reason(_ status: Int) -> String {
@@ -3105,6 +3184,21 @@ final class LanServer {
     /// Connections open now, in all and per `throttleKey`.
     private var open = 0
     private var openBy: [String: Int] = [:]
+    /// A kept-alive connection waiting for its next request, oldest first.
+    struct IdleConnection {
+        let id: ObjectIdentifier
+        let who: String
+        let connection: NWConnection
+    }
+    var waiting: [IdleConnection] = []
+
+    /// Which idle connection to close for a new one: the oldest from the same
+    /// address when that address is at its cap, else the oldest of all.
+    nonisolated static func idleToClose(_ idle: [IdleConnection], who: String, addressOnly: Bool) -> Int? {
+        if let mine = idle.firstIndex(where: { $0.who == who }) { return mine }
+        return addressOnly ? nil : (idle.isEmpty ? nil : 0)
+    }
+
     nonisolated static let maxConnections = 64
     nonisolated static let maxConnectionsPerAddress = 16
 
