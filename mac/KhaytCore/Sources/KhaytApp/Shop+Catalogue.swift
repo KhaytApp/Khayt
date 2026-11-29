@@ -1193,11 +1193,18 @@ extension Shop {
 
     /// Put the planned rate on each catalogue row so the table can sort by it.
     /// Only the one field changes; the rows are otherwise what `catalogue` said.
+    /// Assigned only when a rate moved: each assignment moves `bookRevision`.
     func stampPerHour(_ report: KhaytEngine.ProfitPerHour?) {
         profitPerHour = report
+        let next = Self.stamped(catalogueRows, perHour: report)
+        if next != catalogueRows { catalogueRows = next }
+    }
+
+    nonisolated static func stamped(_ rows: [KhaytEngine.CatalogueRow],
+                                    perHour report: KhaytEngine.ProfitPerHour?) -> [KhaytEngine.CatalogueRow] {
         let rates = Dictionary((report?.rows ?? []).map { ($0.productId, $0.perHour) },
                                uniquingKeysWith: { first, _ in first })
-        catalogueRows = catalogueRows.map { row in
+        return rows.map { row in
             var row = row
             row.perHour = rates[row.id] ?? nil
             return row

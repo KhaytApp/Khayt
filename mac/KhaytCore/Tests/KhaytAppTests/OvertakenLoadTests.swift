@@ -66,8 +66,20 @@ extension LibraryEditPerfTests {
     }
     @Test("a library edit that lands while a load works out figures keeps its own figures")
     func editDuringFiguresIsKept() async throws {
-        try await withPerfBook(FiguresBook.synthesize(models: 40, logo: false)) { shop, _ in
+        try await withPerfBook(FiguresBook.synthesize(models: 40, logo: false)) { shop, url in
             let model = try #require(shop.files.first { $0.licence == nil && $0.source == nil })
+            // A reload that changes nothing no longer works the figures out
+            // at all (`ReloadCostTests`), so the book moves first: ANOTHER
+            // model renamed, and this load has figures to work out.
+            let other = try #require(shop.files.first { $0.id != model.id }).id
+            try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+                var rows = Shop.rows(root, "printFiles")
+                if let at = rows.firstIndex(where: { Shop.recordId($0) == other }), case .object(var r) = rows[at] {
+                    r["name"] = .string("Renamed meanwhile")
+                    rows[at] = .object(r)
+                }
+                root["printFiles"] = .array(rows)
+            }
             #expect(shop.licences[model.id] == nil)
             Shop.whileFiguringForTests = {
                 Shop.whileFiguringForTests = nil

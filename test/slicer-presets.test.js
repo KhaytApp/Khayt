@@ -326,3 +326,67 @@ test('a project whose process does not fit its own printer is foreign, and is re
   assert.equal(J.plan('a.3mf', ['3D/3dmodel.model']), 'add-config');
   assert.equal(J.plan('a.stl', [], true), 'stl');
 });
+
+/* WHICH PRINTER (Dev Hub, Nov 29): a U1 project was sliced for whichever
+ * printer was last chosen in the slicer. Now: the job's machine, then the
+ * project's own printer, then the last used, each only when the slicer has
+ * that preset. Sample preset names only. */
+const A1 = 'Bambu Lab A1 0.4 nozzle';
+const twoPrinters = () => memIo({
+  'app/profiles/Snapmaker/machine/Snapmaker U1 (0.4 nozzle).json': { name: U1 },
+  'app/profiles/Snapmaker/process/0.20mm Standard @Snapmaker U1 (0.4 nozzle).json': { compatible_printers: [U1], instantiation: 'true' },
+  'app/profiles/Snapmaker/filament/Generic PLA.json': { compatible_printers: [U1], instantiation: 'true' },
+  'app/profiles/BBL/machine/Bambu Lab A1 0.4 nozzle.json': { name: A1 },
+  'app/profiles/BBL/process/0.20mm Standard @BBL A1.json': { compatible_printers: [A1], instantiation: 'true' },
+  'app/profiles/BBL/filament/Bambu PLA Basic @BBL A1.json': { compatible_printers: [A1], instantiation: 'true' },
+});
+const U1_PROJECT = { printer_settings_id: U1, print_settings_id: '0.20mm Standard @BBL H2D', print_compatible_printers: ['Bambu Lab H2D 0.4 nozzle'] };
+// The shop last picked the A1 in the slicer.
+const lastA1 = () => roots(CONF({ machine: A1, filaments: null }));
+
+test('printerFor 1: the job\'s machine, when the shop set it to a printer this slicer has', () => {
+  const p = P.printerFor(twoPrinters(), lastA1(), { jobPrinter: U1, projectConfig: { printer_settings_id: A1 } });
+  assert.deepEqual(p, { machine: U1, source: 'job' }, 'the job\'s machine wins over the project and the last used');
+  const r = P.choosePresets(twoPrinters(), lastA1(), { machine: p.machine });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.machine.name, U1);
+  assert.equal(r.process.name, '0.20mm Standard @Snapmaker U1 (0.4 nozzle)');
+});
+
+test('printerFor 2: the project\'s own printer, when the job names none: a U1 project is not sliced for the A1 last used', () => {
+  const p = P.printerFor(twoPrinters(), lastA1(), { projectConfig: U1_PROJECT });
+  assert.deepEqual(p, { machine: U1, source: 'project' });
+  const r = P.choosePresets(twoPrinters(), lastA1(), { machine: p.machine });
+  assert.equal(r.machine.name, U1, 'the U1, though the A1 was last used');
+  // Before: no want, so the last used printer.
+  assert.equal(P.choosePresets(twoPrinters(), lastA1()).machine.name, A1, 'what it did before: the A1');
+});
+
+test('printerFor 3: the printer last used, when neither the job nor the project names one', () => {
+  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), {}), { source: 'last-used' });
+  assert.deepEqual(P.printerFor(twoPrinters(), lastA1()), { source: 'last-used' });
+  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), { jobPrinter: '  ', projectConfig: {} }), { source: 'last-used' });
+  assert.equal(P.choosePresets(twoPrinters(), lastA1(), undefined).machine.name, A1);
+});
+
+test('printerFor: a printer the slicer does not have falls through, as before (never an error, never a guess)', () => {
+  // The job's model is a catalog name, not a slicer preset: the project decides.
+  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), { jobPrinter: 'Snapmaker U1', projectConfig: U1_PROJECT }), { machine: U1, source: 'project' });
+  // The project names a printer this slicer has no preset for: the last used.
+  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), { projectConfig: { printer_settings_id: 'Bambu Lab H2D 0.4 nozzle' } }), { source: 'last-used' });
+  // A name that would walk out of the tree is not a printer.
+  assert.deepEqual(P.printerFor(twoPrinters(), lastA1(), { jobPrinter: '../../etc/passwd' }), { source: 'last-used' });
+});
+
+test('main.js asks printerFor with the job\'s machine and the project\'s settings, and hands its answer to choosePresets', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const bare = src.slice(src.indexOf('function bareModelPresetsUnsafe('), src.indexOf('function sliceTarget('));
+  assert.match(bare, /const pick = slicerPresets\.printerFor\(io, presetRoots, \{ jobPrinter, projectConfig \}\);/);
+  assert.match(bare, /slicerPresets\.choosePresets\(io, presetRoots, pick\.machine \? \{ machine: pick\.machine \} : undefined\)/);
+  assert.match(bare, /printerFrom: pick\.source/, 'which rule chose it travels with the presets, for the notice');
+  assert.match(src, /async function runSlice\(\{ modelPath, slicerPath, args, densityGPerCm3, jobPrinter \}\)/);
+  // Since the send checks (Nov 29) both buttons slice through hub:slice-for-send, which passes the machine.
+  const forSend = src.slice(src.indexOf("ipcMain.handle('hub:slice-for-send'"), src.indexOf("ipcMain.handle('hub:printer-send-sliced'"));
+  assert.match(forSend, /runSlice\(\{ modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf\(machine\) \}\)/, 'the send slices for its machine');
+  assert.equal((src.match(/runSlice\(\{[^}]*\}\)/g) || []).filter((c) => !/jobPrinter/.test(c) && !/modelPath, slicerPath, args, densityGPerCm3/.test(c)).length, 0, 'no send-side slice without the machine');
+});

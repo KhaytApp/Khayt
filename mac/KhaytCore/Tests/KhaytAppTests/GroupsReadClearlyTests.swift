@@ -459,7 +459,7 @@ struct GroupsReadClearlyTests {
         #expect(shop.contains("alsoRoot?(&root)"))
         #expect(shop.contains("undo = Self.applyFileEdit(&root, ids: ids, alsoRoot: alsoRoot, change: change)"))
         #expect(shop.contains("redo = Self.applyRestore(&root, snapshot)"))
-        #expect(shop.contains("libraryGroupKinds = GroupKinds.read(Self.settings(root))"))
+        #expect(shop.contains("let groupKinds = GroupKinds.read(Self.settings(root))"))
         let menu = try String(contentsOf: GroupFromRightClickTests.source("GroupMenu.swift"), encoding: .utf8)
         #expect(menu.contains("GroupKindChoice(words: words, kind: $kind)"))
         #expect(menu.contains("fileSelection(under: wanted, kind: kind)"))
