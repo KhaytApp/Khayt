@@ -1326,7 +1326,9 @@ function renderMachineQueues() {
     if (!machine || !(machine.printerApi && machine.printerApi.type && machine.printerApi.type !== 'none')) { toast(t('slicer.no_printer') || 'Assign this order to a machine with a printer API first.', 'error'); return; }
     const file = (order.attachedFiles || []).find(f => /\.(stl|3mf|obj|step|stp|gcode|gco|g|nc)$/i.test(f.filename || f.originalName || ''));
     if (!file) return;
-    const isGcode = /\.(gcode|gco|g|nc)$/i.test(file.filename || file.originalName || '');
+    // Sent as it is when it is already sliced and this printer runs it (a
+    // .gcode.3mf to a Bambu); otherwise sliced first (lib/printer-upload.js).
+    const isGcode = KhaytPrinterUpload.sendsAsIs(machine.printerApi && machine.printerApi.type, file.filename || file.originalName || '');
     const sl = settings.slicer || {};
     if (!isGcode && !sl.path) { toast(t('slicer.no_config'), 'error'); return; }
     const ok = await confirmModal(t(isGcode ? 'slicer.send_gcode_confirm' : 'slicer.start_confirm', { name: machine.name }));

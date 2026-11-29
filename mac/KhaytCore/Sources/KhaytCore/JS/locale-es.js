@@ -4487,6 +4487,7 @@
   "slicer.fail": "Fallo al laminar:",
   "slicer.crashed": "El laminador falló ({why}). Pruebe otro laminador o lamine el archivo en el propio laminador.",
   "slicer.no_gcode": "El laminador no generó G-code.",
+  "slicer.not_sliced": "Este archivo hay que laminarlo primero.",
   "slicer.not_allowed": "Ese programa no está permitido como laminador: {name}",
   "slicer.not_set_up": "No hay ningún laminador configurado.",
   "slicer.no_model": "Ese archivo de modelo no está.",

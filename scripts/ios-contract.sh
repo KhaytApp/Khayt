@@ -37,6 +37,7 @@ node scripts/ios-contract-capture.mjs "$CAPTURES" >/dev/null
 echo "→ decoding them with ios/KhaytCompanion/Models/KhaytModels.swift"
 swiftc -Onone \
   ios/KhaytCompanion/Models/KhaytModels.swift \
+  ios/KhaytCompanion/Models/PrintedOutsideWire.swift \
   scripts/ios-contract-decode.swift \
   -o "$BUILD/decoder"
 
