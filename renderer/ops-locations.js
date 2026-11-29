@@ -585,8 +585,13 @@ function openPinPadModal(afterUnlock) {
 
   /* #2782 · L3: REQUIRED (Turki, Nov 29): a new PIN for the person who forgot
    * theirs, before the pad closes. No Cancel, and the backdrop does not close
-   * it. The owner's sign-in and the new PIN are ONE save: quit before it and
-   * nothing changed (the pad comes back; the old PIN still works). */
+   * it. Nothing is written until Save: quit before it and nothing changed.
+   *
+   * Save is TWO writes, in order, because main judges a save by who is signed
+   * in on disk (lib/main/printer-permission.js guardSave): first the owner's
+   * sign-in (verified by the code), then, as the owner, the new PIN. Should
+   * the app die between the two, the owner is signed in and the old PIN still
+   * works; "Forgot your PIN?" again sets it. Nothing is lost either way. */
   function renderNewPin() {
     const op = operators.find((o) => o.id === selectedOpId);
     const name = (op && op.name) || '';
@@ -617,8 +622,11 @@ function openPinPadModal(afterUnlock) {
       const target = operators.find((o) => o.id === selectedOpId);
       const owner = operators.find((o) => o.id === ownerId);
       if (!target || !owner) { closePinPad(); return; }
-      target.pinHash = await hashPin(pin);
+      const hash = await hashPin(pin);
       settings.activeOperatorId = owner.id;
+      saveAll();
+      if (typeof flushSave === 'function') await flushSave();
+      target.pinHash = hash;
       saveAll();
       if (typeof flushSave === 'function') await flushSave();
       closePinPad();

@@ -74,10 +74,12 @@ try {
   ok(await window.evaluate((o) => settings.activeOperatorId !== o, ids.owner), 'nobody is signed in until the new PIN is saved');
   await window.fill('#pinNewA', '12'); await window.fill('#pinNewB', '12');
   await window.click('[data-act="pin-new-save"]');
-  ok(/4 to 8 digits/.test(await window.textContent('#pinNewError')), 'too short: refused');
+  await window.waitForFunction(() => /4 to 8 digits/.test(document.querySelector('#pinNewError')?.textContent || ''), null, { timeout: 5_000 });
+  ok(true, 'too short: refused');
   await window.fill('#pinNewA', '2468'); await window.fill('#pinNewB', '2469');
   await window.click('[data-act="pin-new-save"]');
-  ok(/not the same/.test(await window.textContent('#pinNewError')), 'not the same twice: refused');
+  await window.waitForFunction(() => /not the same/.test(document.querySelector('#pinNewError')?.textContent || ''), null, { timeout: 5_000 });
+  ok(true, 'not the same twice: refused');
   await window.fill('#pinNewA', '2468'); await window.fill('#pinNewB', '2468');
   await window.click('[data-act="pin-new-save"]');
   await window.waitForFunction(() => !document.querySelector('#pinPadOverlay') && window.__unlocked === true, null, { timeout: 10_000 });
