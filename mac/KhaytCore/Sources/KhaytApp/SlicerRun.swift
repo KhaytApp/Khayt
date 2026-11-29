@@ -156,7 +156,8 @@ enum SlicerRun {
     /// nothing can be done (a slice is still attempted), with the reason.
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
-                           outDir: URL, heads: SlicerProject.HeadTarget? = nil) async -> SlicerProject.Prepared {
+                           outDir: URL, heads: SlicerProject.HeadTarget? = nil,
+                           jobPrinter: String? = nil) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
         guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
               (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
@@ -232,8 +233,16 @@ enum SlicerRun {
             }
             moved = xml
         }
+        // WHICH printer (`printerFor`, the shared rule): the job's machine,
+        // then the project's own printer, then the slicer's last one. A U1
+        // project was sliced for whatever printer was last picked in the
+        // slicer (Dev Hub, Nov 29).
+        var from: [String: JSONValue] = [:]
+        if let jobPrinter, !jobPrinter.isEmpty { from["jobPrinter"] = .string(jobPrinter) }
+        if let config { from["projectConfig"] = config }
         guard let choice = try? await engine.choosePresets(conf: conf, user: roots.user,
-                                                            system: roots.system, bundled: roots.bundled, want: want)
+                                                            system: roots.system, bundled: roots.bundled, want: want,
+                                                            from: .object(from))
         else { return asIs }
         guard choice.ok, let machine = choice.machine, let process = choice.process,
               let filament = choice.filament else {
@@ -241,9 +250,11 @@ enum SlicerRun {
                                           stops: Self.stops(choice.code) || heads != nil)
         }
         let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
-        return await SlicerProject.prepare(model, plan: plan, machine: machine, process: process, filament: presets,
-                                           colours: want != nil ? colours : nil, modelSettings: moved,
-                                           engine: engine, outDir: outDir)
+        var prepared = await SlicerProject.prepare(model, plan: plan, machine: machine, process: process,
+                                                   filament: presets, colours: want != nil ? colours : nil,
+                                                   modelSettings: moved, engine: engine, outDir: outDir)
+        prepared.printerSource = choice.printerSource
+        return prepared
     }
 
     /// The preset rule's refusals that mean "do not run the slicer": the

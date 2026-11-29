@@ -1,0 +1,1 @@
+- **Mac: opening Khayt no longer re-sends your whole library to Spotlight.** Khayt now remembers what it put in Spotlight between launches, and only updates what changed; if macOS has rebuilt its Spotlight index in the meantime, Khayt notices and puts everything back.

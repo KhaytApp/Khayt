@@ -74,6 +74,29 @@ struct SlicerPresetsTests {
         #expect(back["from"] == .string("system"))
     }
 
+    @Test("which printer: the job's machine, then the project's own, then the slicer's last one")
+    func printerForThroughTheEngine() async throws {
+        let t = try Self.tree()
+        defer { try? FileManager.default.removeItem(at: t.root) }
+        let engine = try KhaytEngine()
+        let user = t.cfg.appending(path: "user").path, system = t.cfg.appending(path: "system").path
+        // The slicer was last left on a printer it does not have: only the job
+        // or the project can name the U1.
+        let lost = Self.conf(machine: "A printer nobody has")
+        let byJob = try await engine.choosePresets(conf: lost, user: user, system: system, bundled: t.bundled.path,
+                                                   from: .object(["jobPrinter": .string("Snapmaker U1 (0.4 nozzle)")]))
+        #expect(byJob.ok && byJob.printerSource == "job", Comment(rawValue: byJob.error ?? ""))
+        let project: JSONValue = .object(["printer_settings_id": .string("Snapmaker U1 (0.4 nozzle)")])
+        let byProject = try await engine.choosePresets(conf: lost, user: user, system: system, bundled: t.bundled.path,
+                                                       from: .object(["jobPrinter": .string("Bambu Lab A1"),
+                                                                      "projectConfig": project]))
+        #expect(byProject.ok && byProject.printerSource == "project", "a job printer the slicer lacks falls through")
+        let lastUsed = try await engine.choosePresets(conf: Self.conf(machine: "Snapmaker U1 (0.4 nozzle)"),
+                                                      user: user, system: system, bundled: t.bundled.path,
+                                                      from: .object([:]))
+        #expect(lastUsed.ok && lastUsed.printerSource == "last-used")
+    }
+
     @Test("a printer the slicer has never been set to is a reason, not a crash")
     func noPrinter() async throws {
         let t = try Self.tree()
