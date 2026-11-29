@@ -149,7 +149,14 @@ struct SendToPrinterSheet: View {
     /// anything, else what the shop recorded on the machine.
     static func loaded(live: [KhaytEngine.LoadedSlot]?, record: JSONValue?) -> JSONValue? {
         guard let live, !live.isEmpty else { return record }
-        return .array(live.map { .object(["slot": .number(Double($0.slot)), "hex": .string($0.hex), "material": .string($0.material)]) })
+        // `runout` goes with it: a head its sensor reports empty BLOCKS a file
+        // that asks for it (`head-empty`), whatever colour it remembers.
+        return .array(live.map { slot in
+            var o: [String: JSONValue] = ["slot": .number(Double(slot.slot)), "hex": .string(slot.hex),
+                                          "material": .string(slot.material)]
+            if slot.runout == true { o["runout"] = .bool(true) }
+            return .object(o)
+        })
     }
 
     static func bed(_ machine: Machine) -> KhaytEngine.SendFinding.Size? {

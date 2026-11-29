@@ -34,6 +34,23 @@ enum SlicerProject {
         /// slicer's own defaults, not the shop's printer — G-code that looks
         /// fine and is for the wrong machine. `problem` says why.
         var stops = false
+        /// Already in the shop's language: why the slice did not run (a
+        /// printer's heads that cannot take this job — `KhaytEngine.headCheck`).
+        var said: String? = nil
+    }
+
+    /// Which printer, and what its heads hold, for a slice that has to land on
+    /// the right head (P0, Nov 29: the Big U1 job went to an empty T0).
+    struct HeadTarget: Sendable {
+        let loaded: [KhaytEngine.LoadedHead]
+        /// How many heads the printer has.
+        let count: Int
+        let printer: String
+        /// The job's material, for a model that names none of its own.
+        let material: String?
+        let lang: String
+        /// The shop's words for `KhaytEngine.headCheckKeys`.
+        let templates: [String: String]
     }
 
     // MARK: - The mesh, as the rule writes it
@@ -115,10 +132,15 @@ enum SlicerProject {
     /// shop's chosen presets inside; or the model as it is, with the reason
     /// when nothing could be done. `presets` is the rule's choice
     /// (`choosePresets`: machine, process, filament).
+    /// `filament` may be an array, one preset per head (`colours` with it), and
+    /// `modelSettings` the project's `Metadata/model_settings.config` with
+    /// its objects moved onto their heads (`KhaytEngine.remapExtruders`).
     static func prepare(_ model: URL, plan: String, machine: JSONValue, process: JSONValue, filament: JSONValue,
+                        colours: [String]? = nil, modelSettings: String? = nil,
                         engine: KhaytEngine, outDir: URL) async -> Prepared {
         let settings: String
-        do { settings = try await engine.projectSettingsJson(machine: machine, process: process, filament: filament) }
+        do { settings = try await engine.projectSettingsJson(machine: machine, process: process, filament: filament,
+                                                             colours: colours) }
         catch { return Prepared(model: model, problem: nil) }
         let out = outDir.appending(path: "khayt-project.3mf")
         do {
@@ -126,13 +148,14 @@ enum SlicerProject {
             // A foreign project's settings are REPLACED the same way: `addConfig`
             // drops the old member and writes the slicer's own.
             case "add-config", "replace-config":
-                try addConfig(to: model, settings: settings, writing: out)
+                try addConfig(to: model, settings: settings, modelSettings: modelSettings, writing: out)
             case "stl":
                 guard let size = (try? FileManager.default.attributesOfItem(atPath: model.path))?[.size] as? Int,
                       size <= stlLimit else {
                     return Prepared(model: model, problem: "This STL is too large to slice from Khayt. Open it in the slicer itself.")
                 }
-                try await stlProject(model, settings: settings, machine: machine, engine: engine, writing: out)
+                try await stlProject(model, settings: settings, modelSettings: modelSettings,
+                                     machine: machine, engine: engine, writing: out)
             default:
                 return Prepared(model: model, problem: plan == "unsupported"
                                 ? "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself." : nil)
@@ -144,24 +167,27 @@ enum SlicerProject {
     }
 
     /// A 3MF with no project settings: the same members, byte for byte, and the settings added.
-    static func addConfig(to model: URL, settings: String, writing out: URL, limit: Int = 512 << 20) throws {
+    static func addConfig(to model: URL, settings: String, modelSettings: String? = nil,
+                          writing out: URL, limit: Int = 512 << 20) throws {
         var members: [ZipWrite.Member] = []
         var total = 0
         for entry in try Zip.entries(of: model) {
             let name = entry.name
             guard !name.contains(".."), !name.hasPrefix("/") else { continue }
             guard name.caseInsensitiveCompare(configMember) != .orderedSame else { continue }
+            if modelSettings != nil, name.caseInsensitiveCompare(modelSettingsMember) == .orderedSame { continue }
             total += entry.size
             guard total <= limit else { throw SlicerRun.Failure.missingModel }
             members.append(ZipWrite.Member(name, try Zip.data(of: entry, in: model, limit: limit)))
         }
         members.append(ZipWrite.Member(configMember, Data(settings.utf8)))
+        if let modelSettings { members.append(ZipWrite.Member(modelSettingsMember, Data(modelSettings.utf8))) }
         try ZipWrite.archive(members).write(to: out, options: .atomic)
     }
 
     /// An STL as a project: measured, then streamed into the writer, standing on the bed.
-    static func stlProject(_ model: URL, settings: String, machine: JSONValue, engine: KhaytEngine,
-                           writing out: URL) async throws {
+    static func stlProject(_ model: URL, settings: String, modelSettings: String? = nil, machine: JSONValue,
+                           engine: KhaytEngine, writing out: URL) async throws {
         guard let m = try Mesh.measureSTL(model), m.triangleCount > 0 else { throw SlicerRun.Failure.missingModel }
         let offset = try await engine.slicerProjectOffset(min: [m.minX, m.minY, m.minZ], max: [m.maxX, m.maxY, m.maxZ],
                                                          machine: machine)
@@ -179,13 +205,25 @@ enum SlicerProject {
             ZipWrite.Member("_rels/.rels", Data(rels.utf8)),
             ZipWrite.Member("3D/3dmodel.model", writer.xml(head: modelHead, tail: modelTail)),
             ZipWrite.Member(configMember, Data(settings.utf8)),
-        ]
+        ] + (modelSettings.map { [ZipWrite.Member(modelSettingsMember, Data($0.utf8))] } ?? [])
         try ZipWrite.archive(members).write(to: out, options: .atomic)
     }
 
     // The rule's fixed texts (`lib/slicer-project.js`). `SlicerProjectParityTests`
     // reads the rule's values and fails when these drift.
     nonisolated static let configMember = "Metadata/project_settings.config"
+    /// Which head each object prints from (`key="extruder"`, numbered from 1).
+    nonisolated static let modelSettingsMember = "Metadata/model_settings.config"
+
+    /// The objects of a project with no `model_settings.config`, each on head 1
+    /// (as the slicer reads it), for `remapExtruders` to move: the STL
+    /// project's one object, or a 3MF's build items. Proved with the CLI: an
+    /// object given extruder 3 here prints on T2 (P0, Nov 29).
+    nonisolated static func modelSettings(objectIds: [String]) -> String {
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n"
+            + objectIds.map { "  <object id=\"\($0)\">\n    <metadata key=\"extruder\" value=\"1\"/>\n  </object>\n" }.joined()
+            + "</config>\n"
+    }
     nonisolated static let contentTypes = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
         + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
         + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"

@@ -509,7 +509,7 @@
    "want": []
   },
   {
-   "why": "material-mismatch (warn): PLA sliced for head 3, PETG loaded there",
+   "why": "material-mismatch (block): PLA sliced for head 3, PETG loaded there",
    "file": {
     "name": "p.gcode",
     "filaments": [
@@ -563,7 +563,7 @@
    "want": [
     {
      "code": "material-mismatch",
-     "severity": "warn",
+     "severity": "block",
      "slot": 3,
      "want": {
       "type": "PLA",
@@ -577,7 +577,7 @@
    ]
   },
   {
-   "why": "colour-far (warn): PLA white sliced for head 1, PLA black loaded",
+   "why": "colour-far (block): PLA white sliced for head 1, PLA black loaded",
    "file": {
     "name": "p.gcode",
     "filaments": [
@@ -631,7 +631,7 @@
    "want": [
     {
      "code": "colour-far",
-     "severity": "warn",
+     "severity": "block",
      "slot": 1,
      "want": {
       "type": "PLA",
@@ -840,7 +840,7 @@
    "want": [
     {
      "code": "material-mismatch",
-     "severity": "warn",
+     "severity": "block",
      "slot": 3,
      "want": {
       "type": "PLA",
@@ -853,7 +853,7 @@
     },
     {
      "code": "material-mismatch",
-     "severity": "warn",
+     "severity": "block",
      "slot": 5,
      "want": {
       "type": "PLA",
@@ -938,7 +938,7 @@
    "want": [
     {
      "code": "material-mismatch",
-     "severity": "warn",
+     "severity": "block",
      "slot": 1,
      "want": {
       "type": "PETG",
@@ -1041,18 +1041,8 @@
      }
     },
     {
-     "code": "sliced-for-other",
-     "severity": "warn",
-     "model": "Bambu Lab A1",
-     "bed": {
-      "x": 256,
-      "y": 256,
-      "z": 256
-     }
-    },
-    {
      "code": "material-mismatch",
-     "severity": "warn",
+     "severity": "block",
      "slot": 3,
      "want": {
       "type": "PLA",
@@ -1065,13 +1055,23 @@
     },
     {
      "code": "material-mismatch",
-     "severity": "warn",
+     "severity": "block",
      "slot": 5,
      "want": {
       "type": "PLA",
       "colour": "#00FF00"
      },
      "have": null
+    },
+    {
+     "code": "sliced-for-other",
+     "severity": "warn",
+     "model": "Bambu Lab A1",
+     "bed": {
+      "x": 256,
+      "y": 256,
+      "z": 256
+     }
     },
     {
      "code": "head-not-reported",
@@ -1363,6 +1363,57 @@
     {
      "code": "bed-unknown",
      "severity": "info"
+    }
+   ]
+  },
+  {
+   "why": "head-empty (block): PLA black sliced for head 1, whose sensor reports it run out though the printer still remembers black",
+   "file": {
+    "name": "p.gcode",
+    "filaments": [
+     {
+      "slot": 1,
+      "type": "PLA",
+      "colour": "#080A0D"
+     }
+    ]
+   },
+   "machine": {
+    "model": "Snapmaker U1",
+    "toolheads": 4,
+    "bed": {
+     "x": 270,
+     "y": 270,
+     "z": 270
+    },
+    "printerApi": {
+     "type": "moonraker"
+    }
+   },
+   "loaded": {
+    "loaded": [
+     {
+      "slot": 0,
+      "hex": "#080A0D",
+      "material": "PLA",
+      "runout": true
+     },
+     {
+      "slot": 1,
+      "hex": "#6F4C2F",
+      "material": "PLA"
+     }
+    ]
+   },
+   "want": [
+    {
+     "code": "head-empty",
+     "severity": "block",
+     "slot": 1,
+     "want": {
+      "type": "PLA",
+      "colour": "#080A0D"
+     }
     }
    ]
   }

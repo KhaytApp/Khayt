@@ -256,10 +256,12 @@ struct PrinterBatch1Tests {
             .object(["slot": .number(1), "material": .string("NONE")])])
         let found = try await engine.sendChecks(fileName: "plate.gcode", gcodeText: Self.gcode, bounds: nil,
                                                 machine: Self.u1, loaded: loaded)
-        #expect(found.map(\.code) == ["sliced-for-other", "material-mismatch", "head-not-reported"])
-        #expect(!SendChecks.holds(found) && SendChecks.asksAnyway(found))
-        #expect(found[1].slot == 1 && found[1].want?.type == "PLA" && found[1].have?.material == "PETG")
-        #expect(found[0].model == "Voron 2.4")
+        // A material mismatch BLOCKS since Nov 29 (Turki: the wrong filament on
+        // a head stops the send), so it comes first and holds the send.
+        #expect(found.map(\.code) == ["material-mismatch", "sliced-for-other", "head-not-reported"])
+        #expect(SendChecks.holds(found) && !SendChecks.asksAnyway(found))
+        #expect(found[0].slot == 1 && found[0].want?.type == "PLA" && found[0].have?.material == "PETG")
+        #expect(found[1].model == "Voron 2.4")
         // Nothing read, nothing loaded: nothing is invented.
         #expect(try await engine.sendChecks(fileName: "plate.gcode", gcodeText: nil, bounds: nil, machine: Self.u1, loaded: nil).isEmpty)
         // A measured model too big for the bed holds the send.

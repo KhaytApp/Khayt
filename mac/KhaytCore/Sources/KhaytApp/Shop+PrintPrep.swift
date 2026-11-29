@@ -44,6 +44,25 @@ extension Shop {
     /// nor the cooperative pool, and its scratch folder is removed afterwards
     /// whatever happened. While it runs, `slicingFor` names the machine and
     /// `sendNote` says so.
+    /// What a printer with heads holds, for a slice that must land on the
+    /// right one: from its last poll (`status.loaded`, run-out heads marked),
+    /// for a machine that has more than one head or reports what it holds.
+    /// nil for a one-head printer that reports nothing: sliced as before.
+    func headTarget(for machine: Machine, jobId: String?) -> SlicerProject.HeadTarget? {
+        let status = printers.readings[machine.id]?.status
+        let live = status?.loaded ?? []
+        let count = max(status?.heads ?? 0, live.map { $0.slot + 1 }.max() ?? 0)
+        guard count > 1 || !live.isEmpty else { return nil }
+        let material = jobId.flatMap { id in orders.first { $0.id == id } }.flatMap { job in
+            job.parts.lazy.map(\.material).first { !$0.isEmpty }
+        }
+        var templates: [String: String] = [:]
+        for key in KhaytEngine.headCheckKeys { templates[key] = words.callIt(key) }
+        return .init(loaded: live.map { .init(slot: $0.slot, hex: $0.hex, material: $0.material, runout: $0.runout) },
+                     count: count, printer: machine.name, material: material,
+                     lang: words.language, templates: templates)
+    }
+
     func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil) async {
         guard let engine else { return }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
@@ -78,7 +97,16 @@ extension Shop {
         // A bare mesh sliced by an Orca fork goes in as a PROJECT carrying the
         // fork's own presets, never with preset flags (`SlicerRun.sliceInput`).
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
-                                               model: model, outDir: dir)
+                                               model: model, outDir: dir,
+                                               heads: headTarget(for: machine, jobId: jobId))
+        // The printer's heads cannot take this job (`KhaytEngine.headCheck`):
+        // nothing is sliced or sent, and the shop is told why, in its words.
+        if let said = input.said {
+            let text = said.isEmpty ? words.callIt("slicer.fail") : said
+            printerProblem[machine.id] = text
+            sendNote = text
+            return
+        }
         // The printer's settings can't be read (OrcaSlicer 2.5's packed
         // profiles): the slicer is not run, and the shop is told why, rather
         // than sent G-code sliced for the slicer's default printer.
@@ -134,6 +162,10 @@ extension Shop {
             printerProblem[machine.id] = said
             sendNote = said
         case .success(let gcode):
+            // The picture a headless slice leaves out, from the project's own
+            // plate picture (`SlicerPicture`): the printer's screen and
+            // Moonraker show it. A file that cannot take one goes without.
+            await SlicerPicture.add(to: gcode, from: input.model, engine: engine)
             await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId)
         }
     }

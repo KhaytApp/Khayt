@@ -32,6 +32,15 @@ test('a head the sensor reports run out is marked, and never chosen even when it
   assert.equal(m.problems[0].code, 'colour-far', 'blue on a black or brown head is flagged');
 });
 
+test('a switched-off sensor, or one that is not a filament sensor, says nothing about a head', () => {
+  const heads = H.fromU1(PTC, {
+    'filament_motion_sensor e0_filament': { filament_detected: false, enabled: false },
+    'filament_entangle_detect e1_filament': { filament_detected: false },
+    'filament_motion_sensor e2_filament': { filament_detected: true, enabled: true },
+  });
+  assert.deepEqual(heads.filter((h) => h.runout).map((h) => h.slot), []);
+});
+
 test('the Big U1 job: its one PLA leaves T0 for a loaded head', () => {
   const m = H.mapToHeads([{ index: 0, type: 'PLA', colour: '#080A0D' }], U1);
   assert.deepEqual(m.assign, [{ index: 0, head: 1, deltaE: 0 }]);
@@ -114,4 +123,31 @@ test('the picture block: the sizes asked for, after the header, in 78-character 
   // 27 characters, 28 bytes: "é" is two.
   assert.equal(T.insertAt('; héllo\n; HEADER_BLOCK_END\n'), 28, 'a byte offset, not characters');
   assert.equal(T.insertAt('G28\n'), 0);
+});
+
+test('the verdict STOPS on every problem, colour-far included (Turki, Nov 29), and says it in words', () => {
+  require('../renderer/locales/en.js');
+  const en = globalThis.KhaytLocales.en;
+  const t = (key, p) => String(en[key] || key).replace(/\{(\w+)\}/g, (_, k) => (p && p[k] !== undefined ? p[k] : ''));
+  const blue = [{ index: 0, type: 'PLA', colour: '#0078BF' }];
+  const v = H.verdict(H.mapToHeads(blue, U1), { filaments: blue, loaded: U1 });
+  assert.equal(v.ok, false);
+  assert.equal(v.key, 'slicer.head_colour_far');
+  const said = H.say(v, t, 'en', 'Lava');
+  assert.doesNotMatch(said, /#[0-9A-F]{6}/i, 'never a hex');
+  assert.equal(said, 'This job is Blue PLA, and Lava has Black PLA SnapSpeed in head 2, Brown PLA in head 3. '
+    + 'Load Blue PLA in a head, then send again.');
+  const black = [{ index: 0, type: 'PLA', colour: '#080A0D' }];
+  assert.deepEqual(H.verdict(H.mapToHeads(black, U1), { filaments: black, loaded: U1 }), { ok: true });
+  assert.equal(H.verdict(null, { filaments: black, loaded: [] }).key, 'slicer.head_unknown', 'a printer that said nothing is not sent to T0 blind');
+  assert.equal(H.verdict(null, { filaments: black, loaded: U1, painted: true }).key, 'slicer.head_painted');
+  const petg = [{ index: 0, type: 'PETG', colour: '#FFFFFF' }];
+  assert.equal(H.verdict(H.mapToHeads(petg, U1), { filaments: petg, loaded: U1 }).key, 'slicer.head_no_type');
+  // Every key the verdict can name has words in all nine languages.
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    require('../renderer/locales/' + lang + '.js');
+    for (const k of ['unknown', 'painted', 'no_type', 'no_head', 'colour_far', 'spool', 'in']) {
+      assert.ok(globalThis.KhaytLocales[lang]['slicer.head_' + k], lang + ' slicer.head_' + k);
+    }
+  }
 });

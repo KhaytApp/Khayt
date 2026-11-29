@@ -411,6 +411,19 @@ extension Shop {
             return
         }
         guard permittedPrinter("send") else { printerProblem[machine.id] = moveProblem; return }
+        // ── THE CHECKS, ON EVERY SEND ────────────────────────────────────
+        //
+        // P0, Nov 29: Slice & print reached the printer with NO check — a
+        // G-code for an empty head, which paused at 0.1%. The sheet checked
+        // what IT sent; `sliceAndSend` did not. Here, every send is checked
+        // against what the printer holds, whoever called, and one the shared
+        // rule BLOCKS (wrong material, a far colour, an empty head, too big)
+        // goes nowhere. `SendPathsAreCheckedTests` keeps it the only door.
+        if let refused = await blockingCheck(file, on: machine, engine: engine) {
+            printerProblem[machine.id] = refused
+            sendNote = refused
+            return
+        }
         sendNote = nil
         printerProblem[machine.id] = nil
         printerBusy.insert(machine.id)
@@ -433,6 +446,24 @@ extension Shop {
             printerProblem[machine.id] = said
             sendNote = said
         }
+    }
+
+    /// Why `file` may not go to `machine`, in the shop's words, or nil: the
+    /// shared rule's first BLOCKING finding (`lib/send-checks.js`), against
+    /// what the printer reported on its last poll (run-out heads marked), else
+    /// what the shop recorded on the machine. The same question the Send sheet
+    /// asks before it lets the button go.
+    func blockingCheck(_ file: URL, on machine: Machine, engine: KhaytEngine) async -> String? {
+        guard let row = machineRows.first(where: { Shop.asObject($0)?["id"] == .string(machine.id) }) else { return nil }
+        let read = await SendChecks.gcode(file)
+        let loaded = SendToPrinterSheet.loaded(live: printers.readings[machine.id]?.status?.loaded,
+                                               record: Shop.asObject(row)?["loaded"])
+        guard let found = try? await engine.sendCheck(fileName: file.lastPathComponent, gcodeText: read?.text,
+                                                      wholeFile: read?.whole ?? false, machine: row, loaded: loaded),
+              let worst = found.findings.first(where: \.blocks) else { return nil }
+        let line = SendChecks.line(worst, printer: machine.name, bounds: nil, bed: SendToPrinterSheet.bed(machine),
+                                   words: words)
+        return [line?.title, line?.hint].compactMap { $0 }.joined(separator: ". ")
     }
 
     /// Write onto a job that it went to `machineId` — `lib/print-runs.js`
