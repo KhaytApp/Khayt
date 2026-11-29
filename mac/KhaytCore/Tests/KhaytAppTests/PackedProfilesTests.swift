@@ -26,6 +26,8 @@ struct PackedProfilesTests {
                                     "\(file): the stop must come before the slice")
             #expect(stop.upperBound <= argv.lowerBound)
         }
+        // Said in the shop's language, not the lib's English.
+        #expect(MenuCoverageTests.source("Shop+PrintPrep.swift").contains(#"words.callIt("slicer.packed_profiles")"#))
         // The refusal carries its code through to `stops`.
         #expect(MenuCoverageTests.source("SlicerRun.swift").contains("stops: Self.stops(choice.code)"))
     }
