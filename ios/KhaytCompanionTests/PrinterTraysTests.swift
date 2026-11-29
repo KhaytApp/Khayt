@@ -57,7 +57,7 @@ final class PrinterTraysTests: XCTestCase {
         XCTAssertEqual(rows[1].weightWords, "1 kg")
         XCTAssertNil(rows[3].weightWords)
         XCTAssertEqual(rows[0].colourHex, "#080A0D")
-        XCTAssertEqual(L10n.format("heads.tool", 2), "Tool 2")
+        XCTAssertEqual(L10n.format("loaded.tool", 2), "Tool 2")
         XCTAssertEqual(SpoolTagCards.matchWords(rows[0], spools: shelf), "Matches your spool “Polymaker PLA Black”")
         XCTAssertEqual(SpoolTagCards.matchWords(rows[1], spools: shelf), "More than one of your spools could be this one")
         XCTAssertEqual(SpoolTagCards.matchWords(rows[3], spools: shelf), "In this head: “Sample PETG Amber”", "already recorded wins")
@@ -241,7 +241,7 @@ final class PrinterTraysTests: XCTestCase {
     func testTheWordsAreInAllNineLanguages() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
-        let keys = en.keys.filter { $0.hasPrefix("tray.") || $0.hasPrefix("heads.") }
+        let keys = en.keys.filter { $0.hasPrefix("tray.") || $0.hasPrefix("loaded.") }
         XCTAssertEqual(keys.count, 36)
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")

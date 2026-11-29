@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "İşlem tamamlanamadı. Hiçbir şey değişmedi.";
 "tray.linked.unnamed" = "Bu kafada kayıtlı bir makara var";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "Takılı";
-"heads.tool" = "Araç %d";
-"heads.mm" = "%@ mm";
-"heads.not_linked" = "Bir makaraya bağlı değil";
-"heads.link" = "Bağla…";
-"heads.left" = "%@ kaldı";
-"heads.empty" = "Boş";
-"heads.not_in_printer" = "Şu an yazıcıda değil";
-"heads.not_answering" = "Yazıcı yanıt vermiyor";
-"heads.foot" = "Sahip ve yönetici telefonları buradan makara bağlayabilir; atölye telefonu yalnızca kafaları görür.";
+"loaded.title" = "Takılı";
+"loaded.tool" = "Araç %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "Bir makaraya bağlı değil";
+"loaded.link" = "Bağla…";
+"loaded.left" = "%@ kaldı";
+"loaded.empty" = "Boş";
+"loaded.not_in_printer" = "Şu an yazıcıda değil";
+"loaded.not_answering" = "Yazıcı yanıt vermiyor";
+"loaded.foot" = "Sahip ve yönetici telefonları buradan makara bağlayabilir; atölye telefonu yalnızca kafaları görür.";

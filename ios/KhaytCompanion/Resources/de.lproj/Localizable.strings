@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "Das hat nicht geklappt. Nichts wurde geändert.";
 "tray.linked.unnamed" = "In diesem Kopf ist eine Spule eingetragen";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "Geladen";
-"heads.tool" = "Werkzeug %d";
-"heads.mm" = "%@ mm";
-"heads.not_linked" = "Mit keiner Spule verknüpft";
-"heads.link" = "Verknüpfen…";
-"heads.left" = "%@ übrig";
-"heads.empty" = "Leer";
-"heads.not_in_printer" = "Gerade nicht im Drucker";
-"heads.not_answering" = "Drucker antwortet nicht";
-"heads.foot" = "Telefone von Inhaber und Manager können hier eine Spule verknüpfen; ein Werkstatt-Telefon sieht nur die Köpfe.";
+"loaded.title" = "Geladen";
+"loaded.tool" = "Werkzeug %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "Mit keiner Spule verknüpft";
+"loaded.link" = "Verknüpfen…";
+"loaded.left" = "%@ übrig";
+"loaded.empty" = "Leer";
+"loaded.not_in_printer" = "Gerade nicht im Drucker";
+"loaded.not_answering" = "Drucker antwortet nicht";
+"loaded.foot" = "Telefone von Inhaber und Manager können hier eine Spule verknüpfen; ein Werkstatt-Telefon sieht nur die Köpfe.";

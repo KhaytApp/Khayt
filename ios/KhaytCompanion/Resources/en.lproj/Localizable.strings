@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "That did not go through. Nothing was changed.";
 "tray.linked.unnamed" = "A spool is recorded in this head";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "Loaded";
-"heads.tool" = "Tool %d";
-"heads.mm" = "%@ mm";
-"heads.not_linked" = "Not linked to a spool";
-"heads.link" = "Link…";
-"heads.left" = "%@ left";
-"heads.empty" = "Empty";
-"heads.not_in_printer" = "Not in the printer now";
-"heads.not_answering" = "Printer not answering";
-"heads.foot" = "Owner and manager phones can link a spool from here; a floor phone sees the heads only.";
+"loaded.title" = "Loaded";
+"loaded.tool" = "Tool %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "Not linked to a spool";
+"loaded.link" = "Link…";
+"loaded.left" = "%@ left";
+"loaded.empty" = "Empty";
+"loaded.not_in_printer" = "Not in the printer now";
+"loaded.not_answering" = "Printer not answering";
+"loaded.foot" = "Owner and manager phones can link a spool from here; a floor phone sees the heads only.";

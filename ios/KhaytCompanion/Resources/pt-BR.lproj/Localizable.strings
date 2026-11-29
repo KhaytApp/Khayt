@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "Não foi possível concluir. Nada foi alterado.";
 "tray.linked.unnamed" = "Há um carretel registrado neste cabeçote";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "Carregado";
-"heads.tool" = "Ferramenta %d";
-"heads.mm" = "%@ mm";
-"heads.not_linked" = "Sem carretel vinculado";
-"heads.link" = "Vincular…";
-"heads.left" = "Restam %@";
-"heads.empty" = "Vazio";
-"heads.not_in_printer" = "Não está na impressora agora";
-"heads.not_answering" = "A impressora não responde";
-"heads.foot" = "Celulares do dono e do gerente podem vincular um carretel daqui; um celular da oficina só vê os cabeçotes.";
+"loaded.title" = "Carregado";
+"loaded.tool" = "Ferramenta %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "Sem carretel vinculado";
+"loaded.link" = "Vincular…";
+"loaded.left" = "Restam %@";
+"loaded.empty" = "Vazio";
+"loaded.not_in_printer" = "Não está na impressora agora";
+"loaded.not_answering" = "A impressora não responde";
+"loaded.foot" = "Celulares do dono e do gerente podem vincular um carretel daqui; um celular da oficina só vê os cabeçotes.";

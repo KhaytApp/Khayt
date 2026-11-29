@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "No se pudo completar. No se cambió nada.";
 "tray.linked.unnamed" = "Hay una bobina registrada en este cabezal";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "Cargado";
-"heads.tool" = "Herramienta %d";
-"heads.mm" = "%@ mm";
-"heads.not_linked" = "No vinculada a una bobina";
-"heads.link" = "Vincular…";
-"heads.left" = "Quedan %@";
-"heads.empty" = "Vacío";
-"heads.not_in_printer" = "No está en la impresora ahora";
-"heads.not_answering" = "La impresora no responde";
-"heads.foot" = "Los teléfonos del propietario y del gerente pueden vincular una bobina desde aquí; un teléfono de taller solo ve los cabezales.";
+"loaded.title" = "Cargado";
+"loaded.tool" = "Herramienta %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "No vinculada a una bobina";
+"loaded.link" = "Vincular…";
+"loaded.left" = "Quedan %@";
+"loaded.empty" = "Vacío";
+"loaded.not_in_printer" = "No está en la impresora ahora";
+"loaded.not_answering" = "La impresora no responde";
+"loaded.foot" = "Los teléfonos del propietario y del gerente pueden vincular una bobina desde aquí; un teléfono de taller solo ve los cabezales.";

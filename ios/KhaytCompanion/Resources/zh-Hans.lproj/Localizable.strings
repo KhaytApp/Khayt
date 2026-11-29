@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "未能完成。未作任何更改。";
 "tray.linked.unnamed" = "此喷头已记录有料盘";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "已装载";
-"heads.tool" = "工具 %d";
-"heads.mm" = "%@ mm";
-"heads.not_linked" = "未关联料盘";
-"heads.link" = "关联…";
-"heads.left" = "剩余 %@";
-"heads.empty" = "空";
-"heads.not_in_printer" = "当前不在打印机中";
-"heads.not_answering" = "打印机无响应";
-"heads.foot" = "店主和经理的手机可在此关联料盘；车间手机只能查看喷头。";
+"loaded.title" = "已装载";
+"loaded.tool" = "工具 %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "未关联料盘";
+"loaded.link" = "关联…";
+"loaded.left" = "剩余 %@";
+"loaded.empty" = "空";
+"loaded.not_in_printer" = "当前不在打印机中";
+"loaded.not_answering" = "打印机无响应";
+"loaded.foot" = "店主和经理的手机可在此关联料盘；车间手机只能查看喷头。";

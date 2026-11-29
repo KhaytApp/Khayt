@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "لم يتم ذلك. لم يتغيّر شيء.";
 "tray.linked.unnamed" = "توجد بكرة مسجّلة في هذا الرأس";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "المحمّل";
-"heads.tool" = "الأداة %d";
-"heads.mm" = "%@ مم";
-"heads.not_linked" = "غير مرتبطة ببكرة";
-"heads.link" = "ربط…";
-"heads.left" = "بقي %@";
-"heads.empty" = "فارغ";
-"heads.not_in_printer" = "ليست في الطابعة الآن";
-"heads.not_answering" = "الطابعة لا تجيب";
-"heads.foot" = "يمكن لهاتف المالك والمدير ربط بكرة من هنا؛ هاتف الأرضية يرى الرؤوس فقط.";
+"loaded.title" = "المحمّل";
+"loaded.tool" = "الأداة %d";
+"loaded.mm" = "%@ مم";
+"loaded.not_linked" = "غير مرتبطة ببكرة";
+"loaded.link" = "ربط…";
+"loaded.left" = "بقي %@";
+"loaded.empty" = "فارغ";
+"loaded.not_in_printer" = "ليست في الطابعة الآن";
+"loaded.not_answering" = "الطابعة لا تجيب";
+"loaded.foot" = "يمكن لهاتف المالك والمدير ربط بكرة من هنا؛ هاتف الأرضية يرى الرؤوس فقط.";

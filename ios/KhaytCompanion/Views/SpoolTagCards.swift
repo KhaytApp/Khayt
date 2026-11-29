@@ -67,7 +67,7 @@ struct SpoolTagCards: View {
         HeadsCardContent(trays: trays, spools: spools, names: names, notInPrinter: notInPrinter, nozzle: nozzle,
                          answering: answering, working: working, notes: notes,
                          tappable: mayLink ? Set(trays.filter { Self.offers($0, unanswered: addUnanswered, spools: spools) }.map(\.head)) : []) { asking = $0 }
-        .confirmationDialog(asking.map { L10n.format("heads.tool", $0.head) } ?? "",
+        .confirmationDialog(asking.map { L10n.format("loaded.tool", $0.head) } ?? "",
                             isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
                             titleVisibility: .visible, presenting: asking) { tray in
             actions(tray)
@@ -100,7 +100,7 @@ struct SpoolTagCards: View {
     /// "0.4 mm": the machine's size, never invented.
     static func size(_ mm: Double?) -> String? {
         guard let mm, mm > 0, mm.isFinite else { return nil }
-        return L10n.format("heads.mm", mm.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.locale)))
+        return L10n.format("loaded.mm", mm.formatted(.number.precision(.fractionLength(0...2)).locale(L10n.locale)))
     }
 
     /// "640 g" / "1.2 kg", what is left on the linked spool.
@@ -114,12 +114,12 @@ struct SpoolTagCards: View {
     /// The status line and its tone.
     static func status(_ state: HeadState, tray: PrinterTray, spools: [InventorySpool]) -> (String, Color)? {
         switch state {
-        case .offline: return (L10n.tr("heads.not_answering"), KhaytDesign.note)
+        case .offline: return (L10n.tr("loaded.not_answering"), KhaytDesign.note)
         case .empty: return nil
-        case .notInPrinter: return (L10n.tr("heads.not_in_printer"), KhaytDesign.attention)
-        case .linked: return (L10n.format("heads.left", grams(spools.first { $0.id == tray.linked }?.remainingGrams)), KhaytDesign.done)
-        case .noMatch: return (L10n.tr("heads.link"), KhaytDesign.attention)
-        case .notLinked: return (L10n.tr("heads.not_linked"), KhaytDesign.note)
+        case .notInPrinter: return (L10n.tr("loaded.not_in_printer"), KhaytDesign.attention)
+        case .linked: return (L10n.format("loaded.left", grams(spools.first { $0.id == tray.linked }?.remainingGrams)), KhaytDesign.done)
+        case .noMatch: return (L10n.tr("loaded.link"), KhaytDesign.attention)
+        case .notLinked: return (L10n.tr("loaded.not_linked"), KhaytDesign.note)
         }
     }
 
@@ -335,7 +335,7 @@ struct HeadsCardContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.tr("heads.title").uppercased(with: L10n.locale))
+            Text(L10n.tr("loaded.title").uppercased(with: L10n.locale))
                 .font(.khayt(11, .semibold, relativeTo: .caption2))
                 .tracking(0.6)
                 .foregroundStyle(KhaytDesign.note)
@@ -349,12 +349,12 @@ struct HeadsCardContent: View {
                 }
             }
             ForEach(trays.filter { notes[$0.head] != nil }) { tray in
-                Text("\(L10n.format("heads.tool", tray.head)): \(notes[tray.head]!)")
+                Text("\(L10n.format("loaded.tool", tray.head)): \(notes[tray.head]!)")
                     .font(.khayt(12, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.note)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(L10n.tr("heads.foot"))
+            Text(L10n.tr("loaded.foot"))
                 .font(.khayt(12, relativeTo: .caption))
                 .foregroundStyle(KhaytDesign.note)
                 .fixedSize(horizontal: false, vertical: true)
@@ -373,18 +373,18 @@ struct HeadsCardContent: View {
         let colourName = names[tray.head]
         let name: String = switch state {
         case .offline: "—"
-        case .empty: L10n.tr("heads.empty")
+        case .empty: L10n.tr("loaded.empty")
         default: colourName ?? (material.isEmpty ? "—" : material)
         }
         let materialLine = (state == .offline || state == .empty || colourName == nil) ? nil : (material.isEmpty ? nil : material)
         let status = SpoolTagCards.status(state, tray: tray, spools: spools)
         let canTap = working == nil && state != .offline && tappable.contains(tray.head)
-        let label = [L10n.format("heads.tool", tray.head), name, materialLine, SpoolTagCards.size(nozzle), status?.0].compactMap { $0 }.joined(separator: ", ")
+        let label = [L10n.format("loaded.tool", tray.head), name, materialLine, SpoolTagCards.size(nozzle), status?.0].compactMap { $0 }.joined(separator: ", ")
         return Button { onTap(tray) } label: {
             VStack(spacing: 2) {
                 HeadNozzle(hex: hex, empty: state == .empty, offline: state == .offline, faded: state == .notInPrinter)
                     .padding(.bottom, 6)
-                Text(L10n.format("heads.tool", tray.head))
+                Text(L10n.format("loaded.tool", tray.head))
                     .font(.khayt(11.5, relativeTo: .caption2)).foregroundStyle(KhaytDesign.note)
                 Text(name)
                     .font(.khayt(14, .semibold, relativeTo: .subheadline)).foregroundStyle(state == .empty ? KhaytDesign.note : KhaytDesign.ink)

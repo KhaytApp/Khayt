@@ -1701,13 +1701,13 @@
 "tray.why.unreachable" = "完了できませんでした。何も変更されていません。";
 "tray.linked.unnamed" = "このヘッドにはスプールが記録されています";
 // A printer's heads as nozzles (Figma page 29, frame 3; the desktop's mach.heads_*).
-"heads.title" = "装填中";
-"heads.tool" = "ツール %d";
-"heads.mm" = "%@ mm";
-"heads.not_linked" = "スプールにリンクされていません";
-"heads.link" = "リンク…";
-"heads.left" = "残り %@";
-"heads.empty" = "空";
-"heads.not_in_printer" = "現在プリンターにありません";
-"heads.not_answering" = "プリンターが応答しません";
-"heads.foot" = "オーナーとマネージャーの電話はここからスプールをリンクできます。現場の電話はヘッドを見るだけです。";
+"loaded.title" = "装填中";
+"loaded.tool" = "ツール %d";
+"loaded.mm" = "%@ mm";
+"loaded.not_linked" = "スプールにリンクされていません";
+"loaded.link" = "リンク…";
+"loaded.left" = "残り %@";
+"loaded.empty" = "空";
+"loaded.not_in_printer" = "現在プリンターにありません";
+"loaded.not_answering" = "プリンターが応答しません";
+"loaded.foot" = "オーナーとマネージャーの電話はここからスプールをリンクできます。現場の電話はヘッドを見るだけです。";
