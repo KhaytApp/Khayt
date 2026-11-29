@@ -20,6 +20,7 @@ struct LinkedScanCostTests {
     func launchScanPhases() throws {
         let roots = (Self.env["KHAYT_SCAN_ROOTS"] ?? "").split(separator: ":").map { URL(fileURLWithPath: String($0)) }
         var known = Set<String>()
+        var nameSizes = Set<String>()
         if let book = Self.env["KHAYT_PERF_BOOK"],
            case .object(let root) = try JSONValue.decode(JSONValue.self, from: Data(contentsOf: URL(fileURLWithPath: book))),
            case .array(let rows)? = root["printFiles"] {
@@ -28,9 +29,20 @@ struct LinkedScanCostTests {
                     known.insert(URL(fileURLWithPath: p).standardizedFileURL.path)
                 }
             }
+            // The import's name-and-size set, as the scan builds it.
+            let decoded = Shop.decodeFiles(root).items
+            nameSizes = LibraryImport.nameSizes(of: decoded)
+            // As the scan does: deleted linked models are known too (`notAdopted`).
+            if case .object(let s)? = root["settings"] {
+                for p in Shop.StorageLedger.read(s).notAdopted {
+                    known.insert(URL(fileURLWithPath: p).standardizedFileURL.path)
+                }
+            }
         }
         let start = ContinuousClock.now
-        let found = Shop.linkedWalk(roots, skippingAll: [], known: known, stop: nil)
+        let found = Shop.linkedWalk(roots, skippingAll: [], known: known,
+                                    knownNameSizes: Self.env["KHAYT_SCAN_OLD"] == nil ? nameSizes : [],
+                                    isOnline: { LinkedCloud.isOnlineOnly($0) }, stop: nil)
         let total = Shop.scanMs(start)
         let models = found.reduce(0) { $0 + $1.models.count }, fresh = found.reduce(0) { $0 + $1.fresh.count }
         FileHandle.standardError.write(Data("scancost: \(found.count) roots, \(models) models, \(fresh) new, \(known.count) known; linkedWalk \(total) ms (phases per root: log stream --predicate 'category == \"linked-scan\"')\n".utf8))
