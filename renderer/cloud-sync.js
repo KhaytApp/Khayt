@@ -187,6 +187,13 @@
     if (merged.conflicts && merged.conflicts.length && typeof deps.onConflicts === 'function') {
       try { deps.onConflicts(merged.conflicts); } catch (e) { /* surfacing must never break the sync */ }
     }
+    // NOTHING CHANGED, NOTHING WRITTEN (desktop hang plan C, Nov 30). A pull
+    // that applied, removed and recorded nothing leaves `local` exactly as it
+    // was built, and applying it, reseeding and saving it cost a full save
+    // (~0.2-0.5 s on a 16k-model library) for no change. Every caller pushes
+    // straight after (syncNow re-pushes; enableCloudAutoSync calls syncNow),
+    // so a server that is behind still gets this side's records.
+    if (!merged.applied && !merged.removed && !merged.recorded) return { ok: true, rev: r.rev, merged, unchanged: true };
     deps.applySnapshot(local);
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
