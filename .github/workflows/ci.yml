@@ -477,6 +477,9 @@ jobs:
       # their spools (Figma page 134).
       - name: E2E smoke (printer capabilities and U1 heads)
         run: xvfb-run -a npm run test:e2e:capabilities
+      # Forgot your PIN: the recovery code on the PIN pad, then a required new PIN (#2782).
+      - name: E2E smoke (PIN recovery)
+        run: xvfb-run -a npm run test:e2e:pinrecovery
       # A printing job's printer, chosen in the job sheet (Figma page 29, frame 5).
       - name: E2E smoke (Printing on)
         run: xvfb-run -a npm run test:e2e:printingon
