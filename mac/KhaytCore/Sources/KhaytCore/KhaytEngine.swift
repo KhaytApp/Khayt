@@ -4791,6 +4791,9 @@ public actor KhaytEngine {
         public let type: String
         public let colour: String
         public let preset: String
+        public init(index: Int, type: String, colour: String, preset: String) {
+            self.index = index; self.type = type; self.colour = colour; self.preset = preset
+        }
     }
 
     public struct HeadMap: Decodable, Sendable, Equatable {
@@ -4809,6 +4812,47 @@ public actor KhaytEngine {
         public let assign: [Assign]
         public let problems: [Problem]
     }
+
+    public struct HeadCheck: Decodable, Sendable {
+        public let ok: Bool
+        /// Why not, in the shop's language (`say`); empty when ok.
+        public let said: String
+        public let map: HeadMap?
+    }
+
+    /// The whole question before a slice for a printer with heads: which head
+    /// each filament goes to (`mapToHeads`), whether the send may go
+    /// (`verdict`: every problem stops it, colour-far included — Turki, Nov
+    /// 29), and why not in words (`say`). `templates` are the shop's own words
+    /// for the `slicer.head_*` keys (`Words.callIt(key)`), so the sentence is
+    /// filled in here, by the shared rule, in the shop's language.
+    /// A painted model is refused only when it would have to MOVE.
+    public func headCheck(filaments: [ProjectFilament], loaded: [LoadedHead], painted: Bool,
+                          templates: [String: String], lang: String, printer: String) throws -> HeadCheck {
+        let fils = try JSONValue.decode(JSONValue.self, from: JSONEncoder().encode(filaments))
+        let heads = try JSONValue.decode(JSONValue.self, from: JSONEncoder().encode(loaded))
+        return try runtime.call2("""
+            (function (f, l, painted, tpl, lang, printer) {
+              var H = KhaytHeadMap;
+              var live = l.filter(function (h) { return h && h.runout !== true; });
+              var m = live.length ? H.mapToHeads(f, l) : null;
+              var moves = !!(m && m.assign.some(function (a) { return a.index !== a.head; }));
+              var v = H.verdict(m, { filaments: f, loaded: l, painted: painted && moves });
+              var t = function (k, p) {
+                return String(tpl[k] || k).replace(/\\{(\\w+)\\}/g, function (_, n) {
+                  return p && p[n] !== undefined ? String(p[n]) : '';
+                });
+              };
+              return { ok: !!v.ok, said: v.ok ? '' : H.say(v, t, lang, printer), map: m };
+            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5)
+            """, [fils, heads, .bool(painted), .object(templates.mapValues(JSONValue.string)),
+                  .string(lang), .string(printer)], as: HeadCheck.self)
+    }
+
+    /// The `slicer.head_*` keys `headCheck` words its answer with.
+    public static let headCheckKeys = ["slicer.head_unknown", "slicer.head_painted", "slicer.head_no_type",
+                                       "slicer.head_no_head", "slicer.head_colour_far", "slicer.head_spool",
+                                       "slicer.head_in"]
 
     /// A U1's heads from its `print_task_config` and motion-sensor objects.
     public func u1Heads(printTaskConfig: JSONValue, sensors: JSONValue) throws -> [LoadedHead] {
@@ -12811,8 +12855,11 @@ public actor KhaytEngine {
         public let slot: Int
         public let hex: String
         public let material: String
-        public init(slot: Int, hex: String, material: String) {
-            self.slot = slot; self.hex = hex; self.material = material
+        /// Its sensor reports it run out (`lib/head-map.js fromU1`): EMPTY,
+        /// whatever colour the printer still remembers for it.
+        public var runout: Bool? = nil
+        public init(slot: Int, hex: String, material: String, runout: Bool? = nil) {
+            self.slot = slot; self.hex = hex; self.material = material; self.runout = runout
         }
     }
 

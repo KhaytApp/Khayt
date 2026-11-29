@@ -156,7 +156,7 @@ enum SlicerRun {
     /// nothing can be done (a slice is still attempted), with the reason.
     static func sliceInput(engine: KhaytEngine, slicer: KhaytEngine.Slicer,
                            template: String, model: URL,
-                           outDir: URL) async -> SlicerProject.Prepared {
+                           outDir: URL, heads: SlicerProject.HeadTarget? = nil) async -> SlicerProject.Prepared {
         let asIs = SlicerProject.Prepared(model: model, problem: nil)
         guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
               (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
@@ -181,15 +181,68 @@ enum SlicerRun {
             return SlicerProject.Prepared(model: model, problem: "Open the slicer once and pick your printer, so Khayt can use its settings.")
         }
         let conf = (try? String(contentsOfFile: roots.confFile, encoding: .utf8)) ?? ""
+        // ── EACH FILAMENT ON A HEAD THAT HOLDS IT ────────────────────────
+        //
+        // P0, Nov 29: the Big U1 job was sliced for one filament on T0, and
+        // head 1 (T0) was empty; it paused at 0.1% on "e0 filament runout".
+        // Where Khayt writes the settings itself, the project's filaments (or
+        // the job's material, for a bare model) are put on the heads that hold
+        // them, one preset per head, the objects moved with them; and when no
+        // head can take them — or only a far colour can — nothing is sliced.
+        var want: JSONValue? = nil
+        var colours: [String]? = nil
+        var moved: String? = nil
+        if let heads, ["add-config", "replace-config", "stl"].contains(plan) {
+            let settingsXml = zipped.flatMap { Self.member(model, entries: $0, name: SlicerProject.modelSettingsMember) }
+            var filaments: [KhaytEngine.ProjectFilament] = []
+            if plan == "replace-config", let config,
+               let all = try? await engine.projectFilaments(config), !all.isEmpty {
+                let used = (try? await engine.usedFilaments(modelSettings: settingsXml ?? "")) ?? [0]
+                filaments = all.filter { used.contains($0.index) }
+            }
+            if filaments.isEmpty {
+                let used = settingsXml == nil ? [0] : ((try? await engine.usedFilaments(modelSettings: settingsXml ?? "")) ?? [0])
+                filaments = used.map { .init(index: $0, type: heads.material ?? "PLA", colour: "", preset: "") }
+            }
+            let painted = zipped.map { Self.painted(model, entries: $0) } ?? false
+            guard let check = try? await engine.headCheck(filaments: filaments, loaded: heads.loaded, painted: painted,
+                                                          templates: heads.templates, lang: heads.lang,
+                                                          printer: heads.printer)
+            else { return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: "") }
+            guard check.ok, let map = check.map else {
+                return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: check.said)
+            }
+            let slots = (try? await engine.headSlots(map.assign, count: heads.count)) ?? []
+            let byIndex = Dictionary(filaments.map { ($0.index, $0) }, uniquingKeysWith: { a, _ in a })
+            want = .object(["filaments": .array(slots.map { slot in
+                guard let i = slot, let f = byIndex[i] else { return .null }
+                return .object(["type": .string(f.type), "preset": .string(f.preset)])
+            })])
+            // What each head is said to hold: the filament's own colour, or —
+            // for a model that names none — the colour loaded on that head.
+            colours = slots.enumerated().map { head, slot in
+                if let i = slot, let c = byIndex[i]?.colour, !c.isEmpty { return c }
+                return heads.loaded.first { $0.slot == head }?.hex ?? "#FFFFFF"
+            }
+            let base = settingsXml ?? SlicerProject.modelSettings(
+                objectIds: plan == "stl" ? ["1"] : zipped.map { Self.buildObjectIds(model, entries: $0) } ?? ["1"])
+            guard let remapped = try? await engine.remapExtruders(modelSettings: base, assign: map.assign, painted: painted),
+                  remapped.ok, let xml = remapped.xml else {
+                return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: check.said)
+            }
+            moved = xml
+        }
         guard let choice = try? await engine.choosePresets(conf: conf, user: roots.user,
-                                                            system: roots.system, bundled: roots.bundled)
+                                                            system: roots.system, bundled: roots.bundled, want: want)
         else { return asIs }
         guard choice.ok, let machine = choice.machine, let process = choice.process,
               let filament = choice.filament else {
             return SlicerProject.Prepared(model: model, problem: choice.error,
-                                          stops: Self.stops(choice.code))
+                                          stops: Self.stops(choice.code) || heads != nil)
         }
-        return await SlicerProject.prepare(model, plan: plan, machine: machine, process: process, filament: filament,
+        let presets: JSONValue = want != nil ? .array(choice.filaments ?? [filament]) : filament
+        return await SlicerProject.prepare(model, plan: plan, machine: machine, process: process, filament: presets,
+                                           colours: want != nil ? colours : nil, modelSettings: moved,
                                            engine: engine, outDir: outDir)
     }
 
@@ -197,6 +250,33 @@ enum SlicerRun {
     /// printer's settings are there and unreadable, so its defaults would be
     /// used instead (`lib/slicer-presets.js`, as main.js stops on it).
     nonisolated static func stops(_ code: String?) -> Bool { code == "packed-profiles" }
+
+    /// One text member of a 3MF, capped at 8 MB; nil when absent or unreadable.
+    static func member(_ model: URL, entries: [Zip.Entry], name: String) -> String? {
+        guard let entry = entries.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }),
+              let data = try? Zip.data(of: entry, in: model, limit: 8 << 20) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Is any model in this 3MF painted head by head? Its filament numbers live
+    /// in its triangles (`paint_color`), which moving its objects does not
+    /// change, so such a model must not be moved onto other heads.
+    static func painted(_ model: URL, entries: [Zip.Entry]) -> Bool {
+        let marks = [Data("paint_color".utf8), Data("mmu_segmentation".utf8)]
+        for entry in entries where entry.name.lowercased().hasSuffix(".model") {
+            guard let data = try? Zip.data(of: entry, in: model, limit: 512 << 20) else { continue }
+            if marks.contains(where: { data.range(of: $0) != nil }) { return true }
+        }
+        return false
+    }
+
+    /// The objects a 3MF's build places (`<item objectid="N"`), for a project
+    /// that carries no `model_settings.config`.
+    static func buildObjectIds(_ model: URL, entries: [Zip.Entry]) -> [String] {
+        guard let xml = member(model, entries: entries, name: "3D/3dmodel.model") else { return ["1"] }
+        let ids = xml.matches(of: /<item\s[^>]*objectid="(\d+)"/).map { String($0.output.1) }
+        return ids.isEmpty ? ["1"] : Array(NSOrderedSet(array: ids)) as? [String] ?? ids
+    }
 
     /// A 3MF project's `Metadata/project_settings.config`, parsed; nil when it
     /// has none, or it is not JSON, or it is implausibly large.

@@ -40,6 +40,30 @@ import Testing
         #expect(painted.code == "painted")
     }
 
+    @Test("headCheck stops a far colour with the shared sentence, filled from the shop's own words")
+    func headCheckSays() async throws {
+        let engine = try KhaytEngine()
+        let heads = try await engine.u1Heads(printTaskConfig: Self.ptc, sensors: Self.sensors)
+        let templates = [
+            "slicer.head_colour_far": "This job is {wanted}, and {printer} has {heads}. Load {wanted} in a head, then send again.",
+            "slicer.head_spool": "{colour} {material}", "slicer.head_in": "{spool} in head {n}",
+        ]
+        let blue = KhaytEngine.ProjectFilament(index: 0, type: "PLA", colour: "#0078BF", preset: "Generic PLA")
+        let check = try await engine.headCheck(filaments: [blue], loaded: heads, painted: false,
+                                               templates: templates, lang: "en", printer: "Lava")
+        #expect(!check.ok)
+        #expect(check.said == "This job is Blue PLA, and Lava has Black PLA SnapSpeed in head 2, Brown PLA in head 3. "
+                + "Load Blue PLA in a head, then send again.")
+        let black = KhaytEngine.ProjectFilament(index: 0, type: "PLA", colour: "#080A0D", preset: "Generic PLA")
+        let ok = try await engine.headCheck(filaments: [black], loaded: heads, painted: true,
+                                            templates: templates, lang: "en", printer: "Lava")
+        #expect(!ok.ok, "a painted model that would have to move to head 2 is refused")
+        let stays = try await engine.headCheck(filaments: [KhaytEngine.ProjectFilament(index: 1, type: "PLA",
+                                                                                       colour: "#080A0D", preset: "")],
+                                               loaded: heads, painted: true, templates: templates, lang: "en", printer: "Lava")
+        #expect(stays.ok, "a painted model already on its head goes")
+    }
+
     @Test("PETG with only PLA loaded is refused, not sent to some head")
     func noType() async throws {
         let engine = try KhaytEngine()
