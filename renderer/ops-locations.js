@@ -389,6 +389,16 @@ function openPinPadModal(afterUnlock) {
 
   let selectedOpId = opList[0].id;
   let enteredPin = '';
+  // #2782: 'pad' (a PIN), 'recovery' (the recovery code signs in the owner),
+  // then 'newpin' (required: a new PIN for the person who forgot theirs).
+  let step = 'pad';
+  let ownerId = null;
+  const canRecover = () => !!(settings.securityEnabled && settings.recoveryCodeHash);
+  const SEC = () => (typeof KhaytAppSecurity !== 'undefined' ? KhaytAppSecurity : null);
+  const cooldownText = (until) => `${t('pin.cooldown', { time: SEC() ? SEC().cooldownLeft(until) : '' })} ${t('pin.cooldown_hint')}`;
+  /** The first active owner, as main reads one (and the Mac's lockOwners.first). */
+  const firstOwner = () => operators.find((o) => o && o.active !== false
+    && (o.roleKey || (typeof KhaytRbac !== 'undefined' ? KhaytRbac.roleFromLegacy(o.role, { hasLock: true }) : '')) === 'owner') || null;
   let overlay = document.getElementById('pinPadOverlay');
   if (!overlay) {
     overlay = document.createElement('div');
@@ -404,6 +414,8 @@ function openPinPadModal(afterUnlock) {
   };
 
   const render = () => {
+    if (step === 'recovery') { renderRecovery(); return; }
+    if (step === 'newpin') { renderNewPin(); return; }
     overlay.innerHTML = `
         <div class="modal modal-form" role="dialog" aria-modal="true" style="max-width:340px;">
           <div class="modal-header">
@@ -411,7 +423,7 @@ function openPinPadModal(afterUnlock) {
           </div>
           <div class="modal-body">
           <div style="margin-bottom:12px;">
-            <label style="font-size:12.5px;">${escapeHtml(t('op.enter_pin') || 'Select operator')}</label>
+            <label style="font-size:12.5px;">${escapeHtml(t('op.who_signing_in'))}</label>
             <select id="pinOpSelect" style="margin-top:4px;">
               ${opList.map(op => `<option value="${escapeHtml(op.id)}"${op.id === selectedOpId ? ' selected' : ''}>${escapeHtml(op.name)}${op.role ? ' · ' + escapeHtml(op.role) : ''}</option>`).join('')}
             </select>
@@ -424,6 +436,7 @@ function openPinPadModal(afterUnlock) {
             <button class="btn pin-key" data-k="⌫" style="font-size:18px;padding:12px;" aria-label="${escapeHtml(t('pin.backspace') || 'Backspace')}" title="${escapeHtml(t('pin.backspace') || 'Backspace')}">⌫</button>
           </div>
           <div id="pinError" style="color:var(--danger);font-size:12.5px;min-height:20px;text-align:center;"></div>
+          ${canRecover() ? `<button type="button" class="btn-link" data-act="pin-forgot" style="display:block;margin:4px auto 0;background:none;border:0;color:var(--primary);font-weight:600;font-size:12.5px;cursor:pointer;">${escapeHtml(t('pin.forgot_link'))}</button>` : ''}
           </div>
           <div class="modal-footer btn-row">
             <button class="btn ghost" data-act="cancel-pin">${escapeHtml(t('common.cancel'))}</button>
@@ -449,7 +462,8 @@ function openPinPadModal(afterUnlock) {
     });
 
     overlay.querySelector('[data-act="cancel-pin"]')?.addEventListener('click', closePinPad);
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) closePinPad(); });
+    overlay.querySelector('[data-act="pin-forgot"]')?.addEventListener('click', () => { step = 'recovery'; render(); });
+    overlay.onclick = (e) => { if (e.target === overlay && step === 'pad') closePinPad(); };
 
     overlay.querySelector('#btnConfirmPin')?.addEventListener('click', async () => {
       const op = operators.find(o => o.id === selectedOpId);
@@ -494,6 +508,14 @@ function openPinPadModal(afterUnlock) {
       // a legacy hash on its own when main could not find the operator, and
       // the window then showed someone main never signed in (#2592 review).
       const verified = await window.hubAPI?.verifyOperatorPin?.({ operatorId: selectedOpId, pin: enteredPin });
+      // Too many wrong in a row: the pad cools down and says when it opens (the Mac's limit).
+      if (verified?.error === 'cooling_down') {
+        if (errEl) errEl.textContent = cooldownText(verified.until);
+        enteredPin = '';
+        const disp = overlay.querySelector('#pinDisplay');
+        if (disp) disp.textContent = '';
+        return;
+      }
       if (verified?.error === 'legacy_pin') {
         if (errEl) errEl.textContent = t('op.pin_legacy');
         enteredPin = '';
@@ -519,6 +541,93 @@ function openPinPadModal(afterUnlock) {
       if (afterUnlock) afterUnlock();
     });
   };
+
+  /* #2782 · L2: the recovery code signs in the OWNER (main notes it: the code
+   * is checked against the book's recoveryCodeHash, lib/main/pin-lockout.js
+   * counts it with the PINs). A wrong one never says how close it was, and the
+   * code is never logged or kept. */
+  function renderRecovery() {
+    const op = operators.find((o) => o.id === selectedOpId);
+    overlay.innerHTML = `
+        <div class="modal modal-form" role="dialog" aria-modal="true" style="max-width:400px;">
+          <div class="modal-header"><h3>${escapeHtml(t('pin.recovery_title'))}</h3></div>
+          <div class="modal-body">
+            <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">${escapeHtml(t('pin.recovery_body', { name: (op && op.name) || '' }))}</p>
+            <label for="pinRecoveryInput" style="font-size:12.5px;">${escapeHtml(t('pin.recovery_label'))}</label>
+            <input type="text" id="pinRecoveryInput" class="form-control" autocomplete="off" spellcheck="false" autocapitalize="characters"
+              placeholder="${escapeHtml(t('sec.recovery_ph'))}" style="margin-top:4px;">
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('pin.recovery_hint'))}</div>
+            <div id="pinRecoveryError" role="alert" style="color:var(--danger);font-size:12.5px;min-height:20px;margin-top:8px;"></div>
+          </div>
+          <div class="modal-footer btn-row">
+            <button class="btn ghost" data-act="pin-back">${escapeHtml(t('pin.back'))}</button>
+            <button class="btn primary" data-act="pin-recover">${escapeHtml(t('pin.recovery_signin'))}</button>
+          </div>
+        </div>`;
+    const input = overlay.querySelector('#pinRecoveryInput');
+    setTimeout(() => input?.focus(), 30);
+    overlay.querySelector('[data-act="pin-back"]').addEventListener('click', () => { step = 'pad'; enteredPin = ''; render(); });
+    overlay.querySelector('[data-act="pin-recover"]').addEventListener('click', async () => {
+      const err = overlay.querySelector('#pinRecoveryError');
+      const code = input.value;
+      input.value = '';   // never kept on screen once it has been tried
+      const sec = SEC();
+      const r = sec ? await sec.verifyRecoveryCodeDetailed(code, settings.recoveryCodeHash, (upgraded) => { settings.recoveryCodeHash = upgraded; })
+        : { ok: false };
+      if (!r.ok) { if (err) err.textContent = r.until ? cooldownText(r.until) : t('pin.recovery_wrong'); return; }
+      const owner = firstOwner();
+      if (!owner) { if (err) err.textContent = t('pin.recovery_wrong'); return; }
+      ownerId = owner.id;
+      step = 'newpin';
+      render();
+    });
+  }
+
+  /* #2782 · L3: REQUIRED (Turki, Nov 29): a new PIN for the person who forgot
+   * theirs, before the pad closes. No Cancel, and the backdrop does not close
+   * it. The owner's sign-in and the new PIN are ONE save: quit before it and
+   * nothing changed (the pad comes back; the old PIN still works). */
+  function renderNewPin() {
+    const op = operators.find((o) => o.id === selectedOpId);
+    const name = (op && op.name) || '';
+    overlay.innerHTML = `
+        <div class="modal modal-form" role="dialog" aria-modal="true" style="max-width:400px;">
+          <div class="modal-header"><h3>${escapeHtml(t('pin.new_title', { name }))}</h3></div>
+          <div class="modal-body">
+            <p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">${escapeHtml(t('pin.new_body', { name }))}</p>
+            <label for="pinNewA" style="font-size:12.5px;">${escapeHtml(t('pin.new_label'))}</label>
+            <input type="password" id="pinNewA" class="form-control" inputmode="numeric" autocomplete="new-password" maxlength="8" style="margin-top:4px;">
+            <div style="font-size:12px;color:var(--text-muted);margin:4px 0 10px;">${escapeHtml(t('pin.new_hint'))}</div>
+            <label for="pinNewB" style="font-size:12.5px;">${escapeHtml(t('pin.new_again'))}</label>
+            <input type="password" id="pinNewB" class="form-control" inputmode="numeric" autocomplete="new-password" maxlength="8" style="margin-top:4px;">
+            <div id="pinNewError" role="alert" style="color:var(--danger);font-size:12.5px;min-height:20px;margin-top:8px;"></div>
+          </div>
+          <div class="modal-footer btn-row">
+            <button class="btn primary" data-act="pin-new-save">${escapeHtml(t('pin.new_save'))}</button>
+          </div>
+        </div>`;
+    const a = overlay.querySelector('#pinNewA'), b = overlay.querySelector('#pinNewB');
+    setTimeout(() => a?.focus(), 30);
+    overlay.querySelector('[data-act="pin-new-save"]').addEventListener('click', async () => {
+      const err = overlay.querySelector('#pinNewError');
+      const sec = SEC();
+      const pin = String(a.value || '').trim();
+      if (!(sec ? sec.isValidPin(pin) : /^\d{4,8}$/.test(pin))) { if (err) err.textContent = t('pin.new_short'); return; }
+      if (pin !== String(b.value || '').trim()) { if (err) err.textContent = t('pin.new_mismatch'); return; }
+      const target = operators.find((o) => o.id === selectedOpId);
+      const owner = operators.find((o) => o.id === ownerId);
+      if (!target || !owner) { closePinPad(); return; }
+      target.pinHash = await hashPin(pin);
+      settings.activeOperatorId = owner.id;
+      saveAll();
+      if (typeof flushSave === 'function') await flushSave();
+      closePinPad();
+      renderOperatorLockSettings();
+      applyOperatorPermissions();
+      toast(t('ops.switched_to', { name: owner.name }), 'success', 1800);
+      if (afterUnlock) afterUnlock();
+    });
+  }
 
   render();
 }
