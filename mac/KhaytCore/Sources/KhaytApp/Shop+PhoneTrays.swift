@@ -181,7 +181,7 @@ extension Shop {
                                      prefill: [String: JSONValue], engine: KhaytEngine, newId: String, today: String) async throws -> TrayLinked {
         var machines = rows(root, "machines")
         guard (1...16).contains(head), let at = machines.firstIndex(where: { recordId($0) == machineId }),
-              case .object(var machine) = machines[at] else { throw TrayRefused(status: 404, reason: "not-found") }
+              case .object(let machine) = machines[at] else { throw TrayRefused(status: 404, reason: "not-found") }
         var work = root
         let spoolId: String
         let created: Bool
@@ -212,13 +212,20 @@ extension Shop {
             spoolId = newId
             created = true
         }
-        var held: [String: JSONValue] = [:]
-        if case .object(let h)? = machine["headSpools"] { held = h }
-        held[String(head - 1)] = .string(spoolId)
-        machine["headSpools"] = .object(held)
-        StoreWriter.stamp(&machine)
+        // ONE SPOOL, ONE HEAD (`lib/head-spools.js`, #2733): the spool goes
+        // into this head and OUT of every other head, on this machine and on
+        // any other. Writing `headSpools[head]` alone is how one spool came to
+        // be in two of Baby U1's heads (Nov 27 2026).
         machines[at] = .object(machine)
-        work["machines"] = .array(machines)
+        let linked = try await engine.headSpoolsLink(machines: machines, machineId: machineId,
+                                                     head: head - 1, spoolId: spoolId)
+        if let error = linked.error { throw TrayRefused(status: 409, reason: error) }
+        let changed = Set(linked.changed)
+        work["machines"] = .array(linked.machines.map { row -> JSONValue in
+            guard changed.contains(recordId(row)), case .object(var m) = row else { return row }
+            StoreWriter.stamp(&m)
+            return .object(m)
+        })
         root = work
         var spool: [String: JSONValue] = ["id": .string(spoolId)]
         if case .object(let s)? = rows(root, "inventory").last(where: { recordId($0) == spoolId }) {

@@ -118,6 +118,15 @@ struct JobDetail: View {
             }
             if let timelapse {
                 TimelapseLine(shop: shop, link: timelapse)
+            } else if shop.mayKeepOutsidePrint(job) {
+                // Page 29, frame 6: where its time-lapse would be, the way to
+                // find one the printer made without Khayt. Also in the job's
+                // right-click menu.
+                Button(shop.words.callIt("mac.outside_menu")) {
+                    shop.pendingOutside = Shop.PendingHold(id: job.id, project: job.project)
+                }
+                .buttonStyle(.link)
+                .font(.callout)
             }
             // "Keep as proof": the video copied into this job's own files
             // (Mac file page 25, frame 3). Shows nothing for a job with no time-lapse.

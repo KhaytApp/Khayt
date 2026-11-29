@@ -2514,6 +2514,9 @@ final class Shop {
 
     /// The job being edited.
     var pendingEdit: PendingHold?
+    /// A job whose print is being found in a printer's own history
+    /// ("Printed outside Khayt", page 29 frame 6).
+    var pendingOutside: PendingHold?
     /// The job open in the whole order editor — notes, tags, discount,
     /// shipping, extra charges, the address and who is on it.
     var pendingDetails: PendingHold?
@@ -2622,6 +2625,12 @@ final class Shop {
     /// An update Khayt found that has unread "Before you update" items: the
     /// sheet in front of it (`UpdateGate.swift`). Nil when none is held.
     var updateOffer: UpdateOffer?
+    /// Whether the "An update is ready" sheet is really on screen, and the
+    /// hold waiting for the window to be free (`holdUpdate`).
+    var updateGateOnScreen = false
+    var updateOfferWaiting: Task<Void, Never>?
+    /// TESTS ONLY: whether a window has a sheet up.
+    var updateGateWindowBusyForTests: (() -> Bool)?
     /// TESTS ONLY: a release's gate file, instead of asking GitHub for it.
     var updateGateFetchForTests: (@Sendable (String) async -> String?)?
     /// TESTS ONLY: the version this Mac runs (a test build has none).

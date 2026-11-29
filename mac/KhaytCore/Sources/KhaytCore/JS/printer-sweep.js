@@ -326,10 +326,10 @@
    * platform-specific parser for each — the kind that breaks on the platform
    * nobody develops on.
    *
-   *   macOS    ? (192.168.68.56) at 40:fd:f3:d9:2a:4c on en0 ifscope [ethernet]
-   *   Linux    ? (192.168.68.56) at 40:fd:f3:d9:2a:4c [ether] on eth0
-   *   ip neigh 192.168.68.56 dev eth0 lladdr 40:fd:f3:d9:2a:4c REACHABLE
-   *   Windows  192.168.68.56        40-fd-f3-d9-2a-4c     dynamic
+   *   macOS    ? (192.168.68.56) at 02:00:00:00:b0:02 on en0 ifscope [ethernet]
+   *   Linux    ? (192.168.68.56) at 02:00:00:00:b0:02 [ether] on eth0
+   *   ip neigh 192.168.68.56 dev eth0 lladdr 02:00:00:00:b0:02 REACHABLE
+   *   Windows  192.168.68.56        02-00-00-00-b0-02     dynamic
    */
   const IPV4_RE = /\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b/;
   const MAC_RE = /\b([0-9a-f]{1,2}(?:[:-][0-9a-f]{1,2}){5})\b/i;

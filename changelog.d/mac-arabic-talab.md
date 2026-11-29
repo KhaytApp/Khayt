@@ -1,0 +1,2 @@
+- **Mac (Arabic): a job is «الطلب» everywhere, as on the desktop and the iPhone.** The Mac called a job «العمل» in most places and «المهمة» in others: Edit Job is now «تعديل الطلب», New Job «طلب جديد», Jobs «الطلبات», and the Board «لوحة الطلبات». «العمل» stays where it means work or labour (labour cost, working hours), and «المهمة» where it means a maintenance task.
+- The home-screen widget's Arabic descriptions say «الطلبات» too.

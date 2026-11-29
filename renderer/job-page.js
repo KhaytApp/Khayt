@@ -210,6 +210,8 @@
             <div class="jp-menu" role="menu">
               <button type="button" role="menuitem" data-jp="status-save">${escapeHtml(t('jp.status_save'))}</button>
               <button type="button" role="menuitem" data-jp="status-open">${escapeHtml(t('jp.status_open'))}</button>
+              ${global.KhaytPrintedOutside && global.KhaytPrintedOutside.mayOffer(o, typeof machines !== 'undefined' ? machines : []) && typeof global.openPrintedOutside === 'function'
+                ? `<button type="button" role="menuitem" data-jp="outside">${escapeHtml(t('pout.menu'))}</button>` : ''}
             </div></details>
           ${steps.primary ? stepBtn(steps.primary, true) : ''}
         </div>
@@ -305,6 +307,8 @@
     if (b.dataset.jp === 'edit') { openJobSheet(openId); return; }
     if (b.dataset.jp === 'ms-refresh') { refreshMilestones(); return; }
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
+    // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
+    if (b.dataset.jp === 'outside') { b.closest('details')?.removeAttribute('open'); global.openPrintedOutside(openId); return; }
     if (b.dataset.jp === 'status-save' || b.dataset.jp === 'status-open') {
       b.closest('details')?.removeAttribute('open');
       if (b.dataset.jp === 'status-save') exportOrderStatusPage(openId); else openSavedStatusPage(openId);

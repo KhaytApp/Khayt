@@ -2097,6 +2097,7 @@ extension Shop {
         pendingConvert = nil
         pendingBatchConvert = nil
         pendingEdit = nil
+        pendingOutside = nil
         pendingDetails = nil
         pendingVoid = nil
         pendingCredit = nil
