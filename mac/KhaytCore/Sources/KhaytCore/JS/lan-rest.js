@@ -50,6 +50,9 @@
   };
   const StoreValidate = () => req('KhaytStoreValidate', './store-validate.js');
   const QuotePage = () => req('KhaytLanQuotePage', './lan-quote-page.js');
+  // Printed outside Khayt (Figma page 29, frame 6). Loaded lazily: a host
+  // whose bundle does not carry it answers "not served" rather than failing.
+  const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
 
   /** The shop's calendar day for a moment — never UTC's. */
   function localDay(ms) {
@@ -799,6 +802,96 @@
     };
   }
 
+  /* ── PRINTED OUTSIDE KHAYT, FROM A PHONE (Figma page 29, frame 6) ──────────
+   *
+   * The phone cannot reach a printer, so the computer reads the printer's own
+   * history for it. Both routes are for a signed, enrolled phone only, and
+   * the phone never hands over a path or a URL: it names a machine, a print
+   * (the printer's own job id) and an order, and the HOST re-reads the
+   * history and camera folder itself and matches the time-lapse
+   * (lib/printed-outside.js prints → lib/webcam.js matchTimelapse). These
+   * rules are pure: the host does the two GETs and passes the list in.
+   *
+   * GET  /api/machines/:id/history         → historyTarget, then historyBody
+   * POST /api/orders/:id/printed-outside   → printedOutside
+   */
+
+  /** The machine a history may be read from, or the answer refusing it. */
+  function historyTarget(store, machineId) {
+    const PO = PrintedOutside();
+    if (!PO) return { status: 404, body: { error: 'Not found' } };
+    const id = wireId(machineId);
+    const m = id ? list(store, 'machines').find((x) => x && x.id === id) : null;
+    const MS = req('KhaytMachineStatus', './machine-status.js');
+    if (!m || (MS && MS.isRetired(m))) return { status: 404, body: { error: 'Machine not found' } };
+    if (!PO.historyPrinters([m]).length) {
+      return { status: 409, body: { error: 'This printer does not keep a history Khayt can read. Klipper printers (Moonraker) do, while in service.', code: 'no-history' } };
+    }
+    return { machine: m };
+  }
+
+  /**
+   * What the phone is told of a printer's recent prints: the ended ones,
+   * newest first, each time-lapse by its SIZE only (never a name or a path).
+   *   { prints: [{ id, filename, status, endedAt: ISO|null, durationS: int|null, timelapse: { sizeBytes }|null }] }
+   */
+  function historyBody(prints) {
+    const out = (Array.isArray(prints) ? prints : []).map((p) => ({
+      id: String(p.id),
+      filename: String(p.filename),
+      status: String(p.status),
+      endedAt: Number.isFinite(p.endedAt) ? new Date(p.endedAt * 1000).toISOString() : null,
+      durationS: Number.isFinite(p.seconds) ? Math.round(p.seconds) : null,
+      timelapse: p.lapse ? { sizeBytes: Number.isFinite(Number(p.lapse.bytes)) && p.lapse.bytes != null ? Math.round(Number(p.lapse.bytes)) : null } : null,
+    }));
+    return { status: 200, body: { prints: out } };
+  }
+
+  /**
+   * POST /api/orders/:id/printed-outside {machineId, historyId, finish}: keep
+   * a print from the printer's history with this order. ONE write: the
+   * printer on the job, the time-lapse when the job has none, and, when
+   * `finish`, the ordinary move to completed (orderPatch: the same gate and
+   * effects as any status move from the phone).
+   *
+   * @param ctx.prints  the host's FRESH read of that machine (lib/printed-outside.js prints)
+   * @param ctx.nowMs
+   */
+  function printedOutside(cur, orderId, raw, ctx) {
+    const PO = PrintedOutside();
+    if (!PO) return { status: 404, body: { error: 'Not found' } };
+    const body = cleanBody(raw) || {};
+    const log = list(cur, 'printLog');
+    const job = log.find((o) => o && o.id === orderId);
+    if (!job) return err(404, 'Order not found');
+    if (PO.NOT_FOR.indexOf(String(job.status || '')) >= 0) {
+      return { status: 409, body: { error: 'A quote, or a cancelled, shipped or delivered job, cannot be given a print.', code: 'not-for-this-job' } };
+    }
+    if (typeof body.finish !== 'undefined' && typeof body.finish !== 'boolean') return err(400, 'finish must be true or false');
+    const target = historyTarget(cur, body.machineId);
+    if (!target.machine) return target;
+    const print = PO.printById(ctx && ctx.prints, body.historyId);
+    if (!print) {
+      return { status: 409, body: { error: 'That print is not in the printer\'s recent history any more.', code: 'not-in-history' } };
+    }
+    const S = OrderStatus();
+    const finish = body.finish === true && !(S && S.isFinished(job));
+    const r = orderPatch(cur, orderId, finish ? { machineId: target.machine.id, status: 'completed' } : { machineId: target.machine.id }, ctx);
+    if (!r.store) return r;
+    // The time-lapse, in the same write, only when the job has none yet.
+    const record = !job.printerTimelapse && print.lapse
+      ? PO.record(target.machine.id, print.lapse, new Date(nowOf(ctx)).toISOString()) : null;
+    if (record) {
+      const next = r.store.printLog.slice();
+      const i = next.findIndex((o) => o && o.id === orderId);
+      next[i] = Object.assign({}, next[i], { printerTimelapse: record });
+      r.store = Object.assign({}, r.store, { printLog: next });
+      r.emit.payload.changed = Object.assign({}, r.emit.payload.changed, { printerTimelapse: record });
+    }
+    r.body = Object.assign({}, r.body, { timelapseKept: !!record });
+    return r;
+  }
+
   /** Every collection a rule here reads or writes. */
   const BOOK_KEYS = ['printLog', 'waitingList', 'waitingListHistory', 'settings', 'machines',
     'clients', 'inventory', 'wasteLog'];
@@ -811,6 +904,7 @@
     orderCreate, orderPatch, orderApprove,
     inventoryCreate, inventoryPatch, inventoryDelete,
     waitingListPatch, wasteCreate, machineBedClear,
+    historyTarget, historyBody, printedOutside,
     normalizePrinterEvent, printerEvent,
     localDay,
   };
