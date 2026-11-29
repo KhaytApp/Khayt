@@ -81,7 +81,7 @@ test('REAL PACKETS: both printers on the LAN are discovered', () => {
 
   assert.equal(snap.name, 'Snapmaker U1');
   assert.equal(snap.host, '192.168.68.66');
-  assert.equal(snap.serial, '8110026060810400D73X');
+  assert.equal(snap.serial, '8110026000000002TB02');
   assert.equal(snap.firmware, '1.5.1');
   assert.equal(snap.catalogId, 'snapmaker-u1');
   // The U1 runs Klipper and serves a standard Moonraker API, so Khayt's existing
@@ -130,7 +130,7 @@ test('one printer answering on two services is reported once', () => {
   const dupe = [
     { name: '_octoprint._tcp.local', type: 12, ptr: 'dupe._octoprint._tcp.local' },
     { name: 'dupe._octoprint._tcp.local', type: 33, srv: { port: 80, target: 'x.local' } },
-    { name: 'dupe._octoprint._tcp.local', type: 16, txt: { sn: '8110026060810400D73X' } },
+    { name: 'dupe._octoprint._tcp.local', type: 16, txt: { sn: '8110026000000002TB02' } },
     { name: 'x.local', type: 1, a: '192.168.68.99' },
   ];
   // Same serial as the Snapmaker → same physical printer, deduped by serial.

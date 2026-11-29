@@ -27,13 +27,17 @@ extension Shop {
         var parts: [JSONValue]? = nil
         /// The Not business box, when the shop moved it.
         var nonBusiness: Bool? = nil
+        /// The printer a PRINTING job is on, when the shop chose or changed it
+        /// (page 29, frame 5). `machineId` only, and only onto a job still
+        /// printing: see `jobSaved`.
+        var printingOn: String? = nil
         /// Where the customer has seen the price: keep it though the parts changed.
         var keepPrice = false
         /// The shop was asked, and agreed, to move a price the customer has
         /// already seen (a new markup; `applyMarkup`'s 'ask_price').
         var priceSeenOk = false
 
-        var isEmpty: Bool { fields.isEmpty && customer == nil && parts == nil && nonBusiness == nil }
+        var isEmpty: Bool { fields.isEmpty && customer == nil && parts == nil && nonBusiness == nil && printingOn == nil }
     }
 
     /// Save the job sheet. Returns false when nothing was written;
@@ -83,6 +87,17 @@ extension Shop {
             if r.changed { out = r.order }
         }
         if let mark = save.nonBusiness { out = try await engine.setNonBusiness(out, on: mark) }
+        // The printer a PRINTING job is on (page 29, frame 5): `machineId` and
+        // nothing else, as `accept` sets it, so the finish photo and time-lapse
+        // find this job (`print-finish-photo.jobFor` matches by machine). No
+        // print run: choosing a printer is not a send. Re-checked here, inside
+        // the write: a job that stopped printing since the sheet opened is
+        // left as it is.
+        if let printingOn = save.printingOn, !printingOn.isEmpty, case .object(var o) = out,
+           case .string("printing")? = o["status"] {
+            o["machineId"] = .string(printingOn)
+            out = .object(o)
+        }
         return out
     }
 

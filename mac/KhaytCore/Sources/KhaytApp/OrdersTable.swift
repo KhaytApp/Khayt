@@ -516,6 +516,12 @@ struct JobActions: View {
             shop.pendingEdit = Shop.PendingHold(id: job.id, project: job.project)
         }
         .disabled(!shop.canMoveJobs)
+        // Page 29, frame 6: a print the printer ran without Khayt, found in
+        // its own history and kept with this job.
+        Button(shop.words.callIt("mac.outside_menu")) {
+            shop.pendingOutside = Shop.PendingHold(id: job.id, project: job.project)
+        }
+        .disabled(!shop.mayKeepOutsidePrint(job))
         Button(shop.words.callIt("mac.order_details") + "\u{2026}") {
             shop.pendingDetails = Shop.PendingHold(id: job.id, project: job.project)
         }
