@@ -63,3 +63,18 @@ test('both send buttons go through sendToPrinterChecked', () => {
   assert.match(read('renderer/machines.js'), /await sendToPrinterChecked\(\{ machine, model: !isGcode, path: filePath, slicer: \{ path: sl\.path, args: sl\.args \} \}\)/);
   assert.match(read('renderer/kanban.js'), /await sendToPrinterChecked\(\{ machine, model: !isGcode, orderFile: file\.filename, slicer: \{ path: sl\.path, args: sl\.args \} \}\)/);
 });
+
+test('a job card\'s MODEL is not a dead end: slice-for-send takes the job\'s file, the checks, then the sliced send', () => {
+  const dlg = read('renderer/send-checks-dialog.js');
+  const fn = dlg.slice(dlg.indexOf('async function sendToPrinterChecked('), dlg.indexOf('const api = { rows'));
+  // A model (the job card passes its attached file, not a path).
+  assert.match(fn, /if \(o\.model\) \{[\s\S]*?api\.sliceForSend\(\{ modelPath: o\.path, orderFile: o\.orderFile,/, 'the job\'s file is handed to slice-for-send');
+  assert.match(fn, /api\.printerSendSliced\(\{ token: r\.token, machine, startPrint: true \}\)/);
+  const main = read('main.js');
+  const slice = handlerBody(main, 'hub:slice-for-send');
+  assert.match(slice, /const source = sliceSourceOf\(\{ modelPath, orderFile \}\);/);
+  assert.match(main, /function sliceSourceOf\(\{ modelPath, orderFile \} = \{\}\) \{\s*if \(orderFile\) \{\s*const full = path\.join\(orderFilesDir\(\), path\.basename\(String\(orderFile\)\)\);/,
+    'a job\'s file is found in the order-files folder, confined to its own name');
+  // And the job card sends a model that way (model: !isGcode), never through print-order-file.
+  assert.match(read('renderer/kanban.js'), /sendToPrinterChecked\(\{ machine, model: !isGcode, orderFile: file\.filename,/);
+});
