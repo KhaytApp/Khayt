@@ -191,6 +191,9 @@ struct MachineInfo: Codable, Identifiable, Sendable {
     /// When the machine was retired. The Mac keeps a retired machine in the
     /// book, with `status: "retired"`, so past orders still name it.
     var retiredAt: String?
+    /// The nozzle size in mm, as set on the machine (`nozzleDiameter`). One
+    /// for every head: no head carries its own yet. Never invented.
+    var nozzleDiameter: Double?
 
     /// Gone from the shop: kept only so past orders can still name it.
     /// The same rule as `lib/machine-status.js` `isRetired`: an empty
@@ -207,7 +210,7 @@ struct MachineInfo: Codable, Identifiable, Sendable {
     private var stateWord: String { (status ?? "").trimmingCharacters(in: .whitespaces).lowercased() }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, type, status, hasPrinterApi, printerApi, isOffline, retiredAt
+        case id, name, type, status, hasPrinterApi, printerApi, isOffline, retiredAt, nozzleDiameter
     }
 
     private struct PrinterApi: Decodable { let type: String? }
@@ -220,6 +223,10 @@ struct MachineInfo: Codable, Identifiable, Sendable {
         status = try c.decodeIfPresent(String.self, forKey: .status)
         isOffline = try? c.decodeIfPresent(Bool.self, forKey: .isOffline)
         retiredAt = try? c.decodeIfPresent(String.self, forKey: .retiredAt)
+        // A number, or the number a form saved as text ("0.4"); nothing else.
+        let nozzle = (try? c.decodeIfPresent(Double.self, forKey: .nozzleDiameter))
+            ?? (try? c.decodeIfPresent(String.self, forKey: .nozzleDiameter)).flatMap { $0.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) } }
+        nozzleDiameter = nozzle.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
         if let sent = try c.decodeIfPresent(Bool.self, forKey: .hasPrinterApi) {
             hasPrinterApi = sent
         } else if let api = try? c.decode(PrinterApi.self, forKey: .printerApi) {
@@ -247,6 +254,7 @@ struct MachineInfo: Codable, Identifiable, Sendable {
         try c.encodeIfPresent(hasPrinterApi, forKey: .hasPrinterApi)
         try c.encodeIfPresent(isOffline, forKey: .isOffline)
         try c.encodeIfPresent(retiredAt, forKey: .retiredAt)
+        try c.encodeIfPresent(nozzleDiameter, forKey: .nozzleDiameter)
     }
 }
 

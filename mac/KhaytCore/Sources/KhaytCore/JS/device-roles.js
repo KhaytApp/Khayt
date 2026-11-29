@@ -190,6 +190,12 @@ const ROUTES = Object.freeze([
   { path: ['orders'], read: 'orders:read', write: 'orders:write' },
   { path: ['orders', 'id'], read: 'orders:read', write: 'orders:write' },
   { path: ['orders', 'id', 'photos'], write: 'orders:write' },
+  // A finished print's time-lapse: whether the job has one (kept, or still on
+  // the printer), and "Keep as proof", which has the computer copy it into
+  // the job's files. A job's file, not a printer control: whoever may edit
+  // jobs (orders/edit at the computer). Served by the native Mac.
+  { path: ['orders', 'id', 'timelapse'], read: 'orders:read' },
+  { path: ['orders', 'id', 'timelapse', 'keep'], write: 'orders:write' },
   // Keep a print from the printer's history with the job: the job's printer and time-lapse.
   { path: ['orders', 'id', 'printed-outside'], write: 'orders:write' },
   { path: ['orders', 'id', 'quote-url'], read: 'quote:write' },
