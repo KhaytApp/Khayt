@@ -693,6 +693,23 @@ function colourSwatchHtml(hex, size) {
     + 'box-shadow:0 0 0 1px var(--border-strong, rgba(127,127,127,0.6));flex-shrink:0;vertical-align:middle;"></span>';
 }
 
+/**
+ * Why a slice failed, in the shop's language (#2758). main.js runSlice
+ * returns `said`: parts that are either { key, params } (Khayt's own
+ * sentence, one of the slicer.* keys) or { text } (the slicer's own line,
+ * kept as the slicer wrote it: it is in the slicer's language, not guessed
+ * at). Without `said` (an older answer, or a failure that is not a slice's)
+ * the English `fallback` is said as before.
+ */
+function sliceFailureText(said, fallback) {
+  const tr = typeof t === 'function' ? t : (k) => k;
+  const parts = (Array.isArray(said) ? said : [])
+    .map((p) => (p && typeof p.key === 'string' && p.key.startsWith('slicer.') ? tr(p.key, (p.params && typeof p.params === 'object') ? p.params : {})
+      : (p && typeof p.text === 'string' ? p.text : '')))
+    .filter(Boolean);
+  return parts.length ? parts.join(' ') : String(fallback || '');
+}
+
 (function (global) {
   const api = {
     logActivity,
@@ -733,6 +750,8 @@ function colourSwatchHtml(hex, size) {
     // A spool's colour by name, never its code (lib/colour-name.js).
     spoolColourWord,
     colourSwatchHtml,
+    // Why a slice failed, in the shop's language (slicer.* keys, #2758).
+    sliceFailureText,
   };
   Object.assign(global, api);
   global.KhaytAppHelpers = api;
