@@ -514,7 +514,7 @@ test('refusals are said in the shop\'s language, never as codes (MED1)', () => {
   assert.equal(box.f('role_guard_failed'), '«err.guard_failed»');
   assert.equal(box.f('token_guard_failed'), '«err.guard_failed»');
   assert.equal(box.f('Printer answered HTTP 409'), 'Printer answered HTTP 409', 'anything else as it came');
-  for (const [file, re] of [['machines.js', /mach\.printer_failed', \{ error: explainRefusal\(/g], ['machines.js', /slicer\.fail'\)\} \$\{explainRefusal\(e\.message\)\}/], ['kanban.js', /slicer\.fail'\)\} \$\{explainRefusal\(e\.message\)\}/]]) {
+  for (const [file, re] of [['machines.js', /mach\.printer_failed', \{ error: explainRefusal\(/g], ['machines.js', /slicer\.fail'\)\} \$\{sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)\}/], ['kanban.js', /slicer\.fail'\)\} \$\{sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)\}/]]) {
     assert.match(fs.readFileSync(path.join(__dirname, '..', 'renderer', file), 'utf8'), re, file);
   }
   // Commands, controls and the light switches (Figma 134): each says a refusal in words.

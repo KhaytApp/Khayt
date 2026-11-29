@@ -81,7 +81,11 @@
 
   function readPreset(io, file) {
     try {
-      const j = JSON.parse(io.readText(file));
+      // Some vendor files start with a UTF-8 byte-order mark (Snapmaker's
+      // fdm_process_common, which every U1 process inherits). JSON.parse
+      // refuses it, and every U1 process then looked missing (#2485 found the
+      // same in the converter's orca-db).
+      const j = JSON.parse(String(io.readText(file)).replace(/^\uFEFF/, ''));
       return j && typeof j === 'object' && !Array.isArray(j) ? j : null;
     } catch (_) { return null; }
   }
@@ -127,29 +131,100 @@
   }
 
   /**
+   * The printer's own name and every name it inherits from, nearest first.
+   * A shop's copy ("Baby U1 (0.4 nozzle)") inherits the vendor's printer
+   * ("Snapmaker U1 (0.4 nozzle)"), and it is the vendor's name the vendor's
+   * processes and filaments list.
+   */
+  function machineLineage(io, roots, name) {
+    const out = [];
+    let n = name;
+    while (n && isSafeName(n) && out.indexOf(n) < 0 && out.length < MAX_INHERITS) {
+      out.push(n);
+      let own = null;
+      for (const dir of presetDirs(io, roots, 'machine')) {
+        const f = io.join(dir, n + '.json');
+        if (io.isFile(f)) { own = readPreset(io, f); if (own) break; }
+      }
+      n = own && own.inherits ? String(own.inherits) : '';
+    }
+    return out;
+  }
+
+  /**
+   * The slicer's PACKED profiles: OrcaSlicer 2.5 ships every vendor as one
+   * `<Vendor>.opc` (magic "ZCRO"; OrcaSlicer's PresetCacheFormat), in the
+   * app's profiles folder and in its system folder, with no loose JSON. Khayt
+   * cannot read them yet, so a preset that lives (or inherits from one that
+   * lives) only in a pack cannot be flattened. Found, so the shop is told THAT
+   * rather than "could not be found".
+   */
+  function packs(io, roots) {
+    const out = [];
+    for (const base of [roots.system, roots.bundled]) {
+      if (!base) continue;
+      let names = [];
+      try { names = io.listDir(base) || []; } catch (_) { continue; }
+      for (const n of names) if (/\.opc$/i.test(n) && io.isFile(io.join(base, n))) out.push(io.join(base, n));
+    }
+    return out;
+  }
+
+  /** Whether a pack carries this preset name. Read as text: the names are plain UTF-8 in it. */
+  function packCarries(io, files, name) {
+    for (const f of files) {
+      try { if (String(io.readText(f)).indexOf(name) >= 0) return true; } catch (_) { /* unreadable: not known */ }
+    }
+    return false;
+  }
+
+  // The same sentence is `slicer.packed_profiles` in every locale: a screen
+  // that can translate says the key; `error` stays the English.
+  const PACKED = 'This printer\'s settings are in the slicer\'s packed profiles (OrcaSlicer 2.5), which Khayt cannot read yet. '
+    + 'Slice this file in the slicer itself, or choose your printer in Snapmaker Orca.';
+
+  /**
+   * How well a preset fits the printer: 2 when its compatible_printers names
+   * the printer (or one it inherits from), 1 when the list is empty ("any
+   * printer"), 0 when it names only others. An empty list is the vendor's
+   * shorthand, not a promise: Snapmaker Orca's "0.20mm Standard @Rolohaun
+   * Delta Flyer Refit" has one, and a U1 was given it (Nov 28).
+   */
+  function fit(preset, lineage) {
+    const list = asList(preset && preset.compatible_printers);
+    if (!list.length) return 1;
+    return lineage.some((n) => list.indexOf(n) >= 0) ? 2 : 0;
+  }
+
+  /**
    * The first preset of `kind` the machine accepts, trying `wanted` names in order and then
    * every preset whose name carries the machine's "@tag" (or the machine name). `prefer` ranks
    * the fallback candidates. Never reads the whole tree: a fork ships thousands of presets.
    */
-  function pick(io, roots, kind, machineName, wanted, tag, prefer) {
-    for (const n of wanted) {
-      const p = n ? resolve(io, roots, kind, n) : null;
-      if (p && compatibleWith(p, machineName)) return p;
-    }
+  function pick(io, roots, kind, machineName, wanted, tag, prefer, lineage) {
+    const names = lineage && lineage.length ? lineage : [machineName];
     const usable = listNames(io, roots, kind)
       .filter((n) => !/^fdm_|_old\b|template|\bbase$/i.test(n))
       .sort((a, b) => prefer(b) - prefer(a) || a.localeCompare(b));
-    const ok = (n) => {
+    // Named for this machine first ("… @BBL H2D", "… @MyKlipper", or a
+    // parent's tag)…
+    const scoped = usable.filter((n) => (tag && n.indexOf(tag) >= 0) || names.some((m) => n.indexOf(m) >= 0));
+    // …then anything else, bounded: a fork ships thousands. Vendors do not
+    // always tag by the machine's own name: Snapmaker's U1 filaments are
+    // "Generic PLA @U1".
+    const rest = usable.slice(0, 300).filter((n) => scoped.indexOf(n) < 0);
+    const order = wanted.filter(Boolean).concat(scoped.slice(0, 40), rest);
+    // A preset that NAMES this printer wins over one that accepts "any
+    // printer"; an "any printer" one is taken only when nothing names it.
+    let loose = null;
+    for (const n of order) {
       const p = resolve(io, roots, kind, n);
-      return p && compatibleWith(p, machineName) && p.instantiation !== 'false' ? p : null;
-    };
-    // Named for this machine first ("… @BBL H2D", "… @MyKlipper")…
-    const scoped = usable.filter((n) => (tag && n.indexOf(tag) >= 0) || n.indexOf(machineName) >= 0);
-    for (const n of scoped.slice(0, 40)) { const p = ok(n); if (p) return p; }
-    // …then anything that lists it. Vendors do not always tag by the machine's own name:
-    // Snapmaker's U1 filaments are "Generic PLA @U1". Bounded — a fork ships thousands.
-    for (const n of usable.slice(0, 300)) { if (scoped.indexOf(n) >= 0) continue; const p = ok(n); if (p) return p; }
-    return null;
+      if (!p || (p.instantiation === 'false' && wanted.indexOf(n) < 0)) continue;
+      const f = fit(p, names);
+      if (f === 2) return p;
+      if (f === 1 && !loose) loose = p;
+    }
+    return loose;
   }
 
   /**
@@ -175,21 +250,31 @@
       return { ok: false, code: 'no-printer', error: 'This slicer has no printer chosen yet. Open it once and pick your printer.' };
     }
     const machine = resolve(io, roots, 'machine', machineName);
+    const packed = packs(io, roots);
     if (!machine) {
+      // The printer, or a printer it inherits from, is in a pack: say so.
+      // machineLineage stops at the first name it could not read: that is
+      // the printer itself, or the parent the shop's copy inherits from.
+      const chain = machineLineage(io, roots, machineName);
+      const missing = chain[chain.length - 1] || machineName;
+      if (packed.length && packCarries(io, packed, missing)) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'printer-missing', error: `The slicer's printer "${machineName}" could not be found in its profiles.` };
     }
     const dp = asList(machine.default_print_profile)[0] || '';
     const at = dp.indexOf('@');
     const tag = at >= 0 ? dp.slice(at) : '';
+    const lineage = machineLineage(io, roots, machineName);
     const process = pick(io, roots, 'process', machineName, [w.process, used.process, dp], tag,
-      (n) => (/\b0\.20\s*mm?\b|0\.20mm/i.test(n) ? 2 : 0) + (/standard/i.test(n) ? 1 : 0));
+      (n) => (/\b0\.20\s*mm?\b|0\.20mm/i.test(n) ? 2 : 0) + (/standard/i.test(n) ? 1 : 0), lineage);
     if (!process) {
+      if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'process-missing', error: `No print profile in the slicer fits "${machineName}".` };
     }
     const df = asList(machine.default_filament_profile);
     const filament = pick(io, roots, 'filament', machineName, [w.filament].concat(used.filaments, df), tag,
-      (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0));
+      (n) => (/\bpla\b/i.test(n) ? 2 : 0) + (/generic|basic/i.test(n) ? 1 : 0), lineage);
     if (!filament) {
+      if (packed.length) return { ok: false, code: 'packed-profiles', key: 'slicer.packed_profiles', error: PACKED };
       return { ok: false, code: 'filament-missing', error: `No filament profile in the slicer fits "${machineName}".` };
     }
     return { ok: true, machine, process, filament };

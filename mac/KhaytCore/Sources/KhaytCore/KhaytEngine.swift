@@ -929,6 +929,12 @@ public actor KhaytEngine {
         // rules (minting and hashing are Swift's: `ApiTokens`). Both reach
         // their siblings at call time, so their place here is not load-bearing.
         "api-token-scopes",
+        // Printed outside Khayt (Figma page 29, frame 6): which ended prints a
+        // printer's history offers and how one is kept with a job. `lan-rest`
+        // reads it for `/api/machines/:id/history` and
+        // `/api/orders/:id/printed-outside`; it reads `webcam` and
+        // `machine-status`, both loaded above.
+        "printed-outside",
         "lan-rest",
         // A paired slicer plugin (Khayt for OrcaSlicer): what its capture may
         // say (`connector-slice`, checked field by field into the inbox) and
@@ -4866,6 +4872,21 @@ public actor KhaytEngine {
         try runtime.call2("KhaytSlicers.sliceFailureReason({ stderr: ARG0, stdout: ARG1, code: ARG2, signal: ARG3 })",
                           [.string(stderr), .string(stdout), .number(Double(code)),
                            signal.map(JSONValue.string) ?? .null], as: String.self)
+    }
+
+    /// `lib/slicers.js sliceFailure`: Khayt's own sentence as a catalogue key
+    /// and its parameters, or the slicer's own line as text alone.
+    public struct SliceFailure: Decodable, Sendable, Equatable {
+        public let key: String?
+        public let params: [String: String]?
+        public let text: String
+    }
+
+    public func sliceFailure(stderr: String, stdout: String, code: Int,
+                             signal: String? = nil) throws -> SliceFailure {
+        try runtime.call2("KhaytSlicers.sliceFailure({ stderr: ARG0, stdout: ARG1, code: ARG2, signal: ARG3 })",
+                          [.string(stderr), .string(stdout), .number(Double(code)),
+                           signal.map(JSONValue.string) ?? .null], as: SliceFailure.self)
     }
 
     public func slicerDisplayName(path: String) throws -> String {

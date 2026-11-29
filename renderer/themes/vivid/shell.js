@@ -20,7 +20,9 @@
  */
 (function (global) {
   // Translate with graceful English fallback (follows language switches).
-  const tr = (k, d) => { const s = (typeof t === 'function') ? t(k) : null; return (s && s !== k) ? s : d; };
+  // The shop's language only, never an English fallback: every key is in all
+  // nine locales (test/shell-chrome-words.test.js holds it to that).
+  const tr = (k, params) => ((typeof t === 'function') ? t(k, params) : k);
 
   // Grouped layout: ordered groups of nav tabs. Tabs not listed here keep
   // their original position (e.g. dashboard stays at top, settings in footer).
@@ -129,7 +131,7 @@
       const head = document.createElement('div');
       head.className = 'eyebrow khayt-navhead nav-group-label';
       head.dataset.vvGroupHead = '1';
-      head.textContent = tr(grp.labelKey, grp.label);
+      head.textContent = tr(grp.labelKey);
       wrap.appendChild(head);
       grp.tabs.forEach((tabId) => {
         const btn = document.querySelector(`.khayt-nav .tab-btn[data-tab="${tabId}"]`);
@@ -186,7 +188,7 @@
   function relabelGroups() {
     document.querySelectorAll('[data-vv-group-head]').forEach((head) => {
       const grp = GROUPS.find((g) => g.key === head.closest('[data-vv-group]')?.dataset.vvGroup);
-      if (grp) head.textContent = tr(grp.labelKey, grp.label);
+      if (grp) head.textContent = tr(grp.labelKey);
     });
   }
 
@@ -283,15 +285,15 @@
 
     bar.innerHTML = `
       <span class="vv-live" aria-hidden="true"></span>
-      <span class="vv-sb-item"><b>${escapeHtml(String(printing))}</b> ${escapeHtml(tr('vivid.status.printing', 'printing'))}</span>
+      <span class="vv-sb-item"><b>${escapeHtml(String(printing))}</b> ${escapeHtml(tr('vivid.status.printing'))}</span>
       <span class="sepr"></span>
-      <span class="vv-sb-item"><b>${escapeHtml(String(openOrders))}</b> ${escapeHtml((typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode)) ? tr('vivid.status.orders', 'orders') : tr('dash.pstat_jobs', 'jobs'))}</span>
+      <span class="vv-sb-item"><b>${escapeHtml(String(openOrders))}</b> ${escapeHtml((typeof KhaytTiers === 'undefined' || KhaytTiers.showsBusiness(settings.mode)) ? tr('vivid.status.orders') : tr('dash.pstat_jobs'))}</span>
       <span class="sepr"></span>
-      <span class="vv-sb-item"><b>${escapeHtml(kgToday)} kg</b> ${escapeHtml(tr('vivid.status.today', 'today'))}</span>
+      <span class="vv-sb-item"><b>${escapeHtml(tr('workbench.status.kg', { n: kgToday }))}</b> ${escapeHtml(tr('vivid.status.today'))}</span>
       <span class="vv-sb-grow"></span>
-      <span class="vv-sb-item ${lanOn ? 'vv-ok' : ''}">${escapeHtml(lanOn ? tr('vivid.status.synced', 'LAN online') : tr('vivid.status.lan_off', 'LAN off'))}</span>
+      <span class="vv-sb-item ${lanOn ? 'vv-ok' : ''}">${escapeHtml(lanOn ? tr('vivid.status.synced') : tr('vivid.status.lan_off'))}</span>
       <span class="sepr"></span>
-      <span class="vv-sb-item kbd-hint">${escapeHtml(tr('vivid.status.updated', 'Updated'))} ${escapeHtml(clock)}</span>`;
+      <span class="vv-sb-item kbd-hint">${escapeHtml(tr('vivid.status.updated'))} ${escapeHtml(clock)}</span>`;
   }
 
   /* ---------- Lifecycle ---------- */

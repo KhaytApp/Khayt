@@ -497,6 +497,23 @@ import KhaytCore
                    "20-payment-words", size: CGSize(width: PaymentSheet.width, height: 281))
         try render(EditJobSheet(shop: shop, subject: subject),
                    "21-edit-job-words", size: CGSize(width: EditJobSheet.width, height: 330))
+        // Page 29, frame 6: "Printed outside Khayt", with a U1's last prints.
+        try render(PrintedOutsideSheet(shop: shop, subject: subject),
+                   "21d-printed-outside-no-printer", size: CGSize(width: PrintedOutsideSheet.width, height: 220))
+        if let printer = shop.machines.first(where: { $0.id == "MACH-u1" }) ?? shop.machines.first {
+            let today = Calendar.book.date(bySettingHour: 22, minute: 58, second: 0, of: Date()) ?? Date()
+            let prints = [
+                OutsidePrint(id: "4F", filename: "SB_SPHERE_BOLT_PLA_18m.gcode", status: "completed", endedAt: today,
+                             seconds: 18 * 60, lapse: .init(video: "a.mp4", cover: nil, bytes: 34_000_000)),
+                OutsidePrint(id: "4E", filename: "Gold_Whip_Handle.gcode", status: "cancelled",
+                             endedAt: today.addingTimeInterval(-3 * 3600 - 40 * 60), seconds: 3 * 60, lapse: nil),
+                OutsidePrint(id: "4D", filename: "Cable_Clip_x8.gcode", status: "completed",
+                             endedAt: today.addingTimeInterval(-30 * 3600), seconds: 52 * 60,
+                             lapse: .init(video: "b.mp4", cover: nil, bytes: 61_000_000)),
+            ]
+            try render(PrintedOutsideSheet(shop: shop, subject: subject, pretend: (printer.id, prints)),
+                       "21c-printed-outside", size: CGSize(width: PrintedOutsideSheet.width, height: 560))
+        }
         // Page 29, frame 5, in the sheet the app OPENS for Edit Job (JobSheet,
         // not the retired EditJobSheet above): a printing job's "Printing on".
         if let printing = shop.orders.first(where: { $0.status == "printing" }) {

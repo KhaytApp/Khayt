@@ -1,4 +1,5 @@
 import Foundation
+import os
 import KhaytCore
 
 /// A printer that answers at a new address, found and offered by itself.
@@ -133,23 +134,43 @@ extension Shop {
         // Announced first, then asked for; every candidate asked who it is,
         // without credentials, before anything is matched.
         var discovered: [JSONValue] = []
-        for printer in await findPrinters() {
+        let announced = await findPrinters()
+        for printer in announced {
             guard let data = try? JSONEncoder().encode(printer),
                   let value = try? JSONValue.decode(JSONValue.self, from: data),
                   (try? await engine.printerHostAllowed(printer.host)) == true else { continue }
             discovered.append(await PrinterSweep.identified(value, type: printer.connection ?? "",
                                                             host: printer.host, engine: engine))
         }
-        discovered += await PrinterSweep.look(from: offline, engine: engine)
+        let identified = discovered.count
+        let swept = await PrinterSweep.look(from: offline, types: offlineMachineTypes(),
+                                            skip: answeringMachineHosts(), engine: engine)
+        discovered += swept
 
-        let moves = (try? await engine.planRelocations(machines: machineRowsInUse, discovered: discovered,
-                                                       statusCache: printers.statusCache)) ?? []
+        let moves: [KhaytEngine.Relocation]
+        do {
+            moves = try await engine.planRelocations(machines: machineRowsInUse, discovered: discovered,
+                                                     statusCache: printers.statusCache)
+        } catch {
+            // It was `try?`: a rule that threw looked exactly like "nothing
+            // moved", and a real move was lost without a word (Nov 27 run).
+            Self.movedLog.error("moved search: the plan failed: \(String(describing: error), privacy: .public)")
+            moves = []
+        }
         let offers = Self.offerable(moves, dismissed: Self.movedNotNow)
+        // COUNTS ONLY, never an address or a serial: enough for the next real
+        // move to show which step it stopped at.
+        Self.movedLog.info("""
+            moved search: \(quiet.count) quiet, \(offline.count) offline hosts, \(announced.count) announced \
+            (\(identified) allowed), \(swept.count) swept, \(moves.count) moves, \(offers.count) offered
+            """)
         for offer in offers where !relocations.contains(where: { $0.machineId == offer.machineId }) {
             relocations.append(offer)
         }
         movedNotFound = Set(quiet).subtracting(offers.map(\.machineId))
     }
+
+    nonisolated static let movedLog = Logger(subsystem: "app.khayt.mac", category: "moved-printers")
 
     // MARK: - "Not now"
 

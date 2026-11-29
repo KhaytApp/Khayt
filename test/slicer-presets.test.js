@@ -158,3 +158,145 @@ test('a slicer that crashed is said to have crashed', () => {
   assert.equal(S.sliceFailureReason({ code: 0, signal: 'signal 11', stdout: '' }),
     'The slicer crashed (signal 11). Try another slicer, or slice the file in the slicer itself.');
 });
+
+/* A U1 WAS GIVEN A DELTA'S PROCESS (Nov 28). Snapmaker Orca's U1 processes
+ * all inherit fdm_process_common, whose file starts with a UTF-8 BOM; JSON.parse
+ * refused it, every U1 process looked missing, and the fallback took the first
+ * process with an empty compatible_printers: "0.20mm Standard @Rolohaun Delta
+ * Flyer Refit". The shapes below are the real install's. */
+const U1 = 'Snapmaker U1 (0.4 nozzle)';
+const u1Tree = (extra) => memIo(Object.assign({
+  'app/profiles/Snapmaker/machine/Snapmaker U1 (0.4 nozzle).json': { name: U1, default_print_profile: '0.20 Standard @Snapmaker U1 (0.4 nozzle)', default_filament_profile: ['Snapmaker PLA'] },
+  'app/profiles/Snapmaker/process/fdm_process_common.json': '﻿' + JSON.stringify({ name: 'fdm_process_common', wall_loops: '2', instantiation: 'false' }),
+  'app/profiles/Snapmaker/process/0.20mm Standard @Snapmaker U1 (0.4 nozzle).json': { inherits: 'fdm_process_common', instantiation: 'true', layer_height: '0.2', compatible_printers: [U1] },
+  // Sorts ahead of the U1's (both 0.20mm Standard, "R" < "S") and lists no printer.
+  'app/profiles/Rolohaun/process/0.20mm Standard @Rolohaun Delta Flyer Refit.json': { layer_height: '0.2', compatible_printers: [] },
+  'app/profiles/Snapmaker/filament/Snapmaker PLA.json': { compatible_printers: ['Snapmaker A250 (0.4 nozzle)'] },
+  'app/profiles/Snapmaker/filament/Generic PLA.json': { compatible_printers: [U1] },
+  'app/profiles/OrcaFilamentLibrary/filament/Generic PLA @System.json': { compatible_printers: [] },
+}, extra || {}));
+
+test('a U1 gets a U1 process, never a Delta\'s: a BOM is read, and a preset naming the printer beats one naming none', () => {
+  const r = P.choosePresets(u1Tree(), roots(CONF({ machine: U1, filaments: null })));
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.process.name, '0.20mm Standard @Snapmaker U1 (0.4 nozzle)');
+  assert.equal(r.process.wall_loops, '2', 'its BOM-prefixed parent is flattened in');
+  assert.equal(r.filament.name, 'Generic PLA', 'a filament naming the U1 beats "any printer"');
+});
+
+test('a shop\'s own copy of the U1 matches the vendor\'s presets through what it inherits', () => {
+  const io = u1Tree({ 'cfg/user/default/machine/Baby U1 (0.4 nozzle).json': { name: 'Baby U1 (0.4 nozzle)', inherits: U1, from: 'User' } });
+  const r = P.choosePresets(io, roots(CONF({ machine: 'Baby U1 (0.4 nozzle)', filaments: null })));
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.process.name, '0.20mm Standard @Snapmaker U1 (0.4 nozzle)');
+  assert.equal(r.filament.name, 'Generic PLA');
+});
+
+test('"any printer" is still taken when nothing names the printer, and last used still wins when it names it', () => {
+  const io = memIo({
+    'app/profiles/X/machine/Lone 0.4.json': { name: 'Lone 0.4' },
+    'app/profiles/X/process/0.20mm Standard @Other.json': { compatible_printers: ['Other 0.4'] },
+    'app/profiles/X/process/0.20mm Standard @Any.json': { compatible_printers: [] },
+    'app/profiles/OrcaFilamentLibrary/filament/Generic PLA @System.json': { compatible_printers: [] },
+  });
+  const r = P.choosePresets(io, roots(CONF({ machine: 'Lone 0.4', filaments: null })));
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.process.name, '0.20mm Standard @Any', 'nothing names it: the any-printer process, never another printer\'s');
+  const io2 = u1Tree({ 'app/profiles/Snapmaker/process/0.12mm Fine @Snapmaker U1 (0.4 nozzle).json': { inherits: 'fdm_process_common', instantiation: 'true', compatible_printers: [U1] } });
+  const r2 = P.choosePresets(io2, roots(CONF({ machine: U1, process: '0.12mm Fine @Snapmaker U1 (0.4 nozzle)', filaments: null })));
+  assert.equal(r2.process.name, '0.12mm Fine @Snapmaker U1 (0.4 nozzle)', 'the process the shop last used for this printer');
+});
+
+// GOLDEN, on a real install: this Mac's Snapmaker Orca profile set. Skipped
+// where it is not installed (CI); the vendor's files are not copied in here.
+{
+  const fs = require('fs');
+  const path = require('path');
+  const app = '/Applications/Snapmaker Orca.app/Contents/MacOS/Snapmaker_Orca';
+  const found = process.platform === 'darwin' && fs.existsSync(app)
+    && P.presetRoots(app, { platform: 'darwin', home: require('os').homedir(), env: process.env })
+      .find((r) => { try { return fs.statSync(r.bundled).isDirectory(); } catch (_) { return false; } });
+  test('golden: on a real Snapmaker Orca install, a U1 picks a U1 process and a filament that names it',
+    { skip: found ? false : 'Snapmaker Orca is not installed here' }, () => {
+      const io = { readText: (p) => fs.readFileSync(p, 'utf8'), listDir: (p) => fs.readdirSync(p),
+        isFile: (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } }, join: path.join };
+      // The bundled tree only, so the shop's own presets on this Mac do not decide the answer.
+      const r = P.choosePresets(io, { conf: CONF({ machine: U1, filaments: null }), bundled: found.bundled });
+      assert.equal(r.ok, true, r.error);
+      assert.match(r.process.name, /@Snapmaker U1 \(0\.4 nozzle\)$/, `process: ${r.process.name}`);
+      assert.ok((r.process.compatible_printers || []).includes(U1), 'the process names the U1');
+      assert.ok((r.filament.compatible_printers || []).includes(U1), `filament ${r.filament.name} names the U1`);
+    });
+}
+
+/* ORCASLICER 2.5 PACKS ITS PROFILES (item 16, Nov 28). Every vendor is one
+ * `<Vendor>.opc` (magic "ZCRO") with no loose JSON, so a shop's printer that
+ * inherits the vendor's cannot be flattened. That used to read "could not be
+ * found in its profiles", which was not true: it is said for what it is. The
+ * .opc here is a synthetic header and a name, no OrcaSlicer data. */
+const opc = (...names) => 'ZCRO\u0002\u0000\u0000\u0000' + names.join('\u0000');
+
+test('a shop\'s printer whose parent is only in a packed profile is said to be packed, not missing', () => {
+  const io = memIo({
+    'cfg/user/default/machine/Baby U1 (0.4 nozzle).json': { name: 'Baby U1 (0.4 nozzle)', inherits: U1, from: 'User' },
+    'cfg/system/Snapmaker.opc': opc(U1, '0.20 Standard @Snapmaker U1 (0.4 nozzle)'),
+    'app/profiles/Snapmaker.opc': opc(U1),
+    'app/profiles/Snapmaker/Snapmaker U1_cover.png': 'png',
+  });
+  const r = P.choosePresets(io, roots(CONF({ machine: 'Baby U1 (0.4 nozzle)', filaments: null })));
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'packed-profiles');
+  assert.match(r.error, /packed profiles/);
+  assert.match(r.error, /Slice this file in the slicer itself/);
+});
+
+test('a printer in no pack and no folder is still "could not be found"; loose presets beside a pack still work', () => {
+  const io = memIo({
+    'cfg/system/Snapmaker.opc': opc(U1),
+    'app/profiles/OrcaFilamentLibrary/filament/Generic PLA @System.json': { compatible_printers: [] },
+  });
+  assert.equal(P.choosePresets(io, roots(CONF({ machine: 'Gone 0.4 nozzle' }))).code, 'printer-missing');
+  // A shop's fully custom printer, process and filament: nothing of theirs is packed.
+  const own = memIo({
+    'cfg/user/default/machine/MyKlipper 0.4.json': { name: 'MyKlipper 0.4' },
+    'cfg/user/default/process/0.20mm @MyKlipper.json': { compatible_printers: ['MyKlipper 0.4'] },
+    'cfg/user/default/filament/PLA @MyKlipper.json': { compatible_printers: ['MyKlipper 0.4'] },
+    'cfg/system/Custom.opc': opc('Generic'),
+  });
+  const r = P.choosePresets(own, roots(CONF({ machine: 'MyKlipper 0.4', filaments: null })));
+  assert.equal(r.ok, true, r.error);
+});
+
+test('the desktop stops before the slicer runs when the presets are packed (main.js runSlice)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'main.js'), 'utf8');
+  const run = src.slice(src.indexOf('async function runSlice('), src.indexOf('const argv = sliceArgv(', src.indexOf('async function runSlice(')));
+  assert.match(run, /bare && bare\.code === 'packed-profiles'[\s\S]*?return \{ ok: false, error: bare\.error, said: \[/,
+    'a packed-profile printer is never sliced with the slicer\'s defaults');
+  assert.match(src, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key \};/, 'bareModelPresets passes the code and the key on');
+});
+
+// GOLDEN, on a real install: this Mac's OrcaSlicer 2.5 (packed only). Skipped
+// where it is not installed.
+{
+  const fs = require('fs');
+  const path = require('path');
+  const app = '/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer';
+  const bundled = '/Applications/OrcaSlicer.app/Contents/Resources/profiles';
+  const isPacked = process.platform === 'darwin' && fs.existsSync(app) && fs.existsSync(path.join(bundled, 'Snapmaker.opc'))
+    && !fs.existsSync(path.join(bundled, 'Snapmaker', 'machine'));
+  test('golden: OrcaSlicer 2.5 with a shop\'s copy of the U1 says "packed", and nothing is guessed',
+    { skip: isPacked ? false : 'OrcaSlicer 2.5 (packed profiles) is not installed here' }, () => {
+      const io = { readText: (p) => fs.readFileSync(p, 'utf8'), listDir: (p) => fs.readdirSync(p),
+        isFile: (p) => { try { return fs.statSync(p).isFile(); } catch (_) { return false; } }, join: path.join };
+      // The shop's copy, in a temp user folder; the vendor's files are the real install's.
+      const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'khayt-opc-'));
+      try {
+        fs.mkdirSync(path.join(tmp, 'default', 'machine'), { recursive: true });
+        fs.writeFileSync(path.join(tmp, 'default', 'machine', 'Baby U1 (0.4 nozzle).json'),
+          JSON.stringify({ name: 'Baby U1 (0.4 nozzle)', inherits: U1, from: 'User' }));
+        const r = P.choosePresets(io, { conf: CONF({ machine: 'Baby U1 (0.4 nozzle)', filaments: null }), user: tmp, bundled });
+        assert.equal(r.ok, false);
+        assert.equal(r.code, 'packed-profiles', r.error);
+      } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    });
+}

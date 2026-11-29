@@ -1481,7 +1481,7 @@ ipcMain.handle('hub:read-receipt-qr', async (event) => {
 // all three call sites here kept the denylist, so every one of the binaries
 // above was accepted as a slicer for as long as it existed. Measured, not
 // assumed — the denylist said yes to all ten.
-const { isAllowedSlicerBinary, sliceArgv, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
+const { isAllowedSlicerBinary, sliceArgv, sliceFailure, sliceFailureReason, slicerFamily, usesDefaultArgs } = require('./lib/slicers');
 const slicerPresets = require('./lib/slicer-presets');
 
 /**
@@ -1516,7 +1516,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir) {
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
   const r = slicerPresets.choosePresets(io, { conf, user: roots.user, system: roots.system, bundled: roots.bundled });
-  if (!r.ok) return { error: r.error };
+  if (!r.ok) return { error: r.error, code: r.code, key: r.key };
   // The flattened presets, for the PROJECT the model becomes (runSlice). They
   // are never handed to the slicer by flag: Snapmaker Orca 2.4.1 segfaults on
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
@@ -1543,12 +1543,17 @@ function sliceTarget(bare, modelPath, outDir) {
     : OrcaProject.addProjectConfig({ modelPath, outPath, settingsJson });
 }
 
+const SLICE_TIMEOUT_MS = 180000;
 async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   const { spawn } = require('node:child_process');
   const os = require('os');
-  if (!slicerPath || !fs.existsSync(slicerPath)) return { ok: false, error: 'Slicer not found — set its path in Settings → Slicer.' };
-  if (!isAllowedSlicerBinary(slicerPath)) return { ok: false, error: 'That program is not allowed as a slicer.' };
-  if (!modelPath || !fs.existsSync(modelPath)) return { ok: false, error: 'Model file not found.' };
+  // `said`: the same failure as parts the window says in the shop's language
+  // (#2758's slicer.* keys); `error` stays the English, for logs and tests.
+  // A part is { key, params } for Khayt's own sentence, or { text } for the
+  // slicer's own line, which is kept as the slicer wrote it.
+  if (!slicerPath || !fs.existsSync(slicerPath)) return { ok: false, error: 'Slicer not found — set its path in Settings → Slicer.', said: [{ key: 'slicer.not_set_up' }] };
+  if (!isAllowedSlicerBinary(slicerPath)) return { ok: false, error: 'That program is not allowed as a slicer.', said: [{ key: 'slicer.not_allowed', params: { name: path.basename(String(slicerPath)) } }] };
+  if (!modelPath || !fs.existsSync(modelPath)) return { ok: false, error: 'Model file not found.', said: [{ key: 'slicer.no_model' }] };
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-slice-'));
   const outPath = path.join(outDir, 'out.gcode');
   // Split then fill, in `lib/slicers.js` — the same argv the Mac builds, and
@@ -1556,6 +1561,13 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
   // The slicer path picks the default template: an Orca/Bambu fork has no --export-gcode.
   // A model with no settings of its own also needs the fork's presets (#1778).
   const bare = bareModelPresets(slicerPath, args, modelPath, outDir);
+  // The printer's settings are in OrcaSlicer 2.5's packed profiles, which
+  // Khayt cannot read yet (lib/slicer-presets.js). Stop here: slicing the bare
+  // model anyway would use the slicer's defaults, not the shop's printer.
+  if (bare && bare.code === 'packed-profiles') {
+    try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    return { ok: false, error: bare.error, said: [bare.key ? { key: bare.key } : { text: bare.error }] };
+  }
   // Made into a project with the presets inside, and sliced with NO preset
   // flags (Snapmaker Orca 2.4.1 segfaults on them; #2731).
   let target;
@@ -1566,13 +1578,14 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
     return { ok: false, error: target.error };
   }
   const argv = sliceArgv(args, { model: target.path, output: outPath, outdir: outDir, slicer: slicerPath });
+  const startedAt = Date.now();
   const result = await new Promise((resolve) => {
     // Both streams: the Orca forks log their real reason ("File Version 2.3.0.4 not
     // supported…") to STDOUT and leave stderr with a usage dump or nothing.
     let stderr = '';
     let stdout = '';
     let child;
-    try { child = spawn(slicerPath, argv, { cwd: outDir, timeout: 180000, windowsHide: true }); }
+    try { child = spawn(slicerPath, argv, { cwd: outDir, timeout: SLICE_TIMEOUT_MS, windowsHide: true }); }
     catch (err) { return resolve({ code: -1, stderr: String(err && err.message || err), stdout }); }
     child.stderr?.on('data', (d) => { stderr = (stderr + d.toString()).slice(-8000); });
     child.stdout?.on('data', (d) => { stdout = (stdout + d.toString()).slice(-8000); });
@@ -1588,7 +1601,12 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3 }) {
     try { fs.rmSync(outDir, { recursive: true, force: true }); } catch { /* ignore */ }
     // Why there were no presets says more than the validation error that follows from it.
     const why = bare.error ? ` ${bare.error}` : '';
-    return { ok: false, error: 'No G-code produced. ' + sliceFailureReason(result) + why };
+    // Killed by its own 180 s timeout: it took too long, it did not crash.
+    const timedOut = !!result.signal && Date.now() - startedAt >= SLICE_TIMEOUT_MS - 1000;
+    const f = timedOut ? { key: 'slicer.too_long', params: { name: path.basename(String(slicerPath)) } } : sliceFailure(result);
+    const said = [{ key: 'slicer.no_gcode' }, f.key ? { key: f.key, params: f.params || {} } : { text: f.text }];
+    if (bare.error) said.push(bare.key ? { key: bare.key } : { text: bare.error });
+    return { ok: false, error: 'No G-code produced. ' + (timedOut ? `${path.basename(String(slicerPath))} took too long.` : sliceFailureReason(result)) + why, said };
   }
   const buf = fs.readFileSync(gpath);
   const head = buf.subarray(0, 65536).toString('utf8');
@@ -5579,6 +5597,8 @@ registerLanServer({
   // The library's own folders, so a paired phone can price a model without
   // the file leaving this computer. Rehydrate fetches back a tiered model.
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
+  // A phone's "Printed outside Khayt" (page 29, frame 6): the same two reads as the window's sheet.
+  printedOutsideReads: (machine) => printedOutsideReads(machine),
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). OFF
   // until the phone ships it, as on the Mac: on only for a developer who
   // starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=1. Read here, in main, so
@@ -6656,6 +6676,54 @@ ipcMain.handle('hub:set-app-language', (_e, lang, strings) => {
 
 ipcMain.handle('hub:printer-history', async (_e, { machine, limit } = {}) =>
   fetchPrinterHistory(machine, limit));
+
+/* PRINTED OUTSIDE KHAYT (Figma page 29, frame 6; the Mac's #2751). Two
+ * read-only GETs on a Klipper printer, its recent history and its camera
+ * folder; the rules are lib/printed-outside.js. Nothing is sent to the
+ * printer, and nothing is written here: the window keeps the print with the
+ * job in its own save.
+ *
+ * The window is told each print's time-lapse by SIZE only. The stored record
+ * (camera file names, lib/webcam.js timelapseRecord) is worked out here from a
+ * fresh read when the shop chooses a print, so the window never builds a name.
+ *
+ * KHAYT_E2E_PRINTER_READS, honoured only in an unpackaged build, names a JSON
+ * file of { "<path>": <body> } that stands in for the printer, as
+ * KHAYT_E2E_TRASH_DIR stands in for the Trash: an e2e has no printer. */
+const PrintedOutside = require('./lib/printed-outside.js');
+async function printedOutsideReads(machine) {
+  // Asked on every read, and null in a packaged app whatever the variable says.
+  const E2EReads = require('./lib/main/e2e-printer-reads.js');
+  const stand = E2EReads.standInFile({ isPackaged: app.isPackaged, env: process.env });
+  const read = stand
+    ? E2EReads.standInReader(stand, fs.promises.readFile)
+    : (p) => moonrakerRead(machine, p, 15000);
+  const type = machine && machine.printerApi && machine.printerApi.type;
+  if (type !== 'moonraker') throw new Error(`Only Klipper/Moonraker printers keep a job history ${FLAVOR_NAME} can read`);
+  const history = await read(PrintedOutside.HISTORY_PATH);
+  // A camera folder that does not answer only means no time-lapses are offered.
+  let files = null;
+  try { files = await read(PrintedOutside.CAMERA_PATH); } catch (_) { files = null; }
+  return PrintedOutside.prints(history, files);
+}
+
+ipcMain.handle('hub:printed-outside-list', async (_e, { machine } = {}) => {
+  try {
+    const list = await printedOutsideReads(machine);
+    return { ok: true, prints: list.map((p) => ({
+      id: p.id, filename: p.filename, status: p.status, endedAt: p.endedAt, seconds: p.seconds,
+      lapse: p.lapse ? { bytes: p.lapse.bytes } : null,
+    })) };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
+ipcMain.handle('hub:printed-outside-record', async (_e, { machine, historyId } = {}) => {
+  try {
+    const p = PrintedOutside.printById(await printedOutsideReads(machine), historyId);
+    if (!p) return { ok: false, error: 'not_in_history' };
+    return { ok: true, record: p.lapse ? PrintedOutside.record(machine.id, p.lapse, new Date().toISOString()) : null };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
 
 // Inventory ▸ Import from Spoolman. Read-only, on this network only (the same
 // guard as a printer host), no redirects, 8 s a page — lib/main/spoolman-fetch.js.
