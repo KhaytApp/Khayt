@@ -147,7 +147,7 @@ struct SlicerPresetsTests {
         let argv = try await engine.sliceArgv(template: "", model: "m.stl", output: "o.gcode",
                                               outdir: "/d", slicer: orca, presets: presets)
         #expect(argv == ["--load-settings", "/s/m.json;/s/p.json", "--load-filaments", "/s/f.json",
-                         "--slice", "0", "--outputdir", "/d", "m.stl"])
+                         "--allow-newer-file", "--slice", "0", "--outputdir", "/d", "m.stl"])
         // A shop's own arguments already say what to load: untouched.
         let own = try await engine.sliceArgv(template: "--slice 1 {model}", model: "m.stl", output: "",
                                              outdir: "", slicer: orca, presets: presets)
