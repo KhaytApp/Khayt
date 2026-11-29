@@ -18,7 +18,7 @@ import KhaytCore
 extension LibraryEditPerfTests {
 
     @Test("the library screen's figures, each timed cold on the main thread")
-    func libraryScreenCost() async throws {
+    @MainActor func libraryScreenCost() async throws {
         try await withPerfBook(try ReloadCost.book()) { shop, _ in
             await shop.settleLibraryWrites()
             shop.shelf = .library(nil)
@@ -26,18 +26,18 @@ extension LibraryEditPerfTests {
             ReloadCost.say("screen: \(shop.files.count) models")
 
             /// A library edit, as a write leaves it: one model deleted on screen.
-            func edit(_ n: Int) {
+            @MainActor func edit(_ n: Int) {
                 var next = shop.files
                 guard next.count > n else { return }
                 next.remove(at: n)
                 shop.showLibraryFiles(next)
             }
-            func timed(_ label: String, _ body: () -> Void) {
+            @MainActor func timed(_ label: String, _ body: () -> Void) {
                 let t = ContinuousClock.now
                 body()
                 ReloadCost.say(String(format: "screen %@: %.0f ms", label, ms(ContinuousClock.now - t)))
             }
-            func timedAsync(_ label: String, _ body: () async -> Void) async {
+            @MainActor func timedAsync(_ label: String, _ body: () async -> Void) async {
                 let meter = MainStallMeter()
                 meter.start()
                 let t = ContinuousClock.now
@@ -64,7 +64,9 @@ extension LibraryEditPerfTests {
             // A keystroke in the search box, three models chosen.
             shop.fileSelection = Set(shop.files.prefix(3).map(\.id))
             for (i, typed) in ["p", "pa", "par", "part 1"].enumerated() {
+                let folds = shop.libraryMemo.work.folds
                 timed("search keystroke \(i + 1) (\"\(typed)\")") { shop.search = typed }
+                ReloadCost.say("screen   models folded by it: \(shop.libraryMemo.work.folds - folds)")
             }
             shop.search = ""
             edit(5)
