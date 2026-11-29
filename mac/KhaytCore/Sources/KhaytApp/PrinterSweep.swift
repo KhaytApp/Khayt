@@ -54,8 +54,15 @@ enum PrinterSweep {
     /// `hosts` are the last-known addresses of the machines that are offline.
     /// Duplicated subnets are swept once: two printers that moved off the same
     /// router share every candidate.
-    static func look(from hosts: [String], engine: KhaytEngine) async -> [JSONValue] {
-        guard let probes = try? await engine.sweepProbes(), !probes.isEmpty else { return [] }
+    static func look(from hosts: [String], types: Set<String>? = nil, skip: Set<String> = [],
+                     engine: KhaytEngine) async -> [JSONValue] {
+        guard let all = try? await engine.sweepProbes() else { return [] }
+        // Only the protocols the missing machines speak. A Moonraker printer
+        // that went quiet is looked for with the Moonraker probe alone: every
+        // other probe is a 404 in some other printer's log, every ten minutes
+        // (Nov 27 run: the U1 logged the PrusaLink probe at each search).
+        let probes = Self.probes(all, for: types)
+        guard !probes.isEmpty else { return [] }
 
         // One candidate list per SUBNET, not per machine.
         var candidates: [String] = []
@@ -77,7 +84,9 @@ enum PrinterSweep {
             guard (try? await engine.printerHostAllowed(host)) == true else { continue }
             guard let list = try? await engine.sweepCandidates(lastKnownHost: host, limit: 254)
             else { continue }
-            for address in list where !seen.contains(address) {
+            // Not the addresses where the book's own printers are answering:
+            // those are known, and asking them is only noise in their logs.
+            for address in list where !seen.contains(address) && !skip.contains(address) {
                 seen.insert(address)
                 candidates.append(address)
             }
@@ -114,6 +123,13 @@ enum PrinterSweep {
             }
         }
         return found
+    }
+
+    /// The probes for these protocols; all of them when none is named.
+    static func probes(_ all: [KhaytEngine.SweepProbe], for types: Set<String>?) -> [KhaytEngine.SweepProbe] {
+        guard let types, !types.isEmpty else { return all }
+        let wanted = Set(types.map { $0.lowercased() })
+        return all.filter { wanted.contains($0.type.lowercased()) }
     }
 
     /// The record with which printer it is, from the protocol's identity

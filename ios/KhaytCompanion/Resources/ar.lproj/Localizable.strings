@@ -415,6 +415,11 @@
 "order.detail.complete" = "الطلب مكتمل";
 "order.detail.due_date" = "تاريخ التسليم";
 "order.detail.printer" = "الطابعة";
+"order.detail.printing_on" = "يُطبع على";
+"order.detail.choose_printer" = "اختر طابعة…";
+"order.detail.printing_on_unknown" = "لا يعرف خيط أي طابعة تطبع هذا الطلب، فلا يمكن حفظ صورة الانتهاء والتصوير المتسارع معه. اختر الطابعة التي يُطبع عليها.";
+"order.detail.printing_on_kept" = "عند انتهاء هذه الطباعة على %@ تُحفظ صورة الانتهاء والتصوير المتسارع مع هذا الطلب، كما لو أُرسل من خيط.";
+"order.detail.no_longer_printing" = "لم يعد هذا الطلب قيد الطباعة، فلم تُغيَّر طابعته.";
 
 "stage.short.pending" = "بانتظار";
 "stage.short.printing" = "طباعة";
@@ -507,7 +512,7 @@
 "machines.error" = "خطأ";
 "machines.offline" = "غير متصلة";
 "machines.offline.sub" = "عُلّمت غير متصلة على الماك";
-"machines.ready" = "جاهز للمهمة التالية";
+"machines.ready" = "جاهز للطلب التالي";
 "machines.nozzle" = "الفوهة";
 "machines.bed" = "المنصّة";
 "machines.stale" = "الحرارة الحيّة تحتاج الماك. هذه آخر قراءات يحملها الدفتر.";
@@ -572,21 +577,21 @@
 "alert.print.failed" = "فشلت الطباعة";
 "alert.print.cancelled" = "أُلغيت الطباعة";
 "alert.print.ended" = "انتهت الطباعة — تحقّق من الطابعة";
-"alert.print.a_job" = "مهمة";
+"alert.print.a_job" = "طلب";
 "alert.print.move_post" = "انقل إلى ما بعد الطباعة";
 "alert.print.reprint" = "أعدها إلى الطابور";
-"alert.print.mark_shipped" = "علّمها مشحونة";
-"alert.print.needs_book" = "تعليم مهمة كمشحونة يحتاج دفتر الورشة على هذا الهاتف.";
-"alert.print.no_order" = "هذه المهمة ليست في دفتر هذا الهاتف.";
-"alert.print.not_shippable" = "لا تُعلَّم كمشحونة إلا مهمة منتهية لم تُسلَّم بعد.";
+"alert.print.mark_shipped" = "علّمه مشحونًا";
+"alert.print.needs_book" = "تعليم طلب كمشحون يحتاج دفتر الورشة على هذا الهاتف.";
+"alert.print.no_order" = "هذا الطلب ليس في دفتر هذا الهاتف.";
+"alert.print.not_shippable" = "لا يُعلَّم كمشحون إلا طلب منتهٍ لم يُسلَّم بعد.";
 
 /* A status move the shop’s rule (lib/order-status.js gate) refused */
 "move.refused" = "قواعد الورشة لا تسمح بهذا النقل.";
 "move.refused.production_paused" = "الإنتاج متوقف. استأنف الإنتاج قبل بدء أي طباعة.";
-"move.refused.wip_blocked" = "بلغ عمود %1$@ حدّه من المهام (%2$lld). أنهِ واحدة أولًا.";
-"move.refused.assembly_not_assembled" = "نجحت كل القطع في الفحص. حدّد التجميعة كمُجمَّعة قبل إكمال هذه المهمة.";
-"move.refused.assembly_parts" = "هذه المهمة بانتظار القطع: %@";
-"move.refused.stage_not_a_status" = "«مشحون» ليست مرحلة تُنقل إليها المهمة. استخدم «علّمها مشحونة» على مهمة منتهية.";
+"move.refused.wip_blocked" = "بلغ عمود %1$@ حدّه من الطلبات (%2$lld). أنهِ واحدًا أولًا.";
+"move.refused.assembly_not_assembled" = "نجحت كل القطع في الفحص. حدّد التجميعة كمُجمَّعة قبل إكمال هذا الطلب.";
+"move.refused.assembly_parts" = "هذا الطلب بانتظار القطع: %@";
+"move.refused.stage_not_a_status" = "«مشحون» ليست مرحلة يُنقل إليها الطلب. استخدم «علّمه مشحونًا» على طلب منتهٍ.";
 "move.note.due_extended" = "تم تمديد تاريخ التسليم %1$lld يوم بسبب الإيقاف: الآن %2$@.";
 "move.note.filament_deducted" = "تم خصم %1$@ من %2$lld بكرة.";
 "move.note.filament_deducted_low" = "تم خصم %1$@ من %2$lld بكرة؛ %3$lld على وشك النفاد.";
@@ -603,7 +608,7 @@
 /* Notifications feed */
 "feed.title" = "الإشعارات";
 "feed.empty" = "لا شيء بعد";
-"feed.empty.sub" = "الطباعات المنتهية والمهام المتأخرة ونقص الخيط وطلبات الطلب الجديدة تظهر هنا.";
+"feed.empty.sub" = "الطباعات المنتهية والطلبات المتأخرة ونقص الخيط وطلبات الطلب الجديدة تظهر هنا.";
 "feed.unread" = "غير مقروء";
 "feed.unread_count" = "%d غير مقروء";
 
@@ -1232,7 +1237,7 @@
 "connectors.field.clear" = "مسح";
 "connectors.field.footer" = "يُحفظ على هذا الآيفون ويُرسل إلى الماك مع تغييراتك الأخرى. يحتفظ به الماك ما دام %@ مفعّلًا عليه.";
 "connectors.field.edit" = "تعديل";
-"connectors.error.no_record" = "هذه المهمة أو هذا العميل غير موجود على هذا الآيفون بعد. لم يُحفظ شيء.";
+"connectors.error.no_record" = "هذا الطلب أو هذا العميل غير موجود على هذا الآيفون بعد. لم يُحفظ شيء.";
 "connectors.data.order.id" = "رقم الطلب";
 "connectors.data.order.number" = "رقم الفاتورة";
 "connectors.data.order.title" = "عنوان الطلب";
@@ -1445,7 +1450,7 @@
 /* Edit job: the markup (Mac #2494, the Mac's words). */
 "mac.js_markup_fixed" = "السعر مُدخل يدويًا، فلا تغيّره نسبة الإضافة. امسح «أو حدّد السعر» أولًا.";
 "mac.js_markup_bad" = "اكتب نسبة الإضافة رقمًا، صفرًا أو أكثر.";
-"mac.js_markup_q" = "رأى العميل سعر هذه المهمة. هل تغيّره إلى نسبة الإضافة الجديدة؟";
+"mac.js_markup_q" = "رأى العميل سعر هذا الطلب. هل تغيّره إلى نسبة الإضافة الجديدة؟";
 "mac.js_markup_change" = "تغيير السعر";
 "mac.js_new_total" = "الإجمالي الجديد";
 
@@ -1457,7 +1462,7 @@
 "machines.last_heard" = "آخر اتصال %@";
 "machines.refused.sub" = "غير مربوطة";
 "machines.needs_you.title" = "الطابعة تطلب الانتباه";
-"machines.needs_you.body" = "الطابعة تقول %@. افحصها قبل أن تأخذ المهمة التالية.";
+"machines.needs_you.body" = "الطابعة تقول %@. افحصها قبل أن تأخذ الطلب التالي.";
 "machines.reconnecting.title" = "جارٍ الوصول إلى الطابعة";
 "machines.reconnecting.body" = "ستظهر من جديد حين تردّ.";
 "machines.refused.title" = "الطابعة رفضت خيط";
@@ -1578,7 +1583,7 @@
 "lock.after.1" = "بعد دقيقة واحدة";
 "lock.after.5" = "بعد 5 دقائق";
 "lock.after.15" = "بعد 15 دقيقة";
-"lock.foot" = "مفعّل افتراضيًا على هواتف المالك والمدير. يفتح Face ID أو رمز دخول هذا الـ iPhone خيط عند تشغيله، ومرة أخرى بعد بقائه في الخلفية للمدة أعلاه. يبقى دفترك على الهاتف في الحالتين.";
+"lock.foot" = "مفعّل افتراضيًا على هواتف المالك والمدير. يفتح Face ID أو رمز دخول هذا الـ iPhone خيط عند تشغيله، ومرة أخرى بعد بقائه في الخلفية للمدة أعلاه. يبقى دفترك على الهاتف في الحالتين. تبقى Siri والاختصارات وأزرار تنبيهات الطباعة والنشاط المباشر تعمل أثناء قفل خيط: يحميها قفل هذا الـ iPhone نفسه.";
 "lock.no_passcode" = "لا يوجد رمز دخول على هذا الـ iPhone، لذلك لا يمكن قفل خيط. اضبط رمزًا من إعدادات الـ iPhone.";
 "lock.floor.title" = "لا حاجة إلى قفل";
 "lock.floor.body" = "هذا هاتف لأرضية الورشة: لا يحتفظ بنسخة من دفتر المتجر، فلا شيء عليه يحتاج إلى قفل. يعرض قائمة الانتظار والطابعات ما دام على واي فاي المتجر.";
@@ -1592,6 +1597,7 @@
 "lock.unlock" = "فتح";
 "lock.use_passcode" = "استخدام رمز الدخول";
 "lock.reason" = "افتح خيط لعرض متجرك.";
+"lock.reason.change" = "أكّد هويتك لتغيير قفل خيط.";
 "alert.print.a_print" = "طباعة";
 "intake.remind.alert.hidden" = "طلب عميل ينتظر ردّك.";
 /* Settings > Internet use (frames 1A, 1B). The switch's own words are the desktop's iu.*. */
@@ -1637,3 +1643,33 @@
 "printer.why.read_only" = "الماك يعرض المتجر التجريبي، ولا يمكن تغييره.";
 "printer.why.not_saved" = "تعذّر على الماك حفظه الآن. حاول مجددًا.";
 "printer.why.role" = "دور هذا الهاتف لا يسمح بذلك. اسأل المالك.";
+
+/* The owner's read-only views: paired phones, prices in the slicer (signed Nov 24; Mac #2707) */
+"owner.phones.title" = "الهواتف المقترنة";
+"owner.phones.this" = "%@ (هذا الهاتف)";
+"owner.phones.unnamed" = "هاتف";
+"owner.phones.by_pin" = "اقترن برمز PIN";
+"owner.phones.by_code" = "اقترن برقم";
+"owner.phones.seen" = "آخر ظهور %@";
+"owner.phones.now" = "الآن";
+"owner.phones.yesterday" = "أمس";
+"owner.phones.foot" = "الأدوار وإزالة هاتف تُضبط على الماك (الإعدادات › الهواتف وواي فاي). تظهر للمالك فقط، على واي فاي المتجر.";
+"owner.role.owner" = "المالك";
+"owner.role.manager" = "مدير";
+"owner.role.operator" = "مشغّل";
+"owner.role.viewer" = "مشاهد";
+"owner.prices.title" = "الأسعار في برنامج التقطيع";
+"owner.prices.switch" = "إظهار الأسعار في برنامج التقطيع";
+"owner.prices.switch.sub" = "يُضبط على الماك";
+"owner.prices.may" = "يمكنه رؤية الأسعار";
+"owner.prices.hidden" = "الأسعار مخفية";
+"owner.prices.allowed" = "مسموح";
+"owner.prices.not_allowed" = "غير مسموح";
+"owner.prices.unnamed" = "برنامج تقطيع";
+"owner.prices.foot" = "اختيار برنامج التقطيع الذي يرى أسعار المتجر يعود للمالك، ويُضبط على الماك. الهاتف يعرضه فقط.";
+/* Success rate on the machine page (signed frame 6) */
+"success.title" = "معدل النجاح";
+"success.window" = "%@ · آخر 30 يومًا";
+"success.counts" = "%1$d اكتملت، %2$d فشلت";
+"success.cancelled" = "%d ملغاة غير محسوبة";
+"success.not_enough" = "لا توجد طبعات كافية بعد: %1$d من %2$d مطلوبة";

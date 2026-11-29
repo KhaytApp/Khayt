@@ -759,6 +759,7 @@ struct WindowSheets: ViewModifier {
             // The job sheet (S1 B3b): Job · Parts · Price in one sheet and one
             // save. `EditJobSheet` stays in the tree, unused, for a release.
             .shopSheet(item: $shop.pendingEdit) { JobSheet(shop: shop, subject: $0) }
+            .shopSheet(item: $shop.pendingOutside) { PrintedOutsideSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingQcFail) { QcFailSheet(shop: shop, subject: $0) }
             // The desktop's order tools (`Shop+OrderTools.swift`), as one
             // modifier so this chain does not grow by eight.

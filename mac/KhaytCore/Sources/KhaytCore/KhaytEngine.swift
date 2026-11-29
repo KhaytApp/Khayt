@@ -194,6 +194,10 @@ public actor KhaytEngine {
         // spools mix in LINEAR light, and "closest" means perceptual distance
         // rather than the nearest hex triple.
         "color-mix",
+        // A colour's plain name ("Black", "Light grey"), never its code: the
+        // spool's own name first, else the nearest everyday name by CIEDE2000
+        // (on color-mix, above), else none (Turki, Nov 27 2026).
+        "colour-name",
         // The multicolour print planner's rules: which spool each colour of a
         // print file starts on, what it costs, and how the spools load into an
         // AMS. Reads `KhaytColor` off the global, so after `color-mix`.
@@ -1194,6 +1198,13 @@ public actor KhaytEngine {
         // Electron app spent months not calling it at all.
         "slicers",
         "slicer-presets",
+        // A bare model as a project 3MF, because Snapmaker Orca segfaults on
+        // preset flags (Nov 27 2026): what to slice, the settings member, and
+        // the model XML the Mac's streaming writer is held to.
+        "slicer-project",
+        // One spool, one head: linking takes a spool out of every other head
+        // (Baby U1, Nov 27 2026: one spool in two heads).
+        "head-spools",
         "rbac",
         // What a paired PHONE's role opens on the LAN server (C9): role →
         // scopes, and the scope each route needs. Unknown is owner-only.
@@ -4724,6 +4735,40 @@ public actor KhaytEngine {
                           [.string(kind), preset], as: String.self)
     }
 
+    // MARK: - A bare model as a project (`lib/slicer-project.js`)
+    //
+    // Snapmaker Orca's command line segfaults on preset flags; a project 3MF
+    // carrying the same presets slices. See the module's header.
+
+    /// The three chosen presets as one `project_settings.config`.
+    public func projectSettingsJson(machine: JSONValue, process: JSONValue, filament: JSONValue) throws -> String {
+        try runtime.call2("KhaytSlicerPresets.projectSettingsJson(ARG0, ARG1, ARG2)",
+                          [machine, process, filament], as: String.self)
+    }
+
+    /// "stl", "add-config", "as-is" or "unsupported": what a slice runs on.
+    public func slicerProjectPlan(model: String, entries: [String]?) throws -> String {
+        try runtime.call2("KhaytSlicerProject.plan(ARG0, ARG1)",
+                          [.string(model), entries.map { .array($0.map(JSONValue.string)) } ?? .null],
+                          as: String.self)
+    }
+
+    /// How far to move a mesh with this bounding box onto the printer's bed.
+    public func slicerProjectOffset(min: [Double], max: [Double], machine: JSONValue) throws -> [Double] {
+        try runtime.call2("KhaytSlicerProject.offsetFor({ min: ARG0, max: ARG1 }, KhaytSlicerProject.bedCentre(ARG2))",
+                          [.array(min.map(JSONValue.number)), .array(max.map(JSONValue.number)), machine],
+                          as: [Double].self)
+    }
+
+    /// The rule's own model XML for a small triangle list: the Mac's streaming
+    /// writer (`SlicerProject`) is held to it in a parity test.
+    public func slicerProjectModelXml(triangles: [[[Double]]], centre: [Double]) throws -> String {
+        try runtime.call2("KhaytSlicerProject.modelXml(ARG0, ARG1)",
+                          [.array(triangles.map { .array($0.map { .array($0.map(JSONValue.number)) }) }),
+                           .array(centre.map(JSONValue.number))],
+                          as: String.self)
+    }
+
     // MARK: - The operator lock: who may do what (`lib/rbac.js`)
 
     /// The permission matrix, as data: role → area → action → allowed.
@@ -4821,6 +4866,21 @@ public actor KhaytEngine {
         try runtime.call2("KhaytSlicers.sliceFailureReason({ stderr: ARG0, stdout: ARG1, code: ARG2, signal: ARG3 })",
                           [.string(stderr), .string(stdout), .number(Double(code)),
                            signal.map(JSONValue.string) ?? .null], as: String.self)
+    }
+
+    /// `lib/slicers.js sliceFailure`: Khayt's own sentence as a catalogue key
+    /// and its parameters, or the slicer's own line as text alone.
+    public struct SliceFailure: Decodable, Sendable, Equatable {
+        public let key: String?
+        public let params: [String: String]?
+        public let text: String
+    }
+
+    public func sliceFailure(stderr: String, stdout: String, code: Int,
+                             signal: String? = nil) throws -> SliceFailure {
+        try runtime.call2("KhaytSlicers.sliceFailure({ stderr: ARG0, stdout: ARG1, code: ARG2, signal: ARG3 })",
+                          [.string(stderr), .string(stdout), .number(Double(code)),
+                           signal.map(JSONValue.string) ?? .null], as: SliceFailure.self)
     }
 
     public func slicerDisplayName(path: String) throws -> String {
@@ -11841,9 +11901,12 @@ public actor KhaytEngine {
         public let sensors: [String]
         public let chamber: String?
         public let headFans: [String]
+        /// How many toolheads the firmware lists (`extruder`, `extruder1`…),
+        /// nil when it did not say. An AMS tray is not a head.
+        public var heads: Int? = nil
 
-        public init(sensors: [String] = [], chamber: String? = nil, headFans: [String] = []) {
-            self.sensors = sensors; self.chamber = chamber; self.headFans = headFans
+        public init(sensors: [String] = [], chamber: String? = nil, headFans: [String] = [], heads: Int? = nil) {
+            self.sensors = sensors; self.chamber = chamber; self.headFans = headFans; self.heads = heads
         }
 
         /// Nothing discovered: the query is the bare `QUERY`, and a runout
@@ -11853,7 +11916,8 @@ public actor KhaytEngine {
         var json: JSONValue {
             .object(["sensors": .array(sensors.map(JSONValue.string)),
                      "chamber": chamber.map(JSONValue.string) ?? .null,
-                     "headFans": .array(headFans.map(JSONValue.string))])
+                     "headFans": .array(headFans.map(JSONValue.string)),
+                     "heads": heads.map { JSONValue.number(Double($0)) } ?? .null])
         }
     }
 
@@ -12421,6 +12485,10 @@ public actor KhaytEngine {
         /// What is loaded, head by head, when the machine reports it (a
         /// Snapmaker U1 does). Nil or empty means it cannot say.
         public let loaded: [LoadedSlot]?
+        /// How many toolheads the printer has, when it says (a Moonraker
+        /// machine's object list: four on a U1). Nil for a printer that does
+        /// not, and for an AMS's trays, which are not heads.
+        public var heads: Int? = nil
         /// What the printer says is wrong, as `lib/printer-problems.js`
         /// findings, when the poll worked them out (Moonraker). Nil for a
         /// protocol whose problems are read from its state word instead.

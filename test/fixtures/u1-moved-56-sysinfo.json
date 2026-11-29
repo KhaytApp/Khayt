@@ -1,0 +1,42 @@
+{
+  "result": {
+    "system_info": {
+      "product_info": {
+        "machine_type": "Snapmaker U1",
+        "nozzle_diameter": [
+          0.4,
+          0.4,
+          0.4,
+          0.4
+        ],
+        "serial_number": "8110026000000002TB02",
+        "device_name": "Big U1",
+        "firmware_version": "2.1.2",
+        "software_version": "2.1.2"
+      },
+      "cpu_info": {
+        "cpu_count": 4,
+        "bits": "64bit",
+        "processor": "aarch64",
+        "cpu_desc": "",
+        "serial_number": "00000000000b0b02",
+        "hardware_desc": "",
+        "model": "",
+        "total_memory": 984740,
+        "memory_units": "kB"
+      },
+      "network": {
+        "wlan0": {
+          "mac_address": "02:00:00:00:b0:02",
+          "ip_addresses": [
+            {
+              "family": "ipv4",
+              "address": "192.168.68.56",
+              "is_link_local": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}
