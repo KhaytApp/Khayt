@@ -1860,7 +1860,7 @@ async function uploadGcodeToPrinter(machine, gcodePath, startPrint) {
   const fit = printerUpload.check(type, gcodePath);
   if (!fit.ok) {
     if (fit.code === 'unsupported') return { ok: false, error: `Send-to-printer isn't supported for ${type || 'this printer'} yet (OctoPrint, Moonraker, PrusaLink, Bambu Lab).` };
-    if (fit.code === 'not_sliced') return { ok: false, error: 'That file has to be sliced first.' };
+    if (fit.code === 'not_sliced') return { ok: false, error: 'That file has to be sliced first.', said: [{ key: 'slicer.not_sliced' }] };
     return { ok: false, error: `This printer cannot run a .${fit.kind} file.` };
   }
   const bytes = fs.readFileSync(gcodePath);
@@ -2011,7 +2011,12 @@ ipcMain.handle('hub:print-order-file', async (_e, { orderFile, machine, slicerPa
   try {
     const full = path.join(orderFilesDir(), path.basename(String(orderFile || '')));
     if (!orderFile || !fs.existsSync(full)) return { ok: false, error: 'Attached file not found.' };
-    if (/\.(gcode|gco|g|nc)$/i.test(full)) return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint));
+    // Already sliced, and a kind this printer runs: sent as it is
+    // (lib/printer-upload.js sendsAsIs). A .gcode.3mf goes straight to a
+    // Bambu; it used to be sliced again.
+    if (printerUpload.sendsAsIs(machine && machine.printerApi && machine.printerApi.type, full)) {
+      return await yieldingFor(machine, () => uploadGcodeToPrinter(machine, full, startPrint));
+    }
     const r = await runSlice({ modelPath: full, slicerPath, args });
     if (!r.ok) return r;
     outDir = r.outDir;

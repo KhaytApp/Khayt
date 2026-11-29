@@ -4487,6 +4487,7 @@
   "slicer.fail": "スライスに失敗:",
   "slicer.crashed": "スライサーがクラッシュしました（{why}）。別のスライサーを試すか、スライサー本体でファイルをスライスしてください。",
   "slicer.no_gcode": "スライサーは G-code を出力しませんでした。",
+  "slicer.not_sliced": "このファイルは先にスライスが必要です。",
   "slicer.not_allowed": "このプログラムはスライサーとして使用できません: {name}",
   "slicer.not_set_up": "スライサーが設定されていません。",
   "slicer.no_model": "そのモデルファイルが見つかりません。",

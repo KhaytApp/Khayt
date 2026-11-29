@@ -4487,6 +4487,7 @@
   "slicer.fail": "Slicen fehlgeschlagen:",
   "slicer.crashed": "Der Slicer ist abgestürzt ({why}). Versuchen Sie einen anderen Slicer oder slicen Sie die Datei im Slicer selbst.",
   "slicer.no_gcode": "Der Slicer hat keinen G-Code erzeugt.",
+  "slicer.not_sliced": "Diese Datei muss zuerst gesliced werden.",
   "slicer.not_allowed": "Dieses Programm ist als Slicer nicht erlaubt: {name}",
   "slicer.not_set_up": "Es ist kein Slicer eingerichtet.",
   "slicer.no_model": "Diese Modelldatei ist nicht vorhanden.",

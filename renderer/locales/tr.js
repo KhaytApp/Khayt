@@ -4487,6 +4487,7 @@
   "slicer.fail": "Dilimleme başarısız oldu:",
   "slicer.crashed": "Dilimleyici çöktü ({why}). Başka bir dilimleyici deneyin ya da dosyayı dilimleyicinin kendisinde dilimleyin.",
   "slicer.no_gcode": "Dilimleyici G-code üretmedi.",
+  "slicer.not_sliced": "Bu dosyanın önce dilimlenmesi gerekiyor.",
   "slicer.not_allowed": "Bu program dilimleyici olarak kullanılamaz: {name}",
   "slicer.not_set_up": "Hiçbir dilimleyici ayarlanmadı.",
   "slicer.no_model": "Bu model dosyası yok.",

@@ -4487,6 +4487,7 @@
   "slicer.fail": "切片失败:",
   "slicer.crashed": "切片软件崩溃了（{why}）。请尝试其他切片软件，或在切片软件中直接切片该文件。",
   "slicer.no_gcode": "切片软件没有生成 G-code。",
+  "slicer.not_sliced": "这个文件需要先切片。",
   "slicer.not_allowed": "不允许将此程序用作切片软件：{name}",
   "slicer.not_set_up": "尚未设置切片软件。",
   "slicer.no_model": "找不到该模型文件。",

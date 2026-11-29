@@ -2508,7 +2508,9 @@ async function sliceAndPrintForMachine(machineId) {
   if (!machine || !(machine.printerApi && machine.printerApi.type && machine.printerApi.type !== 'none')) return;
   const filePath = await window.hubAPI?.pickFile?.({ filters: [{ name: 'Model or G-code', extensions: ['stl', '3mf', 'obj', 'step', 'stp', 'gcode', 'gco', 'g'] }] });
   if (!filePath) return;
-  const isGcode = /\.(gcode|gco|g)$/i.test(filePath);
+  // Sent as it is when it is already sliced and this printer runs it (a
+  // .gcode.3mf to a Bambu); otherwise sliced first (lib/printer-upload.js).
+  const isGcode = KhaytPrinterUpload.sendsAsIs(machine.printerApi && machine.printerApi.type, filePath);
   const sl = settings.slicer || {};
   if (!isGcode && !sl.path) { toast(t('slicer.no_config'), 'error'); return; } // slicing needs a slicer; pre-sliced G-code doesn't
   // Checked against this printer before it goes (Figma 129, S1/S1b/S1c;
