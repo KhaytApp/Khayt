@@ -575,10 +575,15 @@ enum PinWork {
     /// A Dispatch queue does not carry task-locals, so the one that bounds
     /// reading a stranger's file (`Zip.inflateBudget`) is carried by hand —
     /// otherwise a budget set around an import never reaches the unzip.
-    static func run<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+    /// `qos`: user-initiated for what a person is waiting on; `.utility` for
+    /// work nobody asked for (the launch scan of the linked folders, which ran
+    /// a full core for minutes and competed with the window — hang samples,
+    /// Nov 29).
+    static func run<T: Sendable>(qos: DispatchQoS.QoSClass = .userInitiated,
+                                 _ work: @escaping @Sendable () -> T) async -> T {
         let budget = Zip.inflateBudget
         return await withCheckedContinuation { done in
-            DispatchQueue.global(qos: .userInitiated).async {
+            DispatchQueue.global(qos: qos).async {
                 done.resume(returning: Zip.$inflateBudget.withValue(budget) { work() })
             }
         }
