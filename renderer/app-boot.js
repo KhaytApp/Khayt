@@ -738,10 +738,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (k === 'id' || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
           order[k] = v;
         }
-        if (typeof runStatusEffects === 'function' && payload.effects.length) {
-          runStatusEffects(order, payload.effects, { prevTier });
+        // What the move OWES (the customer's message, webhooks, deduction) was
+        // written with it (lib/lan-owed.js) and is drained, not run here: the
+        // same drain runs at launch for a move made with this window closed.
+        // Here only what is the window's own (redraws, toasts, the tier).
+        const owedHere = !!payload.owed && typeof KhaytLanOwed !== 'undefined';
+        const local = owedHere ? payload.effects.filter((e) => e && !KhaytLanOwed.isOwed(e.type) && e.type !== 'save') : payload.effects;
+        if (typeof runStatusEffects === 'function' && local.length) {
+          runStatusEffects(order, local, { prevTier });
         }
         saveAll();
+        if (owedHere && typeof drainLanOwed === 'function') drainLanOwed();
         renderLogs();
         renderKanban();
         renderDashboard();
@@ -761,7 +768,12 @@ document.addEventListener('DOMContentLoaded', async () => {
           }
           const order = printLog.find((o) => o && o.id === id);
           if (!order) return;
-          if (payload.quoteApproved) {
+          // The approval's invoice number and webhook are owed with it
+          // (lib/lan-owed.js): drained, as at launch. A main that predates
+          // the outbox sends no `owed`, and the window does it as before.
+          if (payload.quoteApproved && payload.owed && typeof drainLanOwed === 'function') {
+            drainLanOwed();
+          } else if (payload.quoteApproved) {
             if (!order.invoiceNum) {
               order.invoiceNum = nextInvoiceNumber();
               order.invoiceNumber = order.invoiceNum;
@@ -844,6 +856,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // LAN intake form submission → add to waiting list and refresh
   // Resume any webhook retries left pending by a previous run (durable retry queue).
   try { if (typeof resumePendingWebhooks === 'function') resumePendingWebhooks(); } catch (e) { console.error('resumePendingWebhooks:', e); }
+  // What LAN moves still owe from while this window was closed, or from
+  // before a quit (lib/lan-owed.js): every launch drains it.
+  try { if (typeof drainLanOwed === 'function') drainLanOwed(); } catch (e) { console.error('drainLanOwed:', e); }
   try { if (typeof resumePluginOutbox === 'function') resumePluginOutbox(); } catch (e) { console.error('resumePluginOutbox:', e); }
   try { if (typeof watchPluginInstallLinks === 'function') watchPluginInstallLinks(); } catch (e) { console.error('watchPluginInstallLinks:', e); }
   try { if (typeof retryFailedAccountingPushes === 'function') retryFailedAccountingPushes(); } catch (e) { console.error('retryFailedAccountingPushes:', e); }

@@ -288,13 +288,20 @@ function resumePendingWebhooks() {
  * guard as everywhere else in this file: `bedready.html` is a second entry
  * point with its own script list.
  */
-function fireStatusWebhook(eventName, order, newStatus) {
+function fireStatusWebhook(eventName, order, newStatus, opts) {
   const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
   if (!Bus) return;
-  return fireWebhook(eventName, Bus.statusPayload(eventName, order, newStatus));
+  return fireWebhook(eventName, Bus.statusPayload(eventName, order, newStatus), opts);
 }
 
-async function fireWebhook(eventName, payload) {
+/**
+ * `opts.id`: the delivery's body id. A move's webhook carries its stable id
+ * (lib/lan-owed.js effectId), so a retry, on this computer or after a
+ * launch, sends the SAME id and a receiver can tell it is one event (both
+ * apps). Resolves once every subscription's first attempt has resolved
+ * (delivered, or queued in settings.webhooks.pending for its retries).
+ */
+async function fireWebhook(eventName, payload, opts) {
   // Connectors listening to this event (renderer/plugins.js) — their own
   // switch, independent of the shop's webhooks being on.
   if (typeof firePluginEvent === 'function') firePluginEvent(eventName, payload && payload.orderId);
@@ -304,8 +311,8 @@ async function fireWebhook(eventName, payload) {
   if (!Bus) return;
   const subs = Bus.matchSubscriptions(webhookSubscriptions(), eventName);
   if (!subs.length) return;   // no listener → no-op, exactly as before
-  const body = Bus.buildDeliveryBody(eventName, payload);
-  for (const sub of subs) deliverWebhook(sub, { ...body, id: body.id + '_' + sub.id });
+  const body = Bus.buildDeliveryBody(eventName, payload, (opts && typeof opts.id === 'string' && opts.id) || undefined);
+  await Promise.all(subs.map((sub) => Promise.resolve(deliverWebhook(sub, { ...body, id: body.id + '_' + sub.id })).catch(() => {})));
 }
 
 /** Manual resend from the delivery log. */
@@ -2561,6 +2568,8 @@ function trackShipment(trackingNumber, carrier) {
 
   global.BNPL_CATALOG = BNPL_CATALOG;
   const api = {
+    // The LAN outbox's drain sends a move's webhook with its stable id (renderer/lan-owed-drain.js).
+    fireStatusWebhook,
     openStoreLinesModal,
     openOrderRequestsModal,
     importIntakeAsQuote,
