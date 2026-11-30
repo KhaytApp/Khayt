@@ -43,7 +43,11 @@ struct SyncEngineTests {
     @Test("a whole-book sync merge no longer holds the window's engine")
     func syncHasItsOwnEngine() async throws {
         let book = PerfBook.synthesize(models: 16_000)
-        let ui = try KhaytEngine()
+        // The window's engine on a thread of its own HERE: a plain engine
+        // runs on the shared pool, and in the full suite it waited 4.6 s for
+        // a pool thread — longer than the merge — which stood in for the
+        // very wait this test is about (Nov 30, the sort branch's full run).
+        let ui = try KhaytEngine(dedicated: "khayt.ui.test")
         _ = try await ui.colourName(hex: "#000000", lang: "en")      // warm
         let before = try await Self.waited(cheap: ui, busy: ui, book: book)
         let sync = try KhaytEngine(dedicated: "khayt.sync.test")
@@ -56,9 +60,10 @@ struct SyncEngineTests {
         // not queue behind it. On one engine it could not have been.
         #expect(after.asked < after.mergeEnded, "the merge was over before the window asked: nothing was tested")
         #expect(after.answered < after.mergeEnded, "the window's engine waited on sync's merge")
-        // And the same run, compared with itself: behind the merge on one
-        // engine, the call waited longer than beside it on two.
-        #expect(before.wait > after.wait)
+        // `before` is reported, not compared: whether its merge reached the
+        // one engine ahead of the call is up to the scheduler, and under a
+        // full suite it is not a promise. Putting sync back on the window's
+        // engine fails the order above (checked, Nov 30).
     }
 
     /// Resident memory of this process, in MB.
