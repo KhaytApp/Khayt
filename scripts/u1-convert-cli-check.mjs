@@ -42,7 +42,7 @@ function boxMesh([x0, y0, z0], [x1, y1, z1]) {
 }
 
 /** A two-object Bambu Studio project with the keys a real X1C export carries (the Business Card's). */
-function bambuProject() {
+function bambuProject({ noFlush } = {}) {
   const objs = [{ at: [100, 120], extruder: 1 }, { at: [150, 120], extruder: 2 }];
   const model = '<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">BambuStudio-02.03.00.70</metadata><resources>'
     + objs.map((_, i) => `<object id="${i + 1}" type="model">${boxMesh([0, 0, 0], [20, 20, 6])}</object>`).join('')
@@ -65,6 +65,7 @@ function bambuProject() {
     // SEGFAULTS on a multi-filament project (found bisecting this fixture, Nov 30).
     flush_volumes_matrix: ['0', '280', '280', '0'], flush_volumes_vector: ['140', '140', '140', '140'],
   };
+  if (noFlush) { delete cfg.flush_volumes_matrix; delete cfg.flush_volumes_vector; }
   return writeZip([
     { name: '[Content_Types].xml', data: CONTENT_TYPES }, { name: '_rels/.rels', data: ROOT_RELS },
     { name: '3D/3dmodel.model', data: model }, { name: 'Metadata/model_settings.config', data: settings },
@@ -117,9 +118,17 @@ else {
   if (n !== 1) problems.push(`text case: Snapmaker Orca kept ${n} editable text(s), expected 1 (it dropped the text)`);
 }
 
+// ── CASE 3: no purge matrix in the source (a file from elsewhere): Snapmaker Orca 2.4.1
+// segfaulted on it; the converter now writes Orca's untuned default (ensureFlushMatrix).
+const fdir = mkdtempSync(join(tmpdir(), 'khayt-u1-flush-'));
+const fin = join(fdir, 'no-matrix.3mf');
+writeFileSync(fin, convert(bambuProject({ noFlush: true }), { targetId: 'snapmaker-u1' }).buffer);
+const fx = spawnSync(ORCA, ['--allow-newer-file', '--slice', '1', '--outputdir', fdir, fin], { encoding: 'utf8', timeout: 10 * 60 * 1000 });
+if (fx.status !== 0 || !existsSync(join(fdir, 'plate_1.gcode'))) problems.push(`no-matrix case: Snapmaker Orca exited ${fx.status}${fx.signal ? ' (' + fx.signal + ')' : ''}, no G-code`);
+
 if (problems.length) {
   console.error(`u1-convert-cli-check: FAILED\n  - ${problems.join('\n  - ')}\n  input and log kept in ${dir}`);
   writeFileSync(join(dir, 'slicer.log'), log);
   process.exit(1);
 }
-console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project with the U1 2.4.1 start G-code, and kept its text editable; ${dir}, ${tdir})`);
+console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project with the U1 2.4.1 start G-code, kept its text editable, and sliced one with no purge matrix; ${dir}, ${tdir}, ${fdir})`);
