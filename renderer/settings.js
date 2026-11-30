@@ -6512,7 +6512,8 @@ function sayToSetAgain(data) {
     return who && who.name ? t('secret.area.on', { area, name: who.name }) : area;
   }).filter(Boolean);
   const sep = (typeof i18n !== 'undefined' && i18n.current === 'ar') ? '، ' : ', ';
-  confirmModal(t('restore.reenter', { list: names.join(sep) }), { okText: t('nav.settings'), cancelText: t('common.close') })
+  // Titled as what happened, not "Confirm": nothing is being asked but where to go next.
+  confirmModal(t('restore.reenter', { list: names.join(sep) }), { title: t('set.restore_success'), okText: t('nav.settings'), cancelText: t('common.close') })
     .then((go) => { if (go && typeof switchTab === 'function') switchTab('settings-tab'); });
   return true;
 }
