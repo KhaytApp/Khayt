@@ -69,8 +69,17 @@ test('a painted model is not moved by a choice either', () => {
 });
 
 test('"Use for this job too": the job\'s saved substitute is the filament\'s own next time, so it maps by itself', () => {
-  const r = H.forSlice(blueJob({ substitutes: [{ index: 0, type: 'PLA SnapSpeed', colour: '#080A0D' }] }));
+  const saved = [{ index: 0, from: { type: 'PLA', colour: '#1E5BD8' }, type: 'PLA SnapSpeed', colour: '#080A0D' }];
+  const r = H.forSlice(blueJob({ substitutes: saved }));
   assert.equal(r.ok, true, 'no choice needed now');
   assert.deepEqual(r.map.assign.map((a) => [a.index, a.head]), [[0, 1]]);
-  assert.equal(H.filamentsFor(blueJob({ substitutes: [{ index: 0, type: 'PLA SnapSpeed', colour: '#080A0D' }] }))[0].substituted, true);
+  assert.equal(H.filamentsFor(blueJob({ substitutes: saved }))[0].substituted, true);
+});
+
+test('a saved substitute applies only to the filament it replaced: a re-exported project with another filament at that index ignores it', () => {
+  const saved = [{ index: 0, from: { type: 'PLA', colour: '#1E5BD8' }, type: 'PLA SnapSpeed', colour: '#080A0D' }];
+  const other = blueJob({ projectConfig: project(['#C0392B']), substitutes: saved });
+  assert.equal(H.filamentsFor(other)[0].colour, '#C0392B', 'red is not what the swap replaced');
+  assert.equal(H.filamentsFor(other)[0].substituted, undefined);
+  assert.equal(H.filamentsFor(blueJob({ substitutes: [{ index: 0, type: 'PLA SnapSpeed', colour: '#080A0D' }] }))[0].colour, '#1E5BD8', 'no `from`: never applied');
 });
