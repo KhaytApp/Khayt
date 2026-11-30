@@ -156,13 +156,18 @@ final class LanConnectorPairing {
     /// `defaults write <bundle id> phonePairingByCode -bool YES`.
     nonisolated static var phoneCodeEnabled: Bool { UserDefaults.standard.bool(forKey: "phonePairingByCode") }
 
-    /// Pairing a slicer is OFF in beta.38 (Dev Hub, Nov 16): the protocol gets
-    /// a commit-then-reveal before any plugin is public, and until then no
-    /// window opens, so the pair route answers `pairing-closed`. On for a
-    /// developer with `defaults write <bundle id> connectorPairing -bool YES`.
+    /// Pairing a slicer is ON by default from beta.44 (the OrcaSlicer launch,
+    /// Nov 30): it was off from beta.38 (Dev Hub, Nov 16) until the protocol
+    /// had its commit-then-reveal, which it has (v2, above). The window still
+    /// opens only when the owner clicks Pair a Slicer, and "Accept files from
+    /// slicers" still gates the routes. A shop (or a developer) can still
+    /// turn it off: `defaults write <bundle id> connectorPairing -bool NO`.
     nonisolated static var enabled: Bool {
-        UserDefaults.standard.bool(forKey: "connectorPairing") || enabledForTests
+        enabled(stored: UserDefaults.standard.object(forKey: "connectorPairing")) || enabledForTests
     }
+
+    /// The rule, apart from the defaults: on unless the shop turned it off.
+    nonisolated static func enabled(stored: Any?) -> Bool { stored as? Bool ?? true }
     nonisolated(unsafe) static var enabledForTests = false
 
     /// "Show prices in OrcaSlicer" (Connected apps ▸ Slicers), this Mac's own
