@@ -30,16 +30,19 @@ test('no matrix: Orca\'s untuned default for the file\'s filaments (0 on the dia
   assert.equal(r.report.flushMatrixDefaulted, 3);
 });
 
-test('a matrix the file has is kept, including one block per nozzle; a malformed one is replaced', () => {
+test('a matrix the file has is kept, whatever its length (only a missing one crashes 2.4.1)', () => {
   const tuned = ['0', '111', '222', '333', '0', '444', '555', '666', '0'];
   assert.deepEqual(cfgOf(convert(file(proj({ flush_volumes_matrix: tuned })), { targetId: 'snapmaker-u1' })).flush_volumes_matrix, tuned);
   const two = tuned.concat(tuned);
   const o = { filament_colour: ['a', 'b', 'c'], flush_volumes_matrix: two.slice() };
   assert.equal(ensureFlushMatrix(o), false);
   assert.deepEqual(o.flush_volumes_matrix, two, 'two nozzle blocks: kept');
-  const bad = { filament_colour: ['a', 'b', 'c'], flush_volumes_matrix: ['0', '280', '280', '0'] };
-  assert.equal(ensureFlushMatrix(bad), true);
-  assert.equal(bad.flush_volumes_matrix.length, 9, 'a 2x2 for three filaments is replaced');
+  const tuned2 = ['0', '123', '456', '0'];
+  const other = { filament_colour: ['a', 'b', 'c'], flush_volumes_matrix: tuned2.slice() };
+  assert.equal(ensureFlushMatrix(other), false);
+  assert.deepEqual(other.flush_volumes_matrix, tuned2, 'a 2x2 for three filaments slices on 2.4.1: the creator\'s values stay');
+  const empty = { filament_colour: ['a', 'b'], flush_volumes_matrix: [] };
+  assert.equal(ensureFlushMatrix(empty), true, 'an empty one is a missing one');
 });
 
 test('a Bambu target is left to Bambu Studio', () => {

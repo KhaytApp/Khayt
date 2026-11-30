@@ -545,14 +545,18 @@ test('Snapmaker U1: multi-plate layout is re-tiled onto the target bed', () => {
     { name: 'Metadata/model_settings.config', data: msc },
   ]);
   const r = convert(src, { targetId: 'snapmaker-u1' });
-  assert.equal(r.report.platesRetiled, 2);
+  // Orca's own grid (bedready.io #146; PartPlate.cpp): plate k's origin is (col, -row) x bed x 1.2.
+  // On 256 -> 270 plate 1's origin stays, plate 2's (column 1) moves by 1.2 x 14 = 16.8 mm, and
+  // each item keeps its place ON its plate exactly.
+  assert.equal(r.report.platesRetiled, 1);
   const out = openZip(r.buffer).file('3D/3dmodel.model').toString('utf8');
   const tx = [...out.matchAll(/objectid="(\d+)"\s+transform="([^"]+)"/g)]
-    .map((m) => ({ id: m[1], x: +m[2].trim().split(/\s+/)[9] }));
-  const o2 = tx.find((t) => t.id === '2').x, o4 = tx.find((t) => t.id === '4').x;
-  assert.ok(Math.abs(o2 - 135) < 1, `plate-1 object centred on 270 bed (got ${o2})`);
-  // plate 2 re-tiled to the 270-bed stride (270 + 51 gap = 321), so ~135 + 321
-  assert.ok(o4 > 400 && o4 < 470, `plate-2 object re-tiled at target stride (got ${o4})`);
+    .map((m) => ({ id: m[1], x: +m[2].trim().split(/\s+/)[9], y: +m[2].trim().split(/\s+/)[10] }));
+  const o2 = tx.find((t) => t.id === '2'), o4 = tx.find((t) => t.id === '4');
+  assert.deepEqual([o2.x, o2.y], [128, 128], 'plate 1: where it was on its plate');
+  assert.deepEqual([o4.x, o4.y], [451.8, 128], 'plate 2: its origin moved 16.8 mm, the item with it');
+  // Relative to its plate: the same as on the source bed (435 - 1 x 256 x 1.2 = 127.8).
+  assert.ok(Math.abs((o4.x - 270 * 1.2) - (435 - 256 * 1.2)) < 1e-9);
 });
 
 // --- Full Spectrum gating (regression: mixing is a U1 hardware feature, NOT every orca-flavour target) ---
