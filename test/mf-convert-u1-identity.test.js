@@ -73,3 +73,16 @@ test('lib/u1-identity.js is the template\'s own values (generated from it: the t
   assert.deepEqual(U1_IDENTITY.upwardCompatibleMachine, TEMPLATE.upward_compatible_machine);
   assert.deepEqual(TEMPLATE.print_compatible_printers, ['Snapmaker U1 (0.4 nozzle)']);
 });
+
+test('the U1\'s machine G-code and nozzle type are written but NEVER declared as the user\'s own (bedready.io #153)', () => {
+  // A source that declared its own start G-code and nozzle (a customised Bambu printer), in the
+  // print, filament and printer entries: none of the four survives into a U1 output, whatever else does.
+  const declared = BAMBU({ different_settings_to_system: ['sparse_infill_density;machine_end_gcode', 'nozzle_type', '', 'machine_start_gcode;change_filament_gcode;bed_temperature'] });
+  const o = cfgOf(convert(file(declared), { targetId: 'snapmaker-u1' }));
+  const all = (o.different_settings_to_system || []).join(';').split(';');
+  for (const k of ['machine_start_gcode', 'change_filament_gcode', 'nozzle_type', 'machine_end_gcode']) {
+    assert.ok(!all.includes(k), `${k} declared`);
+  }
+  assert.ok(all.includes('sparse_infill_density'), 'the rest of what the source declared stays');
+  assert.ok(o.machine_start_gcode.includes('ROUGHLY_CLEAN_NOZZLE_WITH_DISCARD'), 'the 2.4.2 values are still written');
+});
