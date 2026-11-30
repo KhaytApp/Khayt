@@ -74,6 +74,9 @@ test('"Use for this job too": the job\'s saved substitute is the filament\'s own
   assert.equal(r.ok, true, 'no choice needed now');
   assert.deepEqual(r.map.assign.map((a) => [a.index, a.head]), [[0, 1]]);
   assert.equal(H.filamentsFor(blueJob({ substitutes: saved }))[0].substituted, true);
+  // Chosen again on the sheet over a saved swap: the line still names the FILE's filament.
+  const again = H.forSlice(blueJob({ substitutes: saved, chosen: { 0: 1 } }));
+  assert.deepEqual(again.substituted[0].from, { type: 'PLA', colour: '#1E5BD8' });
 });
 
 test('a saved substitute applies only to the filament it replaced: a re-exported project with another filament at that index ignores it', () => {

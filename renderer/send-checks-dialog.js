@@ -250,12 +250,19 @@ function dialogHtml(opts) {
 function withSubstitutes(findings, substituted) {
   const subs = Array.isArray(substituted) ? substituted : [];
   if (!subs.length) return findings;
-  return (Array.isArray(findings) ? findings : []).map((f) => {
+  const said = new Set();
+  const out = (Array.isArray(findings) ? findings : []).map((f) => {
     if (!f || (f.code !== 'colour-far' && f.code !== 'material-mismatch')) return f;
     const sub = subs.find((x) => x && Number(x.head) + 1 === Number(f.slot));
     if (!sub) return f;
+    said.add(sub);
     return Object.assign({}, f, { code: 'substitute', severity: 'info', sub });
   });
+  // A substitute is sliced as its head holds it, so the file usually MATCHES
+  // the head and there is no finding to turn: it is still said, at the last
+  // step before the print goes (seen in the app, Nov 30).
+  for (const sub of subs) if (sub && !said.has(sub)) out.push({ code: 'substitute', severity: 'info', slot: Number(sub.head) + 1, sub });
+  return out;
 }
 
 function openSendChecks(opts) {

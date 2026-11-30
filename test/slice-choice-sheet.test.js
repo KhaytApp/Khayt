@@ -62,6 +62,9 @@ test('the send checks: a colour-far or mismatch on a head chosen on the sheet is
     { code: 'head-empty', severity: 'block', slot: 2 },
   ], sub);
   assert.deepEqual(out.map((f) => [f.code, f.severity]), [['substitute', 'info'], ['colour-far', 'block'], ['head-empty', 'block']]);
+  // Sliced as the head holds it, the file matches: no finding to turn, and it is still said.
+  const quiet = V.withSubstitutes([{ code: 'bed-unknown', severity: 'info' }], sub);
+  assert.deepEqual(quiet.map((f) => [f.code, f.severity, f.slot]), [['bed-unknown', 'info', undefined], ['substitute', 'info', 2]]);
   const rows = V.rows([out[0]], { printer: 'U1' });
   assert.equal(rows[0].kind, 'info');
 });

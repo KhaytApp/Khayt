@@ -118,7 +118,7 @@ function openSliceChoiceSheet(opts) {
       };
       const subLine = st.substitutes.length
         ? `<div class="scs-banner scs-warn"><div>${esc(tr('scs.sub_banner', { from: spoolName(st.substitutes[0].from.colour, st.substitutes[0].from.type) }))}</div>
-             <div class="scs-banner-hint">${esc(tr('scs.sub_banner_hint', { from: spoolName(st.substitutes[0].from.colour, st.substitutes[0].from.type) }))}</div></div>
+             ${saveToJob ? '' : `<div class="scs-banner-hint">${esc(tr('scs.sub_banner_hint', { from: spoolName(st.substitutes[0].from.colour, st.substitutes[0].from.type) }))}</div>`}</div>
            ${o.order ? `<label class="scs-tick"><input type="checkbox" class="scs-save" ${saveToJob ? 'checked' : ''}> <span><b>${esc(tr('scs.use_for_job'))}</b><br>
              <span class="scs-tick-hint">${esc(tr('scs.use_for_job_hint', { to: spoolName(st.substitutes[0].colour, st.substitutes[0].type) }))}</span></span></label>` : ''}`
         : '';
@@ -148,7 +148,8 @@ function openSliceChoiceSheet(opts) {
         draw();
       }));
       const tick = overlay.querySelector('.scs-save');
-      if (tick) tick.addEventListener('change', () => { saveToJob = !!tick.checked; });
+      // Ticked, "for this send only" is no longer true: drawn again without it.
+      if (tick) tick.addEventListener('change', () => { saveToJob = !!tick.checked; draw(); });
       overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => done(null));
       overlay.querySelector('[data-act="slice"]').addEventListener('click', () => {
         const now = sheetState(plan, chosen);
