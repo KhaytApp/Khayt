@@ -109,3 +109,17 @@ test('review: a model to slice is not refused by its own file type (Slice & send
   const bad = View.sendChecksFor({ ...machine, printerApi: { type: 'bambu', host: '192.0.2.2' } }, { name: 'x.bgcode', sliced: true, filaments: [], header: null });
   assert.ok(Array.isArray(bad));
 });
+
+test('in-app run, Nov 29: a SLICED model is judged by its G-code (sentAs), not refused as "has to be sliced first"', () => {
+  const machine = { id: 'M', name: 'U1', printerApi: { type: 'moonraker', host: '192.0.2.1' }, bed: { x: 270, y: 270, z: 270 } };
+  global.machineStatusCache = {};
+  // What hub:slice-for-send hands the dialog: the model's name to show, the G-code's to judge.
+  const got = View.sendChecksFor(machine, { name: 'black-job.3mf', sentAs: 'out.gcode', sliced: true, filaments: [], header: null });
+  assert.ok(!got.some((f) => f.code === 'type-unsupported'), JSON.stringify(got));
+  // Without sentAs the model's own name was judged, and it blocked every Slice & print.
+  const was = View.sendChecksFor(machine, { name: 'black-job.3mf', sliced: true, filaments: [], header: null });
+  assert.ok(was.some((f) => f.code === 'type-unsupported' && f.severity === 'block'), 'the test can tell the bug apart');
+  // The G-code it names is still checked: one this printer cannot run is refused.
+  const bad = View.sendChecksFor(machine, { name: 'black-job.3mf', sentAs: 'out.bgcode', sliced: true, filaments: [], header: null });
+  assert.ok(bad.some((f) => f.code === 'type-unsupported'), JSON.stringify(bad));
+});

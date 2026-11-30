@@ -119,12 +119,12 @@ struct LanServerTests {
             host.connectorPairing = connectorPairing
             host.library = { [shop] q, folder, offset, limit, filter in
                 guard libraryAsBeforeFilters else {
-                    return shop.phoneLibrary(q: q, folder: folder, offset: offset, limit: limit, filter: filter)
+                    return await shop.phoneLibrary(q: q, folder: folder, offset: offset, limit: limit, filter: filter)
                 }
                 // A Mac from before the filters, for a phone to be tried
                 // against: it ignores the two parameters and its answer has
                 // none of the three fields they brought (`LanLibraryTests.serve`).
-                guard case .object(var page) = shop.phoneLibrary(q: q, folder: folder, offset: offset, limit: limit)
+                guard case .object(var page) = await shop.phoneLibrary(q: q, folder: folder, offset: offset, limit: limit)
                 else { return .object([:]) }
                 for key in ["facets", "matchedTotal", "unfilteredTotal"] { page[key] = nil }
                 return .object(page)
