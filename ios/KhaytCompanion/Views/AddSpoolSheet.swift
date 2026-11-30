@@ -316,6 +316,8 @@ struct AddSpoolSheet: View {
     }
 
     private func submit() async {
+        // One save at a time: two taps before the first Task ran both saved.
+        guard !isUploading else { return }
         isUploading = true
         errorMessage = nil
         defer { isUploading = false }

@@ -545,6 +545,7 @@
 "intake.take" = "Übernehmen";
 "intake.dismiss" = "Verwerfen";
 "intake.take.needs_book" = "Eine Anfrage in die Warteschlange zu übernehmen erfordert das Buch des Shops auf diesem iPhone.";
+"intake.take.already" = "Diese Anfrage wurde bereits in die Warteschlange übernommen.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "Auf diesem iPhone gesichert und jetzt an den Mac gesendet.";

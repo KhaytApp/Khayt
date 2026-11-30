@@ -545,6 +545,7 @@
 "intake.take" = "Accepter";
 "intake.dismiss" = "Écarter";
 "intake.take.needs_book" = "Accepter une demande dans la file nécessite le registre de l’atelier sur cet iPhone.";
+"intake.take.already" = "Cette demande a déjà été acceptée dans la file.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "Enregistré sur cet iPhone et envoyé au Mac à l’instant.";

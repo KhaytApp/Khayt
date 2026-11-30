@@ -198,7 +198,7 @@ struct OrderPhotosCard: View {
 
     private func add(_ image: UIImage) async {
         guard let token else { return }
-        guard allowedNow() else { return }
+        guard allowedNow(), !busy else { return }
         busy = true
         defer { busy = false }
         guard let bytes = OrderPhotoPrep.upright(image) else {

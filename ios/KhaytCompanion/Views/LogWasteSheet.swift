@@ -110,6 +110,8 @@ struct LogWasteSheet: View {
     }
 
     private func save() async {
+        // One save at a time: two taps before the first Task ran both saved.
+        guard !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }

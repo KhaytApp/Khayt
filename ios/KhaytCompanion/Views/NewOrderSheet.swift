@@ -270,6 +270,8 @@ struct NewOrderSheet: View {
     }
 
     private func save() async {
+        // One save at a time: two taps before the first Task ran both saved.
+        guard !isSaving else { return }
         isSaving = true
         errorMessage = nil
         defer { isSaving = false }
