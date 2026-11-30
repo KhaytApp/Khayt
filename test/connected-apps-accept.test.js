@@ -115,18 +115,45 @@ test('on: the server starts on the network; a shop with no PIN gets an 8-digit o
   assert.equal(calls.find((c) => Array.isArray(c) && c[0] === 'start')[1].pin, 'shop-own-pin-123', 'the shop\'s own PIN is never replaced');
 });
 
+test('on remembers whether the switch started the server: not when it was already running', async () => {
+  world({ pin: '12345678' });
+  await CA.setAccepting(true);
+  assert.equal(globalThis.settings.lanApi.startedBySlicers, true, 'it was off: the switch started it');
+  world({ pin: '12345678' });
+  globalThis.settings.lanApi.enabled = true;
+  await CA.setAccepting(true);
+  assert.equal(globalThis.settings.lanApi.startedBySlicers, false, 'already running: not the switch\'s');
+});
+
+test('off never stops a server the switch did not start, nor one serving webhooks or API tokens', async () => {
+  const mk = (lan, extra) => { const c = world({ pin: '12345678', devices: [] }); Object.assign(globalThis.settings.lanApi, { startedBySlicers: true }, lan); Object.assign(globalThis.settings, extra || {}); return c; };
+  let calls = mk({ startedBySlicers: false });
+  await CA.setAccepting(false);
+  assert.ok(!calls.includes('stop'), 'not started by the switch: kept');
+  for (const [lan, extra, why] of [[{ sallaWebhookSecret: 's' }, null, 'Salla'], [{ zidWebhookSecret: 'z' }, null, 'Zid'],
+    [{ apiTokens: [{ id: 't' }] }, null, 'API token'], [{}, { shipping: { smsa: { webhookSecret: 'x' } } }, 'carrier webhook']]) {
+    calls = mk(lan, extra);
+    await CA.setAccepting(false);
+    assert.ok(!calls.includes('stop'), why + ' keeps it');
+  }
+});
+
 test('off: the server stops when only slicers used it; kept for a paired phone, online intake, or when the list cannot be read', async () => {
   let calls = world({ pin: '12345678', devices: [{ kind: 'connector' }] });
+  globalThis.settings.lanApi.startedBySlicers = true;
   await CA.setAccepting(false);
   assert.ok(calls.includes('stop'), 'only a slicer: stopped');
   assert.equal(globalThis.settings.lanApi.enabled, false);
   calls = world({ pin: '12345678', devices: [{ kind: 'connector' }, { kind: 'phone' }] });
+  globalThis.settings.lanApi.startedBySlicers = true;
   await CA.setAccepting(false);
   assert.ok(!calls.includes('stop'), 'a paired phone keeps it');
   calls = world({ pin: '12345678', devices: [], online: true });
+  globalThis.settings.lanApi.startedBySlicers = true;
   await CA.setAccepting(false);
   assert.ok(!calls.includes('stop'), 'online intake keeps it');
   calls = world({ pin: '12345678', listFails: true });
+  globalThis.settings.lanApi.startedBySlicers = true;
   await CA.setAccepting(false);
   assert.ok(!calls.includes('stop'), 'unknown counts as needed');
 });

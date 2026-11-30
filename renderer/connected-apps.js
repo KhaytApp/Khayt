@@ -442,7 +442,11 @@ async function setAccepting(on) {
     if (s) {
       const lan = s.lanApi || {};
       const pin = lan.pin || mintPin();
-      s.lanApi = Object.assign({}, lan, { enabled: true, bindLan: true, pin });
+      // Remembered: did THIS switch start the server? Off only ever stops a
+      // server it started itself (the Mac lane, Nov 30: the server also takes
+      // store, carrier and printer webhooks, API tokens and the calendar feed).
+      const startedHere = lan.enabled !== true || lan.startedBySlicers === true;
+      s.lanApi = Object.assign({}, lan, { enabled: true, bindLan: true, pin, startedBySlicers: startedHere });
       // startLanServer reads the Settings ▸ Connections form back when it is
       // drawn (integrations.js syncLanApiFromFormIfPresent): an unticked
       // "Listen on all network interfaces" there would put the server back on
@@ -464,19 +468,30 @@ async function setAccepting(on) {
   if (!on && !(await serverStillNeeded())) {
     try { if (api().stopLanServer) await api().stopLanServer(); } catch (_) { /* the screen shows what is running */ }
     const s = typeof settings !== 'undefined' && settings ? settings : null;
-    if (s && s.lanApi) { s.lanApi = Object.assign({}, s.lanApi, { enabled: false }); if (typeof saveAll === 'function') saveAll(); }
+    if (s && s.lanApi) { s.lanApi = Object.assign({}, s.lanApi, { enabled: false, startedBySlicers: false }); if (typeof saveAll === 'function') saveAll(); }
   }
   return r;
 }
 
 /**
- * Whether the LAN server serves something besides slicers: a paired phone
- * (any device that is not a slicer plugin), or the shop's online intake.
- * Unknown counts as needed: a phone must never be cut off by this switch.
+ * Whether the LAN server serves something besides slicers, so "off" must
+ * leave it running. Any of:
+ *   - it was running before this switch turned it on (it is not the switch's);
+ *   - online quote requests are on;
+ *   - a store or carrier webhook has its secret set (Salla, Zid, SMSA, Aramex, SPL…);
+ *   - an API token exists;
+ *   - a paired phone (any device that is not a slicer plugin).
+ * Unknown counts as needed: nothing a shop relies on is cut off by this switch.
  */
 async function serverStillNeeded() {
   const s = typeof settings !== 'undefined' && settings ? settings : {};
+  const lan = s.lanApi || {};
+  if (lan.startedBySlicers !== true) return true;
   if (s.onlineEnabled) return true;
+  if (lan.sallaWebhookSecret || lan.zidWebhookSecret) return true;
+  if (Array.isArray(lan.apiTokens) && lan.apiTokens.length) return true;
+  const ship = s.shipping && typeof s.shipping === 'object' ? s.shipping : {};
+  if (Object.keys(ship).some((k) => ship[k] && typeof ship[k] === 'object' && ship[k].webhookSecret)) return true;
   let r = null;
   try { r = await api().listLanDevices(); } catch (_) { return true; }
   if (!r || !Array.isArray(r.devices)) return true;
