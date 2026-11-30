@@ -138,7 +138,7 @@ final class KeyedMac: URLProtocol, @unchecked Sendable {
         }
         let path = request.url?.path ?? ""
         let reply = path == "/api/inventory"
-            ? #"{"id":"SP-\#(Self.keys.count)","material":"PETG","weight":1000,"weightRemaining":1000}"#
+            ? #"{"spool":{"id":"SP-\#(Self.keys.count)","material":"PETG","weight":1000}}"#
             : #"{"ok":true,"id":"X-\#(Self.keys.count)"}"#
         let response = HTTPURLResponse(url: request.url!, statusCode: 201, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!
