@@ -58,18 +58,20 @@ test('runSlice says each failure as parts, keeps the English, and a timeout is "
   assert.match(run, /const timedOut = !!result\.signal && Date\.now\(\) - startedAt >= SLICE_TIMEOUT_MS - 1000;/);
   assert.match(run, /timeout: SLICE_TIMEOUT_MS/);
   assert.match(run, /\{ key: 'slicer\.no_gcode' \}, f\.key \? \{ key: f\.key, params: f\.params \|\| \{\} \} : \{ text: f\.text \}/);
-  assert.match(main, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key \};/, 'bareModelPresets passes the key on');
+  assert.match(main, /if \(!r\.ok\) return \{ error: r\.error, code: r\.code, key: r\.key, stop: !!heads \};/, 'bareModelPresets passes the key on');
 });
 
 test('the three slice toasts say it through sliceFailureText', () => {
   const sites = {
     'renderer/wire-events.js': /sliceFailureText\(err\.said, err\.message\)/,
-    'renderer/kanban.js': /sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)/,
-    'renderer/machines.js': /sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)/,
+    // A refusal by the printer's heads is its own sentence (lib/head-map.js say), not "slicing failed".
+    'renderer/kanban.js': /e\.refusal \|\| `\$\{t\('slicer\.fail'\)\} \$\{sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)\}`/,
+    'renderer/machines.js': /e\.refusal \|\| `\$\{t\('slicer\.fail'\)\} \$\{sliceFailureText\(e\.said, explainRefusal\(e\.message\)\)\}`/,
   };
-  for (const [f, re] of Object.entries(sites)) {
-    const src = read(f);
-    assert.match(src, re, f);
-    assert.match(src, /Object\.assign\(new Error\(\(r && r\.error\) \|\| 'failed'\), \{ said: r && r\.said \}\)/, `${f} carries the parts`);
-  }
+  for (const [f, re] of Object.entries(sites)) assert.match(read(f), re, f);
+  // The calculator throws its own; the two sends throw from sendToPrinterChecked (Nov 29), once.
+  assert.match(read('renderer/wire-events.js'), /Object\.assign\(new Error\(\(r && r\.error\) \|\| 'failed'\), \{ said: r && r\.said \}\)/, 'the calculator carries the parts');
+  const dlg = read('renderer/send-checks-dialog.js');
+  assert.match(dlg, /const e = Object\.assign\(new Error\(\(r && r\.error\) \|\| 'failed'\), \{ said: r && r\.said, verdict: r && r\.verdict \}\);/, 'the sends carry the parts');
+  assert.match(dlg, /e\.refusal = KhaytHeadMap\.say\(r\.verdict, \(k, p\) => tr\(k, p\), lang, \(machine && machine\.name\) \|\| ''\);/, 'and a heads refusal as one sentence');
 });

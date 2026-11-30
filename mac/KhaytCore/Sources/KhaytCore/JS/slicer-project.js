@@ -169,16 +169,47 @@
   }
 
   /** Every member of a project built from a mesh, except the model XML's text (the caller's). */
-  function stlProjectMembers(settingsJson) {
-    return [
+  /**
+   * The members of an STL's project. `modelSettings` (optional) is its
+   * `Metadata/model_settings.config`: the object moved onto the head that
+   * holds its filament (lib/head-map.js remapExtruders; P0, Nov 29).
+   */
+  function stlProjectMembers(settingsJson, modelSettings) {
+    const out = [
       { name: '[Content_Types].xml', text: CONTENT_TYPES },
       { name: '_rels/.rels', text: RELS },
       { name: MODEL_MEMBER, text: null },
       configMember(settingsJson),
     ];
+    if (typeof modelSettings === 'string' && modelSettings.trim()) out.push({ name: MODEL_SETTINGS_MEMBER, text: modelSettings });
+    return out;
   }
 
-  const api = { plan, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, CONFIG_MEMBER, MODEL_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  /** Which head each object prints from (`key="extruder"`, numbered from 1). */
+  const MODEL_SETTINGS_MEMBER = 'Metadata/model_settings.config';
+
+  /**
+   * The objects of a project with no `model_settings.config`, each on head 1
+   * (as the slicer reads it), for lib/head-map.js remapExtruders to move: an
+   * STL project's one object, or a 3MF's build items. The Mac's
+   * SlicerProject.modelSettings(objectIds:), byte for byte (proved there with
+   * the CLI: an object given extruder 3 prints on T2; P0, Nov 29).
+   */
+  function modelSettingsXml(objectIds) {
+    const ids = (Array.isArray(objectIds) && objectIds.length ? objectIds : ['1']).map(String);
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n'
+      + ids.map((id) => `  <object id="${id.replace(/[^0-9A-Za-z_-]/g, '')}">\n    <metadata key="extruder" value="1"/>\n  </object>\n`).join('')
+      + '</config>\n';
+  }
+
+  /** The objects a 3MF's build places (`<item objectid="N"`), in order, once each; ['1'] when none. */
+  function buildObjectIds(modelXml) {
+    const seen = [];
+    for (const m of String(modelXml || '').matchAll(/<item\s[^>]*objectid="(\d+)"/g)) if (seen.indexOf(m[1]) < 0) seen.push(m[1]);
+    return seen.length ? seen : ['1'];
+  }
+
+  const api = { plan, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
