@@ -34,7 +34,10 @@ final class SampleShopTests: XCTestCase {
     }
 
     func testTheMoneyOnPulseIsTheShopsOwnRule() async throws {
-        let pulse = try await BookReader(book: book).pulse()
+        // Pinned, so the money is read at one moment and not wherever the run
+        // lands; ShopPulseTests walks the month and year edges.
+        let now = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 12))!
+        let pulse = try await reader(at: now).pulse(now: now)
         XCTAssertGreaterThan(pulse.owed, 0)
         XCTAssertNotNil(pulse.thisMonth, "a whole book answers the month")
         // Four finished, paid jobs inside the last six weeks: a reviewer's
@@ -69,15 +72,46 @@ final class SampleShopTests: XCTestCase {
 
     /// A phone set to Saudi Arabia runs Umm al-Qura. Home keyed this month as
     /// "1448-04" against the P&L's "2026-10" rows and showed 0 and 0.
+    ///
+    /// The clock is pinned and both calendars share one time zone: the zone
+    /// the book's rules run in (the phone's own). This once compared Riyadh's
+    /// month with the runner's UTC month, so at 00:13 Riyadh on Dec 1 one said
+    /// December (0) and the other November (495). A real phone never splits
+    /// like that — its calendar and its rules share the phone's zone.
     func testASaudiPhonesCalendarStillCountsTheShopsMoney() async throws {
-        var hijri = Calendar(identifier: .islamicUmmAlQura)
-        hijri.timeZone = TimeZone(identifier: "Asia/Riyadh")!
-        let reader = BookReader(book: book)
-        let saudi = try await reader.pulse(calendar: hijri)
-        let plain = try await reader.pulse(calendar: Calendar(identifier: .gregorian))
-        XCTAssertGreaterThan(saudi.thisYear ?? 0, 0)
-        XCTAssertEqual(saudi.thisYear, plain.thisYear)
-        XCTAssertEqual(saudi.thisMonth, plain.thisMonth)
+        let zone = TimeZone.current
+        var gregorian = Calendar(identifier: .gregorian); gregorian.timeZone = zone
+        var hijri = Calendar(identifier: .islamicUmmAlQura); hijri.timeZone = zone
+        func at(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int) -> Date {
+            gregorian.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+        }
+        let firstOfAHijriMonth = hijri.date(from: DateComponents(year: 1448, month: 6, day: 1, hour: 0, minute: 13))!
+        let moments: [(String, Date)] = [
+            ("mid-month", at(2026, 10, 15, 12, 0)),
+            ("just after midnight on the 1st", at(2026, 12, 1, 0, 13)),
+            ("just before midnight on the last day", at(2026, 11, 30, 23, 50)),
+            ("the last day of a year", at(2026, 12, 31, 23, 50)),
+            ("the first of a Hijri month", firstOfAHijriMonth),
+        ]
+        for (what, now) in moments {
+            let reader = try reader(at: now)
+            let saudi = try await reader.pulse(now: now, calendar: hijri)
+            let plain = try await reader.pulse(now: now, calendar: gregorian)
+            XCTAssertEqual(saudi.thisYear, plain.thisYear, what)
+            XCTAssertEqual(saudi.thisMonth, plain.thisMonth, what)
+            XCTAssertGreaterThan(saudi.thisYear ?? 0, 0, what)
+            XCTAssertNotNil(saudi.thisMonth, what)
+        }
+    }
+
+    /// A sample book written at `now`, so its dates do not move with the day
+    /// the test runs (see "tests that decay").
+    private func reader(at now: Date) throws -> BookReader {
+        let pinned = CompanionBook(directory: dir.appending(path: "at-\(Int(now.timeIntervalSince1970))", directoryHint: .isDirectory))
+        try FileManager.default.createDirectory(at: dir.appending(path: "at-\(Int(now.timeIntervalSince1970))"),
+                                                withIntermediateDirectories: true)
+        try pinned.replace(with: SampleShop.book(now: now), scope: SampleShop.scope(now: now))
+        return BookReader(book: pinned)
     }
 
     func testTheSamplePrintersMoveWithTheClock() {
