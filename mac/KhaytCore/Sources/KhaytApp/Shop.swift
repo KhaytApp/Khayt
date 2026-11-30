@@ -89,7 +89,26 @@ final class Shop {
     func showLibraryFiles(_ next: [LibraryFile], changed: Set<LibraryFile.ID>? = nil) {
         let memo = libraryMemo
         let wasCurrent = memo.foldedRevision == filesRevision
+        // The tiles' facts and each model's machine fits are worked out per
+        // model too: when they were current, only the changed models' are
+        // dropped, and the rest stay (hang plan B: after an edit the chip
+        // recount spent 183 ms rebuilding every fit and 149 ms every model's
+        // facts, `facetRecountLoop`). The prices the facts memo keeps are
+        // the catalogue's, not the models', and carry over.
+        let factsWereCurrent = changed != nil && memo.factsKey == libraryFactsKey()
+        let fitsWereCurrent = changed != nil && memo.machineFitsKey == machineFitsKey()
         files = withPrintHistory(next)
+        if let changed {
+            if fitsWereCurrent {
+                memo.machineFitsKey = machineFitsKey()
+                for id in changed { memo.machineFits[id] = nil; memo.fitChips[id] = nil }
+                memo.fitSets = nil
+            }
+            if factsWereCurrent {
+                memo.factsKey = libraryFactsKey()
+                for id in changed { memo.facts[id] = nil; memo.factLines[id] = nil }
+            }
+        }
         guard wasCurrent, let changed else { return }
         for id in changed { memo.folded[id] = nil; memo.foldedKeys[id] = nil }
         memo.foldedRevision = filesRevision
