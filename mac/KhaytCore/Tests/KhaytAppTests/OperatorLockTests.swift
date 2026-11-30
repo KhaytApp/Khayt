@@ -219,7 +219,17 @@ struct OperatorLockTests {
         #expect(shop.hasRecoveryCode)
         #expect(await shop.signInWithRecovery("KHAYT-AAAA-AAAA-AAAA") == .wrong)
         #expect(await shop.signInWithRecovery(code.lowercased()) == .ok)
-        #expect(shop.lockRole(try #require(shop.signedIn).id) == "owner")
+        // Vouched for, NOT signed in: a new PIN comes first (#2782).
+        #expect(shop.signedIn == nil, "the code alone signed someone in")
+        let owner = try #require(shop.recoveredOwner)
+        #expect(shop.lockRole(owner) == "owner")
+        let short = await shop.finishRecovery(newPin: "12", again: "12", for: "OP-x")
+        #expect(short == shop.words.callIt("pin.new_short"))
+        let mismatch = await shop.finishRecovery(newPin: "1234", again: "4321", for: "OP-x")
+        #expect(mismatch == shop.words.callIt("pin.new_mismatch"))
+        // The sample book cannot be written: the PIN is not saved, so nobody is signed in.
+        let unsaved = await shop.finishRecovery(newPin: "4321", again: "4321", for: "OP-x")
+        #expect(unsaved != nil && shop.signedIn == nil)
         Self.clearThrottle()
     }
 

@@ -369,8 +369,12 @@ extension Shop {
         await load(source)
     }
 
-    /// The recovery code, for an owner who has forgotten their PIN: it signs in
-    /// as the first owner who could sign in, who should then set a new PIN.
+    /// The recovery code, for someone who has forgotten their PIN. Right, it
+    /// vouches for the first owner who could sign in — but signs NOBODY in yet:
+    /// a new PIN for the person who forgot is REQUIRED first (Turki, Nov 29,
+    /// #2782), and the owner is signed in only together with that PIN's save
+    /// (`finishRecovery`). Quit before then and nothing has changed: the pad
+    /// comes back and the old PIN still works.
     func signInWithRecovery(_ code: String, now: Date = Date()) async -> SignInResult {
         if let until = await lockCooldown(now: now) { return .coolingDown(until: until) }
         guard case .string(let stored)? = settingsDict["recoveryCodeHash"], PinHash.isManaged(stored),
@@ -384,8 +388,38 @@ extension Shop {
             return .wrong
         }
         clearWrongPins()
-        lockSessionId = owner.id
+        recoveredOwner = owner.id
         return .ok
+    }
+
+    /// The owner a recovery code vouched for, until the new PIN is saved.
+    /// In memory only, on purpose: it must not outlive this run.
+    var recoveredOwner: String? {
+        get { lockRecoveredOwner }
+        set { lockRecoveredOwner = newValue }
+    }
+
+    /// The new PIN after a recovery code: written as `id`'s PIN (the person
+    /// who forgot), their old one stops working, and THEN the owner the code
+    /// vouched for is signed in — the two together, or neither. Nil when done;
+    /// else what to say at the pad.
+    func finishRecovery(newPin pin: String, again: String, for id: String) async -> String? {
+        guard let owner = recoveredOwner else { return words.callIt("op.wrong_pin") }
+        guard Self.isValidPin(pin) else { return words.callIt("pin.new_short") }
+        guard PinHash.normalize(pin) == PinHash.normalize(again) else { return words.callIt("pin.new_mismatch") }
+        guard let build = source.build else { return words.callIt("mac.move_sample") }
+        guard let hash = await PinWork.run({ PinHash.hash(pin) }) else { return words.callIt("mac.lock_failed") }
+        do {
+            // lock: system — the recovery code was just verified (`recoveredOwner`);
+            // writes only the forgotten person's pinHash, and signs the owner in after.
+            try await StoreWriter.updateOffMain(build) { root in Self.writePinHash(into: &root, id: id, hash: hash) }
+        } catch {
+            return ErrorText.plain(error)
+        }
+        recoveredOwner = nil
+        lockSessionId = owner
+        await load(source)
+        return nil
     }
 
     // MARK: The recovery code (app-security.js's format)

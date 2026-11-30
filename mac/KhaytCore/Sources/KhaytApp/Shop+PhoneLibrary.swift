@@ -180,18 +180,36 @@ extension Shop {
     }
 
     /// `GET /api/library`'s answer.
+    ///
+    /// The page — the search, the folder, the filters, their counts, the sort —
+    /// is worked out OFF the main thread, on a snapshot of the library: it held
+    /// the window 290-714 ms for every page a paired phone asked for (hang plan
+    /// E, `phoneLibraryPage`, a 15,930-model book). Only the page's own models
+    /// are described here, on the main actor.
     func phoneLibrary(q: String, folder: String, offset: Int, limit: Int,
-                      filter: PhoneLibraryFilter = .init()) -> JSONValue {
-        var colourCounts: [String: Int] = [:], typeCounts: [String: Int] = [:], unfiltered = 0, inScope = 0
-        let tokens: (LibraryFile) -> [String] = { self.libraryColourTokens($0) }
-        let page = Self.libraryPage(files, q: q, folder: folder, offset: offset, limit: limit,
-                                    passes: { filter.passes($0, tokens: tokens) },
-                                    narrow: { Self.libraryNarrow($0, filter, tokens: tokens).files },
-                                    scope: { scope in
-            unfiltered = scope.count
-            let narrowed = Self.libraryNarrow(scope, filter, tokens: tokens)
-            colourCounts = narrowed.colour; typeCounts = narrowed.type; inScope = narrowed.files.count
-        })
+                      filter: PhoneLibraryFilter = .init()) async -> JSONValue {
+        let all = files
+        let worked = await PinWork.run { () -> (page: (total: Int, files: [LibraryFile],
+                                                        folders: [(path: String, name: String, count: Int)]),
+                                                 colour: [String: Int], type: [String: Int],
+                                                 unfiltered: Int, inScope: Int) in
+            var colourCounts: [String: Int] = [:], typeCounts: [String: Int] = [:], unfiltered = 0, inScope = 0
+            // Each model's own tokens: the same rule the memo keeps
+            // (`libraryColourTokens` is `file.colourTokens`, cached).
+            let tokens: (LibraryFile) -> [String] = { $0.colourTokens }
+            let page = Shop.libraryPage(all, q: q, folder: folder, offset: offset, limit: limit,
+                                        passes: { filter.passes($0, tokens: tokens) },
+                                        narrow: { Shop.libraryNarrow($0, filter, tokens: tokens).files },
+                                        scope: { scope in
+                unfiltered = scope.count
+                let narrowed = Shop.libraryNarrow(scope, filter, tokens: tokens)
+                colourCounts = narrowed.colour; typeCounts = narrowed.type; inScope = narrowed.files.count
+            })
+            return (page, colourCounts, typeCounts, unfiltered, inScope)
+        }
+        let page = worked.page
+        let colourCounts = worked.colour, typeCounts = worked.type
+        let unfiltered = worked.unfiltered, inScope = worked.inScope
         let items: [JSONValue] = page.files.map { file in
             var o: [String: JSONValue] = [
                 "id": .string(file.id), "name": .string(file.title),

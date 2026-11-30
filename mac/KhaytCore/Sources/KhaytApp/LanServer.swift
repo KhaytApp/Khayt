@@ -116,7 +116,7 @@ final class LanServer {
         /// it, a model's picture, a model's price. Unset, the routes are not
         /// here at all, and the phone reads the 404 as "this Mac predates it".
         var library: (@MainActor (_ q: String, _ folder: String, _ offset: Int, _ limit: Int,
-                                  _ filter: Shop.PhoneLibraryFilter) -> JSONValue)? = nil
+                                  _ filter: Shop.PhoneLibraryFilter) async -> JSONValue)? = nil
         var libraryThumb: (@MainActor (_ id: String) async -> (Data, String)?)? = nil
         var libraryEstimate: (@MainActor (_ id: String, _ plate: Int?, _ qty: Int) async -> (Int, String))? = nil
         /// The calendar subscription token (`settings.lanApi.calendarToken`),
@@ -1582,7 +1582,7 @@ final class LanServer {
         // ── THE LIBRARY, FOR THE OWNER'S PHONE (see `Shop+PhoneLibrary`) ──
         case ("/api/library", true) where host.library != nil:
             if let refused = await pinGate(request) { return refused }
-            let page = host.library!(request.query["q"] ?? "", request.query["folder"] ?? "",
+            let page = await host.library!(request.query["q"] ?? "", request.query["folder"] ?? "",
                                      Int(request.query["offset"] ?? "") ?? 0, Int(request.query["limit"] ?? "") ?? 50,
                                      Shop.PhoneLibraryFilter(colour: request.query["colour"], type: request.query["type"]))
             let body = (try? String(decoding: JSONEncoder().encode(page), as: UTF8.self)) ?? "{}"
@@ -3650,7 +3650,7 @@ extension Shop {
         host.connectorPrices = { LanConnectorPairing.pricesOn }
         host.slicePriceContext = { [weak self] in self?.slicePriceContext ?? .object([:]) }
         host.library = { [weak self] q, folder, offset, limit, filter in
-            self?.phoneLibrary(q: q, folder: folder, offset: offset, limit: limit, filter: filter) ?? .object([:])
+            await self?.phoneLibrary(q: q, folder: folder, offset: offset, limit: limit, filter: filter) ?? .object([:])
         }
         host.libraryThumb = { [weak self] id in await self?.phoneLibraryThumb(id) }
         host.libraryEstimate = { [weak self] id, plate, qty in

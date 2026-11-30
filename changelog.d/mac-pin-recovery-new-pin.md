@@ -1,0 +1,1 @@
+- **Mac: after the recovery code, the person who forgot their PIN chooses a new one before the pad closes.** The code no longer just signs the owner in: a new PIN for whoever was picked is required, their old PIN stops working, and only then is the owner signed in. Quitting part-way changes nothing. The pad now says "Who is signing in".

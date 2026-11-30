@@ -116,7 +116,18 @@ enum StoreLock {
     /// This Mac's name now. Asked each time rather than kept: it can change
     /// while the app runs (a rename in Sharing, a network handing out
     /// another `.local` name).
-    static func currentHost() -> String { ProcessInfo.processInfo.hostName }
+    /// This Mac's name, as `gethostname` gives it — what Node's `os.hostname()`
+    /// (the desktop, which writes the same lock) calls, so the two compare like
+    /// with like. Not `ProcessInfo.hostName`: that can stop for a name lookup
+    /// on the network (~40 ms on a quiet Mac, far more on a busy one), and this
+    /// is asked on the main thread at every load (`whoElseHasIt`; hang plan E,
+    /// 63 samples in the Nov 29 capture). Measured the same name here.
+    static func currentHost() -> String {
+        var buf = [CChar](repeating: 0, count: 256)
+        guard gethostname(&buf, buf.count) == 0 else { return ProcessInfo.processInfo.hostName }
+        let name = String(cString: buf)
+        return name.isEmpty ? ProcessInfo.processInfo.hostName : name
+    }
 
     // ── THE RECORD THIS PROCESS WROTE, KEPT IN MEMORY ─────────────────────
     //

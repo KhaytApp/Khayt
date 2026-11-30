@@ -106,7 +106,7 @@ function rows(findings, ctx) {
       case 'material-mismatch':
         if (have) {
           title = say('sc.mismatch', { n: tool, have, want });
-          hint = say('sc.mismatch_hint', { n: tool, want });
+          hint = say('sc.load_hint', { n: tool, want });
         } else {
           title = say('sc.no_tool', { n: tool });
           hint = say('sc.slice_for', { printer });
@@ -114,13 +114,13 @@ function rows(findings, ctx) {
         break;
       case 'colour-far':
         title = say('sc.mismatch', { n: tool, have: have || bdi('?'), want });
-        hint = say('sc.colour_far_hint', { n: tool, want });
+        hint = say('sc.load_hint', { n: tool, want });
         break;
       // A head its sensor reports run out (P0, Nov 29): the Big U1 job went to
       // one and paused at 0.1%. Blocks; loading it is the only way on.
       case 'head-empty':
         title = say('sc.head_empty', { n: tool, want });
-        hint = say('sc.mismatch_hint', { n: tool, want });
+        hint = say('sc.load_hint', { n: tool, want });
         break;
       case 'head-not-reported':
         title = say('sc.unreported', { n: tool });
@@ -193,7 +193,9 @@ function sendChecksFor(machine, facts) {
   // reaches the printer, so its NAME is not checked against what the printer
   // takes: the G-code the slicer writes is (review: "Slice & send" was blocked
   // as type-unsupported for every model). Only the bed and live checks run.
-  const file = f.sliced ? { name: f.name || '' } : {};
+  // Judged by the file that GOES: a sliced model's G-code (`sentAs`), not the
+  // model's own name, which is only shown.
+  const file = f.sliced ? { name: f.sentAs || f.name || '' } : {};
   if (f.sliced) {
     file.filaments = f.filaments || [];
     file.header = f.header || null;
@@ -259,9 +261,62 @@ function openSendChecks(opts) {
   });
 }
 
-const api = { rows, metaLine, sendChecksFor, openSendChecks };
+/**
+ * EVERY SEND TO A PRINTER GOES THROUGH HERE (P0, Nov 29;
+ * ~/Khayt-proposals/desktop-send-checks-wiring.md). A model is SLICED FIRST
+ * and its checks are judged on what was sliced (hub:slice-for-send), then sent
+ * by a one-use token (hub:printer-send-sliced). A G-code is checked on its own
+ * facts, then sent as it is. Nothing is sent without the checks; a `block`
+ * finding leaves no send button.
+ *
+ * opts: { machine, model: bool, path?: string (a picked file), orderFile?: string (a job's file),
+ *         slicer?: { path, args } }
+ * Resolves { ok:true, sent: <the upload's answer> }, { ok:false, cancelled:true },
+ * or throws an Error with `said` (the parts sliceFailureText says) for a refusal,
+ * and `refusal` (one sentence) when the printer's heads cannot take the job.
+ * opts.material: the job's material, for a model that names none.
+ */
+async function sendToPrinterChecked(opts) {
+  const o = opts || {};
+  const api = (typeof window !== 'undefined' && window.hubAPI) || {};
+  const machine = o.machine;
+  // The printer's heads cannot take the job (lib/head-map.js verdict): ONE
+  // sentence in the shop's words (`refusal`), said instead of "slicing
+  // failed", because nothing failed: it was not sliced, on purpose.
+  const fail = (r) => {
+    const e = Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said, verdict: r && r.verdict });
+    if (r && r.verdict && !r.verdict.ok && typeof KhaytHeadMap !== 'undefined') {
+      const lang = (typeof i18n !== 'undefined' && i18n.current) || 'en';
+      e.refusal = KhaytHeadMap.say(r.verdict, (k, p) => tr(k, p), lang, (machine && machine.name) || '');
+    }
+    return e;
+  };
+  if (o.model) {
+    const sl = o.slicer || {};
+    const r = await api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material });
+    if (!r || !r.ok) throw fail(r);
+    const ok = await openSendChecks({ machine, facts: r.facts, model: false });
+    if (!ok) { try { await api.sliceDiscard({ token: r.token }); } catch (_) { /* gone anyway when it expires */ } return { ok: false, cancelled: true }; }
+    const sent = await api.printerSendSliced({ token: r.token, machine, startPrint: true });
+    if (!sent || !sent.ok) throw fail(sent);
+    return { ok: true, sent };
+  }
+  const facts = (o.orderFile ? await api.printerSendFacts({ orderFile: o.orderFile }) : await api.printerSendFacts({ gcodePath: o.path }))
+    || { name: String(o.path || o.orderFile || '').split(/[\\/]/).pop() };
+  if (!facts.name) facts.name = String(o.path || o.orderFile || '').split(/[\\/]/).pop();
+  const ok = await openSendChecks({ machine, facts, model: false });
+  if (!ok) return { ok: false, cancelled: true };
+  const sent = o.orderFile
+    ? await api.printOrderFile({ orderFile: o.orderFile, machine, startPrint: true })
+    : await api.printerSendGcode({ machine, gcodePath: o.path, startPrint: true });
+  if (!sent || !sent.ok) throw fail(sent);
+  return { ok: true, sent };
+}
+
+const api = { rows, metaLine, sendChecksFor, openSendChecks, sendToPrinterChecked };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytSendChecksView = api;
 global.openSendChecks = openSendChecks;
+global.sendToPrinterChecked = sendToPrinterChecked;
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

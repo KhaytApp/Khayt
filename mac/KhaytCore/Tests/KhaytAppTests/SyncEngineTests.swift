@@ -14,25 +14,40 @@ import KhaytCore
 struct SyncEngineTests {
     static func say(_ s: String) { FileHandle.standardError.write(Data(("syncengine: " + s + "\n").utf8)) }
 
-    /// How long `cheap` waited while `busy` ran `storeForCloud` of `book`.
-    static func waited(cheap ui: KhaytEngine, busy sync: KhaytEngine, book: [String: JSONValue]) async throws -> (wait: Double, merge: Double) {
-        let started = ContinuousClock.now
-        let merge = Task { () -> Double in
+    /// One run: `busy` starts a whole-book `storeForCloud` of `book`, and once
+    /// it is under way `cheap` asks a colour's name. Kept as INSTANTS, so the
+    /// test asks about order — was the window's call answered before the
+    /// merge ended? — which a loaded CI runner slows both sides of and keeps.
+    /// It was `after.wait < 100 ms`, and #2785's queue run (46321589547)
+    /// measured 273 ms on a shared runner with the property still true.
+    struct Run {
+        let began, asked, answered, mergeEnded: ContinuousClock.Instant
+        var wait: Double { ms(answered - asked) }
+        var merge: Double { ms(mergeEnded - began) }
+    }
+
+    static func waited(cheap ui: KhaytEngine, busy sync: KhaytEngine, book: [String: JSONValue]) async throws -> Run {
+        let began = ContinuousClock.now
+        let merge = Task { () -> ContinuousClock.Instant in
             _ = try? await sync.storeForCloud(book)
-            return ms(ContinuousClock.now - started)
+            return ContinuousClock.now
         }
         // Let the merge reach its thread first.
         try await Task.sleep(for: .milliseconds(20))
-        let t = ContinuousClock.now
+        let asked = ContinuousClock.now
         _ = try await ui.colourName(hex: "#0078BF", lang: "en")
-        let wait = ms(ContinuousClock.now - t)
-        return (wait, await merge.value)
+        let answered = ContinuousClock.now
+        return Run(began: began, asked: asked, answered: answered, mergeEnded: await merge.value)
     }
 
     @Test("a whole-book sync merge no longer holds the window's engine")
     func syncHasItsOwnEngine() async throws {
         let book = PerfBook.synthesize(models: 16_000)
-        let ui = try KhaytEngine()
+        // The window's engine on a thread of its own HERE: a plain engine
+        // runs on the shared pool, and in the full suite it waited 4.6 s for
+        // a pool thread — longer than the merge — which stood in for the
+        // very wait this test is about (Nov 30, the sort branch's full run).
+        let ui = try KhaytEngine(dedicated: "khayt.ui.test")
         _ = try await ui.colourName(hex: "#000000", lang: "en")      // warm
         let before = try await Self.waited(cheap: ui, busy: ui, book: book)
         let sync = try KhaytEngine(dedicated: "khayt.sync.test")
@@ -40,8 +55,15 @@ struct SyncEngineTests {
         let after = try await Self.waited(cheap: ui, busy: sync, book: book)
         Self.say(String(format: "same engine: a colour's name waited %.0f ms behind a %.0f ms merge", before.wait, before.merge))
         Self.say(String(format: "own engine:  a colour's name waited %.0f ms beside a %.0f ms merge", after.wait, after.merge))
-        #expect(after.wait < 100, "the window's engine waited on sync's merge")
-        #expect(before.wait > after.wait)
+        // THE PROPERTY, as order: asked while sync's merge was still running,
+        // the window's call was answered before that merge ended — it did
+        // not queue behind it. On one engine it could not have been.
+        #expect(after.asked < after.mergeEnded, "the merge was over before the window asked: nothing was tested")
+        #expect(after.answered < after.mergeEnded, "the window's engine waited on sync's merge")
+        // `before` is reported, not compared: whether its merge reached the
+        // one engine ahead of the call is up to the scheduler, and under a
+        // full suite it is not a promise. Putting sync back on the window's
+        // engine fails the order above (checked, Nov 30).
     }
 
     /// Resident memory of this process, in MB.
