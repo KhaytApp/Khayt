@@ -387,15 +387,45 @@ extension Shop {
         await load(source)
         guard let outcome else { throw CocoaError(.fileWriteUnknown) }
         // Only once the write has committed, as after a move on the board:
-        // the messages and webhooks the move owes.
+        // the messages and webhooks the move owes, and after an approval what
+        // the customer's own approval sends — AFTER the phone has its answer
+        // (`sendLanOutward`).
         if let moved {
             let o = moved.outcome
-            await deliverMove(telegram: o.telegram, email: o.email, portal: o.portal, webhooks: o.webhooks,
-                              before: moved.before, jobId: moved.jobId)
+            sendLanOutward { shop in
+                await shop.deliverMove(telegram: o.telegram, email: o.email, portal: o.portal, webhooks: o.webhooks,
+                                       before: moved.before, jobId: moved.jobId)
+            }
         }
-        // And after an approval, what the customer's own approval sends.
-        if approved != nil { await afterLanApproval(approved) }
+        if approved != nil { sendLanOutward { shop in await shop.afterLanApproval(approved) } }
         return outcome
+    }
+
+    /// What a LAN write owes the outside world — WhatsApp, Telegram, email,
+    /// the portal, webhooks — sent after the reply rather than before it.
+    ///
+    /// The reply waited for all of them in turn, and each may take up to 10 s
+    /// to give up (`Telegram`, `EmailClient`, `WebhookClient`), while the
+    /// phone gives up after 15 (`KhaytAPIClient`). A status move from the
+    /// phone with a slow mail server or a dead webhook was written, and the
+    /// phone was told it had failed. The write has committed and the book is
+    /// reloaded before the reply; only the messages wait. In order, one LAN
+    /// write's after another's, as they were sent before.
+    func sendLanOutward(_ work: @escaping @MainActor (Shop) async -> Void) {
+        let before = lanOutward
+        lanOutward = Task { [weak self] in
+            await before?.value
+            guard let self else { return }
+            await work(self)
+        }
+    }
+
+    /// Wait for every LAN write's messages so far (tests).
+    func settleLanOutward() async {
+        while let task = lanOutward {
+            await task.value
+            if lanOutward == task { lanOutward = nil }
+        }
     }
 
     /// A status move made over the LAN by `applyLanRestWrite`: what it owes
