@@ -91,6 +91,62 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("an older owed message is dropped when a newer move owes the same channel: never an old one after a new one")
+    @MainActor func olderIsSuperseded() async throws {
+        var root = try await Self.movedBook()
+        // An OLDER owed move of the same job and channel, as a crash before
+        // its drain would have left it: an earlier completion (the job was
+        // reopened and completed again) — a message this bot DOES send, so
+        // only the rule keeps it from going (`notifyOnComplete` only: an
+        // older Printing would build no message at all and prove nothing).
+        guard case .object(var settings)? = root["settings"], case .array(var list)? = settings["lanOwed"],
+              case .object(let newer)? = list.first else { Issue.record("nothing owed"); return }
+        var older = newer
+        older["id"] = .string("J1:completed@2000-01-01T00-00-00.000Z")
+        older["transition"] = .string("completed@2000-01-01T00-00-00.000Z")
+        older["effects"] = .array([.object(["type": .string("telegram"), "newStatus": .string("completed"),
+                                            "id": .string("owed_J1_completed@2000-01-01T00-00-00.000Z_telegram")])])
+        list.insert(.object(older), at: 0)
+        settings["lanOwed"] = .array(list)
+        root["settings"] = .object(settings)
+        try await withPerfBook(root) { shop, url in
+            var said: [String] = []
+            await shop.drainOwedMessages { one in
+                if case .telegram(let m) = one { said.append(m.message) }
+                return true
+            }
+            #expect(said.count == 1, "the superseded older message was sent too: \(said)")
+            let after = try Self.settingsOnDisk(url)
+            #expect(Self.owed(after).isEmpty, "the superseded one is still owed")
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("the message says the status RECORDED for the move, not the job's current one")
+    @MainActor func saysTheRecordedStatus() async throws {
+        var root = try await Self.movedBook()
+        // Moved on since, by something that owed no Telegram: the job now says Shipped.
+        root["printLog"] = .array(Shop.rows(root, "printLog").map { row in
+            guard case .object(var o) = row, MoveJobTests.string(o["id"]) == "J1" else { return row }
+            o["status"] = .string("shipped")
+            return .object(o)
+        })
+        let job = try #require(MoveJobTests.row(root, "printLog", "J1"))
+        guard case .object(let settings)? = root["settings"] else { Issue.record("no settings"); return }
+        let engine = try KhaytEngine()
+        let completed = try await engine.telegramMessage(order: .object(job), newStatus: "completed",
+                                                         settings: settings, currency: "SAR")
+        try await withPerfBook(root) { shop, _ in
+            var sent: TelegramMessage?
+            await shop.drainOwedMessages { one in
+                if case .telegram(let m) = one { sent = m }
+                return true
+            }
+            #expect(sent != nil && sent?.message == completed?.message, Comment(rawValue: "\(String(describing: sent))"))
+            await shop.settleLibraryWrites()
+        }
+    }
+
     @Test("a send that fails stays owed and is counted; after the limit it is given up")
     @MainActor func failureStaysOwed() async throws {
         let root = try await Self.movedBook()
