@@ -120,7 +120,9 @@ async function exportClientInvoices(clientId) {
 /* --- extracted 7267-7296 --- */
 function approveQuote(orderId) {
   const order = printLog.find(o => o.id === orderId);
-  if (!order) return;
+  // Only a quote is approved: a repeat (a double click, a stale button) on
+  // a job that already moved on changes nothing.
+  if (!order || order.status !== 'quote') return;
   order.status = 'pending';
   order.quoteAcceptedAt = localDateStr();
   if (!order.invoiceNum) {
