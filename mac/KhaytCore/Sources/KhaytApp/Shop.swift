@@ -2574,6 +2574,8 @@ final class Shop {
     /// book for the same reason as `pricingBook`: `lanBook` is what a phone
     /// is handed, and a phone does not need these from `/api/store`.
     private(set) var lanRestBook: [String: JSONValue] = [:]
+    /// The messages the last LAN write owes, being sent (`sendLanOutward`).
+    @ObservationIgnored var lanOutward: Task<Void, Never>?
 
     /// The shop's fixed costs per print hour, and where the figure comes from
     /// (`lib/overhead-rate.js`). Nil until a book is open or when the engine

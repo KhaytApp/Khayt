@@ -4076,8 +4076,9 @@ extension Shop {
         }
         await load(source)
         // Said, and the `quote_approved` webhook — what Electron does with the
-        // same approval (`Shop+ArrivedByItself.swift`).
-        if approved != nil { await afterLanApproval(approved) }
+        // same approval (`Shop+ArrivedByItself.swift`) — once the customer's
+        // page has its answer (`sendLanOutward`).
+        if approved != nil { sendLanOutward { shop in await shop.afterLanApproval(approved) } }
         return approved
     }
 
