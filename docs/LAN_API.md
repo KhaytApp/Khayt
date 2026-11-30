@@ -773,6 +773,36 @@ takes a **signed, enrolled phone only** (as a job photo does), files the receipt
 `receipts/` beside the book and stores that relative path, and answers
 `{"ok":true,"entry":{…}}` or `{"ok":false,"error":"…"}`.
 
+### `Idempotency-Key` on the create routes (desktop; the Mac's `LanServer` follows, Nov 2026)
+
+A phone that retries a create after a timeout, or sends a second tap while the first is
+still saving, must not make a second job, spool, waste entry or expense. Send an
+`Idempotency-Key` header on:
+
+`POST /api/orders`, `POST /api/inventory`, `POST /api/waste`, `POST /api/expense`
+(and their `/v1` aliases).
+
+Without the header, these routes behave exactly as before.
+
+| | |
+|---|---|
+| **Key** | 1–64 characters of `[A-Za-z0-9-]` (a UUID fits). Anything else: **400** `{"error":"bad_idempotency_key"}`, and nothing is written. |
+| **Scope** | per signed device (`device:<deviceId>`, when the request's device signature verified), otherwise the PIN (`pin`). One key from two phones is two keys. |
+| **When it is asked** | after the PIN / signature and the role check, just before the route. A refused request (401, 403, 429) stores nothing, so the same key can be used once it is allowed. |
+| **Fingerprint** | SHA-256 of the raw request body bytes, as received (for a signed request, the bytes that were signed). Send the same bytes on a retry. |
+| **First use** | the route runs. Its status and body are kept, **unless** the status is 5xx or the answer never finished (the connection dropped). Then nothing is kept, and a retry runs the route again. A 4xx is kept: the same request gets the same refusal. |
+| **Repeat, same body** | the kept status and body, byte for byte, with `Idempotency-Replayed: true`. Nothing is created, and nothing is deducted again. |
+| **Repeat, different body** | **422** `{"error":"idempotency_key_reused"}`. |
+| **Repeat while the first is still running** | **409** `{"error":"idempotency_in_flight"}` with `Retry-After: 1`. |
+| **Kept for** | 10 minutes from when the first answer finished, in memory. **A restart of the app forgets every key.** At most 2000 keys are kept; the oldest finished one goes first. |
+| **Signing** | none of these four routes signs its reply, so a replay is not signed either. |
+
+The rule is `lib/lan-idempotency.js`. Its key and scope vectors
+(`test/fixtures/lan-idempotency-vectors.json`) are shared with the Mac's Swift mirror,
+which keeps its own store (not the window's engine). **Served by:** the desktop
+(`lib/lan-server.js`). The native Mac's `LanServer.swift` is to follow with the same
+rule; until it does, a key sent to the Mac is ignored.
+
 ### `GET /api/orders`
 
 Order log slice. **Requires owner PIN.**

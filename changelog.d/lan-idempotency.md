@@ -1,0 +1,1 @@
+- **The LAN API no longer makes a second job when the phone sends the same thing twice.** The companion can send an `Idempotency-Key` with a new job, spool, waste entry or expense. A retry after a timeout, or a second tap, then gets the first answer back instead of creating another record. The desktop serves it now; the Mac follows. See docs/LAN_API.md.
