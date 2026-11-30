@@ -844,7 +844,9 @@ function _doSave(snapshot) {
     })
     .catch((e) => {
       console.error('Save failed:', e);
-      if (e && e.message === 'store_unreadable') _saveRefusedBanner(true);
+      // The banner says it, with the way out; a toast under it saying "check
+      // disk space" pointed the shop at the wrong thing (seen in the app).
+      if (e && e.message === 'store_unreadable') { _saveRefusedBanner(true); return; }
       const detail = e && e.message ? ` — ${explainRefusal(e.message)}` : '';
       toast('⚠ ' + (t('common.save_failed') || 'Save failed — check disk space') + detail, 'error', 10000);
     });

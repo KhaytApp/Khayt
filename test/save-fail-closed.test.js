@@ -79,7 +79,7 @@ test('the window: a refused save shows a banner on every screen (with Restore fr
   const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   assert.match(html, /<div id="saveRefusedBanner" class="iu-banner" role="alert" style="display:none;"><\/div>/);
   const st = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-state.js'), 'utf8');
-  assert.match(st, /if \(e && e\.message === 'store_unreadable'\) _saveRefusedBanner\(true\);/, 'shown on the refusal');
+  assert.match(st, /if \(e && e\.message === 'store_unreadable'\) \{ _saveRefusedBanner\(true\); return; \}/, 'shown on the refusal, instead of the disk-space toast');
   assert.match(st, /if \(res && res\.ok === false\) throw new Error\(res\.error \|\| 'save failed'\);\s*_saveRefusedBanner\(false\);/, 'gone when a save lands');
   assert.match(st, /t\('err\.store_unreadable'\)[\s\S]{0,300}t\('set\.restore_backup'\)[\s\S]{0,400}openRestoreBackupModal\(\)/, 'existing words, and the way out');
 });
