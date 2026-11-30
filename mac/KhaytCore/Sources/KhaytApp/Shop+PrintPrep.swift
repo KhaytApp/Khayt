@@ -48,7 +48,7 @@ extension Shop {
     /// right one: from its last poll (`status.loaded`, run-out heads marked),
     /// for a machine that has more than one head or reports what it holds.
     /// nil for a one-head printer that reports nothing: sliced as before.
-    func headTarget(for machine: Machine, jobId: String?) -> SlicerProject.HeadTarget? {
+    func headTarget(for machine: Machine, jobId: String?, chosen: [Int: Int] = [:]) -> SlicerProject.HeadTarget? {
         let status = printers.readings[machine.id]?.status
         let live = status?.loaded ?? []
         let count = max(status?.heads ?? 0, live.map { $0.slot + 1 }.max() ?? 0)
@@ -60,7 +60,8 @@ extension Shop {
         for key in KhaytEngine.headCheckKeys { templates[key] = words.callIt(key) }
         return .init(loaded: live.map { .init(slot: $0.slot, hex: $0.hex, material: $0.material, runout: $0.runout) },
                      count: count, printer: machine.name, material: material,
-                     lang: words.language, templates: templates)
+                     lang: words.language, templates: templates,
+                     chosen: chosen, substitutes: savedSubstitutes(jobId: jobId))
     }
 
     /// The printer preset the target machine names, for `printerFor`'s first
@@ -78,7 +79,9 @@ extension Shop {
         return nil
     }
 
-    func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil) async {
+    /// `chosen`: the shop's heads on the choice sheet for THIS send (`SliceChoiceSheet`).
+    func sliceAndSend(_ model: URL, machineId: String, startPrint: Bool, jobId: String? = nil,
+                      chosen: [Int: Int] = [:]) async {
         guard let engine else { return }
         guard let machine = sendablePrinters.first(where: { $0.id == machineId }) else {
             if let gone = machines.first(where: { $0.id == machineId }) {
@@ -113,7 +116,7 @@ extension Shop {
         // fork's own presets, never with preset flags (`SlicerRun.sliceInput`).
         let input = await SlicerRun.sliceInput(engine: engine, slicer: slicer, template: slicer.args,
                                                model: model, outDir: dir,
-                                               heads: headTarget(for: machine, jobId: jobId),
+                                               heads: headTarget(for: machine, jobId: jobId, chosen: chosen),
                                                jobPrinter: jobPrinter(of: machine))
         // The printer's heads cannot take this job (`KhaytEngine.headCheck`):
         // nothing is sliced or sent, and the shop is told why, in its words.
@@ -183,6 +186,18 @@ extension Shop {
             // Moonraker show it. A file that cannot take one goes without.
             await SlicerPicture.add(to: gcode, from: input.model, engine: engine)
             await sendToPrinter(gcode, machineId: machine.id, startPrint: startPrint, jobId: jobId)
+            // A substitute chosen on the sheet is SAID, both sides, beside
+            // the send: chosen on purpose, it never stops it (`sc.substitute`).
+            if !input.substituted.isEmpty {
+                var names: [String: String] = [:]
+                for s in input.substituted {
+                    for hex in [s.from.colour, s.to.colour].compactMap({ $0?.uppercased() }) where !hex.isEmpty {
+                        if let name = try? await engine.colourName(hex: hex, lang: words.language) { names[hex] = name }
+                    }
+                }
+                let lines = substituteLines(input.substituted, names: names)
+                sendNote = ([sendNote].compactMap { $0 } + lines).joined(separator: " ")
+            }
         }
     }
 

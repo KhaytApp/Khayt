@@ -4929,6 +4929,84 @@ public actor KhaytEngine {
         return try runtime.call2("KhaytHeadMap.slots(ARG0, ARG1)", [list, .number(Double(count))], as: [Int?].self)
     }
 
+    // MARK: - The choice sheet (`lib/head-map.js` proposal / forSlice, Figma 143:151)
+
+    /// A filament as the sheet and the slice read it: the project's, with the
+    /// job's saved substitute applied (`applySubstitutes`), and then what the
+    /// FILE had (`original`), so a line can name both sides.
+    public struct SheetFilament: Codable, Sendable, Equatable {
+        public struct Original: Codable, Sendable, Equatable { public let type: String?; public let colour: String? }
+        public let index: Int
+        public let type: String
+        public let colour: String
+        public let preset: String?
+        public let substituted: Bool?
+        public let original: Original?
+    }
+
+    /// The sheet's starting point (`proposal`): the filaments, the live heads,
+    /// the head each is proposed for, the problems, and when the send would
+    /// stop, the verdict to say (`headSay`). Nothing is sliced.
+    public struct HeadProposal: Decodable, Sendable {
+        public let filaments: [SheetFilament]
+        public let heads: [LoadedHead]
+        public let assign: [HeadMap.Assign]
+        public let problems: [HeadMap.Problem]
+        public let ok: Bool
+        public let verdict: JSONValue?
+    }
+
+    /// A substitute the shop chose, as the slice made it (`forSlice`'s
+    /// `substituted`): the filament, the head, what the file had and what the
+    /// head holds.
+    public struct Substituted: Codable, Sendable, Equatable {
+        public struct From: Codable, Sendable, Equatable { public let type: String?; public let colour: String? }
+        public struct To: Codable, Sendable, Equatable { public let material: String?; public let colour: String? }
+        public let index: Int
+        public let head: Int
+        public let from: From
+        public let to: To
+    }
+
+    /// What a slice for a printer with heads needs (`forSlice`), or why it
+    /// stops (`ok` false, `verdict`).
+    public struct HeadSlice: Decodable, Sendable {
+        public let ok: Bool
+        public let verdict: JSONValue?
+        public let want: JSONValue?
+        public let colours: [String]?
+        public let modelSettings: String?
+        public let substituted: [Substituted]?
+    }
+
+    /// The input both take: `plan`, `projectConfig`, `settingsXml`,
+    /// `baseSettings`, `painted`, `loaded`, `count`, `material`, `chosen`
+    /// ({ filamentIndex: head }) and `substitutes` (the job's saved ones).
+    public func headProposal(_ input: JSONValue) throws -> HeadProposal {
+        try runtime.call2("KhaytHeadMap.proposal(ARG0)", [input], as: HeadProposal.self)
+    }
+
+    /// Nil when the plan is not one Khayt writes the settings for.
+    public func headForSlice(_ input: JSONValue) throws -> HeadSlice? {
+        try runtime.call2("KhaytHeadMap.forSlice(ARG0)", [input], as: HeadSlice?.self)
+    }
+
+    /// The verdict in one sentence (`say`), in the shop's words: `templates`
+    /// are its own for `headCheckKeys`.
+    public func headSay(_ verdict: JSONValue, templates: [String: String], lang: String, printer: String) throws -> String {
+        try runtime.call2("""
+            (function (v, tpl, lang, printer) {
+              var t = function (k, p) {
+                return String(tpl[k] || k).replace(/\\{(\\w+)\\}/g, function (_, n) {
+                  return p && p[n] !== undefined ? String(p[n]) : '';
+                });
+              };
+              return v && v.ok === false ? KhaytHeadMap.say(v, t, lang, printer) : '';
+            })(ARG0, ARG1, ARG2, ARG3)
+            """, [verdict, .object(templates.mapValues(JSONValue.string)), .string(lang), .string(printer)],
+            as: String.self)
+    }
+
     // MARK: - A picture inside a sliced G-code (`lib/gcode-thumbnail.js`)
 
     public struct ThumbnailSize: Decodable, Sendable, Equatable { public let w: Int; public let h: Int }

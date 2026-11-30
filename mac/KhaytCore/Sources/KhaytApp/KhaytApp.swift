@@ -908,6 +908,13 @@ final class Activator: NSObject, NSApplicationDelegate {
             }
             // Only Recalculate from parts: Edit Job on a typed price, and the
             // sheet's old → new — on the sample, in memory.
+            // Only the Slice & print choice sheet: M1, M2 and M3 from the
+            // frames' own data — nothing sliced, sent or saved.
+            if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_SLICECHOICE"] == "1", let shop = subject {
+                await captureSliceChoice(shop, into: dir, dark: dark)
+                NSApp.terminate(nil)
+                return
+            }
             if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_RECALC"] == "1", let shop = subject {
                 await captureRecalculate(shop, into: dir, dark: dark)
                 NSApp.terminate(nil)

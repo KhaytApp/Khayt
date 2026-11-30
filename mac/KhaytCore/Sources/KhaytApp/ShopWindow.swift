@@ -754,6 +754,7 @@ struct WindowSheets: ViewModifier {
             .shopSheet(item: $shop.pendingBnpl) { BnplLinkSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingShipment) { ShipSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingSend) { SendToPrinterSheet(shop: shop, subject: $0) }
+            .shopSheet(item: $shop.pendingSliceChoice) { SliceChoiceSheet(shop: shop, request: $0) }
             .shopSheet(item: $shop.pendingConvert) { ConvertSheet(shop: shop, request: $0) }
             .shopSheet(item: $shop.pendingBatchConvert) { BatchConvertSheet(shop: shop, request: $0) }
             // The job sheet (S1 B3b): Job · Parts · Price in one sheet and one
