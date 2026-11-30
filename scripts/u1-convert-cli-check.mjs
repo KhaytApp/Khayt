@@ -86,9 +86,40 @@ if (/not compatible|invalid values?/i.test(log)) problems.push('the slicer compl
 if (!gcode) problems.push('no G-code was written');
 for (const mark of ['SET_PURIFIER_MODE', 'SM_PRINT_PREEXTRUDE_FILAMENT', 'WAIT_CHAMBER_TEMP']) if (gcode && !gcode.includes(mark)) problems.push(`the G-code has no ${mark} (not the U1's 2.4.1 start)`);
 if (gcode && /machine: X1/.test(gcode)) problems.push('the G-code still has the X1 start');
+// ── CASE 2: Bambu text stays editable (bedready.io #145). Snapmaker Orca opens the converted
+// file and saves it as its own 3MF (--export-3mf, which needs an ABSOLUTE --outputdir or it writes
+// nothing); its model_settings then holds <slic3rpe:text> only for text it understood as editable.
+function textProject() {
+  const mesh = '<mesh><vertices><vertex x="10" y="-4" z="0"/><vertex x="30" y="-4" z="0"/><vertex x="30" y="6" z="0"/><vertex x="10" y="6" z="0"/><vertex x="10" y="-4" z="2"/><vertex x="30" y="-4" z="2"/><vertex x="30" y="6" z="2"/><vertex x="10" y="6" z="2"/></vertices><triangles><triangle v1="0" v2="2" v3="1"/><triangle v1="0" v2="3" v3="2"/><triangle v1="4" v2="5" v3="6"/><triangle v1="4" v2="6" v3="7"/><triangle v1="0" v2="1" v3="5"/><triangle v1="0" v2="5" v3="4"/><triangle v1="1" v2="2" v3="6"/><triangle v1="1" v2="6" v3="5"/><triangle v1="2" v2="3" v3="7"/><triangle v1="2" v2="7" v3="6"/><triangle v1="3" v2="0" v3="4"/><triangle v1="3" v2="4" v3="7"/></triangles></mesh>';
+  const main = '<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"><metadata name="Application">BambuStudio-02.03.00.70</metadata><resources><object id="1" type="model"><components><component p:path="/3D/Objects/object_1.model" objectid="2" transform="1 0 0 0 1 0 0 0 1 0 0 0"/></components></object></resources><build><item objectid="1" transform="1 0 0 0 1 0 0 0 1 128 128 0" printable="1"/></build></model>';
+  const obj = `<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><object id="2" type="model">${mesh}</object></resources><build/></model>`;
+  const rels = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/Objects/object_1.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+  const settings = '<?xml version="1.0" encoding="UTF-8"?><config><object id="1"><metadata key="name" value="Card"/><metadata key="extruder" value="1"/><part id="2" subtype="normal_part"><metadata key="name" value="Khayt"/><metadata key="extruder" value="1"/><text_info text="Khayt" font_name="Arial" style_name="Regular" font_size="8" thickness="2" surface_type="0" bold="0" italic="0" boldness="0" skew="0"/></part></object><plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value=""/><model_instance><metadata key="object_id" value="1"/><metadata key="instance_id" value="0"/></model_instance></plate></config>';
+  const cfg = { printer_model: 'Bambu Lab X1 Carbon', printer_settings_id: 'Bambu Lab X1 Carbon 0.4 nozzle', print_settings_id: '0.20mm Standard @BBL X1C',
+    print_compatible_printers: ['Bambu Lab X1 Carbon 0.4 nozzle'], nozzle_diameter: ['0.4'], filament_colour: ['#FFFFFF'], filament_type: ['PLA'],
+    flush_volumes_matrix: ['0'], flush_volumes_vector: ['140', '140'] };
+  return writeZip([
+    { name: '[Content_Types].xml', data: CONTENT_TYPES }, { name: '_rels/.rels', data: ROOT_RELS },
+    { name: '3D/3dmodel.model', data: main }, { name: '3D/_rels/3dmodel.model.rels', data: rels }, { name: '3D/Objects/object_1.model', data: obj },
+    { name: 'Metadata/model_settings.config', data: settings }, { name: 'Metadata/project_settings.config', data: JSON.stringify(cfg) },
+  ]);
+}
+const tdir = mkdtempSync(join(tmpdir(), 'khayt-u1-text-'));
+const tin = join(tdir, 'text-in.3mf');
+writeFileSync(tin, convert(textProject(), { targetId: 'snapmaker-u1' }).buffer);
+const tx = spawnSync(ORCA, ['--allow-newer-file', '--outputdir', tdir, '--export-3mf', 'text-out.3mf', tin], { encoding: 'utf8', timeout: 10 * 60 * 1000 });
+const tout = join(tdir, 'text-out.3mf');
+const { openZip } = require('../lib/zip-read.js');
+if (tx.status !== 0 || !existsSync(tout)) problems.push(`text case: Snapmaker Orca did not save the project (exit ${tx.status}${tx.signal ? ' ' + tx.signal : ''})`);
+else {
+  const ms = openZip(readFileSync(tout)).file('Metadata/model_settings.config');
+  const n = ms ? (ms.toString('utf8').match(/<slic3rpe:text\b/g) || []).length : 0;
+  if (n !== 1) problems.push(`text case: Snapmaker Orca kept ${n} editable text(s), expected 1 (it dropped the text)`);
+}
+
 if (problems.length) {
   console.error(`u1-convert-cli-check: FAILED\n  - ${problems.join('\n  - ')}\n  input and log kept in ${dir}`);
   writeFileSync(join(dir, 'slicer.log'), log);
   process.exit(1);
 }
-console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project; U1 2.4.1 start G-code; ${dir})`);
+console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project with the U1 2.4.1 start G-code, and kept its text editable; ${dir}, ${tdir})`);
