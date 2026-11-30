@@ -5,7 +5,10 @@
  * Arabic (right to left). renderer/connected-apps.js over main's
  * hub:connector-* and hub:slicer-inbox-* (lib/lan-server.js).
  *
- * Real: the switch is on (KHAYT_CONNECTOR_PAIRING=1, off by default), the LAN
+ * Since the plugin's launch (Nov 30) pairing is ON by default and a fresh
+ * shop reaches Connected apps (CA5: "Accept files from slicers" off, Pair a
+ * slicer waiting for it); KHAYT_CONNECTOR_PAIRING=0 hides it. Real: the
+ * switch is clicked on (CA6: the address and the OctoPrint key), the LAN
  * server runs, two slicers pair through the real "Pair a slicer…" dialog (the
  * plugin's half is played here over HTTP, as docs/LAN_API.md describes it),
  * the price switch and a grant go through main, and Add to library, New quote,
@@ -75,21 +78,21 @@ async function openScreen(window) {
 }
 const text = (window, sel) => window.evaluate((s) => document.querySelector(s)?.innerText || '', sel);
 
-// ── Off by default: no sidebar entry, and the screen draws nothing ──
+// ── KHAYT_CONNECTOR_PAIRING=0 (a developer's off): no sidebar entry, and the screen draws nothing ──
 {
-  delete process.env.KHAYT_CONNECTOR_PAIRING;
+  process.env.KHAYT_CONNECTOR_PAIRING = '0';
   const { electronApp, window } = await launchApp(makeUserDataDir());
   try {
     await dismissWizard(window);
     await window.evaluate(() => window.KhaytConnectedApps.refreshCount());
     ok(await window.evaluate(() => document.querySelector('[data-tab="connectedapps-tab"]').classList.contains('ca-off')
-      && getComputedStyle(document.querySelector('[data-tab="connectedapps-tab"]')).display === 'none'), 'off by default: no Connected apps in the sidebar');
+      && getComputedStyle(document.querySelector('[data-tab="connectedapps-tab"]')).display === 'none'), 'KHAYT_CONNECTOR_PAIRING=0: no Connected apps in the sidebar');
     await window.evaluate(() => renderConnectedApps());
     await window.waitForTimeout(300);
     ok(await window.evaluate(() => document.getElementById('connectedAppsRoot').innerHTML === ''), 'and no screen');
   } finally { await electronApp.close(); }
 }
-process.env.KHAYT_CONNECTOR_PAIRING = '1';   // the switch, on for the rest
+delete process.env.KHAYT_CONNECTOR_PAIRING;   // the default from here on: ON
 
 const userData = makeUserDataDir();
 fs.writeFileSync(path.join(userData, 'khayt-store.json'), JSON.stringify({
@@ -105,9 +108,9 @@ try {
   await dismissWizard(window);
   await window.setViewportSize({ width: 1400, height: 1000 });
 
-  // ── Off by default: no entry. On here, so the entry is there with no count ──
+  // ── A fresh shop, the default: the entry is there with no count ──
   ok(await window.evaluate(() => !document.querySelector('[data-tab="connectedapps-tab"]').classList.contains('ca-off')),
-    'CA4: with "Pair a slicer" on, Connected apps is in the sidebar');
+    'CA4: by default, Connected apps is in the sidebar (a fresh shop reaches it)');
   await window.evaluate(async ({ port, pin }) => {
     settings.lanApi = { ...(settings.lanApi || {}), enabled: true, port, pin, bindLan: false };
     const portEl = document.querySelector('#lanApiSection #lan_port'); if (portEl) portEl.value = String(port);
@@ -115,13 +118,28 @@ try {
     await startLanServer();
   }, { port: E2E_LAN_PORT, pin: PIN });
 
-  // ── CA3: nothing paired yet ──
+  // ── CA5: "Accept files from slicers" off; Pair a slicer waits for it ──
   for (const lang of ['en', 'ar']) {
     await setLang(window, lang);
     await openScreen(window);
-    ok(await window.$('#connectedAppsRoot .ca-empty .ca-none'), `${lang}: CA3 says no slicer is paired yet, with Pair a slicer…`);
-    await shot(window, '#connectedAppsRoot .ca-screen', 'CA3', lang);
+    ok(await window.$('#connectedAppsRoot .ca-empty .ca-accept [data-ca-accept][aria-checked="false"]'), `${lang}: CA5, the switch is there and off`);
+    ok(await window.$('#connectedAppsRoot [data-ca-pair][disabled]'), `${lang}: CA5, Pair a slicer waits for it`);
+    await shot(window, '#connectedAppsRoot .ca-screen', 'CA5', lang);
   }
+  await setLang(window, 'en');
+  await openScreen(window);
+  // ── CA6: switched on, in the window, as a shop would ──
+  await window.click('#connectedAppsRoot [data-ca-accept]');
+  await window.waitForSelector('#connectedAppsRoot [data-ca-accept][aria-checked="true"]', { timeout: 15000 });
+  ok((await window.evaluate(() => window.hubAPI.slicerUploadState())).on === true, 'CA6: main has "Accept files from slicers" on');
+  const ca6 = await text(window, '#connectedAppsRoot .ca-accept');
+  ok(/:\d{4,5}/.test(ca6) && /•••• •••• •••• [0-9A-F]{4}/.test(ca6), 'CA6: the address for slicers, and the OctoPrint key with only its last four shown');
+  // On the NETWORK, not this computer only: the Settings form still had
+  // "Listen on all network interfaces" unticked, and must not win.
+  ok(!/127\.0\.0\.1|localhost/.test(ca6), 'CA6: the server listens on the network (the address is not loopback)');
+  ok(await window.evaluate(() => settings.lanApi.bindLan === true && settings.lanApi.enabled === true), 'the LAN settings say on, on the network');
+  ok(!(await window.$('#connectedAppsRoot [data-ca-pair][disabled]')), 'CA6: Pair a slicer is on');
+  for (const lang of ['en', 'ar']) { await setLang(window, lang); await openScreen(window); await shot(window, '#connectedAppsRoot .ca-screen', 'CA6', lang); }
   await setLang(window, 'en');
   await openScreen(window);
 

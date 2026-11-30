@@ -7,8 +7,15 @@
  * shown, not changeable), CA3 nothing paired yet, CA4 the sidebar entry whose
  * count is the files waiting; the Arabic frame 132:220 right to left.
  *
- * DARK BEHIND "PAIR A SLICER" (KHAYT_CONNECTOR_PAIRING=1, main's switch, off by
- * default): while off there is no sidebar entry and no screen.
+ * ON SINCE THE PLUGIN'S LAUNCH (Turki, Nov 30; main's KHAYT_CONNECTOR_PAIRING,
+ * =0 only for a developer): the sidebar entry is always there, so a fresh shop
+ * can reach it. ONE SWITCH at the top, "Accept files from slicers" (CA5 off,
+ * CA6 on, Figma page 131:151): on, this computer takes files from a paired
+ * plugin AND from a slicer sending as an OctoPrint printer; off, neither, and
+ * Pair a slicer waits for it. Turning it on starts the LAN server on the
+ * network (a slicer on another PC cannot reach a loopback one) and, for a
+ * shop with no LAN PIN yet, makes one: main refuses pairing without one, and
+ * a slicer never types it.
  *
  * Main decides everything here (lib/lan-server.js hub:connector-*,
  * hub:slicer-inbox-*): who may pair, change prices or grant cost is main's own
@@ -60,12 +67,16 @@ let _enabled = null;
 async function load() {
   const a = api();
   const safe = async (f, d) => { try { return (typeof f === 'function' ? await f() : null) || d; } catch (_) { return d; } };
-  const [pair, prices, inbox] = await Promise.all([
+  const [pair, prices, inbox, accept, lan] = await Promise.all([
     safe(a.connectorPairState, { enabled: false }),
     safe(a.connectorPricesState, { on: false, mayChange: false, mayGrantCost: false, connectors: [] }),
     safe(a.slicerInboxList, { items: [] }),
+    safe(a.slicerUploadState, { on: false, mayChange: false, key: null }),
+    safe(a.getLanUrl, { ok: false }),
   ]);
-  return { pair, prices, items: Array.isArray(inbox.items) ? inbox.items : [] };
+  return { pair, prices, items: Array.isArray(inbox.items) ? inbox.items : [],
+    accept: { on: !!accept.on, mayChange: !!accept.mayChange, key: typeof accept.key === 'string' ? accept.key : null,
+      url: lan && lan.ok && typeof lan.url === 'string' ? lan.url : null } };
 }
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
@@ -187,11 +198,52 @@ function inboxHtml(items, ctx) {
 }
 
 /** The whole screen, from main's answers. */
+let _showKey = false;   // the OctoPrint key, shown in full only on "Show"
+
+/** "•••• •••• •••• 9F3A": the key with only its last four shown. */
+function maskedKey(key) {
+  const k = String(key || '');
+  return k.length > 4 ? '•••• •••• •••• ' + k.slice(-4) : '••••';
+}
+
+/** CA5 / CA6: "Accept files from slicers", the one switch, and what a slicer needs when it is on. */
+function acceptHtml(st) {
+  const a = st.accept || {};
+  const sw = `<button type="button" class="iu-switch ca-switch${a.on ? ' on' : ''}" role="switch" aria-checked="${!!a.on}" aria-label="${esc(tr('ca.accept_title'))}" title="${esc(tr('ca.accept_title'))}" data-ca-accept${a.mayChange ? '' : ' disabled'}><span class="iu-knob"></span></button>`;
+  let body = '';
+  if (!a.on) {
+    body = `<div class="ca-sub ca-accept-note">${esc(tr('ca.accept_off_note'))}</div>`;
+  } else {
+    const addr = a.url
+      ? `<div class="ca-kv"><span class="ca-k">${esc(tr('ca.address_label'))}</span><code class="ca-v" dir="ltr">${esc(a.url)}</code>
+          <button type="button" class="btn small" data-ca-copy="url">${esc(tr('common.copy'))}</button></div>`
+      : `<div class="ca-sub ca-bad">${esc(tr('ca.pair_server_stopped'))}</div>`;
+    const key = a.key
+      ? `<div class="ca-kv"><span class="ca-k">${esc(tr('ca.octo_key_label'))}</span><code class="ca-v" dir="ltr">${esc(_showKey ? a.key : maskedKey(a.key))}</code>
+          <button type="button" class="btn ghost small" data-ca-key="show">${esc(tr(_showKey ? 'ca.key_hide' : 'ca.key_show'))}</button>
+          <button type="button" class="btn small" data-ca-copy="key">${esc(tr('common.copy'))}</button>
+          <button type="button" class="btn ghost small" data-ca-key="new">${esc(tr('ca.key_new'))}</button></div>`
+      : '';
+    body = `${addr}${key}<div class="ca-sub ca-ok">● ${esc(tr('ca.accept_on_line'))}</div>`;
+  }
+  return `<div class="card ca-card ca-accept">
+      <div class="ca-switch-row">
+        <div class="ca-switch-text"><div class="ca-label">${esc(tr('ca.accept_title'))}</div><div class="ca-sub">${esc(tr('ca.accept_sub'))}</div></div>
+        ${sw}
+      </div>
+      ${body}
+      ${a.mayChange ? '' : `<div class="ca-sub ca-owner-only">${esc(tr('ca.accept_owner_only'))}</div>`}
+    </div>`;
+}
+
 function screenHtml(st, now) {
   const pr = st.prices || {};
   const connectors = Array.isArray(pr.connectors) ? pr.connectors : [];
   const mayPair = !!(st.pair && st.pair.mayPair);
-  const pairBtn = `<button type="button" class="btn primary ca-pair" data-ca-pair${mayPair ? '' : ` disabled title="${esc(tr('ca.pair_ask_owner'))}"`}>${esc(tr('ca.pair_btn'))}</button>`;
+  // Pair a slicer waits for "Accept files from slicers" (main refuses it too).
+  const acceptOn = !!(st.accept && st.accept.on);
+  const pairOff = !mayPair ? tr('ca.pair_ask_owner') : (!acceptOn ? tr('ca.pair_needs_accept') : '');
+  const pairBtn = `<button type="button" class="btn primary ca-pair" data-ca-pair${pairOff ? ` disabled title="${esc(pairOff)}"` : ''}>${esc(tr('ca.pair_btn'))}</button>`;
   const ctx = {
     now, items: st.items, prices: pr, pricesOn: !!pr.on,
     // Signing a slicer out is for whoever may pair one (the owner or a manager, main's reading), as on the Mac.
@@ -199,21 +251,24 @@ function screenHtml(st, now) {
     canFile: may('inventory', 'create'),
     canJob: may('inventory', 'create') && may('orders', 'create'),
   };
+  const top = `<div class="ca-top">
+      <div class="ca-top-text"><h2 class="ca-title">${esc(tr('ca.title'))}</h2><div class="ca-sub">${esc(tr('ca.sub'))}</div></div>
+      ${pairBtn}
+    </div>
+    ${acceptHtml(st)}`;
   if (!connectors.length) {
-    // CA3: nothing paired yet. The inbox still shows what a slicer sent as a printer.
+    // CA5/CA6: nothing paired yet. The inbox still shows what a slicer sent as a printer.
     return `<div class="ca-screen ca-empty">
-      <h2 class="ca-title">${esc(tr('ca.title'))}</h2>
-      <div class="ca-none">${esc(tr('ca.none_title'))}</div>
-      <p class="ca-sub ca-none-body">${esc(tr('ca.none_body'))}</p>
-      <div class="ca-none-act">${pairBtn}</div>
+      ${top}
+      <div class="card ca-card" data-ca-slicers>
+        <div class="ca-head"><span class="ca-h">${esc(tr('ca.paired_title'))}</span></div>
+        <p class="ca-sub ca-none-body">${esc(tr(acceptOn ? 'ca.none_on' : 'ca.none_off'))}</p>
+      </div>
       ${st.items.length ? inboxHtml(st.items, ctx) : ''}
     </div>`;
   }
   return `<div class="ca-screen">
-    <div class="ca-top">
-      <div class="ca-top-text"><h2 class="ca-title">${esc(tr('ca.title'))}</h2><div class="ca-sub">${esc(tr('ca.sub'))}</div></div>
-      ${pairBtn}
-    </div>
+    ${top}
     <div class="card ca-card ca-prices">
       <div class="ca-switch-row">
         <div class="ca-switch-text"><div class="ca-label">${esc(tr('ca.prices_title'))}</div><div class="ca-sub">${esc(tr('ca.prices_sub'))}</div></div>
@@ -332,6 +387,21 @@ function wire() {
     }
     const so = e.target.closest('[data-ca-signout]');
     if (so) { signOut(so); return; }
+    const acc = e.target.closest('[data-ca-accept]');
+    if (acc && !acc.disabled) { acc.disabled = true; await setAccepting(!(_state && _state.accept && _state.accept.on)); render(true); return; }
+    const kb = e.target.closest('[data-ca-key]');
+    if (kb) {
+      if (kb.dataset.caKey === 'show') { _showKey = !_showKey; render(true); return; }
+      if (kb.dataset.caKey === 'new') { await newKey(); render(true); return; }
+    }
+    const cp = e.target.closest('[data-ca-copy]');
+    if (cp) {
+      const a = (_state && _state.accept) || {};
+      const text = cp.dataset.caCopy === 'url' ? a.url : a.key;
+      const ok = text && global.KhaytUtil && typeof global.KhaytUtil.copyText === 'function' ? await global.KhaytUtil.copyText(text) : false;
+      say(tr(ok ? 'common.copied' : 'common.copy_failed'), ok ? 'success' : 'error');
+      return;
+    }
     const act = e.target.closest('[data-ca-act]');
     if (act && !act.disabled) {
       const id = act.dataset.id;
@@ -352,7 +422,77 @@ function wire() {
   });
 }
 
-// ── The sidebar entry (CA4): there only while pairing is on; its count is the files waiting ──
+// ── "Accept files from slicers" ─────────────────────────────────────────────
+
+/** An 8-digit owner PIN, for a shop that has none (main refuses pairing without one). */
+function mintPin() {
+  const b = new Uint32Array(2);
+  (global.crypto || globalThis.crypto).getRandomValues(b);
+  return String(((b[0] % 90000000) + 10000000));
+}
+
+/**
+ * On: the LAN server on the network, with a PIN, then the switch. Off: the
+ * switch only (the server keeps serving whatever else the shop uses it for).
+ * Main checks who may (security edit) and keeps the switch on this computer.
+ */
+async function setAccepting(on) {
+  if (on) {
+    const s = typeof settings !== 'undefined' && settings ? settings : null;
+    if (s) {
+      const lan = s.lanApi || {};
+      const pin = lan.pin || mintPin();
+      s.lanApi = Object.assign({}, lan, { enabled: true, bindLan: true, pin });
+      // startLanServer reads the Settings ▸ Connections form back when it is
+      // drawn (integrations.js syncLanApiFromFormIfPresent): an unticked
+      // "Listen on all network interfaces" there would put the server back on
+      // this computer only, where no slicer on another PC reaches it.
+      const form = document.getElementById('lanApiSection');
+      const bind = form && form.querySelector('#lan_bind_lan');
+      const en = form && form.querySelector('#lan_enabled');
+      if (bind) bind.checked = true;
+      if (en) en.checked = true;
+      if (!lan.pin) say(tr('ca.accept_pin_made'), 'info');
+      if (typeof saveAll === 'function') saveAll();
+    }
+    try { if (typeof startLanServer === 'function') await startLanServer(); } catch (_) { /* the screen says the server is not running */ }
+  }
+  let r = null;
+  try { r = await api().setSlicerUpload({ on: !!on }); } catch (_) { r = null; }
+  if (!r || r.ok === false) { say(tr(r && r.error === 'not_permitted' ? 'ca.accept_owner_only' : 'ca.change_failed'), 'error'); return r; }
+  // Off: the LAN server stops too, unless something else uses it (Turki, Nov 30).
+  if (!on && !(await serverStillNeeded())) {
+    try { if (api().stopLanServer) await api().stopLanServer(); } catch (_) { /* the screen shows what is running */ }
+    const s = typeof settings !== 'undefined' && settings ? settings : null;
+    if (s && s.lanApi) { s.lanApi = Object.assign({}, s.lanApi, { enabled: false }); if (typeof saveAll === 'function') saveAll(); }
+  }
+  return r;
+}
+
+/**
+ * Whether the LAN server serves something besides slicers: a paired phone
+ * (any device that is not a slicer plugin), or the shop's online intake.
+ * Unknown counts as needed: a phone must never be cut off by this switch.
+ */
+async function serverStillNeeded() {
+  const s = typeof settings !== 'undefined' && settings ? settings : {};
+  if (s.onlineEnabled) return true;
+  let r = null;
+  try { r = await api().listLanDevices(); } catch (_) { return true; }
+  if (!r || !Array.isArray(r.devices)) return true;
+  return r.devices.some((d) => d && d.kind !== 'connector');
+}
+
+/** A new OctoPrint key: every slicer holding the old one is refused from now on. */
+async function newKey() {
+  const sure = typeof confirmModal === 'function' ? await confirmModal(tr('ca.key_new_q'), { okText: tr('ca.key_new') }) : true;
+  if (!sure) return;
+  let r = null;
+  try { r = await api().regenerateSlicerKey(); } catch (_) { r = null; }
+  if (!r || r.ok === false) say(tr('ca.change_failed'), 'error');
+}
+
+// ── The sidebar entry (CA4): always there since the launch; its count is the files waiting ──
 
 function navBtn() { return document.querySelector('.tab-btn[data-tab="connectedapps-tab"]'); }
 
@@ -401,7 +541,7 @@ function boot() {
   document.addEventListener('languagechange', () => { if (isOpen()) render(true); else if (_enabled) refreshCount(); });
 }
 
-const exported = { renderConnectedApps, refreshCount, screenHtml, withBdi, figures, isActive, ACTIVE_MS };
+const exported = { renderConnectedApps, refreshCount, screenHtml, acceptHtml, maskedKey, mintPin, setAccepting, serverStillNeeded, withBdi, figures, isActive, ACTIVE_MS };
 global.KhaytConnectedApps = exported;
 global.renderConnectedApps = renderConnectedApps;
 if (typeof module !== 'undefined' && module.exports) module.exports = exported;

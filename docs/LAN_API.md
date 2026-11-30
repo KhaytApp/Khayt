@@ -276,11 +276,15 @@ The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`, below)
 > ([`lib/main/phone-pairing.js`](../lib/main/phone-pairing.js)) with the connector's
 > prefixes ([`lib/main/connector-pairing.js`](../lib/main/connector-pairing.js)); its
 > routes are [`lib/main/connector-routes.js`](../lib/main/connector-routes.js).
-> **Off by default on both.** On the Mac, the `connectorPairing` defaults switch; on
-> Windows/Linux, main reads `KHAYT_CONNECTOR_PAIRING=1` from the environment at launch
-> (nothing the window sends can switch it on). While it is off the desktop answers
-> every `/api/connectors/*` path, the pairing included, with the ordinary **404**; the
-> Mac answers the pairing `403 pairing-closed` and the rest 404.
+> **On by default since the plugin's launch (Nov 30), on both**, and answered only
+> while the shop has **"Accept files from slicers"** on (Connected apps; one switch for
+> the plugin and the OctoPrint upload, signed off by Turki). On Windows/Linux the switch
+> is `slicerUploadAccept` in `khayt-slicer-settings.json` beside the app's data (never
+> the book); a developer can still switch the whole feature off with
+> `KHAYT_CONNECTOR_PAIRING=0`, read by main at launch (nothing the window sends can
+> switch it on). While either is off the desktop answers every `/api/connectors/*`
+> path, the pairing included, with the ordinary **404** (a paired plugin says "switched
+> off"); the Mac answers the pairing `403 pairing-closed` and the rest 404.
 
 A **connector** (Khayt for OrcaSlicer) signs its requests exactly as a phone
 does, but its key opens `/api/connectors/*` and nothing else: any other route
