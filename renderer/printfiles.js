@@ -970,6 +970,16 @@
     return m && typeof m.publish === 'function' ? m : null;
   }
 
+  /* The duplicate index for ONE render's cards (matchesFor). Built from the
+   * library as it is at this render and dropped after it, so nothing outside
+   * the render (a dialog, a later edit) can read a stale one. */
+  let _dupMatch = null;
+  function cardsWithOneIndex(recs) {
+    const mi = MI();
+    _dupMatch = mi && typeof mi.matcher === 'function' ? mi.matcher(printFiles || []) : null;
+    try { return recs.map(cardHtml).join(''); } finally { _dupMatch = null; }
+  }
+
   function cardHtml(rec) {
     const prof = rec.slicerProfileId && (slicerProfiles || []).find((s) => s.id === rec.slicerProfileId);
     return `
@@ -1183,7 +1193,7 @@
     const painted = rows.slice(0, _page);
     const more = rows.length - painted.length;
     const grid = rows.length
-      ? `<div class="pf-grid">${painted.map(cardHtml).join('')}</div>`
+      ? `<div class="pf-grid">${cardsWithOneIndex(painted)}</div>`
         + (more > 0 ? `<div class="pf-more" id="pfMore">
              <button class="btn ghost small" data-act="pf-more">${escapeHtml(t('plib.show_more', { n: String(Math.min(more, PAGE)) }))}</button>
              <span class="pf-more-n">${escapeHtml(t('plib.n_of_m', { n: String(painted.length), m: String(rows.length) }))}</span>
@@ -1765,6 +1775,11 @@
   function matchesFor(rec) {
     const mi = MI();
     if (!mi || !rec) return { exact: [], similar: [] };
+    // While one render draws its cards, the library is indexed ONCE for all of
+    // them (lib/model-identity.js matcher): asking findMatches per card read
+    // every record for every card, ~18 ms of a 40 ms search keystroke at 16k
+    // models (desktop hang plan D, Nov 30). The same answer either way.
+    if (_dupMatch) return _dupMatch(rec);
     return mi.findMatches(printFiles || [], rec);
   }
 
