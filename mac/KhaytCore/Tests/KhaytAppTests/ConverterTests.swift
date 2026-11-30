@@ -444,10 +444,15 @@ struct ConverterTests {
         let after = try Zip.data(of: entry, in: out, limit: .max)
         let text = String(decoding: after, as: UTF8.self)
 
-        // The layout moved: 128 was the source bed's centre and is not the
-        // target's. A file copied through unchanged passes nothing here.
-        #expect(!text.contains("transform=\"1 0 0 0 1 0 0 0 1 128 128 0\""),
-                "the plates were left on the source bed's grid")
+        // Orca's own plate grid (lib/mf-convert.js retilePlatesForBed;
+        // bedready.io #146): plate k's origin is column x bed x 1.2, so on
+        // 256 -> 270 plate 1 stays where it is and plate 2 (column 1) moves by
+        // 1.2 x 14 = 16.8 mm, keeping its item's place on the plate exactly.
+        // A file copied through unchanged passes nothing here.
+        #expect(text.contains("<item objectid=\"4\" transform=\"1 0 0 0 1 0 0 0 1 451.8 128 0\""),
+                "plate 2 did not move by its origin's shift")
+        #expect(text.contains("<item objectid=\"2\" transform=\"1 0 0 0 1 0 0 0 1 128 128 0\""),
+                "plate 1 moved, and its origin does not")
         #expect(text.contains("<item objectid=\"2\""), "an item went missing from the build")
         #expect(text.contains("<item objectid=\"4\""), "an item went missing from the build")
 
