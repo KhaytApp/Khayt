@@ -6551,7 +6551,7 @@
   "ca.pair_server_stopped": "O servidor LAN não está rodando. Inicie-o e depois pareie um fatiador.",
   "ca.accept_title": "Aceitar arquivos de fatiadores",
   "ca.accept_sub": "Fatiadores neste Wi‑Fi enviam arquivos fatiados para a caixa «Do fatiador»: o OrcaSlicer com o plugin do Khayt, ou qualquer fatiador que envie para uma impressora OctoPrint. Nada é adicionado nem impresso sozinho.",
-  "ca.accept_off_note": "Ligar isto inicia o servidor de rede local do Khayt neste computador (Configurações ▸ Conexões), para que fatiadores no mesmo Wi‑Fi o alcancem. Se a loja ainda não tem PIN de LAN, um é criado; um fatiador nunca precisa dele.",
+  "ca.accept_off_note": "Ligar isto inicia o servidor de rede local do Khayt neste computador, para que fatiadores no mesmo Wi‑Fi o alcancem. Se a loja ainda não tem PIN de LAN, um é criado; um fatiador nunca precisa dele.",
   "ca.address_label": "Endereço para fatiadores",
   "ca.octo_key_label": "Chave OctoPrint (fatiador sem o plugin)",
   "ca.key_show": "Mostrar",
@@ -6563,7 +6563,7 @@
   "ca.pair_needs_accept": "Ligue «Aceitar arquivos de fatiadores» primeiro.",
   "ca.none_on": "Nenhum fatiador pareado ainda. Escolha «Parear um fatiador…», depois no OrcaSlicer abra a aba Khayt e escolha este computador; confira se o número de 6 dígitos é igual e aprove aqui.",
   "ca.none_off": "Ligue «Aceitar arquivos de fatiadores» para parear um fatiador.",
-  "ca.accept_pin_made": "Um PIN de LAN foi criado para esta loja. Você pode vê-lo ou mudá-lo em Configurações ▸ Conexões.",
+  "ca.accept_pin_made": "Um PIN de LAN foi criado para esta loja. Você pode vê-lo ou mudá-lo em Configurações.",
   "ca.pair_ask_owner": "Parear fatiadores é para o proprietário ou um gerente.",
   "ca.pair_stopped_asking": "{name} cancelou no fatiador.",
 };

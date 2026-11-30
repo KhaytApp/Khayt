@@ -6550,7 +6550,7 @@
   "ca.pair_server_stopped": "Der LAN-Server läuft nicht. Starte ihn und kopple dann einen Slicer.",
   "ca.accept_title": "Dateien von Slicern annehmen",
   "ca.accept_sub": "Slicer in diesem WLAN senden geslicte Dateien in den Eingang „Vom Slicer“: OrcaSlicer mit dem Khayt-Plugin oder jeder Slicer, der an einen OctoPrint-Drucker sendet. Nichts wird von selbst hinzugefügt oder gedruckt.",
-  "ca.accept_off_note": "Wenn du das einschaltest, startet Khayts Server für das lokale Netzwerk auf diesem Computer (Einstellungen ▸ Verbindungen), damit Slicer im selben WLAN ihn erreichen. Hat der Shop noch keine LAN-PIN, wird eine erstellt; ein Slicer braucht sie nie.",
+  "ca.accept_off_note": "Wenn du das einschaltest, startet Khayts Server für das lokale Netzwerk auf diesem Computer, damit Slicer im selben WLAN ihn erreichen. Hat der Shop noch keine LAN-PIN, wird eine erstellt; ein Slicer braucht sie nie.",
   "ca.address_label": "Adresse für Slicer",
   "ca.octo_key_label": "OctoPrint-Schlüssel (Slicer ohne Plugin)",
   "ca.key_show": "Anzeigen",
@@ -6562,7 +6562,7 @@
   "ca.pair_needs_accept": "Schalte zuerst „Dateien von Slicern annehmen“ ein.",
   "ca.none_on": "Noch kein Slicer gekoppelt. Wähle „Slicer koppeln…“, öffne in OrcaSlicer den Khayt-Tab und wähle diesen Computer; prüfe, dass die 6-stellige Zahl übereinstimmt, und bestätige sie hier.",
   "ca.none_off": "Schalte „Dateien von Slicern annehmen“ ein, um einen Slicer zu koppeln.",
-  "ca.accept_pin_made": "Für diesen Shop wurde eine LAN-PIN erstellt. Du findest und änderst sie unter Einstellungen ▸ Verbindungen.",
+  "ca.accept_pin_made": "Für diesen Shop wurde eine LAN-PIN erstellt. Du findest und änderst sie in den Einstellungen.",
   "ca.pair_ask_owner": "Slicer koppeln dürfen der Inhaber oder ein Manager.",
   "ca.pair_stopped_asking": "{name} hat im Slicer abgebrochen.",
 };

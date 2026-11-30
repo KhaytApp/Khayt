@@ -6550,7 +6550,7 @@
   "ca.pair_server_stopped": "LAN sunucusu çalışmıyor. Başlatın, ardından bir dilimleyici eşleyin.",
   "ca.accept_title": "Dilimleyicilerden dosya kabul et",
   "ca.accept_sub": "Bu Wi‑Fi’daki dilimleyiciler, dilimlenmiş dosyaları «Dilimleyiciden» gelen kutusuna gönderir: Khayt eklentili OrcaSlicer ya da bir OctoPrint yazıcıya gönderen herhangi bir dilimleyici. Hiçbir şey kendiliğinden eklenmez veya yazdırılmaz.",
-  "ca.accept_off_note": "Bunu açmak, bu bilgisayarda Khayt’ın yerel ağ sunucusunu başlatır (Ayarlar ▸ Bağlantılar); aynı Wi‑Fi’daki dilimleyiciler ona ulaşabilir. Mağazanın henüz LAN PIN’i yoksa bir tane oluşturulur; dilimleyici buna hiç ihtiyaç duymaz.",
+  "ca.accept_off_note": "Bunu açmak, bu bilgisayarda Khayt’ın yerel ağ sunucusunu başlatır; aynı Wi‑Fi’daki dilimleyiciler ona ulaşabilir. Mağazanın henüz LAN PIN’i yoksa bir tane oluşturulur; dilimleyici buna hiç ihtiyaç duymaz.",
   "ca.address_label": "Dilimleyiciler için adres",
   "ca.octo_key_label": "OctoPrint anahtarı (eklentisiz dilimleyici)",
   "ca.key_show": "Göster",
@@ -6562,7 +6562,7 @@
   "ca.pair_needs_accept": "Önce «Dilimleyicilerden dosya kabul et»i açın.",
   "ca.none_on": "Henüz eşlenmiş dilimleyici yok. «Dilimleyici eşle…»yi seçin, sonra OrcaSlicer’da Khayt sekmesini açıp bu bilgisayarı seçin; 6 haneli sayının aynı olduğunu kontrol edip burada onaylayın.",
   "ca.none_off": "Bir dilimleyici eşlemek için «Dilimleyicilerden dosya kabul et»i açın.",
-  "ca.accept_pin_made": "Bu mağaza için bir LAN PIN’i oluşturuldu. Ayarlar ▸ Bağlantılar’dan görebilir veya değiştirebilirsiniz.",
+  "ca.accept_pin_made": "Bu mağaza için bir LAN PIN’i oluşturuldu. Ayarlar’dan görebilir veya değiştirebilirsiniz.",
   "ca.pair_ask_owner": "Dilimleyici eşlemek sahibin veya bir yöneticinin işidir.",
   "ca.pair_stopped_asking": "{name} dilimleyicide iptal etti.",
 };

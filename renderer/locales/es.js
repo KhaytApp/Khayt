@@ -6550,7 +6550,7 @@
   "ca.pair_server_stopped": "El servidor LAN no está en marcha. Inícialo y luego vincula un laminador.",
   "ca.accept_title": "Aceptar archivos de laminadores",
   "ca.accept_sub": "Los laminadores de esta red wifi envían archivos laminados a la bandeja «Del laminador»: OrcaSlicer con el complemento de Khayt, o cualquier laminador que envíe a una impresora OctoPrint. Nada se añade ni se imprime por sí solo.",
-  "ca.accept_off_note": "Al activarlo se inicia el servidor de red local de Khayt en este ordenador (Ajustes ▸ Conexiones), para que los laminadores de la misma wifi lleguen a él. Si la tienda aún no tiene PIN de LAN, se crea uno; un laminador nunca lo necesita.",
+  "ca.accept_off_note": "Al activarlo se inicia el servidor de red local de Khayt en este ordenador, para que los laminadores de la misma wifi lleguen a él. Si la tienda aún no tiene PIN de LAN, se crea uno; un laminador nunca lo necesita.",
   "ca.address_label": "Dirección para laminadores",
   "ca.octo_key_label": "Clave de OctoPrint (laminador sin el complemento)",
   "ca.key_show": "Mostrar",
@@ -6562,7 +6562,7 @@
   "ca.pair_needs_accept": "Activa primero «Aceptar archivos de laminadores».",
   "ca.none_on": "Aún no hay ningún laminador vinculado. Elige «Vincular un laminador…», abre la pestaña Khayt en OrcaSlicer y elige este ordenador; comprueba que el número de 6 dígitos coincide y apruébalo aquí.",
   "ca.none_off": "Activa «Aceptar archivos de laminadores» para vincular un laminador.",
-  "ca.accept_pin_made": "Se creó un PIN de LAN para esta tienda. Puedes verlo o cambiarlo en Ajustes ▸ Conexiones.",
+  "ca.accept_pin_made": "Se creó un PIN de LAN para esta tienda. Puedes verlo o cambiarlo en Ajustes.",
   "ca.pair_ask_owner": "Vincular laminadores es cosa del propietario o de un gerente.",
   "ca.pair_stopped_asking": "{name} canceló en el laminador.",
 };

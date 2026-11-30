@@ -6551,7 +6551,7 @@
   "ca.pair_server_stopped": "The LAN server is not running. Start it, then pair a slicer.",
   "ca.accept_title": "Accept files from slicers",
   "ca.accept_sub": "Slicers on this Wi‑Fi send sliced files to the From slicer inbox: OrcaSlicer with the Khayt plugin, or any slicer that sends to an OctoPrint printer. Nothing is added or printed on its own.",
-  "ca.accept_off_note": "Turning this on starts Khayt’s local network server on this computer (Settings ▸ Connections), so slicers on the same Wi‑Fi can reach it. If the shop has no LAN PIN yet, one is made for you; a slicer never needs it.",
+  "ca.accept_off_note": "Turning this on starts Khayt’s local network server on this computer, so slicers on the same Wi‑Fi can reach it. If the shop has no LAN PIN yet, one is made for you; a slicer never needs it.",
   "ca.address_label": "Address for slicers",
   "ca.octo_key_label": "OctoPrint key (a slicer without the plugin)",
   "ca.key_show": "Show",
@@ -6563,7 +6563,7 @@
   "ca.pair_needs_accept": "Turn on “Accept files from slicers” first.",
   "ca.none_on": "No slicer is paired yet. Choose Pair a slicer…, then in OrcaSlicer open the Khayt tab and pick this computer; check the 6‑digit number matches and approve it here.",
   "ca.none_off": "Turn on “Accept files from slicers” to pair a slicer.",
-  "ca.accept_pin_made": "A LAN PIN was made for this shop. You can see or change it in Settings ▸ Connections.",
+  "ca.accept_pin_made": "A LAN PIN was made for this shop. You can see or change it in Settings.",
   "ca.pair_ask_owner": "Pairing a slicer is for the owner or a manager.",
   "ca.pair_stopped_asking": "{name} cancelled in the slicer.",
 };

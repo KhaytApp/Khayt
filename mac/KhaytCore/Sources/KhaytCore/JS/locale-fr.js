@@ -6550,7 +6550,7 @@
   "ca.pair_server_stopped": "Le serveur LAN ne tourne pas. Démarrez-le, puis associez un trancheur.",
   "ca.accept_title": "Accepter les fichiers des trancheurs",
   "ca.accept_sub": "Les trancheurs de ce Wi‑Fi envoient des fichiers tranchés dans la boîte « Du trancheur » : OrcaSlicer avec le module Khayt, ou tout trancheur qui envoie vers une imprimante OctoPrint. Rien n’est ajouté ni imprimé tout seul.",
-  "ca.accept_off_note": "L’activer démarre le serveur réseau local de Khayt sur cet ordinateur (Réglages ▸ Connexions), pour que les trancheurs du même Wi‑Fi l’atteignent. Si la boutique n’a pas encore de code PIN LAN, il en est créé un ; un trancheur n’en a jamais besoin.",
+  "ca.accept_off_note": "L’activer démarre le serveur réseau local de Khayt sur cet ordinateur, pour que les trancheurs du même Wi‑Fi l’atteignent. Si la boutique n’a pas encore de code PIN LAN, il en est créé un ; un trancheur n’en a jamais besoin.",
   "ca.address_label": "Adresse pour les trancheurs",
   "ca.octo_key_label": "Clé OctoPrint (trancheur sans le module)",
   "ca.key_show": "Afficher",
@@ -6562,7 +6562,7 @@
   "ca.pair_needs_accept": "Activez d’abord « Accepter les fichiers des trancheurs ».",
   "ca.none_on": "Aucun trancheur associé pour l’instant. Choisissez « Associer un trancheur… », puis dans OrcaSlicer ouvrez l’onglet Khayt et choisissez cet ordinateur ; vérifiez que le nombre à 6 chiffres correspond et approuvez-le ici.",
   "ca.none_off": "Activez « Accepter les fichiers des trancheurs » pour associer un trancheur.",
-  "ca.accept_pin_made": "Un code PIN LAN a été créé pour cette boutique. Vous pouvez le voir ou le changer dans Réglages ▸ Connexions.",
+  "ca.accept_pin_made": "Un code PIN LAN a été créé pour cette boutique. Vous pouvez le voir ou le changer dans les Réglages.",
   "ca.pair_ask_owner": "Associer des trancheurs revient au propriétaire ou à un gérant.",
   "ca.pair_stopped_asking": "{name} a annulé dans le trancheur.",
 };

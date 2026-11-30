@@ -6550,7 +6550,7 @@
   "ca.pair_server_stopped": "局域网服务器未运行。请先启动，再配对切片软件。",
   "ca.accept_title": "接收来自切片软件的文件",
   "ca.accept_sub": "此 Wi‑Fi 上的切片软件会把切片好的文件发送到“来自切片软件”收件箱：装有 Khayt 插件的 OrcaSlicer，或任何能发送到 OctoPrint 打印机的切片软件。不会自动添加或打印任何内容。",
-  "ca.accept_off_note": "开启后，会在这台电脑上启动 Khayt 的局域网服务器（设置 ▸ 连接），让同一 Wi‑Fi 上的切片软件可以连接。若店铺还没有局域网 PIN，会为你生成一个；切片软件永远不需要它。",
+  "ca.accept_off_note": "开启后，会在这台电脑上启动 Khayt 的局域网服务器，让同一 Wi‑Fi 上的切片软件可以连接。若店铺还没有局域网 PIN，会为你生成一个；切片软件永远不需要它。",
   "ca.address_label": "切片软件使用的地址",
   "ca.octo_key_label": "OctoPrint 密钥（未装插件的切片软件）",
   "ca.key_show": "显示",
@@ -6562,7 +6562,7 @@
   "ca.pair_needs_accept": "请先开启“接收来自切片软件的文件”。",
   "ca.none_on": "还没有配对的切片软件。选择“配对切片软件…”，然后在 OrcaSlicer 中打开 Khayt 标签页并选择这台电脑；确认 6 位数字一致后在这里批准。",
   "ca.none_off": "开启“接收来自切片软件的文件”后即可配对切片软件。",
-  "ca.accept_pin_made": "已为此店铺生成局域网 PIN。可在 设置 ▸ 连接 中查看或更改。",
+  "ca.accept_pin_made": "已为此店铺生成局域网 PIN。可在设置中查看或更改。",
   "ca.pair_ask_owner": "配对切片软件需要店主或经理。",
   "ca.pair_stopped_asking": "{name} 在切片软件中取消了。",
 };
