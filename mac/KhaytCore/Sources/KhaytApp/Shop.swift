@@ -1019,6 +1019,10 @@ final class Shop {
     @ObservationIgnored var libraryEpoch = 0
     /// Library writes started and not yet waited for (`settleLibraryWrites`).
     @ObservationIgnored var libraryWrites: [Int: Task<LibraryUndo?, Never>] = [:]
+    /// Each write's undo bookkeeping still to finish: the task that takes a
+    /// write's entry off the undo stack when the write landed nothing
+    /// (`registerUndo(after:named:)`). `settleLibraryWrites` waits for these too.
+    @ObservationIgnored var undoCleanups: [UUID: Task<Void, Never>] = [:]
     var now: Date { clock ?? Date() }
 
     init(source: Source = .sample) {
