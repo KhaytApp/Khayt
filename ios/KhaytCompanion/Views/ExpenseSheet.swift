@@ -18,6 +18,9 @@ struct ExpenseSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
 
+    /// This form's key for what it creates (`KhaytAPIClient.idempotency`):
+    /// Save again after a timeout is the same request, never a second one.
+    @State private var form = UUID().uuidString
     @State private var amount = ""
     @State private var category = "filament"
     @State private var note = ""
@@ -328,7 +331,7 @@ struct ExpenseSheet: View {
             payload.receiptRef = d.draft.receiptRef
         }
         do {
-            try await api.addExpense(payload)
+            try await api.addExpense(payload, form: form)
             dismiss()
         } catch {
             self.error = error.localizedDescription
