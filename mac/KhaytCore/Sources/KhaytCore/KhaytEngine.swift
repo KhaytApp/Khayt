@@ -16715,7 +16715,8 @@ public actor KhaytEngine {
     public func webhookDeliveries(order: JSONValue, effects: [WebhookEffect],
                                   settings: [String: JSONValue], shopName: String,
                                   clientName: String, currency: String,
-                                  at: String, nowMs: Double, owed: Bool = false) throws -> [WebhookDelivery] {
+                                  at: String, nowMs: Double, owed: Bool = false,
+                                  owedType: String = "webhook") throws -> [WebhookDelivery] {
         let asked = effects.map { effect -> JSONValue in
             .object(["kind": .string(effect.kind), "event": .string(effect.event),
                      "newStatus": effect.newStatus.map { JSONValue.string($0) } ?? .null])
@@ -16749,7 +16750,7 @@ public actor KhaytEngine {
                   var payload = KhaytWebhookBus.statusPayload(e.event, a.order, e.newStatus);
                   var owedId = a.owed && typeof KhaytLanOwed !== 'undefined' && a.order && a.order.id
                     ? KhaytLanOwed.effectId(a.order.id, KhaytLanOwed.transitionOf(a.order),
-                                            KhaytLanOwed.kindOf({ type: 'webhook', event: e.event }))
+                                            KhaytLanOwed.kindOf({ type: a.owedType || 'webhook', event: e.event }))
                     : null;
                   var body = KhaytWebhookBus.buildDeliveryBody(e.event, payload, owedId, a.at);
                   for (var j = 0; j < subs.length; j++) {
@@ -16791,7 +16792,7 @@ public actor KhaytEngine {
             [.object(["order": order, "effects": .array(asked),
                       "settings": .object(settings), "shopName": .string(shopName),
                       "clientName": .string(clientName), "currency": .string(currency),
-                      "at": .string(at), "nowMs": .number(nowMs), "owed": .bool(owed)])],
+                      "at": .string(at), "nowMs": .number(nowMs), "owed": .bool(owed), "owedType": .string(owedType)])],
             as: [WebhookDelivery].self)
     }
 

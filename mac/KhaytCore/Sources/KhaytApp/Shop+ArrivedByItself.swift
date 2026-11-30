@@ -17,22 +17,34 @@ import KhaytCore
 @MainActor
 extension Shop {
 
+    /// The `quote_approved` webhooks a customer's approval owes, built from
+    /// the job as approved. Each subscription delivery carries the approval's
+    /// stable id (`lib/lan-owed.js`, kind `quote_approved` — the desktop's
+    /// owed outbox names it so), so the copy put on the queue inside the
+    /// write and the one sent after it are one delivery to a receiver.
+    nonisolated static func approvalWebhooks(job: [String: JSONValue], settings: [String: JSONValue],
+                                             clients: [JSONValue], engine: KhaytEngine) async -> [KhaytEngine.WebhookDelivery] {
+        (try? await engine.webhookDeliveries(
+            order: .object(job),
+            effects: [WebhookEffect(kind: "webhook", event: "quote_approved", newStatus: nil)],
+            settings: DevConnectors.withDev(settings),
+            shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
+            clientName: emailClientName(for: job, in: clients),
+            currency: shopCurrencyOf(settings),
+            at: ISO8601DateFormatter().string(from: Date()),
+            nowMs: Date().timeIntervalSince1970 * 1000, owed: true, owedType: "quote_approved")) ?? []
+    }
+
     /// After a customer's LAN approval has been written: the `quote_approved`
     /// webhook, built by `lib/webhook-bus.js` from the job as approved, and a
     /// line saying it — on screen and, when the app can, as a notification.
     func afterLanApproval(_ approved: JSONValue?) async {
         guard let engine, case .object(let job)? = approved,
               let id = Self.plainString(job["id"]) else { return }
-        let settings = settingsDict
-        let owed = (try? await engine.webhookDeliveries(
-            order: .object(job),
-            effects: [WebhookEffect(kind: "webhook", event: "quote_approved", newStatus: nil)],
-            settings: DevConnectors.withDev(settings),
-            shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-            clientName: Self.emailClientName(for: job, in: clientRows),
-            currency: Self.shopCurrencyOf(settings),
-            at: ISO8601DateFormatter().string(from: Date()),
-            nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+        // The same deliveries, with the same ids, as `applyQuoteApproval` put
+        // on the retry queue inside the approval's write: sent here, each
+        // clears its entry by id (`recordWebhookAttempts`).
+        let owed = await Self.approvalWebhooks(job: job, settings: settingsDict, clients: clientRows, engine: engine)
         let said = words.callIt("ord.client_quote_approved", ["id": .string(id)])
         moveNotices = [said]
         Self.notifyArrival(title: Self.plainString(job["project"]) ?? id, body: said, id: "quote-approved:" + id)
