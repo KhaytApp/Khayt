@@ -6513,7 +6513,7 @@ function sayToSetAgain(data) {
   }).filter(Boolean);
   const sep = (typeof i18n !== 'undefined' && i18n.current === 'ar') ? '، ' : ', ';
   // Titled as what happened, not "Confirm": nothing is being asked but where to go next.
-  confirmModal(t('restore.reenter', { list: names.join(sep) }), { title: t('set.restore_success'), okText: t('nav.settings'), cancelText: t('common.close') })
+  confirmModal(t('restore.reenter', { list: names.join(sep) }), { title: t('restore.done'), okText: t('nav.settings'), cancelText: t('common.close') })
     .then((go) => { if (go && typeof switchTab === 'function') switchTab('settings-tab'); });
   return true;
 }

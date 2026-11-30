@@ -91,7 +91,7 @@ test('a backup holding REAL secrets over an unreadable book: kept as they are, n
 test('secret-names: every secret path has its own area, and every area is in all nine languages', () => {
   for (const p of SECRET_PATHS) assert.notEqual(Names.secretArea(p), 'secret.area.other', p);
   const dir = path.join(__dirname, '..', 'renderer', 'locales');
-  const keys = new Set([...Object.values(Names.AREA), 'secret.area.other', 'secret.area.on', 'restore.reenter']);
+  const keys = new Set([...Object.values(Names.AREA), 'secret.area.other', 'secret.area.on', 'restore.reenter', 'restore.done']);
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
     const g = {}; new Function('globalThis', 'window', fs.readFileSync(path.join(dir, f), 'utf8'))(g, g);
     const d = Object.values(g.KhaytLocales)[0];
