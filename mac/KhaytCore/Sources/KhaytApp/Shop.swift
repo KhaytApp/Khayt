@@ -1000,6 +1000,13 @@ final class Shop {
     @ObservationIgnored var libraryEpoch = 0
     /// Library writes started and not yet waited for (`settleLibraryWrites`).
     @ObservationIgnored var libraryWrites: [Int: Task<LibraryUndo?, Never>] = [:]
+    /// A new job is being written (`createJob`, `sellFromShelf`): the sheet's
+    /// buttons are off and a second press is ignored until it lands.
+    var creatingJob = false
+    /// Which job each New Job sheet made, by the sheet's own key: a press that
+    /// arrives after the first write landed, before the sheet closed, makes
+    /// nothing new (Turki, Nov 30: "I clicked twice … two of the same job").
+    @ObservationIgnored var createdBySheet: [String: String] = [:]
     var now: Date { clock ?? Date() }
 
     init(source: Source = .sample) {
