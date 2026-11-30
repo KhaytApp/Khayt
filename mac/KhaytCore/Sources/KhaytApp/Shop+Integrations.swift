@@ -62,6 +62,7 @@ extension Shop {
     func runIntegrationsPass() async {
         guard let build = source.build, StoreLock.weOwnIt(build) else { return }
         await retryDueWebhooks()
+        await drainOwedMessages()
         await retryDueConnectorEvents()
         await refreshConnectors()
         await retryFailedAccountingPushes()
@@ -73,7 +74,7 @@ extension Shop {
     private func updateSettingsOnDisk(_ change: @escaping (inout [String: JSONValue]) async throws -> Void) async -> Bool {
         guard let build = source.build else { return false }
         do {
-            // lock: callers — recordWebhookAttempts, dropWebhookRetries, sendDigestIfDue
+            // lock: callers — recordWebhookAttempts, dropWebhookRetries, sendDigestIfDue, drainOwedMessages
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
@@ -157,6 +158,130 @@ extension Shop {
     /// Send every queued retry whose time has come, including ones that came
     /// due while the app was closed. A retry for a subscription the shop has
     /// since removed or switched off is dropped, never sent.
+    // MARK: - Owed customer messages
+
+    /// One owed message, built and ready, for `drainOwedMessages`' sender.
+    enum OwedSend {
+        case telegram(TelegramMessage)
+        case email(OrderEmail)
+        case portal(PortalRefresh)
+        case whatsApp(before: JSONValue?, jobId: String)
+    }
+
+    /// Tries before an owed message is given up: one a launch or a pass
+    /// (five minutes) apart, so about half an hour of a provider being down.
+    static let owedGiveUpAfter = 5
+
+    /// Send what moves owe their customers (`settings.lanOwed`, recorded in
+    /// each move's own write by `applyMove`), and mark each done only once it
+    /// has gone: AT LEAST ONCE (Turki, Nov 30). After a move, at launch and
+    /// with every integrations pass, so a quit or a crash between a move and
+    /// its messages leaves them for the next drain, never lost.
+    ///
+    /// Each message is built again from the job as the book has it, by the
+    /// rules that built it at the move, from the kind and status recorded
+    /// (the book holds no copy of a message — see `applyMove`). A job since
+    /// deleted, or a message its settings no longer produce, is done with
+    /// nothing sent. A send that fails stays owed, counted; after
+    /// `owedGiveUpAfter` tries it is given up. `send` is the tests' way in.
+    func drainOwedMessages(send: ((OwedSend) async -> Bool)? = nil) async {
+        guard let engine, let build = source.build, StoreLock.weOwnIt(build),
+              case .array(let list)? = settingsDict["lanOwed"], !list.isEmpty else { return }
+        let deliver: (OwedSend) async -> Bool = send ?? { [weak self] one in
+            guard let self else { return false }
+            switch one {
+            case .telegram(let m): return await self.tell(m)
+            case .email(let m): return await self.post(m)
+            case .portal(let m): return await self.refresh(m)
+            case .whatsApp(let before, let jobId): return await self.sendOwedWhatsApp(before: before, jobId: jobId)
+            }
+        }
+        let settings = settingsDict, clients = clientRows
+        let shopName = Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt"
+        var done: [String] = [], failed: [String] = []
+        for case .object(let entry) in list {
+            guard let orderId = Self.plainString(entry["orderId"]), case .array(let effects)? = entry["effects"] else { continue }
+            let job = orderRows.first { Self.recordId($0) == orderId }.flatMap(Self.asObject)
+            // WhatsApp first, as the move sent it: it writes the customer's log.
+            let ordered = effects.sorted { a, _ in
+                if case .object(let o) = a { return Self.plainString(o["type"]) == "customer_update" }
+                return false
+            }
+            for case .object(let e) in ordered {
+                guard let id = Self.plainString(e["id"]), let type = Self.plainString(e["type"]),
+                      ["telegram", "email", "republish_portal", "customer_update"].contains(type),
+                      !owedInFlight.contains(id) else { continue }
+                owedInFlight.insert(id)
+                defer { owedInFlight.remove(id) }
+                guard let order = job else { done.append(id); continue }
+                let status = Self.plainString(e["newStatus"]) ?? Self.plainString(order["status"]) ?? ""
+                var went = true
+                switch type {
+                case "telegram":
+                    if let m = try? await engine.telegramMessage(order: .object(order), newStatus: status,
+                                                                 settings: settings, currency: Self.shopCurrencyOf(settings)) {
+                        went = await deliver(.telegram(m))
+                    }
+                case "email":
+                    if let m = try? await engine.orderEmail(
+                        order: .object(order), newStatus: status, settings: settings, clients: clients,
+                        shopName: shopName, clientName: Self.emailClientName(for: order, in: clients),
+                        statusLabel: words.callIt("queue." + status, fallback: status)) {
+                        went = await deliver(.email(m))
+                    }
+                case "republish_portal":
+                    if let m = try? await engine.portalRefresh(
+                        order: .object(order), settings: settings, clients: clients, shopName: shopName,
+                        shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
+                        stages: [
+                            words.callIt("track.received", fallback: "Received"),
+                            words.callIt("track.printing", fallback: "Printing"),
+                            words.callIt("track.finishing", fallback: "Finishing"),
+                            words.callIt("track.done", fallback: "Done"),
+                            words.callIt("track.ready", fallback: "Ready for pickup"),
+                        ],
+                        now: Date()) {
+                        went = await deliver(.portal(m))
+                    }
+                default:
+                    went = await deliver(.whatsApp(before: e["before"], jobId: orderId))
+                }
+                if went { done.append(id) } else { failed.append(id) }
+            }
+        }
+        guard !done.isEmpty || !failed.isEmpty else { return }
+        let giveUp = Self.owedGiveUpAfter
+        _ = await updateSettingsOnDisk { s in
+            let (counted, spent) = Self.countOwedTries(s, failed: failed, giveUpAfter: giveUp)
+            guard case .object(let next) = try await engine.lanOwedMarkDone(settings: .object(counted),
+                                                                            ids: done + spent) else { return }
+            s = next
+        }
+    }
+
+    /// `settings` with one more try counted on each `failed` owed effect
+    /// (`macTries`), and the ids that have now had `giveUpAfter`.
+    nonisolated static func countOwedTries(_ settings: [String: JSONValue], failed: [String],
+                                           giveUpAfter: Int) -> ([String: JSONValue], [String]) {
+        guard !failed.isEmpty, case .array(let list)? = settings["lanOwed"] else { return (settings, []) }
+        let failing = Set(failed)
+        var spent: [String] = []
+        let next: [JSONValue] = list.map { entry in
+            guard case .object(var en) = entry, case .array(let effects)? = en["effects"] else { return entry }
+            en["effects"] = .array(effects.map { effect in
+                guard case .object(var e) = effect, let id = plainString(e["id"]), failing.contains(id) else { return effect }
+                let tries = Int(plainNumber(e["macTries"]) ?? 0) + 1
+                e["macTries"] = .number(Double(tries))
+                if tries >= giveUpAfter { spent.append(id) }
+                return .object(e)
+            })
+            return .object(en)
+        }
+        var out = settings
+        out["lanOwed"] = .array(next)
+        return (out, spent)
+    }
+
     func retryDueWebhooks() async {
         guard let engine, let build = source.build, StoreLock.weOwnIt(build) else { return }
         // "Make no internet calls": what is queued WAITS. A retry made now

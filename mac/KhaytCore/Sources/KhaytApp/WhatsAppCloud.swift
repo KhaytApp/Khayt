@@ -176,9 +176,12 @@ extension Shop {
     /// Called BEFORE the move's other deliveries report: writing the log line
     /// starts from a clean `moveProblem`, and a problem said before it would be
     /// wiped.
-    func sendOwedWhatsApp(before: JSONValue?, jobId: Order.ID) async {
+    /// False only when a message that was owed did not go — the one case the
+    /// owed list keeps it for (`drainOwedMessages`).
+    @discardableResult
+    func sendOwedWhatsApp(before: JSONValue?, jobId: Order.ID) async -> Bool {
         guard whatsAppBusinessAccount() != nil,
-              let message = await whatsAppBusinessMessage(before: before, jobId: jobId) else { return }
+              let message = await whatsAppBusinessMessage(before: before, jobId: jobId) else { return true }
         let milestone = whatsAppMilestoneName(message.milestone)
         guard message.send else {
             // Most reasons are quiet — no template for this step, a customer
@@ -188,13 +191,14 @@ extension Shop {
                 moveProblem = words.callIt("mac.wab_not_sent", ["m": .string(milestone)])
                     + " " + whatsAppReason(message.reason)
             }
-            return
+            return true
         }
         if let problem = await sendWhatsAppBusiness(message, jobId: jobId) {
             moveProblem = words.callIt("mac.wab_not_sent", ["m": .string(milestone)]) + " " + problem
-        } else {
-            moveNotices.append(words.callIt("mac.wab_sent", ["m": .string(milestone)]))
+            return false
         }
+        moveNotices.append(words.callIt("mac.wab_sent", ["m": .string(milestone)]))
+        return true
     }
 
     /// Why a WhatsApp Business send did not happen, in the shop's words.

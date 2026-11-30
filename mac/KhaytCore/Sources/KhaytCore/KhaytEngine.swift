@@ -16856,6 +16856,20 @@ public actor KhaytEngine {
             as: String.self)
     }
 
+    /// `settings` with what a move owes recorded (`lib/lan-owed.js record`):
+    /// one entry per move in `settings.lanOwed`, each effect with its stable
+    /// id. The same move recorded twice is recorded once.
+    public func lanOwedRecord(settings: JSONValue, order: JSONValue, effects: [JSONValue]) throws -> JSONValue {
+        try runtime.call2("KhaytLanOwed.record(ARG0 || {}, ARG1, ARG2)",
+                          [settings, order, .array(effects)], as: JSONValue.self)
+    }
+
+    /// `settings` without the owed effects `ids` (`lib/lan-owed.js markDone`).
+    public func lanOwedMarkDone(settings: JSONValue, ids: [String]) throws -> JSONValue {
+        try runtime.call2("KhaytLanOwed.markDone(ARG0 || {}, ARG1)",
+                          [settings, .array(ids.map(JSONValue.string))], as: JSONValue.self)
+    }
+
     public func webhookOwedPending(webhooks: JSONValue, deliveries: [WebhookDelivery],
                                    nowMs: Double, graceMs: Double) throws -> JSONValue {
         let list: [JSONValue] = deliveries.compactMap { d in

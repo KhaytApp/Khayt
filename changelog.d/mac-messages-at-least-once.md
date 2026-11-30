@@ -1,0 +1,1 @@
+- **Mac: messages to your customer about a job (WhatsApp, email, Telegram, the tracking page) are no longer lost if Khayt quits before sending them.** They are saved with the move and sent on the next launch; at worst a customer gets one twice.
