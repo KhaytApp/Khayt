@@ -2409,6 +2409,37 @@ final class KhaytAPIClient: ObservableObject {
     private func request(path: String, method: String, body: Data?, requiresPin: Bool,
                          contentType: String = "application/json",
                          headers: [String: String] = [:]) async throws -> (Data, URLResponse) {
+        guard headers[Self.idempotencyHeader] != nil else {
+            return try await requestOnce(path: path, method: method, body: body, requiresPin: requiresPin,
+                                         contentType: contentType, headers: headers)
+        }
+        // A keyed create the server is still working on answers 409 with
+        // Retry-After: the same request, a moment later, gets its answer.
+        var waits = 0
+        while true {
+            let answer = try await requestOnce(path: path, method: method, body: body, requiresPin: requiresPin,
+                                               contentType: contentType, headers: headers)
+            guard let wait = Self.inFlightWait(answer.1), waits < Self.inFlightTries else { return answer }
+            waits += 1
+            try await Task.sleep(for: .seconds(wait))
+        }
+    }
+
+    /// How many times a keyed create waits on one still in flight before it
+    /// hands the 409 on, which then reads as the server's own error.
+    static let inFlightTries = 5
+
+    /// Seconds to wait when the server says the same key is still in flight
+    /// (409 with Retry-After); nil for any other answer. At most 5 seconds.
+    nonisolated static func inFlightWait(_ response: URLResponse) -> Double? {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 409,
+              let after = http.value(forHTTPHeaderField: "Retry-After"),
+              let seconds = Double(after.trimmingCharacters(in: .whitespaces)), seconds.isFinite else { return nil }
+        return min(5, max(0.2, seconds))
+    }
+
+    private func requestOnce(path: String, method: String, body: Data?, requiresPin: Bool,
+                             contentType: String, headers: [String: String]) async throws -> (Data, URLResponse) {
         let url = try makeURL(path: path)
         guard requiresPin else { return try await send(url, method: method, body: body, auth: .none, contentType: contentType, headers: headers) }
         guard let device = usableDevice else { return try await send(url, method: method, body: body, auth: .pin, contentType: contentType, headers: headers) }

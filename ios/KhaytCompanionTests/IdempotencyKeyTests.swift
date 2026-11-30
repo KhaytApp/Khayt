@@ -68,6 +68,26 @@ final class IdempotencyKeyTests: XCTestCase {
         XCTAssertNil(KeyedMac.keys[1], "a caller with no form sends no key, as before")
     }
 
+    func testAKeyStillInFlightIsAskedAgainWithTheSameKey() async throws {
+        let (api, restore) = client()
+        defer { restore() }
+        KeyedMac.inFlightFirst = true
+        try await api.createOrder(draft("Bracket"), form: "F-9")
+        XCTAssertEqual(KeyedMac.keys.count, 2, "the 409 is waited out, then answered")
+        XCTAssertEqual(KeyedMac.keys[0], KeyedMac.keys[1])
+    }
+
+    func testOnlyA409WithRetryAfterIsWaitedOn() {
+        func answer(_ status: Int, _ headers: [String: String]) -> URLResponse {
+            HTTPURLResponse(url: URL(string: "http://x.invalid")!, statusCode: status, httpVersion: nil, headerFields: headers)!
+        }
+        XCTAssertEqual(KhaytAPIClient.inFlightWait(answer(409, ["Retry-After": "1"])), 1)
+        XCTAssertEqual(KhaytAPIClient.inFlightWait(answer(409, ["Retry-After": "600"])), 5, "never longer than 5 s")
+        XCTAssertNil(KhaytAPIClient.inFlightWait(answer(409, [:])), "another conflict is the server's answer")
+        XCTAssertNil(KhaytAPIClient.inFlightWait(answer(422, ["Retry-After": "1"])))
+        XCTAssertNil(KhaytAPIClient.inFlightWait(answer(201, [:])))
+    }
+
     func testTheKeyIsInTheAgreedShape() {
         let (api, restore) = client()
         defer { restore() }
@@ -94,7 +114,8 @@ final class KeyedMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var keys: [String?] = []
     nonisolated(unsafe) static var bodies: [Data] = []
     nonisolated(unsafe) static var timeOutFirst = false
-    static func reset() { keys = []; bodies = []; timeOutFirst = false }
+    nonisolated(unsafe) static var inFlightFirst = false
+    static func reset() { keys = []; bodies = []; timeOutFirst = false; inFlightFirst = false }
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-keyed.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -104,6 +125,15 @@ final class KeyedMac: URLProtocol, @unchecked Sendable {
         if Self.timeOutFirst {
             Self.timeOutFirst = false
             client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
+        if Self.inFlightFirst {
+            Self.inFlightFirst = false
+            let busy = HTTPURLResponse(url: request.url!, statusCode: 409, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "application/json", "Retry-After": "1"])!
+            client?.urlProtocol(self, didReceive: busy, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"error":"in-flight"}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
             return
         }
         let path = request.url?.path ?? ""
