@@ -106,7 +106,7 @@ struct LanKeepAliveTests {
                 $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
             }
             guard ok == 0 else { close(fd); break }
-            var tv = timeval(tv_sec: 10, tv_usec: 0)
+            var tv = timeval(tv_sec: Int(Self.patience), tv_usec: 0)
             setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
             let text = Data("GET /manifest.json HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".utf8)
             _ = text.withUnsafeBytes { write(fd, $0.baseAddress, text.count) }
@@ -133,6 +133,14 @@ struct LanKeepAliveTests {
 
     struct Answer: Sendable { let status: Int; let connection: String; let closedAfter: Bool }
 
+    /// How long the test's own client waits for an answer. Not what any test
+    /// proves — both are about WHICH connection answers, not how fast — but a
+    /// client that gives up is a failure: 10 s did once in a full suite (Nov
+    /// 30), where the server answers through a main actor every parallel suite
+    /// shares. 120 s, as the other LAN test helpers wait (#2803). When a read
+    /// ends early, `exchange` says whether the server hung up or nothing came.
+    nonisolated static let patience: TimeInterval = 120
+
     nonisolated static func exchange(port: UInt16) -> [Answer] {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return [] }
@@ -145,7 +153,7 @@ struct LanKeepAliveTests {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         guard ok == 0 else { return [] }
-        var tv = timeval(tv_sec: 10, tv_usec: 0)
+        var tv = timeval(tv_sec: Int(Self.patience), tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
         var pending = Data()
         func send(_ text: String) {
@@ -172,15 +180,25 @@ struct LanKeepAliveTests {
                     }
                 }
                 let n = read(fd, &buf, buf.count)
-                guard n > 0 else { return nil }
+                guard n > 0 else {
+                    // Which it was: the server hung up (0), or nothing came in time (-1).
+                    lastEnd = n == 0 ? "closed by the server" : "read failed: errno \(errno) after \(Int(-started.timeIntervalSinceNow)) s"
+                    return nil
+                }
                 pending.append(contentsOf: buf[0..<n])
             }
         }
+        var lastEnd = ""
+        var started = Date()
         var out: [Answer] = []
         let get = "GET /manifest.json HTTP/1.1\r\nHost: 127.0.0.1\r\n"
         for (i, extra) in ["", "", "Connection: close\r\n"].enumerated() {
+            started = Date()
             send(get + extra + "\r\n")
-            guard let (status, connection) = readOne() else { break }
+            guard let (status, connection) = readOne() else {
+                out.append(Answer(status: -1, connection: lastEnd, closedAfter: false))
+                break
+            }
             var closed = false
             if i == 2 {
                 var byte: UInt8 = 0
