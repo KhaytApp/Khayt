@@ -1790,6 +1790,9 @@ final class KhaytAPIClient: ObservableObject {
         do {
             return try await libraryFromMac(query: query, folder: folder, offset: offset, limit: limit, filter: filter)
         } catch {
+            // A search typed over: the screen asked again and dropped this
+            // one. Not "away from the shop", and no page from the copy.
+            if Self.isCancellation(error) { throw CancellationError() }
             // Away from the shop: the copy that came with the cloud sync.
             guard Self.isUnreachable(error) || isMissingRoute(error) else { throw error }
             guard let rows = book?.library() else {
@@ -1831,7 +1834,9 @@ final class KhaytAPIClient: ObservableObject {
             libraryMacDownSince = nil
             return page
         } catch {
-            if Self.isUnreachable(error) { libraryMacDownSince = Date() }
+            // A cancelled question says nothing about the Mac: marking it
+            // down sent every search for the next minute to the phone's copy.
+            if Self.isUnreachable(error), !Self.isCancellation(error) { libraryMacDownSince = Date() }
             throw error
         }
     }
@@ -2281,6 +2286,14 @@ final class KhaytAPIClient: ObservableObject {
             servingCachedSince = cached.storedAt
             return cached.value
         }
+    }
+
+    /// The asking task was cancelled (a screen that asked again, or went
+    /// away), which `send` hands on as a transport error like any other.
+    nonisolated static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if case KhaytAPIError.transport(let inner) = error { return isCancellation(inner) }
+        return (error as? URLError)?.code == .cancelled
     }
 
     /// Could not reach the desktop at all — as opposed to reaching it and being
