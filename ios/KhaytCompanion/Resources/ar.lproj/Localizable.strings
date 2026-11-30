@@ -545,6 +545,7 @@
 "intake.take" = "خذه";
 "intake.dismiss" = "تجاهل";
 "intake.take.needs_book" = "أخذ طلب إلى الطابور يحتاج دفتر الورشة على هذا الهاتف.";
+"intake.take.already" = "أُخذ هذا الطلب إلى الطابور من قبل.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "يُحفظ على هذا الهاتف ويُرسل إلى الماك الآن.";

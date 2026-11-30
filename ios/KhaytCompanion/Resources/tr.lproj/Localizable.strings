@@ -545,6 +545,7 @@
 "intake.take" = "Al";
 "intake.dismiss" = "Yok say";
 "intake.take.needs_book" = "Bir talebi sıraya almak için dükkânın defterinin bu telefonda olması gerekir.";
+"intake.take.already" = "Bu talep zaten sıraya alındı.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "Bu telefona kaydedildi ve şimdi Mac’e gönderildi.";

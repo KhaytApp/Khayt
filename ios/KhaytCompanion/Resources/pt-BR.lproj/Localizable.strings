@@ -545,6 +545,7 @@
 "intake.take" = "Aceitar";
 "intake.dismiss" = "Dispensar";
 "intake.take.needs_book" = "Aceitar uma solicitação na fila exige o livro da oficina neste iPhone.";
+"intake.take.already" = "Esta solicitação já foi aceita na fila.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "Salvo neste iPhone e enviado ao Mac agora.";

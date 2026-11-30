@@ -233,6 +233,7 @@ struct ExpenseSheet: View {
     /// so the card names it as the book now does. The form keeps what the
     /// person has already changed: only the card is redrawn.
     private func addSupplier(_ seller: KhaytEngine.ReceiptDraft.NewSupplier) async {
+        guard !addingSupplier else { return }
         addingSupplier = true
         defer { addingSupplier = false }
         do {
@@ -306,6 +307,8 @@ struct ExpenseSheet: View {
     }
 
     private func save() async {
+        // One save at a time: two taps before the first Task ran both saved.
+        guard !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }

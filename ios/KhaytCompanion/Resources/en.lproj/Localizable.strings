@@ -545,6 +545,7 @@
 "intake.take" = "Take it";
 "intake.dismiss" = "Dismiss";
 "intake.take.needs_book" = "Taking a request into the queue needs the shop’s book on this phone.";
+"intake.take.already" = "This request has already been taken into the queue.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "Saved on this phone and sent to the Mac now.";

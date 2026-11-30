@@ -1232,17 +1232,40 @@ final class KhaytAPIClient: ObservableObject {
     /// `declined`, not `converted`, so without a book the phone could make the
     /// order but not say where the request went; a request left sitting there
     /// would be taken twice.
+    ///
+    /// Once only. The job and the request's conversion are written together,
+    /// with nothing awaited between them, and only then sent on. It used to
+    /// create the job, wait a whole round to the Mac, and convert after: the
+    /// request still read as waiting all that time, so a reload offered Take
+    /// again and a second tap made a second job (the Mac's double "take a
+    /// job", Nov 30). A request no longer waiting in the book is refused.
     func takeWaiting(_ item: WaitingListItem) async throws {
-        guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("intake.take.needs_book")) }
+        guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("intake.take.needs_book")) }
         var draft = NewOrderDraft()
         draft.project = item.displayTitle
         draft.client = item.clientName ?? ""
         draft.material = item.material ?? ""
         if let est = item.estValue, est > 0 { draft.price = String(est) }
-        try await createOrder(draft)
-        try BookWriter(book: book).setWaitingStatus(id: item.id, to: "converted")
+        guard !draft.project.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw KhaytAPIError.server(L10n.tr("error.project_required"))
+        }
+        let machines = (try? await reader.machines()) ?? []
+        // Read after the last await: from here to the conversion nothing yields.
+        guard Self.stillWaiting(item.id, in: try book.read()) else {
+            throw KhaytAPIError.server(L10n.tr("intake.take.already"))
+        }
+        let writer = BookWriter(book: book)
+        _ = try writer.addOrder(draft, machines: machines)
+        try writer.setWaitingStatus(id: item.id, to: "converted")
         await refreshPendingCount()
         await deliverPending()
+    }
+
+    /// Whether a request is still on the book's waiting list. Taking or
+    /// declining one moves it to `waitingListHistory`.
+    nonisolated static func stillWaiting(_ id: String, in store: [String: JSONValue]) -> Bool {
+        guard case .array(let rows)? = store["waitingList"] else { return false }
+        return rows.contains { if case .object(let o) = $0 { return o["id"] == .string(id) } else { return false } }
     }
 
     /// Mark a finished job as sent: `shippedAt`, by the shop's own
