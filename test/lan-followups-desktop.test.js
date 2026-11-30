@@ -133,7 +133,9 @@ test('main refuses the mint and guards the save; the window hides both controls 
   assert.ok(mint.indexOf('mayManageTokens') < mint.indexOf('generateToken'), 'checked before anything is minted');
   // Against the book on disk, or main's own copy when the disk cannot be read (#2592).
   assert.match(main, /ApiTokens\.guardTokenSave\(merged, guardDisk\)/);
-  assert.match(main, /guardDisk = readStoreDecryptedFromDisk\(\)/);
+  // Read ONCE a save (hang plan B): the guards' copy is that read, the merge gets its own clone.
+  assert.match(main, /const disk0 = readStoreDecryptedFromDisk\(\);\s*let merged = mergeStoreSecretsFromDisk\(normalized, disk0 \? JSON\.parse\(JSON\.stringify\(disk0\)\) : disk0\);\s*const refused = \[\];\s*let guardDisk = disk0;/);
+  assert.match(main, /if \(!guardDisk \|\| !guardDisk\.settings\) guardDisk = \(lanServerStore && lanServerStore\.settings\) \? lanServerStore : guardDisk;/, 'and main\'s own copy when the disk cannot be read');
   const settingsJs = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'settings.js'), 'utf8');
   assert.match(settingsJs, /operatorCan\('security', 'edit'\)/);
   assert.match(settingsJs, /\$\{mayManage \? `<button class="btn danger small" data-act="revoke-api-token"/);
