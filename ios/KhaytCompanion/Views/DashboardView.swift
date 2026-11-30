@@ -610,6 +610,8 @@ struct DashboardView: View {
             // A failed move used to be a haptic and nothing else (F4).
             moveNotes = [error.localizedDescription]
             CompanionHaptics.warning()
+            // No answer to the move: show the list as the Mac has it now.
+            if error is MoveUnconfirmed { await load() }
         }
     }
 }

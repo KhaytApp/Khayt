@@ -2033,12 +2033,25 @@ final class KhaytAPIClient: ObservableObject {
         }
         let encodedId = try encodeOrderIdForPath(orderId)
         let body = try JSONEncoder().encode(["status": status])
-        let (data, response) = try await request(
-            path: "/api/orders/\(encodedId)",
-            method: "PATCH",
-            body: body,
-            requiresPin: true
-        )
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await request(
+                path: "/api/orders/\(encodedId)",
+                method: "PATCH",
+                body: body,
+                requiresPin: true
+            )
+        } catch where Self.mayHaveLanded(error) {
+            // The PATCH went out and no answer came back: the Mac may well
+            // have moved it (it answers before sending the shop's messages,
+            // #2803, but a slow Wi-Fi still loses replies). Ask the Mac what
+            // the job says now rather than call a saved move a failure.
+            switch await movedOnMac(orderId: orderId, to: status) {
+            case true?: return []
+            case false?: throw MoveUnconfirmed.notMoved
+            case nil: throw MoveUnconfirmed.unknown
+            }
+        }
         // A refusal (locked pairing, bad stage) must surface, not look saved.
         // The shop's rule refusing the move says why, in this app's words.
         if let http = response as? HTTPURLResponse,
@@ -2047,6 +2060,32 @@ final class KhaytAPIClient: ObservableObject {
         }
         try ensureOK(data, response)
         return []
+    }
+
+    /// A write that went out with no answer back: timed out, or the
+    /// connection dropped mid-way. Unlike "could not connect", the Mac may
+    /// have done it.
+    nonisolated static func mayHaveLanded(_ error: Error) -> Bool {
+        guard case KhaytAPIError.transport(let inner) = error, let url = inner as? URLError else { return false }
+        return url.code == .timedOut || url.code == .networkConnectionLost
+    }
+
+    /// After a move with no answer: is the job at `status` on the Mac now?
+    /// Read fresh from the Mac, never the cached queue, which still holds the
+    /// stage from before the move. True or false when the Mac answered; nil
+    /// when it did not, or the job is in neither the queue nor the log.
+    private func movedOnMac(orderId: String, to status: String) async -> Bool? {
+        func fresh<T: Decodable>(_ path: String, as: T.Type) async -> T? {
+            guard let (data, response) = try? await request(path: path, method: "GET", body: nil, requiresPin: true),
+                  let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else { return nil }
+            return try? JSONDecoder().decode(T.self, from: data)
+        }
+        guard let queue = await fresh("/api/queue", as: [QueueOrder].self) else { return nil }
+        if let job = queue.first(where: { $0.id == orderId }) { return job.status == status }
+        // Done or cancelled leaves the queue: the order log still has it.
+        guard let log = await fresh("/api/orders?limit=200", as: [OrderLogEntry].self),
+              let job = log.first(where: { $0.id == orderId }) else { return nil }
+        return job.status == status
     }
 
     /// `onlyWhilePrinting` is "Printing on": written only to a job that is
@@ -3069,6 +3108,22 @@ extension KhaytAPIClient {
         case "denied": return .denied
         case "expired": return .expired
         default: return .unknown
+        }
+    }
+}
+
+/// A stage move the Mac did not answer (`updateOrderStatus`), after asking
+/// it what the job says now.
+enum MoveUnconfirmed: Error, LocalizedError, Equatable {
+    /// The Mac answered the re-read: the job is not at the new stage.
+    case notMoved
+    /// The Mac did not answer that either: the move may have saved.
+    case unknown
+
+    var errorDescription: String? {
+        switch self {
+        case .notMoved: return L10n.tr("move.unconfirmed.not_moved")
+        case .unknown: return L10n.tr("move.unconfirmed.unknown")
         }
     }
 }
