@@ -30,7 +30,7 @@ struct LibraryPrintHistoryTests {
         #expect(!Shop.jumpDay(gripper).isEmpty)
 
         // The phone's library payload carries it.
-        let page = shop.phoneLibrary(q: "gripper", folder: "", offset: 0, limit: 50)
+        let page = await shop.phoneLibrary(q: "gripper", folder: "", offset: 0, limit: 50)
         guard case .object(let o) = page, case .array(let items)? = o["items"],
               let item = items.first(where: {
                   if case .object(let r) = $0, case .string("PF-sample-gripper")? = r["id"] { true } else { false }

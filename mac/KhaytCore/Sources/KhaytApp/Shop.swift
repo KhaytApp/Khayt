@@ -936,6 +936,11 @@ final class Shop {
     /// now, so two loads can be in flight at once — and the one that started
     /// first must not finish last and put the older book on screen.
     private(set) var loadGeneration = 0
+    /// The newest load that ran to its end without being overtaken: the book
+    /// it read is the one on screen.
+    @ObservationIgnored private var loadsFinished = 0
+    /// Overtaken loads, each waiting for a newer one to put its book up.
+    @ObservationIgnored private var loadWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// TESTS ONLY: run between a load's read of the book and its use of it,
     /// so a test can land a library write in exactly that gap. Nothing in
@@ -1032,7 +1037,33 @@ final class Shop {
     /// screens are built against. Everything the day reaches — the rebasing of
     /// the sample's dates, and the projection that reads them — takes it from
     /// here, so the two cannot be asked about different days.
+    ///
+    /// ── IT RETURNS WITH THE NEWEST BOOK UP ───────────────────────────────
+    ///
+    /// A load that a newer one overtook stopped there and returned AT ONCE,
+    /// before the newer load had put anything up — so a caller that wrote the
+    /// book, awaited its reload and then read the screen's rows read the rows
+    /// from before its own write (two load flakes, Nov 30, reproduced by
+    /// `overtakenLoadWaitsForTheNewer`: the background reloads a load starts,
+    /// part ids and slicer figures, landing in that window). Now an overtaken
+    /// load returns only once a load at least as new as the newest started has
+    /// put its book up.
     func load(_ next: Source, asOf pinned: Date? = nil) async {
+        let mine = loadGeneration &+ 1
+        await loadOnce(next, asOf: pinned)
+        if loadGeneration == mine {
+            loadsFinished = max(loadsFinished, mine)
+            let waiting = loadWaiters
+            loadWaiters = []
+            for waiter in waiting { waiter.resume() }
+        } else {
+            while loadsFinished < loadGeneration {
+                await withCheckedContinuation { loadWaiters.append($0) }
+            }
+        }
+    }
+
+    private func loadOnce(_ next: Source, asOf pinned: Date?) async {
         let day = pinned ?? Date()
         clock = pinned
         // ANOTHER BOOK: its staff are not this one's. Closed until its levels
@@ -1040,7 +1071,7 @@ final class Shop {
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
         let sourceChanged = source != next
-        if sourceChanged { lockReady = false; lockSessionId = nil; clearPrivacyProblem() }
+        if sourceChanged { lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem() }
         source = next
         problem = nil
         skipped = []
@@ -2702,6 +2733,11 @@ final class Shop {
     /// The workshop's temperature and humidity readings (`store.envLogs`),
     /// raw — `lib/env-log.js` reads them (`Shop+EnvLog.swift`).
     private(set) var envLogRows: [JSONValue] = []
+
+    /// The owner a recovery code vouched for, waiting for the new PIN that
+    /// must be saved before anyone is signed in (`finishRecovery`). Memory
+    /// only, like `lockSessionId`: gone on quit, so nothing half-done survives.
+    @ObservationIgnored var lockRecoveredOwner: String?
 
     /// Who is signed in on THIS Mac, by operator id — nil is nobody.
     ///
