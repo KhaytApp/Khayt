@@ -1,0 +1,1 @@
+- **Mac: Slice & print opens the choice sheet first, every time.** It shows the printer (and why that one), the process, what is loaded, and the head each filament prints from. A colour no head holds stops the send until you choose a loaded head as a substitute, on purpose: for this send only, or for the job too with "Use for this job too".

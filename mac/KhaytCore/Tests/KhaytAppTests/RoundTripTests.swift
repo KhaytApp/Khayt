@@ -759,6 +759,7 @@ struct RoundTripTests {
         "saveFilterPreset": "the caller of editSettingsList(.savedFilters, .add) with a new entry in the desktop's eight-key shape; no stored entry is re-encoded (OrderFlowParityTests.filterSaved)",
         "saveCsvImport": "only appends NEW records built by lib/csv-import.js plan inside the write chain; no existing record is opened or re-encoded (OrderFlowParityTests.csvImport, test/csv-import.test.js)",
         "saveOperator": "sets only the fields the sheet changed on the stored record in place (Shop.writeOperator) and never re-encodes it; OperatorsTests.editKeepsFields proves pinHash and every other field survive",
+        "saveFilamentSubstitutes": "sets only order.filamentSubstitutes on the stored job in place, inside the write chain, and never re-encodes the record; the list is Shop.mergedSubstitutes of the one read back (SliceChoiceTests.merged)",
     ]
 
     @Test("every save path is round-trip tested or says why it need not be")

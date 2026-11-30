@@ -169,7 +169,10 @@ import KhaytCore
         let menus = MenuCoverageTests.source("Menus.swift")
         #expect(menus.contains("shop.openConverter(file, targetId: profile.id)"))
         let send = MenuCoverageTests.source("SendToPrinterSheet.swift")
-        #expect(send.contains("shop.sliceAndSend(file, machineId: id, startPrint: go, jobId: jobId)"))
+        // Through the choice sheet, every time (Turki, Nov 30): it slices with the choices.
+        #expect(send.contains("shop.askSliceChoice(file, machineId: id, startPrint: go, jobId: jobId)"))
+        let choice = MenuCoverageTests.source("Shop+SliceChoice.swift")
+        #expect(choice.contains("await sliceAndSend(request.model, machineId: request.machineId"))
         #expect(send.contains("shop.modelFiles(for: job)"), "the job's models are not offered")
         // Slicing is a three-minute blocking call: on its own queue, never the
         // main thread nor the cooperative pool.

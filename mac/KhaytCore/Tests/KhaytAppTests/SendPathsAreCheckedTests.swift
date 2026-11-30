@@ -36,7 +36,8 @@ struct SendPathsAreCheckedTests {
     @Test("Slice & print sends through sendToPrinter, with the head check and the picture before it")
     func sliceAndSendPath() throws {
         let prep = try #require(Self.sources().first { $0.name == "Shop+PrintPrep.swift" }?.text)
-        #expect(prep.contains("heads: headTarget(for: machine, jobId: jobId)"))
+        // With the shop's choices on the sheet (`SliceChoiceSheet`), Nov 30.
+        #expect(prep.contains("heads: headTarget(for: machine, jobId: jobId, chosen: chosen)"))
         #expect(prep.contains("if let said = input.said {"))
         let picture = try #require(prep.range(of: "SlicerPicture.add(to: gcode"))
         let send = try #require(prep.range(of: "await sendToPrinter(gcode"))

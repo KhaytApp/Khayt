@@ -2419,6 +2419,8 @@ final class Shop {
     // Stored for "Sending a file to a printer" (Shop+Printers.swift).
     /// The job a file is being sent for, while the Send sheet is open.
     var pendingSend: PendingHold?
+    /// A Slice & print waiting on its choice sheet (`SliceChoiceSheet`).
+    var pendingSliceChoice: SliceChoiceRequest?
     /// What the last send said, beside the button that made it.
     var sendNote: String?
     /// The machine a model is being sliced for, while the slicer runs

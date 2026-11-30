@@ -40,6 +40,9 @@ enum SlicerProject {
         /// Which printer it was sliced for (`printerFor`'s source): "job",
         /// "project" or "last-used". Carried for the choice sheet.
         var printerSource: String? = nil
+        /// The substitutes the shop chose on the sheet, as the slice made them
+        /// (`forSlice`'s `substituted`), for the send's own line.
+        var substituted: [KhaytEngine.Substituted] = []
     }
 
     /// Which printer, and what its heads hold, for a slice that has to land on
@@ -54,6 +57,12 @@ enum SlicerProject {
         let lang: String
         /// The shop's words for `KhaytEngine.headCheckKeys`.
         let templates: [String: String]
+        /// The shop's own heads on the choice sheet, for THIS send
+        /// ({ filament index: head }); empty for none.
+        var chosen: [Int: Int] = [:]
+        /// The job's saved substitutes (`order.filamentSubstitutes`, "Use for
+        /// this job too"), as the shared rule reads them.
+        var substitutes: JSONValue = .array([])
     }
 
     // MARK: - The mesh, as the rule writes it

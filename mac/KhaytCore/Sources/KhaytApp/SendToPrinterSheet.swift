@@ -219,7 +219,8 @@ struct SendToPrinterSheet: View {
         // The job goes with it, so the job records the machine that ran it.
         let jobId = subject.id
         if slicesFirst {
-            Task { await shop.sliceAndSend(file, machineId: id, startPrint: go, jobId: jobId) }
+            // Through the choice sheet, every time (Turki, Nov 30).
+            Task { await shop.askSliceChoice(file, machineId: id, startPrint: go, jobId: jobId) }
         } else {
             Task { await shop.sendToPrinter(file, machineId: id, startPrint: go, jobId: jobId) }
         }

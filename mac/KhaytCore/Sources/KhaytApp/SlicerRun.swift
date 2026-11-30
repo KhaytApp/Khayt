@@ -193,45 +193,32 @@ enum SlicerRun {
         var want: JSONValue? = nil
         var colours: [String]? = nil
         var moved: String? = nil
+        var substituted: [KhaytEngine.Substituted] = []
         if let heads, ["add-config", "replace-config", "stl"].contains(plan) {
-            let settingsXml = zipped.flatMap { Self.member(model, entries: $0, name: SlicerProject.modelSettingsMember) }
-            var filaments: [KhaytEngine.ProjectFilament] = []
-            if plan == "replace-config", let config,
-               let all = try? await engine.projectFilaments(config), !all.isEmpty {
-                let used = (try? await engine.usedFilaments(modelSettings: settingsXml ?? "")) ?? [0]
-                filaments = all.filter { used.contains($0.index) }
+            // ONE RULE (`lib/head-map.js forSlice`, the desktop's too): the
+            // filaments (with the job's saved substitutes), their heads (the
+            // shop's choices on the sheet win), one preset per head, the
+            // objects moved. A problem the shop did not answer still stops it.
+            let facts = Self.headFacts(model, entries: zipped, plan: plan)
+            var input = Self.headInput(plan: plan, config: config, facts: facts, heads: heads)
+            if case .object(var o) = input {
+                o["baseSettings"] = .string(facts.base)
+                o["chosen"] = .object(Dictionary(uniqueKeysWithValues: heads.chosen.map {
+                    (String($0.key), JSONValue.number(Double($0.value))) }))
+                input = .object(o)
             }
-            if filaments.isEmpty {
-                let used = settingsXml == nil ? [0] : ((try? await engine.usedFilaments(modelSettings: settingsXml ?? "")) ?? [0])
-                filaments = used.map { .init(index: $0, type: heads.material ?? "PLA", colour: "", preset: "") }
+            guard let slice = try? await engine.headForSlice(input) else {
+                return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: "")
             }
-            let painted = zipped.map { Self.painted(model, entries: $0) } ?? false
-            guard let check = try? await engine.headCheck(filaments: filaments, loaded: heads.loaded, painted: painted,
-                                                          templates: heads.templates, lang: heads.lang,
-                                                          printer: heads.printer)
-            else { return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: "") }
-            guard check.ok, let map = check.map else {
-                return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: check.said)
+            guard slice.ok, let filaments = slice.want, let xml = slice.modelSettings else {
+                let said = (try? await engine.headSay(slice.verdict ?? .null, templates: heads.templates,
+                                                      lang: heads.lang, printer: heads.printer)) ?? ""
+                return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: said)
             }
-            let slots = (try? await engine.headSlots(map.assign, count: heads.count)) ?? []
-            let byIndex = Dictionary(filaments.map { ($0.index, $0) }, uniquingKeysWith: { a, _ in a })
-            want = .object(["filaments": .array(slots.map { slot in
-                guard let i = slot, let f = byIndex[i] else { return .null }
-                return .object(["type": .string(f.type), "preset": .string(f.preset)])
-            })])
-            // What each head is said to hold: the filament's own colour, or —
-            // for a model that names none — the colour loaded on that head.
-            colours = slots.enumerated().map { head, slot in
-                if let i = slot, let c = byIndex[i]?.colour, !c.isEmpty { return c }
-                return heads.loaded.first { $0.slot == head }?.hex ?? "#FFFFFF"
-            }
-            let base = settingsXml ?? SlicerProject.modelSettings(
-                objectIds: plan == "stl" ? ["1"] : zipped.map { Self.buildObjectIds(model, entries: $0) } ?? ["1"])
-            guard let remapped = try? await engine.remapExtruders(modelSettings: base, assign: map.assign, painted: painted),
-                  remapped.ok, let xml = remapped.xml else {
-                return SlicerProject.Prepared(model: model, problem: nil, stops: true, said: check.said)
-            }
+            want = filaments
+            colours = slice.colours
             moved = xml
+            substituted = slice.substituted ?? []
         }
         // WHICH printer (`printerFor`, the shared rule): the job's machine,
         // then the project's own printer, then the slicer's last one. A U1
@@ -254,7 +241,107 @@ enum SlicerRun {
                                                    filament: presets, colours: want != nil ? colours : nil,
                                                    modelSettings: moved, engine: engine, outDir: outDir)
         prepared.printerSource = choice.printerSource
+        prepared.substituted = substituted
         return prepared
+    }
+
+    /// What the shared head rules read from a 3MF: its own object settings
+    /// (nil for none), whether it is painted, and the settings to move.
+    struct HeadFacts { let settingsXml: String?; let painted: Bool; let base: String }
+
+    static func headFacts(_ model: URL, entries zipped: [Zip.Entry]?, plan: String) -> HeadFacts {
+        let settingsXml = zipped.flatMap { Self.member(model, entries: $0, name: SlicerProject.modelSettingsMember) }
+        let painted = zipped.map { Self.painted(model, entries: $0) } ?? false
+        let base = settingsXml ?? SlicerProject.modelSettings(
+            objectIds: plan == "stl" ? ["1"] : zipped.map { Self.buildObjectIds(model, entries: $0) } ?? ["1"])
+        return HeadFacts(settingsXml: settingsXml, painted: painted, base: base)
+    }
+
+    /// The input `proposal` and `forSlice` take, as main.js builds it.
+    static func headInput(plan: String, config: JSONValue?, facts: HeadFacts,
+                          heads: SlicerProject.HeadTarget) -> JSONValue {
+        let loaded: [JSONValue] = heads.loaded.map { h in
+            var o: [String: JSONValue] = ["slot": .number(Double(h.slot))]
+            if let hex = h.hex { o["hex"] = .string(hex) }
+            if let m = h.material { o["material"] = .string(m) }
+            if let r = h.runout { o["runout"] = .bool(r) }
+            return .object(o)
+        }
+        var o: [String: JSONValue] = [
+            "plan": .string(plan), "painted": .bool(facts.painted), "loaded": .array(loaded),
+            "count": .number(Double(heads.count)), "substitutes": heads.substitutes,
+            "settingsXml": facts.settingsXml.map(JSONValue.string) ?? .null,
+        ]
+        if let config { o["projectConfig"] = config }
+        if let material = heads.material { o["material"] = .string(material) }
+        return .object(o)
+    }
+
+    // MARK: - The choice sheet's question
+
+    /// What a Slice & print WOULD slice (`hub:slice-plan`): for which printer
+    /// (and which rule chose it), with which process, and each filament's
+    /// proposed head — or that the project is sliced as it is. Reads; slices
+    /// nothing, writes nothing.
+    struct SlicePlan: Sendable {
+        /// Sliced with the project's own settings, on the heads it names.
+        var asIs = false
+        var proposal: KhaytEngine.HeadProposal? = nil
+        var machine: String? = nil
+        var process: String? = nil
+        /// `printerFor`'s source: "job", "project" or "last-used".
+        var printerFrom: String? = nil
+        /// Why it cannot slice at all (no presets, packed profiles): said, and
+        /// Slice & check stays off.
+        var problem: String? = nil
+    }
+
+    static func slicePlan(engine: KhaytEngine, slicer: KhaytEngine.Slicer, template: String, model: URL,
+                          heads: SlicerProject.HeadTarget?, jobPrinter: String?) async -> SlicePlan {
+        guard (try? await engine.slicerFamily(path: slicer.path)) == "orca",
+              (try? await engine.usesDefaultSliceArgs(template: template, slicer: slicer.path)) == true
+        else { return SlicePlan(asIs: true) }
+        let zipped = model.pathExtension.lowercased() == "3mf" ? (try? Zip.entries(of: model)) : nil
+        let entries = zipped?.map(\.name)
+        let config = Self.projectConfig(model, entries: zipped)
+        let foreign = (try? await engine.foreignProject(config)) == true
+        guard (try? await engine.needsPresets(model: model.path, entries: entries, projectConfig: config)) == true,
+              let plan = try? await engine.slicerProjectPlan(model: model.path, entries: entries, foreign: foreign)
+        else { return SlicePlan(asIs: true) }
+        if plan == "unsupported" {
+            return SlicePlan(problem: "Khayt can slice an STL or a 3MF with this slicer. Open this file in the slicer itself.")
+        }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        var isDir: ObjCBool = false
+        guard let roots = (try? await engine.presetRoots(slicer: slicer.path, home: home))?
+            .first(where: { FileManager.default.fileExists(atPath: $0.dir, isDirectory: &isDir) && isDir.boolValue })
+        else { return SlicePlan(problem: "Open the slicer once and pick your printer, so Khayt can use its settings.") }
+        var out = SlicePlan()
+        if let heads, !heads.loaded.isEmpty, ["add-config", "replace-config", "stl"].contains(plan) {
+            let facts = Self.headFacts(model, entries: zipped, plan: plan)
+            out.proposal = try? await engine.headProposal(Self.headInput(plan: plan, config: config, facts: facts, heads: heads))
+        }
+        let conf = (try? String(contentsOfFile: roots.confFile, encoding: .utf8)) ?? ""
+        var from: [String: JSONValue] = [:]
+        if let jobPrinter, !jobPrinter.isEmpty { from["jobPrinter"] = .string(jobPrinter) }
+        if let config { from["projectConfig"] = config }
+        if let choice = try? await engine.choosePresets(conf: conf, user: roots.user, system: roots.system,
+                                                         bundled: roots.bundled, want: nil, from: .object(from)) {
+            if choice.ok {
+                out.machine = Self.presetName(choice.machine)
+                out.process = Self.presetName(choice.process)
+                out.printerFrom = choice.printerSource
+            } else {
+                out.problem = choice.error
+            }
+        }
+        return out
+    }
+
+    /// A flattened preset's own name.
+    nonisolated static func presetName(_ preset: JSONValue?) -> String? {
+        guard case .object(let o)? = preset, case .string(let name)? = o["name"] else { return nil }
+        return name
     }
 
     /// The preset rule's refusals that mean "do not run the slicer": the
