@@ -885,6 +885,8 @@ function openLogEnvModal() {
 }
 (function (global) {
   const api = {
+    // The LAN outbox's drain (renderer/lan-owed-drain.js).
+    fireOrderWebhook,
     deleteEnvLog,
     openShiftChecklistModal,
     openEndOfDayReport,
