@@ -154,23 +154,22 @@ struct SlicerInboxRows: View {
 /// pane's Save bar is not their business.
 struct SlicerUploadSection: View {
     let shop: Shop
-    @State private var accepting = SlicerKey.accepting
     @State private var key: String?
     @State private var copied = false
     private var canEdit: Bool { shop.permitted("settings", "edit") }
 
     var body: some View {
         Section(shop.words.callIt("mac.su_settings_title")) {
-            Toggle(shop.words.callIt("mac.su_accept"), isOn: $accepting)
-                .disabled(!canEdit)
-                .onChange(of: accepting) { _, on in
-                    SlicerKey.accepting = on
-                    if on { key = SlicerKey.current() }
-                }
+            // The same switch as Connected apps (MA6): on starts the LAN
+            // server on the network, off stops it only if this started it.
+            Toggle(shop.words.callIt("ca.accept_title"), isOn: Binding(
+                get: { shop.slicersAccepting },
+                set: { on in Task { await shop.setAcceptSlicers(on); if on { key = SlicerKey.current() } } }))
+                .disabled(!shop.permitted("security", "edit"))
             Text(shop.words.callIt("mac.su_accept_hint"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if accepting {
+            if shop.slicersAccepting {
                 if let url = shop.lanURL, shop.lanRunning?.bindLan == true {
                     LabeledContent(shop.words.callIt("mac.su_address")) {
                         Text(String(url.dropLast(url.hasSuffix("/") ? 1 : 0)))
@@ -213,6 +212,6 @@ struct SlicerUploadSection: View {
                 }
             }
         }
-        .task { if accepting, canEdit { key = SlicerKey.current() } }
+        .task { if shop.slicersAccepting, canEdit { key = SlicerKey.current() } }
     }
 }

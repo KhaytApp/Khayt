@@ -49,6 +49,7 @@ struct ConnectedAppsScreen: View {
     private var page: some View {
         VStack(alignment: .leading, spacing: 20) {
             header
+            AcceptSlicersCard(shop: shop)
             prices
             slicers
             inbox
@@ -247,6 +248,95 @@ struct ConnectedAppsScreen: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor)))
         }
+    }
+}
+
+/// "Accept files from slicers" (MA6, Figma 155:267): the switch, what it does,
+/// and — while on — the address and the OctoPrint key a slicer without the
+/// plugin is given. The key is shown to whoever may change security settings.
+struct AcceptSlicersCard: View {
+    let shop: Shop
+    @State private var key: String?
+    @State private var shown = false
+    @State private var askNewKey = false
+
+    private var mayChange: Bool { shop.permitted("security", "edit") }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: Binding(get: { shop.slicersAccepting },
+                                 set: { on in Task { await shop.setAcceptSlicers(on); key = on ? SlicerKey.current() : nil } })) {
+                Text(shop.words.callIt("ca.accept_title")).font(.body.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .disabled(!mayChange)
+            .accessibilityIdentifier("accept-slicers")
+            Text(shop.words.callIt("ca.accept_sub"))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !shop.slicersAccepting {
+                Text(shop.words.callIt("ca.accept_off_note"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                if let url = shop.lanURL, shop.lanRunning?.bindLan == true {
+                    row(shop.words.callIt("ca.address_label")) {
+                        let address = String(url.dropLast(url.hasSuffix("/") ? 1 : 0))
+                        Text(verbatim: address).font(.body.monospaced()).textSelection(.enabled)
+                            .environment(\.layoutDirection, .leftToRight)
+                        Button(shop.words.callIt("mac.su_copy")) { Self.copy(address) }
+                    }
+                } else {
+                    Label(shop.words.callIt("mac.su_needs_lan"), systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if mayChange, let key {
+                    row(shop.words.callIt("ca.octo_key_label")) {
+                        Text(verbatim: shown ? key : Self.masked(key)).font(.body.monospaced())
+                            .textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
+                            .accessibilityIdentifier("slicer-key")
+                        Button(shop.words.callIt(shown ? "ca.key_hide" : "ca.key_show")) { shown.toggle() }
+                        Button(shop.words.callIt("mac.su_copy")) { Self.copy(key) }
+                    }
+                    Button(shop.words.callIt("ca.key_new")) { askNewKey = true }
+                        .buttonStyle(.link)
+                }
+                Text(shop.words.callIt("ca.accept_on_line"))
+                    .font(.caption).foregroundStyle(Khayt.done)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let note = shop.settingsNote, shop.slicersAccepting {
+                Text(note).font(.caption).foregroundStyle(.secondary)
+            }
+            if let problem = shop.settingsProblem {
+                Text(problem).font(.caption).foregroundStyle(Khayt.attention)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor)))
+        .task { if shop.slicersAccepting, mayChange { key = SlicerKey.current() } }
+        .confirmationDialog(shop.words.callIt("ca.key_new_q"), isPresented: $askNewKey) {
+            Button(shop.words.callIt("ca.key_new"), role: .destructive) { key = SlicerKey.regenerate(); shown = false }
+            Button(shop.words.callIt("common.cancel"), role: .cancel) {}
+        }
+    }
+
+    private func row<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+        LabeledContent(label) { HStack(spacing: 8) { content() }.controlSize(.small) }
+    }
+
+    /// Only the last four show until Show: the key lets anyone on the Wi‑Fi
+    /// file into the inbox, and a screen is often shared.
+    nonisolated static func masked(_ key: String) -> String {
+        String(repeating: "•", count: max(0, min(12, key.count - 4))) + String(key.suffix(4))
+    }
+
+    private static func copy(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
     }
 }
 

@@ -15,7 +15,8 @@ extension Shop {
     }
 
     func openConnectorPairing() {
-        guard permitted("settings", "edit") else { return }
+        // One switch for both (MA6): no pairing while files are not accepted.
+        guard permitted("settings", "edit"), slicersAccepting else { return }
         lanConnectorPairing.open()
     }
 
@@ -181,9 +182,12 @@ struct PairASlicer: View {
             } else {
                 HStack {
                     Button(shop.words.callIt("mac.apps_pair")) { shop.openConnectorPairing() }
-                        .disabled(!mayApprove || !reachable)
+                        .disabled(!mayApprove || !reachable || !shop.slicersAccepting)
                         .accessibilityIdentifier("connector-pair-open")
                     Spacer(minLength: 0)
+                }
+                if !shop.slicersAccepting {
+                    Text(shop.words.callIt("ca.pair_needs_accept")).font(.caption).foregroundStyle(.secondary)
                 }
                 if let said = Self.outcome(window.lastClosed, words: shop.words) {
                     Text(said).font(.caption).foregroundStyle(.secondary)
