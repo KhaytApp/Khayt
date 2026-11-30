@@ -1331,12 +1331,16 @@ function renderMachineQueues() {
     const isGcode = KhaytPrinterUpload.sendsAsIs(machine.printerApi && machine.printerApi.type, file.filename || file.originalName || '');
     const sl = settings.slicer || {};
     if (!isGcode && !sl.path) { toast(t('slicer.no_config'), 'error'); return; }
-    const ok = await confirmModal(t(isGcode ? 'slicer.send_gcode_confirm' : 'slicer.start_confirm', { name: machine.name }));
-    if (!ok) return;
-    toast(t('slicer.sending') || 'Slicing & sending…', 'info');
+    // Checked before it goes, like the printer card's send: a model on what
+    // was SLICED, a G-code on its own facts (renderer/send-checks-dialog.js
+    // sendToPrinterChecked). This used to be a bare yes/no (P0, Nov 29).
+    if (!isGcode) toast(t('slicer.slicing') || 'Slicing…', 'info');
     try {
-      const r = await window.hubAPI.printOrderFile({ orderFile: file.filename, machine, slicerPath: sl.path, args: sl.args, startPrint: true });
-      if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
+      // The job's material, for a model that names none (the Mac's headTarget).
+      const material = ((order.parts || []).map((p) => p && p.material).find((m) => typeof m === 'string' && m.trim())) || undefined;
+      const sent = await sendToPrinterChecked({ machine, model: !isGcode, orderFile: file.filename, material, slicer: { path: sl.path, args: sl.args } });
+      if (!sent.ok) return;   // the shop closed the checks
+      const r = sent.sent;
       toast(t('slicer.sent', { name: machine.name }), 'success');
       // The print has started: a failure to note it must not read as a failed
       // send, or the shop sends it a second time.
@@ -1346,7 +1350,7 @@ function renderMachineQueues() {
       // (printRuns[].sentAs, lib/printer-actuals.js actualsJob).
       try { recordPrintRun(order.id, machine.id, !!r.started, file.originalName || file.filename, r.filename); }
       catch (e) { console.warn('[kanban] could not record the print run', e); }
-    } catch (e) { toast(`${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error'); }
+    } catch (e) { toast(e.refusal || `${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error', e.refusal ? 10000 : undefined); }
   }
 
   // The job records the machine it was sent to (lib/print-runs.js), the same
