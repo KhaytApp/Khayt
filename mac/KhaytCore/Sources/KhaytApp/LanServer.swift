@@ -88,6 +88,11 @@ final class LanServer {
         /// test can shorten it for ITS OWN server rather than for every server
         /// running at the same time.
         var readTimeout: TimeInterval = 15
+        /// How long a kept-alive connection waits for its next request
+        /// (`LanServer.keepAliveIdle`). Settable for the same reason: a test
+        /// that builds a full house of idle connections on a slow runner had
+        /// its first ones let go before its last one was open.
+        var keepAliveIdle: TimeInterval = LanServer.keepAliveIdle
         /// The phones enrolled to sign their requests instead of sending the
         /// PIN. The app hands over the Keychain's; a test gets its own.
         var devices: LanDevices = .inMemory()
@@ -789,7 +794,7 @@ final class LanServer {
                 let again = Self.staysOpen(request, served: served, slotHeld: slot.held || slot.slicer)
                 try await write(response, method: request.method, to: connection, keepAlive: again)
                 guard again else { return }
-                idle = Self.keepAliveIdle
+                idle = host.keepAliveIdle
             }
         // ── A REFUSAL FROM THE HEAD IS ANSWERED, THEN LINGERED ON ─────────
         //
