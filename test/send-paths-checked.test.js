@@ -62,7 +62,7 @@ test('the window: the three send calls exist only inside sendToPrinterChecked, e
 test('both send buttons go through sendToPrinterChecked', () => {
   assert.match(read('renderer/machines.js'), /await sendToPrinterChecked\(\{ machine, model: !isGcode, path: filePath, slicer: \{ path: sl\.path, args: sl\.args \} \}\)/);
   // The job card also passes the job's material, for a model that names none (the Mac's headTarget).
-  assert.match(read('renderer/kanban.js'), /await sendToPrinterChecked\(\{ machine, model: !isGcode, orderFile: file\.filename, material, slicer: \{ path: sl\.path, args: sl\.args \} \}\)/);
+  assert.match(read('renderer/kanban.js'), /await sendToPrinterChecked\(\{ machine, model: !isGcode, orderFile: file\.filename, material, order, slicer: \{ path: sl\.path, args: sl\.args \} \}\)/);
 });
 
 test('a job card\'s MODEL is not a dead end: slice-for-send takes the job\'s file, the checks, then the sliced send', () => {
