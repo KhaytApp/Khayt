@@ -85,7 +85,7 @@ const problems = [];
 if (s.status !== 0) problems.push(`Snapmaker Orca exited ${s.status}${s.signal ? ' (' + s.signal + ')' : ''}`);
 if (/not compatible|invalid values?/i.test(log)) problems.push('the slicer complained: ' + (log.match(/.*(not compatible|invalid value).*/i) || [''])[0].trim());
 if (!gcode) problems.push('no G-code was written');
-for (const mark of ['SET_PURIFIER_MODE', 'SM_PRINT_PREEXTRUDE_FILAMENT', 'WAIT_CHAMBER_TEMP']) if (gcode && !gcode.includes(mark)) problems.push(`the G-code has no ${mark} (not the U1's 2.4.1 start)`);
+for (const mark of ['SET_PURIFIER_MODE', 'SM_PRINT_PREEXTRUDE_FILAMENT', 'WAIT_CHAMBER_TEMP', 'ROUGHLY_CLEAN_NOZZLE_WITH_DISCARD']) if (gcode && !gcode.includes(mark)) problems.push(`the G-code has no ${mark} (not the U1's 2.4.2 start)`);
 if (gcode && /machine: X1/.test(gcode)) problems.push('the G-code still has the X1 start');
 // ── CASE 2: Bambu text stays editable (bedready.io #145). Snapmaker Orca opens the converted
 // file and saves it as its own 3MF (--export-3mf, which needs an ABSOLUTE --outputdir or it writes
@@ -131,4 +131,4 @@ if (problems.length) {
   writeFileSync(join(dir, 'slicer.log'), log);
   process.exit(1);
 }
-console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project with the U1 2.4.1 start G-code, kept its text editable, and sliced one with no purge matrix; ${dir}, ${tdir}, ${fdir})`);
+console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project with the U1 2.4.2 start G-code, kept its text editable, and sliced one with no purge matrix; ${dir}, ${tdir}, ${fdir})`);
