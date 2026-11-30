@@ -32,6 +32,9 @@
   const printFit = (typeof require === 'function') ? require('./print-fit') : global.KhaytPrintFit;
   // Bambu/Orca → a PrusaSlicer project (ported from bedready.io). See prusaProjectBlock below.
   const prusaProject = (typeof require === 'function') ? require('./prusa-project') : global.KhaytPrusaProject;
+  // The U1's own machine G-code, limits and idle heads, for a convert with no slicer installed to
+  // read them from (the Mac's library Convert, in JavaScriptCore). See lib/u1-identity.js.
+  const u1Identity = (typeof require === 'function') ? require('./u1-identity') : global.KhaytU1Identity;
   let orcaDb = null; // installed Snapmaker Orca profile DB (main-process only; absent in the renderer/browser)
   try { if (typeof require === 'function') orcaDb = require('./orca-db'); } catch (_) { orcaDb = null; }
 
@@ -2122,6 +2125,55 @@
     return proc && Object.keys(proc).length ? 'process' : 'machine';
   }
 
+  /** Is the target the Snapmaker U1 (the built-in profile, or a U1 picked from the slicer's catalogue)? */
+  function isU1Target(target) {
+    return !!target && (target.id === 'snapmaker-u1'
+      || /^Snapmaker U1\b/i.test(String(target.orcaMachine || target.printerSettingsId || '')));
+  }
+
+  /**
+   * THE CONVERTED FILE NAMES ITS NEW PRINTER, ALL THE WAY (ported from bedready.io #137 and #138,
+   * Nov 26; Turki's Business Card -> U1, Nov 30). After the re-profile and the installed slicer's
+   * overlay, on project_settings:
+   *
+   *   - print_compatible_printers: the PROCESS preset's list of printers it may run on. A Bambu
+   *     source names its own machines (X1C, X1, P1S, X1E), and Snapmaker Orca refuses to slice a
+   *     process not compatible with the printer: the 2.4.1 CLI stops with "process not compatible
+   *     with printer", exit 239. It names the target's own preset (the printer_settings_id just
+   *     written), or is dropped when there is none. upward_compatible_machine: the U1's own (empty
+   *     list), else dropped.
+   *   - For the U1 with no installed slicer overlaid (`native` false: the Mac's Convert, or a
+   *     computer without Snapmaker Orca): Snapmaker Orca 2.4.1's own machine G-code and limits
+   *     (lib/u1-identity.js). A Bambu file kept the X1's start G-code.
+   *   - For the U1, from a single-nozzle source: the U1's idle heads (ooze_prevention 1, standby
+   *     -150, idle 0). The source's 0 / -5 are its slicer's defaults, not a choice: they left three
+   *     parked heads hot, and 2.4.1's tool change relies on the preheat. A multi-nozzle source made
+   *     a real choice for its idle heads, so it is kept. idle_temperature follows the output's
+   *     filament count.
+   */
+  function applyPrinterIdentity(obj, target, native, sourceNozzles, report) {
+    const id = typeof obj.printer_settings_id === 'string' ? obj.printer_settings_id : '';
+    if (id) obj.print_compatible_printers = [id];
+    else delete obj.print_compatible_printers;
+    const u1 = isU1Target(target) && u1Identity && u1Identity.U1_IDENTITY;
+    const copy = (v) => JSON.parse(JSON.stringify(v));
+    if (u1) obj.upward_compatible_machine = copy(u1.upwardCompatibleMachine);
+    else delete obj.upward_compatible_machine;
+    if (report) report.fieldsChanged.push('print_compatible_printers');
+    if (!u1) return;
+    if (!native) {
+      for (const k of Object.keys(u1.machine)) obj[k] = copy(u1.machine[k]);
+      if (report) report.fieldsChanged.push('printer_gcode');
+    }
+    if (sourceNozzles <= 1) {
+      for (const k of Object.keys(u1.idle)) {
+        const ref = u1.idle[k], cur = obj[k];
+        obj[k] = Array.isArray(ref) && Array.isArray(cur) ? cur.map((_, i) => (ref[i] !== undefined ? ref[i] : ref[0])) : copy(ref);
+      }
+      if (report) report.fieldsChanged.push('idle_heads');
+    }
+  }
+
   // ── WHO WROTE THE FILE ───────────────────────────────────────────────────────────────────────
   // Snapmaker Orca, like mainline OrcaSlicer and Bambu Studio, imports a 3MF as a full project —
   // colours, painting, plates, object assignments — only when the root model's
@@ -2723,6 +2775,8 @@
           if (obj) {
             // The source's own nozzle, read before the re-profile below overwrites it.
             const srcNozzle = nozzleNumber(obj.nozzle_diameter);
+            // And how many it has: the installed slicer's overlay replaces nozzle_diameter with the target's.
+            const srcNozzles = Array.isArray(obj.nozzle_diameter) ? obj.nozzle_diameter.length : (obj.nozzle_diameter == null ? 0 : 1);
             // Re-profile fields (same-family only).
             if (reprofile) {
               if (target.printerModel) { obj.printer_model = target.printerModel; report.fieldsChanged.push('printer_model'); }
@@ -2746,6 +2800,10 @@
             // Overlay the real machine + process settings (from the installed slicer) so the printer
             // G-code and print settings are native — runs before Full Spectrum so mix keys win.
             const native = /project_settings\.config$/i.test(m.name) && target.flavour === 'orca' && applyOrcaNative(obj, opts, target, report);
+            // The process's printer list, the U1's own G-code and idle heads (bedready.io #137, #138).
+            if (reprofile && /project_settings\.config$/i.test(m.name) && (target.flavour === 'orca' || target.flavour === 'bambu')) {
+              applyPrinterIdentity(obj, target, !!native, srcNozzles, report);
+            }
             // Widths and layer heights follow a changed nozzle — unless the installed slicer's
             // process preset was just overlaid, which is already the target nozzle's own.
             if (reprofile && native !== 'process' && target.nozzle && /project_settings\.config$/i.test(m.name)) {
