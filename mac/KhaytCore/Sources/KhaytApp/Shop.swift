@@ -1071,7 +1071,7 @@ final class Shop {
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
         let sourceChanged = source != next
-        if sourceChanged { lockReady = false; lockSessionId = nil; clearPrivacyProblem() }
+        if sourceChanged { lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem() }
         source = next
         problem = nil
         skipped = []
@@ -2733,6 +2733,11 @@ final class Shop {
     /// The workshop's temperature and humidity readings (`store.envLogs`),
     /// raw — `lib/env-log.js` reads them (`Shop+EnvLog.swift`).
     private(set) var envLogRows: [JSONValue] = []
+
+    /// The owner a recovery code vouched for, waiting for the new PIN that
+    /// must be saved before anyone is signed in (`finishRecovery`). Memory
+    /// only, like `lockSessionId`: gone on quit, so nothing half-done survives.
+    @ObservationIgnored var lockRecoveredOwner: String?
 
     /// Who is signed in on THIS Mac, by operator id — nil is nobody.
     ///
