@@ -1,0 +1,1 @@
+- iPhone: a phone without the shop's book sends an `Idempotency-Key` with each new job, roll, waste row and expense it creates over the wire, the same on every retry of the same form, so Save again after a timeout is replayed by the Mac or desktop rather than created twice. A form edited since sends a new key. Bodies are encoded with sorted keys so a retry sends the same bytes.

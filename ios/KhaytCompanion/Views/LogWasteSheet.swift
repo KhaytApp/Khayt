@@ -20,6 +20,9 @@ struct LogWasteSheet: View {
     /// Pre-selected when opened from a machine, so the common path is one field.
     var machineId: String?
 
+    /// This form's key for what it creates (`KhaytAPIClient.idempotency`):
+    /// Save again after a timeout is the same request, never a second one.
+    @State private var form = UUID().uuidString
     @State private var spools: [InventorySpool] = []
     @State private var material = ""
     @State private var failureType = "other"
@@ -129,7 +132,7 @@ struct LogWasteSheet: View {
             deduct: deduct && grams > 0
         )
         do {
-            try await api.logWaste(entry)
+            try await api.logWaste(entry, form: form)
             dismiss()
         } catch {
             self.error = error.localizedDescription

@@ -10,6 +10,9 @@ struct NewOrderSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
 
+    /// This form's key for what it creates (`KhaytAPIClient.idempotency`):
+    /// Save again after a timeout is the same request, never a second one.
+    @State private var form = UUID().uuidString
     @State private var draft = NewOrderDraft()
     @State private var hasDueDate = false
     @State private var dueDate = Date()
@@ -279,7 +282,7 @@ struct NewOrderSheet: View {
             draft.dueDate = ""
         }
         do {
-            try await api.createOrder(draft)
+            try await api.createOrder(draft, form: form)
             CompanionHaptics.success()
             onCreated()
             dismiss()

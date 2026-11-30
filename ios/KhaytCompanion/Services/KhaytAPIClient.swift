@@ -1157,15 +1157,16 @@ final class KhaytAPIClient: ObservableObject {
     /// Into the book when there is no receipt — see `BookWriter.addExpense`.
     /// A receipt is a file the desk stores and points at, so one with a photo
     /// still needs a desktop that serves `/api/expense`.
-    func addExpense(_ draft: ExpenseDraft) async throws {
+    func addExpense(_ draft: ExpenseDraft, form: String? = nil) async throws {
         // One read off a receipt's QR goes into the book whatever else it has:
         // its VAT and its identity are what the shop's tax return and the
         // duplicate check need, and `/api/expense` carries neither.
         if draft.receiptBase64 == nil || draft.receiptRef != nil,
            try await writeLocally({ try $0.addExpense(draft) }) { return }
-        let body = try JSONEncoder().encode(draft)
+        let body = try Self.sortedEncoder.encode(draft)
         let (data, response) = try await request(
-            path: "/api/expense", method: "POST", body: body, requiresPin: true
+            path: "/api/expense", method: "POST", body: body, requiresPin: true,
+            headers: idempotency(form: form, body: body)
         )
         // The native Mac serves no /api/expense yet: say so, and the sheet
         // keeps the draft (it closes only on success).
@@ -1189,11 +1190,12 @@ final class KhaytAPIClient: ObservableObject {
      * like any edit — see `BookWriter.logWaste`. Over the wire otherwise, where
      * the desktop stamps the SHOP'S calendar day, so the phone sends none.
      */
-    func logWaste(_ entry: WasteEntry) async throws {
+    func logWaste(_ entry: WasteEntry, form: String? = nil) async throws {
         if try await writeLocally({ try $0.logWaste(entry) }) { return }
-        let body = try JSONEncoder().encode(entry)
+        let body = try Self.sortedEncoder.encode(entry)
         let (data, response) = try await request(
-            path: "/api/waste", method: "POST", body: body, requiresPin: true
+            path: "/api/waste", method: "POST", body: body, requiresPin: true,
+            headers: idempotency(form: form, body: body)
         )
         try ensureOK(data, response)
     }
@@ -2075,7 +2077,34 @@ final class KhaytAPIClient: ObservableObject {
         try ensureOK(data, response)
     }
 
-    func createOrder(_ draft: NewOrderDraft) async throws {
+    // MARK: - Idempotency-Key (docs/LAN_API.md)
+
+    /// The key each open form sends with what it creates, kept while the
+    /// form sends the same bytes. Tapping Save again after a timeout resends
+    /// the same key, and a Mac or desktop that saw it replays its first answer
+    /// instead of creating a second job, roll, waste row or expense. A form
+    /// edited since gets a new key: the server answers 422 to the same key
+    /// with a different body. Nothing is kept once the app quits.
+    private var formKeys: [String: (key: String, body: Data)] = [:]
+
+    func idempotency(form: String?, body: Data) -> [String: String] {
+        guard let form, !form.isEmpty else { return [:] }
+        if let kept = formKeys[form], kept.body == body { return [Self.idempotencyHeader: kept.key] }
+        let key = UUID().uuidString
+        formKeys[form] = (key, body)
+        return [Self.idempotencyHeader: key]
+    }
+
+    static let idempotencyHeader = "Idempotency-Key"
+
+    /// Sorted keys, so the same draft always encodes to the same bytes.
+    nonisolated static var sortedEncoder: JSONEncoder {
+        let e = JSONEncoder()
+        e.outputFormatting = [.sortedKeys]
+        return e
+    }
+
+    func createOrder(_ draft: NewOrderDraft, form: String? = nil) async throws {
         let project = draft.project.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !project.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.project_required")) }
 
@@ -2105,9 +2134,11 @@ final class KhaytAPIClient: ObservableObject {
         if let machineId = draft.machineId, !machineId.isEmpty { payload["machineId"] = machineId }
         if let clientId = draft.clientId, !clientId.isEmpty { payload["clientId"] = clientId }
 
-        let data = try JSONSerialization.data(withJSONObject: payload)
+        // Sorted keys: the same form sends the same bytes, so a retry keeps its key.
+        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         let (responseData, response) = try await request(
-            path: "/api/orders", method: "POST", body: data, requiresPin: true
+            path: "/api/orders", method: "POST", body: data, requiresPin: true,
+            headers: idempotency(form: form, body: data)
         )
         try ensureOK(responseData, response)
     }
@@ -2139,7 +2170,7 @@ final class KhaytAPIClient: ObservableObject {
     /// that is all `POST /api/inventory` takes; a failure part-way says how
     /// many made it rather than leaving the count to be guessed.
     @discardableResult
-    func addSpools(draft: SpoolDraft) async throws -> [InventorySpool] {
+    func addSpools(draft: SpoolDraft, form: String? = nil) async throws -> [InventorySpool] {
         let material = draft.material.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !material.isEmpty else {
             throw KhaytAPIError.server(L10n.tr("error.material_required"))
@@ -2161,9 +2192,9 @@ final class KhaytAPIClient: ObservableObject {
         }
 
         var added: [InventorySpool] = []
-        for _ in 0..<count {
+        for roll in 0..<count {
             do {
-                added.append(try await postSpool(draft: draft, material: material))
+                added.append(try await postSpool(draft: draft, material: material, form: form, roll: roll))
             } catch where !added.isEmpty {
                 throw KhaytAPIError.server(L10n.format("error.partial_add", added.count, count, error.localizedDescription))
             }
@@ -2171,7 +2202,7 @@ final class KhaytAPIClient: ObservableObject {
         return added
     }
 
-    private func postSpool(draft: SpoolDraft, material: String) async throws -> InventorySpool {
+    private func postSpool(draft: SpoolDraft, material: String, form: String?, roll: Int) async throws -> InventorySpool {
         // `id`, `purchasedAt` and `remaining` are not sent: the server decides
         // the first two (the shop's calendar, not this phone's UTC one) and
         // derives the third, and `pickLanSpoolFields` drops all of them.
@@ -2199,12 +2230,15 @@ final class KhaytAPIClient: ObservableObject {
         let bedTrim = draft.bedTemp.trimmingCharacters(in: .whitespacesAndNewlines)
         if let bedTemp = PhoneCalculator.wholeNumber(bedTrim), bedTemp > 0 { payload["bedTemp"] = bedTemp }
 
-        let data = try JSONSerialization.data(withJSONObject: payload)
+        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+        // Each roll its own key: a retry after a timeout part-way through
+        // replays the rolls that landed and adds only the rest.
         let (responseData, response) = try await request(
             path: "/api/inventory",
             method: "POST",
             body: data,
-            requiresPin: true
+            requiresPin: true,
+            headers: idempotency(form: form.map { "\($0)-\(roll)" }, body: data)
         )
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw try decodeAPIError(responseData, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -2373,15 +2407,16 @@ final class KhaytAPIClient: ObservableObject {
 
     @discardableResult
     private func request(path: String, method: String, body: Data?, requiresPin: Bool,
-                         contentType: String = "application/json") async throws -> (Data, URLResponse) {
+                         contentType: String = "application/json",
+                         headers: [String: String] = [:]) async throws -> (Data, URLResponse) {
         let url = try makeURL(path: path)
-        guard requiresPin else { return try await send(url, method: method, body: body, auth: .none, contentType: contentType) }
-        guard let device = usableDevice else { return try await send(url, method: method, body: body, auth: .pin, contentType: contentType) }
+        guard requiresPin else { return try await send(url, method: method, body: body, auth: .none, contentType: contentType, headers: headers) }
+        guard let device = usableDevice else { return try await send(url, method: method, body: body, auth: .pin, contentType: contentType, headers: headers) }
 
         // This request's nonce, kept: a signed refusal (#2643) is signed over it.
         let nonce = MacIdentity.nonce()
         let (data, response) = try await send(url, method: method, body: body, auth: .device(device),
-                                              contentType: contentType, nonce: nonce)
+                                              contentType: contentType, headers: headers, nonce: nonce)
         let status = (response as? HTTPURLResponse)?.statusCode
         if let status, (200...299).contains(status), settings.needsPairAgain {
             // A signed request went through: whatever said this phone was
@@ -2412,9 +2447,9 @@ final class KhaytAPIClient: ObservableObject {
             throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
         case .clock(let now)?:
             clockOffset = TimeInterval(now) - Date().timeIntervalSince1970
-            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType)
+            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType, headers: headers)
         case .replay?:
-            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType)
+            return try await send(url, method: method, body: body, auth: .device(device), contentType: contentType, headers: headers)
         case .revoked?:
             // Signed out on the Mac: never back to the PIN, never enrol.
             //
