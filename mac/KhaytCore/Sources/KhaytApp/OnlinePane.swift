@@ -378,8 +378,8 @@ struct OnlinePane: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     PairedPhones(shop: shop)
-                    // Off in beta.38 until the pairing protocol commits before
-                    // it reveals (`LanConnectorPairing.enabled`).
+                    // Unless the shop turned pairing off (on by default from
+                    // beta.44, `LanConnectorPairing.enabled`).
                     if LanConnectorPairing.enabled {
                         Divider()
                         // Only a pointer now: slicers have a section of their

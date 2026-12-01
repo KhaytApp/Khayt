@@ -276,6 +276,37 @@ struct LanConnectorRoutesTests {
 
     // MARK: - Into the inbox
 
+    /// Pre-release security review, Dec 1: with pairing on by default, a
+    /// plugin paired earlier could still announce and send files after the
+    /// shop turned "Accept files from slicers" off.
+    @Test("accepting off: a paired plugin gets 404 on announce and on the file, and nothing is filed")
+    func acceptingOffClosesPairedPlugins() async throws {
+        let (bench, root) = try await Self.bench()
+        defer { bench.stop(); try? FileManager.default.removeItem(at: root) }
+        let peer = try Self.enrol(bench)
+        // Announced while on, so a slice is waiting for its file.
+        let (announced, sliceId) = try await Self.announce(bench, peer, Self.gcode, intent: "quote")
+        #expect(announced.status == 201, "\(announced.text)")
+
+        bench.box.slicersAccepting = false
+        let again = try await Self.announce(bench, peer, Self.gcode, intent: "quote").0
+        #expect(again.status == 404, "announce while off: \(again.status) \(again.text)")
+        var sent = peer.headers("PUT", "\(Self.slices)/\(sliceId)/file", bodyHash: Self.hexSha(Self.gcode))
+        sent[LanServer.connectorHashHeader] = Self.hexSha(Self.gcode)
+        let filed = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: sent, timeout: 30)
+        #expect(filed.status == 404, "the file while off: \(filed.status) \(filed.text)")
+        let waiting = try await Self.call(bench, peer, "GET", "\(Self.slices)/\(sliceId)")
+        #expect(waiting.status == 404, "every connector route is closed, not only the two that write")
+        #expect(SlicerInbox.list(root: root).isEmpty, "nothing was filed while off")
+
+        // On again: the same paired plugin sends, with no new pairing.
+        bench.box.slicersAccepting = true
+        var resent = peer.headers("PUT", "\(Self.slices)/\(sliceId)/file", bodyHash: Self.hexSha(Self.gcode))
+        resent[LanServer.connectorHashHeader] = Self.hexSha(Self.gcode)
+        let back = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: resent, timeout: 30)
+        #expect(back.status == 201, "on again: \(back.status) \(back.text)")
+    }
+
     @Test("announce, send the file, in the inbox with what was asked beside it — and the book byte-identical")
     func happyPath() async throws {
         let (bench, root) = try await Self.bench()

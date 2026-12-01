@@ -18,10 +18,12 @@ import KhaytCore
 /// Every other `/api/connectors/*` path is 404 for every verb — there is no
 /// pause, resume or stop, and no print is ever started from here.
 ///
-/// ── DARK WHILE "PAIR A SLICER" IS OFF ────────────────────────────────────
+/// ── DARK WHILE PAIRING IS OFF, OR FILES ARE NOT ACCEPTED ─────────────────
 ///
 /// Every route here answers the ordinary 404 while `LanConnectorPairing` is
-/// disabled (the beta.38 flag, default OFF), exactly like the pairing.
+/// disabled (on by default from beta.44; a shop can turn it off) OR "Accept
+/// files from slicers" is off (`connectorsOn`): one switch for the OctoPrint
+/// upload and a paired plugin alike, as the desktop gates them.
 ///
 /// ── INBOX-FIRST ──────────────────────────────────────────────────────────
 ///
@@ -85,7 +87,15 @@ extension LanServer {
 
     /// On while pairing a slicer is: the window's own answer in a test bench,
     /// else the app's flag.
-    var connectorsOn: Bool { host.connectorPairing?.enabledHere ?? LanConnectorPairing.enabled }
+    /// Pairing allowed AND "Accept files from slicers" on — one switch for
+    /// both (MA6), as the desktop gates its connector routes (`isEnabled() &&
+    /// accepting()`). Pairing alone was enough, so with pairing on by default
+    /// (#2825) a slicer paired earlier could still announce and send files
+    /// into the inbox after the shop turned accepting OFF (pre-release
+    /// security review, Dec 1). Asked per request, like the OctoPrint routes.
+    var connectorsOn: Bool {
+        (host.connectorPairing?.enabledHere ?? LanConnectorPairing.enabled) && host.slicersAccepting()
+    }
 
     // MARK: - Slices
 

@@ -240,6 +240,10 @@ final class LanServer {
         /// OctoPrint routes are not here at all (see `LanServer+SlicerUpload`).
         /// Asked per request, so the switch and Regenerate take effect at once.
         var slicerKey: @MainActor () -> String? = { nil }
+        /// "Accept files from slicers" (`SlicerKey.accepting`): a paired
+        /// plugin's routes answer only while it is on (`connectorsOn`). Off
+        /// unless the app says otherwise.
+        var slicersAccepting: @MainActor () -> Bool = { false }
         /// File one upload into the "From slicer" inbox: the G-code the server
         /// wrote to a scratch file, and the name the slicer gave it (already
         /// made safe). Throws when the inbox cannot take it.
@@ -3752,6 +3756,8 @@ extension Shop {
         // Khayt as a printer in the slicer: off until the shop switches it on
         // (`SlicerKey`), asked per request so the switch needs no restart.
         host.slicerKey = { SlicerKey.active() }
+        // And a paired plugin only while the same switch is on.
+        host.slicersAccepting = { SlicerKey.accepting }
         host.slicerReceive = { [weak self] file, name in
             guard let self else { throw CocoaError(.fileWriteUnknown) }
             try await self.receiveSlicerUpload(file, name: name)
