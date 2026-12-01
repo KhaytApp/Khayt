@@ -6557,7 +6557,7 @@
   "ca.key_hide": "Masquer",
   "ca.key_new": "Nouvelle clé…",
   "ca.key_new_q": "Créer une nouvelle clé ? Tout trancheur qui utilise l’ancienne cesse d’envoyer ici jusqu’à ce que vous lui donniez la nouvelle.",
-  "ca.accept_on_line": "Activé. Associez OrcaSlicer ci-dessus, ou déclarez cet ordinateur comme imprimante OctoPrint dans votre trancheur avec l’adresse et la clé.",
+  "ca.accept_on_line": "Activé. Associez OrcaSlicer, ou déclarez cet ordinateur comme imprimante OctoPrint dans votre trancheur avec l’adresse et la clé.",
   "ca.accept_owner_only": "Seul le propriétaire, ou une personne autorisée à modifier la sécurité, peut changer ceci.",
   "ca.pair_needs_accept": "Activez d’abord « Accepter les fichiers des trancheurs ».",
   "ca.none_on": "Aucun trancheur associé pour l’instant. Choisissez « Associer un trancheur… », puis dans OrcaSlicer ouvrez l’onglet Khayt et choisissez cet ordinateur ; vérifiez que le nombre à 6 chiffres correspond et approuvez-le ici.",

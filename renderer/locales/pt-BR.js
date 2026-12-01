@@ -6558,7 +6558,7 @@
   "ca.key_hide": "Ocultar",
   "ca.key_new": "Nova chave…",
   "ca.key_new_q": "Criar uma chave nova? Todo fatiador com a chave antiga para de enviar aqui até você dar a nova.",
-  "ca.accept_on_line": "Ligado. Pareie o OrcaSlicer acima, ou configure este computador como impressora OctoPrint no seu fatiador com o endereço e a chave.",
+  "ca.accept_on_line": "Ligado. Pareie o OrcaSlicer, ou configure este computador como impressora OctoPrint no seu fatiador com o endereço e a chave.",
   "ca.accept_owner_only": "Só o dono, ou quem pode mudar as configurações de segurança, pode mudar isto.",
   "ca.pair_needs_accept": "Ligue «Aceitar arquivos de fatiadores» primeiro.",
   "ca.none_on": "Nenhum fatiador pareado ainda. Escolha «Parear um fatiador…», depois no OrcaSlicer abra a aba Khayt e escolha este computador; confira se o número de 6 dígitos é igual e aprove aqui.",

@@ -6557,7 +6557,7 @@
   "ca.key_hide": "Ocultar",
   "ca.key_new": "Nueva clave…",
   "ca.key_new_q": "¿Crear una clave nueva? Todo laminador con la clave antigua deja de enviar aquí hasta que le des la nueva.",
-  "ca.accept_on_line": "Activado. Vincula OrcaSlicer arriba, o configura este ordenador como impresora OctoPrint en tu laminador con la dirección y la clave.",
+  "ca.accept_on_line": "Activado. Vincula OrcaSlicer, o configura este ordenador como impresora OctoPrint en tu laminador con la dirección y la clave.",
   "ca.accept_owner_only": "Solo el propietario, o quien pueda cambiar la seguridad, puede cambiar esto.",
   "ca.pair_needs_accept": "Activa primero «Aceptar archivos de laminadores».",
   "ca.none_on": "Aún no hay ningún laminador vinculado. Elige «Vincular un laminador…», abre la pestaña Khayt en OrcaSlicer y elige este ordenador; comprueba que el número de 6 dígitos coincide y apruébalo aquí.",

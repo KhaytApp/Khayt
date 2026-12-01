@@ -6557,7 +6557,7 @@
   "ca.key_hide": "Gizle",
   "ca.key_new": "Yeni anahtar…",
   "ca.key_new_q": "Yeni anahtar oluşturulsun mu? Eski anahtarı kullanan her dilimleyici, yenisini verene kadar buraya gönderemez.",
-  "ca.accept_on_line": "Açık. OrcaSlicer’ı yukarıdan eşleyin ya da dilimleyicinizde bu bilgisayarı adres ve anahtarla bir OctoPrint yazıcı olarak ayarlayın.",
+  "ca.accept_on_line": "Açık. OrcaSlicer’ı eşleyin ya da dilimleyicinizde bu bilgisayarı adres ve anahtarla bir OctoPrint yazıcı olarak ayarlayın.",
   "ca.accept_owner_only": "Bunu yalnızca sahip ya da güvenlik ayarlarını değiştirebilen kişi değiştirebilir.",
   "ca.pair_needs_accept": "Önce «Dilimleyicilerden dosya kabul et»i açın.",
   "ca.none_on": "Henüz eşlenmiş dilimleyici yok. «Dilimleyici eşle…»yi seçin, sonra OrcaSlicer’da Khayt sekmesini açıp bu bilgisayarı seçin; 6 haneli sayının aynı olduğunu kontrol edip burada onaylayın.",
