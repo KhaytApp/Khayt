@@ -17,6 +17,12 @@ struct LockScreen: View {
     @State private var useRecovery = false
     @State private var message: String?
     @State private var busy = false
+    /// After a recovery code: the person who forgot, and the new PIN for them.
+    /// Required before the pad closes (#2782): no Cancel.
+    @State private var forWhom = ""
+    @State private var choosingPin = false
+    @State private var newPin = ""
+    @State private var newAgain = ""
     @FocusState private var pinFocused: Bool
 
     /// Everybody who could sign in: active, with a PIN this Mac can check.
@@ -25,14 +31,77 @@ struct LockScreen: View {
     }
 
     var body: some View {
+        if choosingPin { newPinStep } else { signInStep }
+    }
+
+    /// The new PIN for the person who forgot, after the recovery code (#2782;
+    /// the desktop's frame, Figma 139:151). Signed in only once it is saved.
+    private var newPinStep: some View {
         let words = shop.words
-        VStack(spacing: 14) {
+        let name = shop.operators.first { $0.id == forWhom }?.name ?? ""
+        return VStack(spacing: 14) {
+            Image(systemName: "key.fill")
+                .font(.system(size: 30, weight: .regular))
+                .foregroundStyle(.secondary)
+            Text(words.callIt("pin.new_title", ["name": .string(name)]))
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+            Text(words.callIt("pin.new_body", ["name": .string(name)]))
+                .font(.callout).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            SecureField(words.callIt("pin.new_label"), text: $newPin)
+                .textFieldStyle(.roundedBorder)
+                .focused($pinFocused)
+            SecureField(words.callIt("pin.new_again"), text: $newAgain)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(save)
+            Text(words.callIt("pin.new_hint"))
+                .font(.caption).foregroundStyle(.secondary)
+            Button(action: save) {
+                Text(words.callIt("pin.new_save")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .keyboardShortcut(.defaultAction)
+            .disabled(busy || newPin.isEmpty || newAgain.isEmpty)
+            if let message {
+                Text(message)
+                    .font(.callout).foregroundStyle(Khayt.late)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(width: 300)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Khayt.ground)
+        .onAppear { pinFocused = true }
+    }
+
+    private func save() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            let said = await shop.finishRecovery(newPin: newPin, again: newAgain, for: forWhom)
+            busy = false
+            message = said
+            if said == nil { newPin = ""; newAgain = ""; choosingPin = false }
+        }
+    }
+
+    private var signInStep: some View {
+        let words = shop.words
+        return VStack(spacing: 14) {
             Image(systemName: "lock.fill")
                 .font(.system(size: 30, weight: .regular))
                 .foregroundStyle(.secondary)
             Text(words.callIt("mac.lock_title"))
                 .font(.title2.weight(.semibold))
-            Text(words.callIt(useRecovery ? "mac.lock_recovery_hint" : "mac.lock_hint"))
+            // On the recovery step, what happens next, said first (#2782): the
+            // owner is signed in, and a new PIN is chosen for the person picked.
+            Text(useRecovery
+                 ? words.callIt("pin.recovery_body",
+                                ["name": .string(shop.operators.first { $0.id == forWhom }?.name ?? "")])
+                 : words.callIt("mac.lock_hint"))
                 .font(.callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -41,7 +110,11 @@ struct LockScreen: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(go)
             } else {
-                Picker(words.callIt("op.enter_pin"), selection: $who) {
+                // "Who is signing in" (#2782): said above the list, not hidden.
+                Text(words.callIt("op.who_signing_in"))
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Picker(words.callIt("op.who_signing_in"), selection: $who) {
                     ForEach(people) { op in
                         Text(op.role.isEmpty ? op.name : op.name + " · " + op.role).tag(op.id)
                     }
@@ -65,6 +138,8 @@ struct LockScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button(words.callIt(useRecovery ? "mac.lock_use_pin" : "sec.use_recovery")) {
+                // The person picked when "Forgot" is pressed is who gets the new PIN.
+                if !useRecovery { forWhom = who }
                 useRecovery.toggle(); message = nil; pin = ""; code = ""
             }
             .buttonStyle(.link)
@@ -98,7 +173,12 @@ struct LockScreen: View {
             busy = false
             pin = ""
             message = LockScreen.say(result, shop.words)
-            if result == .ok { code = "" }
+            if result == .ok, useRecovery {
+                // Vouched for, not signed in: the new PIN comes first.
+                code = ""
+                if forWhom.isEmpty { forWhom = shop.recoveredOwner ?? "" }
+                choosingPin = true
+            } else if result == .ok { code = "" }
         }
     }
 

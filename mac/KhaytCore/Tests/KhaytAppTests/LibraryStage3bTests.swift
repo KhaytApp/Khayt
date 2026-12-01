@@ -558,7 +558,7 @@ extension LibraryEditPerfTests {
             let start = shop.libraryMemo.work.thumbRedraws
             // Everything that is not a tile being drawn asks nothing.
             for f in shop.files { _ = shop.thumbnail(for: f) }
-            _ = shop.phoneLibrary(q: "", folder: "", offset: 0, limit: 500)
+            _ = await shop.phoneLibrary(q: "", folder: "", offset: 0, limit: 500)
             #expect(shop.libraryMemo.thumbQueue.isEmpty && shop.libraryMemo.thumbChecked.isEmpty,
                     "a read that draws nothing queued a redraw")
             // Drawing the three tiles: the two this app drew are redrawn, Electron's is not.

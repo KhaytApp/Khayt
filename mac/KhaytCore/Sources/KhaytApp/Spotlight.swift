@@ -265,6 +265,24 @@ final class Spotlight {
         return failed
     }
 
+    /// TESTS ONLY: run `body` with Spotlight's own queue held — what is running
+    /// on it finishes first, what arrives meanwhile waits until after.
+    ///
+    /// The index, the ledger and its file are process-wide, and a test that
+    /// swaps them for fakes shares the process with every other suite. Any of
+    /// those loading the sample shop asks `update`, which withdraws the
+    /// domain on this queue (the sample is never indexed), and that landed on
+    /// the ledger tests' fake: `["deleteDomain", "deleteDomain", "begin", …]`
+    /// on #2786's queue run (Nov 30). The app withdraws once; the second was
+    /// another test's. `body` must not itself wait on the queue.
+    nonisolated static func withQueueHeldForTests<T>(_ body: () throws -> T) rethrows -> T {
+        // Suspended FROM a block of its own: nothing else is running then, and
+        // nothing after it starts until the resume.
+        queue.sync { queue.suspend() }
+        defer { queue.resume() }
+        return try body()
+    }
+
     /// TESTS ONLY: as if the app had just launched (nothing known in memory).
     nonisolated static func relaunchForTests() {
         ledger.indexed = nil

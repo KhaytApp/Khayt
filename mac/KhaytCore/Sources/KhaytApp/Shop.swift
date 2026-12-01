@@ -89,7 +89,26 @@ final class Shop {
     func showLibraryFiles(_ next: [LibraryFile], changed: Set<LibraryFile.ID>? = nil) {
         let memo = libraryMemo
         let wasCurrent = memo.foldedRevision == filesRevision
+        // The tiles' facts and each model's machine fits are worked out per
+        // model too: when they were current, only the changed models' are
+        // dropped, and the rest stay (hang plan B: after an edit the chip
+        // recount spent 183 ms rebuilding every fit and 149 ms every model's
+        // facts, `facetRecountLoop`). The prices the facts memo keeps are
+        // the catalogue's, not the models', and carry over.
+        let factsWereCurrent = changed != nil && memo.factsKey == libraryFactsKey()
+        let fitsWereCurrent = changed != nil && memo.machineFitsKey == machineFitsKey()
         files = withPrintHistory(next)
+        if let changed {
+            if fitsWereCurrent {
+                memo.machineFitsKey = machineFitsKey()
+                for id in changed { memo.machineFits[id] = nil; memo.fitChips[id] = nil }
+                memo.fitSets = nil
+            }
+            if factsWereCurrent {
+                memo.factsKey = libraryFactsKey()
+                for id in changed { memo.facts[id] = nil; memo.factLines[id] = nil }
+            }
+        }
         guard wasCurrent, let changed else { return }
         for id in changed { memo.folded[id] = nil; memo.foldedKeys[id] = nil }
         memo.foldedRevision = filesRevision
@@ -936,6 +955,11 @@ final class Shop {
     /// now, so two loads can be in flight at once — and the one that started
     /// first must not finish last and put the older book on screen.
     private(set) var loadGeneration = 0
+    /// The newest load that ran to its end without being overtaken: the book
+    /// it read is the one on screen.
+    @ObservationIgnored private var loadsFinished = 0
+    /// Overtaken loads, each waiting for a newer one to put its book up.
+    @ObservationIgnored private var loadWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// TESTS ONLY: run between a load's read of the book and its use of it,
     /// so a test can land a library write in exactly that gap. Nothing in
@@ -995,6 +1019,10 @@ final class Shop {
     @ObservationIgnored var libraryEpoch = 0
     /// Library writes started and not yet waited for (`settleLibraryWrites`).
     @ObservationIgnored var libraryWrites: [Int: Task<LibraryUndo?, Never>] = [:]
+    /// Each write's undo bookkeeping still to finish: the task that takes a
+    /// write's entry off the undo stack when the write landed nothing
+    /// (`registerUndo(after:named:)`). `settleLibraryWrites` waits for these too.
+    @ObservationIgnored var undoCleanups: [UUID: Task<Void, Never>] = [:]
     var now: Date { clock ?? Date() }
 
     init(source: Source = .sample) {
@@ -1032,7 +1060,33 @@ final class Shop {
     /// screens are built against. Everything the day reaches — the rebasing of
     /// the sample's dates, and the projection that reads them — takes it from
     /// here, so the two cannot be asked about different days.
+    ///
+    /// ── IT RETURNS WITH THE NEWEST BOOK UP ───────────────────────────────
+    ///
+    /// A load that a newer one overtook stopped there and returned AT ONCE,
+    /// before the newer load had put anything up — so a caller that wrote the
+    /// book, awaited its reload and then read the screen's rows read the rows
+    /// from before its own write (two load flakes, Nov 30, reproduced by
+    /// `overtakenLoadWaitsForTheNewer`: the background reloads a load starts,
+    /// part ids and slicer figures, landing in that window). Now an overtaken
+    /// load returns only once a load at least as new as the newest started has
+    /// put its book up.
     func load(_ next: Source, asOf pinned: Date? = nil) async {
+        let mine = loadGeneration &+ 1
+        await loadOnce(next, asOf: pinned)
+        if loadGeneration == mine {
+            loadsFinished = max(loadsFinished, mine)
+            let waiting = loadWaiters
+            loadWaiters = []
+            for waiter in waiting { waiter.resume() }
+        } else {
+            while loadsFinished < loadGeneration {
+                await withCheckedContinuation { loadWaiters.append($0) }
+            }
+        }
+    }
+
+    private func loadOnce(_ next: Source, asOf pinned: Date?) async {
         let day = pinned ?? Date()
         clock = pinned
         // ANOTHER BOOK: its staff are not this one's. Closed until its levels
@@ -1040,7 +1094,7 @@ final class Shop {
         // book keeps both — every write reloads, and a sign-in screen flashing
         // after each would be the lock punishing the person it let in.
         let sourceChanged = source != next
-        if sourceChanged { lockReady = false; lockSessionId = nil; clearPrivacyProblem() }
+        if sourceChanged { lockReady = false; lockSessionId = nil; lockRecoveredOwner = nil; clearPrivacyProblem() }
         source = next
         problem = nil
         skipped = []
@@ -2574,6 +2628,8 @@ final class Shop {
     /// book for the same reason as `pricingBook`: `lanBook` is what a phone
     /// is handed, and a phone does not need these from `/api/store`.
     private(set) var lanRestBook: [String: JSONValue] = [:]
+    /// The messages the last LAN write owes, being sent (`sendLanOutward`).
+    @ObservationIgnored var lanOutward: Task<Void, Never>?
 
     /// The shop's fixed costs per print hour, and where the figure comes from
     /// (`lib/overhead-rate.js`). Nil until a book is open or when the engine
@@ -2702,6 +2758,11 @@ final class Shop {
     /// The workshop's temperature and humidity readings (`store.envLogs`),
     /// raw — `lib/env-log.js` reads them (`Shop+EnvLog.swift`).
     private(set) var envLogRows: [JSONValue] = []
+
+    /// The owner a recovery code vouched for, waiting for the new PIN that
+    /// must be saved before anyone is signed in (`finishRecovery`). Memory
+    /// only, like `lockSessionId`: gone on quit, so nothing half-done survives.
+    @ObservationIgnored var lockRecoveredOwner: String?
 
     /// Who is signed in on THIS Mac, by operator id — nil is nobody.
     ///

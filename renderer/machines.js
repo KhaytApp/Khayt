@@ -2513,28 +2513,17 @@ async function sliceAndPrintForMachine(machineId) {
   const isGcode = KhaytPrinterUpload.sendsAsIs(machine.printerApi && machine.printerApi.type, filePath);
   const sl = settings.slicer || {};
   if (!isGcode && !sl.path) { toast(t('slicer.no_config'), 'error'); return; } // slicing needs a slicer; pre-sliced G-code doesn't
-  // Checked against this printer before it goes (Figma 129, S1/S1b/S1c;
-  // renderer/send-checks-dialog.js over lib/send-checks.js). A model to be
-  // sliced first has no file facts yet: its bed is still checked.
-  let ok;
-  if (typeof openSendChecks === 'function') {
-    const facts = (window.hubAPI?.printerSendFacts && await window.hubAPI.printerSendFacts({ gcodePath: filePath }))
-      || { name: filePath.split(/[\\/]/).pop() };
-    if (!facts.name) facts.name = filePath.split(/[\\/]/).pop();
-    ok = await openSendChecks({ machine, facts, model: !isGcode });
-  } else {
-    ok = await confirmModal(t(isGcode ? 'slicer.send_gcode_confirm' : 'slicer.start_confirm', { name: machine.name }));
-  }
-  if (!ok) return;
-  toast(t('slicer.sending') || 'Slicing & sending…', 'info');
+  // Checked against this printer before it goes (Figma 129, S1/S1b/S1c), and
+  // a model on what was SLICED, not on nothing: renderer/send-checks-dialog.js
+  // sendToPrinterChecked slices, shows the checks, then sends by a one-use
+  // token (P0, Nov 29: a U1 got one filament on an empty head).
+  if (!isGcode) toast(t('slicer.slicing') || 'Slicing…', 'info');
   try {
-    const r = isGcode
-      ? await window.hubAPI.printerSendGcode({ machine, gcodePath: filePath, startPrint: true })
-      : await window.hubAPI.sliceAndPrint({ modelPath: filePath, slicerPath: sl.path, args: sl.args, machine, startPrint: true });
-    if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { said: r && r.said });
+    const r = await sendToPrinterChecked({ machine, model: !isGcode, path: filePath, slicer: { path: sl.path, args: sl.args } });
+    if (!r.ok) return;   // the shop closed the checks
     toast(t('slicer.sent', { name: machine.name }), 'success');
   } catch (e) {
-    toast(`${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error');
+    toast(e.refusal || `${t('slicer.fail')} ${sliceFailureText(e.said, explainRefusal(e.message))}`, 'error', e.refusal ? 10000 : 8000);
   }
 }
 

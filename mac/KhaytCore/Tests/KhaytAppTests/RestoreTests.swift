@@ -217,6 +217,71 @@ struct RestoreTests {
         #expect(Restore.value(at: ["printerApi", "accessCode"], in: m) == .string("__enc__CODE"))
     }
 
+    /// Every string in a book, by its path — to say "no mask anywhere".
+    static func masks(in root: [String: JSONValue]) -> [String] {
+        Restore.dropMasks(root).dropped
+    }
+
+    @Test("a book that will not parse: the credentials come from its .prev, and no mask is written")
+    func damagedBookCarriesFromPrev() async throws {
+        // THE BUG (Nov 30, the Mac half of #2794): the book was read with
+        // `try? decode` alone, so a damaged book was NO book, nothing was
+        // carried forward, and every mask in the backup became the shop's key.
+        let b = try Self.bench()
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        try Data(Self.book.utf8).write(to: b.store.appendingPathExtension("prev"))
+        try Data("{\"version\":10,\"printLog\":[{\"id\":".utf8).write(to: b.store)
+
+        try await Self.run(b)
+        let after = try Self.read(b.store)
+
+        #expect(Self.masks(in: after).isEmpty, "a mask was written into the book")
+        #expect(Restore.value(at: ["settings", "telegram", "botToken"], in: after) == .string("__enc__TOKEN"))
+        #expect(Restore.value(at: ["settings", "cloud", "token"], in: after) == .string("__enc__CLOUD"))
+        guard case .array(let machines)? = after["machines"], case .object(let m) = machines[0] else {
+            Issue.record("machines did not survive"); return
+        }
+        #expect(Restore.value(at: ["printerApi", "apiKey"], in: m) == .string("__enc__REAL"))
+        #expect(Restore.value(at: ["printerApi", "accessCode"], in: m) == .string("__enc__CODE"))
+        #expect(after["clients"] == .array([.object(["id": .string("C-1"), "nameEn": .string("Aisha")])]),
+                "the backup's records were not restored")
+    }
+
+    @Test("neither the book nor its .prev parses: the restore still happens, and the masks are blanked, not written")
+    func nothingReadableDropsMasks() async throws {
+        // A restore is the remedy for an unreadable book, so it is not refused
+        // here (Dev Hub, Nov 30). What it cannot carry, it leaves empty.
+        let b = try Self.bench()
+        defer { try? FileManager.default.removeItem(at: b.dir) }
+        try Data("not json".utf8).write(to: b.store)
+        try Data("not json either".utf8).write(to: b.store.appendingPathExtension("prev"))
+
+        try await Self.run(b)
+        let after = try Self.read(b.store)
+
+        #expect(Self.masks(in: after).isEmpty, "a mask was written into the book")
+        #expect(Restore.value(at: ["settings", "telegram", "botToken"], in: after) == .string(""))
+        #expect(Restore.value(at: ["settings", "cloud", "token"], in: after) == .string(""))
+        #expect(Restore.value(at: ["settings", "bizEn"], in: after) == .string("The Shop"), "the rest WAS restored")
+        guard case .array(let machines)? = after["machines"], case .object(let m) = machines[0] else {
+            Issue.record("machines did not survive"); return
+        }
+        #expect(m["name"] == .string("Bench"))
+        #expect(Restore.value(at: ["printerApi", "apiKey"], in: m) == .string(""))
+        #expect(Restore.value(at: ["printerApi", "accessCode"], in: m) == .string(""))
+    }
+
+    @Test("dropMasks names where each mask was, a machine's by its id, and touches nothing else")
+    func dropMasksSaysWhere() throws {
+        let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(Self.electronBackup.utf8))
+        let (out, dropped) = Restore.dropMasks(root)
+        #expect(dropped.sorted() == ["machines[M-1].printerApi.accessCode", "machines[M-1].printerApi.apiKey",
+                                     "settings.cloud.token", "settings.telegram.botToken"])
+        #expect(Self.masks(in: out).isEmpty)
+        #expect(out["printLog"] == root["printLog"] && out["clients"] == root["clients"])
+        #expect(Restore.value(at: ["settings", "bizEn"], in: out) == .string("The Shop"))
+    }
+
     @Test("the printer completion history survives a restore")
     func mainOwnedKeysSurvive() async throws {
         // `printerCompletions` is written by the poll timer in the main process

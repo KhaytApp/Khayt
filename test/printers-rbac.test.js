@@ -240,7 +240,7 @@ test('every handler that can reach a printer calls printerGate before it does (m
     }
   }
   // The channels the scan must find today, so it can never pass by finding nothing.
-  for (const ch of ['hub:printer-send-gcode', 'hub:slice-and-print', 'hub:print-order-file', 'hub:printer-command',
+  for (const ch of ['hub:printer-send-gcode', 'hub:printer-send-sliced', 'hub:print-order-file', 'hub:printer-command',
     'hub:printer-control', 'hub:printer-exclude-object', 'hub:smart-plug']) {
     assert.ok(touched.includes(ch), ch + ' found by the scan');
   }

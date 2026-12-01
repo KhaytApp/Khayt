@@ -82,11 +82,19 @@ struct LanConnectorRoutesTests {
                        aad: LanServer.sealAad(method: method, path: path))!
     }
 
+    /// How long a test's request may take on a loaded runner. Not a property
+    /// any test proves — none of these asserts a time — but a request that
+    /// gives up is a failure: 30 s did, on main's run 46294666947
+    /// (`LanPrintedOutsideTests.keep`, a write and a reload, 163 s into a
+    /// full suite on CI's three cores). What a phone itself waits is
+    /// `LanOutwardTests`' concern.
+    static let requestTimeout: TimeInterval = 120
+
     static func call(_ bench: LanServerTests.Bench, _ peer: Peer, _ method: String, _ path: String,
                      body: Data = Data(), extra: [String: String] = [:]) async throws -> LanServerTests.Bench.Reply {
         var headers = peer.headers(method, path, body: body)
         for (k, v) in extra { headers[k] = v }
-        return try await bench.send(method, path, body: body.isEmpty ? nil : body, headers: headers, timeout: 30)
+        return try await bench.send(method, path, body: body.isEmpty ? nil : body, headers: headers, timeout: requestTimeout)
     }
 
     /// Announce, and the slice id it was given.
@@ -103,7 +111,7 @@ struct LanConnectorRoutesTests {
         var headers = peer.headers("PUT", path, bodyHash: hash)
         headers[LanServer.connectorHashHeader] = hash
         headers["Content-Type"] = "application/octet-stream"
-        return try await bench.send("PUT", path, body: bytes, headers: headers, timeout: 30)
+        return try await bench.send("PUT", path, body: bytes, headers: headers, timeout: requestTimeout)
     }
 
     /// The answer was signed by the key the plugin holds.
