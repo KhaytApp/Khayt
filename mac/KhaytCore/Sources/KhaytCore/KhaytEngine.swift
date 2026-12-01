@@ -291,6 +291,10 @@ public actor KhaytEngine {
         // deliver from these, so a consumer cannot be told two different things
         // about the same order by two copies of one shop.
         "webhooks",
+        // How long any failed send is tried again (1 min … every 6 h, given up after
+        // 48 h; a 4xx but 408/425/429 stops at once): read by webhook-bus below, so
+        // loaded before it.
+        "send-retry",
         "webhook-bus",
         // The other integrations both apps now send the same way: an SMS
         // provider's request (Twilio, Unifonic, the shop's own webhook), a

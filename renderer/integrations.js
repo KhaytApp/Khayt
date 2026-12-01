@@ -192,9 +192,15 @@ function disableWebhookSubscription(subId, reason) {
 }
 
 /** Deliver one body to one subscription, retrying per the bus policy. */
-async function deliverWebhook(sub, body, attempt = 1) {
+/**
+ * `firstAttemptAt`: when this delivery's first try failed (ISO), carried through every retry and
+ * restart so it is given up 48 h after it (lib/send-retry.js). The first attempt, or a retry
+ * queued before that was kept, counts from now.
+ */
+async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
   const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
   if (!Bus) return;
+  const firstAt = (typeof firstAttemptAt === 'string' && Number.isFinite(Date.parse(firstAttemptAt))) ? firstAttemptAt : new Date().toISOString();
   // The event webhook's body IS its envelope (lib/webhooks.js), with no
   // `payload` inside: what is logged, retried and resent is the whole body,
   // or a retry after a restart would send an empty one.
@@ -214,9 +220,10 @@ async function deliverWebhook(sub, body, attempt = 1) {
     error = String(e && e.message || e);
   }
   const okDelivered = !error;
+  const retry = !okDelivered && Bus.shouldRetry(status, attempt, Date.parse(firstAt), Date.now());
   recordWebhookDelivery(Bus.deliveryRecord({
     id: body.id, subscriptionId: sub.id, event: body.event, at: new Date().toISOString(),
-    status: okDelivered ? 'ok' : (Bus.shouldRetry(status, attempt) ? 'retrying' : 'failed'),
+    status: okDelivered ? 'ok' : (retry ? 'retrying' : 'failed'),
     httpStatus: status || null, attempts: attempt, error: error || null,
     // Kept so a resend sends what this attempt did (`resendWebhookDelivery`
     // reads it; nothing wrote it before).
@@ -225,11 +232,11 @@ async function deliverWebhook(sub, body, attempt = 1) {
   if (okDelivered) { clearPendingWebhook(body.id); return; }
   // A consumer answering 410 Gone is telling us to stop for good.
   if (Bus.isGone(status)) { clearPendingWebhook(body.id); disableWebhookSubscription(sub.id, 'gone'); return; }
-  if (Bus.shouldRetry(status, attempt)) {
+  if (retry) {
     const delay = Bus.backoffDelayMs(attempt + 1);
     // Persist the retry BEFORE arming the timer, so a quit mid-backoff resumes on launch.
-    persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt: attempt + 1 }, delay);
-    setTimeout(() => { deliverWebhook(sub, body, attempt + 1); }, delay);
+    persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt: attempt + 1, firstAttemptAt: firstAt }, delay);
+    setTimeout(() => { deliverWebhook(sub, body, attempt + 1, firstAt); }, delay);
   } else {
     clearPendingWebhook(body.id);
     toast((t('webhook.failed') || 'Webhook failed') + `: ${body.event}`, 'warning', 4000);
@@ -270,8 +277,8 @@ function resumePendingWebhooks() {
   const fire = (p) => {
     const sub = subById.get(p.subscriptionId);
     if (!sub || sub.enabled === false) { clearPendingWebhook(p.id); return; }
-    if (Bus.isEventWebhook && Bus.isEventWebhook(sub)) { deliverWebhook(sub, p.payload || {}, p.attempt || 1); return; }
-    deliverWebhook(sub, { id: p.id, event: p.event, version: 1, timestamp: new Date().toISOString(), payload: p.payload || {} }, p.attempt || 1);
+    if (Bus.isEventWebhook && Bus.isEventWebhook(sub)) { deliverWebhook(sub, p.payload || {}, p.attempt || 1, p.firstAttemptAt); return; }
+    deliverWebhook(sub, { id: p.id, event: p.event, version: 1, timestamp: new Date().toISOString(), payload: p.payload || {} }, p.attempt || 1, p.firstAttemptAt);
   };
   for (const p of Bus.duePending(pending)) fire(p);
   for (const p of Bus.futurePending(pending)) setTimeout(() => fire(p), Math.min(p.inMs, 2_147_000_000));

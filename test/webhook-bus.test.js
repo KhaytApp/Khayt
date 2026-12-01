@@ -59,26 +59,60 @@ test('buildDeliveryBody carries id/event/version/timestamp/payload', () => {
   assert.ok(B.buildDeliveryBody('x').id.startsWith('dlv_'), 'auto id when omitted');
 });
 
-test('backoffDelayMs follows the ladder and clamps', () => {
+// ── the shared retry ladder (lib/send-retry.js; Turki, Dec 1) ──
+const MIN = 60_000, H = 3_600_000;
+
+test('backoffDelayMs is the shared ladder: the first attempt at once, then 1 min, 5 min, 30 min, 2 h, then every 6 h', () => {
   assert.equal(B.backoffDelayMs(1), 0);
-  assert.equal(B.backoffDelayMs(2), 30_000);
-  assert.equal(B.backoffDelayMs(3), 120_000);
-  assert.equal(B.backoffDelayMs(4), 600_000);
-  assert.equal(B.backoffDelayMs(5), 3_600_000);
-  assert.equal(B.backoffDelayMs(99), 3_600_000, 'clamped at the last rung');
+  assert.equal(B.backoffDelayMs(2), MIN);
+  assert.equal(B.backoffDelayMs(3), 5 * MIN);
+  assert.equal(B.backoffDelayMs(4), 30 * MIN);
+  assert.equal(B.backoffDelayMs(5), 2 * H);
+  assert.equal(B.backoffDelayMs(6), 6 * H);
+  assert.equal(B.backoffDelayMs(99), 6 * H, 'every 6 h from then on');
   assert.equal(B.backoffDelayMs(0), 0);
+  const SR = require('../lib/send-retry');
+  for (let n = 1; n < 20; n++) assert.equal(B.backoffDelayMs(n + 1), SR.retryDelayMs(n), 'one definition, not two');
 });
 
-test('shouldRetry: 2xx done, 410 never, others retry until the cap', () => {
+test('shouldRetry: 2xx done; a 4xx but 408/425/429 is permanent (410 among them); 429, 408, 425, 5xx and no answer retry', () => {
   assert.equal(B.shouldRetry(200, 1), false, '2xx is success');
   assert.equal(B.shouldRetry(204, 1), false);
-  assert.equal(B.shouldRetry(410, 1), false, '410 Gone is permanent');
-  assert.equal(B.shouldRetry(500, 1), true);
-  assert.equal(B.shouldRetry(429, 2), true);
+  for (const s of [400, 401, 403, 404, 410, 422]) assert.equal(B.shouldRetry(s, 1), false, `${s} is permanent`);
+  for (const s of [408, 425, 429, 500, 502, 503]) assert.equal(B.shouldRetry(s, 2), true, `${s} retries`);
   assert.equal(B.shouldRetry(undefined, 1), true, 'network error retries');
-  assert.equal(B.shouldRetry(500, B.MAX_ATTEMPTS), false, 'stops at the attempt cap');
-  assert.equal(B.isGone(410), true);
+  assert.equal(B.isGone(410), true, '410 still disables the subscription');
   assert.equal(B.isGone(500), false);
+});
+
+test('shouldRetry gives up 48 h after the first failed try, however many tries that took', () => {
+  const first = Date.parse('2026-12-01T09:00:00Z');
+  assert.equal(B.shouldRetry(503, 3, first, first + 47 * H), true);
+  assert.equal(B.shouldRetry(503, 3, first, first + 48 * H), false, 'a Mac asleep for two days: given up, not tried 13 more times');
+  assert.equal(B.shouldRetry(503, 40, first, first + H), true, 'the clock decides when it is known, not the count');
+  // a caller with no first-try time: the tries the ladder makes in 48 h
+  assert.equal(B.MAX_ATTEMPTS, 13);
+  assert.equal(B.shouldRetry(503, 12), true);
+  assert.equal(B.shouldRetry(503, 13), false);
+  // following the ladder on time, the last try lands just past 48 h, and that one gives up
+  let t = first, attempt = 1;
+  while (B.shouldRetry(503, attempt, first, t)) { attempt++; t += B.backoffDelayMs(attempt); }
+  assert.equal(attempt, B.MAX_ATTEMPTS, 'the count and the clock agree when every try is on time');
+});
+
+test('a delivery queued under the OLD policy (no firstAttemptAt): it keeps its id and its due time, is not doubled, and starts its 48 h at its next re-queue', () => {
+  const now = Date.parse('2026-12-01T09:00:00Z');
+  const old = [{ id: 'dlv_1_s1', subscriptionId: 's1', event: 'status_changed', payload: { a: 1 }, attempt: 4, nextAttemptAt: '2026-12-01T09:10:00.000Z' }];
+  assert.deepEqual(B.duePending(old, now), [], 'not due before its old time');
+  assert.equal(B.duePending(old, Date.parse('2026-12-01T09:10:00Z')).length, 1, 'due at its old time: not lost');
+  assert.equal(B.shouldRetry(503, 4), true, 'attempt 4 under the old cap of 5 still has tries under the new rule');
+  const re = B.schedulePending(old, { ...old[0], attempt: 5 }, B.backoffDelayMs(5), Date.parse('2026-12-01T09:10:00Z'));
+  assert.equal(re.length, 1, 're-queued in place, never doubled');
+  assert.equal(re[0].firstAttemptAt, '2026-12-01T09:10:00.000Z', 'its 48 h start now: nothing is cut short');
+  assert.equal(re[0].nextAttemptAt, new Date(Date.parse('2026-12-01T09:10:00Z') + 2 * H).toISOString(), 'the new ladder from here');
+  const again = B.schedulePending(re, { ...re[0], attempt: 6, firstAttemptAt: undefined }, B.backoffDelayMs(6), Date.parse('2026-12-01T11:10:00Z'));
+  assert.equal(again[0].firstAttemptAt, '2026-12-01T09:10:00.000Z', 'kept across re-queues even when the caller does not pass it');
+  assert.equal(again.length, 1);
 });
 
 test('appendDelivery bounds the log to the cap, keeping the newest', () => {
