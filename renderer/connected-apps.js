@@ -150,6 +150,15 @@ function grantHtml(c, pr) {
     <select id="${esc(id)}" data-ca-grant="${esc(c.deviceId)}"${pr.mayChange ? '' : ' disabled'}>${opts}</select></div>`;
 }
 
+/**
+ * "Show prices in OrcaSlicer" is not offered at the plugin's launch: Khayt for OrcaSlicer
+ * v0.1.0 shows no prices (the Khayt tab's prices are v1.1), so the card, each slicer's grant
+ * and the price lines in its scope are hidden, as on the Mac (Dev Hub, Dec 1). Main is
+ * unchanged: POST /api/connectors/price prices nothing unless the switch is on AND that
+ * slicer has a grant, and the switch is off unless a shop turned it on.
+ */
+const PRICES_IN_PLUGIN = false;
+
 function slicerRowHtml(c, ctx) {
   const name = c.name || tr('ca.unnamed');
   const active = isActive(c.lastSeenAt, ctx.now);
@@ -167,7 +176,7 @@ function slicerRowHtml(c, ctx) {
       <div class="ca-line">${esc(scope.join(' · '))}</div>
       ${waiting ? `<div class="ca-line ca-link">${esc(filesFrom(waiting))}</div>` : ''}
     </div>
-    ${grantHtml(c, ctx.prices)}
+    ${PRICES_IN_PLUGIN ? grantHtml(c, ctx.prices) : ''}
     ${ctx.canSignOut ? `<button type="button" class="linkish ca-linkbtn" data-ca-signout="${esc(c.deviceId)}" data-name="${esc(name)}">${esc(tr('ca.sign_out'))}</button>` : ''}
   </div>`;
 }
@@ -245,7 +254,7 @@ function screenHtml(st, now) {
   const pairOff = !mayPair ? tr('ca.pair_ask_owner') : (!acceptOn ? tr('ca.pair_needs_accept') : '');
   const pairBtn = `<button type="button" class="btn primary ca-pair" data-ca-pair${pairOff ? ` disabled title="${esc(pairOff)}"` : ''}>${esc(tr('ca.pair_btn'))}</button>`;
   const ctx = {
-    now, items: st.items, prices: pr, pricesOn: !!pr.on,
+    now, items: st.items, prices: pr, pricesOn: PRICES_IN_PLUGIN && !!pr.on,
     // Signing a slicer out is for whoever may pair one (the owner or a manager, main's reading), as on the Mac.
     canSignOut: mayPair,
     canFile: may('inventory', 'create'),
@@ -269,17 +278,17 @@ function screenHtml(st, now) {
   }
   return `<div class="ca-screen">
     ${top}
-    <div class="card ca-card ca-prices">
+    ${PRICES_IN_PLUGIN ? `<div class="card ca-card ca-prices">
       <div class="ca-switch-row">
         <div class="ca-switch-text"><div class="ca-label">${esc(tr('ca.prices_title'))}</div><div class="ca-sub">${esc(tr('ca.prices_sub'))}</div></div>
         ${switchHtml(!!pr.on, !!pr.mayChange)}
       </div>
       ${pr.mayChange ? '' : `<div class="ca-sub ca-owner-only">${esc(tr('ca.prices_owner_only'))}</div>`}
-    </div>
+    </div>` : ''}
     <div class="card ca-card" data-ca-slicers>
       <div class="ca-head"><span class="ca-h">${esc(tr('ca.paired_title'))}</span><span class="ca-count">${esc(String(connectors.length))}</span></div>
       ${connectors.map((c) => slicerRowHtml(c, ctx)).join('')}
-      ${pr.mayChange ? `<div class="ca-sub ca-note">${esc(tr('ca.grant_note'))}</div>` : ''}
+      ${PRICES_IN_PLUGIN && pr.mayChange ? `<div class="ca-sub ca-note">${esc(tr('ca.grant_note'))}</div>` : ''}
     </div>
     ${inboxHtml(st.items, ctx)}
   </div>`;

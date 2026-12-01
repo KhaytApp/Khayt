@@ -517,7 +517,7 @@ test('GET /api/connectors/queue: sealed, no customer data, keyed ETag, 304, 1 pe
   rateT += 10;
 });
 
-test('POST /api/connectors/price: off by the switch or the grant; an allow-list per grant', async () => {
+test('POST /api/connectors/price: off by the switch or the grant; an allow-list per grant', async (t) => {
   const p = '/api/connectors/price';
   const facts = require(path.join(ROOT, 'test/fixtures/connector-price-vectors.json')).cases[0].facts;
   const ask = async () => {
@@ -528,6 +528,19 @@ test('POST /api/connectors/price: off by the switch or the grant; an allow-list 
   };
   assert.deepEqual(await ask(), { prices: 'off' }, 'the switch is off by default');
   store.settings.operatorLockEnabled = false;
+  // NOT SHIPPED (Dec 1): the switch cannot be turned on, and a switch left on by an earlier
+  // beta prices nothing, grant or not, and the state says off.
+  assert.deepEqual(await ipc('hub:connector-prices-set', { on: true }), { ok: false, error: 'not_shipped' });
+  connectorLocal.setPrices(true);
+  assert.equal((await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: 'cost' })).ok, true);
+  assert.deepEqual(await ask(), { prices: 'off' }, 'an earlier beta\'s switch prices nothing');
+  assert.equal((await ipc('hub:connector-prices-state')).on, false);
+  assert.deepEqual((await signed(dev, 'GET', '/api/connectors/self')).json.scopes, ['slices:send', 'queue:read'], 'no price scope');
+  connectorLocal.setPrices(false);
+  await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: null });
+  // Shipped (v1.1): the route as it will be.
+  process.env.KHAYT_CONNECTOR_PRICES = '1';
+  t.after(() => { delete process.env.KHAYT_CONNECTOR_PRICES; });
   assert.equal((await ipc('hub:connector-prices-set', { on: true })).on, true);
   assert.deepEqual(await ask(), { prices: 'off' }, 'on, but this device has no grant');
   assert.equal((await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: 'price' })).ok, true);

@@ -171,20 +171,21 @@ try {
     connectorId: devs[0], connectorName: 'OrcaSlicer on Studio PC', sliceId: 'BCDEFGHIJKLMNOPQ', suggested: { intent: 'print', machineId: 'U1-01', startPrint: false } });
   fileIntoInbox(userData, 3, 'Clip_x10.gcode', { grams: 4.1, minutes: 22, material: 'PLA', slicer: 'PrusaSlicer' });
 
-  // ── CA1: prices on, Studio PC sees the price ──
+  // ── CA1: the paired slicers and the inbox. NO PRICES at the plugin's launch (v0.1.0
+  //    shows none; v1.1 will): no "Show prices in OrcaSlicer" card, no grant per slicer, no
+  //    price in a slicer's scope, and main holds prices off even when asked to turn them on.
+  //    The route's own {prices:"off"} answer, signed and sealed, is driven over HTTP in
+  //    test/lan-connectors-desktop.test.js. ──
   await openScreen(window);
-  await window.click('#connectedAppsRoot [data-ca-prices]');
-  await window.waitForSelector('#connectedAppsRoot [data-ca-prices].on');
-  ok((await window.evaluate(() => window.hubAPI.connectorPricesState())).on === true, 'Show prices in OrcaSlicer: main has it on');
-  await window.selectOption(`#connectedAppsRoot [data-ca-grant="${devs[0]}"]`, 'price');
-  await window.waitForTimeout(600);
-  const grants = await window.evaluate(() => window.hubAPI.connectorPricesState());
-  ok(grants.connectors.find((c) => c.deviceId === devs[0]).priceGrant === 'price', 'the grant reaches main: Studio PC sees the price');
-  await window.evaluate(() => renderConnectedApps());
-  await window.waitForTimeout(400);
+  ok(!(await window.$('#connectedAppsRoot [data-ca-prices]')) && !(await window.$('#connectedAppsRoot .ca-prices')), 'CA1: no "Show prices in OrcaSlicer" card');
+  ok((await window.$$('#connectedAppsRoot [data-ca-grant]')).length === 0, 'CA1: no price grant per slicer');
+  ok(!/price/i.test(await text(window, '#connectedAppsRoot [data-ca-slicers]')), 'CA1: no slicer is said to see prices');
+  ok(!/price/i.test(await text(window, '#connectedAppsRoot .ca-top')), 'CA1: the subtitle promises nothing about prices');
+  const held = await window.evaluate(() => window.hubAPI.setConnectorPrices({ on: true }));
+  ok(held && held.ok === false && held.error === 'not_shipped', 'main refuses to turn prices on: not shipped');
+  ok((await window.evaluate(() => window.hubAPI.connectorPricesState())).on === false, 'main: prices are off');
   const studio = await text(window, `[data-ca-slicer="${devs[0]}"]`);
-  ok(/Active/.test(studio) && /Sees your price/.test(studio) && /2 files in the inbox from this slicer/.test(studio), 'CA1: Studio PC is Active, sees the price, 2 files waiting');
-  ok(!/Sees your price/.test(await text(window, `[data-ca-slicer="${devs[1]}"]`)), 'the laptop, with None, does not');
+  ok(/Active/.test(studio) && /2 files in the inbox from this slicer/.test(studio), 'CA1: Studio PC is Active, 2 files waiting');
   const inbox = await text(window, '[data-ca-inbox]');
   ok(/3 waiting/.test(inbox) && /Asked: quote/.test(inbox) && /Asked: print on U1-01/.test(inbox), 'From slicer: 3 waiting, the plugin\'s asks in words');
   ok(/Sent as a printer from PrusaSlicer \(no plugin\)/.test(inbox) && /12\.3 g · 1 h 02 m · PLA/.test(inbox), 'where each came from, and this computer\'s own reading');
@@ -195,7 +196,8 @@ try {
     await openScreen(window);
     if (lang === 'ar') {
       const ar = await text(window, '#connectedAppsRoot');
-      ok(/التطبيقات المتصلة/.test(ar) && /طلب: عرض سعر/.test(ar) && /ملفان في الصندوق/.test(ar), 'ar: the screen in Arabic');
+      ok(/التطبيقات المتصلة/.test(ar) && /المطلوب: عرض سعر/.test(ar) && /ملفان في الصندوق/.test(ar), 'ar: the screen in Arabic');
+      ok(!/الأسعار|السعر/.test(ar.replace(/عرض سعر/g, '')), 'ar: nothing about prices (a quote, «عرض سعر», is not a price shown to a slicer)');
       ok(await window.evaluate(() => getComputedStyle(document.querySelector('.ca-row')).direction === 'rtl'), 'ar: right to left');
     }
     await shot(window, '#connectedAppsRoot .ca-screen', 'CA1', lang);
@@ -203,7 +205,7 @@ try {
   }
   await setLang(window, 'en');
 
-  // ── CA2: a manager sees the price switch, cannot change it ──
+  // ── CA2: a manager: main still reads who may change what (the prices themselves are held off) ──
   await window.evaluate(() => {
     operators = [{ id: 'op_o', name: 'Turki', roleKey: 'owner' }, { id: 'op_m', name: 'Mona', roleKey: 'manager' }];
     settings.operatorLockEnabled = true;
@@ -221,8 +223,7 @@ try {
     await setLang(window, lang);
     await window.evaluate(() => document.querySelectorAll('.pinpad-overlay, #pinPadOverlay').forEach((e) => e.remove()));
     await openScreen(window);
-    ok(await window.evaluate(() => document.querySelector('[data-ca-prices]').disabled && !!document.querySelector('.ca-owner-only')
-      && [...document.querySelectorAll('[data-ca-grant]')].every((s) => s.disabled)), `${lang}: CA2 the switch and grants are shown, not changeable`);
+    ok(await window.evaluate(() => !document.querySelector('[data-ca-prices]') && !document.querySelector('[data-ca-grant]')), `${lang}: CA2 no price switch or grants for a manager either`);
     await shot(window, '#connectedAppsRoot .ca-screen', 'CA2', lang);
   }
   await setLang(window, 'en');
