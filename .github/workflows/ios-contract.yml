@@ -19,11 +19,20 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # `labeled`: adding `full-ci` runs the iPhone job on the PR without a new
+    # push (scripts/ci-full-gate.sh).
+    types: [opened, synchronize, reopened, labeled]
   # The merge queue on main (Nov 26 2026) tests each queued PR on top of the
   # latest main before it lands, instead of `strict` making every PR re-run
   # after each merge. A queue run is a `merge_group` event; the relevance
   # jobs below diff it against the queue's base, as a PR is diffed against its.
   merge_group:
+
+# A newer run of the same PR (a push, or the `full-ci` label) replaces the
+# older one, as in ci.yml; queue and main runs are never cancelled.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every `run:` is `bash -eo pipefail` (GitHub's default without `shell:` is
 # `bash -e`, with NO pipefail): a step that pipes a test into tail, tee or grep
@@ -53,6 +62,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only "$BASE"...HEAD)
@@ -79,6 +89,17 @@ jobs:
           # A here-string, not `printf | grep -q`: under pipefail grep's early
           # exit can SIGPIPE printf on a long list and flip the answer.
           if grep -qE "$pattern" <<< "$files"; then run=true; else run=false; fi
+          # A PULL REQUEST runs the iPhone job only with `full-ci`, a risky
+          # path or a drifted bundled copy; the merge queue always does (see
+          # ci.yml and scripts/ci-full-gate.sh). Skipped, it reports passing.
+          if [ "$run" = true ] && [ "$EVENT" = "pull_request" ]; then
+            drift=false
+            if grep -qE '^lib/' <<< "$files"; then
+              bash mac/sync-js.sh >/dev/null
+              git diff --quiet -- mac/KhaytCore/Sources/KhaytCore/JS || drift=true
+            fi
+            run=$(printf '%s\n' "$files" | DRIFT=$drift bash scripts/ci-full-gate.sh | sed 's/^full=//')
+          fi
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
 
   contract:
