@@ -4317,7 +4317,7 @@
  "mac.js_more": "Plus de détails…",
  "mac.js_new_total": "Nouveau total",
  "mac.apps_title": "Apps connectées",
- "mac.apps_screen_sub": "Les trancheurs qui envoient des fichiers à ce Mac. Ils ne voient jamais votre registre ni vos clients, et ne voient les prix que si vous l'autorisez ci-dessous.",
+ "mac.apps_screen_sub": "Les trancheurs qui envoient des fichiers à ce Mac. Ils ne voient jamais votre registre ni vos clients.",
  "mac.apps_prices": "Afficher les prix dans OrcaSlicer",
  "mac.apps_prices_off": "Désactivé : aucun trancheur ne voit de prix. Activez pour choisir lesquels le peuvent.",
  "mac.apps_prices_on": "L'onglet Khayt affiche votre prix pour le plateau tranché, calculé ici à partir de vos bobines, tarifs et marge. Uniquement pour les trancheurs choisis ci-dessous ; rien n'est enregistré.",

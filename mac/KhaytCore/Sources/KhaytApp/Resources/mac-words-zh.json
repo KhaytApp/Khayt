@@ -4317,7 +4317,7 @@
  "mac.js_more": "更多详情…",
  "mac.js_new_total": "新合计",
  "mac.apps_title": "已连接的应用",
- "mac.apps_screen_sub": "向这台 Mac 发送文件的切片软件。它们永远看不到你的账本或客户，只有在你于下方允许时才能看到价格。",
+ "mac.apps_screen_sub": "向这台 Mac 发送文件的切片软件。它们永远看不到你的账本或客户。",
  "mac.apps_prices": "在 OrcaSlicer 中显示价格",
  "mac.apps_prices_off": "关闭：任何切片软件都看不到价格。打开后可选择哪些软件可以看到。",
  "mac.apps_prices_on": "Khayt 标签页会显示切片后这一盘的价格，由这台 Mac 根据你的料盘、费率和加价计算。只显示给你在下方选择的切片软件，不保存任何内容。",
