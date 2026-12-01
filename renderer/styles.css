@@ -3795,6 +3795,29 @@ body.mode-enthusiast .biz-only { display: none !important; }
 .pf-folderchip.on .pf-tagchip-n { opacity: 0.85; }
 .pf-folderchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+/* ── Library: printer-fit chips and Ranges (parity item 8A, Figma 7Iqw0GcrLLRW7CLDEhTa1P 178:151) ──
+   Ready (green) first, then "fits, change a spool" (amber), then fits (neutral); one red chip when it is
+   too big for every printer. Logical properties throughout, so Arabic mirrors. */
+.pf-fit { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 6px; }
+.pf-fit-chip { font-size: 11px; font-weight: 600; line-height: 1.2; padding: 3px 8px; border-radius: 999px; white-space: nowrap; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pf-fit-chip.ready { background: var(--st-done-bg); color: var(--st-done-ink, var(--success)); }
+.pf-fit-chip.swap { background: var(--warn-soft, color-mix(in srgb, var(--warn) 16%, transparent)); color: var(--warn); }
+.pf-fit-chip.fits { background: var(--bg-soft, var(--bg-alt)); color: var(--text-muted); }
+.pf-fit-chip.big { background: var(--danger-soft, color-mix(in srgb, var(--danger) 14%, transparent)); color: var(--danger); }
+.pf-fitsbar { align-items: center; }
+.pf-fits-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-inline-end: 4px; }
+.pf-fits-gap { flex: 1; }
+.pf-ranges-btn.state-on { border-color: var(--accent); color: var(--accent); }
+.pf-ranges-pop { inline-size: min(400px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card, var(--surface)); color: var(--text); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); margin: auto; }
+.pf-rng-grid { display: grid; grid-template-columns: 1fr 100px 100px; gap: 8px; align-items: center; }
+.pf-rng-head { font-size: 11px; color: var(--text-muted); }
+.pf-rng-label { font-size: 12px; }
+.pf-rng-in, .pf-rng-sel { font-size: 12px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-soft, var(--bg)); color: var(--text); min-inline-size: 0; text-align: end; }
+.pf-rng-sel { grid-column: span 2; text-align: start; }
+.pf-rng-unk { grid-column: span 2; font-size: 11px; color: var(--text-muted); }
+.pf-rng-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 12px; padding-block-start: 10px; border-block-start: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
+.pf-rng-summary { font-size: 12px; color: var(--text-muted); margin-block: 2px 8px; }
+
 /* Shopping list modal */
 .shop-list { display: flex; flex-direction: column; gap: 14px; }
 .shop-group { }

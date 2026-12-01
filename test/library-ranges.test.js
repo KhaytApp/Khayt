@@ -66,3 +66,28 @@ test('a range figure: the Mac\'s RangeNumber.parse cases, in either language\'s 
     ['١٬٠٠٠', 1000], ['١٫٥', 1.5], ['', null], ['abc', null], ['-3', null]];
   for (const [typed, want] of cases) assert.equal(R.parseNumber(typed), want, JSON.stringify(typed));
 });
+
+test('pricesByFile: a product made of ONE library model gives it its final price; first in catalogue order wins', () => {
+  const products = [
+    { id: 'p1', parts: [{ printFileId: 'a' }, { printFileId: 'a' }] },
+    { id: 'p2', parts: [{ printFileId: 'a' }] },
+    { id: 'p3', parts: [{ printFileId: 'b' }, { printFileId: 'c' }] },
+    { id: 'p4', parts: [{ printFileId: 'd' }] },
+    { id: 'p5', parts: [] },
+  ];
+  const finals = { p1: 85, p2: 99, p3: 40, p4: 0 };
+  const m = R.pricesByFile(products, (p) => finals[p.id]);
+  assert.equal(m.get('a'), 85);
+  assert.ok(!m.has('b') && !m.has('c'), 'a product from two models prices neither');
+  assert.ok(!m.has('d'), 'a zero price is no price');
+});
+
+test('figuresOf: sliced figures first, colour grams next, nothing guessed; times printed 0 when none', () => {
+  const dayOf = (v) => (v ? '2026-11-20' : null);
+  assert.deepEqual(R.figuresOf({ parsed: { printTimeMins: 100, filamentGrams: 62 }, timesPrinted: 3, createdAt: 1 }, { price: 85, dayOf }),
+    { minutes: 100, grams: 62, price: 85, timesPrinted: 3, addedDay: '2026-11-20' });
+  assert.equal(R.figuresOf({ colors: [{ grams: 10 }, { grams: 5.5 }] }, {}).grams, 15.5);
+  const none = R.figuresOf({ geometryKey: '120:5000:20x20x20' }, {});
+  assert.deepEqual([none.minutes, none.grams, none.price, none.addedDay], [null, null, null, null], 'a mesh alone is no figure on the desktop');
+  assert.equal(none.timesPrinted, 0);
+});
