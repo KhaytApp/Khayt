@@ -1236,17 +1236,58 @@ private struct StageStepper: View {
     let disabled: Bool
     let onPick: (OrderStatus) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var at: Int { current.flatMap { stages.firstIndex(of: $0) } ?? -1 }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
-                step(i, stage)
+        // Down the card at the accessibility text sizes: five across cut
+        // every name to "Pen… Pri… Pos…" (a11y audit, Dec 1 2026).
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
+                        row(i, stage)
+                    }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
+                        step(i, stage)
+                    }
+                }
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 6)
         .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+    }
+
+    /// One stage as a row, for the accessibility text sizes.
+    private func row(_ i: Int, _ stage: OrderStatus) -> some View {
+        let on = i == at
+        let passed = at >= 0 && i < at
+        let tone = JobStageLook.track((current ?? stage).rawValue)
+        return Button { onPick(stage) } label: {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(on || passed ? tone : KhaytDesign.surface)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(on || passed ? tone : KhaytDesign.note.opacity(0.6), lineWidth: 1.5))
+                Text(stage.localizedLabel)
+                    .font(.khayt(15, on ? .semibold : .medium, relativeTo: .body))
+                    .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled || on)
+        .accessibilityLabel(stage.localizedLabel)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityValue(passed ? L10n.tr("stage.a11y.done") : "")
     }
 
     private func step(_ i: Int, _ stage: OrderStatus) -> some View {

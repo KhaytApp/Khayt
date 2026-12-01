@@ -30,6 +30,11 @@ struct JobCard: View {
     let onOpen: () -> Void
 
     @Environment(\.layoutDirection) private var direction
+    /// The accessibility text sizes: the icon tile gives its width to the
+    /// words, the pills go under the number, and nothing is cut to one line
+    /// ("Prin…", "Drone arm s…"; a11y audit, Dec 1 2026).
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var ax: Bool { typeSize.isAccessibilitySize }
     @State private var drag: CGFloat = 0
     /// The design's `THRESHOLD`: how far forward a card travels before
     /// letting go moves the job on.
@@ -109,7 +114,7 @@ struct JobCard: View {
                     Text(chipLabel)
                         .font(.khayt(11.5, .semibold, relativeTo: .caption2))
                         .foregroundStyle(KhaytDesign.ink)
-                        .lineLimit(1)
+                        .lineLimit(ax ? nil : 1)
                 }
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(tone.opacity(0.16), in: Capsule())
@@ -132,6 +137,7 @@ struct JobCard: View {
     private var card: some View {
         let edge = order.isOverdue ? KhaytDesign.late.opacity(0.7) : KhaytDesign.hairline
         return HStack(alignment: .top, spacing: 12) {
+            if !ax {
             Image(systemName: CompanionTheme.statusIcon(for: shownStatus))
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(order.isOverdue ? KhaytDesign.late : tone)
@@ -139,8 +145,9 @@ struct JobCard: View {
                 .background((order.isOverdue ? KhaytDesign.late : tone).opacity(0.16),
                             in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
+                (ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))) {
                     Text(order.reference)
                         .font(.khaytMono(11.5, .medium))
                         .foregroundStyle(KhaytDesign.note)
@@ -152,24 +159,24 @@ struct JobCard: View {
                     // Home's compact card says "Late" in words as well as with
                     // the red outline (the full layout says it on its due line).
                     if layout == .compact, order.isOverdue { LateBadge() }
-                    Spacer(minLength: 0)
+                    if !ax { Spacer(minLength: 0) }
                 }
                 Text(order.displayTitle)
                     .font(.khayt(16, .semibold, relativeTo: .body))
                     .foregroundStyle(KhaytDesign.ink)
-                    .lineLimit(1)
-                HStack(spacing: 6) {
+                    .lineLimit(ax ? nil : 1)
+                (ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))) {
                     Text(subtitle)
                         .font(.khayt(12.5, relativeTo: .footnote))
                         .foregroundStyle(KhaytDesign.note)
-                        .lineLimit(1)
+                        .lineLimit(ax ? nil : 1)
                     if layout == .full, let due = order.formattedDueDate {
-                        Text("· " + due)
+                        Text((ax ? "" : "· ") + due)
                             .font(.khayt(12.5, relativeTo: .footnote))
                             .foregroundStyle(order.isOverdue ? KhaytDesign.late : KhaytDesign.note)
                             .lineLimit(1)
                     }
-                    Spacer(minLength: 0)
+                    if !ax { Spacer(minLength: 0) }
                     if layout == .full, order.isOverdue { LateBadge() }
                 }
                 if order.status == "printing", let live, live.isPrinting, let progress = live.progress {
