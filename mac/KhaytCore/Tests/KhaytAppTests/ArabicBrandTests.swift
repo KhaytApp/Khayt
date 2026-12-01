@@ -24,4 +24,18 @@ struct ArabicBrandTests {
         }.sorted()
         #expect(latin.isEmpty, "Arabic still says Khayt in: \(latin.joined(separator: ", "))")
     }
+
+    /// The Mac is «الماك» in Arabic, as 159 strings, the desktop and the site
+    /// write it; 27 said «الـMac» (the website's review, Dec 1).
+    @Test("Arabic writes the Mac as «الماك», never «الـMac»")
+    func macInArabic() throws {
+        let latin = Words.own.compactMap { key, forms in forms["ar"].flatMap { $0.contains("الـMac") ? key : nil } }.sorted()
+        #expect(latin.isEmpty, "Arabic still says الـMac in: \(latin.joined(separator: ", "))")
+        let help = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/KhaytApp/Help/ar")
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: help.path)) ?? [] where name.hasSuffix(".md") {
+            let text = try String(contentsOf: help.appending(path: name), encoding: .utf8)
+            #expect(!text.contains("الـMac"), "Help/ar/\(name)")
+        }
+    }
 }

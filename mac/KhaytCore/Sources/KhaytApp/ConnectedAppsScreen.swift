@@ -50,7 +50,9 @@ struct ConnectedAppsScreen: View {
         VStack(alignment: .leading, spacing: 20) {
             header
             AcceptSlicersCard(shop: shop)
-            prices
+            // Not before v1.1 (`LanConnectorPairing.pricesFeature`): plugin
+            // v0.1.0 shows no prices, so the switch would have nothing behind it.
+            if LanConnectorPairing.pricesFeature { prices }
             slicers
             inbox
             plugin

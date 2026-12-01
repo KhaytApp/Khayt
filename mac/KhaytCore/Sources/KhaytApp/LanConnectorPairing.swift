@@ -178,7 +178,17 @@ final class LanConnectorPairing {
     /// switch beside "Pair a slicer", OFF unless the owner turns it on. Even
     /// on, a plugin sees nothing until the shop grants that device a price.
     nonisolated static let pricesKey = "connectorPrices"
-    nonisolated static var pricesOn: Bool { UserDefaults.standard.bool(forKey: pricesKey) }
+    nonisolated static var pricesOn: Bool { pricesFeature && UserDefaults.standard.bool(forKey: pricesKey) }
+
+    /// Prices in the plugin's Khayt tab ship in v1.1 (Turki, Nov 30): plugin
+    /// v0.1.0 shows none. Until then the switch is hidden and OFF whatever is
+    /// stored — a shop that turned it on in an earlier beta hands no price to
+    /// a plugin that ignores it — and the price route answers as if off. The
+    /// code stays; this one line ships it (Dev Hub, Dec 1).
+    nonisolated static let pricesShipped = false
+    /// Turned on by the price suites for their own runs.
+    nonisolated(unsafe) static var pricesForTests = false
+    nonisolated static var pricesFeature: Bool { pricesShipped || pricesForTests }
 
     func open() {
         guard enabledHere ?? (flavor == .phone ? Self.phoneCodeEnabled : Self.enabled) else { return }
