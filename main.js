@@ -369,6 +369,7 @@ const {
   isStoreSecretMasked,
   STORE_SECRET_MASK,
   readStoreDecryptedFromDisk,
+  masksOverUnreadable,
   dataFilePath,
 } = createStoreIo({
   app,
@@ -3042,6 +3043,14 @@ function guardWindowStore(normalized) {
    * before this read was shared (both reads saw the same null); refusing
    * such a save is its own change (security review of #2793). */
   const disk0 = readStoreDecryptedFromDisk();
+  // FAIL CLOSED: the book file is there but read as nothing, and this save
+  // still holds masks only that file could put back. Written, the masks would
+  // replace the shop's real secrets. Refused, and the file is left as it is
+  // (lib/store-io.js masksOverUnreadable; "could not read your data file").
+  if (masksOverUnreadable(normalized, disk0)) {
+    console.error('store guard: the data file could not be read and this save holds masked secrets: refused');
+    return { error: 'store_unreadable' };
+  }
   let merged = mergeStoreSecretsFromDisk(normalized, disk0 ? JSON.parse(JSON.stringify(disk0)) : disk0);
   const refused = [];
   let guardDisk = disk0;

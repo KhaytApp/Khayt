@@ -502,7 +502,10 @@ function runStatusEffects(order, effects, { prevTier, undo, toastText, before } 
       case 'email': autoSendEmailNotification(order, e.status); break;
       case 'telegram': sendTelegramForOrder(order, e.status); break;
       case 'webhook':
-        fireStatusWebhook(e.event, order, e.newStatus);
+        // The move's stable id (lib/lan-owed.js): the same on a board move, a
+        // LAN move and both apps, so a receiver can tell a retry from a move.
+        fireStatusWebhook(e.event, order, e.newStatus, typeof KhaytLanOwed !== 'undefined'
+          ? { id: KhaytLanOwed.effectId(order.id, KhaytLanOwed.transitionOf(order), KhaytLanOwed.kindOf(e)) } : undefined);
         break;
       case 'order_webhook': fireOrderWebhook(e.event, order); break;
       case 'ensure_survey_token': ensureSurveyToken(order); saveAll(); break;
@@ -3461,6 +3464,8 @@ async function captureFailurePhoto(orderId) {
   }
 }
   const api = {
+    // The LAN outbox's drain (renderer/lan-owed-drain.js).
+    ensureSurveyToken,
     logPrint,
     usePrintPhotoAsProductPhoto,
     promptActuals,

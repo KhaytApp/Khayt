@@ -1536,11 +1536,20 @@ function wireEvents() {
   });
 
   // Kanban — quotes section
+  // A double click on Approve: the list redraws at once, so the second click
+  // landed on the NEXT quote's Approve and approved that one too. Approve and
+  // Reject are ignored for a moment after either (double-submit audit, Nov 30).
+  const QUOTE_ACT_GAP_MS = 600;
+  let quoteActAt = 0;
   $('#quotesSection')?.addEventListener('click', (e) => {
     const approve = e.target.closest('[data-act="approve-quote"]');
     const reject  = e.target.closest('[data-act="reject-quote"]');
     const share   = e.target.closest('[data-act="share-quote"]');
     const quoteLink = e.target.closest('[data-act="quote-approval-link"]');
+    if (approve || reject) {
+      if (Date.now() - quoteActAt < QUOTE_ACT_GAP_MS) return;
+      quoteActAt = Date.now();
+    }
     if (approve) approveQuote(approve.dataset.id);
     if (reject)  rejectQuote(reject.dataset.id);
     if (share)   exportInvoicePDF(share.dataset.id, { askWhere: true, openAfter: true });

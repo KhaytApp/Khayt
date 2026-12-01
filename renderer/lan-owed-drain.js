@@ -1,0 +1,95 @@
+/**
+ * WHAT LAN MOVES STILL OWE, done (lib/lan-owed.js).
+ *
+ * Main writes what a LAN move owes in the same write as the move
+ * (settings.lanOwed). This runs it: when main tells the window of the move
+ * (app-boot.js onLanOrderUpdated) and at every launch (a window opened is a
+ * launch), so a move made with the window closed, or a quit before it ran,
+ * still sends its message, its webhooks and deducts its filament.
+ *
+ * Per entry, in this order:
+ *   1. customer messages are marked done FIRST (at most once; the switch is
+ *      KhaytLanOwed.MESSAGES_AT_LEAST_ONCE);
+ *   2. every owed effect runs;
+ *   3. the book is saved and FLUSHED, so a deduction and its flag
+ *      (materialDeducted / packagingDeducted) are on disk together;
+ *   4. the rest are marked done. A crash before 4 runs them again: the
+ *      deduction finds its flag (exactly once), a webhook goes again with the
+ *      SAME body id (at least once, deduped by the receiver).
+ */
+(function (global) {
+  'use strict';
+
+  let busy = false;
+  let again = false;
+
+  async function runOwedEffect(order, e, before) {
+    switch (e.type) {
+      case 'deduct_filament': if (typeof deductFilamentForOrder === 'function') deductFilamentForOrder(order, { skipRender: true }); break;
+      case 'deduct_packaging': if (typeof deductPackagingConsumables === 'function') deductPackagingConsumables(order); break;
+      case 'email': if (typeof autoSendEmailNotification === 'function') await autoSendEmailNotification(order, e.status); break;
+      case 'telegram': if (typeof sendTelegramForOrder === 'function') await sendTelegramForOrder(order, e.status); break;
+      case 'export_status_page': if (typeof autoExportStatusPage === 'function') await autoExportStatusPage(order); break;
+      case 'republish_portal': if (typeof republishPortalIfPublished === 'function') await republishPortalIfPublished(order.id); break;
+      case 'webhook': if (typeof fireStatusWebhook === 'function') await fireStatusWebhook(e.event, order, e.newStatus, { id: e.id }); break;
+      case 'order_webhook': if (typeof fireOrderWebhook === 'function') await fireOrderWebhook(e.event, order); break;
+      case 'ensure_survey_token': if (typeof ensureSurveyToken === 'function') ensureSurveyToken(order); break;
+      case 'customer_update': if (typeof sendOwedCustomerUpdate === 'function') await sendOwedCustomerUpdate(order, before); break;
+      case 'quote_approved':
+        // The invoice number the approval gives, then its webhook.
+        if (!order.invoiceNum && typeof nextInvoiceNumber === 'function') {
+          order.invoiceNum = nextInvoiceNumber();
+          order.invoiceNumber = order.invoiceNum;
+        }
+        if (typeof fireWebhook === 'function') {
+          await fireWebhook('quote_approved', { orderId: order.id, project: order.project, client: order.client }, { id: e.id });
+        }
+        break;
+      default:
+        console.warn('[lan-owed] no handler for', e.type);
+    }
+  }
+
+  async function drainLanOwed() {
+    const L = global.KhaytLanOwed;
+    const api = global.window && global.window.hubAPI;
+    if (!L || !api || !api.lanOwedList || !api.lanOwedDone) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      const r = await api.lanOwedList();
+      const list = (r && Array.isArray(r.pending)) ? r.pending : [];
+      for (const entry of list) {
+        const effects = Array.isArray(entry.effects) ? entry.effects : [];
+        const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === entry.orderId);
+        // A job that is gone (deleted, or a restore without it) owes nothing.
+        if (!order) { await api.lanOwedDone(effects.map((e) => e.id)); continue; }
+        const before = (typeof KhaytCustomerUpdates !== 'undefined' && KhaytCustomerUpdates.beforeOf) ? KhaytCustomerUpdates.beforeOf(order) : null;
+        const first = effects.filter((e) => L.markBeforeSend(e));
+        if (first.length) await api.lanOwedDone(first.map((e) => e.id));
+        const after = [];
+        for (const e of effects) {
+          try { await runOwedEffect(order, e, before); }
+          catch (err) { console.warn('[lan-owed]', e.type, err && err.message); }
+          if (!L.markBeforeSend(e)) after.push(e.id);
+        }
+        if (typeof saveAll === 'function') saveAll();
+        if (typeof flushSave === 'function') await flushSave();
+        if (after.length) await api.lanOwedDone(after);
+      }
+      if (list.length) {
+        if (typeof renderLogs === 'function') renderLogs();
+        if (typeof renderKanban === 'function') renderKanban();
+        if (typeof renderInventory === 'function') renderInventory();
+      }
+    } catch (e) {
+      console.error('[lan-owed] drain:', e && e.message);
+    } finally {
+      busy = false;
+      if (again) { again = false; drainLanOwed(); }
+    }
+  }
+
+  global.drainLanOwed = drainLanOwed;
+  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

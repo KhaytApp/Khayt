@@ -89,7 +89,26 @@ final class Shop {
     func showLibraryFiles(_ next: [LibraryFile], changed: Set<LibraryFile.ID>? = nil) {
         let memo = libraryMemo
         let wasCurrent = memo.foldedRevision == filesRevision
+        // The tiles' facts and each model's machine fits are worked out per
+        // model too: when they were current, only the changed models' are
+        // dropped, and the rest stay (hang plan B: after an edit the chip
+        // recount spent 183 ms rebuilding every fit and 149 ms every model's
+        // facts, `facetRecountLoop`). The prices the facts memo keeps are
+        // the catalogue's, not the models', and carry over.
+        let factsWereCurrent = changed != nil && memo.factsKey == libraryFactsKey()
+        let fitsWereCurrent = changed != nil && memo.machineFitsKey == machineFitsKey()
         files = withPrintHistory(next)
+        if let changed {
+            if fitsWereCurrent {
+                memo.machineFitsKey = machineFitsKey()
+                for id in changed { memo.machineFits[id] = nil; memo.fitChips[id] = nil }
+                memo.fitSets = nil
+            }
+            if factsWereCurrent {
+                memo.factsKey = libraryFactsKey()
+                for id in changed { memo.facts[id] = nil; memo.factLines[id] = nil }
+            }
+        }
         guard wasCurrent, let changed else { return }
         for id in changed { memo.folded[id] = nil; memo.foldedKeys[id] = nil }
         memo.foldedRevision = filesRevision
@@ -1000,6 +1019,10 @@ final class Shop {
     @ObservationIgnored var libraryEpoch = 0
     /// Library writes started and not yet waited for (`settleLibraryWrites`).
     @ObservationIgnored var libraryWrites: [Int: Task<LibraryUndo?, Never>] = [:]
+    /// Each write's undo bookkeeping still to finish: the task that takes a
+    /// write's entry off the undo stack when the write landed nothing
+    /// (`registerUndo(after:named:)`). `settleLibraryWrites` waits for these too.
+    @ObservationIgnored var undoCleanups: [UUID: Task<Void, Never>] = [:]
     var now: Date { clock ?? Date() }
 
     init(source: Source = .sample) {
@@ -2605,6 +2628,8 @@ final class Shop {
     /// book for the same reason as `pricingBook`: `lanBook` is what a phone
     /// is handed, and a phone does not need these from `/api/store`.
     private(set) var lanRestBook: [String: JSONValue] = [:]
+    /// The messages the last LAN write owes, being sent (`sendLanOutward`).
+    @ObservationIgnored var lanOutward: Task<Void, Never>?
 
     /// The shop's fixed costs per print hour, and where the figure comes from
     /// (`lib/overhead-rate.js`). Nil until a book is open or when the engine

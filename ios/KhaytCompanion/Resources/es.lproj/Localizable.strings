@@ -545,6 +545,7 @@
 "intake.take" = "Aceptar";
 "intake.dismiss" = "Descartar";
 "intake.take.needs_book" = "Aceptar una solicitud en la cola requiere el libro del taller en este iPhone.";
+"intake.take.already" = "Esta solicitud ya se aceptó en la cola.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "Guardado en este iPhone y enviado ahora al Mac.";
@@ -1761,3 +1762,6 @@
 "outside.unreadable" = "No se pudo leer el historial de %1$@: %2$@";
 "outside.not_served" = "Su Mac u ordenador aún no puede leer el historial de una impresora para el iPhone. Actualice Khayt allí o use «Impreso fuera de Khayt» en el Mac.";
 "outside.unreachable" = "No se pudo conectar con el Mac. No se cambió nada; hace falta la Wi-Fi del taller.";
+/* A stage move the Mac did not answer, after re-reading the job */
+"move.unconfirmed.not_moved" = "El Mac no respondió a tiempo y el trabajo sigue en su etapa anterior. Inténtalo de nuevo.";
+"move.unconfirmed.unknown" = "El Mac no respondió a tiempo. Puede que el cambio se haya guardado; desliza hacia abajo para comprobarlo.";

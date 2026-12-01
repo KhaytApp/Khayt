@@ -415,7 +415,8 @@ test('every field writer (updateStoreOnDisk / persistLanStoreUpdate) that touche
   const root = path.join(__dirname, '..');
   const LISTED = {
     'main.js': ['connectorUpdates.applyPrepared'],                    // connector updates (settings.connectorUpdates…)
-    'lib/lan-server.js': ['ApiTokens.markUsed'],                      // an API token's lastUsedAt
+    'lib/lan-server.js': ['ApiTokens.markUsed',                       // an API token's lastUsedAt
+      'LanOwed.'],                                                    // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
     'lib/main/quote-link-keys-ipc.js': ['settings.quoteLinkKey'],
     'lib/main/quote-pay-link-sign.js': ['settings.quotePayLink'],
   };
