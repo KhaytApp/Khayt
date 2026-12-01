@@ -188,6 +188,7 @@ const hubAPI = {
   printLibOpenSlicerAll: (filePaths, slicerPath) => ipcRenderer.invoke('hub:printlib-open-in-slicer', { filePaths, slicerPath }),
   printLibReadBytes:  (fullPath)          => ipcRenderer.invoke('hub:printlib-read-bytes', fullPath),
   printLibMesh:       (fullPath)          => ipcRenderer.invoke('hub:printlib-mesh', fullPath),
+  printLibFacts:      (fullPath)          => ipcRenderer.invoke('hub:printlib-facts', fullPath),
   convertMesh:        (opts)              => ipcRenderer.invoke('hub:convert-mesh', opts),
   extractThumbnail:   (filePath)          => ipcRenderer.invoke('hub:extract-thumbnail', filePath),
   printColours:       (filePath)          => ipcRenderer.invoke('hub:print-colours', filePath),

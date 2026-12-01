@@ -5035,6 +5035,21 @@ ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 
+/* What a library file says about how it prints (lib/mf-jobs printFacts → lib/print-facts.js),
+ * for the Edit print file dialog's "How it prints". Same confinement as the mesh above. A file
+ * tiered off to cloud storage is NOT fetched for this: reading the zip would download the model
+ * just to show a few lines (the Mac's rule, Shop+Library loadPrintFacts); it says nothing. */
+ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
+  const safe = path.resolve(String(fullPath || ''));
+  if (!printLibContains(safe)) return { ok: false };
+  if (!/\.3mf$/i.test(safe)) return { ok: true, facts: null };
+  try {
+    const stat = await fs.promises.stat(safe);
+    if (stat.size > 200_000_000) return { ok: true, facts: null };
+    return await mfRun('printFacts', { src: safe, maxBytes: 200_000_000 });
+  } catch (e) { return { ok: true, facts: null, notHere: true }; }
+});
+
 // ── 3MF converter (multi-printer) ───────────────────────────────────────────
 // Reading is confined to the app's own folders + any source the user explicitly
 // picked through our own open dialog (approved for this session).

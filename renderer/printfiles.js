@@ -3032,6 +3032,35 @@
     return true;
   }
 
+  /**
+   * "How it prints" in the Edit print file dialog: what the model's own slicer settings say
+   * (main reads them: hub:printlib-facts → lib/print-facts.js), as the Mac's inspector lines
+   * (lib/print-fact-lines.js). A 3MF with nothing in it says so; a model that is not a 3MF, or
+   * is not on this computer (tiered off: it is not downloaded just for this), shows nothing.
+   */
+  async function fillPrintFacts(box, rec) {
+    const hub = api();
+    const L = globalThis.KhaytPrintFactLines;
+    if (!box || !hub || !hub.printLibFacts || !hub.printLibList || !L) return;
+    let files = null;
+    try { files = await hub.printLibList(rec.id); } catch (_) { files = null; }
+    const named = Array.isArray(files) && rec.sourceFile && files.find((f) => f.filename === rec.sourceFile.filename);
+    const model = named || (Array.isArray(files) ? files.find((f) => /\.3mf$/i.test(String(f.filename || ''))) : null);
+    if (!model || !/\.3mf$/i.test(String(model.filename || '')) || model.tiered) return;
+    const head = `<div class="pf-facts-title">${escapeHtml(t('plib.facts_title'))}</div>`;
+    box.hidden = false;
+    box.innerHTML = head + `<div class="pf-facts-note">${escapeHtml(t('plib.facts_reading'))}</div>`;
+    let r = null;
+    try { r = await hub.printLibFacts(model.fullPath); } catch (_) { r = null; }
+    if (!box.isConnected) return;   // the dialog was closed meanwhile
+    if (!r || r.ok === false || r.notHere) { box.hidden = true; box.innerHTML = ''; return; }
+    const counting = (n, key) => (n === 1 ? t(key + '_one') : t(key, { n }));
+    const lines = L.lines(r.facts, (k) => t(k), counting);
+    box.innerHTML = head + (lines.length
+      ? lines.map((l) => `<div class="pf-facts-line${l.dim ? ' pf-facts-dim' : ''}" data-fact="${escapeHtml(l.key)}"><span class="pf-facts-label">${escapeHtml(l.label)}</span><span class="pf-facts-value">${escapeHtml(l.value)}</span></div>`).join('')
+      : `<div class="pf-facts-note">${escapeHtml(t('plib.facts_none'))}</div>`);
+  }
+
   function editPrintFile(id) {
     const rec = (printFiles || []).find((r) => r.id === id); if (!rec) return;
     const profOptions = (slicerProfiles || []).map((s) =>
@@ -3130,8 +3159,11 @@
           <img id="pfPhotoPrev" src="${rec.userPhoto ? safeImageSrc(rec.userPhoto) : ''}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;${rec.userPhoto ? '' : 'display:none;'}background:var(--bg-elev);">
           <input type="file" id="pfPhoto" accept="image/*">
           ${rec.userPhoto ? `<button type="button" class="btn small ghost" id="pfPhotoClear">${escapeHtml(t('common.remove') || 'Remove')}</button>` : ''}
-        </div>`,
+        </div>
+        <!-- How it prints: what the file itself says (lib/print-facts.js; Figma 190:151). Read-only. -->
+        <div id="pfFacts" class="pf-facts" hidden></div>`,
       onMount(modal) {
+        fillPrintFacts(modal.querySelector('#pfFacts'), rec);
         /* Clicking a chip edits the text box rather than a hidden model, so what
          * you see in the field is always what will be saved — and a tag typed by
          * hand and one added by chip end up in the same place. */
