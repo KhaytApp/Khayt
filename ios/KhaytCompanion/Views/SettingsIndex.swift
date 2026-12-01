@@ -6,7 +6,7 @@ import Foundation
 enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
     case appearance, notifications, privacy, security
     case shop, internet
-    case mac, cloud, connectors
+    case mac, cloud, connectors, makerrun
     case help, diagnostics
 
     var id: String { rawValue }
@@ -29,7 +29,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .appearance, .notifications, .privacy, .security: return .thisPhone
         case .shop, .internet: return .shop
-        case .mac, .cloud, .connectors: return .connected
+        case .mac, .cloud, .connectors, .makerrun: return .connected
         case .help, .diagnostics: return .about
         }
     }
@@ -55,6 +55,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
         case .mac: return "settings.phones_wifi"
         case .cloud: return "cloud.title"
         case .connectors: return "connectors.title"
+        case .makerrun: return "makerrun.title"
         case .help: return "settings.help"
         case .diagnostics: return "diag.title"
         }
@@ -77,6 +78,7 @@ enum SettingsRoute: String, CaseIterable, Hashable, Identifiable {
                     "settings.unpair", "settings.secure.button"]
         case .cloud: return ["cloud.sign_in", "cloud.sync_now", "cloud.sign_out", "settings.cloud.sub"]
         case .connectors: return []
+        case .makerrun: return ["makerrun.disconnect", "makerrun.linked"]
         case .help: return []
         case .diagnostics: return ["settings.holds", "settings.diag.sub"]
         }

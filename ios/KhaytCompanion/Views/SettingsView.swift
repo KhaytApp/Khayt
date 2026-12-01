@@ -152,6 +152,7 @@ struct SettingsView: View {
         case .connectors:
             let names = connectors.map(\.name)
             return names.isEmpty ? nil : ListFormatter.localizedString(byJoining: names)
+        case .makerrun: return L10n.tr("makerrun.sub")
         case .help: return "khaytapp.com"
         case .diagnostics: return L10n.tr("settings.diag.sub")
         }
@@ -207,6 +208,7 @@ struct SettingsView: View {
                 SlicerPricesSection()
             }
                 .settingsPageTitle(L10n.tr("connectors.title"))
+        case .makerrun: SettingsMakerRunPage()
         case .help: EmptyView()   // a link, never pushed
         case .diagnostics: SettingsDiagnosticsPage()
         }
