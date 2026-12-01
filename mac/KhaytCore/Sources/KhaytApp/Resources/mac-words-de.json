@@ -3010,7 +3010,7 @@
  "mac.spools_count": "Spulen",
  "mac.spools_count_one": "Spule",
  "mac.spotlight": "Modelle in Spotlight finden",
- "mac.spotlight_note": "Nur Modellnamen, Projekte und Schlagwörter – niemals Aufträge oder Kunden.",
+ "mac.spotlight_note": "Name, Bild, Projekt, Material, Kategorie, Schlagwörter, Dateiname jedes Modells und wie oft es gedruckt wurde – niemals Aufträge, Kunden oder Preise.",
  "mac.staff_hint": "Jeder abgeschlossene Auftrag, der Ausschuss bei den Aufträgen jeder Person und wie nah ihre vom Drucker gemessenen Drucke an der Schätzung lagen.",
  "mac.stage": "Phase",
  "mac.stage_hint": "Aufträge erscheinen hier, sobald sie sie erreichen.",
