@@ -25,14 +25,15 @@ extension Shop {
 
     /// The switch as stored, read again (the screen appearing).
     func refreshConnectorPrices() {
-        connectorPricesOn = connectorPricesDefaults.bool(forKey: LanConnectorPairing.pricesKey)
+        connectorPricesOn = LanConnectorPairing.pricesFeature && connectorPricesDefaults.bool(forKey: LanConnectorPairing.pricesKey)
     }
 
     /// Turn "Show prices in OrcaSlicer" on or off. Off is immediate for every
     /// device: the route asks the switch on each request. Grants are kept, so
     /// turning it on again restores what each slicer was allowed.
     func setConnectorPrices(_ on: Bool) {
-        guard permitted("security", "edit") else { return }
+        // Not before v1.1: nothing on screen calls this, and nothing may.
+        guard LanConnectorPairing.pricesFeature, permitted("security", "edit") else { return }
         connectorPricesDefaults.set(on, forKey: LanConnectorPairing.pricesKey)
         connectorPricesOn = on
     }

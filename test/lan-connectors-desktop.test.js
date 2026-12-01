@@ -278,13 +278,23 @@ test('pairing a slicer: off is the ordinary 404; open, commit, reveal, approve; 
     assert.deepEqual(await ipc('hub:connector-pair-open'), { ok: false, error: 'off' });
   } finally { pairOn = true; }
   // THE ONE SWITCH (launch, Nov 30): with the feature on but "Accept files
-  // from slicers" off, the plugin's routes are the same ordinary 404, and the
+  // from slicers" off, every plugin route says so, 403 connectors-off (Dec 1,
+  // as the Mac), so the plugin can tell it from a Khayt too old (404). The
   // window cannot open pairing.
   connectorLocal.setAcceptingUploads(false);
-  for (const [m, p] of [['POST', '/api/connectors/pair'], ['GET', '/api/connectors/self'], ['GET', '/api/connectors/queue']]) {
-    const r = await call(m, p, m === 'POST' ? { body: { v: 2, commit: pluginHalf().commit } } : {});
-    assert.equal(r.status, 404, `accept off: ${m} ${p}`);
-    assert.equal(r.json.reason, undefined);
+  for (const [m, p] of [['POST', '/api/connectors/pair'], ['GET', '/api/connectors/self'], ['GET', '/api/connectors/queue'],
+    ['GET', '/api/connectors/nope'], ['PUT', '/api/connectors/slices/abc/file']]) {
+    const r = await call(m, p, m === 'POST' ? { body: { v: 2, commit: pluginHalf().commit } } : m === 'PUT' ? { body: 'G28\n' } : {});
+    assert.equal(r.status, 403, `accept off: ${m} ${p}`);
+    assert.equal(r.json.reason, 'connectors-off', `${m} ${p}`);
+    assert.equal(r.json.ok, false);
+    assert.match(r.json.error, /Connected apps.*Accept files from slicers/);
+  }
+  // A Host that is not this computer's is refused before the switch is told.
+  // (fetch drops a Host header, so these go through rawRequest.)
+  for (const [m, p] of [['GET', '/api/connectors/self'], ['PUT', '/api/connectors/slices/abc/file']]) {
+    const r = await rawRequest(m, p, { host: 'shop.example.com' }, (req) => req.end(m === 'PUT' ? 'G28\n' : undefined));
+    assert.equal(r.status, 421, `foreign host, accept off: ${m} ${p}`);
   }
   assert.deepEqual(await ipc('hub:connector-pair-open'), { ok: false, error: 'not_accepting' });
   assert.equal((await ipc('hub:connector-pair-state')).accepting, false);
@@ -507,7 +517,7 @@ test('GET /api/connectors/queue: sealed, no customer data, keyed ETag, 304, 1 pe
   rateT += 10;
 });
 
-test('POST /api/connectors/price: off by the switch or the grant; an allow-list per grant', async () => {
+test('POST /api/connectors/price: off by the switch or the grant; an allow-list per grant', async (t) => {
   const p = '/api/connectors/price';
   const facts = require(path.join(ROOT, 'test/fixtures/connector-price-vectors.json')).cases[0].facts;
   const ask = async () => {
@@ -518,6 +528,19 @@ test('POST /api/connectors/price: off by the switch or the grant; an allow-list 
   };
   assert.deepEqual(await ask(), { prices: 'off' }, 'the switch is off by default');
   store.settings.operatorLockEnabled = false;
+  // NOT SHIPPED (Dec 1): the switch cannot be turned on, and a switch left on by an earlier
+  // beta prices nothing, grant or not, and the state says off.
+  assert.deepEqual(await ipc('hub:connector-prices-set', { on: true }), { ok: false, error: 'not_shipped' });
+  connectorLocal.setPrices(true);
+  assert.equal((await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: 'cost' })).ok, true);
+  assert.deepEqual(await ask(), { prices: 'off' }, 'an earlier beta\'s switch prices nothing');
+  assert.equal((await ipc('hub:connector-prices-state')).on, false);
+  assert.deepEqual((await signed(dev, 'GET', '/api/connectors/self')).json.scopes, ['slices:send', 'queue:read'], 'no price scope');
+  connectorLocal.setPrices(false);
+  await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: null });
+  // Shipped (v1.1): the route as it will be.
+  process.env.KHAYT_CONNECTOR_PRICES = '1';
+  t.after(() => { delete process.env.KHAYT_CONNECTOR_PRICES; });
   assert.equal((await ipc('hub:connector-prices-set', { on: true })).on, true);
   assert.deepEqual(await ask(), { prices: 'off' }, 'on, but this device has no grant');
   assert.equal((await ipc('hub:connector-grant-set', { deviceId: dev.id, grant: 'price' })).ok, true);
