@@ -149,11 +149,19 @@ jobs:
       # cached on the two Package.resolved files, and resolved first in a step
       # of their own that tries three times — a download blip retries instead
       # of failing the job. A cache hit downloads nothing at all.
+      # The packages' hash, once, before anything is built. hashFiles walks the
+      # whole workspace whatever paths it is given, and after the tests it
+      # "couldn't finish within 120 seconds" (merge-queue run 46696270688,
+      # which dropped #2817): the late steps reuse this instead.
+      - name: Hash the package pins
+        id: keys
+        run: echo "packages=$(cat mac/KhaytCore/Package.resolved ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum -a 256 | cut -c1-64)" >> "$GITHUB_OUTPUT"
+
       - name: Restore Swift packages
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/spm
-          key: ios-spm-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: ios-spm-${{ steps.keys.outputs.packages }}
           restore-keys: ios-spm-
 
       # The app's build was ~10 of the job's minutes (Dec 1 2026: 630 s and
@@ -185,8 +193,8 @@ jobs:
           path: |
             ${{ runner.temp }}/kc-ios
             ${{ runner.temp }}/dd-app
-          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
-          restore-keys: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
+          restore-keys: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-
 
       - name: Resolve Swift packages (three tries)
         run: |
@@ -291,7 +299,7 @@ jobs:
           path: |
             ${{ runner.temp }}/kc-ios
             ${{ runner.temp }}/dd-app
-          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
 
       # ONE DerivedData entry on main, ever: the one just saved. A cache key
       # cannot be overwritten, and ~650 MB per main push would otherwise fill
@@ -303,7 +311,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          KEEP: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          KEEP: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
         run: |
           gh cache list -R "$GITHUB_REPOSITORY" --key ios-dd- --ref refs/heads/main --limit 100 --json id,key \
             --jq ".[] | select(.key != env.KEEP) | .id" |
