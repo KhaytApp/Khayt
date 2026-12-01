@@ -51,6 +51,13 @@ test('the store: new, in flight, replay, mismatch; scopes apart; 5xx and abort k
   assert.deepEqual(s.begin('pin', 'k6', 'h'), { state: 'new' });
   s.abort('pin', 'k1');   // after the finish: a no-op
   assert.equal(s.begin('pin', 'k1', 'h1').state, 'replay');
+  // one that never answers is taken as abandoned after IN_FLIGHT_MS, and only then
+  s.begin('pin', 'k7', 'h');
+  t += I.IN_FLIGHT_MS - 1;
+  assert.deepEqual(s.begin('pin', 'k7', 'h'), { state: 'in-flight' }, 'still running: never run twice');
+  t += 1;
+  assert.deepEqual(s.begin('pin', 'k7', 'h'), { state: 'new' }, 'abandoned: the retry runs');
+  t -= I.IN_FLIGHT_MS;
   // kept 10 minutes from the finish
   t += I.TTL_MS - 1;
   assert.equal(s.begin('pin', 'k1', 'h1').state, 'replay');
@@ -77,6 +84,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const handlers = new Map();
 const noop = () => {};
 let store;
+let hold = null;
 const freshStore = () => ({ expenses: [], inventory: [], settings: {}, printLog: [], machines: [], clients: [], waitingList: [], wasteLog: [], tombstones: [] });
 
 before(async () => {
@@ -95,7 +103,8 @@ before(async () => {
     ensureLanCalendarToken: () => ({ token: 'cal', generated: false }),
     writeStoreToDisk: async () => {},
     persistLanStoreUpdate: async (s) => { store = s; },
-    updateStoreOnDisk: async (fn) => { store = fn(store); return store; },
+    // `hold`: a write that waits (a slow disk), so a test can drop the phone mid-write.
+    updateStoreOnDisk: async (fn) => { if (hold) await hold; store = fn(store); return store; },
     getLanServerStore: () => store,
     setLanServerStore: (s) => { store = s; },
     getMainWindow: () => null,
@@ -180,4 +189,35 @@ test('inventory, waste and expense: a repeat with the key creates once', async (
   await post('/api/expense', exp, { key: 'exp-1' });
   await post('/api/expense', exp, { key: 'exp-1' });
   assert.equal(store.expenses.length, 1);
+});
+
+// Correctness review, Dec 1 (Turki's double job): the phone drops the connection while the
+// create is still being written, then retries with the same key. ONE job.
+test('the phone drops the socket MID-WRITE and retries: 409 in flight while the write lands, then the replay; ONE job', async () => {
+  store = freshStore();
+  let release;
+  hold = new Promise((r) => { release = r; });
+  const http = require('node:http');
+  const body = JSON.stringify({ project: 'Lamp shade', client: 'Test client' });
+  await new Promise((resolve) => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, method: 'POST', path: '/api/orders', agent: false,
+      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'x-khayt-pin': PIN, 'idempotency-key': 'drop-mid-write-1' } });
+    req.on('error', () => resolve());       // the drop, from this side
+    req.end(body);
+    setTimeout(() => { req.destroy(); resolve(); }, 150);   // the write is waiting on `hold` now
+  });
+  await new Promise((r) => setTimeout(r, 50));
+  // Bounded: before the fix the retry RAN the create again, and its write waits on `hold` too.
+  const retry = await fetch(`${BASE}/api/orders`, { method: 'POST', signal: AbortSignal.timeout(2000),
+    headers: { 'content-type': 'application/json', 'x-khayt-pin': PIN, 'idempotency-key': 'drop-mid-write-1' },
+    body: JSON.stringify({ project: 'Lamp shade', client: 'Test client' }) }).catch((e) => ({ status: 'ran again (no answer: ' + e.name + ')' }));
+  assert.equal(retry.status, 409, 'still being written: in flight, NOT run again');
+  assert.equal(store.printLog.length, 0);
+  release(); hold = null;
+  for (let i = 0; i < 50 && store.printLog.length < 1; i++) await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 30));
+  const again = await post('/api/orders', { project: 'Lamp shade', client: 'Test client' }, { key: 'drop-mid-write-1' });
+  assert.equal(again.status, 201);
+  assert.equal(again.headers.get('idempotency-replayed'), 'true', 'the first answer, given after the phone left, is replayed');
+  assert.equal(store.printLog.length, 1, 'ONE job');
 });
