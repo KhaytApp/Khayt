@@ -25,6 +25,8 @@ struct ConnectedAppsScreen: View {
     /// In a scroll view, as the window shows it. A snapshot draws the content
     /// alone: an offscreen render of a scroll view comes back empty.
     var scrolls = true
+    /// Only the switch and the paired slicers (the website's screenshot).
+    var switchAndSlicersOnly = false
     @State private var removing: LanDevices.Listed?
 
     var body: some View {
@@ -52,10 +54,13 @@ struct ConnectedAppsScreen: View {
             AcceptSlicersCard(shop: shop)
             // Not before v1.1 (`LanConnectorPairing.pricesFeature`): plugin
             // v0.1.0 shows no prices, so the switch would have nothing behind it.
-            if LanConnectorPairing.pricesFeature { prices }
+            // And not in the website's 16:10 cut (switch and slicers only).
+            if LanConnectorPairing.pricesFeature, !switchAndSlicersOnly { prices }
             slicers
-            inbox
-            plugin
+            if !switchAndSlicersOnly {
+                inbox
+                plugin
+            }
         }
         .padding(28)
         .frame(maxWidth: 900, alignment: .leading)
@@ -273,16 +278,31 @@ struct AcceptSlicersCard: View {
 
     private var mayChange: Bool { shop.permitted("security", "edit") }
 
+    /// The snapshot runner's key (see `.task`). Nil in the app, always.
+    nonisolated(unsafe) static var pretendKey: String?
+    @Environment(\.photographFlat) private var flat
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle(isOn: Binding(get: { shop.slicersAccepting },
-                                 set: { on in Task { await shop.setAcceptSlicers(on); key = on ? await SlicerKey.currentOffMain() : nil } })) {
-                Text(shop.words.callIt("ca.accept_title")).font(.body.weight(.medium))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if flat {
+                // The offscreen renderer draws a native switch as a yellow
+                // block (`DrawnSwitch`, InternetUse.swift): a photograph gets
+                // the drawn one.
+                HStack {
+                    Text(shop.words.callIt("ca.accept_title")).font(.body.weight(.medium))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    DrawnSwitch(isOn: shop.slicersAccepting)
+                }
+            } else {
+                Toggle(isOn: Binding(get: { shop.slicersAccepting },
+                                     set: { on in Task { await shop.setAcceptSlicers(on); key = on ? await SlicerKey.currentOffMain() : nil } })) {
+                    Text(shop.words.callIt("ca.accept_title")).font(.body.weight(.medium))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+                .disabled(!mayChange)
+                .accessibilityIdentifier("accept-slicers")
             }
-            .toggleStyle(.switch)
-            .disabled(!mayChange)
-            .accessibilityIdentifier("accept-slicers")
             Text(shop.words.callIt("ca.accept_sub"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -338,7 +358,12 @@ struct AcceptSlicersCard: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor)))
-        .task { if shop.slicersAccepting, mayChange { key = await SlicerKey.currentOffMain() } }
+        .task {
+            // The snapshot runner's made-up key: a screenshot must never read,
+            // or mint, this Mac's real key in the Keychain.
+            if let pretend = Self.pretendKey { key = pretend; return }
+            if shop.slicersAccepting, mayChange { key = await SlicerKey.currentOffMain() }
+        }
         .confirmationDialog(shop.words.callIt("ca.key_new_q"), isPresented: $askNewKey) {
             Button(shop.words.callIt("ca.key_new"), role: .destructive) { Task { key = await SlicerKey.regenerateOffMain(); shown = false } }
             Button(shop.words.callIt("common.cancel"), role: .cancel) {}
