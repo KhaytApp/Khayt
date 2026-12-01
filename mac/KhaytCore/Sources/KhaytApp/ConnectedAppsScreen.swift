@@ -35,7 +35,7 @@ struct ConnectedAppsScreen: View {
             guard refreshes else { return }
             shop.refreshConnectedApps()
             shop.refreshConnectorPrices()
-            shop.refreshSlicerInbox()
+            await shop.reloadSlicerInbox()
         }
         .askFirst($removing,
                   title: { shop.words.callIt("mac.apps_remove_q", ["name": .string(ConnectedApps.name($0.name, shop.words))]) },
@@ -274,7 +274,7 @@ struct AcceptSlicersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: Binding(get: { shop.slicersAccepting },
-                                 set: { on in Task { await shop.setAcceptSlicers(on); key = on ? SlicerKey.current() : nil } })) {
+                                 set: { on in Task { await shop.setAcceptSlicers(on); key = on ? await SlicerKey.currentOffMain() : nil } })) {
                 Text(shop.words.callIt("ca.accept_title")).font(.body.weight(.medium))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -336,9 +336,9 @@ struct AcceptSlicersCard: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor)))
-        .task { if shop.slicersAccepting, mayChange { key = SlicerKey.current() } }
+        .task { if shop.slicersAccepting, mayChange { key = await SlicerKey.currentOffMain() } }
         .confirmationDialog(shop.words.callIt("ca.key_new_q"), isPresented: $askNewKey) {
-            Button(shop.words.callIt("ca.key_new"), role: .destructive) { key = SlicerKey.regenerate(); shown = false }
+            Button(shop.words.callIt("ca.key_new"), role: .destructive) { Task { key = await SlicerKey.regenerateOffMain(); shown = false } }
             Button(shop.words.callIt("common.cancel"), role: .cancel) {}
         }
     }

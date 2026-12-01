@@ -39,7 +39,7 @@ struct SlicerInboxSheet: View {
         .task {
             shop.slicerInboxProblem = nil
             shop.slicerInboxSaid = nil
-            shop.refreshSlicerInbox()
+            await shop.reloadSlicerInbox()
         }
     }
 
@@ -164,7 +164,7 @@ struct SlicerUploadSection: View {
             // server on the network, off stops it only if this started it.
             Toggle(shop.words.callIt("ca.accept_title"), isOn: Binding(
                 get: { shop.slicersAccepting },
-                set: { on in Task { await shop.setAcceptSlicers(on); if on { key = SlicerKey.current() } } }))
+                set: { on in Task { await shop.setAcceptSlicers(on); if on { key = await SlicerKey.currentOffMain() } } }))
                 .disabled(!shop.permitted("security", "edit"))
             Text(shop.words.callIt("mac.su_accept_hint"))
                 .font(.caption).foregroundStyle(.secondary)
@@ -208,7 +208,7 @@ struct SlicerUploadSection: View {
                                     .accessibilityLabel(shop.words.callIt("mac.copied"))
                             }
                             Button(shop.words.callIt("mac.su_regenerate")) {
-                                self.key = SlicerKey.regenerate()
+                                Task { self.key = await SlicerKey.regenerateOffMain() }
                                 copied = false
                             }
                         }
@@ -223,6 +223,6 @@ struct SlicerUploadSection: View {
                 }
             }
         }
-        .task { if shop.slicersAccepting, canEdit { key = SlicerKey.current() } }
+        .task { if shop.slicersAccepting, canEdit { key = await SlicerKey.currentOffMain() } }
     }
 }

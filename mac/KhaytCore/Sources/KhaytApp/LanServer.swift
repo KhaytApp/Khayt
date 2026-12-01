@@ -3815,7 +3815,10 @@ extension Shop {
             // file, in a folder nobody sees.
             SlicerInbox.sweepIncoming(root: root)
         }
-        refreshSlicerInbox()
+        await reloadSlicerInbox()
+        // The upload key into its cache OFF the main actor, so the first request
+        // does not wait on the Keychain on the main thread (review item 7).
+        if SlicerKey.accepting { _ = await Task.detached { SlicerKey.current() }.value }
         let server = LanServer(host: host)
         do {
             _ = try await server.start(port: config.port, bind: config.bindLan ? .lan : .loopback)
