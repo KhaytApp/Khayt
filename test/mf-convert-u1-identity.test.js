@@ -86,3 +86,23 @@ test('the U1\'s machine G-code and nozzle type are written but NEVER declared as
   assert.ok(all.includes('sparse_infill_density'), 'the rest of what the source declared stays');
   assert.ok(o.machine_start_gcode.includes('ROUGHLY_CLEAN_NOZZLE_WITH_DISCARD'), 'the 2.4.2 values are still written');
 });
+
+// ── the U1's nozzle envelope (bedready.io #161) ─────────────────────────────────────────────────
+test('#161: kept temperatures sit inside each slot\'s declared range (190-300); a 290 °C PA-CF is kept; above 300 is set to 300 and said', () => {
+  const proj = BAMBU({
+    filament_colour: ['#FFFFFF', '#000000', '#FF0000'], filament_type: ['PLA', 'PA-CF', 'PEEK'],
+    nozzle_temperature: ['250', '290', '320'], nozzle_temperature_initial_layer: ['255', '290', '330'],
+    nozzle_temperature_range_low: ['190', '260', '350'], nozzle_temperature_range_high: ['230', '300', '400'],
+  });
+  {
+    // the Mac's path (no installed slicer); the desktop's native path runs the same function
+    const r = convert(file(proj), { targetId: 'snapmaker-u1' });
+    const o = cfgOf(r);
+    assert.deepEqual(o.nozzle_temperature_range_low, ['190', '190', '190']);
+    assert.deepEqual(o.nozzle_temperature_range_high, ['300', '300', '300'], 'the envelope, not PLA\'s 240');
+    assert.deepEqual(o.nozzle_temperature, ['250', '290', '300'], 'the creator\'s 250 and 290 kept; 320 set to 300');
+    assert.deepEqual(o.nozzle_temperature_initial_layer, ['255', '290', '300']);
+    o.nozzle_temperature.forEach((t, i) => assert.ok(+t >= +o.nozzle_temperature_range_low[i] && +t <= +o.nozzle_temperature_range_high[i], `slot ${i + 1} inside its range`));
+    assert.ok(r.report.warnings.some((w) => /set to 300 °C/.test(w) && /filament 3: 320 °C/.test(w)), r.report.warnings.join(' | '));
+  }
+});

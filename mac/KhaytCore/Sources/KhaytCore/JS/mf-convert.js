@@ -2192,6 +2192,42 @@
       }
       if (report) report.fieldsChanged.push('idle_heads');
     }
+    applyU1NozzleEnvelope(obj, report);
+  }
+
+  /*
+   * THE U1'S NOZZLE ENVELOPE, 190-300 °C (bedready.io #161): the lowest and highest over the U1
+   * reference and every Snapmaker U1 material preset (PA-CF's default is 290; PC goes to 290; the
+   * preset ranges reach 300). The converter KEEPS the creator's temperatures, so each slot declares
+   * the whole envelope as its range: a creator's 250 °C PLA or 290 °C PA-CF never sits outside its
+   * own declared range (the U1 identity's 190/240 is PLA's, the template's: it used to be written
+   * over every slot). A kept temperature above 300 is set to 300, the hottest the U1 runs, and said.
+   * The image tools write their own material range (PLA 190-240) and are not changed by this.
+   */
+  const U1_NOZZLE_LOW = 190, U1_NOZZLE_HIGH = 300;
+
+  function applyU1NozzleEnvelope(obj, report) {
+    const n = Array.isArray(obj.filament_colour) ? obj.filament_colour.length
+      : Array.isArray(obj.nozzle_temperature) ? obj.nozzle_temperature.length : 0;
+    if (!n) return;
+    obj.nozzle_temperature_range_low = new Array(n).fill(String(U1_NOZZLE_LOW));
+    obj.nozzle_temperature_range_high = new Array(n).fill(String(U1_NOZZLE_HIGH));
+    const capped = [];
+    for (const k of ['nozzle_temperature', 'nozzle_temperature_initial_layer']) {
+      if (!Array.isArray(obj[k])) continue;
+      obj[k] = obj[k].map((v, i) => {
+        const t = Number(v);
+        if (Number.isFinite(t) && t > U1_NOZZLE_HIGH) { capped.push(`filament ${i + 1}: ${t} °C`); return String(U1_NOZZLE_HIGH); }
+        return v;
+      });
+    }
+    if (report) {
+      report.fieldsChanged.push('nozzle_temperature_range');
+      if (capped.length) {
+        report.fieldsChanged.push('nozzle_temperature');
+        report.warnings.push(`Nozzle temperature set to ${U1_NOZZLE_HIGH} °C, the hottest the Snapmaker U1 runs (${[...new Set(capped)].join(', ')}). Check the filament can print at it.`);
+      }
+    }
   }
 
   // ── BAMBU TEXT STAYS EDITABLE IN ORCA ────────────────────────────────────────────────────────
