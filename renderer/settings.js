@@ -4525,7 +4525,7 @@ function renderLanApiSettings() {
         </span>
       </label>
       <!-- What this computer last sent the storefront (the quote sheet; Figma 167:495). -->
-      <div id="lanQsLine" style="display:none;font-size:11px;margin:6px 0 0 24px;"></div>
+      <div id="lanQsLine" style="display:none;font-size:11px;margin:6px 0 0;margin-inline-start:21px;"></div>
       <div id="lanIqFields" style="margin-top:10px;${lan.intakeQuote?.enabled ? '' : 'display:none;'}">
         <div class="inline-pair">
           <div>
