@@ -2527,6 +2527,13 @@
              Mac and Figma call this pane "Sales channels". -->
         <div class="card settings-card" id="quotePayLinkSection"></div>
 
+        <!-- The cloud's quote form on the shop's own store (renderer/quote-form-embed.js)
+             and the customers copy for its storefront (renderer/customer-records.js).
+             Both save themselves as they are switched, like the Mac; the pane's Save
+             is not theirs. Figma 7Iqw0GcrLLRW7CLDEhTa1P, page 160:151. -->
+        <div class="card settings-card" id="quoteFormEmbedSection"></div>
+        <div class="card settings-card" id="customerRecordsSection"></div>
+
         <div class="card settings-card pro-only">
         <div class="settings-section-head" data-i18n="set.salla_zid_title">Salla / Zid Webhooks</div>
         <div id="sallaZidContainer"></div>
@@ -3272,6 +3279,12 @@
      the job line, the Send sheet and the Settings card. -->
 <script src="../lib/quote-pay-link.js"></script>
 <script src="quote-pay-link.js"></script>
+<!-- Quote form for your store + customer records (after webstore-order.js and order-money.js, which customer-records.js reads as it loads). -->
+<script src="../lib/quote-form-embed.js"></script>
+<script src="quote-form-embed.js"></script>
+<script src="../lib/customer-records.js"></script>
+<script src="../lib/customer-records-send.js"></script>
+<script src="customer-records.js"></script>
 <script src="payment-plan-dialog.js"></script>
 <script src="job-page-cards.js"></script>
 <script src="../lib/printed-outside.js"></script>
