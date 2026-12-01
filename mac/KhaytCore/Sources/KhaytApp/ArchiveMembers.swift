@@ -124,6 +124,13 @@ enum ArchiveMembers {
             }
         }
         try checkKind(url)
+        // LOCKED BY ITS OWN HEADERS, before libarchive is asked anything and
+        // whatever it would have said (`ArchiveLocks`): a RAR or 7-Zip whose
+        // names are encrypted is locked whole; one whose files are, those
+        // members. Unknown falls back to libarchive's words below.
+        let kind = ArchiveFolder.kind(of: url.lastPathComponent) ?? ""
+        let lock = ArchiveLocks.verdict(kind: kind, url: url)
+        if lock == .headersLocked { throw Failure.locked }
         let common = ["-f", url.path, "--passphrase", noPassphrase]
         let names = try runTar(["-t"] + common, timeout: listPatience, keepOut: 32 << 20, every: 0.25)
         let said = String(decoding: names.stderr, as: UTF8.self)
@@ -138,6 +145,14 @@ enum ArchiveMembers {
                                                   long: String(decoding: long.stdout, as: UTF8.self)) else {
             throw Failure.unreadable("the listing could not be read")
         }
+        if case .membersLocked(let names) = lock {
+            return members.map { m in
+                var marked = m
+                let bare = m.path.hasPrefix("./") ? String(m.path.dropFirst(2)) : m.path
+                if m.type == .file, names.map({ $0.contains(bare) || $0.contains(m.path) }) ?? true { marked.encrypted = true }
+                return marked
+            }
+        }
         return members
     }
 
@@ -151,6 +166,19 @@ enum ArchiveMembers {
                                     cap: Int) throws {
         // lock: system — writes only into Khayt's own extraction cache, never the book or the shop's files.
         guard !member.encrypted else { throw Failure.locked }
+        // The archive's own headers, before anything is written: a RAR or
+        // 7-Zip member indexed before they were read is locked all the same
+        // (`ArchiveLocks`). A zip's lock is its own reader's, below.
+        let archiveKind = ArchiveFolder.kind(of: archive.lastPathComponent) ?? ""
+        if archiveKind != "zip" {
+            switch ArchiveLocks.verdict(kind: archiveKind, url: archive) {
+            case .headersLocked, .membersLocked(nil): throw Failure.locked
+            case .membersLocked(let names?):
+                let bare = member.path.hasPrefix("./") ? String(member.path.dropFirst(2)) : member.path
+                if names.contains(bare) || names.contains(member.path) { throw Failure.locked }
+            default: break
+            }
+        }
         guard member.type == .file, member.safe != nil else { throw Failure.unreadable("not a file") }
         let limit = min(cap, member.size ?? cap)
         let fm = FileManager.default
