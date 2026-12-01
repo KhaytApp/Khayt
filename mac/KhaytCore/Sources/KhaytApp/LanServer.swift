@@ -1345,6 +1345,8 @@ final class LanServer {
             guard Self.hostIsLocal(request.headers["host"]) else {
                 return .json(421, #"{"error":"host-not-local"}"#)
             }
+            // Off is said as off; pairing-closed is for ON with no window.
+            guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing, window.isOpen() else {
                 return .json(403, LanConnectorPairing.closedBody)
             }
@@ -1382,6 +1384,7 @@ final class LanServer {
             guard Self.hostIsLocal(request.headers["host"]) else {
                 return .json(421, #"{"error":"host-not-local"}"#)
             }
+            guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing else { return .json(404, #"{"state":"unknown"}"#) }
             var publicKey = "", nonce = ""
             if case .object(let shown)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) {
@@ -1401,6 +1404,10 @@ final class LanServer {
         case (let p, true) where p.hasPrefix("/api/connectors/pair/")
                 && LanConnectorPairing.plausiblePairId(String(p.dropFirst("/api/connectors/pair/".count))):
             let pairId = String(p.dropFirst("/api/connectors/pair/".count))
+            guard Self.hostIsLocal(request.headers["host"]) else {
+                return .json(421, #"{"error":"host-not-local"}"#)
+            }
+            guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing,
                   let outcome = window.poll(pairId: pairId, secret: request.headers["x-khayt-poll"] ?? "") else {
                 return .json(404, #"{"state":"unknown"}"#)

@@ -89,12 +89,25 @@ import KhaytCore
         #expect(!shop.acceptDefaults.bool(forKey: SlicerKey.acceptKey))
     }
 
-    @MainActor @Test("pairing waits for the switch")
+    @MainActor @Test("pairing waits for the switch, and for a LAN PIN")
     func pairingNeedsAccept() async {
-        let shop = await OperatorLockTests.shop(on: false)
         // Pairing is on by default (beta.44); a runner that turned it off
         // proves nothing here.
         guard LanConnectorPairing.enabled else { return }
+        // No PIN stored: the switch on, and still no window (launch review
+        // item 1 — it would enrol under "" and every call be refused).
+        let bare = await OperatorLockTests.shop(on: false)
+        bare.slicersAccepting = true
+        #expect(bare.connectorPinMissing)
+        bare.openConnectorPairing()
+        #expect(!bare.lanConnectorPairing.isOpen(), "no pairing without a LAN PIN")
+        #expect(PairASlicer.whyNoPairing(accepting: true, reachable: true, pinMissing: true) == "mac.apps_pin_missing")
+        #expect(PairASlicer.whyNoPairing(accepting: false, reachable: false, pinMissing: true) == "ca.pair_needs_accept", "the switch first")
+        #expect(PairASlicer.whyNoPairing(accepting: true, reachable: false, pinMissing: false) == "mac.apps_unreachable")
+        #expect(PairASlicer.whyNoPairing(accepting: true, reachable: true, pinMissing: false) == nil)
+
+        let shop = await OperatorLockTests.shop(on: false, extra: ["lanApi": .object(["pin": .string("sealed-pin")])])
+        #expect(!shop.connectorPinMissing)
         shop.slicersAccepting = false
         shop.openConnectorPairing()
         #expect(!shop.lanConnectorPairing.isOpen(), "no pairing while files are not accepted")

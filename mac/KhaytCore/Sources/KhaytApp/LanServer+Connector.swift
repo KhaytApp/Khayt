@@ -272,6 +272,15 @@ extension LanServer {
         return false
     }
 
+    /// Connectors are off (pairing switched off, or "Accept files from
+    /// slicers" off): every `/api/connectors/*` route, pairing included,
+    /// answers this — the desktop's shape, its own words for where the switch
+    /// is. The plugin keys on `reason` alone and says it in its own language;
+    /// a 404 now means a Khayt with no connectors at all (Dev Hub, Dec 1).
+    nonisolated static let connectorsOffBody =
+        #"{"ok":false,"reason":"connectors-off","error":"On the Mac, open Connected apps in Khayt (under Floor) and turn on Accept files from slicers"}"#
+    nonisolated static var connectorsOff: Response { .json(403, connectorsOffBody) }
+
     func connectorNotFound() async -> Response {
         .json(404, (try? await host.engine.lanNotFoundBody(endpoints: Self.endpoints)) ?? #"{"error":"Not found"}"#)
     }
@@ -421,7 +430,11 @@ extension LanServer {
     /// routes are `route`'s own). Runs before any other route.
     func connectorRoute(_ request: Request, path: String) async -> Response? {
         guard let shape = Self.connectorPath(path), shape != .pair else { return nil }
-        guard connectorsOn else { return await connectorNotFound() }
+        // Off the local network first: a foreign Host never learns whether
+        // connectors exist, on or off. Then off is SAID, not a 404 like an
+        // older Mac's (launch review item 4, Dec 1).
+        guard Self.hostIsLocal(request.headers["host"]) else { return .json(421, #"{"error":"host-not-local"}"#) }
+        guard connectorsOn else { return Self.connectorsOff }
         let method = request.method == "HEAD" ? "GET" : request.method
         let allowed: [String]
         switch shape {
@@ -773,7 +786,12 @@ extension LanServer {
         let target = requestLine[1]
         let components = URLComponents(string: target.hasPrefix("/") ? "http://localhost\(target)" : target)
         let path = Self.routePath(components?.path ?? target)
-        guard connectorsOn, case .sliceFile(let sliceId)? = Self.connectorPath(path) else {
+        // As `connectorRoute`: a foreign Host first, then off said as off.
+        guard Self.hostIsLocal(headers["host"]) else {
+            throw ReadRefusal.refused(.json(421, #"{"error":"host-not-local"}"#))
+        }
+        guard connectorsOn else { throw ReadRefusal.refused(Self.connectorsOff) }
+        guard case .sliceFile(let sliceId)? = Self.connectorPath(path) else {
             throw ReadRefusal.refused(await connectorNotFound())
         }
         let probe = Request(method: "PUT", path: components?.path ?? target, query: [:], headers: headers,

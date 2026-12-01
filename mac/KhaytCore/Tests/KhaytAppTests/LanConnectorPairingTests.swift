@@ -153,6 +153,41 @@ struct LanConnectorPairingTests {
         #expect(bench.devices.list().isEmpty)
     }
 
+    /// Launch review item 4 (Dec 1): off is said as off, so the plugin can
+    /// tell "switched off" from "a Khayt with no connectors" (404).
+    @Test("connectors off: pairing says connectors-off (403), on is pairing-closed, and a foreign Host is 421 first")
+    func pairingSaysOff() async throws {
+        // Accepting off: open, reveal and poll all say connectors-off, with
+        // the exact body the desktop shares (its own words for where).
+        let off = try await LanServerTests.Bench(pin: Self.pin, slicersAccepting: false)
+        defer { off.stop() }
+        off.connectorPairing.open()
+        let (asked, _) = try await Self.ask(off, Plugin())
+        #expect(asked.status == 403 && asked.text == LanServer.connectorsOffBody, "\(asked.status) \(asked.text)")
+        let fake = Offer(pairId: "abcdefghij12", pollSecret: "x", deviceId: "d", publicKey: "k", sig: "s", identity: "i")
+        #expect(try await Self.reveal(off, fake, Data("{}".utf8)).text == LanServer.connectorsOffBody)
+        #expect(try await Self.poll(off, fake).text == LanServer.connectorsOffBody)
+        // Pairing switched off is the same answer.
+        let noPairing = try await LanServerTests.Bench(pin: Self.pin, connectorsEnabled: false)
+        defer { noPairing.stop() }
+        #expect(try await Self.ask(noPairing, Plugin()).0.text == LanServer.connectorsOffBody)
+        // A foreign Host never learns which: 421 before anything else. Raw
+        // HTTP, because URLSession sets its own Host.
+        let port = off.port, body = String(decoding: Plugin().body(), as: UTF8.self)
+        for path in ["/api/connectors/pair", "/api/connectors/self"] {
+            let foreign = await Task.detached {
+                LanSlicerUploadTests.raw(port, "POST \(path) HTTP/1.1\r\nHost: evil.example\r\nContent-Type: application/json\r\n"
+                    + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)")
+            }.value
+            #expect(foreign.hasPrefix("HTTP/1.1 421") && !foreign.contains("connectors-off"), Comment(rawValue: "\(path): \(foreign.prefix(120))"))
+        }
+        // On, window shut: still pairing-closed.
+        let on = try await LanServerTests.Bench(pin: Self.pin)
+        defer { on.stop() }
+        #expect(try await Self.ask(on, Plugin()).0.text.contains("pairing-closed"))
+        #expect(off.devices.list().isEmpty && noPairing.devices.list().isEmpty)
+    }
+
     @Test("commit, signed offer, reveal, same number, approved: the key opens its own routes and not the book")
     func approvedPairing() async throws {
         let identity = Curve25519.Signing.PrivateKey()
