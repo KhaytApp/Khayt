@@ -282,9 +282,13 @@ The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`, below)
 > is `slicerUploadAccept` in `khayt-slicer-settings.json` beside the app's data (never
 > the book); a developer can still switch the whole feature off with
 > `KHAYT_CONNECTOR_PAIRING=0`, read by main at launch (nothing the window sends can
-> switch it on). While either is off the desktop answers every `/api/connectors/*`
-> path, the pairing included, with the ordinary **404** (a paired plugin says "switched
-> off"); the Mac answers the pairing `403 pairing-closed` and the rest 404.
+> switch it on). While **"Accept files from slicers"** is off the desktop answers every
+> `/api/connectors/*` path, the pairing and the streamed file's head included, with
+> **`403 {"ok":false,"reason":"connectors-off","error":…}`** (since Dec 1), so a paired
+> plugin can tell "switched off" from a Khayt too old to have these routes; a Host that
+> is not this computer's is still `421` first. With the feature itself off
+> (`KHAYT_CONNECTOR_PAIRING=0`) every path is the ordinary **404**. The Mac answers the
+> pairing `403 pairing-closed` and the rest 404.
 
 A **connector** (Khayt for OrcaSlicer) signs its requests exactly as a phone
 does, but its key opens `/api/connectors/*` and nothing else: any other route
@@ -350,7 +354,7 @@ and the nonce base64, standard and padded, of the raw bytes), joined with
 
 ### The connector's own routes — a paired plugin sends its slices (both apps)
 
-All dark (the ordinary 404) while "Pair a slicer" is off. Exact paths, a
+All dark (the ordinary 404) while "Pair a slicer" is off; on the desktop, 403 `connectors-off` while "Accept files from slicers" is off (above). Exact paths, a
 connector's signed request only: unsigned is 401, a phone's key, the PIN or an
 API token 403 `connector-only`. Every answer to a verified request carries
 `x-khayt-reply-mac` = base64 `HMAC-SHA256(K, "khayt-reply-v1\n" + requestNonce +
