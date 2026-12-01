@@ -191,6 +191,7 @@ const { resolvePrinterTarget } = require('./lib/main/printer-target');
 const printerUpload = require('./lib/printer-upload');
 const { sendSms, sendWhatsappTemplate, checkWhatsapp } = require('./lib/sms');
 const cloudClient = require('./lib/cloud-client');
+const quoteFormEmbed = require('./lib/quote-form-embed.js');
 // Every Khayt Cloud request asks the "make no internet calls" gate (P8 PR 3).
 // Called at request time, so the gate (defined below) exists by then.
 cloudClient.setOutboundGate((purpose, url) => outboundGate.gateFor(purpose, url));
@@ -7710,6 +7711,41 @@ ipcMain.handle('hub:cloud-portal-settings', async (_e, { url, shopId, token, cro
     if (typeof crossShop === 'boolean') return { ok: true, ...(await cloudClient.setPortalSettings(url, shopId, token, crossShop)) };
     return { ok: true, ...(await cloudClient.getPortalSettings(url, shopId, token)) };
   } catch (e) { return { ok: false, error: String(e && e.message || e), reason: (e && e.reason) || null }; }
+});
+
+// Settings › Sales channels › "Quote form for your store" (khayt-cloud #144):
+// read, save `{ enabled, origins }`, or save `{ hideFooter }`. A refusal is an
+// answer, not a throw: `{ ok: false, failure: { code, … } }`, read by
+// lib/quote-form-embed.js exactly as the Mac's QuoteFormEmbed.swift reads it.
+ipcMain.handle('hub:cloud-embed', async (_e, { url, shopId, token, op, enabled, origins, hideFooter } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    let r;
+    if (op === 'save') {
+      const tidy = quoteFormEmbed.tidy(origins);
+      const local = quoteFormEmbed.problem(tidy);
+      if (local) return { ok: false, failure: local };
+      r = await cloudClient.putEmbed(url, shopId, token, enabled, tidy);
+    } else if (op === 'footer') r = await cloudClient.putEmbedFooter(url, shopId, token, hideFooter);
+    else r = await cloudClient.getEmbed(url, shopId, token);
+    return r.state ? { ok: true, state: r.state } : { ok: false, failure: r.failure };
+  } catch (e) {
+    if (e && e.code === 'outbound.blocked') return { ok: false, error: 'outbound.blocked', blocked: { purpose: e.purpose, reason: e.reason } };
+    return { ok: false, failure: { code: 'network', error: String(e && e.message || e) } };
+  }
+});
+
+// Customer records for the shop's storefront: PUT the set (`body`), or DELETE
+// it (`body` null). The renderer builds the body with lib/customer-records.js
+// and decides when; this only carries it (lib/customer-records-send.js).
+ipcMain.handle('hub:cloud-customers', async (_e, { url, shopId, token, body, byPerson } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.sendCustomers(url, shopId, token, body == null ? null : body, !!byPerson);
+  } catch (e) {
+    if (e && e.code === 'outbound.blocked') return { ok: false, code: 'outbound.blocked', error: 'outbound.blocked', blocked: { purpose: e.purpose, reason: e.reason } };
+    return { ok: false, code: 'network', error: String(e && e.message || e) };
+  }
 });
 
 ipcMain.handle('hub:cloud-set-slug', async (_e, { url, shopId, token, slug } = {}) => {

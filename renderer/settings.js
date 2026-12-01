@@ -6004,6 +6004,8 @@ function loadSettingsIntoForm() {
   // Online (customer intake)
   renderOnlineSettings?.();
   if (typeof renderPayLinkSettings === 'function') renderPayLinkSettings();
+  if (typeof renderQuoteFormEmbedSettings === 'function') renderQuoteFormEmbedSettings();
+  if (typeof renderCustomerRecordsSettings === 'function') renderCustomerRecordsSettings();
   // Round 12: LAN API
   renderLanApiSettings();
   renderEstimatorSettings();

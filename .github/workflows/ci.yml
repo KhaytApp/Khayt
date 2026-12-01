@@ -490,6 +490,10 @@ jobs:
       - name: E2E smoke (Internet use settings)
         run: xvfb-run -a npm run test:e2e:internetuse
 
+      # Quote form for your store + customers on your web store (Figma 7Iqw0GcrLLRW7CLDEhTa1P page 160:151).
+      - name: E2E smoke (Quote form + customer records)
+        run: xvfb-run -a npm run test:e2e:quoteembed
+
       - name: E2E smoke (the switch through Khayt Cloud, frames F1–F3 and G)
         run: xvfb-run -a npm run test:e2e:netswitchcloud
 
