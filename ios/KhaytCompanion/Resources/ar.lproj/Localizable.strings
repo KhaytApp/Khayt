@@ -1765,3 +1765,17 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "لم يردّ الماك في الوقت المحدد، وما زال الطلب في مرحلته السابقة. حاول مرة أخرى.";
 "move.unconfirmed.unknown" = "لم يردّ الماك في الوقت المحدد. ربما حُفظ النقل؛ اسحب للتحديث للتأكد.";
+
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "معرض الأعمال";
+"portfolio.partial" = "يحمل هذا الهاتف أحدث الطلبات المنجزة. صور الأعمال الأقدم على الماك.";
+"portfolio.empty.title" = "لا صور بعد";
+"portfolio.empty.body" = "أضف صورة من صفحة طلب منجز، أو دع الطابعة تلتقط صورة عند انتهاء الطباعة.";
+"portfolio.no_match" = "لا صور لطلبات تطابق «%@».";
+"portfolio.search" = "ابحث في الطلبات والعملاء";
+"portfolio.search.jobs" = "ابحث في الطلبات";
+"portfolio.source.printer" = "التقطتها الطابعة عند انتهاء الطباعة";
+"portfolio.source.shop" = "أُضيفت في الورشة";
+"portfolio.source.phone" = "التُقطت بهاتف";
+"portfolio.open_job" = "فتح الطلب";
+"portfolio.finished" = "أُنجز %@";

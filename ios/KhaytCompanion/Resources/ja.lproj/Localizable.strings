@@ -1765,3 +1765,17 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac が時間内に応答せず、ジョブは前の段階のままです。もう一度お試しください。";
 "move.unconfirmed.unknown" = "Mac が時間内に応答しませんでした。移動は保存された可能性があります。引き下げて更新し、確認してください。";
+
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "ポートフォリオ";
+"portfolio.partial" = "この iPhone には最新の完了注文があります。それ以前の作業の写真は Mac にあります。";
+"portfolio.empty.title" = "まだ写真がありません";
+"portfolio.empty.body" = "完了した注文のページから追加するか、印刷の終わりにプリンターに撮影させてください。";
+"portfolio.no_match" = "「%@」に一致する注文の写真はありません。";
+"portfolio.search" = "注文と顧客を検索";
+"portfolio.search.jobs" = "注文を検索";
+"portfolio.source.printer" = "印刷の終わりにプリンターが撮影";
+"portfolio.source.shop" = "工房で追加";
+"portfolio.source.phone" = "iPhone で撮影";
+"portfolio.open_job" = "注文を開く";
+"portfolio.finished" = "%@ 完了";

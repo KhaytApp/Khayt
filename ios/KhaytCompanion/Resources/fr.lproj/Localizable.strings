@@ -1765,3 +1765,17 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Le Mac n’a pas répondu à temps et la commande est toujours à son ancienne étape. Réessayez.";
 "move.unconfirmed.unknown" = "Le Mac n’a pas répondu à temps. Le changement a peut-être été enregistré ; tirez pour actualiser et vérifier.";
+
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolio";
+"portfolio.partial" = "Ce téléphone détient les commandes terminées les plus récentes. Les photos des travaux plus anciens sont sur le Mac.";
+"portfolio.empty.title" = "Pas encore de photos";
+"portfolio.empty.body" = "Ajoutez-en une depuis la page d’une commande terminée, ou laissez l’imprimante en prendre une à la fin d’une impression.";
+"portfolio.no_match" = "Aucune photo de commande correspondant à « %@ ».";
+"portfolio.search" = "Rechercher commandes et clients";
+"portfolio.search.jobs" = "Rechercher des commandes";
+"portfolio.source.printer" = "Prise par l’imprimante à la fin de l’impression";
+"portfolio.source.shop" = "Ajoutée à l’atelier";
+"portfolio.source.phone" = "Prise avec un téléphone";
+"portfolio.open_job" = "Ouvrir la commande";
+"portfolio.finished" = "terminée %@";

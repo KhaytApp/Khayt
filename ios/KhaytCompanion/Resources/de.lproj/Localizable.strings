@@ -1765,3 +1765,17 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Der Mac hat nicht rechtzeitig geantwortet, und der Auftrag ist noch in seiner alten Phase. Versuche es erneut.";
 "move.unconfirmed.unknown" = "Der Mac hat nicht rechtzeitig geantwortet. Die Änderung wurde vielleicht gespeichert; zum Prüfen nach unten ziehen.";
+
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolio";
+"portfolio.partial" = "Dieses Telefon hält die neuesten abgeschlossenen Aufträge. Fotos älterer Arbeiten sind auf dem Mac.";
+"portfolio.empty.title" = "Noch keine Fotos";
+"portfolio.empty.body" = "Füge eines auf der Seite eines abgeschlossenen Auftrags hinzu, oder lass den Drucker am Ende eines Drucks eines aufnehmen.";
+"portfolio.no_match" = "Keine Fotos von Aufträgen zu „%@“.";
+"portfolio.search" = "Aufträge und Kunden suchen";
+"portfolio.search.jobs" = "Aufträge suchen";
+"portfolio.source.printer" = "Vom Drucker am Ende des Drucks aufgenommen";
+"portfolio.source.shop" = "In der Werkstatt hinzugefügt";
+"portfolio.source.phone" = "Mit einem Telefon aufgenommen";
+"portfolio.open_job" = "Auftrag öffnen";
+"portfolio.finished" = "abgeschlossen %@";
