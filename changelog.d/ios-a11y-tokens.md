@@ -1,1 +1,0 @@
-- iPhone: brand text in dark mode and the small grey labels (eyebrows, captions) now meet the 4.5:1 contrast minimum: dark brand is the design's #6FB0FF again, and the muted grey is a solid colour instead of a faded one.

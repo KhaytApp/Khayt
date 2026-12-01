@@ -1,1 +1,0 @@
-- iPhone: at the largest accessibility text sizes the New sheet, Orders, a job's stage track, Intake, Inventory, Machines and the Library filters now stack instead of cutting words short.

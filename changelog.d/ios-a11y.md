@@ -1,1 +1,3 @@
 - iPhone: accessibility fixes from the Dec 1 audit: the sample-shop strip's "Pair with my Mac" now meets contrast and, like Home's date, wraps whole at the largest text sizes; the order page reads its print progress as one element.
+- iPhone: at the largest accessibility text sizes the New sheet, Orders, a job's stage track, Intake, Inventory, Machines and the Library filters now stack instead of cutting words short.
+- iPhone: brand text in dark mode and the small grey labels (eyebrows, captions) now meet the 4.5:1 contrast minimum: dark brand is the design's #6FB0FF again, and the muted grey is a solid colour instead of a faded one.
