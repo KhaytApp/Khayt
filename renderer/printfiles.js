@@ -721,8 +721,10 @@
     const { macOnly } = SS.barOf(o.query);
     if (!macOnly.length) return '';
     const names = [...new Set(macOnly.map((k) => { const v = t('plib.mo_' + k); return v && v !== 'plib.mo_' + k ? v : t('plib.mo_other'); }))];
+    let list = names.join(', ');
+    try { list = new Intl.ListFormat((typeof i18n !== 'undefined' && i18n.current) || 'en', { style: 'long', type: 'conjunction' }).format(names); } catch (_) { /* keep the plain join */ }
     return `<div class="pf-sf-maconly" role="note"><strong>${escapeHtml(t('plib.sf_mac_only_title'))}</strong>`
-      + `<span>${escapeHtml(t('plib.sf_mac_only', { list: names.join(', ') }))}</span></div>`;
+      + `<span>${escapeHtml(t('plib.sf_mac_only', { list }))}</span></div>`;
   }
   /** The name popover (Save Search… / Rename…) and a saved search's ⋯ menu (Figma §2, §3). */
   function searchPopoversHtml(list) {
@@ -1547,7 +1549,8 @@
   let _fitsOn = '';       // a machine id: only the tiles that carry its chip
   /* Smart folders and saved searches (parity item 8B, Figma 182:152): the Mac's
    * LibrarySmartFolder and LibrarySavedSearch through lib/library-saved-searches.js,
-   * on the SAME settings.librarySavedSearches list the Mac reads and writes. */
+   * kept in settings.librarySavedSearches in the Mac's shape (settings do not sync;
+   * the shape is shared so a book opened by the other app keeps its searches). */
   let _smart = '';        // a built-in's query flag (readyAnywhere | neverPrinted | noFigures | inCatalogue), or ''
   let _openSearch = '';   // the saved search on screen, by id
   let _editSearch = '';   // the one "Edit Search" opened: Update Search writes the bar back into it
