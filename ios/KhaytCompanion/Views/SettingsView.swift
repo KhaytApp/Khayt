@@ -148,6 +148,7 @@ struct SettingsView: View {
         case .mac:
             return settings.macAddress
         case .internet: return L10n.tr("internet.switch")
+        case .payLink: return L10n.tr("paylink.sub")
         case .cloud: return L10n.tr("settings.cloud.sub")
         case .connectors:
             let names = connectors.map(\.name)
@@ -198,6 +199,7 @@ struct SettingsView: View {
         case .security: SettingsSecurityPage()
         case .shop: SettingsShopPage()
         case .internet: SettingsInternetUsePage()
+        case .payLink: SettingsPayLinkPage()
         case .mac: SettingsMacPage()
         case .cloud: SettingsCloudPage()
         case .connectors:

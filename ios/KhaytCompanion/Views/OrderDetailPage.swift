@@ -51,6 +51,9 @@ struct OrderDetailPage: View {
     @State private var crediting = false
     @State private var voiding = false
     @State private var creditPaper: CreditPaperSubject?
+    /// The job's payment plan (iPhone parity phase 2).
+    @State private var plan: PaymentPlanState?
+    @State private var planning = false
     #if DEBUG
     private static var reversalShown = false
     #endif
@@ -207,6 +210,13 @@ struct OrderDetailPage: View {
                 .presentationDetents([.medium, .large])
             }
         }
+        .sheet(isPresented: $planning) {
+            PaymentPlanSheet(order: order, currency: currency) {
+                await loadPayment()
+                await onChanged()
+            }
+            .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $voiding) {
             VoidInvoiceSheet(order: order) {
                 await loadPayment()
@@ -341,7 +351,9 @@ struct OrderDetailPage: View {
                          margin: margin,
                          onRecord: canRecordPayment && api.canWrite ? { recordingPayment = true } : nil,
                          reversal: reversal,
-                         onCredit: { creditPaper = CreditPaperSubject(noteId: $0) })
+                         onCredit: { creditPaper = CreditPaperSubject(noteId: $0) },
+                         plan: plan,
+                         onPlan: offersPlan ? { planning = true } : nil)
                 .id("money")
         }
         if isQuote {
@@ -500,6 +512,10 @@ struct OrderDetailPage: View {
         if BookReader.offersProforma(status: order.status), reversal?.voided != true {
             Button { showingProforma = true } label: { Label(L10n.tr("proforma.open"), systemImage: "doc.text.below.ecg") }
         }
+        if offersPlan {
+            Button { planning = true } label: { Label(L10n.tr("plan.menu"), systemImage: "calendar.badge.clock") }
+                .disabled(isUpdating)
+        }
         reversalItems
         if api.holdsBook, !isQuote, !isCancelled {
             Menu {
@@ -512,6 +528,14 @@ struct OrderDetailPage: View {
             Button { Task { await startEditing() } } label: { Label(L10n.tr("edit.title"), systemImage: "square.and.pencil") }
                 .disabled(!api.canWrite)
         }
+    }
+
+    /// Payment plan… (signed frame 276:3 · C): a phone that may write the
+    /// book, on a job with an invoice that is not voided, owing or already
+    /// on a plan.
+    private var offersPlan: Bool {
+        api.mayReverseInvoices(settings) && api.holdsBook && reversal?.hasInvoice == true && reversal?.voided != true
+            && (payment != nil || plan?.rows.isEmpty == false)
     }
 
     /// Credit note and Void invoice (signed frame 270:3 · A): once the job
@@ -576,6 +600,7 @@ struct OrderDetailPage: View {
         payment = await api.paymentState(orderId: order.id)
         margin = await api.jobMargin(orderId: order.id)
         reversal = await api.reversalState(orderId: order.id)
+        plan = await api.paymentPlan(orderId: order.id)
         #if DEBUG
         // `-KhaytPaySheet YES` with `-KhaytOpen order:<id>`: the sheet, for screenshots.
         if payment != nil, UserDefaults.standard.bool(forKey: "KhaytPaySheet") { recordingPayment = true }
@@ -598,6 +623,19 @@ struct OrderDetailPage: View {
                 await loadPayment()
             default: break
             }
+        }
+        // `-KhaytPlan sheet|made|paid`: frame 276:3's plan states, for screenshots.
+        if settings.isSampleShop, let ask = UserDefaults.standard.string(forKey: "KhaytPlan"), !Self.reversalShown {
+            Self.reversalShown = true
+            try? await Task.sleep(for: .milliseconds(1200))
+            if ask != "sheet" {
+                try? await api.makePlan(orderId: order.id)
+                if ask == "paid", let first = await api.paymentPlan(orderId: order.id)?.rows.first {
+                    try? await api.collectInstalment(orderId: order.id, rowId: first.id, collected: true)
+                }
+                await loadPayment()
+            }
+            if ask != "money" { planning = true }
         }
         #endif
     }
@@ -1160,6 +1198,9 @@ struct JobMoneyCard: View {
     var reversal: InvoiceReversalState? = nil
     /// Open a credit note's paper.
     var onCredit: ((String) -> Void)? = nil
+    /// The job's payment plan, and opening it (signed frame 276:3 · E).
+    var plan: PaymentPlanState? = nil
+    var onPlan: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1199,6 +1240,7 @@ struct JobMoneyCard: View {
                         .foregroundStyle(overdue ? KhaytDesign.late : KhaytDesign.ink)
                 }
                 markupLine
+                planLine
                 if let onRecord {
                     Divider().overlay(KhaytDesign.hairline)
                     Button(action: onRecord) {
@@ -1247,6 +1289,26 @@ struct JobMoneyCard: View {
                 .buttonStyle(.plain)
                 .disabled(onCredit == nil)
             }
+        }
+    }
+
+    /// "Payment plan · 1 of 3 paid · next 30.00 USD on 31 Dec", opening the plan.
+    @ViewBuilder
+    private var planLine: some View {
+        if let plan, !plan.rows.isEmpty {
+            let next = plan.next
+            let late = next.map { !$0.dueDate.isEmpty && $0.dueDate < BookWriter.localDay(Date()) } ?? false
+            let sub = [L10n.format("plan.count", plan.paidCount, plan.rows.count),
+                       next.map { L10n.format("plan.next", Money.text($0.amount, currency), DueDateParser.display($0.dueDate) ?? "—") }]
+                .compactMap { $0 }.joined(separator: " · ")
+            Button { onPlan?() } label: {
+                line(L10n.tr("plan.title"), sub: sub) {
+                    Image(systemName: "chevron.forward").foregroundStyle(late ? KhaytDesign.late : KhaytDesign.note)
+                        .accessibilityHidden(true)
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(onPlan == nil)
         }
     }
 

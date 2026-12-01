@@ -94,7 +94,7 @@ extension BookWriter {
     /// status: a void is about the invoice, not where the work is.
     func voidInvoice(orderId: String, reason: String, logWaste: Bool, engine: KhaytEngine,
                      wasteNote: String, refused: String, now: Date = Date()) async throws {
-        try await reverse(orderId) { order in
+        try await writeJob(orderId) { order in
             let out = try await engine.voidInvoice(order, reason: reason, now: now, logWaste: logWaste,
                                                    wasteId: Self.lanId("W", now: now), today: Self.localDay(now),
                                                    wasteNote: wasteNote)
@@ -109,7 +109,7 @@ extension BookWriter {
     func issueCreditNote(orderId: String, amount: Double, reason: String, engine: KhaytEngine,
                          nothingLeft: String, now: Date = Date()) async throws -> JSONValue? {
         var issued: JSONValue?
-        try await reverse(orderId) { order in
+        try await writeJob(orderId) { order in
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
                                                   id: Self.creditNoteId(now))
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
@@ -128,8 +128,8 @@ extension BookWriter {
     /// the top of `wasteLog` when the rule gives one — written only if the
     /// book is still the book the rule read (the compare-and-swap of
     /// `setOrderStatus`), otherwise worked out again.
-    private func reverse(_ orderId: String,
-                         _ change: (JSONValue) async throws -> (order: JSONValue, waste: JSONValue?)) async throws {
+    func writeJob(_ orderId: String,
+                  _ change: (JSONValue) async throws -> (order: JSONValue, waste: JSONValue?)) async throws {
         struct Moved: Error {}
         for _ in 0..<5 {
             let store = try book.read()
