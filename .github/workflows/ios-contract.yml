@@ -111,6 +111,11 @@ jobs:
     # `xcode-27` image (public preview) has Xcode 27.0 as default and iOS 27.0
     # simulators.
     runs-on: xcode-27
+    # actions: write only so the step after "Save DerivedData" can delete the
+    # entry it replaces (GitHub caches cannot be overwritten in place).
+    permissions:
+      contents: read
+      actions: write
     # Xcode 27.1, not the image's default 27.0: the iPhone Duo fold API
     # (`GeometryProxy.reservedRegions`, iOS 27.1) is only in the 27.1 SDK. The
     # image carries it (27A9275), the same build the TestFlight uploads use.
@@ -150,6 +155,38 @@ jobs:
           path: ${{ runner.temp }}/spm
           key: ios-spm-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: ios-spm-
+
+      # The app's build was ~10 of the job's minutes (Dec 1 2026: 630 s and
+      # 660 s before the first test, on two runs with #2833's package cache).
+      # DerivedData is kept between runs — both build folders below — keyed
+      # on the Xcode build and the packages, restored from the newest main.
+      #
+      # A restore alone saves nothing: a fresh checkout stamps every file with
+      # the checkout's time, and Xcode recompiles whatever looks newer than its
+      # last build (measured: ~415 files, 39 s vs 40 s cold). So every tracked
+      # file under ios/ and mac/KhaytCore/ first gets a time derived from its
+      # CONTENT (scripts/ios-contract-mtimes.py): same bytes, same time, on
+      # every checkout. Measured locally: a re-clone then recompiled 0 files,
+      # and a one-file change recompiled that file alone.
+      #
+      # Saved only from a push to main (below): caches from main are readable
+      # by every PR and queue group, and one ~650 MB entry per main commit
+      # stays inside the repository's 10 GB, evicting the oldest.
+      - name: Give the sources content-derived times
+        run: python3 scripts/ios-contract-mtimes.py ios mac/KhaytCore
+
+      - name: Which Xcode
+        id: xcode
+        run: echo "build=$(xcodebuild -version | tr '\n' ' ' | tr -cd '[:alnum:].' )" >> "$GITHUB_OUTPUT"
+
+      - name: Restore DerivedData
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/kc-ios
+            ${{ runner.temp }}/dd-app
+          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+          restore-keys: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
 
       - name: Resolve Swift packages (three tries)
         run: |
@@ -225,6 +262,7 @@ jobs:
               -scheme KhaytCompanion \
               -project ios/KhaytCompanion.xcodeproj \
               -destination "id=$UDID" \
+              -derivedDataPath "$RUNNER_TEMP/dd-app" \
               -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
               2>&1 | tee "$LOG" | tail -60
@@ -242,6 +280,36 @@ jobs:
           xcrun simctl erase "$UDID" || true
           boot
           run
+
+      # Main's build, for every later run to start from. Not from a PR or a
+      # queue group: their caches are scoped to their own ref and would only
+      # crowd main's out of the 10 GB. A failed run saves nothing.
+      - name: Save DerivedData
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/kc-ios
+            ${{ runner.temp }}/dd-app
+          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+
+      # ONE DerivedData entry on main, ever: the one just saved. A cache key
+      # cannot be overwritten, and ~650 MB per main push would otherwise fill
+      # the repository's 10 GB and evict the Mac job's caches. Every older
+      # `ios-dd-` entry on main goes; a PR's or queue group's are never saved.
+      # A failure here costs disk, not the run.
+      - name: Keep only this DerivedData
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --key ios-dd- --ref refs/heads/main --limit 100 --json id,key \
+            --jq ".[] | select(.key != env.KEEP) | .id" |
+          while read -r id; do
+            gh cache delete "$id" -R "$GITHUB_REPOSITORY" && echo "Deleted older DerivedData cache $id"
+          done
 
       # The assertion lines are spread through the log, above tail's 60.
       - name: Which assertions failed
