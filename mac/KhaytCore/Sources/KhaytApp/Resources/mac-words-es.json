@@ -4352,6 +4352,7 @@
  "mac.apps_pin_missing": "Esta tienda no tiene PIN de red local, así que no se puede emparejar ningún laminador. Vuelve a activar Aceptar archivos de laminadores y se creará uno.",
  "mac.apps_unreachable": "El servidor de red local de Khayt no está escuchando en este Wi‑Fi, así que OrcaSlicer no puede llegar a este Mac.",
  "mac.apps_fix_server": "Iniciarlo en la red",
+ "mac.su_address_or": "O, por IP",
  "mac.apps_pointer": "{n} laminadores emparejados",
  "mac.apps_pointer_one": "{n} laminador emparejado",
  "mac.apps_open": "Abrir Apps conectadas",

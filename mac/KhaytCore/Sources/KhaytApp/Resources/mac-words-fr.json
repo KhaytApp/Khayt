@@ -4352,6 +4352,7 @@
  "mac.apps_pin_missing": "Cette boutique n’a pas de code PIN réseau local : aucun trancheur ne peut être associé. Réactivez Accepter les fichiers des trancheurs et un code est créé pour vous.",
  "mac.apps_unreachable": "Le serveur réseau local de Khayt n’écoute pas sur ce Wi‑Fi : OrcaSlicer ne peut pas joindre ce Mac.",
  "mac.apps_fix_server": "Le démarrer sur le réseau",
+ "mac.su_address_or": "Ou, par IP",
  "mac.apps_pointer": "{n} trancheurs associés",
  "mac.apps_pointer_one": "{n} trancheur associé",
  "mac.apps_open": "Ouvrir Apps connectées",

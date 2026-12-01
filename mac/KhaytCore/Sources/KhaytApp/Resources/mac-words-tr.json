@@ -4352,6 +4352,7 @@
  "mac.apps_pin_missing": "Bu dükkânın yerel ağ PIN'i yok, bu yüzden dilimleyici eşleştirilemez. Dilimleyicilerden dosya kabul et'i yeniden açın, sizin için bir PIN oluşturulur.",
  "mac.apps_unreachable": "Khayt'ın yerel ağ sunucusu bu Wi‑Fi'da dinlemiyor, bu yüzden OrcaSlicer bu Mac'e ulaşamıyor.",
  "mac.apps_fix_server": "Ağda başlat",
+ "mac.su_address_or": "Ya da IP ile",
  "mac.apps_pointer": "{n} dilimleyici eşleştirildi",
  "mac.apps_pointer_one": "{n} dilimleyici eşleştirildi",
  "mac.apps_open": "Bağlı uygulamaları aç",

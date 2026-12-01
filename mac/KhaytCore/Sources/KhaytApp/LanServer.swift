@@ -2,6 +2,7 @@ import CryptoKit
 import KhaytWidgetData
 import Foundation
 import Network
+import SystemConfiguration
 import KhaytCore
 
 /// The phone's way in: a small HTTP server on the shop's own network.
@@ -3532,6 +3533,24 @@ final class LanServer {
     /// The address a phone should be told: Wi‑Fi/LAN IPv4 (192.168.x, 10.x,
     /// 172.16–31.x) over anything else, loopback never — the Node server's
     /// `pickLanIPv4`, on getifaddrs.
+    /// This Mac's Bonjour name, without `.local` (System Settings ▸ General ▸
+    /// Sharing ▸ Local hostname), or nil.
+    nonisolated static func localHostName() -> String? {
+        guard let name = SCDynamicStoreCopyLocalHostName(nil) as String?, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// `http://<name>.local:<port>` first, then `http://<ip>:<port>`; either
+    /// may be missing. No trailing slash: it is typed into a slicer.
+    nonisolated static func slicerAddresses(localName: String?, ip: String?, port: UInt16) -> [String] {
+        var out: [String] = []
+        if let name = localName?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+            out.append("http://\(name).local:\(port)")
+        }
+        if let ip, !ip.isEmpty { out.append("http://\(ip):\(port)") }
+        return out
+    }
+
     nonisolated static func lanIPv4() -> String? {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return nil }
@@ -3621,6 +3640,17 @@ extension Shop {
         guard let server = lanServer, server.running, let running = lanRunning else { return nil }
         let host = running.bindLan ? (LanServer.lanIPv4() ?? "127.0.0.1") : "127.0.0.1"
         return "http://\(host):\(server.port)/"
+    }
+
+    /// The addresses a SLICER is given, best first, while the server is on
+    /// the network: this Mac's Bonjour name (`Workshop-Mac.local`), which a
+    /// new DHCP lease or another Wi‑Fi does not change, then its IPv4 as the
+    /// fallback for a network without Bonjour. OrcaSlicer stores what it is
+    /// given, and an IP that moved broke that silently (launch review item
+    /// 6, Dec 1). The server accepts `.local` hosts (`hostIsLocal`).
+    var slicerAddresses: [String] {
+        guard let server = lanServer, server.running, lanRunning?.bindLan == true else { return [] }
+        return LanServer.slicerAddresses(localName: LanServer.localHostName(), ip: LanServer.lanIPv4(), port: server.port)
     }
 
     /// Make the running server match the book: start it, stop it, or restart

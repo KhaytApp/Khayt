@@ -170,10 +170,18 @@ struct SlicerUploadSection: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if shop.slicersAccepting {
-                if let url = shop.lanURL, shop.lanRunning?.bindLan == true {
+                // As Connected apps: the Bonjour name first, the IP after it.
+                let addresses = shop.slicerAddresses
+                if let best = addresses.first {
                     LabeledContent(shop.words.callIt("mac.su_address")) {
-                        Text(String(url.dropLast(url.hasSuffix("/") ? 1 : 0)))
-                            .font(.body.monospaced()).textSelection(.enabled)
+                        Text(verbatim: best).font(.body.monospaced()).textSelection(.enabled)
+                            .environment(\.layoutDirection, .leftToRight)
+                    }
+                    if addresses.count > 1 {
+                        LabeledContent(shop.words.callIt("mac.su_address_or")) {
+                            Text(verbatim: addresses[1]).font(.callout.monospaced()).foregroundStyle(.secondary)
+                                .textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
+                        }
                     }
                 } else {
                     Label(shop.words.callIt("mac.su_needs_lan"), systemImage: "exclamationmark.triangle")

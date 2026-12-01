@@ -4352,6 +4352,7 @@
  "mac.apps_pin_missing": "Esta loja não tem PIN de rede local, então nenhum fatiador pode ser pareado. Ative Aceitar arquivos de fatiadores de novo e um PIN é criado para você.",
  "mac.apps_unreachable": "O servidor de rede local do Khayt não está escutando neste Wi‑Fi, então o OrcaSlicer não consegue alcançar este Mac.",
  "mac.apps_fix_server": "Iniciar na rede",
+ "mac.su_address_or": "Ou, por IP",
  "mac.apps_pointer": "{n} fatiadores pareados",
  "mac.apps_pointer_one": "{n} fatiador pareado",
  "mac.apps_open": "Abrir Apps conectados",

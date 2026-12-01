@@ -4352,6 +4352,7 @@
  "mac.apps_pin_missing": "此店铺没有局域网 PIN，因此无法配对切片软件。重新打开“接收切片软件的文件”，系统会为你生成一个。",
  "mac.apps_unreachable": "Khayt 的局域网服务器没有在此 Wi‑Fi 上监听，因此 OrcaSlicer 无法连接到这台 Mac。",
  "mac.apps_fix_server": "在网络上启动",
+ "mac.su_address_or": "或者用 IP",
  "mac.apps_pointer": "已配对 {n} 个切片软件",
  "mac.apps_pointer_one": "已配对 {n} 个切片软件",
  "mac.apps_open": "打开已连接的应用",

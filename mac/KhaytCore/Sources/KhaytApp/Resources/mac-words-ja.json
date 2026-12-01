@@ -4352,6 +4352,7 @@
  "mac.apps_pin_missing": "このショップには LAN の PIN がないため、スライサーをペアリングできません。「スライサーからのファイルを受け付ける」をもう一度オンにすると PIN が作成されます。",
  "mac.apps_unreachable": "Khayt のローカルネットワークサーバーがこの Wi‑Fi で待ち受けていないため、OrcaSlicer はこの Mac に接続できません。",
  "mac.apps_fix_server": "ネットワークで開始",
+ "mac.su_address_or": "または IP で",
  "mac.apps_pointer": "{n}台のスライサーをペアリング済み",
  "mac.apps_pointer_one": "{n}台のスライサーをペアリング済み",
  "mac.apps_open": "接続済みアプリを開く",

@@ -73,6 +73,17 @@ import KhaytCore
         #expect(Shop.acceptPlan(on: false, settings: blanks, devices: []) != nil)
     }
 
+    @Test("a slicer is given this Mac's Bonjour name first and its IP after, and the server takes the name")
+    func slicerAddressNameFirst() {
+        #expect(LanServer.slicerAddresses(localName: "Workshop-Mac", ip: "192.168.1.20", port: 3219)
+                == ["http://Workshop-Mac.local:3219", "http://192.168.1.20:3219"])
+        #expect(LanServer.slicerAddresses(localName: nil, ip: "10.0.0.5", port: 8099) == ["http://10.0.0.5:8099"], "no name: the IP")
+        #expect(LanServer.slicerAddresses(localName: " ", ip: nil, port: 3219).isEmpty)
+        #expect(LanServer.slicerAddresses(localName: "Mac", ip: nil, port: 3219) == ["http://Mac.local:3219"])
+        // What the slicer then sends as its Host is accepted, never 421.
+        #expect(LanServer.hostIsLocal("Workshop-Mac.local:3219"))
+    }
+
     @Test("the OctoPrint key shows only its last four until Show")
     func keyMasked() {
         let m = AcceptSlicersCard.masked("0123456789abcdef9F3A")

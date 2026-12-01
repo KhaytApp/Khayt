@@ -289,12 +289,22 @@ struct AcceptSlicersCard: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                if let url = shop.lanURL, shop.lanRunning?.bindLan == true {
+                // The Bonjour name first (it survives a new IP), the IP under
+                // it for a network without Bonjour (launch review item 6).
+                let addresses = shop.slicerAddresses
+                if let best = addresses.first {
                     row(shop.words.callIt("ca.address_label")) {
-                        let address = String(url.dropLast(url.hasSuffix("/") ? 1 : 0))
-                        Text(verbatim: address).font(.body.monospaced()).textSelection(.enabled)
+                        Text(verbatim: best).font(.body.monospaced()).textSelection(.enabled)
                             .environment(\.layoutDirection, .leftToRight)
-                        Button(shop.words.callIt("mac.su_copy")) { Self.copy(address) }
+                            .accessibilityIdentifier("slicer-address")
+                        Button(shop.words.callIt("mac.su_copy")) { Self.copy(best) }
+                    }
+                    if addresses.count > 1 {
+                        row(shop.words.callIt("mac.su_address_or")) {
+                            Text(verbatim: addresses[1]).font(.callout.monospaced()).foregroundStyle(.secondary)
+                                .textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
+                            Button(shop.words.callIt("mac.su_copy")) { Self.copy(addresses[1]) }
+                        }
                     }
                 } else {
                     Label(shop.words.callIt("mac.su_needs_lan"), systemImage: "exclamationmark.triangle")
