@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 import KhaytCore
 
@@ -116,5 +117,99 @@ extension Snapshot {
         shop.slicerUploads = uploads
         shot("a-sidebar", width: Wide.sidebar, ShellSidebar(shop: shop).frame(height: 760))
         shop.shelf = .jobs(nil)
+    }
+}
+
+/// ── KHAYTAPP.COM/CONNECTORS: THE THREE PICTURES ─────────────────────────
+///
+/// The website's three slots (Website lane, Dec 1): Connected apps with the
+/// switch ON and a slicer paired, the 6-digit approve sheet, and the From
+/// slicer inbox with files. On the SAMPLE, in memory: the address, the key and
+/// the slicers are made up here, nothing is paired or written, no server is
+/// started and the Keychain is never asked (`pretendSlicerAddresses`,
+/// `AcceptSlicersCard.pretendKey`). Named as the site files them:
+/// `connected-apps-<lang>.png`, `approve-<lang>.png`, `inbox-<lang>.png`
+/// (`-dark` added for a dark run).
+///
+/// `KHAYT_SNAPSHOT_WEBSITE=1` runs only these.
+extension Snapshot {
+
+    static func captureConnectorsWebsite(_ shop: Shop, into dir: URL, dark: Bool) async {
+        await shop.load(.sample)
+        let lang = shop.words.language
+        let suffix = (dark ? "-dark" : "") + "-" + lang
+        let rtl = Direction.rtlLanguages.contains(lang)
+        LanConnectorPairing.enabledForTests = true
+        PairAPhone.pretendReachable = true
+        Shop.pretendSlicerAddresses = ["http://Workshop-Mac.local:3219", "http://192.168.1.20:3219"]
+        AcceptSlicersCard.pretendKey = "7C1E0A93D45B28F6E1A07C3B9D2F9F3A"
+        shop.slicersAccepting = true
+        shop.pretendsWritable = true
+        // The sample has no LAN PIN, and Pair a slicer rightly refuses without
+        // one: give it one, in memory, as a real shop with the switch on has.
+        var settings = shop.settingsDict
+        var lan: [String: JSONValue] = { if case .object(let o)? = settings["lanApi"] { return o }; return [:] }()
+        lan["pin"] = .string("sample-pin-in-memory")
+        settings["lanApi"] = .object(lan)
+        shop.settingsValue = .object(settings)
+        defer {
+            shop.lanConnectorPairing.close()
+            Shop.pretendSlicerAddresses = nil
+            AcceptSlicersCard.pretendKey = nil
+            PairAPhone.pretendReachable = false
+            LanConnectorPairing.enabledForTests = false
+            shop.slicersAccepting = false
+            shop.pretendsWritable = false
+            shop.connectedApps = []
+            shop.slicerUploads = []
+        }
+        func shot(_ name: String, width: CGFloat, _ view: some View) {
+            captureView(named: name + suffix,
+                        view.frame(width: width, alignment: .topLeading)
+                            .background(dark ? Color(white: 0.16) : Khayt.ground)
+                            .environment(\.colorScheme, dark ? .dark : .light)
+                            .environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
+                            .environment(\.photographFlat, true)
+                            .modifier(ShopsLocale(words: shop.words)),
+                        into: dir)
+        }
+
+        // 1. The switch ON, its address and key, and a paired slicer.
+        let now = Date()
+        shop.connectedApps = [
+            LanDevices.Listed(id: "dev_SampleStudioPC0001", name: "OrcaSlicer on Studio PC",
+                              createdAt: now.addingTimeInterval(-86400 * 3), lastSeenAt: now,
+                              kind: LanDevices.kindConnector),
+        ]
+        await settle()
+        shot("connected-apps", width: 960,
+             ConnectedAppsScreen(shop: shop, refreshes: false, scrolls: false, switchAndSlicersOnly: true))
+
+        // 2. The approve sheet: a plugin asked and revealed, so the number is
+        // there — the real exchange, in memory, with a key made for it here.
+        let window = shop.lanConnectorPairing
+        window.open()
+        let pluginKey = Curve25519.KeyAgreement.PrivateKey()
+        let pluginPublic = pluginKey.publicKey.rawRepresentation.base64EncodedString()
+        let nonce = Data((0..<16).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
+        let commit = LanConnectorPairing.commitment(pluginPublic: pluginPublic, nonce: nonce).base64EncodedString()
+        if let offer = try? window.request(commitment: commit, name: "OrcaSlicer on Studio PC", app: "OrcaSlicer",
+                                           version: "2.5.1", address: "192.168.1.31",
+                                           identity: Curve25519.Signing.PrivateKey()) {
+            _ = window.reveal(pairId: offer.pairId, secret: offer.pollSecret, publicKey: pluginPublic, nonce: nonce)
+        }
+        await settle()
+        shot("approve", width: 520, PairASlicer(shop: shop).padding(20))
+        window.close()
+
+        // 3. The From slicer inbox with files: figures, and every action.
+        shop.slicerUploads = [
+            SlicerUpload(id: "su-a", name: "Bracket_PLA.gcode", arrived: now.addingTimeInterval(-300),
+                         bytes: 2_400_000, grams: 12.3, minutes: 62, material: "PLA", slicer: "OrcaSlicer"),
+            SlicerUpload(id: "su-b", name: "Hinge_PETG_0.2mm.gcode", arrived: now.addingTimeInterval(-1800),
+                         bytes: 4_100_000, grams: 38, minutes: 161, material: "PETG", slicer: "OrcaSlicer"),
+        ]
+        await settle()
+        shot("inbox", width: SheetMetrics.outerWidth(520), SlicerInboxSheet(shop: shop))
     }
 }

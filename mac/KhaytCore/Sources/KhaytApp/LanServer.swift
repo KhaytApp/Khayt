@@ -3642,6 +3642,10 @@ extension Shop {
         return "http://\(host):\(server.port)/"
     }
 
+    /// What the snapshot runner shows instead of asking a server that is not
+    /// running there (the website's screenshots). Nil in the app, always.
+    nonisolated(unsafe) static var pretendSlicerAddresses: [String]?
+
     /// The addresses a SLICER is given, best first, while the server is on
     /// the network: this Mac's Bonjour name (`Workshop-Mac.local`), which a
     /// new DHCP lease or another Wi‑Fi does not change, then its IPv4 as the
@@ -3649,6 +3653,7 @@ extension Shop {
     /// given, and an IP that moved broke that silently (launch review item
     /// 6, Dec 1). The server accepts `.local` hosts (`hostIsLocal`).
     var slicerAddresses: [String] {
+        if let pretend = Self.pretendSlicerAddresses { return pretend }
         guard let server = lanServer, server.running, lanRunning?.bindLan == true else { return [] }
         return LanServer.slicerAddresses(localName: LanServer.localHostName(), ip: LanServer.lanIPv4(), port: server.port)
     }
