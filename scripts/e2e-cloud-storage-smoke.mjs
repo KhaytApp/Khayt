@@ -52,12 +52,20 @@ try {
   // the real nav item rather than by setting classes, so this exercises the same
   // path a shop does.
   await page.evaluate(() => window.KhaytShell?.switchTab?.('settings-tab'));
-  await page.waitForTimeout(600);
+  // Waited on the nav item itself, not a fixed 600 ms: clicked through `?.click()` before
+  // Settings had painted, the click did nothing and the 30 s wait below ran out (CI audit).
+  await page.waitForSelector('.settings-nav-item[data-settings-section="library"]', { state: 'visible', timeout: 30_000 });
   // S3/R2 tiering is Professional (S4 card 8), and Simple hides it. Set the mode
   // once the Settings tab is open (opening it re-reads the mode) and apply it.
   await page.evaluate(() => { settings.mode = 'professional'; if (typeof applyMode === 'function') applyMode(); });
-  await page.evaluate(() => document.querySelector('.settings-nav-item[data-settings-section="library"]')?.click());
-  await page.waitForSelector('#set_plibS3Provider', { state: 'visible', timeout: 30_000 });
+  // Asked again until the panel shows: a click that lands while Settings is still
+  // re-rendering (the mode change above) is lost, and nothing would ask a second time.
+  await page.waitForFunction(() => {
+    const sel = document.querySelector('#set_plibS3Provider');
+    if (sel && sel.offsetParent !== null) return true;
+    document.querySelector('.settings-nav-item[data-settings-section="library"]')?.click();
+    return false;
+  }, null, { timeout: 30_000, polling: 500 });
   // The panel paints on demand; the section switch does not necessarily reach it.
   await page.evaluate(() => window.KhaytSettings?.renderPrintLibLocation?.());
 
