@@ -148,7 +148,14 @@ function confirmModal(message, { okText, cancelText, danger = false } = {}) {
     mount.appendChild(overlay);
     const dialog = overlay.querySelector('.modal');
     const releaseFocus = attachFocusTrap(dialog || overlay);
+    // Focus INTO the dialog (the dialog itself, not OK: Enter alone must not
+    // confirm). Left on the button underneath, a second Enter pressed that
+    // button again and stacked a second confirm (double-submit audit, Nov 30).
+    if (dialog) { dialog.setAttribute('tabindex', '-1'); try { dialog.focus(); } catch (_) { /* ignore */ } }
+    let answered = false;
     const cleanup = (val) => {
+      if (answered) return;   // one answer: a double click on OK resolves once
+      answered = true;
       document.removeEventListener('keydown', escHandler);
       const idx = _escHandlerStack.indexOf(escHandler);
       if (idx !== -1) _escHandlerStack.splice(idx, 1);
@@ -248,13 +255,26 @@ function openFormModal({ title, bodyHtml, onMount, onSave, onClose, saveLabel, s
     if (e.target.classList.contains('modal-backdrop')) close();
   });
   if (!noSave) {
-    mount.querySelector('[data-act="save"]').addEventListener('click', async () => {
+    // ONE SAVE AT A TIME (double-submit audit, Nov 30; the Mac's "take a job"
+    // made two jobs from a second click while the first was saving). Save is
+    // disabled and a second click ignored until the first settles; a save
+    // that fails or is refused (false) gives the button back.
+    const saveBtn = mount.querySelector('[data-act="save"]');
+    let saving = false;
+    saveBtn.addEventListener('click', async () => {
+      if (saving) return;
+      saving = true;
+      saveBtn.disabled = true;
+      saveBtn.setAttribute('aria-busy', 'true');
+      let closed = false;
       try {
         const result = await onSave(modal);
-        if (result !== false) close();
+        if (result !== false) { close(); closed = true; }
       } catch (err) {
         console.error('Modal save error:', err);
         toast(String(err.message || err), 'error');
+      } finally {
+        if (!closed) { saving = false; saveBtn.disabled = false; saveBtn.removeAttribute('aria-busy'); }
       }
     });
   }

@@ -1,0 +1,1 @@
+- **Mac: after an edit that could not be saved, ⌘Z always undoes your previous change.**

@@ -1761,3 +1761,6 @@
 "outside.unreadable" = "Could not read %1$@’s history: %2$@";
 "outside.not_served" = "Your Mac or computer cannot read a printer’s history for the iPhone yet. Update Khayt there, or use “Printed outside Khayt” on the Mac.";
 "outside.unreachable" = "Couldn’t reach the Mac. Nothing was changed; this needs the shop’s Wi-Fi.";
+/* A stage move the Mac did not answer, after re-reading the job */
+"move.unconfirmed.not_moved" = "The Mac did not answer in time, and the job is still at its old stage. Try again.";
+"move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
