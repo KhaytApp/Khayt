@@ -16,9 +16,14 @@ extension Shop {
 
     func openConnectorPairing() {
         // One switch for both (MA6): no pairing while files are not accepted.
-        guard permitted("settings", "edit"), slicersAccepting else { return }
+        guard permitted("settings", "edit"), slicersAccepting, !connectorPinMissing else { return }
         lanConnectorPairing.open()
     }
+
+    /// No LAN PIN stored at all: pairing cannot enrol anything (a stored but
+    /// short one is caught when the PIN is opened, at Approve). The switch
+    /// makes one; a shop that cleared it in Settings ▸ Online is told here.
+    var connectorPinMissing: Bool { lanConfig.pin.isEmpty }
 
     func closeConnectorPairing() {
         lanConnectorPairing.close()
@@ -35,6 +40,10 @@ extension Shop {
         let pin: String
         do { pin = try await Secrets.open(lanConfig.pin, for: source) }
         catch { lanConnectorPairing.refuse(.pinUnreadable); return }
+        // Nor under a PIN too short to be one (the Online pane can save a
+        // blank): opened as "", it enrolled the plugin under "", and every
+        // call it made was then refused device-unknown (launch review, Dec 1).
+        guard pin.count >= LanServer.minimumPin else { lanConnectorPairing.refuse(.pinMissing); return }
         let store = lanDeviceStore
         let now = Date()
         try? lanConnectorPairing.approve { asked in
@@ -182,12 +191,25 @@ struct PairASlicer: View {
             } else {
                 HStack {
                     Button(shop.words.callIt("mac.apps_pair")) { shop.openConnectorPairing() }
-                        .disabled(!mayApprove || !reachable || !shop.slicersAccepting)
+                        .disabled(!mayApprove || !reachable || !shop.slicersAccepting || shop.connectorPinMissing)
                         .accessibilityIdentifier("connector-pair-open")
                     Spacer(minLength: 0)
                 }
-                if !shop.slicersAccepting {
-                    Text(shop.words.callIt("ca.pair_needs_accept")).font(.caption).foregroundStyle(.secondary)
+                // Why the button is off, and the one thing that fixes it: the
+                // switch, which binds the server to the network and makes a
+                // PIN if there is none (launch review, Dec 1: a new shop saw
+                // a grey button and nothing else).
+                if let why = Self.whyNoPairing(accepting: shop.slicersAccepting, reachable: reachable,
+                                               pinMissing: shop.connectorPinMissing) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(shop.words.callIt(why)).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if why != "ca.pair_needs_accept", shop.permitted("security", "edit") {
+                            Button(shop.words.callIt("mac.apps_fix_server")) { Task { await shop.setAcceptSlicers(true) } }
+                                .controlSize(.small)
+                                .accessibilityIdentifier("connector-fix-server")
+                        }
+                    }
                 }
                 if let said = Self.outcome(window.lastClosed, words: shop.words) {
                     Text(said).font(.caption).foregroundStyle(.secondary)
@@ -207,8 +229,18 @@ struct PairASlicer: View {
         case .offersUsed?: return words.callIt("mac.apps_offers_used")
         case .serverStopped?: return words.callIt("mac.pair_server_stopped")
         case .pinUnreadable?: return words.callIt("mac.apps_pin_unreadable")
+        case .pinMissing?: return words.callIt("mac.apps_pin_missing")
         case .byOwner?, nil: return nil
         }
+    }
+
+    /// The key saying why Pair a Slicer cannot be pressed, or nil when it
+    /// can. In order: the switch, then a PIN, then the network.
+    static func whyNoPairing(accepting: Bool, reachable: Bool, pinMissing: Bool) -> String? {
+        if !accepting { return "ca.pair_needs_accept" }
+        if pinMissing { return "mac.apps_pin_missing" }
+        if !reachable { return "mac.apps_unreachable" }
+        return nil
     }
 }
 

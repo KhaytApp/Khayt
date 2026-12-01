@@ -195,7 +195,10 @@ struct SlicerUploadSection: View {
                                 NSPasteboard.general.setString(key, forType: .string)
                                 copied = true
                             }
-                            if copied { Image(systemName: "checkmark").foregroundStyle(Khayt.done) }
+                            if copied {
+                                Image(systemName: "checkmark").foregroundStyle(Khayt.done)
+                                    .accessibilityLabel(shop.words.callIt("mac.copied"))
+                            }
                             Button(shop.words.callIt("mac.su_regenerate")) {
                                 self.key = SlicerKey.regenerate()
                                 copied = false

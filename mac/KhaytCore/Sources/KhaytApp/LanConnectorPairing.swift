@@ -3,7 +3,7 @@ import Observation
 import CryptoKit
 
 /// The window the owner opens for a slicer plugin to pair over the shop's
-/// network (Settings ▸ Online ▸ Connected apps, "Pair a slicer").
+/// network (Connected apps in the sidebar, under Floor: "Pair a slicer").
 ///
 /// ── WHY NOT THE PHONE'S WAY ───────────────────────────────────────────────
 ///
@@ -67,6 +67,10 @@ final class LanConnectorPairing {
         /// enrolled under a PIN nothing uses could never connect, and making
         /// room for it under that PIN took every phone off (beta.38 review).
         case pinUnreadable
+        /// No LAN PIN of `LanServer.minimumPin` or more is stored, so nothing
+        /// was enrolled: under "" every call it made would be refused
+        /// device-unknown (launch review, Dec 1).
+        case pinMissing
     }
 
     /// What a poll is told about a request.
@@ -411,7 +415,9 @@ final class LanConnectorPairing {
     }
 
     nonisolated static let closedBody =
-        #"{"reason":"pairing-closed","error":"On the Mac, open Settings, Online, Connected apps, and click Pair a slicer"}"#
+        // Where it really is: the sidebar's Connected apps, under Floor, with
+        // the switch on that screen (launch review, Dec 1; the site says so).
+        #"{"reason":"pairing-closed","error":"On the Mac, open Connected apps in the sidebar (under Floor), turn on Accept files from slicers, and click Pair a slicer"}"#
     nonisolated static let upgradeBody =
         #"{"reason":"pairing-upgrade","error":"Update Khayt for OrcaSlicer: this Mac pairs with version 2 of the handshake"}"#
     nonisolated static let busyBody =

@@ -207,14 +207,23 @@ struct ConnectedAppsScreen: View {
                 .padding(.horizontal, 16).padding(.vertical, 9)
             }
             Divider()
-            // No link until there is a release to point at: no promise the
-            // site cannot keep (the plugin is not available yet).
-            Text(shop.words.callIt("mac.apps_get_soon")).font(.caption).foregroundStyle(.secondary)
+            // The site's page, not the file: the file's name changes with every
+            // plugin version, and the page shows its SHA-256 beside it
+            // (Website lane, Dec 1). Live from the launch day.
+            Link(shop.words.callIt("mac.apps_get_link"), destination: Self.pluginPage(shop.words.language))
                 .padding(.horizontal, 16).padding(.vertical, 9)
+                .accessibilityIdentifier("connector-get-plugin")
         }
     }
 
     // MARK: - Rules, for the tests
+
+    /// khaytapp.com's plugin page at its download box: Arabic for an Arabic
+    /// shop, English for every other language (the site has only those two).
+    nonisolated static func pluginPage(_ lang: String) -> URL {
+        URL(string: lang == "ar" ? "https://khaytapp.com/ar/connectors/#get-ar"
+                                 : "https://khaytapp.com/connectors/#get-en")!
+    }
 
     /// Files waiting in the inbox that this slicer sent.
     @MainActor static func filesFrom(_ connectorId: String, shop: Shop) -> Int {
