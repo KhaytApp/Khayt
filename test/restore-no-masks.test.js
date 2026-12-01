@@ -122,3 +122,52 @@ test('main hands the list to the window with the book, and the window says it (a
   const st = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'settings.js'), 'utf8');
   assert.equal((st.match(/if \(!sayToSetAgain\((data|point)\) && /g) || []).length, 3);
 });
+
+// ── a restore, then the window's next save (the two rules together) ─────────────────────────────
+// After a restore the window holds the book MASKED (r.masked). Its next save goes through main's
+// guardWindowStore: refused if it would put masks over a book that will not read (#2794), else
+// the masks are filled from the book on disk. Driven here with the same two calls, in that order.
+function windowSave(io, snapshot) {
+  const disk0 = io.readStoreDecryptedFromDisk();
+  if (io.masksOverUnreadable(snapshot, disk0)) return { error: 'store_unreadable' };
+  return { merged: io.mergeStoreSecretsFromDisk(snapshot, disk0 ? JSON.parse(JSON.stringify(disk0)) : disk0) };
+}
+
+test('restore then save: the window\'s masked copy saves back the restored secrets, never a mask', withDir(async (dir, io) => {
+  await io.writeStoreToDisk(realBook());
+  const r = await io.restoreSnapshotToDisk(maskedBackup());
+  assert.equal(r.ok, true);
+  const edited = JSON.parse(JSON.stringify(r.masked));
+  edited.printLog.push({ id: 'J2' });                       // an unrelated edit after the restore
+  const s = windowSave(io, edited);
+  assert.equal(s.error, undefined, 'the restored book reads, so the save is not refused');
+  await io.writeStoreToDisk(s.merged);
+  const book = io.readStoreDecryptedFromDisk();
+  assert.equal(book.settings.emailConfig.apiKey, 'real-email');
+  assert.equal(book.machines[0].printerApi.apiKey, 'real-printer');
+  assert.equal(book.printLog.length, 2);
+  assert.ok(!onDisk(io).includes(M), 'no mask on disk after the save');
+}));
+
+test('restore over an unreadable book, then save: what was left empty stays empty; the save is not refused and writes no mask', withDir(async (dir, io) => {
+  fs.writeFileSync(io.dataFilePath(), 'not json at all');
+  const r = await io.restoreSnapshotToDisk(maskedBackup());
+  assert.equal(r.ok, true);
+  assert.ok(r.reenter.length > 0);
+  const s = windowSave(io, JSON.parse(JSON.stringify(r.masked)));
+  assert.equal(s.error, undefined, 'the restore wrote a readable book');
+  await io.writeStoreToDisk(s.merged);
+  const book = io.readStoreDecryptedFromDisk();
+  assert.equal(book.settings.emailConfig.apiKey, '');
+  assert.equal(book.machines[0].printerApi.apiKey, '');
+  assert.ok(!onDisk(io).includes(M), 'the mask never becomes the secret, not even one save later');
+}));
+
+test('and the save rule still holds after a restore: a masked save over a book that has since gone unreadable is refused', withDir(async (dir, io) => {
+  await io.writeStoreToDisk(realBook());
+  const r = await io.restoreSnapshotToDisk(maskedBackup());
+  fs.writeFileSync(io.dataFilePath(), '{"settings": {');      // the book breaks after the restore
+  const before = onDisk(io);
+  assert.deepEqual(windowSave(io, JSON.parse(JSON.stringify(r.masked))), { error: 'store_unreadable' });
+  assert.equal(onDisk(io), before, 'nothing written');
+}));

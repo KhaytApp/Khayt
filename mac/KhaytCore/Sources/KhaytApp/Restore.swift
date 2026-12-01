@@ -198,8 +198,20 @@ enum Restore {
         // The book as it stands, for the fields a backup does not carry. Read
         // here rather than passed in, and read INSIDE the restore, for the same
         // reason every other write in this app does it.
-        let current = (try? Data(contentsOf: storeURL))
-            .flatMap { try? JSONValue.decode([String: JSONValue].self, from: $0) }
+        //
+        // ── A BOOK THAT WILL NOT PARSE STILL HAS ITS SECRETS IN `.prev` ──────
+        //
+        // This read was `try? decode` of the book alone, so a book that existed
+        // but would not parse read as NO book: nothing was carried forward, and
+        // the backup's `__KHAYT_MASKED__` placeholders were written into the
+        // book as the shop's API keys, tokens and printer access codes (Nov 30,
+        // the Mac half of the desktop's #2794). It now reads the way every
+        // other write does — falling back to the rollback the reader showed —
+        // and only a book that is missing, or whose rollback is unreadable
+        // too, is no book. Even then the restore goes ahead: it is the remedy
+        // for an unreadable book. `dropMasks` below keeps that case from
+        // writing a mask.
+        let current = try? StoreWriter.readBookNoting(storeURL).root
 
         if let current {
             // Copy the book before replacing it. If that fails, stop: a restore
@@ -219,6 +231,12 @@ enum Restore {
         }
 
         snapshot = keepCustomerRecordsSwitch(snapshot, from: current)
+
+        // NO MASK IS EVER WRITTEN. Whatever the carrying forward could not
+        // fill — no book to carry from, or a secret the book never had — is
+        // blanked to "", as the desktop does (#2797): an empty setting asks the
+        // shop to set it again, while a mask is used as the key and fails silently.
+        snapshot = Self.dropMasks(snapshot).snapshot
 
         // ── A RESTORE THE NEXT SYNC CANNOT UNDO ───────────────────────────
         //
@@ -297,6 +315,37 @@ enum Restore {
         }
         out["settings"] = .object(settings)
         return out
+    }
+
+    /// Blank every `__KHAYT_MASKED__` left in a book, anywhere, and say where
+    /// each was: `settings.bnpl.tabby.apiKey`, or `machines[M-1].printerApi.accessCode`
+    /// (array elements named by their `id`, else their index). The mask is
+    /// never a real value, so nothing else is touched.
+    static func dropMasks(_ snapshot: [String: JSONValue]) -> (snapshot: [String: JSONValue], dropped: [String]) {
+        var dropped: [String] = []
+        func clean(_ value: JSONValue, _ path: String) -> JSONValue? {
+            switch value {
+            case .string(let s) where s == secretMask:
+                dropped.append(path)
+                return .string("")
+            case .object(let o):
+                var out: [String: JSONValue] = [:]
+                for key in o.keys.sorted() {
+                    if let kept = clean(o[key]!, path.isEmpty ? key : path + "." + key) { out[key] = kept }
+                }
+                return .object(out)
+            case .array(let a):
+                return .array(a.enumerated().map { i, element in
+                    var name = String(i)
+                    if case .object(let o) = element, case .string(let id)? = o["id"] { name = id }
+                    return clean(element, "\(path)[\(name)]") ?? .string("")
+                })
+            default:
+                return value
+            }
+        }
+        guard case .object(let out)? = clean(.object(snapshot), "") else { return (snapshot, []) }
+        return (out, dropped)
     }
 
     static func carryForward(into snapshot: [String: JSONValue],
