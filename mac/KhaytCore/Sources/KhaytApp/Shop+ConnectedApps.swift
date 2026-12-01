@@ -135,7 +135,12 @@ struct PairASlicer: View {
                     "address": .string(asked.address)]))
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: LanConnectorPairing.spaced(check))
+                // In a left-to-right ISOLATE, as the phone's sheet draws it:
+                // `.layoutDirection` places the view but does not order its
+                // text, and in Arabic "259 918" read "918 259" — a shop
+                // comparing it with the slicer saw two different numbers and
+                // denied (the website's screenshots, Dec 1).
+                Text(verbatim: PhonePairingUI.number(check))
                     .font(.system(size: 28, weight: .medium, design: .monospaced))
                     .frame(maxWidth: .infinity)
                     .environment(\.layoutDirection, .leftToRight)
