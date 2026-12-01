@@ -1,0 +1,1 @@
+- **Mac (tooling): the website's connectors-page pictures are made by the snapshot runner** (`KHAYT_SNAPSHOT_WEBSITE=1`), on the sample in memory — never a real address, key or book.
