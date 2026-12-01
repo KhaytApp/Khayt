@@ -36,6 +36,8 @@ function _kStateClass(s) {
 
 function updateKanbanLiveStatus() {
   if (typeof renderNextUp === 'function' && document.getElementById('queue-tab')?.classList.contains('active')) renderNextUp();
+  // The band reads the same poll: a print's time left moves its block every refresh.
+  if (typeof renderMachineBand === 'function' && document.getElementById('queue-tab')?.classList.contains('active')) renderMachineBand();
   const cards = document.querySelectorAll('.printer-live-status[data-machine-id]');
   cards.forEach(el => {
     const mid = el.dataset.machineId;
@@ -1107,6 +1109,7 @@ function renderNextUp() {
 
 function renderMachineQueues() {
   renderNextUp();
+  if (typeof renderMachineBand === 'function') renderMachineBand();
   const container = document.getElementById('machineQueuesContainer');
   if (!container) return;
   if (machines.length === 0) { container.innerHTML = `<div class="empty-state" style="padding:24px;">${escapeHtml(t('mach.empty'))}</div>`; return; }
