@@ -19,6 +19,18 @@ final class OwnerViewsTests: XCTestCase {
         OwnerViews.phones(status: status, body: Data((body ?? devices).utf8), signed: signed)
     }
 
+    /// Launch: plugin v0.1.0 shows no prices, so nothing on the phone says a
+    /// slicer may see them until v1.1 (the Mac's `pricesShipped`, Dec 1).
+    func testPricesInTheSlicerWaitForThePluginsV11() throws {
+        XCTAssertFalse(OwnerViews.slicerPricesShipped)
+        let settings = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Views/SettingsView.swift")
+        let lines = try String(contentsOf: settings, encoding: .utf8).components(separatedBy: "\n")
+            .filter { $0.contains("SlicerPricesSection()") }
+        XCTAssertFalse(lines.isEmpty, "the section is still there, behind the flag")
+        XCTAssertTrue(lines.allSatisfy { $0.contains("if OwnerViews.slicerPricesShipped") }, "drawn only behind the flag")
+    }
+
     func testThePairedPhonesAreReadAsTheMacOrderedThem() throws {
         let rows = try XCTUnwrap(phones())
         XCTAssertEqual(rows.map(\.deviceId), ["dev_a", "dev_b", "dev_c"], "a row without an id is dropped, never the list")
