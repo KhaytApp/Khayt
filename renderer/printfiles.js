@@ -155,7 +155,8 @@
     const list = pool();
     const q = (_query || '').trim().toLowerCase();
     // Ranges narrow every count (as on the Mac); Fits narrows all but its own row.
-    const RG = _RG(); const rangesOn = !!(RG && RG.isActive(_rangesNow()));
+    // 'ranges': everything but the ranges — what the popover counts its unknowns over.
+    const RG = _RG(); const rangesOn = field !== 'ranges' && !!(RG && RG.isActive(_rangesNow()));
     const fitsOn = field !== 'fits' && !!_fitsOn;
     const prices = rangesOn ? pricesNow() : null; const today = rangesOn ? _todayStr() : '';
     const saved = _fitsOn;
@@ -619,7 +620,7 @@
       : '';
     const btn = `<button type="button" class="btn ghost small pf-ranges-btn${n ? ' state-on' : ''}" popovertarget="pfRangesPop" title="${escapeHtml(t('plib.ranges_help') + '\n' + t('plib.ranges_unknown_rule'))}">${escapeHtml(n ? t('plib.ranges_on', { n: String(n) }) : t('plib.ranges'))}</button>`;
     return `<div class="pf-folderbar pf-fitsbar" role="group" aria-label="${escapeHtml(t('plib.fits'))}">${fits}<span class="pf-fits-gap"></span>${btn}</div>`
-      + rangesPopoverHtml(pool) + rangesSummaryHtml();
+      + rangesPopoverHtml(rowsExcept('ranges')) + rangesSummaryHtml();
   }
 
   /** The five ranges (Figma 178:151 §2): a min and a max each, the day added, and

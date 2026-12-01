@@ -18,9 +18,10 @@ test('tiles get their chips from lib, in one line under the facts', () => {
 
 test('the grid and every facet count are narrowed by the same ranges and Fits', () => {
   assert.match(pf, /rows = rows\.filter\(\(r\) => passesRangesFits\(r, prices, today\)\)/);
-  assert.match(pf, /function rowsExcept\(field\)[\s\S]{0,600}passesRangesFits\(r, prices, today\)/);
+  assert.match(pf, /function rowsExcept\(field\)[\s\S]{0,1000}passesRangesFits\(r, prices, today\)/);
   assert.match(pf, /RG\.matches\(r, figuresFor\(rec, prices\), today\)/);
   assert.match(pf, /RG\.parseNumber\(el\.value\)/, 'typed figures read the Mac\'s way');
+  assert.match(pf, /rangesPopoverHtml\(rowsExcept\('ranges'\)\)/, 'the unknowns are counted before the ranges remove them');
 });
 
 test('both entry points load the two libs', () => {
