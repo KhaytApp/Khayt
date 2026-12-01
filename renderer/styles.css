@@ -6190,6 +6190,13 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 .ca-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 3px; }
 .ca-note { margin-top: 0; }
 .ca-owner-only { margin-top: -2px; }
+/* CA5 / CA6: "Accept files from slicers" (Figma page 131:151) */
+.ca-accept .ca-accept-note { margin-top: 4px; }
+.ca-kv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ca-kv .ca-k { flex: 0 0 220px; font-size: 12px; color: var(--text-muted); }
+.ca-kv .ca-v { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; unicode-bidi: isolate; }
+.ca-accept .ca-ok { color: var(--success, #178c45); margin-top: 6px; }
+.ca-accept .ca-bad { color: var(--danger); margin-top: 6px; }
 .ca-empty { max-width: 560px; gap: 0; }
 .ca-empty .ca-title { margin-bottom: 16px; }
 .ca-none { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 16px; }
