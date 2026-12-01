@@ -23,6 +23,8 @@ struct DashboardView: View {
     @State private var queue: [QueueOrder] = []
     @State private var facts: [String: OrderFacts] = [:]
     @State private var openOrder: QueueOrder?
+    /// Reports, pushed (signed frame 281:3 · A; `-KhaytOpen reports` in DEBUG).
+    @State private var showReports = false
     @ObservedObject private var feed = ShopFeed.shared
     @State private var spools: [InventorySpool] = []
     @State private var waiting: [WaitingListItem] = []
@@ -122,6 +124,7 @@ struct DashboardView: View {
                 LabelScanner { code in Task { await follow(code) } }
             }
             .navigationDestination(item: $scannedSpool) { SpoolDetailPage(spool: $0) { await load() } }
+            .navigationDestination(isPresented: $showReports) { ReportsView() }
             .alert(labelProblem ?? "", isPresented: Binding(get: { labelProblem != nil }, set: { if !$0 { labelProblem = nil } })) {
                 Button(L10n.tr("common.close"), role: .cancel) {}
             }
@@ -180,6 +183,7 @@ struct DashboardView: View {
     @ViewBuilder private var figures: some View {
         tiles
         money
+        reportsLink
         dueWeek
     }
 
@@ -484,6 +488,40 @@ struct DashboardView: View {
         }
     }
 
+    /// Reports (signed frame 281:3 · A): profit, cash and the outlook, under
+    /// the money it explains. Where the money card is, and never on a floor phone.
+    @ViewBuilder private var reportsLink: some View {
+        if pulse != nil, !settings.isFloorPhone {
+            NavigationLink { ReportsView() } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(KhaytDesign.brand)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.tr("reports.title"))
+                            .font(.khayt(15, .semibold, relativeTo: .body))
+                            .foregroundStyle(KhaytDesign.ink)
+                        Text(L10n.tr("reports.sub"))
+                            .font(.khayt(12.5, relativeTo: .caption))
+                            .foregroundStyle(KhaytDesign.note)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(KhaytDesign.note).accessibilityHidden(true)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+        }
+    }
+
     /// "550 this year · 515 owed · 5 unpaid" — the year only when the phone
     /// holds all of it.
     private func moneyLine(_ pulse: ShopPulse) -> String {
@@ -570,7 +608,8 @@ struct DashboardView: View {
         for (name, show) in [("quote", { showQuote = true }), ("waste", { showWaste = true }),
                              ("expense", { showExpense = true }), ("addspool", { showAddSpool = true }),
                              ("intake", { showIntake = true }), ("settings", { showSettings = true }), ("new", { showNew = true }),
-                             ("library", { showLibrary = true }), ("catalogue", { showCatalogue = true })] as [(String, () -> Void)] {
+                             ("library", { showLibrary = true }), ("catalogue", { showCatalogue = true }),
+                             ("reports", { showReports = true })] as [(String, () -> Void)] {
             if KhaytCompanionApp.ScreenshotOpen.take(name) != nil { show() }
         }
         if let id = KhaytCompanionApp.ScreenshotOpen.take("order:") {
