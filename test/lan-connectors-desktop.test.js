@@ -278,13 +278,23 @@ test('pairing a slicer: off is the ordinary 404; open, commit, reveal, approve; 
     assert.deepEqual(await ipc('hub:connector-pair-open'), { ok: false, error: 'off' });
   } finally { pairOn = true; }
   // THE ONE SWITCH (launch, Nov 30): with the feature on but "Accept files
-  // from slicers" off, the plugin's routes are the same ordinary 404, and the
+  // from slicers" off, every plugin route says so, 403 connectors-off (Dec 1,
+  // as the Mac), so the plugin can tell it from a Khayt too old (404). The
   // window cannot open pairing.
   connectorLocal.setAcceptingUploads(false);
-  for (const [m, p] of [['POST', '/api/connectors/pair'], ['GET', '/api/connectors/self'], ['GET', '/api/connectors/queue']]) {
-    const r = await call(m, p, m === 'POST' ? { body: { v: 2, commit: pluginHalf().commit } } : {});
-    assert.equal(r.status, 404, `accept off: ${m} ${p}`);
-    assert.equal(r.json.reason, undefined);
+  for (const [m, p] of [['POST', '/api/connectors/pair'], ['GET', '/api/connectors/self'], ['GET', '/api/connectors/queue'],
+    ['GET', '/api/connectors/nope'], ['PUT', '/api/connectors/slices/abc/file']]) {
+    const r = await call(m, p, m === 'POST' ? { body: { v: 2, commit: pluginHalf().commit } } : m === 'PUT' ? { body: 'G28\n' } : {});
+    assert.equal(r.status, 403, `accept off: ${m} ${p}`);
+    assert.equal(r.json.reason, 'connectors-off', `${m} ${p}`);
+    assert.equal(r.json.ok, false);
+    assert.match(r.json.error, /Connected apps.*Accept files from slicers/);
+  }
+  // A Host that is not this computer's is refused before the switch is told.
+  // (fetch drops a Host header, so these go through rawRequest.)
+  for (const [m, p] of [['GET', '/api/connectors/self'], ['PUT', '/api/connectors/slices/abc/file']]) {
+    const r = await rawRequest(m, p, { host: 'shop.example.com' }, (req) => req.end(m === 'PUT' ? 'G28\n' : undefined));
+    assert.equal(r.status, 421, `foreign host, accept off: ${m} ${p}`);
   }
   assert.deepEqual(await ipc('hub:connector-pair-open'), { ok: false, error: 'not_accepting' });
   assert.equal((await ipc('hub:connector-pair-state')).accepting, false);

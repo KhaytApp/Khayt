@@ -64,7 +64,8 @@ test('main: pairing is ON by default (KHAYT_CONNECTOR_PAIRING=0 turns it off); m
 
 test('lan-server: the plugin routes and pair-open ask the one switch; the state says it', () => {
   const ls = read('lib/lan-server.js');
-  assert.match(ls, /enabled: \(\) => connectorPairing\.isEnabled\(\) && accepting\(\),/);
+  // The feature (404 when off) and the shop's switch (403 connectors-off when off) apart (Dec 1).
+  assert.match(ls, /enabled: \(\) => connectorPairing\.isEnabled\(\),\s*accepting: \(\) => accepting\(\),/);
   assert.match(ls, /if \(!accepting\(\)\) return \{ ok: false, error: 'not_accepting' \};/);
   assert.match(ls, /accepting: accepting\(\) \}\);/);
 });
@@ -86,14 +87,15 @@ test('every new string is in all nine languages', () => {
 
 // ── switching it on and off (Turki's sign-off, Nov 30) ──
 
-function world({ pin, devices, online, listFails } = {}) {
+function world({ pin, devices, online, listFails, may = true, enabled = false, bindLan = false } = {}) {
   const calls = [];
-  globalThis.settings = { onlineEnabled: !!online, lanApi: pin ? { pin, enabled: false, bindLan: false } : {} };
+  globalThis.settings = { onlineEnabled: !!online, lanApi: pin ? { pin, enabled, bindLan } : (enabled || bindLan ? { enabled, bindLan } : {}) };
   globalThis.saveAll = () => calls.push('save');
   globalThis.startLanServer = async () => calls.push(['start', { ...globalThis.settings.lanApi }]);
   globalThis.toast = () => {};
   globalThis.document = { getElementById: () => null };
   globalThis.hubAPI = {
+    slicerUploadState: async () => { calls.push('ask'); if (may === 'fails') throw new Error('x'); return { ok: true, on: false, mayChange: may === true }; },
     setSlicerUpload: async (a) => { calls.push(['set', a.on]); return { ok: true, on: a.on }; },
     stopLanServer: async () => { calls.push('stop'); return { ok: true }; },
     listLanDevices: async () => { if (listFails) throw new Error('x'); return { ok: true, devices: devices || [] }; },
@@ -156,4 +158,92 @@ test('off: the server stops when only slicers used it; kept for a paired phone, 
   globalThis.settings.lanApi.startedBySlicers = true;
   await CA.setAccepting(false);
   assert.ok(!calls.includes('stop'), 'unknown counts as needed');
+});
+
+// ── D1 (Dec 1 review): main is asked first; "off" puts back what "on" changed ──
+
+test('D1: main is asked BEFORE anything changes; refused or unanswered, nothing is touched', async () => {
+  for (const may of [false, 'fails']) {
+    const calls = world({ pin: '12345678', may });
+    const before = JSON.stringify(globalThis.settings);
+    const r = await CA.setAccepting(true);
+    assert.equal(r.ok, false);
+    assert.equal(r.error, may === false ? 'not_permitted' : 'unknown');
+    assert.deepEqual(calls, ['ask'], `${may}: no save, no server, no switch`);
+    assert.equal(JSON.stringify(globalThis.settings), before, `${may}: settings untouched`);
+  }
+  // Permitted: asked first, then the server, then the switch.
+  const calls = world({});
+  await CA.setAccepting(true);
+  assert.equal(calls[0], 'ask');
+});
+
+test('D1: a fresh shop, on then off: the server stops, listens on this computer only again, and the PIN it made is gone', async () => {
+  const calls = world({ devices: [{ kind: 'connector' }] });
+  await CA.setAccepting(true);
+  assert.deepEqual(globalThis.settings.lanApi.slicersChanged, { opened: true, pinMade: true }, 'remembers what it changed, not the PIN');
+  assert.ok(!JSON.stringify(globalThis.settings.lanApi.slicersChanged).includes(globalThis.settings.lanApi.pin));
+  await CA.setAccepting(false);
+  const lan = globalThis.settings.lanApi;
+  assert.ok(calls.includes('stop'));
+  assert.deepEqual([lan.enabled, lan.bindLan, lan.pin, lan.slicersChanged], [false, false, '', undefined]);
+});
+
+test('D1: a server already running on this computer for webhooks: off keeps it running, back on this computer only', async () => {
+  const calls = world({ enabled: true, bindLan: false, devices: [{ kind: 'connector' }] });
+  globalThis.settings.lanApi.sallaWebhookSecret = 's';
+  await CA.setAccepting(true);
+  assert.equal(globalThis.settings.lanApi.bindLan, true, 'on: opened to the network');
+  calls.length = 0;
+  await CA.setAccepting(false);
+  const lan = globalThis.settings.lanApi;
+  assert.ok(!calls.includes('stop'), 'the webhooks still need it');
+  assert.equal(lan.bindLan, false, 'narrowed back');
+  assert.equal(lan.pin, '', 'the PIN it made goes: nothing on the network needs it');
+  const restart = calls.find((c) => Array.isArray(c) && c[0] === 'start');
+  assert.ok(restart, 'started again so the narrower bind takes effect');
+  assert.equal(restart[1].bindLan, false);
+});
+
+test('D1: a phone paired while it was on, or a list that cannot be read: off leaves the network and the PIN as they are', async () => {
+  for (const opts of [{ devices: [{ kind: 'connector' }, { kind: 'phone' }] }, { listFails: true }]) {
+    world({ enabled: true, bindLan: false, ...opts });
+    globalThis.settings.lanApi.sallaWebhookSecret = 's';
+    await CA.setAccepting(true);
+    const pin = globalThis.settings.lanApi.pin;
+    await CA.setAccepting(false);
+    const lan = globalThis.settings.lanApi;
+    assert.deepEqual([lan.bindLan, lan.pin], [true, pin], JSON.stringify(opts));
+    assert.equal(lan.slicersChanged, undefined, 'the record goes either way');
+  }
+});
+
+test('D1: what the shop already had is never undone: its own PIN, and a server it had on the network', async () => {
+  world({ pin: 'shop-own-pin-123', enabled: true, bindLan: true, devices: [] });
+  globalThis.settings.lanApi.apiTokens = [{ id: 't' }];
+  await CA.setAccepting(true);
+  assert.deepEqual(globalThis.settings.lanApi.slicersChanged, { opened: false, pinMade: false });
+  await CA.setAccepting(false);
+  const lan = globalThis.settings.lanApi;
+  assert.deepEqual([lan.bindLan, lan.pin, lan.enabled], [true, 'shop-own-pin-123', true]);
+});
+
+test('D1: on twice keeps the first record (the second "on" sees its own changes as already there)', async () => {
+  world({ devices: [] });
+  await CA.setAccepting(true);
+  await CA.setAccepting(true);
+  assert.deepEqual(globalThis.settings.lanApi.slicersChanged, { opened: true, pinMade: true });
+});
+
+test('D1: a PIN or bind the shop sets by hand in Settings becomes the shop\'s', async () => {
+  // The Settings form's save (settings.js) clears the flag for what it changed by hand.
+  const st = read('renderer/settings.js');
+  assert.match(st, /if \(prev\.slicersChanged && typeof prev\.slicersChanged === 'object'\) \{\s*const sc = Object\.assign\(\{\}, prev\.slicersChanged\);\s*if \(settings\.lanApi\.bindLan !== \(prev\.bindLan === true\)\) sc\.opened = false;\s*if \(settings\.lanApi\.pin !== prev\.pin\) sc\.pinMade = false;/);
+  // And off honours a cleared flag.
+  world({ devices: [] });
+  await CA.setAccepting(true);
+  globalThis.settings.lanApi.pin = 'typed-by-hand-1';
+  globalThis.settings.lanApi.slicersChanged.pinMade = false;
+  await CA.setAccepting(false);
+  assert.equal(globalThis.settings.lanApi.pin, 'typed-by-hand-1');
 });

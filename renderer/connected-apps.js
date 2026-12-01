@@ -433,10 +433,30 @@ function mintPin() {
 
 /**
  * On: the LAN server on the network, with a PIN, then the switch. Off: the
- * switch only (the server keeps serving whatever else the shop uses it for).
- * Main checks who may (security edit) and keeps the switch on this computer.
+ * switch, then what the switch itself changed is put back (D1, Dec 1 review).
+ *
+ * MAIN IS ASKED FIRST. Main decides who may (security edit) and keeps the
+ * switch on this computer; until it says yes nothing here is touched. Before,
+ * "on" opened the server to the network and minted a PIN and only then asked,
+ * so a user main refused had still put the server on the Wi-Fi.
+ *
+ * WHAT "ON" CHANGED IS REMEMBERED, never the PIN itself: `slicersChanged`
+ * says whether it OPENED the server to the network (bindLan false → true) and
+ * whether it MADE the PIN. "Off" puts those back: the server listens on this
+ * computer only again and the PIN it made is cleared. That happens only when
+ * no phone is paired: a phone paired since reaches the server over the
+ * network and pairs on that PIN, and a list that cannot be read counts as a
+ * phone. Anything the shop then sets by hand in Settings is the shop's
+ * (settings.js clears the flag), and is never undone here.
  */
 async function setAccepting(on) {
+  let st = null;
+  try { st = await api().slicerUploadState(); } catch (_) { st = null; }
+  if (!st || st.ok === false || st.mayChange !== true) {
+    const refused = !!st && st.ok !== false && st.mayChange === false;
+    say(tr(refused ? 'ca.accept_owner_only' : 'ca.change_failed'), 'error');
+    return { ok: false, error: refused ? 'not_permitted' : 'unknown' };
+  }
   if (on) {
     const s = typeof settings !== 'undefined' && settings ? settings : null;
     if (s) {
@@ -446,7 +466,9 @@ async function setAccepting(on) {
       // server it started itself (the Mac lane, Nov 30: the server also takes
       // store, carrier and printer webhooks, API tokens and the calendar feed).
       const startedHere = lan.enabled !== true || lan.startedBySlicers === true;
-      s.lanApi = Object.assign({}, lan, { enabled: true, bindLan: true, pin, startedBySlicers: startedHere });
+      const had = lan.slicersChanged && typeof lan.slicersChanged === 'object' ? lan.slicersChanged : {};
+      const slicersChanged = { opened: had.opened === true || lan.bindLan !== true, pinMade: had.pinMade === true || !lan.pin };
+      s.lanApi = Object.assign({}, lan, { enabled: true, bindLan: true, pin, startedBySlicers: startedHere, slicersChanged });
       // startLanServer reads the Settings ▸ Connections form back when it is
       // drawn (integrations.js syncLanApiFromFormIfPresent): an unticked
       // "Listen on all network interfaces" there would put the server back on
@@ -464,13 +486,48 @@ async function setAccepting(on) {
   let r = null;
   try { r = await api().setSlicerUpload({ on: !!on }); } catch (_) { r = null; }
   if (!r || r.ok === false) { say(tr(r && r.error === 'not_permitted' ? 'ca.accept_owner_only' : 'ca.change_failed'), 'error'); return r; }
-  // Off: the LAN server stops too, unless something else uses it (Turki, Nov 30).
-  if (!on && !(await serverStillNeeded())) {
-    try { if (api().stopLanServer) await api().stopLanServer(); } catch (_) { /* the screen shows what is running */ }
-    const s = typeof settings !== 'undefined' && settings ? settings : null;
-    if (s && s.lanApi) { s.lanApi = Object.assign({}, s.lanApi, { enabled: false, startedBySlicers: false }); if (typeof saveAll === 'function') saveAll(); }
-  }
+  if (!on) await putBackWhatOnChanged();
   return r;
+}
+
+/**
+ * "Off": the LAN server stops too unless something else uses it (Turki,
+ * Nov 30), and what "on" changed goes back (D1). See setAccepting.
+ */
+async function putBackWhatOnChanged() {
+  const s = typeof settings !== 'undefined' && settings ? settings : null;
+  const needed = await serverStillNeeded();
+  if (!needed) { try { if (api().stopLanServer) await api().stopLanServer(); } catch (_) { /* the screen shows what is running */ } }
+  if (!s || !s.lanApi) return;
+  const lan = s.lanApi;
+  const changed = lan.slicersChanged && typeof lan.slicersChanged === 'object' ? lan.slicersChanged : {};
+  const next = Object.assign({}, lan);
+  delete next.slicersChanged;
+  if (!needed) Object.assign(next, { enabled: false, startedBySlicers: false });
+  let narrowed = false;
+  if ((changed.opened || changed.pinMade) && (await phonePaired()) === false) {
+    if (changed.opened && next.bindLan === true) { next.bindLan = false; narrowed = true; }
+    // The PIN goes only where nothing on the network needs it any more.
+    if (changed.pinMade && (next.bindLan !== true || !needed)) next.pin = '';
+  }
+  s.lanApi = next;
+  // The form is read back on every start (integrations.js syncLanApiFromFormIfPresent).
+  const form = document.getElementById('lanApiSection');
+  const bind = form && form.querySelector('#lan_bind_lan');
+  if (bind) bind.checked = next.bindLan === true;
+  if (typeof saveAll === 'function') saveAll();
+  // Still serving something else: started again, on this computer only.
+  if (needed && narrowed && typeof startLanServer === 'function') {
+    try { await startLanServer(); } catch (_) { /* the screen says the server is not running */ }
+  }
+}
+
+/** A paired phone (any device that is not a slicer plugin): true, false, or null when the list cannot be read. */
+async function phonePaired() {
+  let r = null;
+  try { r = await api().listLanDevices(); } catch (_) { return null; }
+  if (!r || !Array.isArray(r.devices)) return null;
+  return r.devices.some((d) => d && d.kind !== 'connector');
 }
 
 /**
@@ -492,10 +549,7 @@ async function serverStillNeeded() {
   if (Array.isArray(lan.apiTokens) && lan.apiTokens.length) return true;
   const ship = s.shipping && typeof s.shipping === 'object' ? s.shipping : {};
   if (Object.keys(ship).some((k) => ship[k] && typeof ship[k] === 'object' && ship[k].webhookSecret)) return true;
-  let r = null;
-  try { r = await api().listLanDevices(); } catch (_) { return true; }
-  if (!r || !Array.isArray(r.devices)) return true;
-  return r.devices.some((d) => d && d.kind !== 'connector');
+  return (await phonePaired()) !== false;
 }
 
 /** A new OctoPrint key: every slicer holding the old one is refused from now on. */
