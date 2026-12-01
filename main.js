@@ -6575,8 +6575,11 @@ ipcMain.handle('hub:printer-spool-tags', async (_e, { machine } = {}) => {
   try {
     const body = await moonrakerRead(machine, '/printer/objects/query?filament_detect', 10000);
     const detect = body && body.result && body.result.status && body.result.status.filament_detect;
-    if (!detect || typeof detect !== 'object') return { ok: true, heads: [] };
-    return { ok: true, heads: require('./lib/rfid-tray.js').trays(detect) };
+    if (!detect || typeof detect !== 'object') return { ok: true, heads: [], uids: [] };
+    // `uids`: each head's tag id, also where the tag reads as none ("UID
+    // only"), so a spool linked to it before is still found by it.
+    const RT = require('./lib/rfid-tray.js');
+    return { ok: true, heads: RT.trays(detect), uids: RT.uids(detect) };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 
