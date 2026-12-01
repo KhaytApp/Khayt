@@ -203,9 +203,16 @@ extension Snapshot {
         window.close()
 
         // 3. The From slicer inbox with files: figures, and every action.
+        // The first from the paired plugin (asked for a quote), the second by
+        // OctoPrint: both ways in, as the page describes them.
+        var fromPlugin = SlicerUpload(id: "su-a", name: "Bracket_PLA.gcode", arrived: now.addingTimeInterval(-300),
+                                      bytes: 2_400_000, grams: 12.3, minutes: 62, material: "PLA", slicer: "OrcaSlicer")
+        fromPlugin.source = "connector"
+        fromPlugin.connectorId = "dev_SampleStudioPC0001"
+        fromPlugin.connectorName = "OrcaSlicer on Studio PC"
+        fromPlugin.suggested = .object(["intent": .string("quote")])
         shop.slicerUploads = [
-            SlicerUpload(id: "su-a", name: "Bracket_PLA.gcode", arrived: now.addingTimeInterval(-300),
-                         bytes: 2_400_000, grams: 12.3, minutes: 62, material: "PLA", slicer: "OrcaSlicer"),
+            fromPlugin,
             SlicerUpload(id: "su-b", name: "Hinge_PETG_0.2mm.gcode", arrived: now.addingTimeInterval(-1800),
                          bytes: 4_100_000, grams: 38, minutes: 161, material: "PETG", slicer: "OrcaSlicer"),
         ]
