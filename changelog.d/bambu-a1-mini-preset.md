@@ -1,0 +1,1 @@
+- **Bambu Lab A1 mini files name Bambu's own printer preset.** A file converted for the A1 mini now names "Bambu Lab A1 mini 0.4 nozzle", as the A1 already did, so Bambu Studio fills in the A1 mini's own start and filament-change G-code.
