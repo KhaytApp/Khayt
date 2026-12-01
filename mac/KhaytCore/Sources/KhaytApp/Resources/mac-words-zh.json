@@ -3010,7 +3010,7 @@
  "mac.spools_count": "个料盘",
  "mac.spools_count_one": "个料盘",
  "mac.spotlight": "在 Spotlight 中查找模型",
- "mac.spotlight_note": "仅限模型名称、项目和标签——绝不包含订单或客户。",
+ "mac.spotlight_note": "每个模型的名称、图片、项目、材料、类别、标签、文件名和打印次数——绝不包含订单、客户或价格。",
  "mac.staff_hint": "每个已完成的订单、每个人订单上的损耗，以及他们由打印机实测的打印与预估的接近程度。",
  "mac.stage": "阶段",
  "mac.stage_hint": "订单到达此阶段时会出现在这里。",

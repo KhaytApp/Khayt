@@ -3010,7 +3010,7 @@
  "mac.spools_count": "bobines",
  "mac.spools_count_one": "bobine",
  "mac.spotlight": "Trouver des modèles dans Spotlight",
- "mac.spotlight_note": "Noms de modèles, projets et étiquettes uniquement — jamais les commandes ni les clients.",
+ "mac.spotlight_note": "Le nom, l’image, le projet, la matière, la catégorie, les étiquettes, le nom de fichier de chaque modèle et le nombre d’impressions — jamais les commandes, les clients ni les prix.",
  "mac.staff_hint": "Chaque commande terminée, les pertes sur les commandes de chacun, et à quel point leurs impressions mesurées par l’imprimante se sont approchées de l’estimation.",
  "mac.stage": "Étape",
  "mac.stage_hint": "Les commandes apparaîtront ici à mesure qu’elles y arrivent.",
