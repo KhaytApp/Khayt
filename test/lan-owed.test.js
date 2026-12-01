@@ -169,6 +169,29 @@ test('hub:lan-owed-done marks by id; a bad list is refused quietly', async () =>
   assert.deepEqual(await handlers.get('hub:lan-owed-done')(null, { ids: 'nope' }), { ok: true });
 });
 
+test('hub:lan-owed-failed records a failed send by the shared rule (main\'s clock, the outcome cleaned); Send again clears it; a bad id is refused', async () => {
+  windowOpen = false;
+  store.printLog = [job()]; store.settings = {};
+  await patch('INV-2026-0042', { status: 'completed' });
+  // a send effect the move owes (the IPC applies the shared rule to any send type; the drain
+  // itself records only the customer messages)
+  const cu = L.pending(store.settings)[0].effects.find((e) => e.type === 'webhook');
+  assert.ok(cu, 'the move owes a send');
+  const r = await handlers.get('hub:lan-owed-failed')(null, { id: cu.id, outcome: { kind: 'network', extra: 'ignored' } });
+  assert.equal(r.ok, true);
+  const after = () => L.pending(store.settings)[0].effects.find((e) => e.id === cu.id);
+  assert.equal(after().retry.tries, 1);
+  assert.deepEqual(Object.keys(after().retry.last).sort(), ['at', 'kind'], 'only the known outcome fields are stored');
+  assert.equal(typeof r.nextDueAt, 'number');
+  await handlers.get('hub:lan-owed-failed')(null, { id: cu.id, outcome: { kind: 'status', status: 403 } });
+  assert.equal(after().failed.reason, 'permanent');
+  await handlers.get('hub:lan-owed-send-again')(null, { id: cu.id });
+  assert.equal(after().failed, undefined);
+  assert.equal(after().retry, undefined);
+  assert.deepEqual(await handlers.get('hub:lan-owed-failed')(null, { id: 5 }), { ok: false, error: 'bad_id' });
+  assert.deepEqual(await handlers.get('hub:lan-owed-send-again')(null, {}), { ok: false, error: 'bad_id' });
+});
+
 // ── the window's saves can neither drop nor invent it ───────────────────
 
 test('a window save keeps the disk\'s settings.lanOwed, whatever the window sent', () => {
@@ -190,7 +213,8 @@ test('a window save keeps the disk\'s settings.lanOwed, whatever the window sent
 
 // `crashOnDone`: the n-th mark-done call is lost (a quit after the effects ran, before their mark).
 // `supersede`: the job is moved on (marked ready in the window) after the move was recorded.
-function drainWorld({ crashOnDone = 0, supersede = false } = {}) {
+// `sends`: what each customer-update send answers, in turn (then { ok:true }); `clock`: Date.now() in the window.
+function drainWorld({ crashOnDone = 0, supersede = false, sends = [], clock = { now: Date.parse('2026-12-01T09:00:00.000Z') } } = {}) {
   const Deduction = require('../lib/order-deduction');
   let settings = L.record({}, Object.assign(job(), { status: 'completed', statusHistory: job().statusHistory.concat([{ status: 'completed' }]) }),
     [{ type: 'deduct_filament' }, { type: 'webhook', event: 'status_changed', newStatus: 'completed' }, { type: 'save' }]);
@@ -204,11 +228,15 @@ function drainWorld({ crashOnDone = 0, supersede = false } = {}) {
     // the deduction's own guard, as lib/order-deduction.js keeps it: the flag is set with the deduction
     deductFilamentForOrder: (o) => { if (o.materialDeducted) return; o.materialDeducted = true; calls.deducted++; },
     fireStatusWebhook: async (event, o, st, opts) => { calls.webhooks.push(opts && opts.id); },
-    sendOwedCustomerUpdate: async () => { calls.messages++; },
+    sendOwedCustomerUpdate: async () => { calls.messages++; return sends.length ? sends.shift() : { ok: true }; },
     saveAll: () => { calls.saves++; },
     flushSave: async () => {},
+    Date: { now: () => clock.now },
+    setTimeout: (fn, ms) => { calls.timer = ms; return 1; },
+    clearTimeout: () => {},
     window: { hubAPI: {
-      lanOwedList: async () => ({ ok: true, pending: L.pending(settings) }),
+      lanOwedList: async () => ({ ok: true, pending: L.pending(settings), nextDueAt: L.nextDueAt(settings) }),
+      lanOwedFailed: async (id, outcome) => { settings = L.recordFailure(settings, id, outcome, clock.now); return { ok: true, nextDueAt: L.nextDueAt(settings) }; },
       lanOwedDone: async (ids) => {
         calls.doneCalls++;
         // a quit after the messages were marked, before the rest landed: the next launch drains again
@@ -223,8 +251,77 @@ function drainWorld({ crashOnDone = 0, supersede = false } = {}) {
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/lan-owed-drain.js'), 'utf8'), sandbox);
   void Deduction;
-  return { sandbox, calls, owed: () => L.pending(settings) };
+  return { sandbox, calls, clock, owed: () => L.pending(settings), settings: () => settings };
 }
+
+// ── a failed send is retried (Turki, Dec 1; lib/lan-owed.js recordFailure) ──
+const cuOf = (w) => w.owed()[0] && w.owed()[0].effects.find((e) => e.type === 'customer_update');
+
+test('A FAILED SEND (network): the message stays owed, is not sent again before its wait, and goes at the next due drain; filament once, webhook once', async () => {
+  const w = drainWorld({ sends: [{ ok: false, text: 'x', res: { ok: false, reason: 'unavailable', retryable: true } }] });
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.messages, 1);
+  const cu = cuOf(w);
+  assert.equal(cu.retry.tries, 1, 'recorded, not marked done');
+  assert.equal(w.owed()[0].effects.length, 1, 'the deduction and the webhook are done; only the message is owed');
+  assert.equal(w.calls.timer, 60000, 'the window drains again when the retry comes due');
+  await w.sandbox.drainLanOwed();                    // 0 s later: not due
+  assert.equal(w.calls.messages, 1);
+  w.clock.now += 60000;
+  await w.sandbox.drainLanOwed();                    // due: it goes, and is done
+  assert.equal(w.calls.messages, 2);
+  assert.deepEqual(w.owed(), []);
+  assert.equal(w.calls.deducted, 1, 'filament is never touched by a retry');
+  assert.equal(w.calls.webhooks.length, 1, 'the webhook went once (its own queue retries it)');
+});
+
+test('A PERMANENT ANSWER (WhatsApp says the number cannot be reached): given up at once, never sent again, still owed for Send again', async () => {
+  const w = drainWorld({ sends: [{ ok: false, text: 'x', res: { ok: false, reason: 'not_on_whatsapp', retryable: false } }] });
+  await w.sandbox.drainLanOwed();
+  assert.equal(cuOf(w).failed.reason, 'permanent');
+  w.clock.now += 100 * 3600000;
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.messages, 1, 'no retry');
+  assert.equal(L.failedList(w.settings()).length, 1);
+});
+
+test('BLOCKED by the outbound switch: waits, no try used; sent once the switch lets it', async () => {
+  const w = drainWorld({ sends: [{ ok: false, res: { ok: false, error: 'outbound.blocked' } }, { ok: false, res: { ok: false, error: 'outbound.blocked' } }] });
+  await w.sandbox.drainLanOwed();
+  await w.sandbox.drainLanOwed();
+  assert.equal(cuOf(w).retry.tries, 0);
+  assert.equal(cuOf(w).retry.last.kind, 'blocked');
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.messages, 3);
+  assert.deepEqual(w.owed(), []);
+});
+
+test('a message given up, then its job moves on: the superseded message is dropped (done), not left failed forever', async () => {
+  const w = drainWorld({ sends: [{ ok: false, res: { status: 401 } }] });
+  await w.sandbox.drainLanOwed();
+  assert.equal(cuOf(w).failed.reason, 'permanent');
+  const o = w.sandbox.printLog[0];
+  o.status = 'ready'; o.statusHistory = o.statusHistory.concat([{ status: 'ready', at: '2026-12-01T10:00:00.000Z' }]);
+  await w.sandbox.drainLanOwed();
+  assert.deepEqual(w.owed(), []);
+  assert.equal(w.calls.messages, 1);
+});
+
+test('outcomeOfSend reads each sender\'s answer as the shared outcome', () => {
+  const w = drainWorld();
+  // through JSON: the drain runs in its own realm, whose objects strict deepEqual will not match
+  const o = (res) => { const v = w.sandbox.KhaytLanOwedDrain.outcomeOfSend(res); return v == null ? v : JSON.parse(JSON.stringify(v)); };
+  assert.equal(o(undefined), null, 'nothing to send');
+  assert.equal(o({ ok: true }), null);
+  assert.equal(o({ ok: false, fallback: true, mailtoUrl: 'mailto:x' }), null, 'a mailto hand-off is not a failure');
+  assert.equal(o({ ok: false, inFlight: true }), null);
+  assert.deepEqual(o({ ok: false, error: 'outbound.blocked' }), { kind: 'blocked' });
+  assert.deepEqual(o({ ok: false, status: 503 }), { kind: 'status', status: 503 });
+  assert.deepEqual(o({ ok: false, status: 401 }), { kind: 'status', status: 401 });
+  assert.deepEqual(o({ ok: false, error: 'Invalid bot token format' }), { kind: 'status', status: 400 });
+  assert.deepEqual(o({ ok: false, error: 'TypeError: fetch failed' }), { kind: 'network' });
+  assert.deepEqual(o({ ok: false, res: { retryable: true } }), { kind: 'network' });
+});
 
 test('QUIT BEFORE THE DRAIN → at launch: everything runs once, and is marked done', async () => {
   const w = drainWorld();
