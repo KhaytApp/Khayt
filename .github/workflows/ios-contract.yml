@@ -111,6 +111,11 @@ jobs:
     # `xcode-27` image (public preview) has Xcode 27.0 as default and iOS 27.0
     # simulators.
     runs-on: xcode-27
+    # actions: write only so the step after "Save DerivedData" can delete the
+    # entry it replaces (GitHub caches cannot be overwritten in place).
+    permissions:
+      contents: read
+      actions: write
     # Xcode 27.1, not the image's default 27.0: the iPhone Duo fold API
     # (`GeometryProxy.reservedRegions`, iOS 27.1) is only in the 27.1 SDK. The
     # image carries it (27A9275), the same build the TestFlight uploads use.
@@ -287,6 +292,24 @@ jobs:
             ${{ runner.temp }}/kc-ios
             ${{ runner.temp }}/dd-app
           key: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+
+      # ONE DerivedData entry on main, ever: the one just saved. A cache key
+      # cannot be overwritten, and ~650 MB per main push would otherwise fill
+      # the repository's 10 GB and evict the Mac job's caches. Every older
+      # `ios-dd-` entry on main goes; a PR's or queue group's are never saved.
+      # A failure here costs disk, not the run.
+      - name: Keep only this DerivedData
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ios-dd-${{ steps.xcode.outputs.build }}-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.sha }}
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --key ios-dd- --ref refs/heads/main --limit 100 --json id,key \
+            --jq ".[] | select(.key != env.KEEP) | .id" |
+          while read -r id; do
+            gh cache delete "$id" -R "$GITHUB_REPOSITORY" && echo "Deleted older DerivedData cache $id"
+          done
 
       # The assertion lines are spread through the log, above tail's 60.
       - name: Which assertions failed
