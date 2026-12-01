@@ -24,6 +24,10 @@ files=$(cat)
 full=false
 reason="no risky path, no full-ci label"
 risky='^(mac/KhaytCore/Sources/KhaytCore/|ios/|\.github/workflows/|mac/KhaytCore/Package\.(swift|resolved)$)'
+# The synced copies of lib/ are NOT risky by themselves (Dev Hub, Dec 1): they
+# change with almost every lib PR, and an unsynced one is DRIFT above; the
+# queue guards the rest.
+considered=$(grep -v '^mac/KhaytCore/Sources/KhaytCore/JS/' <<< "$files" || true)
 
 if [ "${FULL_LABEL:-false}" = "true" ]; then
   full=true; reason="label full-ci"
@@ -31,8 +35,8 @@ elif [ "${DRIFT:-false}" = "true" ]; then
   full=true; reason="a bundled lib/ file changed without its synced copy"
 # A here-string, not `printf | grep -q`: under pipefail grep's early exit can
 # SIGPIPE printf on a long list and flip the answer.
-elif grep -qE "$risky" <<< "$files"; then
-  full=true; reason="touches $(grep -E "$risky" <<< "$files" | head -1)"
+elif grep -qE "$risky" <<< "$considered"; then
+  full=true; reason="touches $(grep -E "$risky" <<< "$considered" | head -1)"
 fi
 
 echo "full-ci: $full ($reason)" >&2

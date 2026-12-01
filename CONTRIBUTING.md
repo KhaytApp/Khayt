@@ -64,7 +64,7 @@ runs them on its own only when it is worth a macOS runner
 (`scripts/ci-full-gate.sh`):
 
 - it has the **`full-ci` label** (adding it starts the run, no new push needed);
-- it touches `mac/KhaytCore/Sources/KhaytCore/`, `ios/`, `.github/workflows/`
+- it touches `mac/KhaytCore/Sources/KhaytCore/` (not its `JS/` copies), `ios/`, `.github/workflows/`
   or `mac/KhaytCore/Package.swift`/`Package.resolved`;
 - or it changes a `lib/*.js` the Mac bundles without running `mac/sync-js.sh`.
 
