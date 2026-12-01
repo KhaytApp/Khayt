@@ -93,10 +93,21 @@ const PROFILES = [
     printerModel: 'COREONE_INDX4T', printerSettingsId: 'Prusa CORE One INDX 4T HF0.4 nozzle', printerVariant: 'HF0.4',
     prusaColorMix: true, gcodeFlavour: 'marlin', system: 'INDX 4 toolheads',
   },
+  // The Prusa XL toolchanger, Input Shaper (every XL Prusa ships now). Identity from PrusaSlicer 2.9.7's
+  // bundled PrusaResearch 2.4.14: [printer:Original Prusa XL - 5T|2T Input Shaper 0.4 nozzle], printer_model
+  // XL5IS|XL2IS. With a verified preset name the XL is a PrusaSlicer-project target (prusa-project.js),
+  // as on bedready.io (bedready#165); makerrun's engine-parity guard compares these fields.
   {
     id: 'prusa-xl-5t', name: 'Prusa XL (5 toolheads)', vendor: 'Prusa Research', flavour: 'prusa',
     maxColors: 5, bed: { x: 360, y: 360, z: 360 }, nozzle: 0.4,
-    printerModel: 'XL5IS', gcodeFlavour: 'marlin', system: '5 toolheads',
+    printerModel: 'XL5IS', printerSettingsId: 'Original Prusa XL - 5T Input Shaper 0.4 nozzle', printerVariant: '0.4',
+    gcodeFlavour: 'marlin', system: '5 toolheads',
+  },
+  {
+    id: 'prusa-xl-2t', name: 'Prusa XL (2 toolheads)', vendor: 'Prusa Research', flavour: 'prusa',
+    maxColors: 2, bed: { x: 360, y: 360, z: 360 }, nozzle: 0.4,
+    printerModel: 'XL2IS', printerSettingsId: 'Original Prusa XL - 2T Input Shaper 0.4 nozzle', printerVariant: '0.4',
+    gcodeFlavour: 'marlin', system: '2 toolheads',
   },
   {
     id: 'creality-k2', name: 'Creality K2 Plus', vendor: 'Creality', flavour: 'orca',
