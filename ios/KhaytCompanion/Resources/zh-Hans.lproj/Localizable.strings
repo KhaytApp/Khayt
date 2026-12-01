@@ -1765,3 +1765,33 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac 未及时响应，作业仍在原来的阶段。请重试。";
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";
+
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "贷项通知单…";
+"reversal.credit.title" = "贷项通知单";
+"reversal.credit.paper" = "贷项通知单";
+"reversal.credit.ref" = "关联订单: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "贷项金额 (%@)";
+"reversal.credit.amount.plain" = "贷项金额";
+"reversal.credit.reason" = "原因";
+"reversal.credit.reason.placeholder" = "例：零件损坏、取消订单";
+"reversal.credit.room" = "最多还可贷记 %@。";
+"reversal.credit.generate" = "生成贷项通知单";
+"reversal.credit.nothing_left" = "此订单已没有可贷记的金额。";
+"reversal.void.menu" = "作废发票…";
+"reversal.void.menu.sub" = "永久收回 %@ 的发票";
+"reversal.void.title" = "作废发票";
+"reversal.void.confirm" = "作废订单 %@ 的发票？此操作不可撤销。";
+"reversal.void.reason" = "原因（可选）";
+"reversal.void.reason.placeholder" = "例如 客户取消、重复发票…";
+"reversal.void.waste" = "已作废订单的材料";
+"reversal.void.waste.amount" = "%1$@ 克 %2$@ 计入废料记录";
+"reversal.void.waste_note" = "已作废订单的材料";
+"reversal.void.note" = "发票会以作废状态留在账本中，并从工坊收入中扣除。";
+"reversal.void.button" = "作废发票";
+"reversal.void.already" = "此发票已作废。";
+"reversal.money.voided" = "已作废";
+"reversal.money.reason" = "原因";
+"reversal.pill.void" = "已作废";
+"reversal.needs_book" = "需要此 iPhone 上有工坊账本：请与 Mac 上的 Khayt 应用配对。";
+"reversal.walk_in" = "散客";

@@ -1,0 +1,175 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// Void an invoice, issue a credit note (iPhone parity phase 1, signed frame
+/// 270:3): the same records on the job the Mac writes, by the shared rule
+/// (`lib/invoice-reversal.js`), written into the phone's book and sent on.
+final class InvoiceReversalTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var reader: BookReader!
+    private static let sharedEngine = Result { try KhaytEngine() }
+    private var engine: KhaytEngine!
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory
+            .appending(path: "reversal-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        reader = BookReader(book: book)
+        engine = try Self.sharedEngine.get()
+        try book.replace(with: shop(), scope: nil)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
+
+    private func shop() -> [String: JSONValue] {
+        func job(_ id: String, _ status: String, price: Double, _ extra: [String: JSONValue] = [:]) -> JSONValue {
+            var o: [String: JSONValue] = ["id": .string(id), "status": .string(status), "project": .string("Drone arm set"),
+                                          "client": .string("Acme Robotics"), "clientId": .string("C-1"),
+                                          "date": .string("2026-11-28"), "price": .number(price), "rev": .number(1),
+                                          "material": .string("PETG"), "weight": .number(212)]
+            for (k, v) in extra { o[k] = v }
+            return .object(o)
+        }
+        return [
+            "settings": .object(["shopName": .string("Ward"), "currency": .string("USD")]),
+            "printLog": .array([
+                job("J-1", "completed", price: 180,
+                    ["parts": .array([.object(["name": .string("Arm"), "material": .string("PETG"), "weightG": .number(212)])])]),
+                job("Q-1", "quote", price: 90),
+                job("F-1", "completed", price: 0),
+                job("V-1", "completed", price: 50, ["voidedAt": .string("2026-11-30T10:00:00.000Z")]),
+            ]),
+            "clients": .array([.object(["id": .string("C-1"), "name": .string("Acme Robotics"), "phone": .string("+966500000000"), "rev": .number(1)])]),
+            "wasteLog": .array([]),
+        ]
+    }
+
+    private func job(_ id: String) throws -> [String: JSONValue] {
+        guard case .array(let rows)? = try book.read()["printLog"] else { return [:] }
+        for case .object(let o) in rows where o["id"] == .string(id) { return o }
+        return [:]
+    }
+
+    private var writer: BookWriter { BookWriter(book: book) }
+
+    private func state(_ id: String) async throws -> InvoiceReversalState {
+        let s = try await reader.reversalState(orderId: id)
+        return try XCTUnwrap(s, id)
+    }
+
+    private func pending() async throws -> KhaytEngine.Outbox {
+        let o = try await reader.pendingChanges()
+        return try XCTUnwrap(o)
+    }
+
+    func testOnlyAnInvoiceCanBeTakenBack() async throws {
+        let j1 = try await state("J-1")
+        XCTAssertTrue(j1.hasInvoice); XCTAssertTrue(j1.mayVoid); XCTAssertTrue(j1.mayCredit)
+        XCTAssertEqual(j1.room, 180, accuracy: 0.001)
+        let q1 = try await state("Q-1"); XCTAssertFalse(q1.hasInvoice, "a quote has no invoice")
+        let f1 = try await state("F-1"); XCTAssertFalse(f1.hasInvoice, "nor does free work")
+        let v1 = try await state("V-1")
+        XCTAssertTrue(v1.voided); XCTAssertFalse(v1.mayVoid); XCTAssertFalse(v1.mayCredit, "a void is not credited again")
+    }
+
+    func testVoidingStampsTheJobAndBooksItsFilamentAsWaste() async throws {
+        let material = try await reader.voidMaterial(orderId: "J-1")
+        XCTAssertEqual(material?.loggable, true, "212 g of PETG to book")
+        XCTAssertEqual(material?.weight ?? 0, 212, accuracy: 0.01)
+        try await writer.voidInvoice(orderId: "J-1", reason: "Duplicate invoice", logWaste: material?.loggable == true,
+                                     engine: engine, wasteNote: "Material from voided order", refused: "already")
+        let j = try job("J-1")
+        XCTAssertNotNil(j["voidedAt"].flatMap { $0 == .null ? nil : $0 })
+        XCTAssertEqual(j["voidedReason"], .string("Duplicate invoice"))
+        XCTAssertEqual(j["paymentStatus"], .string("voided"))
+        XCTAssertEqual(j["status"], .string("completed"), "a void is about the invoice, not where the work is")
+        if case .number(let rev)? = j["rev"] { XCTAssertGreaterThan(rev, 1, "stamped, so it travels") } else { XCTFail("no rev") }
+        guard case .array(let waste)? = try book.read()["wasteLog"], case .object(let row)? = waste.first else {
+            return XCTFail("the filament was not booked as waste")
+        }
+        XCTAssertEqual(row["material"], .string("PETG"))
+        XCTAssertEqual(row["orderId"], .string("J-1"))
+        let now = try await state("J-1")
+        XCTAssertTrue(now.voided)
+        XCTAssertEqual(now.voidedReason, "Duplicate invoice")
+    }
+
+    func testAVoidedInvoiceIsNotVoidedTwice() async throws {
+        do {
+            try await writer.voidInvoice(orderId: "V-1", reason: "", logWaste: false, engine: engine,
+                                         wasteNote: "", refused: "This invoice has already been voided.")
+            XCTFail("voided twice")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "This invoice has already been voided.")
+        }
+    }
+
+    func testACreditNoteIsNoMoreThanWhatIsLeftAndTheLastOneCreditsInFull() async throws {
+        let first = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "One arm cracked",
+                                                     engine: engine, nothingLeft: "nothing")
+        guard case .object(let note)? = first, case .string(let id)? = note["id"] else { return XCTFail("no note") }
+        XCTAssertTrue(id.hasPrefix("CN-"))
+        var now = try await state("J-1")
+        XCTAssertEqual(now.credits.map(\.amount), [40])
+        XCTAssertEqual(now.credits.first?.reason, "One arm cracked")
+        XCTAssertEqual(now.room, 140, accuracy: 0.001)
+        XCTAssertFalse(now.fullyCredited)
+
+        try await writer.issueCreditNote(orderId: "J-1", amount: 140, reason: "", engine: engine, nothingLeft: "nothing")
+        now = try await state("J-1")
+        XCTAssertTrue(now.fullyCredited, "credited in full")
+        XCTAssertFalse(now.mayCredit)
+        do {
+            try await writer.issueCreditNote(orderId: "J-1", amount: 1, reason: "", engine: engine,
+                                             nothingLeft: "Nothing is left to credit on this job.")
+            XCTFail("credited past the price")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "Nothing is left to credit on this job.")
+        }
+    }
+
+    func testTheWritesTravelToTheMac() async throws {
+        try book.markSynced(try book.read())
+        try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "")
+        let outbox = try await pending()
+        XCTAssertEqual(outbox.count, 1)
+        guard case .object(let delta)? = outbox.deltas.first, case .object(let record)? = delta["record"] else {
+            return XCTFail("\(outbox.deltas)")
+        }
+        XCTAssertEqual(record["id"], .string("J-1"))
+        XCTAssertEqual(delta["collection"], .string("printLog"), "a collection the Mac takes from a phone")
+    }
+
+    func testTheCreditNotePaperIsDrawnFromTheBook() async throws {
+        let note = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "One arm cracked",
+                                                    engine: engine, nothingLeft: "")
+        guard case .object(let n)? = note, case .string(let id)? = n["id"] else { return XCTFail("no note") }
+        switch try await reader.creditNotePaper(orderId: "J-1", noteId: id, language: "en") {
+        case .paper(let doc, let filename):
+            XCTAssertTrue(doc.html.contains("Acme Robotics"), "the customer, not the job's name, as the client")
+            XCTAssertTrue(doc.html.contains("40"))
+            XCTAssertTrue(filename.hasSuffix(".pdf"))
+        case .refused(let why):
+            XCTFail("refused: \(why)")
+        }
+    }
+
+    func testTheWordsAreInEveryLanguage() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
+        let keys = en.keys.filter { $0.hasPrefix("reversal.") }
+        XCTAssertEqual(keys.count, 28)
+        for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
+            let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)
+            for key in keys {
+                XCTAssertFalse((table[key] ?? "").isEmpty, "\(lang) \(key)")
+                XCTAssertEqual(table[key]?.components(separatedBy: "%").count, en[key]?.components(separatedBy: "%").count,
+                               "\(lang) \(key): placeholders")
+            }
+        }
+    }
+}

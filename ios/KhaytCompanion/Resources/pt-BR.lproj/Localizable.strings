@@ -1765,3 +1765,33 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "O Mac não respondeu a tempo, e o trabalho continua na etapa anterior. Tente de novo.";
 "move.unconfirmed.unknown" = "O Mac não respondeu a tempo. A mudança pode ter sido salva; puxe para atualizar e conferir.";
+
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Nota de crédito…";
+"reversal.credit.title" = "Nota de crédito";
+"reversal.credit.paper" = "Nota de crédito";
+"reversal.credit.ref" = "Pedido referenciado: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Valor do crédito (%@)";
+"reversal.credit.amount.plain" = "Valor do crédito";
+"reversal.credit.reason" = "Motivo";
+"reversal.credit.reason.placeholder" = "ex.: peça defeituosa, cancelamento do pedido";
+"reversal.credit.room" = "Ainda é possível creditar até %@.";
+"reversal.credit.generate" = "Gerar nota de crédito";
+"reversal.credit.nothing_left" = "Não resta nada a creditar neste pedido.";
+"reversal.void.menu" = "Cancelar nota…";
+"reversal.void.menu.sub" = "Retira a nota de %@, de vez";
+"reversal.void.title" = "Cancelar nota";
+"reversal.void.confirm" = "Cancelar a nota do pedido %@? Isso não pode ser desfeito.";
+"reversal.void.reason" = "Motivo (opcional)";
+"reversal.void.reason.placeholder" = "ex.: cliente cancelou, nota duplicada…";
+"reversal.void.waste" = "Material de pedido cancelado";
+"reversal.void.waste.amount" = "%1$@ g de %2$@ vão para o registro de desperdício";
+"reversal.void.waste_note" = "Material de pedido cancelado";
+"reversal.void.note" = "A nota fica no livro, marcada como cancelada, e sai da receita da oficina.";
+"reversal.void.button" = "Cancelar nota";
+"reversal.void.already" = "Esta nota já foi cancelada.";
+"reversal.money.voided" = "Cancelada";
+"reversal.money.reason" = "Motivo";
+"reversal.pill.void" = "Cancelada";
+"reversal.needs_book" = "Precisa do livro da oficina neste iPhone: pareie com o app Khayt no Mac.";
+"reversal.walk_in" = "Cliente avulso";

@@ -1765,3 +1765,33 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
+
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Alacak dekontu…";
+"reversal.credit.title" = "Alacak dekontu";
+"reversal.credit.paper" = "Alacak dekontu";
+"reversal.credit.ref" = "İlişkili sipariş: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Alacak tutarı (%@)";
+"reversal.credit.amount.plain" = "Alacak tutarı";
+"reversal.credit.reason" = "Sebep";
+"reversal.credit.reason.placeholder" = "ör. Kusurlu parça, sipariş iptali";
+"reversal.credit.room" = "En fazla %@ daha alacak kaydedilebilir.";
+"reversal.credit.generate" = "Alacak dekontu oluştur";
+"reversal.credit.nothing_left" = "Bu işte alacak kaydedilecek bir şey kalmadı.";
+"reversal.void.menu" = "Faturayı iptal et…";
+"reversal.void.menu.sub" = "%@ faturasını kalıcı olarak geri alır";
+"reversal.void.title" = "Faturayı iptal et";
+"reversal.void.confirm" = "%@ numaralı siparişin faturası iptal edilsin mi? Bu işlem geri alınamaz.";
+"reversal.void.reason" = "Neden (isteğe bağlı)";
+"reversal.void.reason.placeholder" = "ör. müşteri iptal etti, mükerrer fatura…";
+"reversal.void.waste" = "İptal edilen siparişten malzeme";
+"reversal.void.waste.amount" = "%1$@ g %2$@ fire kaydına geçer";
+"reversal.void.waste_note" = "İptal edilen siparişten malzeme";
+"reversal.void.note" = "Fatura defterde iptal olarak kalır ve atölyenin gelirinden çıkar.";
+"reversal.void.button" = "Faturayı iptal et";
+"reversal.void.already" = "Bu fatura zaten iptal edilmiş.";
+"reversal.money.voided" = "İptal edildi";
+"reversal.money.reason" = "Neden";
+"reversal.pill.void" = "İptal";
+"reversal.needs_book" = "Bu telefonda atölyenin defteri gerekir: Mac'teki Khayt uygulamasıyla eşleştirin.";
+"reversal.walk_in" = "Gelen müşteri";

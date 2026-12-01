@@ -1765,3 +1765,33 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Der Mac hat nicht rechtzeitig geantwortet, und der Auftrag ist noch in seiner alten Phase. Versuche es erneut.";
 "move.unconfirmed.unknown" = "Der Mac hat nicht rechtzeitig geantwortet. Die Änderung wurde vielleicht gespeichert; zum Prüfen nach unten ziehen.";
+
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Gutschrift…";
+"reversal.credit.title" = "Gutschrift";
+"reversal.credit.paper" = "Gutschrift";
+"reversal.credit.ref" = "Referenzauftrag: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Gutschriftsbetrag (%@)";
+"reversal.credit.amount.plain" = "Gutschriftsbetrag";
+"reversal.credit.reason" = "Grund";
+"reversal.credit.reason.placeholder" = "z.B. Defektes Teil, Stornierung";
+"reversal.credit.room" = "Bis zu %@ können noch gutgeschrieben werden.";
+"reversal.credit.generate" = "Gutschrift erstellen";
+"reversal.credit.nothing_left" = "Für diesen Auftrag ist nichts mehr gutzuschreiben.";
+"reversal.void.menu" = "Rechnung stornieren…";
+"reversal.void.menu.sub" = "Nimmt die Rechnung von %@ endgültig zurück";
+"reversal.void.title" = "Rechnung stornieren";
+"reversal.void.confirm" = "Rechnung für Auftrag %@ stornieren? Dies kann nicht rückgängig gemacht werden.";
+"reversal.void.reason" = "Grund (optional)";
+"reversal.void.reason.placeholder" = "z.B. Kunde hat storniert, Duplikatrechnung…";
+"reversal.void.waste" = "Material aus storniertem Auftrag";
+"reversal.void.waste.amount" = "%1$@ g %2$@ kommen ins Ausschussprotokoll";
+"reversal.void.waste_note" = "Material aus storniertem Auftrag";
+"reversal.void.note" = "Die Rechnung bleibt im Buch, als storniert markiert, und zählt nicht mehr zum Umsatz.";
+"reversal.void.button" = "Rechnung stornieren";
+"reversal.void.already" = "Diese Rechnung ist bereits storniert.";
+"reversal.money.voided" = "Storniert";
+"reversal.money.reason" = "Grund";
+"reversal.pill.void" = "Storniert";
+"reversal.needs_book" = "Braucht das Buch der Werkstatt auf diesem Telefon: mit der Khayt-App auf dem Mac koppeln.";
+"reversal.walk_in" = "Laufkunde";

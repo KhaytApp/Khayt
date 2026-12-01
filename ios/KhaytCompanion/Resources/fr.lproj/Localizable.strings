@@ -1765,3 +1765,33 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Le Mac n’a pas répondu à temps et la commande est toujours à son ancienne étape. Réessayez.";
 "move.unconfirmed.unknown" = "Le Mac n’a pas répondu à temps. Le changement a peut-être été enregistré ; tirez pour actualiser et vérifier.";
+
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Note de crédit…";
+"reversal.credit.title" = "Note de crédit";
+"reversal.credit.paper" = "Note de crédit";
+"reversal.credit.ref" = "Commande référencée: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Montant du crédit (%@)";
+"reversal.credit.amount.plain" = "Montant du crédit";
+"reversal.credit.reason" = "Motif";
+"reversal.credit.reason.placeholder" = "ex. Pièce défectueuse, annulation";
+"reversal.credit.room" = "Jusqu’à %@ peuvent encore être crédités.";
+"reversal.credit.generate" = "Générer la note de crédit";
+"reversal.credit.nothing_left" = "Il ne reste rien à créditer sur cette commande.";
+"reversal.void.menu" = "Annuler la facture…";
+"reversal.void.menu.sub" = "Retire la facture de %@, définitivement";
+"reversal.void.title" = "Annuler la facture";
+"reversal.void.confirm" = "Annuler la facture pour la commande %@ ? Cette action est irréversible.";
+"reversal.void.reason" = "Motif (optionnel)";
+"reversal.void.reason.placeholder" = "ex. client annulé, facture en doublon…";
+"reversal.void.waste" = "Matériau de commande annulée";
+"reversal.void.waste.amount" = "%1$@ g de %2$@ vont au journal des rebuts";
+"reversal.void.waste_note" = "Matériau de commande annulée";
+"reversal.void.note" = "La facture reste dans le registre, marquée annulée, et sort du chiffre d’affaires de l’atelier.";
+"reversal.void.button" = "Annuler la facture";
+"reversal.void.already" = "Cette facture est déjà annulée.";
+"reversal.money.voided" = "Annulée";
+"reversal.money.reason" = "Motif";
+"reversal.pill.void" = "Annulée";
+"reversal.needs_book" = "Il faut le registre de l’atelier sur ce téléphone : associez-le à l’app Khayt sur le Mac.";
+"reversal.walk_in" = "Client sans rendez-vous";

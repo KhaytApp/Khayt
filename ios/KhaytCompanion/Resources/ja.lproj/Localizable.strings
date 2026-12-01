@@ -1765,3 +1765,33 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac が時間内に応答せず、ジョブは前の段階のままです。もう一度お試しください。";
 "move.unconfirmed.unknown" = "Mac が時間内に応答しませんでした。移動は保存された可能性があります。引き下げて更新し、確認してください。";
+
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "クレジットノート…";
+"reversal.credit.title" = "クレジットノート";
+"reversal.credit.paper" = "クレジットノート";
+"reversal.credit.ref" = "参照注文: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "クレジット金額 (%@)";
+"reversal.credit.amount.plain" = "クレジット金額";
+"reversal.credit.reason" = "理由";
+"reversal.credit.reason.placeholder" = "例：不良品、注文キャンセル";
+"reversal.credit.room" = "あと %@ までクレジットできます。";
+"reversal.credit.generate" = "クレジットノートを発行";
+"reversal.credit.nothing_left" = "この注文にはこれ以上クレジットできる金額がありません。";
+"reversal.void.menu" = "請求書を無効にする…";
+"reversal.void.menu.sub" = "%@ の請求書を完全に取り消します";
+"reversal.void.title" = "請求書を無効にする";
+"reversal.void.confirm" = "注文 %@ の請求書を無効にしますか？この操作は元に戻せません。";
+"reversal.void.reason" = "理由（任意）";
+"reversal.void.reason.placeholder" = "例：クライアントがキャンセル、重複請求書…";
+"reversal.void.waste" = "無効化された注文の素材";
+"reversal.void.waste.amount" = "%2$@ %1$@ g を廃棄記録に入れます";
+"reversal.void.waste_note" = "無効化された注文の素材";
+"reversal.void.note" = "請求書は無効として帳簿に残り、売上から外れます。";
+"reversal.void.button" = "請求書を無効にする";
+"reversal.void.already" = "この請求書はすでに無効化されています。";
+"reversal.money.voided" = "無効化";
+"reversal.money.reason" = "理由";
+"reversal.pill.void" = "無効";
+"reversal.needs_book" = "この iPhone に工房の帳簿が必要です。Mac の Khayt アプリとペアリングしてください。";
+"reversal.walk_in" = "飛び込み客";

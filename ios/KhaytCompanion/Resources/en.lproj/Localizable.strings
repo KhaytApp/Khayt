@@ -1765,3 +1765,33 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "The Mac did not answer in time, and the job is still at its old stage. Try again.";
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
+
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Credit note…";
+"reversal.credit.title" = "Credit note";
+"reversal.credit.paper" = "Credit note";
+"reversal.credit.ref" = "Referenced order: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Credit amount (%@)";
+"reversal.credit.amount.plain" = "Credit amount";
+"reversal.credit.reason" = "Reason";
+"reversal.credit.reason.placeholder" = "e.g. Defective part, order cancellation";
+"reversal.credit.room" = "Up to %@ can still be credited.";
+"reversal.credit.generate" = "Generate credit note";
+"reversal.credit.nothing_left" = "Nothing is left to credit on this job.";
+"reversal.void.menu" = "Void invoice…";
+"reversal.void.menu.sub" = "Takes %@’s invoice back, for good";
+"reversal.void.title" = "Void invoice";
+"reversal.void.confirm" = "Void invoice for order %@? This cannot be undone.";
+"reversal.void.reason" = "Reason (optional)";
+"reversal.void.reason.placeholder" = "e.g. client cancelled, duplicate invoice…";
+"reversal.void.waste" = "Material from voided order";
+"reversal.void.waste.amount" = "%1$@ g %2$@ goes on the waste log";
+"reversal.void.waste_note" = "Material from voided order";
+"reversal.void.note" = "The invoice stays in the book, marked void, and leaves the shop’s revenue.";
+"reversal.void.button" = "Void invoice";
+"reversal.void.already" = "This invoice has already been voided.";
+"reversal.money.voided" = "Voided";
+"reversal.money.reason" = "Reason";
+"reversal.pill.void" = "Void";
+"reversal.needs_book" = "Needs the shop’s book on this phone: pair with the Khayt Mac app.";
+"reversal.walk_in" = "Walk-in customer";
