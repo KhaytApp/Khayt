@@ -6649,7 +6649,7 @@
   "ca.key_hide": "Hide",
   "ca.key_new": "New key…",
   "ca.key_new_q": "Make a new key? Every slicer using the old key stops sending here until you give it the new one.",
-  "ca.accept_on_line": "On. Pair OrcaSlicer above, or set this computer up as an OctoPrint printer in your slicer with the address and key.",
+  "ca.accept_on_line": "On. Pair OrcaSlicer, or set this computer up as an OctoPrint printer in your slicer with the address and key.",
   "ca.accept_owner_only": "Only the owner, or someone who may change security settings, can change this.",
   "ca.pair_needs_accept": "Turn on “Accept files from slicers” first.",
   "ca.none_on": "No slicer is paired yet. Choose Pair a slicer…, then in OrcaSlicer open the Khayt tab and pick this computer; check the 6‑digit number matches and approve it here.",

@@ -6648,7 +6648,7 @@
   "ca.key_hide": "Verbergen",
   "ca.key_new": "Neuer Schlüssel…",
   "ca.key_new_q": "Neuen Schlüssel erstellen? Jeder Slicer mit dem alten Schlüssel kann erst wieder senden, wenn du ihm den neuen gibst.",
-  "ca.accept_on_line": "Eingeschaltet. Kopple OrcaSlicer oben oder richte diesen Computer in deinem Slicer als OctoPrint-Drucker mit Adresse und Schlüssel ein.",
+  "ca.accept_on_line": "Eingeschaltet. Kopple OrcaSlicer oder richte diesen Computer in deinem Slicer als OctoPrint-Drucker mit Adresse und Schlüssel ein.",
   "ca.accept_owner_only": "Nur der Inhaber oder wer Sicherheitseinstellungen ändern darf, kann das ändern.",
   "ca.pair_needs_accept": "Schalte zuerst „Dateien von Slicern annehmen“ ein.",
   "ca.none_on": "Noch kein Slicer gekoppelt. Wähle „Slicer koppeln…“, öffne in OrcaSlicer den Khayt-Tab und wähle diesen Computer; prüfe, dass die 6-stellige Zahl übereinstimmt, und bestätige sie hier.",

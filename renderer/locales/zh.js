@@ -6648,7 +6648,7 @@
   "ca.key_hide": "隐藏",
   "ca.key_new": "新密钥…",
   "ca.key_new_q": "要生成新密钥吗？使用旧密钥的切片软件将无法再发送到这里，直到你给它新密钥。",
-  "ca.accept_on_line": "已开启。在上方配对 OrcaSlicer，或在切片软件中用地址和密钥把这台电脑设置为 OctoPrint 打印机。",
+  "ca.accept_on_line": "已开启。配对 OrcaSlicer，或在切片软件中用地址和密钥把这台电脑设置为 OctoPrint 打印机。",
   "ca.accept_owner_only": "只有店主或有权更改安全设置的人可以更改此项。",
   "ca.pair_needs_accept": "请先开启“接收来自切片软件的文件”。",
   "ca.none_on": "还没有配对的切片软件。选择“配对切片软件…”，然后在 OrcaSlicer 中打开 Khayt 标签页并选择这台电脑；确认 6 位数字一致后在这里批准。",
