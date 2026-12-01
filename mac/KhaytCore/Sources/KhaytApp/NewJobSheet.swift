@@ -101,6 +101,8 @@ struct NewJobSheet: View {
     /// meant saving the job, finding it again and opening an editor.
     @State private var notes = ""
     @State private var discarding = false
+    /// This sheet, as `Shop.createJob` knows it: the job it makes is made once.
+    @State private var sheetKey = UUID().uuidString
     @State private var promised = false
     @State private var promisedDay = Date()
     @State private var parts: [Draft] = []
@@ -1164,12 +1166,15 @@ struct NewJobSheet: View {
             }
             // Return presses whichever was asked for: Take the job, unless the
             // sheet was opened to make a quote.
+            // Off, with a spinner, from the first press until the job is
+            // written: a second press made a second job (Turki, Nov 30).
+            if shop.creatingJob { ProgressView().controlSize(.small) }
             Button(shop.words.callIt("mac.save_quote")) { Task { await save(asQuote: true) } }
                 .keyboardShortcut(preferQuote ? .defaultAction : nil)
-                .disabled((!takeable && !draft.isComplete) || priceNotRead)
+                .disabled((!takeable && !draft.isComplete) || priceNotRead || shop.creatingJob)
             Button(shop.words.callIt("mac.take_the_job")) { Task { await save(asQuote: false) } }
                 .keyboardShortcut(preferQuote ? nil : .defaultAction)
-                .disabled((!takeable && !draft.isComplete) || priceNotRead)
+                .disabled((!takeable && !draft.isComplete) || priceNotRead || shop.creatingJob)
         }
         .padding(18)
     }
@@ -1358,7 +1363,7 @@ struct NewJobSheet: View {
     }
 
     private func save(asQuote: Bool, checked: Bool = false) async {
-        guard !priceNotRead else { return }
+        guard !priceNotRead, !shop.creatingJob else { return }
         // A PART TYPED BUT NEVER "ADDED" IS PART OF THE JOB. It used to be
         // dropped without a word — and with nothing else on the job both
         // buttons were greyed out with no reason given. The same fault the
@@ -1378,7 +1383,7 @@ struct NewJobSheet: View {
             let warnings = await shop.overcommitWarnings(for: parts)
             if !warnings.isEmpty { overcommitted = warnings; return }
         }
-        await shop.createJob(jobInput(asQuote: asQuote))
+        await shop.createJob(jobInput(asQuote: asQuote), sheetKey: sheetKey)
         if shop.moveProblem == nil { shop.takingAJob = false } else { problem = shop.moveProblem }
     }
 }
