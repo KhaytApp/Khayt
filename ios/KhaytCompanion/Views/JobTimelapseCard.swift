@@ -14,12 +14,21 @@ struct JobTimelapseCard: View {
     @State private var lapse = JobTimelapse.nothing
     @State private var keeping = false
     @State private var note: String?
+    /// Bumped by "Keep as proof"; the `.task` keyed on it runs the keep.
+    @State private var keepAsked = 0
 
     var body: some View {
-        Group {
+        // A VStack, not a Group: `.task` on a Group with nothing in it never
+        // runs, so the card never asked the Mac and never appeared.
+        VStack(spacing: 0) {
             if lapse.shows { card }
         }
         .task(id: health.macInReach) { await load() }
+        // Keep runs here, tied to the page: leaving it ends the copy's watch.
+        .task(id: keepAsked) {
+            guard keepAsked > 0 else { return }
+            await keep()
+        }
     }
 
     private func load() async {
@@ -69,7 +78,7 @@ struct JobTimelapseCard: View {
                 if lapse.state == .available, JobTimelapse.mayKeep(role: settings.effectiveRole) {
                     Button(L10n.tr("lapse.keep")) {
                         guard !keeping else { return }
-                        Task { await keep() }
+                        keepAsked += 1
                     }
                     .buttonStyle(.borderedProminent).tint(KhaytDesign.brand)
                     .disabled(keeping || lapse.copying)

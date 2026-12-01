@@ -659,6 +659,20 @@ jobs:
           restore-keys: |
             mac-tests-build-${{ steps.toolchain.outputs.id }}-${{ hashFiles('mac/KhaytCore/Package.resolved') }}-
 
+      # Packages first, in a step of their own that tries three times: a
+      # download blip on Sparkle's release zip failed iOS runs three times on
+      # Dec 1 2026 (see ios-contract.yml), and a cache miss here downloads the
+      # same zip. With the build restored from main this finds nothing to do.
+      - name: Resolve Swift packages (three tries)
+        run: |
+          for try in 1 2 3; do
+            if swift package --package-path mac/KhaytCore resolve; then exit 0; fi
+            [ "$try" = 3 ] && break
+            echo "::warning::Resolving packages failed (try $try); retrying in $((try * 20)) s."
+            sleep $((try * 20))
+          done
+          echo "::error::Could not resolve Swift packages after three tries."; exit 1
+
       # The products first, and both extensions with them: the check that the
       # Quick Look extensions carry no Swift entry point READS THE BUILT BINARY,
       # and skips when there is nothing to read. Without this step it would sit
