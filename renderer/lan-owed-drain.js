@@ -36,7 +36,8 @@
       case 'export_status_page': if (typeof autoExportStatusPage === 'function') await autoExportStatusPage(order); break;
       case 'republish_portal': if (typeof republishPortalIfPublished === 'function') await republishPortalIfPublished(order.id); break;
       case 'webhook': if (typeof fireStatusWebhook === 'function') await fireStatusWebhook(e.event, order, e.newStatus, { id: e.id }); break;
-      case 'order_webhook': if (typeof fireOrderWebhook === 'function') await fireOrderWebhook(e.event, order); break;
+      // awaited, and with the stable id like fireStatusWebhook (a crash resends the SAME id)
+      case 'order_webhook': if (typeof fireOrderWebhook === 'function') await fireOrderWebhook(e.event, order, { id: e.id }); break;
       case 'ensure_survey_token': if (typeof ensureSurveyToken === 'function') ensureSurveyToken(order); break;
       case 'customer_update': return typeof sendOwedCustomerUpdate === 'function' ? sendOwedCustomerUpdate(order, before) : undefined;
       case 'quote_approved':
@@ -102,8 +103,19 @@
       for (const entry of list) {
         const effects = Array.isArray(entry.effects) ? entry.effects : [];
         const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === entry.orderId);
-        // A job that is gone (deleted, or a restore without it) owes nothing.
-        if (!order) { await api.lanOwedDone(effects.map((e) => e.id)); continue; }
+        // Main's view of the job (`current`: its transition in main's book, null when gone there).
+        const hasCurrent = Object.prototype.hasOwnProperty.call(entry, 'current');
+        const current = hasCurrent ? entry.current : undefined;
+        // A job that is gone (deleted, or a restore without it) owes nothing: gone from BOTH.
+        if (!order && (!hasCurrent || current == null)) { await api.lanOwedDone(effects.map((e) => e.id)); continue; }
+        // The window's copy LAGS main's (a move main has written, not reached here yet): this
+        // entry waits for the next drain rather than send with the stale job, or judge it
+        // superseded by it (correctness review, Dec 1: that dropped the NEWER move's message).
+        if (!order || (typeof current === 'string' && current && L.transitionOf(order) !== current)) {
+          const soon = Date.now() + 5000;
+          if (nextDue == null || soon < nextDue) nextDue = soon;
+          continue;
+        }
         const before = (typeof KhaytCustomerUpdates !== 'undefined' && KhaytCustomerUpdates.beforeOf) ? KhaytCustomerUpdates.beforeOf(order) : null;
         const first = effects.filter((e) => L.markBeforeSend(e));
         if (first.length) await api.lanOwedDone(first.map((e) => e.id));
@@ -111,7 +123,7 @@
         const failed = [];
         const now = Date.now();
         for (const e of effects) {
-          const drop = typeof L.dropAsSuperseded === 'function' && L.dropAsSuperseded(e, entry, order);
+          const drop = typeof L.dropAsSuperseded === 'function' && L.dropAsSuperseded(e, entry, order, current);
           if (drop) { after.push(e.id); continue; }            // superseded: done, even one given up
           if (typeof L.isDue === 'function' && !L.isDue(e, now)) continue;   // waiting, or given up: stays owed
           let outcome = null;
@@ -126,7 +138,16 @@
           else if (!L.markBeforeSend(e)) after.push(e.id);
         }
         if (typeof saveAll === 'function') saveAll();
-        if (typeof flushSave === 'function') await flushSave();
+        // Nothing is marked done unless the book is on disk: a deduction and its flag go
+        // together, so a save that failed (disk full, an unreadable book) leaves everything
+        // owed, and the next drain runs it again, the flag saying what already happened
+        // (correctness review, Dec 1: marked done anyway, a quit then deducted nothing).
+        const saved = typeof flushSave === 'function' ? await flushSave() : true;
+        if (saved === false) {
+          const soon = Date.now() + 60000;
+          if (nextDue == null || soon < nextDue) nextDue = soon;
+          break;
+        }
         if (after.length) await api.lanOwedDone(after);
         for (const [id, outcome] of failed) {
           const fr = await api.lanOwedFailed(id, outcome);

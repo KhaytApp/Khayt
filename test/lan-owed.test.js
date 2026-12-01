@@ -169,6 +169,18 @@ test('hub:lan-owed-done marks by id; a bad list is refused quietly', async () =>
   assert.deepEqual(await handlers.get('hub:lan-owed-done')(null, { ids: 'nope' }), { ok: true });
 });
 
+test('#7 hub:lan-owed-list sends each entry with its job\'s transition as MAIN\'s book has it (null when gone)', async () => {
+  windowOpen = false;
+  store.printLog = [job()]; store.settings = {};
+  await patch('INV-2026-0042', { status: 'completed' });
+  const r = await handlers.get('hub:lan-owed-list')(null);
+  assert.equal(r.pending[0].current, L.transitionOf(store.printLog[0]));
+  store.printLog = [];
+  const gone = await handlers.get('hub:lan-owed-list')(null);
+  assert.equal(gone.pending[0].current, null);
+  await handlers.get('hub:lan-owed-done')(null, { ids: gone.pending[0].effects.map((e) => e.id) });
+});
+
 test('hub:lan-owed-failed records a failed send by the shared rule (main\'s clock, the outcome cleaned); Send again clears it; a bad id is refused', async () => {
   windowOpen = false;
   store.printLog = [job()]; store.settings = {};
@@ -214,10 +226,12 @@ test('a window save keeps the disk\'s settings.lanOwed, whatever the window sent
 // `crashOnDone`: the n-th mark-done call is lost (a quit after the effects ran, before their mark).
 // `supersede`: the job is moved on (marked ready in the window) after the move was recorded.
 // `sends`: what each customer-update send answers, in turn (then { ok:true }); `clock`: Date.now() in the window.
-function drainWorld({ crashOnDone = 0, supersede = false, sends = [], clock = { now: Date.parse('2026-12-01T09:00:00.000Z') } } = {}) {
+// `saveFails`: that many flushes fail (resolve false). `current(entry)`: main's view of the job,
+// sent with the list (undefined: not sent, as before #7).
+function drainWorld({ crashOnDone = 0, supersede = false, sends = [], clock = { now: Date.parse('2026-12-01T09:00:00.000Z') }, saveFails = 0, current, effects } = {}) {
   const Deduction = require('../lib/order-deduction');
   let settings = L.record({}, Object.assign(job(), { status: 'completed', statusHistory: job().statusHistory.concat([{ status: 'completed' }]) }),
-    [{ type: 'deduct_filament' }, { type: 'webhook', event: 'status_changed', newStatus: 'completed' }, { type: 'save' }]);
+    effects || [{ type: 'deduct_filament' }, { type: 'webhook', event: 'status_changed', newStatus: 'completed' }, { type: 'save' }]);
   const order = Object.assign(job(), { status: 'completed', statusHistory: job().statusHistory.concat([{ status: 'completed' }]) });
   if (supersede) { order.status = 'ready'; order.statusHistory = order.statusHistory.concat([{ status: 'ready', at: '2026-11-30T12:00:00.000Z' }]); }
   const calls = { deducted: 0, messages: 0, webhooks: [], doneCalls: 0, saves: 0 };
@@ -230,12 +244,14 @@ function drainWorld({ crashOnDone = 0, supersede = false, sends = [], clock = { 
     fireStatusWebhook: async (event, o, st, opts) => { calls.webhooks.push(opts && opts.id); },
     sendOwedCustomerUpdate: async () => { calls.messages++; return sends.length ? sends.shift() : { ok: true }; },
     saveAll: () => { calls.saves++; },
-    flushSave: async () => {},
+    flushSave: async () => { if (saveFails > 0) { saveFails--; return false; } return true; },
+    fireOrderWebhook: async (type, o, opts) => { calls.orderWebhooks = (calls.orderWebhooks || []).concat([opts && opts.id]); },
     Date: { now: () => clock.now },
     setTimeout: (fn, ms) => { calls.timer = ms; return 1; },
     clearTimeout: () => {},
     window: { hubAPI: {
-      lanOwedList: async () => ({ ok: true, pending: L.pending(settings), nextDueAt: L.nextDueAt(settings) }),
+      lanOwedList: async () => ({ ok: true, nextDueAt: L.nextDueAt(settings),
+        pending: L.pending(settings).map((en) => (current ? { ...en, current: current(en) } : en)) }),
       lanOwedFailed: async (id, outcome) => { settings = L.recordFailure(settings, id, outcome, clock.now); return { ok: true, nextDueAt: L.nextDueAt(settings) }; },
       lanOwedDone: async (ids) => {
         calls.doneCalls++;
@@ -372,4 +388,59 @@ test('the window\'s own handler drains instead of running what is owed (no doubl
   assert.match(boot, /resumePendingWebhooks\(\); \} catch[^\n]*\n[\s\S]{0,300}if \(typeof drainLanOwed === 'function'\) drainLanOwed\(\);/);
   const flows = fs.readFileSync(path.join(ROOT, 'renderer/order-flows.js'), 'utf8');
   assert.match(flows, /fireStatusWebhook\(e\.event, order, e\.newStatus, typeof KhaytLanOwed !== 'undefined'\s*\? \{ id: KhaytLanOwed\.effectId\(order\.id, KhaytLanOwed\.transitionOf\(order\), KhaytLanOwed\.kindOf\(e\)\) \}/, 'a board move\'s webhook carries the same kind of id');
+});
+
+// ── correctness review, Dec 1 ────────────────────────────────────────────────────────────────
+
+test('#3 A SAVE THAT FAILS: nothing is marked done; the next drain runs it again and the flag keeps the deduction to ONE', async () => {
+  const w = drainWorld({ saveFails: 1 });
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.deducted, 1);
+  assert.equal(w.owed()[0].effects.length, 3, 'all still owed: the book never reached the disk');
+  assert.equal(w.calls.timer, 60000, 'drained again a minute on');
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.deducted, 1, 'the flag (saved this time) keeps it to one');
+  assert.deepEqual(w.owed(), []);
+});
+
+test('#7 THE WINDOW LAGS MAIN: the entry for the move main has written is neither sent with the stale job nor dropped as superseded', async () => {
+  const w = drainWorld({ current: (en) => en.transition });   // main's book is AT this entry's move
+  const o = w.sandbox.printLog[0];
+  const moved = { status: o.status, statusHistory: o.statusHistory };
+  o.status = 'printing'; o.statusHistory = o.statusHistory.slice(0, -1);   // the window has not caught up
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.messages, 0, 'not sent with the stale job');
+  assert.equal(w.owed()[0].effects.length, 3, 'and NOT dropped: it is the newest move');
+  assert.equal(w.calls.timer, 5000, 'looked at again shortly');
+  Object.assign(o, moved);                                     // the window catches up
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.messages, 1);
+  assert.deepEqual(w.owed(), []);
+});
+
+test('#7 main says the job moved on: the older move\'s message is dropped, whatever the window shows', async () => {
+  const w = drainWorld({ current: () => 'ready@2026-12-01T10-00-00.000Z' });
+  const o = w.sandbox.printLog[0];
+  o.status = 'ready'; o.statusHistory = o.statusHistory.concat([{ status: 'ready', at: '2026-12-01T10:00:00.000Z' }]);
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.messages, 0);
+  assert.equal(w.calls.deducted, 1);
+  assert.deepEqual(w.owed(), []);
+});
+
+test('#5 an owed order webhook is awaited and carries its stable id', async () => {
+  const w = drainWorld({ effects: [{ type: 'order_webhook', event: 'completed' }] });
+  await w.sandbox.drainLanOwed();
+  assert.equal((w.calls.orderWebhooks || []).length, 1);
+  assert.match(w.calls.orderWebhooks[0], /^owed_INV-2026-0042_completed@n3_order_webhook-completed$/);
+  assert.deepEqual(w.owed(), []);
+});
+
+test('#8 the cap never evicts a deduction: messages make room', () => {
+  let s = {};
+  const mk = (i, effects) => Object.assign(job(), { id: 'J' + i, status: 'completed', statusHistory: [{ status: 'completed', at: '2026-12-01T00:00:' + String(i % 60).padStart(2, '0') + '.' + String(i).padStart(3, '0') + 'Z' }] });
+  s = L.record(s, mk(0, null), [{ type: 'deduct_filament' }]);                 // the oldest: owes filament
+  for (let i = 1; i <= L.CAP + 5; i++) s = L.record(s, mk(i, null), [{ type: 'telegram', status: 'completed' }]);
+  assert.equal(s.lanOwed.length, L.CAP);
+  assert.ok(s.lanOwed.some((en) => en.orderId === 'J0'), 'the oldest entry, which owes a deduction, is kept');
 });
