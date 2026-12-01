@@ -128,6 +128,57 @@ struct LanSlicerUploadTests {
         #expect(FileManager.default.fileExists(atPath: root.appending(path: "keep.txt").path))
     }
 
+    /// Raw HTTP, so the `Host` header is the test's (URLSession sets its own).
+    nonisolated static func raw(_ port: UInt16, _ text: String) -> String {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return "" }
+        defer { close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let ok = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        guard ok == 0 else { return "" }
+        var tv = timeval(tv_sec: 30, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        let data = Data(text.utf8)
+        _ = data.withUnsafeBytes { write(fd, $0.baseAddress, data.count) }
+        var got = Data()
+        var buf = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let n = read(fd, &buf, buf.count)
+            if n <= 0 { break }
+            got.append(contentsOf: buf[0..<n])
+        }
+        return String(decoding: got, as: UTF8.self)
+    }
+
+    @Test("a Host that is not this Mac's is 421 on both routes, with the right key, and nothing is filed")
+    func hostMustBeLocal() async throws {
+        let b = try await Self.bench()
+        defer { b.server.stop() }
+        let port = b.port, key = Self.key
+        let version = await Task.detached {
+            Self.raw(port, "GET /api/version HTTP/1.1\r\nHost: evil.example\r\nX-Api-Key: \(key)\r\nConnection: close\r\n\r\n")
+        }.value
+        #expect(version.hasPrefix("HTTP/1.1 421") && version.contains("host-not-local"), Comment(rawValue: version))
+        let (body, type) = Self.multipart(name: "plate.gcode", contents: Self.gcode)
+        let head = "POST /api/files/local HTTP/1.1\r\nHost: evil.example:8099\r\nX-Api-Key: \(key)\r\n"
+            + "Content-Type: \(type)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        let upload = await Task.detached { Self.raw(port, head + String(decoding: body, as: UTF8.self)) }.value
+        #expect(upload.hasPrefix("HTTP/1.1 421") && upload.contains("host-not-local"), Comment(rawValue: upload))
+        #expect(SlicerInbox.list(root: b.box.root).isEmpty)
+        // This Mac's own names still answer.
+        for name in ["127.0.0.1", "localhost:8099", "Workshop-Mac.local"] {
+            let ok = await Task.detached {
+                Self.raw(port, "GET /api/version HTTP/1.1\r\nHost: \(name)\r\nX-Api-Key: \(key)\r\nConnection: close\r\n\r\n")
+            }.value
+            #expect(ok.hasPrefix("HTTP/1.1 200"), Comment(rawValue: "\(name): \(ok.prefix(80))"))
+        }
+    }
+
     @Test("no key is 401 and a wrong key is 403, on both routes, and nothing is filed")
     func keyIsChecked() async throws {
         let b = try await Self.bench()
