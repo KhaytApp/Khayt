@@ -120,6 +120,10 @@ enum BoundedProcess {
     /// One pipe's reader. Appends what arrives, up to `keep`; past that keeps
     /// the head (stdout, where a program's answer starts) or the tail (stderr,
     /// where its last complaint is) and drops the rest — still reading it.
+    /// TESTS ONLY: run between a pipe read taking bytes and keeping them, to
+    /// widen the window `Sink.finish` must close (`BoundedProcessDrainTests`).
+    nonisolated(unsafe) static var afterChunkForTests: (@Sendable () -> Void)?
+
     private final class Sink: @unchecked Sendable {
         private let lock = NSLock()
         private var bytes = Data()
@@ -132,10 +136,17 @@ enum BoundedProcess {
 
         private var sawEnd = false
 
+        /// Held for the whole of one read: from taking bytes out of the pipe to
+        /// keeping them. `finish` takes it too, so it never reads `bytes`
+        /// while a read it raced has the bytes in hand and not yet kept.
+        private let reading = NSLock()
+
         func attach(_ h: FileHandle) {
             handle = h
             h.readabilityHandler = { [self] h in
+                reading.lock(); defer { reading.unlock() }
                 let chunk = h.availableData
+                BoundedProcess.afterChunkForTests?()
                 if chunk.isEmpty {
                     h.readabilityHandler = nil
                     lock.lock(); sawEnd = true; lock.unlock()
@@ -159,9 +170,22 @@ enum BoundedProcess {
         /// Stop reading, and keep what is already in the pipe when the end
         /// was never seen: read without blocking, so a writer that never lets
         /// go (a grandchild) cannot hold this up.
+        ///
+        /// ── A READ ALREADY UNDER WAY FINISHES FIRST ─────────────────────────
+        ///
+        /// A handler that had taken the program's last words out of the pipe
+        /// (`availableData`) but not yet kept them lost them: this cleared the
+        /// handler, found the pipe empty, and `data` was read before the
+        /// handler appended. CI saw bsdtar's "Incorrect passphrase" arrive
+        /// EMPTY with no grace to wait in (run 46396353675). So the read under
+        /// way is waited for — never long: it reads bytes that are already
+        /// there — and only then is the rest drained without blocking. No
+        /// time-based give-up, and a grandchild still holding the pipe still
+        /// cannot hold this up.
         func finish() {
             guard let h = handle else { return }
             h.readabilityHandler = nil
+            reading.lock(); reading.unlock()
             lock.lock(); let done = sawEnd; lock.unlock()
             if !done {
                 let fd = h.fileDescriptor

@@ -85,6 +85,7 @@ struct IntakeView: View {
     }
 
     private func take(_ item: WaitingListItem) async {
+        guard workingId == nil else { return }   // one request at a time: a second tap waits its turn, never doubles
         workingId = item.id
         defer { workingId = nil }
         do {
@@ -112,6 +113,7 @@ struct IntakeView: View {
     /// opens the requests.
     private func remind(_ item: WaitingListItem, inDays days: Int) async {
         guard let when = IntakeReminder.date(inDays: days) else { return }
+        guard workingId == nil else { return }   // one request at a time: a second tap waits its turn, never doubles
         workingId = item.id
         defer { workingId = nil }
         do {
@@ -127,6 +129,7 @@ struct IntakeView: View {
     }
 
     private func setStatus(_ item: WaitingListItem, _ status: String) async {
+        guard workingId == nil else { return }   // one request at a time: a second tap waits its turn, never doubles
         workingId = item.id
         defer { workingId = nil }
         do {

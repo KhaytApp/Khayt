@@ -14,6 +14,9 @@ struct AddSpoolSheet: View {
         case review
     }
 
+    /// This form's key for what it creates (`KhaytAPIClient.idempotency`):
+    /// Save again after a timeout is the same request, never a second one.
+    @State private var form = UUID().uuidString
     @State private var step: Step = .chooseMethod
     @State private var draft = SpoolDraft()
     @State private var showCamera = false
@@ -316,11 +319,13 @@ struct AddSpoolSheet: View {
     }
 
     private func submit() async {
+        // One save at a time: two taps before the first Task ran both saved.
+        guard !isUploading else { return }
         isUploading = true
         errorMessage = nil
         defer { isUploading = false }
         do {
-            try await api.addSpools(draft: draft)
+            try await api.addSpools(draft: draft, form: form)
             onAdded()
             dismiss()
         } catch {

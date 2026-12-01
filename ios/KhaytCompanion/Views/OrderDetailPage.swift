@@ -577,6 +577,10 @@ struct OrderDetailPage: View {
         } catch {
             errorMessage = error.localizedDescription
             CompanionHaptics.warning()
+            // No answer to the move: show the job as the Mac has it now.
+            if error is MoveUnconfirmed {
+                await refresh(status: order.status, machineId: order.machineId, machine: order.machine)
+            }
         }
     }
 

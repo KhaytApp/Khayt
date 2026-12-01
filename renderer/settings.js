@@ -6129,6 +6129,14 @@ function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
       hourlyLimit: Math.max(1, Math.min(10000, parseInt(section.querySelector('#lan_iq_limit')?.value, 10) || 12)),
     },
   };
+  // What the shop sets here by hand is the shop's: "Accept files from slicers"
+  // off never undoes it (connected-apps.js setAccepting, D1).
+  if (prev.slicersChanged && typeof prev.slicersChanged === 'object') {
+    const sc = Object.assign({}, prev.slicersChanged);
+    if (settings.lanApi.bindLan !== (prev.bindLan === true)) sc.opened = false;
+    if (settings.lanApi.pin !== prev.pin) sc.pinMade = false;
+    settings.lanApi.slicersChanged = sc;
+  }
   if (!restartServer) return;
   saveAll();
   if (settings.lanApi.enabled) {

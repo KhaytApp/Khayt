@@ -545,6 +545,7 @@
 "intake.take" = "受理";
 "intake.dismiss" = "忽略";
 "intake.take.needs_book" = "将请求加入队列需要此 iPhone 上有店铺账本。";
+"intake.take.already" = "此请求已加入队列。";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "已存储在此 iPhone 上，并已发送到 Mac。";
@@ -1761,3 +1762,6 @@
 "outside.unreadable" = "无法读取 %1$@ 的历史记录：%2$@";
 "outside.not_served" = "你的 Mac 或电脑还不能为 iPhone 读取打印机的历史记录。请在那里更新 Khayt，或在 Mac 上使用“在 Khayt 之外打印”。";
 "outside.unreachable" = "无法连接 Mac。未做任何更改；这需要店铺的 Wi-Fi。";
+/* A stage move the Mac did not answer, after re-reading the job */
+"move.unconfirmed.not_moved" = "Mac 未及时响应，作业仍在原来的阶段。请重试。";
+"move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";

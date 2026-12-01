@@ -762,11 +762,17 @@ extension Shop {
             _ = ticket
             self?.restore(after: write, named: actionName)
         }
-        Task { [weak undoManager] in
+        // Kept, so "the writes are settled" includes this: a ⌘Z that comes
+        // after `settleLibraryWrites` never meets a dead entry (#2807's CI,
+        // Nov 30 — this task and the settle both await the write, and which
+        // wakes first is not promised).
+        let key = UUID()
+        undoCleanups[key] = Task { [weak self, weak undoManager] in
             let landed = await write.value
             if landed == nil || landed?.isEmpty == true {
                 undoManager?.removeAllActions(withTarget: ticket)
             }
+            self?.undoCleanups[key] = nil
         }
     }
 
@@ -817,6 +823,9 @@ extension Shop {
     /// anything that must read the book after an edit has landed.
     func settleLibraryWrites() async {
         while let write = libraryWrites.values.first { _ = await write.value }
+        // And their undo bookkeeping: a write that landed nothing is off the
+        // undo stack before this returns.
+        while let cleanup = undoCleanups.values.first { await cleanup.value }
     }
 
     /// The QC failure's write, on a book in memory: the order, the waste row
@@ -2592,7 +2601,56 @@ extension Shop {
         if libraryPrintNextOnly {
             return rows.sorted { ($0.printNextAt ?? "") < ($1.printNextAt ?? "") }
         }
+        if librarySort == .name {
+            let rank = libraryNameRanks()
+            // Integers are sorted and the models gathered ONCE: a sort that
+            // swaps the models themselves moves a large value (and its
+            // references) about 220,000 times, and that, not the compares,
+            // was most of the cost — 183-264 ms even for a plain `<`.
+            let keys = rows.map { rank[$0.title] ?? .max }
+            return rows.indices.sorted { keys[$0] < keys[$1] || (keys[$0] == keys[$1] && $0 < $1) }.map { rows[$0] }
+        }
         return librarySort.sorted(rows, facts: libraryFacts)
+    }
+
+    /// Each title's place in the name sort, kept between edits.
+    ///
+    /// Sorting by name compared titles with `localizedStandardCompare` about
+    /// 220,000 times for a 15,930-model library, and every library edit paid
+    /// it again: 254-362 ms on the main thread (hang plan B, parked, Nov 30,
+    /// `sortAndCountsCost`). The titles' order does not change when one model
+    /// does, so it is kept: a title not seen before is placed by a binary
+    /// search (about 14 compares), and the sort itself compares integers.
+    /// The same order as `LibrarySort.order`, by construction — the kept list
+    /// is sorted by that very compare (`nameRanksAgreeWithTheCompare`).
+    func libraryNameRanks() -> [String: Int] {
+        let memo = libraryMemo
+        if memo.nameRevision == filesRevision { return memo.nameRank }
+        memo.nameRevision = filesRevision
+        let titles = Set(files.map(\.title))
+        let missing = titles.filter { memo.nameRank[$0] == nil }
+        // A first sort, a whole new book, or a list grown twice the library
+        // (titles renamed away): sort them all, once.
+        if memo.nameOrder.isEmpty || missing.count > 256 || memo.nameOrder.count > 2 * titles.count + 256 {
+            memo.nameOrder = titles.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        } else if !missing.isEmpty {
+            for title in missing {
+                var low = 0, high = memo.nameOrder.count
+                while low < high {
+                    let mid = (low + high) / 2
+                    if memo.nameOrder[mid].localizedStandardCompare(title) == .orderedAscending {
+                        low = mid + 1
+                    } else {
+                        high = mid
+                    }
+                }
+                memo.nameOrder.insert(title, at: low)
+            }
+        } else {
+            return memo.nameRank
+        }
+        memo.nameRank = Dictionary(memo.nameOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return memo.nameRank
     }
 
     /// The inspector shows one model. More than one selected is a different

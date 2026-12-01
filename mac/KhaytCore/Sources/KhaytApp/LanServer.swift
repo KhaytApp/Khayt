@@ -2,6 +2,7 @@ import CryptoKit
 import KhaytWidgetData
 import Foundation
 import Network
+import SystemConfiguration
 import KhaytCore
 
 /// The phone's way in: a small HTTP server on the shop's own network.
@@ -245,6 +246,10 @@ final class LanServer {
         /// OctoPrint routes are not here at all (see `LanServer+SlicerUpload`).
         /// Asked per request, so the switch and Regenerate take effect at once.
         var slicerKey: @MainActor () -> String? = { nil }
+        /// "Accept files from slicers" (`SlicerKey.accepting`): a paired
+        /// plugin's routes answer only while it is on (`connectorsOn`). Off
+        /// unless the app says otherwise.
+        var slicersAccepting: @MainActor () -> Bool = { false }
         /// File one upload into the "From slicer" inbox: the G-code the server
         /// wrote to a scratch file, and the name the slicer gave it (already
         /// made safe). Throws when the inbox cannot take it.
@@ -1346,6 +1351,8 @@ final class LanServer {
             guard Self.hostIsLocal(request.headers["host"]) else {
                 return .json(421, #"{"error":"host-not-local"}"#)
             }
+            // Off is said as off; pairing-closed is for ON with no window.
+            guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing, window.isOpen() else {
                 return .json(403, LanConnectorPairing.closedBody)
             }
@@ -1383,6 +1390,7 @@ final class LanServer {
             guard Self.hostIsLocal(request.headers["host"]) else {
                 return .json(421, #"{"error":"host-not-local"}"#)
             }
+            guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing else { return .json(404, #"{"state":"unknown"}"#) }
             var publicKey = "", nonce = ""
             if case .object(let shown)? = try? JSONDecoder().decode(JSONValue.self, from: request.body) {
@@ -1402,6 +1410,10 @@ final class LanServer {
         case (let p, true) where p.hasPrefix("/api/connectors/pair/")
                 && LanConnectorPairing.plausiblePairId(String(p.dropFirst("/api/connectors/pair/".count))):
             let pairId = String(p.dropFirst("/api/connectors/pair/".count))
+            guard Self.hostIsLocal(request.headers["host"]) else {
+                return .json(421, #"{"error":"host-not-local"}"#)
+            }
+            guard connectorsOn else { return Self.connectorsOff }
             guard let window = host.connectorPairing,
                   let outcome = window.poll(pairId: pairId, secret: request.headers["x-khayt-poll"] ?? "") else {
                 return .json(404, #"{"state":"unknown"}"#)
@@ -3526,6 +3538,24 @@ final class LanServer {
     /// The address a phone should be told: Wi‑Fi/LAN IPv4 (192.168.x, 10.x,
     /// 172.16–31.x) over anything else, loopback never — the Node server's
     /// `pickLanIPv4`, on getifaddrs.
+    /// This Mac's Bonjour name, without `.local` (System Settings ▸ General ▸
+    /// Sharing ▸ Local hostname), or nil.
+    nonisolated static func localHostName() -> String? {
+        guard let name = SCDynamicStoreCopyLocalHostName(nil) as String?, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// `http://<name>.local:<port>` first, then `http://<ip>:<port>`; either
+    /// may be missing. No trailing slash: it is typed into a slicer.
+    nonisolated static func slicerAddresses(localName: String?, ip: String?, port: UInt16) -> [String] {
+        var out: [String] = []
+        if let name = localName?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+            out.append("http://\(name).local:\(port)")
+        }
+        if let ip, !ip.isEmpty { out.append("http://\(ip):\(port)") }
+        return out
+    }
+
     nonisolated static func lanIPv4() -> String? {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return nil }
@@ -3615,6 +3645,17 @@ extension Shop {
         guard let server = lanServer, server.running, let running = lanRunning else { return nil }
         let host = running.bindLan ? (LanServer.lanIPv4() ?? "127.0.0.1") : "127.0.0.1"
         return "http://\(host):\(server.port)/"
+    }
+
+    /// The addresses a SLICER is given, best first, while the server is on
+    /// the network: this Mac's Bonjour name (`Workshop-Mac.local`), which a
+    /// new DHCP lease or another Wi‑Fi does not change, then its IPv4 as the
+    /// fallback for a network without Bonjour. OrcaSlicer stores what it is
+    /// given, and an IP that moved broke that silently (launch review item
+    /// 6, Dec 1). The server accepts `.local` hosts (`hostIsLocal`).
+    var slicerAddresses: [String] {
+        guard let server = lanServer, server.running, lanRunning?.bindLan == true else { return [] }
+        return LanServer.slicerAddresses(localName: LanServer.localHostName(), ip: LanServer.lanIPv4(), port: server.port)
     }
 
     /// Make the running server match the book: start it, stop it, or restart
@@ -3757,6 +3798,8 @@ extension Shop {
         // Khayt as a printer in the slicer: off until the shop switches it on
         // (`SlicerKey`), asked per request so the switch needs no restart.
         host.slicerKey = { SlicerKey.active() }
+        // And a paired plugin only while the same switch is on.
+        host.slicersAccepting = { SlicerKey.accepting }
         host.slicerReceive = { [weak self] file, name in
             guard let self else { throw CocoaError(.fileWriteUnknown) }
             try await self.receiveSlicerUpload(file, name: name)
@@ -3777,7 +3820,10 @@ extension Shop {
             // file, in a folder nobody sees.
             SlicerInbox.sweepIncoming(root: root)
         }
-        refreshSlicerInbox()
+        await reloadSlicerInbox()
+        // The upload key into its cache OFF the main actor, so the first request
+        // does not wait on the Keychain on the main thread (review item 7).
+        if SlicerKey.accepting { _ = await Task.detached { SlicerKey.current() }.value }
         let server = LanServer(host: host)
         do {
             _ = try await server.start(port: config.port, bind: config.bindLan ? .lan : .loopback)
@@ -4081,8 +4127,9 @@ extension Shop {
         }
         await load(source)
         // Said, and the `quote_approved` webhook — what Electron does with the
-        // same approval (`Shop+ArrivedByItself.swift`).
-        if approved != nil { await afterLanApproval(approved) }
+        // same approval (`Shop+ArrivedByItself.swift`) — once the customer's
+        // page has its answer (`sendLanOutward`).
+        if approved != nil { sendLanOutward { shop in await shop.afterLanApproval(approved) } }
         return approved
     }
 

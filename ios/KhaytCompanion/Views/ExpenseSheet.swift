@@ -18,6 +18,9 @@ struct ExpenseSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
 
+    /// This form's key for what it creates (`KhaytAPIClient.idempotency`):
+    /// Save again after a timeout is the same request, never a second one.
+    @State private var form = UUID().uuidString
     @State private var amount = ""
     @State private var category = "filament"
     @State private var note = ""
@@ -230,6 +233,7 @@ struct ExpenseSheet: View {
     /// so the card names it as the book now does. The form keeps what the
     /// person has already changed: only the card is redrawn.
     private func addSupplier(_ seller: KhaytEngine.ReceiptDraft.NewSupplier) async {
+        guard !addingSupplier else { return }
         addingSupplier = true
         defer { addingSupplier = false }
         do {
@@ -303,6 +307,8 @@ struct ExpenseSheet: View {
     }
 
     private func save() async {
+        // One save at a time: two taps before the first Task ran both saved.
+        guard !isSaving else { return }
         isSaving = true
         error = nil
         defer { isSaving = false }
@@ -328,7 +334,7 @@ struct ExpenseSheet: View {
             payload.receiptRef = d.draft.receiptRef
         }
         do {
-            try await api.addExpense(payload)
+            try await api.addExpense(payload, form: form)
             dismiss()
         } catch {
             self.error = error.localizedDescription

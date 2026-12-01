@@ -248,6 +248,12 @@ enum SlicerKey {
         return storeLocked(mint())
     }
 
+    /// `current()` and `regenerate()` off the main actor: the Keychain is a
+    /// blocking call, and the screens asked it on the main thread (launch
+    /// review item 7, Dec 1). What every screen uses.
+    static func currentOffMain() async -> String? { await Task.detached { current() }.value }
+    static func regenerateOffMain() async -> String? { await Task.detached { regenerate() }.value }
+
     /// A new key; every slicer holding the old one is refused from now on.
     @discardableResult
     static func regenerate() -> String? {

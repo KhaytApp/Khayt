@@ -12,6 +12,9 @@ struct ConnectorPriceSettingsTests {
     /// A locked shop with its own device store, one paired slicer and one
     /// paired phone, and its own place for the switch.
     static func shop(extra: [String: JSONValue] = [:]) async throws -> (Shop, slicer: String, phone: String) {
+        // Prices ship in v1.1; these tests are about the feature, so it is on
+        // for them (and only them: this suite is serialized).
+        LanConnectorPairing.pricesForTests = true
         let shop = await OperatorLockTests.shop(extra: extra)
         let devices = LanDevices.inMemory()
         shop.lanDevicesForTests = devices
@@ -25,6 +28,25 @@ struct ConnectorPriceSettingsTests {
 
     static func isOn(_ shop: Shop) -> Bool {
         shop.connectorPricesDefaults.bool(forKey: LanConnectorPairing.pricesKey)
+    }
+
+    /// Turki, Nov 30: prices in the plugin ship in v1.1; plugin v0.1.0 shows
+    /// none. Until then nothing turns them on, and a shop that turned them on
+    /// in an earlier beta hands no price to anything.
+    @Test("before v1.1 prices are off whatever is stored, the switch is a no-op, and the route reads off")
+    func pricesWaitForV11() async throws {
+        let (shop, _, _) = try await Self.shop()
+        LanConnectorPairing.pricesForTests = false
+        defer { LanConnectorPairing.pricesForTests = true }
+        #expect(!LanConnectorPairing.pricesShipped, "v1.1 ships prices; flip pricesShipped then, and this test with it")
+        shop.connectorPricesDefaults.set(true, forKey: LanConnectorPairing.pricesKey)   // an earlier beta's "on"
+        shop.refreshConnectorPrices()
+        #expect(!shop.connectorPricesOn, "a stored on is ignored")
+        shop.setConnectorPrices(true)
+        #expect(!shop.connectorPricesOn)
+        #expect(!LanConnectorPairing.pricesFeature)
+        // What the app hands the server (`host.connectorPrices`), whatever the standard defaults hold.
+        #expect(!LanConnectorPairing.pricesOn, "the price route and /api/status answer off")
     }
 
     @Test("off unless the owner turns it on: the switch starts off and no slicer holds a grant")
