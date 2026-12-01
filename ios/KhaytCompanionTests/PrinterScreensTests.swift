@@ -50,7 +50,7 @@ final class PrinterScreensTests: XCTestCase {
     func testEveryCodeTheRulesSendHasWordsInEveryLanguage() throws {
         let ctx = try XCTUnwrap(JSContext())
         for f in ["printer-activity", "bambu-faults", "moonraker-problems", "printer-problems", "waiting-at-machine"] {
-            ctx.evaluateScript(try String(contentsOf: root.appending(path: "lib/\(f).js"), encoding: .utf8))
+            ctx.evaluateScript(try RepoFile.lib(f))
         }
         func list(_ js: String) throws -> [String] {
             try JSONDecoder().decode([String].self, from: Data(try XCTUnwrap(ctx.evaluateScript("JSON.stringify(\(js))")?.toString()).utf8))
