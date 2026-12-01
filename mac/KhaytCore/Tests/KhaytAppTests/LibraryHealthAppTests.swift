@@ -378,6 +378,74 @@ struct LibraryHealthAppTests {
             #expect(Words.own[look.title] != nil && Words.own[look.sentence] != nil, "\(kind)")
         }
     }
+
+    // MARK: - Linked on another computer (Dec 1)
+
+    @Test("a linked path is this Mac's only inside one of its own linked folders")
+    func linkedHereRule() {
+        let mine = ["/Users/shop/Drive", "/Volumes/Prints"]
+        #expect(Shop.linkedHere("/Users/shop/Drive/a.stl", linked: mine))
+        #expect(Shop.linkedHere("/Volumes/Prints/sub/b.3mf", linked: mine))
+        #expect(!Shop.linkedHere("/Users/shop/DriveOther/a.stl", linked: mine), "a sibling with the same prefix")
+        #expect(!Shop.linkedHere(#"C:\Prints\x.stl"#, linked: mine), "a PC's path")
+        #expect(!Shop.linkedHere("/Users/other/Drive/a.stl", linked: mine), "another Mac's")
+        #expect(!Shop.linkedHere("/Users/shop/Drive/a.stl", linked: []), "no linked folder: nothing is ours")
+        #expect(!Shop.linkedHere(nil, linked: mine) && !Shop.linkedHere("", linked: mine))
+    }
+
+    @Test("another computer's linked model is elsewhere: never missing, never offered Remove, never measured")
+    func elsewhereIsNotMissing() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-lh-\(UUID().uuidString)")
+        let linked = dir.appending(path: "Drive"), vault = dir.appending(path: "Library")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for d in [linked, vault] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        try Data("solid".utf8).write(to: linked.appending(path: "here.stl"))
+        try Data("x".utf8).write(to: vault.appending(path: ".keep"))
+        let here = try Self.record("PF-here", external: linked.appending(path: "here.stl").path)
+        let gone = try Self.record("PF-gone", external: linked.appending(path: "gone.stl").path)
+        let pc = try Self.record("PF-pc", external: #"C:\Prints\bracket.stl"#)
+        let otherMac = try Self.record("PF-other", external: "/Users/someone-else/Drive/lamp.stl")
+        let files = [here, gone, pc, otherMac]
+        let presence = Shop.healthPresence(files, roots: [vault.path], online: [], linkedRoots: [linked.path],
+                                           linkedOnline: { _ in false })
+        #expect(presence == ["PF-here": .here, "PF-gone": .missing, "PF-pc": .elsewhere, "PF-other": .elsewhere])
+        let groups = LibraryHealth.groups(models: files.map { Shop.healthModel($0, presence: presence[$0.id]!) })
+        #expect(groups.first { $0.kind == .missing }?.modelIds == ["PF-gone"], "only this Mac's own missing file")
+        // The groups that remove, look on disk or measure never claim it.
+        // (Unorganised may: tagging a record is harmless, and the shared
+        // rule, lib/library-health.js, does the same.)
+        for kind: LibraryHealth.Kind in [.missing, .deletedByPlan, .unreachable, .onlineUnmeasured, .noFigures] {
+            let ids = groups.first { $0.kind == kind }?.modelIds ?? []
+            #expect(!ids.contains("PF-pc") && !ids.contains("PF-other"), "\(kind) claimed another computer's model")
+        }
+        // Located by the shop to a file outside every linked folder: it is
+        // on this Mac, so it is this Mac's — here, deletable, not elsewhere.
+        let loose = dir.appending(path: "Desktop-copy.stl")
+        try Data("solid".utf8).write(to: loose)
+        let located = try Self.record("PF-located", external: loose.path)
+        #expect(Shop.healthPresence([located], roots: [vault.path], online: [], linkedRoots: [linked.path],
+                                    linkedOnline: { _ in false })["PF-located"] == .here)
+        #expect(!Shop.linkedElsewhere(located, linked: [linked.path]))
+        // Not asked: as before, for a caller about one folder.
+        let unasked = Shop.healthPresence([pc], roots: [vault.path], online: [], linkedOnline: { _ in false })
+        #expect(unasked["PF-pc"] == .missing)
+    }
+
+    @MainActor @Test("deleting another computer's linked model is refused and said; this Mac's own are not held back")
+    func elsewhereIsNotDeleted() async throws {
+        let shop = Shop()
+        await shop.load(.sample)
+        let pc = try Self.record("PF-pc", external: #"C:\Prints\bracket.stl"#)
+        let otherMac = try Self.record("PF-other", external: "/Users/someone-else/Drive/lamp.stl")
+        #expect(Shop.linkedElsewhere(pc, linked: shop.linkedFolders))
+        #expect(Shop.linkedElsewhere(otherMac, linked: shop.linkedFolders))
+        await shop.deleteLibraryFiles([pc, otherMac])
+        #expect(shop.importProblem == shop.words.callIt("mac.lib_elsewhere_kept", ["n": .number(2)]),
+                "both kept and said, and nothing went on to try the write")
+        // A vault model is never "elsewhere".
+        let vault = try JSONDecoder().decode(LibraryFile.self, from: Data(#"{"id":"PF-v","name":"v","title":"v"}"#.utf8))
+        #expect(!Shop.linkedElsewhere(vault, linked: []))
+    }
 }
 
 /// The Print next writes on a real (temporary) book. In `LibraryEditPerfTests`

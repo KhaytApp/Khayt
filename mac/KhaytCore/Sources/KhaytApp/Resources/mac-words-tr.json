@@ -1129,6 +1129,7 @@
  "mac.lh_orphans_says": "Bu katalog ürünleri artık kitaplıkta olmayan bir modelden yazdırılıyor. Başka bir dosya seçmek veya parçayı çıkarmak için her birini açın.",
  "mac.lh_plan_deleted": "Plan sınırı nedeniyle kasadan silindi",
  "mac.lh_plan_deleted_says": "Bu Mac bunların yalnızca kasadaki kopyasını tutuyordu ve kasa, planın izin verdiğinden fazlasını tutarken onları sildi. Başka bir Mac'te dosyalar hâlâ olabilir: kaldırmadan önce orada bakın; çünkü Kaldır, onları her Mac'te kitaplıktan çıkarır.",
+ "mac.lib_elsewhere_kept": "{n} tanesi başka bir bilgisayarda bağlı, bu yüzden dosyaları bu Mac'te değil. Saklandılar: onları bağlayan bilgisayarda kaldırın, yoksa yeni modeller olarak geri gelir ve işlerini ve ürünlerini kaybederler.",
  "mac.lh_remove": "Kitaplıktan Kaldır",
  "mac.lh_same_file": "Aynı dosya iki kez",
  "mac.lh_same_file_says": "Bunlar birebir aynı baytlar, birden fazla kez eklenmiş. Hiçbir şey birleştirilmez: her kopyaya bakın ve ihtiyacınız olmayanları kaldırın.",

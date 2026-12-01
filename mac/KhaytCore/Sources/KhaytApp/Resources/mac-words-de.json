@@ -1129,6 +1129,7 @@
  "mac.lh_orphans_says": "Diese Katalogprodukte drucken von einem Modell, das nicht mehr in der Bibliothek ist. Öffnen Sie jedes, um eine andere Datei zu wählen oder das Teil zu entfernen.",
  "mac.lh_plan_deleted": "Wegen des Tariflimits aus dem Vault gelöscht",
  "mac.lh_plan_deleted_says": "Dieser Mac hielt nur die Vault-Kopie von diesen, und der Vault hat sie gelöscht, während er mehr hielt, als der Tarif erlaubt. Ein anderer Mac hat die Dateien möglicherweise noch: Sehen Sie dort nach, bevor Sie sie entfernen, denn „Entfernen“ nimmt sie auf jedem Mac aus der Bibliothek.",
+ "mac.lib_elsewhere_kept": "{n} davon sind auf einem anderen Computer verknüpft, ihre Dateien liegen also nicht auf diesem Mac. Sie wurden behalten: Entferne sie auf dem Computer, der sie verknüpft hat, sonst kommen sie als neue Modelle zurück und verlieren ihre Aufträge und Produkte.",
  "mac.lh_remove": "Aus Bibliothek entfernen",
  "mac.lh_same_file": "Dieselbe Datei doppelt",
  "mac.lh_same_file_says": "Das sind exakt dieselben Bytes, mehrfach hinzugefügt. Nichts wird zusammengeführt: Sehen Sie sich jede Kopie an und entfernen Sie die, die Sie nicht brauchen.",

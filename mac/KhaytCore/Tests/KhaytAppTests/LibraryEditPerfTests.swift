@@ -56,7 +56,11 @@ enum PerfBook {
         let settings: [String: JSONValue] = [
             "currency": .string("SAR"), "lang": .string("en"), "bizEn": .string("Perf Shop"),
             "bizLogo": logo,
-            "printLibrary": .object(["pictureChecks": pictureChecks]),
+            // The folder its linked records sit in IS linked, as in any real
+            // book: a linked record outside every linked folder, and not on
+            // this Mac, is another computer's and is not deleted from here.
+            "printLibrary": .object(["pictureChecks": pictureChecks,
+                                     "linked": .array([.string("/Volumes/Shop Drive/Library")])]),
         ]
         return ["version": .number(1), "printFiles": .array(rows), "settings": .object(settings),
                 "printLog": .array([]), "inventory": .array([]), "clients": .array([]),

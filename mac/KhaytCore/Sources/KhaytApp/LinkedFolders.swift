@@ -25,6 +25,43 @@ extension Shop {
         return rows.compactMap { if case .string(let s) = $0, !s.isEmpty { s } else { nil } }
     }
 
+    /// ── IS THIS LINKED FILE THIS MAC'S? ─────────────────────────────────────
+    ///
+    /// A linked record (`externalPath`, or the archive a member is in) belongs
+    /// to this Mac only when its path is inside one of THIS Mac's linked
+    /// folders. Library records sync through Khayt Cloud; linked folders do
+    /// not (settings never sync), so a record linked on another computer — a
+    /// PC's `C:\Prints\x.stl`, another Mac's `/Users/…` — arrives with a path
+    /// that means nothing here. Before this, Library Health called it MISSING
+    /// and offered to remove it, and the computer that linked it then added
+    /// it back under a NEW id, so jobs, products and quotes lost their model
+    /// (Dec 1). Every reader of `externalPath` asks this first.
+    nonisolated static func linkedHere(_ path: String?, linked: [String]) -> Bool {
+        guard let path, !path.isEmpty, path.hasPrefix("/") else { return false }
+        return linked.contains { !$0.isEmpty && LibraryMove.under(path, $0) }
+    }
+
+    /// The same, against this Mac's own list.
+    func linkedHere(_ path: String?) -> Bool { Self.linkedHere(path, linked: linkedFolders) }
+
+    /// A linked record (its file, or the archive it is a member of) that is
+    /// NOT this Mac's: another computer linked it. A vault model is never.
+    ///
+    /// Outside every one of this Mac's linked folders AND not on this Mac.
+    /// Library Health's Locate can point a model at a file anywhere on this
+    /// Mac, outside any linked folder: that file is here, so it is ours.
+    nonisolated static func linkedElsewhere(_ file: LibraryFile, linked: [String]) -> Bool {
+        guard let path = file.archivePath ?? file.externalPath, !path.isEmpty else { return false }
+        return pathElsewhere(path, linked: linked)
+    }
+
+    /// The rule for one path: not inside this Mac's linked folders, and not
+    /// a file here (a PC's `C:\…` never is; another Mac's `/Users/…` is not).
+    nonisolated static func pathElsewhere(_ path: String, linked: [String]) -> Bool {
+        guard !linkedHere(path, linked: linked) else { return false }
+        return !(path.hasPrefix("/") && FileManager.default.fileExists(atPath: path))
+    }
+
     private func writeLinked(_ paths: [String]) async throws {
         guard permitted("settings", "edit") else { throw Shop.MoveRefused(sentence: moveProblem ?? "") }
         guard let build = source.build else { throw CocoaError(.fileWriteNoPermission) }
