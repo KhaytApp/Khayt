@@ -1753,8 +1753,10 @@ final class LanServer {
             guard LanDevices.isSigned(request.headers) else {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
-            let (status, body) = await host.addExpense!(request.body)
-            return .json(status, body)
+            return await once(request, path: path) {
+                let (status, body) = await host.addExpense!(request.body)
+                return .json(status, body)
+            }
 
         case (_, true) where host.libraryThumb != nil && Self.libraryPath(path)?.action == "thumb":
             if let refused = await pinGate(request) { return refused }
@@ -3296,6 +3298,8 @@ final class LanServer {
         let connection: NWConnection
     }
     var waiting: [IdleConnection] = []
+    /// `Idempotency-Key` answers, per scope and key (`LanServer+Idempotency`).
+    let idempotency = LanIdempotencyStore()
 
     /// Which idle connection to close for a new one: the oldest from the same
     /// address when that address is at its cap, else the oldest of all.
