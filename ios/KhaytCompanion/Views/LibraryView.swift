@@ -7,14 +7,21 @@ import SwiftUI
 struct LibraryView: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
+    @State private var showVault = false
 
     var body: some View {
         NavigationStack {
             LibraryFolderPage(folder: "", filter: $filter, openMenu: $openMenu)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
+                    // Khayt Vault (signed frame 290:117 · A): the shop's sealed files on Khayt Cloud.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showVault = true } label: { Image(systemName: "lock.shield") }
+                            .accessibilityLabel(L10n.tr("vault.title"))
+                    }
                 }
                 .navigationDestination(item: $opened) { LibraryItemPage(item: $0) }
+                .navigationDestination(isPresented: $showVault) { VaultView() }
         }
         #if DEBUG
         .onAppear {
@@ -25,6 +32,8 @@ struct LibraryView: View {
             // `-KhaytLibraryFilter "colour=blue,black;type=3mf"` picks rows, and
             // `-KhaytLibraryMenu colour|type` opens a menu — for screenshots.
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryFilter") { filter = LibraryFilter(launchFlag: v) }
+            // `-KhaytVault YES`: the vault, for screenshots.
+            if UserDefaults.standard.bool(forKey: "KhaytVault") { showVault = true }
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryMenu"), let m = LibraryFilterMenu(rawValue: v) {
                 Task { try? await Task.sleep(for: .seconds(1.5)); openMenu = m }
             }
