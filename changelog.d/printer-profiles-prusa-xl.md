@@ -1,0 +1,1 @@
+- **The Prusa XL with two toolheads is a convert target.** The converter's printer list gains "Prusa XL (2 toolheads)", and both XL targets now name the PrusaSlicer printer preset a real XL project uses.

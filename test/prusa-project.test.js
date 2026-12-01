@@ -342,11 +342,12 @@ test('convertMembers on string members (the Mac app\'s shape) returns text membe
 });
 
 test('a printer without a verified preset name keeps the old cross-family path', () => {
-  const r = mf.convert(zipOf(fixture()), { targetId: 'prusa-xl-5t' });
+  // (the XL has its verified preset now, bedready #165: the MMU2S is the one without)
+  const r = mf.convert(zipOf(fixture()), { targetId: 'prusa-mk3s-mmu2s' });
   assert.equal(r.ok, true);
   assert.equal(r.report.crossFamily, true);
   assert.equal(r.report.prusaProject, undefined);
-  assert.equal(PP.applies('bambu', P.getProfile('prusa-xl-5t')), false);
+  assert.equal(PP.applies('bambu', P.getProfile('prusa-mk3s-mmu2s')), false);
   assert.equal(PP.applies('prusa', INDX8), false, 'a Prusa source retargets the old way');
   assert.equal(PP.applies('orca', INDX8), true);
 });
