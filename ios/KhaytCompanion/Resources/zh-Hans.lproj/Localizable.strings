@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "无法读取 %1$@ 的历史记录：%2$@";
 "outside.not_served" = "你的 Mac 或电脑还不能为 iPhone 读取打印机的历史记录。请在那里更新 Khayt，或在 Mac 上使用“在 Khayt 之外打印”。";
 "outside.unreachable" = "无法连接 Mac。未做任何更改；这需要店铺的 Wi-Fi。";
+"outside.why.no_machine" = "这台打印机已不在工坊中。";
+"outside.why.no_job" = "这个订单已不在工坊的账本中。";
+"outside.why.no_history" = "这台打印机不保存 Khayt 可读取的历史。Klipper 打印机（Moonraker）会保存。";
+"outside.why.not_for_job" = "报价单，或已取消、已发货、已交付的订单，不能关联打印。";
+"outside.why.not_in_history" = "这次打印已不在打印机的近期历史中。";
+"outside.why.other" = "Mac 现在无法完成此操作。没有任何更改。";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac 未及时响应，作业仍在原来的阶段。请重试。";
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";

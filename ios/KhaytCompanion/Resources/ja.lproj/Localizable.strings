@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "%1$@ の履歴を読み込めませんでした: %2$@";
 "outside.not_served" = "Mac またはコンピューターは、まだ iPhone のためにプリンターの履歴を読めません。そちらの Khayt をアップデートするか、Mac で「Khayt 以外で印刷」を使ってください。";
 "outside.unreachable" = "Mac に接続できませんでした。何も変更されていません。ショップの Wi-Fi が必要です。";
+"outside.why.no_machine" = "そのプリンターはもう工房にありません。";
+"outside.why.no_job" = "その注文はもう工房の帳簿にありません。";
+"outside.why.no_history" = "このプリンターはKhaytが読める履歴を残しません。Klipperプリンター（Moonraker）は残します。";
+"outside.why.not_for_job" = "見積もり、またはキャンセル・発送済み・納品済みの注文には印刷を紐付けられません。";
+"outside.why.not_in_history" = "その印刷はもうプリンターの最近の履歴にありません。";
+"outside.why.other" = "Macは今これを実行できませんでした。何も変更されていません。";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac が時間内に応答せず、ジョブは前の段階のままです。もう一度お試しください。";
 "move.unconfirmed.unknown" = "Mac が時間内に応答しませんでした。移動は保存された可能性があります。引き下げて更新し、確認してください。";

@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "Não foi possível ler o histórico de %1$@: %2$@";
 "outside.not_served" = "Seu Mac ou computador ainda não consegue ler o histórico de uma impressora para o iPhone. Atualize o Khayt nele ou use “Impresso fora do Khayt” no Mac.";
 "outside.unreachable" = "Não foi possível alcançar o Mac. Nada foi alterado; isto precisa do Wi-Fi da oficina.";
+"outside.why.no_machine" = "Essa impressora não está mais na oficina.";
+"outside.why.no_job" = "Esse pedido não está mais no livro da oficina.";
+"outside.why.no_history" = "Esta impressora não guarda um histórico que o Khayt consiga ler. Impressoras Klipper (Moonraker) guardam.";
+"outside.why.not_for_job" = "Um orçamento, ou um pedido cancelado, enviado ou entregue, não pode receber uma impressão.";
+"outside.why.not_in_history" = "Essa impressão não está mais no histórico recente da impressora.";
+"outside.why.other" = "O Mac não conseguiu fazer isso agora. Nada foi alterado.";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "O Mac não respondeu a tempo, e o trabalho continua na etapa anterior. Tente de novo.";
 "move.unconfirmed.unknown" = "O Mac não respondeu a tempo. A mudança pode ter sido salva; puxe para atualizar e conferir.";

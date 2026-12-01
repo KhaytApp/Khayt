@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "%1$@ geçmişi okunamadı: %2$@";
 "outside.not_served" = "Mac’iniz veya bilgisayarınız henüz iPhone için bir yazıcının geçmişini okuyamıyor. Oradaki Khayt’ı güncelleyin ya da Mac’te “Khayt dışında yazdırıldı” özelliğini kullanın.";
 "outside.unreachable" = "Mac’e ulaşılamadı. Hiçbir şey değişmedi; bunun için atölyenin Wi-Fi ağı gerekir.";
+"outside.why.no_machine" = "Bu yazıcı artık atölyede değil.";
+"outside.why.no_job" = "Bu sipariş artık atölyenin defterinde değil.";
+"outside.why.no_history" = "Bu yazıcı Khayt'ın okuyabileceği bir geçmiş tutmuyor. Klipper yazıcılar (Moonraker) tutar.";
+"outside.why.not_for_job" = "Bir teklife ya da iptal edilmiş, kargolanmış veya teslim edilmiş bir siparişe baskı bağlanamaz.";
+"outside.why.not_in_history" = "Bu baskı artık yazıcının son geçmişinde değil.";
+"outside.why.other" = "Mac bunu şu anda yapamadı. Hiçbir şey değişmedi.";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";

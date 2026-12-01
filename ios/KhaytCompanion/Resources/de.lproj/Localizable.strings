@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "Verlauf von %1$@ konnte nicht gelesen werden: %2$@";
 "outside.not_served" = "Ihr Mac oder Computer kann den Verlauf eines Druckers noch nicht für das iPhone lesen. Aktualisieren Sie Khayt dort oder nutzen Sie „Außerhalb von Khayt gedruckt“ auf dem Mac.";
 "outside.unreachable" = "Der Mac war nicht erreichbar. Es wurde nichts geändert; dafür braucht es das WLAN des Shops.";
+"outside.why.no_machine" = "Dieser Drucker ist nicht mehr in der Werkstatt.";
+"outside.why.no_job" = "Dieser Auftrag ist nicht mehr im Buch der Werkstatt.";
+"outside.why.no_history" = "Dieser Drucker führt keinen Verlauf, den Khayt lesen kann. Klipper-Drucker (Moonraker) tun das.";
+"outside.why.not_for_job" = "Einem Angebot oder einem stornierten, versendeten oder gelieferten Auftrag kann kein Druck zugeordnet werden.";
+"outside.why.not_in_history" = "Dieser Druck ist nicht mehr im aktuellen Verlauf des Druckers.";
+"outside.why.other" = "Der Mac konnte das gerade nicht tun. Es wurde nichts geändert.";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Der Mac hat nicht rechtzeitig geantwortet, und der Auftrag ist noch in seiner alten Phase. Versuche es erneut.";
 "move.unconfirmed.unknown" = "Der Mac hat nicht rechtzeitig geantwortet. Die Änderung wurde vielleicht gespeichert; zum Prüfen nach unten ziehen.";
