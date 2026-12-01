@@ -5861,12 +5861,15 @@ registerLanServer({
     enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE === '1',
   }),
   // Pairing a slicer plugin (Khayt for OrcaSlicer) and its /api/connectors/*
-  // routes (lib/main/connector-pairing.js, connector-routes.js). OFF, as the
-  // Mac's `connectorPairing` defaults switch: on only for a developer who
-  // starts Khayt with KHAYT_CONNECTOR_PAIRING=1. Read here, in main, so
-  // nothing the window sends can switch it on.
+  // routes (lib/main/connector-pairing.js, connector-routes.js). ON since the
+  // plugin's launch (Turki, Nov 30: LAN-only v1, as the Mac's
+  // `connectorPairing`); KHAYT_CONNECTOR_PAIRING=0 switches the feature off
+  // for a developer. Whether this computer TAKES files is the shop's own
+  // "Accept files from slicers" (connectorLocal, below; lib/lan-server.js
+  // asks both). Read here, in main, so nothing the window sends can switch
+  // it on. Manifest connectors (KHAYT_CONNECTORS) stay off.
   connectorPairing: require('./lib/main/connector-pairing').createConnectorPairing({
-    enabled: () => process.env.KHAYT_CONNECTOR_PAIRING === '1',
+    enabled: () => process.env.KHAYT_CONNECTOR_PAIRING !== '0',
   }),
   // "Show prices in OrcaSlicer", "Accept files from slicers" and the
   // OctoPrint key: this computer's own, in userData, never in the book.
