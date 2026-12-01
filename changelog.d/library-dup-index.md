@@ -1,0 +1,1 @@
+- **Searching a large library is faster on the desktop.** Each file's "Same file as …" line used to look through the whole library for every card shown; on a 16,000-model library a search keystroke now takes about a third less time, and the library opens faster too.

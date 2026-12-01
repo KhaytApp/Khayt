@@ -14,16 +14,22 @@ struct LanConnectorPairingTests {
 
     static let pin = "24682468"
 
-    /// Pairing is off in beta.38 (`LanConnectorPairing.enabled`); these tests
-    /// are about the protocol, so they turn it on.
+    /// Pairing is on by default from beta.44 (`LanConnectorPairing.enabled`);
+    /// these tests are about the protocol, and turn it on whatever this Mac's
+    /// defaults say.
     init() { LanConnectorPairing.enabledForTests = true }
 
-    @Test("off by default: no window opens, so a plugin is told pairing-closed")
-    func offByDefault() throws {
-        LanConnectorPairing.enabledForTests = false
-        defer { LanConnectorPairing.enabledForTests = true }
-        guard !UserDefaults.standard.bool(forKey: "connectorPairing") else { return }
-        let window = LanConnectorPairing()
+    @Test("on by default from beta.44 (the OrcaSlicer launch); off only when the shop turned it off")
+    func onByDefault() {
+        #expect(LanConnectorPairing.enabled(stored: nil), "a fresh Mac cannot pair a slicer")
+        #expect(LanConnectorPairing.enabled(stored: true))
+        #expect(!LanConnectorPairing.enabled(stored: false), "the shop's own off was overridden")
+        #expect(LanConnectorPairing.enabled(stored: "junk"), "an unreadable preference is the default")
+    }
+
+    @Test("turned off: no window opens, so a plugin is told pairing-closed")
+    func offWhenTurnedOff() throws {
+        let window = LanConnectorPairing(enabled: false)
         window.open()
         #expect(!window.isOpen())
         #expect(window.deadline == nil)

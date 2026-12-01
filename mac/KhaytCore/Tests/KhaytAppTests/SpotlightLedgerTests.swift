@@ -35,8 +35,15 @@ struct SpotlightLedgerTests {
         return Shop.decodeFiles(["printFiles": .array(rows)]).items
     }
 
-    /// A fake index and a ledger file of the test's own, put back after.
+    /// A fake index and a ledger file of the test's own, put back after — with
+    /// Spotlight's queue held throughout, so another suite's withdrawal (a
+    /// sample-shop load anywhere in the process) cannot reach the fake, the
+    /// ledger or its file while they are this test's.
     static func rig(_ body: (FakeIndex) throws -> Void) throws {
+        try Spotlight.withQueueHeldForTests { try rigHeld(body) }
+    }
+
+    private static func rigHeld(_ body: (FakeIndex) throws -> Void) throws {
         let fake = FakeIndex()
         let savedIndex = Spotlight.index, savedURL = Spotlight.ledgerURL
         let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-spot-\(UUID().uuidString)")
@@ -66,6 +73,18 @@ struct SpotlightLedgerTests {
             let saved = try JSONDecoder().decode(Spotlight.SavedLedger.self,
                                                  from: Data(contentsOf: Spotlight.ledgerURL))
             #expect(Data(saved.token.utf8) == fake.state && saved.indexed.count == 3 && saved.book == "khayt")
+        }
+    }
+
+    @Test("another suite's withdrawal while the fake is in place never reaches it (the double deleteDomain)")
+    func otherSuitesWait() throws {
+        try Self.rig { fake in
+            // What a sample-shop load anywhere in the process does: withdraw,
+            // on Spotlight's own queue. Given time to land, it used to.
+            Spotlight.shared.forget()
+            Thread.sleep(forTimeInterval: 0.05)
+            #expect(Self.launchPass(Self.files(3)) == nil)
+            #expect(fake.calls == ["deleteDomain", "begin", "add 3", "end"], Comment(rawValue: "\(fake.calls)"))
         }
     }
 
@@ -101,17 +120,20 @@ struct SpotlightLedgerTests {
         final class Failing: FakeIndex {
             override func add(_ items: [CSSearchableItem]) -> String? { "no room" }
         }
-        let fake = Failing()
-        let savedIndex = Spotlight.index, savedURL = Spotlight.ledgerURL
-        let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-spot-\(UUID().uuidString)")
-        Spotlight.index = fake
-        Spotlight.ledgerURL = dir.appending(path: "ledger.json")
-        Spotlight.relaunchForTests()
-        defer { Spotlight.index = savedIndex; Spotlight.ledgerURL = savedURL; Spotlight.relaunchForTests()
-                try? FileManager.default.removeItem(at: dir) }
-        #expect(Self.launchPass(Self.files(2)) == "no room")
-        #expect(!fake.inBatch, "the batch was left open")
-        #expect(!FileManager.default.fileExists(atPath: Spotlight.ledgerURL.path))
+        // Held like `rig`: the same globals, swapped the same way.
+        Spotlight.withQueueHeldForTests {
+            let fake = Failing()
+            let savedIndex = Spotlight.index, savedURL = Spotlight.ledgerURL
+            let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-spot-\(UUID().uuidString)")
+            Spotlight.index = fake
+            Spotlight.ledgerURL = dir.appending(path: "ledger.json")
+            Spotlight.relaunchForTests()
+            defer { Spotlight.index = savedIndex; Spotlight.ledgerURL = savedURL; Spotlight.relaunchForTests()
+                    try? FileManager.default.removeItem(at: dir) }
+            #expect(Self.launchPass(Self.files(2)) == "no room")
+            #expect(!fake.inBatch, "the batch was left open")
+            #expect(!FileManager.default.fileExists(atPath: Spotlight.ledgerURL.path))
+        }
     }
 
     @Test("the Khayt-side cost of a full launch pass, against the incremental one (16k models)")

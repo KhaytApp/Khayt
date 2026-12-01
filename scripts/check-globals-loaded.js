@@ -120,6 +120,10 @@ const KNOWN_ABSENT = {
     ['KhaytInternetUse', 'renderer/update-ui.js'],
     ['KhaytInternetUse', 'renderer/app-boot.js'],
     ['KhaytPhonePairing', 'renderer/settings.js'],
+    // A LAN move's owed customer message (lib/lan-owed.js): customer updates
+    // are Khayt's business feature; the drain's read is guarded, so Bed Ready
+    // drains its deductions and webhooks and simply sends no customer update.
+    ['KhaytCustomerUpdates', 'renderer/lan-owed-drain.js'],
   ],
 };
 

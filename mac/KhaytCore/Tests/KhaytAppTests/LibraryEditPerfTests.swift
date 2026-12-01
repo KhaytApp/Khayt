@@ -394,6 +394,43 @@ struct LibraryEditPerfTests {
         }
     }
 
+    /// The same, with ⌘Z the moment the writes are settled — no yields for the
+    /// clean-up to run in. `registerUndo(after:)` took a refused write's undo
+    /// off the stack in a task of its own, which `settleLibraryWrites` did not
+    /// wait for: on a busy main actor (a refused write also reloads the book)
+    /// the 20 yields above were not always enough (#2807's CI, Nov 30), and ⌘Z
+    /// hit the dead entry.
+    @Test("⌘Z straight after a refused edit reaches the change before it")
+    func refusedEditUndoAtOnce() async throws {
+        try await withPerfBook(PerfBook.synthesize(models: 20)) { shop, url in
+            let undo = UndoManager()
+            undo.groupsByEvent = false
+            shop.undoManager = undo
+            let plain = shop.files.filter { !$0.isFavourite }
+            let first = try #require(plain.first), second = try #require(plain.dropFirst().first)
+            func favourite(_ id: String) throws -> JSONValue? {
+                for case .object(let o) in try diskRows(url) where o["id"] == .string(id) { return o["favorite"] }
+                return nil
+            }
+            undo.beginUndoGrouping()
+            shop.toggleFavourite(first)
+            undo.endUndoGrouping()
+            await shop.settleLibraryWrites()
+            let lock = try Self.stealBook(url)
+            undo.beginUndoGrouping()
+            shop.toggleFavourite(second)
+            undo.endUndoGrouping()
+            await shop.settleLibraryWrites()
+            try FileManager.default.removeItem(at: lock)
+            #expect(StoreLock.take(for: .shipped) != nil, "the book could not be taken back")
+            undo.undo()
+            await shop.settleLibraryWrites()
+            #expect(try favourite(first.id) == .bool(false), "⌘Z was swallowed by the refused edit")
+            #expect(!undo.canUndo, "the refused edit is still on the undo stack")
+            shop.undoManager = nil
+        }
+    }
+
     @Test("a delete that cannot be written leaves the model's files where they are")
     func refusedDeleteKeepsFiles() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 10)) { shop, url in

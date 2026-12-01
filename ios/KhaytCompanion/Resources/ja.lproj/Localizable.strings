@@ -545,6 +545,7 @@
 "intake.take" = "受け付ける";
 "intake.dismiss" = "却下";
 "intake.take.needs_book" = "依頼をキューに入れるには、お店の帳簿がこのiPhoneにある必要があります。";
+"intake.take.already" = "この依頼はすでにキューに受け付けられています。";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "このiPhoneに保存し、Macに送信しました。";
@@ -1761,3 +1762,6 @@
 "outside.unreadable" = "%1$@ の履歴を読み込めませんでした: %2$@";
 "outside.not_served" = "Mac またはコンピューターは、まだ iPhone のためにプリンターの履歴を読めません。そちらの Khayt をアップデートするか、Mac で「Khayt 以外で印刷」を使ってください。";
 "outside.unreachable" = "Mac に接続できませんでした。何も変更されていません。ショップの Wi-Fi が必要です。";
+/* A stage move the Mac did not answer, after re-reading the job */
+"move.unconfirmed.not_moved" = "Mac が時間内に応答せず、ジョブは前の段階のままです。もう一度お試しください。";
+"move.unconfirmed.unknown" = "Mac が時間内に応答しませんでした。移動は保存された可能性があります。引き下げて更新し、確認してください。";

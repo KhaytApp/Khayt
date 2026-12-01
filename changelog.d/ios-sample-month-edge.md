@@ -1,0 +1,1 @@
+- iPhone tests: the Saudi-calendar money test no longer fails just after midnight on the 1st of a month; nothing changes in the app.

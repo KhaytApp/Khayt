@@ -11,7 +11,9 @@ struct PairedPhonesSection: View {
     @State private var phones: [PairedPhone]?
 
     var body: some View {
-        Group {
+        // A VStack, not a Group: `.task` on a Group with nothing in it never
+        // runs, so the section never asked and never appeared.
+        VStack(alignment: .leading, spacing: 0) {
             if let phones, !phones.isEmpty {
                 SettingsPieces.eyebrow(L10n.tr("owner.phones.title"))
                 VStack(spacing: 0) {
@@ -48,7 +50,8 @@ struct SlicerPricesSection: View {
     @State private var prices: SlicerPrices?
 
     var body: some View {
-        Group {
+        // A VStack, not a Group (see PairedPhonesSection).
+        VStack(alignment: .leading, spacing: 0) {
             if let prices {
                 SettingsPieces.eyebrow(L10n.tr("owner.prices.title"))
                 VStack(spacing: 0) {

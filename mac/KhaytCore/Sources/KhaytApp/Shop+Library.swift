@@ -762,11 +762,17 @@ extension Shop {
             _ = ticket
             self?.restore(after: write, named: actionName)
         }
-        Task { [weak undoManager] in
+        // Kept, so "the writes are settled" includes this: a ⌘Z that comes
+        // after `settleLibraryWrites` never meets a dead entry (#2807's CI,
+        // Nov 30 — this task and the settle both await the write, and which
+        // wakes first is not promised).
+        let key = UUID()
+        undoCleanups[key] = Task { [weak self, weak undoManager] in
             let landed = await write.value
             if landed == nil || landed?.isEmpty == true {
                 undoManager?.removeAllActions(withTarget: ticket)
             }
+            self?.undoCleanups[key] = nil
         }
     }
 
@@ -817,6 +823,9 @@ extension Shop {
     /// anything that must read the book after an edit has landed.
     func settleLibraryWrites() async {
         while let write = libraryWrites.values.first { _ = await write.value }
+        // And their undo bookkeeping: a write that landed nothing is off the
+        // undo stack before this returns.
+        while let cleanup = undoCleanups.values.first { await cleanup.value }
     }
 
     /// The QC failure's write, on a book in memory: the order, the waste row

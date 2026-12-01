@@ -277,6 +277,19 @@ test('pairing a slicer: off is the ordinary 404; open, commit, reveal, approve; 
     }
     assert.deepEqual(await ipc('hub:connector-pair-open'), { ok: false, error: 'off' });
   } finally { pairOn = true; }
+  // THE ONE SWITCH (launch, Nov 30): with the feature on but "Accept files
+  // from slicers" off, the plugin's routes are the same ordinary 404, and the
+  // window cannot open pairing.
+  connectorLocal.setAcceptingUploads(false);
+  for (const [m, p] of [['POST', '/api/connectors/pair'], ['GET', '/api/connectors/self'], ['GET', '/api/connectors/queue']]) {
+    const r = await call(m, p, m === 'POST' ? { body: { v: 2, commit: pluginHalf().commit } } : {});
+    assert.equal(r.status, 404, `accept off: ${m} ${p}`);
+    assert.equal(r.json.reason, undefined);
+  }
+  assert.deepEqual(await ipc('hub:connector-pair-open'), { ok: false, error: 'not_accepting' });
+  assert.equal((await ipc('hub:connector-pair-state')).accepting, false);
+  connectorLocal.setAcceptingUploads(true);
+  assert.equal((await ipc('hub:connector-pair-state')).accepting, true);
   const closed = await ask(pluginHalf());
   assert.deepEqual([closed.status, closed.json.reason], [403, 'pairing-closed']);
   // An operator may not open the window; a manager may.
@@ -579,6 +592,7 @@ function multipart(name, bytes, { field = 'file', extra = '' } = {}) {
 const octo = (key, m) => call('POST', '/api/files/local', { headers: { 'x-api-key': key, 'content-type': `multipart/form-data; boundary=${m.boundary}` }, body: m.body });
 
 test('GET /api/version and POST /api/files/local: 404 off; the key; the OctoPrint answers', async () => {
+  connectorLocal.setAcceptingUploads(false);   // the pairing tests above left it on
   const m0 = multipart('a.gcode', Buffer.from('G28\n'));
   assert.equal((await call('GET', '/api/version', { headers: { 'x-api-key': 'X' } })).status, 404);
   assert.equal((await octo('X', m0)).status, 404);

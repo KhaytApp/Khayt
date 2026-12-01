@@ -260,7 +260,8 @@ struct WhatsAppBusinessTests {
         let jobs = try read("Shop+Jobs.swift")
         #expect(jobs.contains("await sendOwedWhatsApp(before: before, jobId: jobId)"))
         #expect(jobs.contains("await deliverMove(telegram: telegram, email: mail, portal: portal, webhooks: owed,"))
-        #expect(try read("LanServer+Rest.swift").contains("await deliverMove("))
+        // On the LAN, after the phone has its answer (`sendLanOutward`).
+        #expect(try read("LanServer+Rest.swift").contains("await shop.deliverMove("))
         // markDelivered, markShipped and ship are not status moves: each sends itself.
         let money = try read("Shop+Money.swift")
         #expect(money.components(separatedBy: "await sendOwedWhatsApp(before: before, jobId: id)").count - 1 == 3)
