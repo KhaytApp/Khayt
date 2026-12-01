@@ -102,3 +102,23 @@ test('the words in all nine languages, and the wiring', () => {
   assert.match(k, /function renderMachineQueues\(\) \{\s*renderNextUp\(\);\s*if \(typeof renderMachineBand === 'function'\) renderMachineBand\(\);/);
   assert.match(k, /function updateKanbanLiveStatus\(\) \{[\s\S]{0,400}renderMachineBand\(\);/, 'every poll');
 });
+
+test('reads the window\'s own `let` globals (printLog, machineStatusCache…): bare names, not globalThis', () => {
+  // Found driving the app: read off globalThis, the band saw no jobs and no readings at all,
+  // because the window's classic scripts declare these with `let`.
+  const vm = require('node:vm');
+  const box = { hidden: true, innerHTML: '' };
+  const ctx = { console, Date, document: { getElementById: (id) => (id === 'machineBand' ? box : null) } };
+  vm.createContext(ctx);
+  for (const f of ['lib/scheduling.js', 'lib/order-deduction.js', 'lib/machine-status.js', 'lib/printer-poll-cache.js', 'lib/machine-band.js', 'renderer/machine-band-view.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
+  }
+  vm.runInContext(`
+    let machines = [{ id: 'M1', name: 'U1' }];
+    let printLog = [{ id: 'J1', status: 'printing', machineId: 'M1', printTime: 5, project: 'Lamp' }];
+    let inventory = [];
+    let machineStatusCache = { M1: { state: 'printing', progress: 50, timeRemaining: 9000 } };
+    renderMachineBand();`, ctx);
+  assert.equal(box.hidden, false);
+  assert.match(box.innerHTML, /mb-block mb-printing/, 'the running job, from the bare printLog and machineStatusCache');
+});

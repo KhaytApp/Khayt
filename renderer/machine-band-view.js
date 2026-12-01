@@ -139,13 +139,17 @@
     const el = typeof document !== 'undefined' && document.getElementById('machineBand');
     const B = global.KhaytMachineBand;
     if (!el || !B || typeof B.band !== 'function') return;
-    const all = typeof global.activeMachines === 'function' ? global.activeMachines() : (global.machines || []);
+    // printLog, inventory, machines and machineStatusCache are `let` globals of the window's
+    // classic scripts: shared by name, but NOT properties of globalThis, so they are read bare
+    // (found driving the app: read off globalThis the band saw no jobs and no readings at all).
+    /* global printLog, inventory, machines, machineStatusCache, activeMachines */
+    const all = typeof activeMachines === 'function' ? activeMachines() : (typeof machines !== 'undefined' ? machines : []);
     if (!all.length) { el.hidden = true; el.innerHTML = ''; return; }
     const t = typeof global.t === 'function' ? global.t : (k) => k;
-    const cache = (typeof global.machineStatusCache === 'object' && global.machineStatusCache) || {};
+    const cache = (typeof machineStatusCache === 'object' && machineStatusCache) || {};
     const band = B.band({
       machines: all.map((m) => ({ id: m.id, name: m.name || m.label || '', downtimeBlocks: m.downtimeBlocks })),
-      orders: global.printLog || [], inventory: global.inventory || [],
+      orders: typeof printLog !== 'undefined' ? printLog : [], inventory: typeof inventory !== 'undefined' ? inventory : [],
       live: liveReadings(all, cache, { serviceWord: t('queue.band_state_down') }),
       now: Date.now(), hours: 48,
     });
