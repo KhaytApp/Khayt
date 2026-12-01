@@ -3818,6 +3818,30 @@ body.mode-enthusiast .biz-only { display: none !important; }
 .pf-rng-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 12px; padding-block-start: 10px; border-block-start: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
 .pf-rng-summary { font-size: 12px; color: var(--text-muted); margin-block: 2px 8px; }
 
+/* ── Library: smart folders and saved searches (parity item 8B, Figma 7Iqw0GcrLLRW7CLDEhTa1P 182:152) ── */
+.pf-sfbar { align-items: center; flex-wrap: wrap; row-gap: 6px; }
+.pf-sf-chip { display: inline-flex; align-items: center; gap: 5px; border-color: var(--border); }
+.pf-sf-ic { font-size: 11px; color: var(--text-muted); }
+.pf-sf-chip.on .pf-sf-ic { color: inherit; }
+.pf-sf-zero:not(.on) { opacity: .45; }
+.pf-sf-sep { inline-size: 1px; block-size: 20px; background: var(--border); margin-inline: 4px; }
+.pf-sf-saved { display: inline-flex; align-items: center; border-radius: 8px; }
+.pf-sf-saved .pf-sf-chip { border-start-end-radius: 0; border-end-end-radius: 0; font-weight: 600; }
+.pf-sf-more { font-size: 12px; line-height: 1; padding: 4px 7px; border: 1px solid var(--border); border-inline-start: 0; border-start-end-radius: 8px; border-end-end-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; align-self: stretch; }
+.pf-sf-saved.on .pf-sf-more { background: var(--accent); color: #fff; border-color: var(--accent); }
+.pf-sf-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pf-sf-maconly { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; margin-block: 2px 8px; border-radius: 8px; background: var(--warn-soft, color-mix(in srgb, var(--warn) 14%, transparent)); color: var(--warn); font-size: 12px; }
+.pf-sf-pop { inline-size: min(320px, calc(100vw - 32px)); }
+.pf-sf-namelabel { display: block; font-size: 12px; font-weight: 600; margin-block-end: 6px; }
+.pf-sf-namein { inline-size: 100%; box-sizing: border-box; text-align: start; font-size: 13px; padding: 7px 10px; }
+.pf-sf-warn { min-block-size: 16px; margin-block-start: 6px; font-size: 11px; color: var(--warn); }
+.pf-sf-warn.refuse { color: var(--danger); }
+.pf-sf-actions { display: inline-flex; gap: 8px; }
+.pf-sf-menu { inline-size: min(220px, calc(100vw - 32px)); padding: 6px; }
+.pf-sf-item { display: block; inline-size: 100%; text-align: start; font-size: 13px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
+.pf-sf-item:hover, .pf-sf-item:focus-visible { background: var(--bg-soft, var(--bg-alt)); outline: none; }
+.pf-sf-item.danger { color: var(--danger); }
+
 /* Shopping list modal */
 .shop-list { display: flex; flex-direction: column; gap: 14px; }
 .shop-group { }

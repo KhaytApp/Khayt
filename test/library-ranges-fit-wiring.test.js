@@ -17,9 +17,9 @@ test('tiles get their chips from lib, in one line under the facts', () => {
 });
 
 test('the grid and every facet count are narrowed by the same ranges and Fits', () => {
-  assert.match(pf, /rows = rows\.filter\(\(r\) => passesRangesFits\(r, prices, today\)\)/);
-  assert.match(pf, /function rowsExcept\(field\)[\s\S]{0,1000}passesRangesFits\(r, prices, today\)/);
-  assert.match(pf, /RG\.matches\(r, figuresFor\(rec, prices\), today\)/);
+  assert.match(pf, /const extras = extrasCtx\(''\);\n\s*if \(extras\) rows = rows\.filter\(\(r\) => passesExtras\(r, extras\)\)/);
+  assert.match(pf, /function rowsExcept\(field\)[\s\S]{0,600}const extras = extrasCtx\(field\);[\s\S]{0,120}passesExtras\(r, extras\)/);
+  assert.match(pf, /RG\.matches\(_rangesNow\(\), figuresFor\(rec, c\.prices, c\.hist\), c\.today\)/);
   assert.match(pf, /RG\.parseNumber\(el\.value\)/, 'typed figures read the Mac\'s way');
   assert.match(pf, /rangesPopoverHtml\(rowsExcept\('ranges'\)\)/, 'the unknowns are counted before the ranges remove them');
 });
@@ -27,7 +27,7 @@ test('the grid and every facet count are narrowed by the same ranges and Fits', 
 test('both entry points load the two libs', () => {
   for (const html of ['renderer/index.html', 'renderer/bedready.html']) {
     const h = fs.readFileSync(path.join(root, html), 'utf8');
-    for (const lib of ['library-ranges.js', 'library-fit-chips.js']) {
+    for (const lib of ['library-ranges.js', 'library-fit-chips.js', 'print-history.js', 'library-saved-searches.js']) {
       const i = h.indexOf(`../lib/${lib}`); const j = h.indexOf('src="printfiles.js"');
       assert.ok(i > 0 && i < j, `${html}: ${lib} before printfiles.js`);
     }
@@ -47,5 +47,26 @@ test('every new string is in all nine languages with its placeholders', () => {
     assert.match(L['plib.ranges_on'], /\{n\}/, `${lang}: ranges_on`);
     assert.match(L['plib.ranges_unknown_n'], /\{n\}/, `${lang}: unknown_n`);
     assert.match(L['plib.ranges_price'], /\{currency\}/, `${lang}: price`);
+  }
+});
+
+test('8B: smart folders and saved searches go through lib, on the Mac\'s list', () => {
+  assert.match(pf, /focusBarHtml\(\) \+ smartBarHtml\(\) \+ archivedBarHtml\(\)/, 'the row sits above the folders');
+  assert.match(pf, /settings\[_SS\(\)\.KEY\] = _SS\(\)\.encode\(list\)/, 'written only through the lib\'s encode');
+  assert.match(pf, /_SS\(\)\.all\(typeof settings/, 'read only through the lib');
+  assert.match(pf, /SS\.queryOf\(barNow\(\), o\.query\)/, 'Update keeps the Mac-only keys');
+  assert.match(pf, /SS\.inBuiltIn\(b\.flag, smartFacts/, 'counts use the same rule as the grid');
+  assert.match(pf, /PH\.merge\(rec, hist && hist\[rec\.id\]\)\.timesPrinted/, 'printed is the Mac\'s printCount');
+  assert.match(pf, /new Date\(\)\.toISOString\(\)/, 'createdAt as the Mac writes it');
+  assert.match(pf, /confirmModal\(t\('plib\.sf_delete_title'/, 'delete asks first');
+  // every built-in has a label in all nine languages
+  const keys = [...new Set([...pf.matchAll(/t\('(plib\.(?:sf|mo)_[a-z_A-Z]*)'/g)].map((m) => m[1]))].filter((k) => !k.endsWith('_'))
+    .concat(['plib.sf_ready', 'plib.sf_never_printed', 'plib.sf_no_figures', 'plib.sf_in_catalogue',
+      'plib.mo_colours', 'plib.mo_fileTypes', 'plib.mo_creator', 'plib.mo_readyOn', 'plib.mo_printNext', 'plib.mo_duplicates', 'plib.mo_storage', 'plib.mo_fromWeb']);
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    require(`../renderer/locales/${lang}.js`);
+    const L = (global.KhaytLocales || window.KhaytLocales)[lang];
+    for (const k of keys) assert.ok(L[k], `${lang}: ${k}`);
+    for (const [k, ph] of [['plib.sf_copy_name', /\{name\}[\s\S]*\{n\}/], ['plib.sf_delete_title', /\{name\}/], ['plib.sf_mac_only', /\{list\}/], ['plib.sf_update_help', /\{name\}/]]) assert.match(L[k], ph, `${lang}: ${k}`);
   }
 });
