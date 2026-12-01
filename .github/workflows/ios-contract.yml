@@ -57,25 +57,31 @@ jobs:
           if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only "$BASE"...HEAD)
           echo "$files"
-          # IPHONE-RELEVANT PATHS (the old workflow path filter):
+          # IPHONE-RELEVANT PATHS: only what the phone builds from, or a test or
+          # the contract reads. Until Dec 2026 this matched all of lib/ and all
+          # of mac/KhaytCore/, so the iOS job ran on 268 of main's last 300
+          # commits; this list runs it on 198 (Dec 1 count).
           # - ios/: the app itself.
-          # - mac/KhaytCore/: the phone links this package, and its business logic
-          #   is Mac-side source. A commit that adds `import AppKit` to it, or
-          #   changes a public signature the phone calls, keeps every Mac check
-          #   green and stops the iOS app compiling. lib/ reaches the phone only
-          #   through the synced copies in mac/KhaytCore/Sources/KhaytCore/JS.
-          # - lib/lan-server.js and renderer/analytics.js: the fixture reads the
-          #   desktop's responses and STATUSES from these (`shipped` once went in
-          #   with no case on the phone).
-          # - lib/ and plugins/: the unit tests also read lib/*.js and
-          #   plugins/samples/*.json straight from the checkout (parity checks,
-          #   SENDABLE_FIELDS), not only through the synced copies.
-          # - renderer/locales/: the source mac/sync-js.sh copies into the
-          #   phone's engine as locale-*.js.
-          # - renderer/invoice.css (the phone's copy must not drift) and
-          #   docs/lan-device-keys.vectors.json (shared signing vectors).
-          #   RepoPathsInTheFilterTests fails if a test reads a path this misses.
-          pattern='^(ios/|mac/KhaytCore/|lib/|plugins/|renderer/analytics\.js$|renderer/invoice\.css$|renderer/locales/|docs/lan-device-keys\.vectors\.json$|test/fixtures/quote-draft-vectors\.json$|test/fixtures/parts-edit-vectors\.json$|test/fixtures/business-flag-vectors\.json$|test/fixtures/part-colour-vectors\.json$|test/fixtures/actual-times-vectors\.json$|test/fixtures/payment-plan-apply-vectors\.json$|test/fixtures/line-labour-vectors\.json$|test/fixtures/printer-activity-vectors\.json$|scripts/ios-contract-|\.github/workflows/ios-contract\.yml$|test/fixtures/printer-problems-vectors\.json$|test/fixtures/waiting-at-machine-vectors\.json$|test/fixtures/printer-success-vectors\.json$|docs/connector-pair\.vectors\.json$|docs/phone-pair\.vectors\.json$|test/fixtures/device-roles-vectors\.json$|test/fixtures/outbound-vectors\.json$|test/fixtures/head-spools-vectors\.json$|test/fixtures/colour-name-vectors\.json$)'
+          # - mac/KhaytCore/: only what the phone links. The phone takes the
+          #   KhaytCore product: Package.swift/.resolved, Sources/KhaytCore/ (its
+          #   Swift and the synced JS/ copies, where lib/ reaches the phone) and
+          #   KhaytWebSave, its one dependency. Not the Mac app, the widgets or
+          #   the Mac tests. sample-shop.json is read by a test.
+          #   RepoPathsInTheFilterTests fails if KhaytCore gains a dependency
+          #   this misses.
+          # - lib/<name>.js, named: the modules lib/lan-server.js loads while
+          #   scripts/ios-contract-capture.mjs runs (the capture fails if one is
+          #   missing here), and those the unit tests read straight from the
+          #   checkout (RepoPathsInTheFilterTests and RepoFile.lib check them).
+          #   Every other lib/ module reaches the phone only through its synced
+          #   copy in mac/KhaytCore/Sources/KhaytCore/JS, which Mac app tests
+          #   keeps in step with lib/, so that PR touches mac/KhaytCore too.
+          # - renderer/analytics.js: the fixture reads the desktop's STATUSES.
+          # - plugins/, renderer/locales/: tests read plugins/samples/*.json and
+          #   the locale sources.
+          # - renderer/invoice.css (the phone's copy must not drift) and the
+          #   shared vectors under docs/ and test/fixtures/.
+          pattern='^(ios/|mac/KhaytCore/Package\.(swift|resolved)$|mac/KhaytCore/Sources/(KhaytCore|KhaytWebSave)/|mac/KhaytCore/Sources/KhaytApp/Resources/sample-shop\.json$|lib/(api-token-scopes|api-tokens|attention|bambu-faults|calculator-cost|care-plans|carrier-webhook|carriers|color-bands|colour-family|connector-price|connector-queue|connector-slice|content-languages|depreciation|device-roles|estimate-calibration|estimate-ledger|filament-mixer|full-spectrum|gcode-parse|inventory-units|lan-auth|lan-calendar|lan-devices|lan-idempotency|lan-identity|lan-intake|lan-library|lan-order-page|lan-owed|lan-pages|lan-quote-page|lan-rest|lan-server|library-archive|live-snapshot|loaded-colours|machine-status|main/connector-pairing|main/connector-routes|main/connector-slices|main/phone-pairing|main/printer-permission|main/slicer-inbox|main/slicer-upload|maintenance|mf-convert|mf-mesh|model-file-type|model-intake|moonraker-problems|obj-parse|orca-db|order-deduction|order-edit|order-file-link|order-money|order-new|order-payment|order-status|organise|outbound|part-from-print-file|part-ids|payment-plan|payment-terms|plugin-manifest|pricing|print-energy|print-fit|print-history|print-rates|print-risk|printed-outside|printer-activity|printer-needs|printer-problems|printer-profiles|privacy|product-price|product-pricing|prusa-project|public-quote|rbac|receivables|reorder|shelf-sale|spool-edit|spool-match|status-html|stl-estimate|stl-parse|store-order-job|store-validate|storefront-orders|storefront-webhook|swap-pauses|tax|thumb-store|waiting-at-machine|webcam|webhook-replay|working-week|zatca-qr|zip-read|zip-write)\.js$|plugins/|renderer/analytics\.js$|renderer/invoice\.css$|renderer/locales/|docs/lan-device-keys\.vectors\.json$|test/fixtures/quote-draft-vectors\.json$|test/fixtures/parts-edit-vectors\.json$|test/fixtures/business-flag-vectors\.json$|test/fixtures/part-colour-vectors\.json$|test/fixtures/actual-times-vectors\.json$|test/fixtures/payment-plan-apply-vectors\.json$|test/fixtures/line-labour-vectors\.json$|test/fixtures/printer-activity-vectors\.json$|scripts/ios-contract-|\.github/workflows/ios-contract\.yml$|test/fixtures/printer-problems-vectors\.json$|test/fixtures/waiting-at-machine-vectors\.json$|test/fixtures/printer-success-vectors\.json$|docs/connector-pair\.vectors\.json$|docs/phone-pair\.vectors\.json$|test/fixtures/device-roles-vectors\.json$|test/fixtures/outbound-vectors\.json$|test/fixtures/head-spools-vectors\.json$|test/fixtures/colour-name-vectors\.json$)'
           # A here-string, not `printf | grep -q`: under pipefail grep's early
           # exit can SIGPIPE printf on a long list and flip the answer.
           if grep -qE "$pattern" <<< "$files"; then run=true; else run=false; fi

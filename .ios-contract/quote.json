@@ -1,0 +1,1 @@
+{"ok":true,"qty":2,"unitCost":17.5,"totalCost":35,"breakdown":{"material":5,"machine":0,"labor":12.5,"buffer":0},"priceTier":{"minQty":2,"pricePerUnit":55},"price":{"beforeDiscount":110,"discount":0,"subtotal":110,"rushFee":27.5,"shipping":0,"extras":0,"overhead":0,"total":137.5},"currency":null}
