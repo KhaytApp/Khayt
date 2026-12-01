@@ -13,6 +13,7 @@ import SwiftUI
 /// a file to quote, a spool, the calculator, an expense, waste, and below them
 /// the rest of what the old + menu held.
 struct DashboardView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var settings: ConnectionSettings
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var printers: LivePrinters
@@ -187,15 +188,18 @@ struct DashboardView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center, spacing: 12) {
-                // Today's date as a mono eyebrow, Gregorian.
-                Text(dateLine)
-                    .font(L10n.usesArabicLayout ? .khayt(12, .semibold, relativeTo: .caption) : .khaytMono(11, .medium))
-                    .khaytTracking(0.8)
-                    .foregroundStyle(KhaytDesign.note)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 8)
-                headerButtons
+            // At the accessibility text sizes the date cannot share a line
+            // with three buttons ("TUESDAY, D…"): the buttons keep the line
+            // and the date takes its own, whole.
+            if typeSize.isAccessibilitySize {
+                HStack { Spacer(minLength: 0); headerButtons }
+                dateText.fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    dateText.lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 8)
+                    headerButtons
+                }
             }
             // The greeting carries the count: "Good morning. 3 things need you."
             Text(greeting)
@@ -208,6 +212,14 @@ struct DashboardView: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 4)
+    }
+
+    /// Today's date as a mono eyebrow, Gregorian.
+    private var dateText: some View {
+        Text(dateLine)
+            .font(L10n.usesArabicLayout ? .khayt(12, .semibold, relativeTo: .caption) : .khaytMono(11, .medium))
+            .khaytTracking(0.8)
+            .foregroundStyle(KhaytDesign.note)
     }
 
     private var greeting: String {

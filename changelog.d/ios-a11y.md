@@ -1,0 +1,1 @@
+- iPhone: accessibility fixes from the Dec 1 audit: the sample-shop strip's "Pair with my Mac" now meets contrast and, like Home's date, wraps whole at the largest text sizes; the order page reads its print progress as one element.

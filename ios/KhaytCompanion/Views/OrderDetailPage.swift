@@ -893,14 +893,18 @@ struct OrderDetailContent: View {
         VStack(alignment: .leading, spacing: 6) {
             LevelBar(fraction: Double(min(100, max(0, progress))) / 100, color: KhaytDesign.thread, height: 4)
                 .animation(.easeOut(duration: 0.45), value: progress)
-                .accessibilityLabel(L10n.tr("order.detail.print_progress"))
-                .accessibilityValue("\(progress)%")
+                .accessibilityHidden(true)
             Text(progressLine(live, progress))
                 .font(.khayt(12.5, .medium, relativeTo: .footnote).monospacedDigit())
                 .foregroundStyle(KhaytDesign.attention)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 4)
+        // One element, not a 4 pt bar of its own (the a11y audit's only
+        // hit-area flag): "Print progress", then the line it draws.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.tr("order.detail.print_progress"))
+        .accessibilityValue(progressLine(live, progress))
     }
 
     /// "On Bambu X1C · 28% · 2 h 8 m left · done at 14:20", or no estimate yet.
