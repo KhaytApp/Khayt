@@ -126,9 +126,41 @@ writeFileSync(fin, convert(bambuProject({ noFlush: true }), { targetId: 'snapmak
 const fx = spawnSync(ORCA, ['--allow-newer-file', '--slice', '1', '--outputdir', fdir, fin], { encoding: 'utf8', timeout: 10 * 60 * 1000 });
 if (fx.status !== 0 || !existsSync(join(fdir, 'plate_1.gcode'))) problems.push(`no-matrix case: Snapmaker Orca exited ${fx.status}${fx.signal ? ' (' + fx.signal + ')' : ''}, no G-code`);
 
+// ── CASE 3b: the image tools' U1 projects (lib/hueforge-3mf.js: the layered HueForge print and
+// the flat tiles) slice on Snapmaker Orca AND upstream OrcaSlicer when installed (bedready.io #159,
+// 2.5.3: a generator upstream does not know, or a 7 x 7 purge matrix for 4 filaments, made it
+// keep Snapmaker Orca's start G-code and fail "Not a variable name").
+const H = require('../lib/hueforge-3mf.js');
+const UPSTREAM_IMG = process.env.UPSTREAM_ORCA_BIN || '/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer';
+const imgBox = (x0, w, z1) => {
+  const v = [[x0, 0, 0], [x0 + w, 0, 0], [x0 + w, w, 0], [x0, w, 0], [x0, 0, z1], [x0 + w, 0, z1], [x0 + w, w, z1], [x0, w, z1]];
+  return [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]].map((t) => t.map((i) => v[i]));
+};
+const IMG_FIL = ['#000000', '#808080', '#C0C0C0', '#FFFFFF'];
+const images = {
+  layered: H.buildU1_3mf({ triangles: imgBox(0, 40, 2.4), layerH: 0.12, filaments: IMG_FIL.map((hex) => ({ hex })),
+    bands: IMG_FIL.map((hex, i) => ({ z0: i * 0.6, z1: (i + 1) * 0.6, head: i, hex })) }),
+  flat: H.buildFlatU1_3mf({ parts: IMG_FIL.map((hex, i) => ({ triangles: imgBox(i * 15, 10, 1), head: i, hex })), filaments: IMG_FIL.map((hex) => ({ hex })) }),
+};
+const idir = mkdtempSync(join(tmpdir(), 'khayt-u1-image-'));
+const imgSlicers = [['Snapmaker Orca', ORCA]].concat(existsSync(UPSTREAM_IMG) ? [['upstream OrcaSlicer', UPSTREAM_IMG]] : []);
+for (const [name, buf] of Object.entries(images)) {
+  if (!buf) { problems.push(`image ${name}: not built`); continue; }
+  for (const [sn, bin] of imgSlicers) {
+    const out = mkdtempSync(join(idir, `${name}-`));
+    const f = join(out, `${name}.3mf`);
+    writeFileSync(f, buf);
+    const ix = spawnSync(bin, ['--allow-newer-file', '--slice', '1', '--outputdir', out, f], { encoding: 'utf8', timeout: 10 * 60 * 1000 });
+    if (ix.status !== 0 || !existsSync(join(out, 'plate_1.gcode'))) {
+      const why = ((ix.stdout || '') + (ix.stderr || '')).split('\n').filter((l) => /error|Not a variable/i.test(l)).slice(-1)[0] || '';
+      problems.push(`image ${name} on ${sn}: exited ${ix.status}, no G-code ${why}`);
+    }
+  }
+}
+
 if (problems.length) {
   console.error(`u1-convert-cli-check: FAILED\n  - ${problems.join('\n  - ')}\n  input and log kept in ${dir}`);
   writeFileSync(join(dir, 'slicer.log'), log);
   process.exit(1);
 }
-console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project with the U1 2.4.2 start G-code, kept its text editable, and sliced one with no purge matrix; ${dir}, ${tdir}, ${fdir})`);
+console.log(`u1-convert-cli-check: ok (Snapmaker Orca sliced the converted Bambu project with the U1 2.4.2 start G-code, kept its text editable, sliced one with no purge matrix, and the image tools' projects on ${imgSlicers.map((s) => s[0]).join(" and ")}; ${dir}, ${tdir}, ${fdir}, ${idir})`);
