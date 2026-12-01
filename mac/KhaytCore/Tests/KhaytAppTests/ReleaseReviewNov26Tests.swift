@@ -177,27 +177,33 @@ struct ReleaseReviewNov26Tests {
     /// fails on load and passes a slow regression on a quiet machine. Eight
     /// times the bytes must cost about eight times the time: the quadratic
     /// version Dev Hub caught would cost about sixty-four. Each size is the
-    /// best of three, which takes the noise out of the ratio.
+    /// best of five, the two sizes taken in turn so a busy stretch of the
+    /// runner lands on both, and the bound is 24: three times linear, under
+    /// half of quadratic (the geometric middle of 8 and 64 is about 22.6).
+    /// It was 16 with the best of three, and #2799's run (job 141549792032)
+    /// measured 16.25 on a linear check.
     @Test("the repeated-key check is linear: eight times the bytes, about eight times the time, at 8 MB")
     func repeatedKeyScaling() {
-        func best(_ data: Data) -> Double {
-            var fastest = Double.infinity
-            for _ in 0..<3 {
-                let start = DispatchTime.now().uptimeNanoseconds
-                _ = JSONRepeatedKeys.found(in: data)
-                fastest = min(fastest, Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9)
-            }
-            return fastest
+        func once(_ data: Data) -> Double {
+            let start = DispatchTime.now().uptimeNanoseconds
+            _ = JSONRepeatedKeys.found(in: data)
+            return Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
+        }
+        /// The fastest of five of each, small and large in turn.
+        func best(_ small: Data, _ large: Data) -> (Double, Double) {
+            var (a, b) = (Double.infinity, Double.infinity)
+            for _ in 0..<5 { a = min(a, once(small)); b = min(b, once(large)) }
+            return (a, b)
         }
         var said: [String] = []
         for (kind, name, keys) in [(0, "plain keys in one object", 200_000), (1, "escaped keys in one object", 200_000), (2, "nesting", 1_400_000)] {
             let large = Self.body(kind, keys: keys), small = Self.body(kind, keys: keys / 8)
             #expect(large.count >= 8_000_000, Comment(rawValue: "\(name): \(large.count) bytes"))
             #expect(!JSONRepeatedKeys.found(in: large), Comment(rawValue: name))
-            let (t1, t8) = (best(small), best(large))
+            let (t1, t8) = best(small, large)
             let ratio = t8 / max(t1, 1e-6)
             said.append("\(name) \(String(format: "%.3f", t1)) s at 1 MB, \(String(format: "%.3f", t8)) s at 8 MB, x\(String(format: "%.1f", ratio))")
-            #expect(ratio < 16, Comment(rawValue: "\(name): \(t1) s at 1 MB, \(t8) s at 8 MB, ratio \(ratio)"))
+            #expect(ratio < 24, Comment(rawValue: "\(name): \(t1) s at 1 MB, \(t8) s at 8 MB, ratio \(ratio)"))
         }
         // And still found when the repeat is the very last key of 8 MB.
         var last = Self.body(0, keys: 200_000)

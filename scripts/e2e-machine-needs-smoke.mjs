@@ -104,6 +104,11 @@ async function run(lang) {
       await window.waitForFunction(() => !!machines.find((m) => m.id === 'CO').bedClearedAt, null, { timeout: 5000 });
       ok(true, 'Bed is clear stamps the machine');
       // The save reaches main a moment later (the window's debounced save, flushed by the click).
+      // Wait for THAT, not a fixed time: saves run one after another on one chain, and main swaps
+      // in its copy of the book before hub:save-store returns, so once a flush issued now has
+      // resolved, the click's save (queued ahead of it) has landed too. A slow runner with saves
+      // queued from the steps above used to outlast a 5 s poll and fail here (Dec 1, #2829).
+      await window.evaluate(() => flushSave());
       let cleared = false;
       for (let i = 0; i < 25 && !cleared; i++) {
         const after = await window.evaluate(() => window.hubAPI.printerNeeds());

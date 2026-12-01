@@ -82,11 +82,19 @@ struct LanConnectorRoutesTests {
                        aad: LanServer.sealAad(method: method, path: path))!
     }
 
+    /// How long a test's request may take on a loaded runner. Not a property
+    /// any test proves — none of these asserts a time — but a request that
+    /// gives up is a failure: 30 s did, on main's run 46294666947
+    /// (`LanPrintedOutsideTests.keep`, a write and a reload, 163 s into a
+    /// full suite on CI's three cores). What a phone itself waits is
+    /// `LanOutwardTests`' concern.
+    static let requestTimeout: TimeInterval = 120
+
     static func call(_ bench: LanServerTests.Bench, _ peer: Peer, _ method: String, _ path: String,
                      body: Data = Data(), extra: [String: String] = [:]) async throws -> LanServerTests.Bench.Reply {
         var headers = peer.headers(method, path, body: body)
         for (k, v) in extra { headers[k] = v }
-        return try await bench.send(method, path, body: body.isEmpty ? nil : body, headers: headers, timeout: 30)
+        return try await bench.send(method, path, body: body.isEmpty ? nil : body, headers: headers, timeout: requestTimeout)
     }
 
     /// Announce, and the slice id it was given.
@@ -103,7 +111,7 @@ struct LanConnectorRoutesTests {
         var headers = peer.headers("PUT", path, bodyHash: hash)
         headers[LanServer.connectorHashHeader] = hash
         headers["Content-Type"] = "application/octet-stream"
-        return try await bench.send("PUT", path, body: bytes, headers: headers, timeout: 30)
+        return try await bench.send("PUT", path, body: bytes, headers: headers, timeout: requestTimeout)
     }
 
     /// The answer was signed by the key the plugin holds.
@@ -203,7 +211,7 @@ struct LanConnectorRoutesTests {
 
     // MARK: - Dark, and who may ask
 
-    @Test("off: every connector route is the ordinary 404, and the book stays shut to a connector")
+    @Test("off: every connector route says connectors-off (403), and the book stays shut to a connector")
     func darkWhileOff() async throws {
         let (bench, root) = try await Self.bench(enabled: false)
         defer { bench.stop(); try? FileManager.default.removeItem(at: root) }
@@ -212,10 +220,10 @@ struct LanConnectorRoutesTests {
                                ("POST", Self.slices), ("GET", "\(Self.slices)/ABCDEFGHIJKLMNOP"),
                                ("GET", "/api/connectors/queue"), ("POST", "/api/connectors/pause")] {
             let r = try await Self.call(bench, peer, method, path, body: method == "POST" ? Data("{}".utf8) : Data())
-            #expect(r.status == 404, "\(method) \(path) → \(r.status)")
+            #expect(r.status == 403 && r.text == LanServer.connectorsOffBody, "\(method) \(path) → \(r.status) \(r.text)")
         }
         let put = try await Self.put(bench, peer, "ABCDEFGHIJKLMNOP", Self.gcode)
-        #expect(put.status == 404)
+        #expect(put.status == 403 && put.text == LanServer.connectorsOffBody, "the streamed file says it too: \(put.status)")
         let store = try await Self.call(bench, peer, "GET", "/api/store")
         #expect(store.status == 403 && store.text.contains("connector-scope"))
         #expect(SlicerInbox.list(root: root).isEmpty)
@@ -267,6 +275,37 @@ struct LanConnectorRoutesTests {
     }
 
     // MARK: - Into the inbox
+
+    /// Pre-release security review, Dec 1: with pairing on by default, a
+    /// plugin paired earlier could still announce and send files after the
+    /// shop turned "Accept files from slicers" off.
+    @Test("accepting off: a paired plugin is told connectors-off on announce and on the file, and nothing is filed")
+    func acceptingOffClosesPairedPlugins() async throws {
+        let (bench, root) = try await Self.bench()
+        defer { bench.stop(); try? FileManager.default.removeItem(at: root) }
+        let peer = try Self.enrol(bench)
+        // Announced while on, so a slice is waiting for its file.
+        let (announced, sliceId) = try await Self.announce(bench, peer, Self.gcode, intent: "quote")
+        #expect(announced.status == 201, "\(announced.text)")
+
+        bench.box.slicersAccepting = false
+        let again = try await Self.announce(bench, peer, Self.gcode, intent: "quote").0
+        #expect(again.status == 403 && again.text == LanServer.connectorsOffBody, "announce while off: \(again.status) \(again.text)")
+        var sent = peer.headers("PUT", "\(Self.slices)/\(sliceId)/file", bodyHash: Self.hexSha(Self.gcode))
+        sent[LanServer.connectorHashHeader] = Self.hexSha(Self.gcode)
+        let filed = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: sent, timeout: 30)
+        #expect(filed.status == 403 && filed.text == LanServer.connectorsOffBody, "the file while off: \(filed.status) \(filed.text)")
+        let waiting = try await Self.call(bench, peer, "GET", "\(Self.slices)/\(sliceId)")
+        #expect(waiting.status == 403, "every connector route is closed, not only the two that write")
+        #expect(SlicerInbox.list(root: root).isEmpty, "nothing was filed while off")
+
+        // On again: the same paired plugin sends, with no new pairing.
+        bench.box.slicersAccepting = true
+        var resent = peer.headers("PUT", "\(Self.slices)/\(sliceId)/file", bodyHash: Self.hexSha(Self.gcode))
+        resent[LanServer.connectorHashHeader] = Self.hexSha(Self.gcode)
+        let back = try await bench.send("PUT", "\(Self.slices)/\(sliceId)/file", body: Self.gcode, headers: resent, timeout: 30)
+        #expect(back.status == 201, "on again: \(back.status) \(back.text)")
+    }
 
     @Test("announce, send the file, in the inbox with what was asked beside it — and the book byte-identical")
     func happyPath() async throws {

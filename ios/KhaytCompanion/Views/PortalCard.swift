@@ -97,6 +97,7 @@ struct PortalCard: View {
     }
 
     private func send() async {
+        guard !sending else { return }
         sending = true
         defer { sending = false }
         do {

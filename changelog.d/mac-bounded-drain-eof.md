@@ -1,0 +1,1 @@
+- **Mac: an archive tool's last message is never lost,** so a locked archive is not misread as broken on a busy Mac.

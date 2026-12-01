@@ -9,6 +9,19 @@
  *   sign-connector.js refresh-index --site DIR      re-sign with a new serial and expiry (every 30 days)
  *   sign-connector.js revoke ID VERSION "reason" --site DIR
  *   sign-connector.js verify-index --site DIR       check everything; needs no key (website CI)
+ *   sign-connector.js publish-slicer WHEEL --site DIR [--requires mac=4.1.0,desktop=4.10.0]
+ *                                                    the OrcaSlicer plugin's wheel: the file on
+ *                                                    the site and a signed index row of kind
+ *                                                    "slicer" (WHEEL is the GitHub release asset,
+ *                                                    downloaded, never a local rebuild)
+ *
+ * A "slicer" row (Khayt for OrcaSlicer, LAN-only v1, Nov 30; the row shape is
+ * the Website lane's): { kind:"slicer", id:"com.khaytapp.orca", host:"orca",
+ * hostVersion:">=2.5.1", version, file, url, sha256, size, requires }, the
+ * wheel at DIR/connectors/com.khaytapp.orca/<file>. ONE row per kind+id: a new
+ * version replaces it and the superseded wheel is deleted (a withdrawn version
+ * is not left served). Shipped apps ignore a kind they do not know
+ * (lib/plugin-update.js KINDS), so the row is safe in their index.
  *
  * DIR is the folder served as https://khaytapp.com/ — the index is
  * DIR/connectors/index.json and each manifest DIR/connectors/<id>/<version>.json.
@@ -155,6 +168,53 @@ function publish(site, manifest, { requires = {}, nowMs = Date.now(), sign, keys
   return next;
 }
 
+// ── The OrcaSlicer plugin's wheel ──────────────────────────────────────────
+const SLICER = Object.freeze({ kind: 'slicer', id: 'com.khaytapp.orca', host: 'orca', hostVersion: '>=2.5.1' });
+// A wheel's own file name (PEP 427): name-version(-build)?-python-abi-platform.whl.
+const WHEEL_RE = /^([A-Za-z0-9_.]+)-([0-9][A-Za-z0-9_.+]*)-(?:[0-9][A-Za-z0-9_.]*-)?[A-Za-z0-9_.]+-[A-Za-z0-9_.]+-[A-Za-z0-9_.]+\.whl$/;
+const slicerUrl = (id, file) => `${FEED_BASE}${encodeURIComponent(id)}/${encodeURIComponent(file)}`;
+
+/** The version a wheel's file name carries, or null when it is not a wheel's name. */
+function wheelVersion(file) {
+  const m = WHEEL_RE.exec(String(file || ''));
+  return m ? m[2] : null;
+}
+
+/**
+ * The wheel on the site and its row in the index, signed. `wheel` is the
+ * release asset's path. Refused (nothing written) when the name is not a
+ * wheel's, the version is not newer than the listed one, or the key is not a
+ * published one.
+ */
+function publishSlicer(site, wheel, { requires = {}, nowMs = Date.now(), sign, keys } = {}) {
+  const file = path.basename(String(wheel || ''));
+  const version = wheelVersion(file);
+  if (!version) throw new Error(`${file}: not a wheel's file name (name-version-…-platform.whl)`);
+  const bytes = fs.readFileSync(wheel);
+  if (!bytes.length) throw new Error(`${file}: empty`);
+  const index = readIndex(site);
+  const old = (index.entries || []).find((r) => r && r.kind === SLICER.kind && r.id === SLICER.id);
+  if (old && U.compareVersions(version, old.version) <= 0) {
+    throw new Error(`${SLICER.id} ${version} is not newer than the listed ${old.version}`);
+  }
+  const rows = (index.entries || []).filter((r) => !(r && r.kind === SLICER.kind && r.id === SLICER.id));
+  rows.push(Object.assign({}, SLICER, {
+    version, file, url: slicerUrl(SLICER.id, file), sha256: sha256(bytes), size: bytes.length,
+    requires: Object.assign({}, requires),
+  }));
+  rows.sort((a, b) => (a.kind + a.id).localeCompare(b.kind + b.id));
+  // Signed BEFORE anything is written: a key that is not a published one writes nothing.
+  const next = stamped(Object.assign({}, index, { entries: rows }), nowMs, sign, keys);
+  const dir = path.join(site, 'connectors', SLICER.id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, file), bytes);
+  if (old && typeof old.file === 'string' && old.file !== file && path.basename(old.file) === old.file) {
+    fs.rmSync(path.join(dir, old.file), { force: true });   // the superseded wheel is not left served
+  }
+  fs.writeFileSync(indexPath(site), json(next));
+  return next;
+}
+
 function refreshIndex(site, { nowMs = Date.now(), sign, keys } = {}) {
   const next = stamped(readIndex(site), nowMs, sign, keys);
   fs.writeFileSync(indexPath(site), json(next));
@@ -191,7 +251,25 @@ function verifySite(site, { nowMs = Date.now(), keys } = {}) {
   if (verdict.ok && left < (U.EXPIRY_DAYS - U.RESIGN_DAYS) * DAY) {
     warnings.push(`index expires in ${Math.floor(left / DAY)} days: run refresh-index`);
   }
+  const slicerFiles = new Set();
   for (const r of Array.isArray(index.entries) ? index.entries : []) {
+    if (r && r.kind === SLICER.kind) {
+      // The wheel row: the file is there, its bytes are the row's (the
+      // Website's check-connectors.js is the cross-check; this is the rule).
+      const where = `slicer ${r.id} ${r.version}`;
+      const file = typeof r.file === 'string' ? r.file : '';
+      if (!file || path.basename(file) !== file || !file.endsWith('.whl') || file.startsWith('.')) { problems.push(`${where}: file is not a bare .whl name`); continue; }
+      if (r.url !== slicerUrl(r.id, file)) { problems.push(`${where}: url is not ${FEED_BASE}<id>/<file>`); continue; }
+      if (wheelVersion(file) !== r.version) problems.push(`${where}: the file name says version ${wheelVersion(file)}`);
+      if (!/^[0-9a-f]{64}$/.test(String(r.sha256 || ''))) problems.push(`${where}: sha256 is not 64 lowercase hex digits`);
+      if (!Number.isInteger(r.size)) problems.push(`${where}: size is not a whole number of bytes`);
+      let bytes;
+      try { bytes = fs.readFileSync(path.join(site, 'connectors', r.id, file)); } catch (_) { problems.push(`${where}: file missing`); continue; }
+      if (sha256(bytes) !== r.sha256) problems.push(`${where}: sha256 does not match the file`);
+      if (r.size !== bytes.length) problems.push(`${where}: size does not match the file`);
+      slicerFiles.add(path.join(r.id, file));
+      continue;
+    }
     if (!r || !U.KINDS.includes(r.kind)) continue;
     const where = `${r.kind} ${r.id} ${r.version}`;
     const prefix = `${FEED_BASE}${encodeURIComponent(r.id)}/`;
@@ -208,6 +286,15 @@ function verifySite(site, { nowMs = Date.now(), keys } = {}) {
       if (!v.ok) problems.push(`${where}: does not validate: ${v.errors[0]}`);
     }
     if (!verify(m, keys)) problems.push(`${where}: not signed by a published key`);
+  }
+  // A wheel no row names is a version nobody signed for: it is not to be served.
+  const cdir = path.join(site, 'connectors');
+  let folders = [];
+  try { folders = fs.readdirSync(cdir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch (_) { folders = []; }
+  for (const f of folders) {
+    let files = [];
+    try { files = fs.readdirSync(path.join(cdir, f)); } catch (_) { files = []; }
+    for (const w of files) if (w.endsWith('.whl') && !slicerFiles.has(path.join(f, w))) problems.push(`connectors/${f}/${w}: a wheel no slicer row names`);
   }
   return { ok: problems.length === 0, problems, warnings };
 }
@@ -235,6 +322,13 @@ function main() {
       const next = publish(siteArg(args), JSON.parse(fs.readFileSync(file, 'utf8')),
         { requires: ri >= 0 ? parseRequires(args[ri + 1]) : {}, sign: keychainSigner() });
       console.log(`published; index serial ${next.serial}, expires ${next.expires}`);
+      return;
+    }
+    if (cmd === 'publish-slicer') {
+      const ri = args.indexOf('--requires');
+      const next = publishSlicer(siteArg(args), args[1], { requires: ri >= 0 ? parseRequires(args[ri + 1]) : {}, sign: keychainSigner() });
+      const row = next.entries.find((r) => r.kind === SLICER.kind && r.id === SLICER.id);
+      console.log(`published ${row.file} (${row.size} bytes, sha256 ${row.sha256}); index serial ${next.serial}, expires ${next.expires}`);
       return;
     }
     if (cmd === 'refresh-index') {
@@ -269,4 +363,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { verify, verifyIndex, publicKeyOf, signManifest, signIndex, publish, refreshIndex, revoke, verifySite, parseRequires };
+module.exports = { verify, verifyIndex, publicKeyOf, signManifest, signIndex, publish, publishSlicer, wheelVersion, SLICER, refreshIndex, revoke, verifySite, parseRequires };

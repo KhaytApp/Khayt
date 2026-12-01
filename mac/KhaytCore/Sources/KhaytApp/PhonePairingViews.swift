@@ -82,7 +82,9 @@ enum PhonePairingUI {
         switch code.lastClosed {
         case .paired(let name)?: return .closed(.paired(name: name, role: approvedRole))
         case .offersUsed?: return .closed(.offersUsed)
-        case .pinUnreadable?: return .closed(.pinUnreadable)
+        // A phone by code never meets `pinMissing` (the connector approve does);
+        // it would read the same: no PIN to enrol under.
+        case .pinUnreadable?, .pinMissing?: return .closed(.pinUnreadable)
         case .timedOut?:
             // The PIN path may have paired a phone in the same window.
             if case .paired? = pin.lastClosed { break }

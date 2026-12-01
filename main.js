@@ -369,6 +369,7 @@ const {
   isStoreSecretMasked,
   STORE_SECRET_MASK,
   readStoreDecryptedFromDisk,
+  masksOverUnreadable,
   dataFilePath,
 } = createStoreIo({
   app,
@@ -1531,7 +1532,11 @@ async function readHeadFacts(modelPath) {
 }
 
 function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter, heads, headFacts) {
-  if (slicerFamily(slicerPath) !== 'orca' || !usesDefaultArgs(args, slicerPath)) return {};
+  // The choice sheet's question (hub:slice-plan): what WOULD be sliced, and on
+  // which heads. A slicer or project Khayt does not write the settings for
+  // is sliced as it is: the sheet says so and maps no heads.
+  const planOnly = !!(heads && heads.planOnly);
+  if (slicerFamily(slicerPath) !== 'orca' || !usesDefaultArgs(args, slicerPath)) return planOnly ? { planOnly: true, asIs: true } : {};
   let entries = null;
   // A project's own settings, to tell one the slicer will refuse
   // (lib/slicer-presets.js foreignProject): a BambuStudio project for a U1
@@ -1546,7 +1551,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
     } catch (_) { entries = null; projectConfig = null; }
   }
   const foreign = slicerPresets.foreignProject(projectConfig);
-  if (!slicerPresets.needsPresets(modelPath, entries, projectConfig)) return {};
+  if (!slicerPresets.needsPresets(modelPath, entries, projectConfig)) return planOnly ? { planOnly: true, asIs: true } : {};
   const io = {
     readText: (p) => fs.readFileSync(p, 'utf8'),
     listDir: (p) => fs.readdirSync(p),
@@ -1555,7 +1560,8 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   };
   const roots = slicerPresets.presetRoots(slicerPath, { platform: process.platform, home: require('os').homedir(), env: process.env })
     .find((r) => { try { return fs.statSync(r.dir).isDirectory(); } catch (_) { return false; } });
-  if (!roots) return { error: 'Open the slicer once and pick your printer, so Khayt can use its settings.' };
+  if (!roots) return planOnly ? { planOnly: true, error: 'Open the slicer once and pick your printer, so Khayt can use its settings.' }
+    : { error: 'Open the slicer once and pick your printer, so Khayt can use its settings.' };
   let conf = '';
   try { conf = fs.readFileSync(roots.confFile, 'utf8'); } catch (_) { /* no config yet */ }
   const presetRoots = { conf, user: roots.user, system: roots.system, bundled: roots.bundled };
@@ -1563,6 +1569,21 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   // the project's own printer, then the one last used in the slicer. A U1
   // project is no longer sliced for whatever was picked there last.
   const pick = slicerPresets.printerFor(io, presetRoots, { jobPrinter, projectConfig });
+  if (planOnly) {
+    // The sheet (Figma 143:151): the printer and the rule that chose it, the
+    // process, and each filament's proposed head. Nothing is written.
+    const SlicerProject = require('./lib/slicer-project.js');
+    const plan = SlicerProject.plan(modelPath, entries, foreign === true);
+    const hf = headFacts || { settingsXml: null, painted: false, objectIds: ['1'] };
+    const proposal = heads.loaded && heads.loaded.length
+      ? require('./lib/head-map').proposal({ plan, projectConfig, settingsXml: hf.settingsXml, painted: hf.painted,
+          loaded: heads.loaded, count: heads.count, material: heads.material, substitutes: heads.substitutes })
+      : null;
+    const r = slicerPresets.choosePresets(io, presetRoots, pick.machine ? { machine: pick.machine } : undefined);
+    return { planOnly: true, plan, proposal, painted: !!hf.painted,
+      names: r.ok ? { machine: r.machine.name, process: r.process.name, printerFrom: pick.source } : null,
+      presetError: r.ok ? null : { error: r.error, key: r.key || null } };
+  }
   // EACH FILAMENT ON A HEAD THAT HOLDS IT (P0, Nov 29; the Mac's
   // SlicerRun.sliceInput). Where Khayt writes the settings, for a printer with
   // heads: the filaments put on the heads that hold them, one preset per head,
@@ -1573,8 +1594,11 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
     const plan = SlicerProject.plan(modelPath, entries, foreign === true);
     const hf = headFacts || { settingsXml: null, painted: false, objectIds: ['1'] };
     const baseSettings = hf.settingsXml || SlicerProject.modelSettingsXml(plan === 'stl' ? ['1'] : hf.objectIds);
+    // `chosen`: the shop's own heads on the choice sheet, for this send;
+    // `substitutes`: the job's saved ones ("Use for this job too").
     heady = require('./lib/head-map').forSlice({ plan, projectConfig, settingsXml: hf.settingsXml, baseSettings,
-      painted: hf.painted, loaded: heads.loaded, count: heads.count, material: heads.material });
+      painted: hf.painted, loaded: heads.loaded, count: heads.count, material: heads.material,
+      chosen: heads.chosen, substitutes: heads.substitutes });
     if (heady && !heady.ok) return { stop: true, verdict: heady.verdict, error: 'The printer\'s heads cannot take this job.' };
   }
   const want = Object.assign({}, pick.machine ? { machine: pick.machine } : {}, heady ? { filaments: heady.want.filaments } : {});
@@ -1586,6 +1610,7 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
   // --load-settings / --load-filaments (#2731, lib/slicer-project.js).
   return { flat: { machine: r.machine, process: r.process, filament: heady ? (r.filaments || [r.filament]) : r.filament },
            colours: heady ? heady.colours : null, modelSettings: heady ? heady.modelSettings : null, entries, foreign,
+           substituted: heady && Array.isArray(heady.substituted) ? heady.substituted : [],
            names: { machine: r.machine.name, process: r.process.name, filament: r.filament.name, printerFrom: pick.source } };
 }
 
@@ -1708,7 +1733,7 @@ async function runSlice({ modelPath, slicerPath, args, densityGPerCm3, jobPrinte
   // The shop's density lets a profile-less slice still be weighed: PrusaSlicer
   // reports the volume exactly but writes 0.00 g when no filament profile is
   // loaded, which is most of the time from a bare STL.
-  return { ok: true, gcodePath: gpath, outDir, project: target.path, presets: bare.names || null, meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
+  return { ok: true, gcodePath: gpath, outDir, project: target.path, presets: bare.names || null, substituted: bare.substituted || [], meta: parseGcodeText(head + '\n' + tail, { densityGPerCm3 }) };
 }
 const rmDir = (d) => { try { if (d) fs.rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } };
 
@@ -2133,16 +2158,58 @@ function sliceSourceOf({ modelPath, orderFile } = {}) {
  * reports nothing, and when it cannot be reached (the send then fails, or its
  * checks say the heads were not reported).
  */
-async function headsFor(machine, material) {
+async function headsFor(machine, material, choice) {
   if (!machine || !machine.printerApi || !machine.printerApi.type) return null;
   let status = null;
   try { status = await fetchPrinterStatus(machine); } catch (_) { status = null; }
   if (!status || status.ok === false) return null;
   const t = require('./lib/head-map').target(status);
-  return t ? Object.assign(t, { material: typeof material === 'string' && material.trim() ? material.trim() : undefined }) : null;
+  const c = choice && typeof choice === 'object' ? choice : {};
+  return t ? Object.assign(t, { material: typeof material === 'string' && material.trim() ? material.trim() : undefined,
+    chosen: cleanChosen(c.chosen), substitutes: cleanSubstitutes(c.substitutes) }) : null;
 }
 
-ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material } = {}) => {
+/** The sheet's choices from the window, kept to their shape: { filamentIndex: head } with small integers. */
+function cleanChosen(chosen) {
+  if (!chosen || typeof chosen !== 'object' || Array.isArray(chosen)) return undefined;
+  const out = {};
+  for (const k of Object.keys(chosen).slice(0, 32)) {
+    const i = Number(k), h = Number(chosen[k]);
+    if (Number.isInteger(i) && i >= 0 && i < 64 && Number.isInteger(h) && h >= 0 && h < 64) out[i] = h;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+/** A job's saved substitutes, kept to their shape: [{ index, from: { type, colour }, type, colour }]. */
+function cleanSubstitutes(subs) {
+  if (!Array.isArray(subs)) return undefined;
+  const str = (v) => (typeof v === 'string' ? v.slice(0, 64) : '');
+  const out = subs.slice(0, 32).filter((x) => x && Number.isInteger(x.index) && x.from && typeof x.from === 'object')
+    .map((x) => ({ index: x.index, from: { type: str(x.from.type), colour: str(x.from.colour) }, type: str(x.type), colour: str(x.colour) }));
+  return out.length ? out : undefined;
+}
+
+/**
+ * THE CHOICE SHEET'S QUESTION (Figma 143:151, signed off by Turki, Nov 30):
+ * what a Slice & print would slice, for which printer (and which rule chose
+ * it), with which process, and each filament's proposed head, or why the
+ * send would stop. Reads the printer's heads now (GETs); slices nothing.
+ */
+ipcMain.handle('hub:slice-plan', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, substitutes } = {}) => {
+  const gate = printerGate('send');
+  if (!gate.ok) return gate;
+  const source = sliceSourceOf({ modelPath, orderFile });
+  if (!source) return { ok: false, error: orderFile ? 'Attached file not found.' : 'Model file not found.', said: [{ key: 'slicer.no_model' }] };
+  try {
+    const heads = await headsFor(machine, material, { substitutes });
+    let headFacts = null;
+    try { headFacts = await readHeadFacts(source); } catch (_) { headFacts = { settingsXml: null, painted: true, objectIds: ['1'] }; }
+    const asked = Object.assign({ loaded: [], count: 0, material, substitutes: cleanSubstitutes(substitutes) }, heads || {}, { planOnly: true });
+    const r = bareModelPresets(slicerPath, args, source, null, jobPrinterOf(machine), asked, headFacts);
+    return Object.assign({ ok: true, name: path.basename(source), headsReported: !!heads }, r || {});
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
+ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPath, args, machine, material, chosen, substitutes } = {}) => {
   const gate = printerGate('send');
   if (!gate.ok) return gate;
   const source = sliceSourceOf({ modelPath, orderFile });
@@ -2151,7 +2218,7 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
   try {
     // The machine it is sent to names the printer to slice for, when its model
     // is a slicer printer (lib/slicer-presets.js printerFor, #2776).
-    const r = await runSlice({ modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(machine), heads: await headsFor(machine, material) });
+    const r = await runSlice({ modelPath: source, slicerPath, args, jobPrinter: jobPrinterOf(machine), heads: await headsFor(machine, material, { chosen, substitutes }) });
     if (!r.ok) return r;
     outDir = r.outDir;
     // The picture a headless slice leaves out, from the project's own plate
@@ -2165,7 +2232,9 @@ ipcMain.handle('hub:slice-for-send', async (_e, { modelPath, orderFile, slicerPa
     // `name` is the model's, for the shop to read; `sentAs` is the G-code's,
     // the file that goes and the one the checks judge (a model's own name read
     // as "has to be sliced first" and blocked every Slice & print).
-    return { ok: true, token, facts: Object.assign({}, facts, { name: path.basename(source), sentAs: path.basename(r.gcodePath) }), presets: r.presets || null, meta: r.meta };
+    return { ok: true, token, facts: Object.assign({}, facts, { name: path.basename(source), sentAs: path.basename(r.gcodePath) }), presets: r.presets || null, meta: r.meta,
+      // The heads chosen on the sheet, on purpose: the send checks say them, not stop on them.
+      substituted: r.substituted || [] };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   finally { if (outDir) rmDir(outDir); }
 });
@@ -3028,10 +3097,31 @@ let _diskStoreVersion = null;
  * Returns { store } or { error }. A guard that throws refuses.
  */
 function guardWindowStore(normalized) {
-  let merged = mergeStoreSecretsFromDisk(normalized);
+  /* THE BOOK ON DISK, READ ONCE (desktop hang plan B, Nov 30). The secrets'
+   * merge and the guards each read and parsed the whole file: two reads of a
+   * 7 MB book on every save, ~0.4 s of main's time at 16k models. This is
+   * synchronous, so nothing can write the file between what were the two
+   * reads: one read is what both saw. Each still gets its OWN copy, because
+   * the merge hands parts of its copy on by reference.
+   *
+   * A read that fails does NOT throw: readStoreRawFromDisk catches and gives
+   * null for a missing, unreadable, corrupt, partial, oversized (> 50 MB) or
+   * too-deep file. The merge then has nothing to put back, and masked
+   * secrets the window sent would be written as they are. That is as it was
+   * before this read was shared (both reads saw the same null); refusing
+   * such a save is its own change (security review of #2793). */
+  const disk0 = readStoreDecryptedFromDisk();
+  // FAIL CLOSED: the book file is there but read as nothing, and this save
+  // still holds masks only that file could put back. Written, the masks would
+  // replace the shop's real secrets. Refused, and the file is left as it is
+  // (lib/store-io.js masksOverUnreadable; "could not read your data file").
+  if (masksOverUnreadable(normalized, disk0)) {
+    console.error('store guard: the data file could not be read and this save holds masked secrets: refused');
+    return { error: 'store_unreadable' };
+  }
+  let merged = mergeStoreSecretsFromDisk(normalized, disk0 ? JSON.parse(JSON.stringify(disk0)) : disk0);
   const refused = [];
-  let guardDisk = null;
-  try { guardDisk = readStoreDecryptedFromDisk(); } catch (_) { guardDisk = null; }
+  let guardDisk = disk0;
   if (!guardDisk || !guardDisk.settings) guardDisk = (lanServerStore && lanServerStore.settings) ? lanServerStore : guardDisk;
   if (guardDisk && guardDisk.settings && !(normalized && normalized.settings && typeof normalized.settings === 'object' && !Array.isArray(normalized.settings))) {
     console.error('store guard: refused a book with no settings');
@@ -5839,12 +5929,15 @@ registerLanServer({
     enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE === '1',
   }),
   // Pairing a slicer plugin (Khayt for OrcaSlicer) and its /api/connectors/*
-  // routes (lib/main/connector-pairing.js, connector-routes.js). OFF, as the
-  // Mac's `connectorPairing` defaults switch: on only for a developer who
-  // starts Khayt with KHAYT_CONNECTOR_PAIRING=1. Read here, in main, so
-  // nothing the window sends can switch it on.
+  // routes (lib/main/connector-pairing.js, connector-routes.js). ON since the
+  // plugin's launch (Turki, Nov 30: LAN-only v1, as the Mac's
+  // `connectorPairing`); KHAYT_CONNECTOR_PAIRING=0 switches the feature off
+  // for a developer. Whether this computer TAKES files is the shop's own
+  // "Accept files from slicers" (connectorLocal, below; lib/lan-server.js
+  // asks both). Read here, in main, so nothing the window sends can switch
+  // it on. Manifest connectors (KHAYT_CONNECTORS) stay off.
   connectorPairing: require('./lib/main/connector-pairing').createConnectorPairing({
-    enabled: () => process.env.KHAYT_CONNECTOR_PAIRING === '1',
+    enabled: () => process.env.KHAYT_CONNECTOR_PAIRING !== '0',
   }),
   // "Show prices in OrcaSlicer", "Accept files from slicers" and the
   // OctoPrint key: this computer's own, in userData, never in the book.

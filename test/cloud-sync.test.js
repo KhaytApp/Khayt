@@ -396,3 +396,64 @@ test('main passes the HTTP status through both cloud IPC handlers', () => {
     assert.match(mainJs.slice(at, at + 400), /status: \(e && e\.status\) \|\| null/, `${h} drops the status`);
   }
 });
+
+/* Desktop hang plan C (Nov 30): a pull that changed NOTHING is not applied,
+ * reseeded or saved (a save is ~0.2-0.5 s on a 16k-model library). Anything
+ * the merge did change, a tombstone included, still is. */
+test('pullMerge with a server copy identical to ours: unchanged, nothing applied, NOTHING saved', async () => {
+  const { deps, calls, getState } = makeDeps();
+  const same = { clients: [{ id: 'c1', name: 'Local', rev: 2, updatedAt: 'a' }], tombstones: [] };
+  deps.pull = async () => ({ ok: true, store: JSON.parse(JSON.stringify(same)), rev: 5 });
+  let applied = 0; const apply = deps.applySnapshot; deps.applySnapshot = (s) => { applied++; apply(s); };
+  sync.configure(deps);
+  const r = await sync.pullMerge();
+  assert.equal(r.ok, true);
+  assert.equal(r.unchanged, true);
+  assert.equal(calls.saved, 0, 'no save');
+  assert.equal(applied, 0, 'not applied');
+  assert.equal(getState().clients[0].name, 'Local');
+});
+
+test('pullMerge: a tombstone for a record this side never had is RECORDED, and saved (no record applied or removed)', async () => {
+  const { deps, calls, getState } = makeDeps();
+  deps.pull = async () => ({ ok: true, rev: 6, store: { clients: [{ id: 'c1', name: 'Local', rev: 2, updatedAt: 'a' }], tombstones: [{ id: 'gone', collection: 'clients', rev: 3, deletedAt: 'z' }] } });
+  sync.configure(deps);
+  const r = await sync.pullMerge();
+  assert.equal(r.unchanged, undefined);
+  assert.equal(r.merged.applied, 0); assert.equal(r.merged.removed, 0);
+  assert.equal(r.merged.recorded, 1);
+  assert.equal(calls.saved, 1, 'saved: the book now knows of the delete');
+  assert.ok(getState().tombstones.some((t) => t.id === 'gone'));
+});
+
+test('pullMerge: a known tombstone raised to a higher rev is a change, and saved; the same one again is not', async () => {
+  const start = { clients: [], tombstones: [{ id: 'g', collection: 'clients', rev: 1, deletedAt: 'z' }] };
+  const { deps, calls } = makeDeps({ initialState: start });
+  deps.pull = async () => ({ ok: true, rev: 7, store: { clients: [], tombstones: [{ id: 'g', collection: 'clients', rev: 4, deletedAt: 'z' }] } });
+  sync.configure(deps);
+  let r = await sync.pullMerge();
+  assert.equal(r.merged.recorded, 1);
+  assert.equal(calls.saved, 1);
+  r = await sync.pullMerge();
+  assert.equal(r.unchanged, true, 'rev 4 is now known');
+  assert.equal(calls.saved, 1);
+});
+
+test('pullMerge: a newer record from the server is applied and saved', async () => {
+  const { deps, calls, getState } = makeDeps();
+  deps.pull = async () => ({ ok: true, rev: 8, store: { clients: [{ id: 'c1', name: 'Server', rev: 3, updatedAt: 'b' }], tombstones: [] } });
+  sync.configure(deps);
+  const r = await sync.pullMerge();
+  assert.equal(r.merged.applied, 1);
+  assert.equal(calls.saved, 1);
+  assert.equal(getState().clients[0].name, 'Server');
+});
+
+test('applyDeltas counts what it records: a new tombstone, a raised one, a trim; an echo is not counted', () => {
+  const S = require('../lib/sync.js');
+  S._resetIndex();
+  const s = { clients: [], tombstones: [{ id: 'a', collection: 'clients', rev: 2 }] };
+  assert.equal(S.applyDeltas(s, { deltas: [], tombstones: [{ id: 'a', collection: 'clients', rev: 2 }] }).recorded, 0, 'already known: an echo');
+  assert.equal(S.applyDeltas(s, { deltas: [], tombstones: [{ id: 'a', collection: 'clients', rev: 3 }] }).recorded, 1, 'raised');
+  assert.equal(S.applyDeltas(s, { deltas: [], tombstones: [{ id: 'b', collection: 'clients', rev: 1 }] }).recorded, 1, 'new');
+});

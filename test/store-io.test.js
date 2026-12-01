@@ -108,6 +108,36 @@ test('mergeStoreSecretsFromDisk keeps disk value when renderer sends mask', asyn
   assert.equal(merged.machines[0].printerApi.apiKey, 'disk-printer-key');
 });
 
+test('hang plan B: handed the disk book (one read a save), the merge gives exactly what reading it gave', async () => {
+  const io = makeStoreIo({ encryption: true });
+  const diskStore = {
+    settings: { emailConfig: { apiKey: 'disk-smtp-key', smtpPassword: 'disk-pw' }, printLibrary: { gdrive: { refreshToken: 'rt', clientSecret: 'cs' } } },
+    machines: [{ id: 'm1', printerApi: { apiKey: 'disk-printer-key', accessCode: 'ac' }, smartPlug: { token: 'tok' } }],
+  };
+  await fs.promises.writeFile(io.dataFilePath(), JSON.stringify(io.encryptForDisk(diskStore)), 'utf8');
+  const incoming = () => ({
+    settings: { emailConfig: { apiKey: STORE_SECRET_MASK, smtpPassword: STORE_SECRET_MASK }, printLibrary: { gdrive: { refreshToken: STORE_SECRET_MASK, clientSecret: STORE_SECRET_MASK } } },
+    machines: [{ id: 'm1', printerApi: { apiKey: STORE_SECRET_MASK, accessCode: STORE_SECRET_MASK }, smartPlug: { token: STORE_SECRET_MASK } }],
+  });
+  const read = io.mergeStoreSecretsFromDisk(incoming());
+  const given = io.mergeStoreSecretsFromDisk(incoming(), io.readStoreDecryptedFromDisk());
+  assert.deepEqual(given, read);
+  assert.equal(given.machines[0].printerApi.apiKey, 'disk-printer-key', 'the secrets came back');
+  assert.equal(given.settings.printLibrary.gdrive.refreshToken, 'rt');
+  // Explicitly no book on disk is "nothing to put back", not "go and read it".
+  const none = io.mergeStoreSecretsFromDisk(incoming(), null);
+  assert.equal(none.machines[0].printerApi.apiKey, STORE_SECRET_MASK);
+});
+
+test('readStoreDecryptedFromDisk hands each caller its own book (no shared object between two reads)', async () => {
+  const io = makeStoreIo({ encryption: true });
+  await fs.promises.writeFile(io.dataFilePath(), JSON.stringify(io.encryptForDisk({ settings: { emailConfig: { apiKey: 'k' } } })), 'utf8');
+  const a = io.readStoreDecryptedFromDisk();
+  const b = io.readStoreDecryptedFromDisk();
+  a.settings.emailConfig.apiKey = 'changed';
+  assert.equal(b.settings.emailConfig.apiKey, 'k');
+});
+
 test('mergeStoreSecretsFromDisk does not merge machine secrets by array index', async () => {
   const io = makeStoreIo({ encryption: false });
   const diskStore = {

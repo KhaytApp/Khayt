@@ -810,6 +810,22 @@ function _saveRefused(refused) {
     .finally(() => { setTimeout(() => { _reloadingAfterRefusal = false; }, 5000); });
 }
 
+/* THE DATA FILE COULD NOT BE READ, SO NOTHING IS BEING SAVED (security
+ * review of #2793). Main refuses such a save rather than write masks over the
+ * shop's secrets ('store_unreadable'). A toast goes after ten seconds and the
+ * shop would go on editing, every edit lost: so a banner on every screen says
+ * it, with the way out, until a save lands again. */
+function _saveRefusedBanner(show) {
+  const el = typeof document !== 'undefined' ? document.getElementById('saveRefusedBanner') : null;
+  if (!el) return;
+  if (!show) { if (el.style.display !== 'none') { el.style.display = 'none'; el.innerHTML = ''; } return; }
+  el.innerHTML = `<div class="iu-banner-text">${escapeHtml(t('err.store_unreadable'))}</div>
+    <div class="iu-banner-btns"><button type="button" class="btn small" data-save-refused="restore">${escapeHtml(t('set.restore_backup'))}</button></div>`;
+  el.style.display = '';
+  const b = el.querySelector('[data-save-refused="restore"]');
+  if (b) b.addEventListener('click', () => { if (typeof openRestoreBackupModal === 'function') openRestoreBackupModal(); });
+}
+
 function _doSave(snapshot) {
   if (!window.hubAPI?.saveStore) return Promise.resolve();
   // Phase 0 sync foundation: stamp rev/updatedAt on changed records + tombstone
@@ -823,10 +839,14 @@ function _doSave(snapshot) {
       // inspecting rejection meant every one of those failed silently: the UI showed the
       // order saved and the shop lost the work at next launch.
       if (res && res.ok === false) throw new Error(res.error || 'save failed');
+      _saveRefusedBanner(false);   // a save landed: the book is being written again
       if (res && Array.isArray(res.refused) && res.refused.length) _saveRefused(res.refused);
     })
     .catch((e) => {
       console.error('Save failed:', e);
+      // The banner says it, with the way out; a toast under it saying "check
+      // disk space" pointed the shop at the wrong thing (seen in the app).
+      if (e && e.message === 'store_unreadable') { _saveRefusedBanner(true); return; }
       const detail = e && e.message ? ` — ${explainRefusal(e.message)}` : '';
       toast('⚠ ' + (t('common.save_failed') || 'Save failed — check disk space') + detail, 'error', 10000);
     });

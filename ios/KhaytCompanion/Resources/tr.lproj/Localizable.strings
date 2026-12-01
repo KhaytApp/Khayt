@@ -545,6 +545,7 @@
 "intake.take" = "Al";
 "intake.dismiss" = "Yok say";
 "intake.take.needs_book" = "Bir talebi sıraya almak için dükkânın defterinin bu telefonda olması gerekir.";
+"intake.take.already" = "Bu talep zaten sıraya alındı.";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "Bu telefona kaydedildi ve şimdi Mac’e gönderildi.";
@@ -1761,3 +1762,6 @@
 "outside.unreadable" = "%1$@ geçmişi okunamadı: %2$@";
 "outside.not_served" = "Mac’iniz veya bilgisayarınız henüz iPhone için bir yazıcının geçmişini okuyamıyor. Oradaki Khayt’ı güncelleyin ya da Mac’te “Khayt dışında yazdırıldı” özelliğini kullanın.";
 "outside.unreachable" = "Mac’e ulaşılamadı. Hiçbir şey değişmedi; bunun için atölyenin Wi-Fi ağı gerekir.";
+/* A stage move the Mac did not answer, after re-reading the job */
+"move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
+"move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";

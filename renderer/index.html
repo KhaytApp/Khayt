@@ -227,6 +227,8 @@
       <main class="khayt-scroll content" id="mainContent" tabindex="-1">
         <!-- Updates blocked for 30+ days by "Make no internet calls" (D2; Figma 113:947). renderer/internet-use.js -->
         <div id="updatesOffBanner" class="iu-banner" role="alert" style="display:none;"></div>
+        <!-- A save refused because the data file could not be read (security review of #2793): stays until a save lands. renderer/app-state.js -->
+        <div id="saveRefusedBanner" class="iu-banner" role="alert" style="display:none;"></div>
 
 
 
@@ -3041,6 +3043,7 @@
 <script src="../lib/privacy.js"></script>
 <script src="../lib/assembly.js"></script>
 <script src="../lib/webhook-bus.js"></script>
+<script src="../lib/lan-owed.js"></script>
 <!-- Connectors (plugins v1): the contract, the payload builder and the host
      rules, in that order (each reads the one before at load). -->
 <script src="../lib/plugin-manifest.js"></script>
@@ -3224,6 +3227,7 @@
 <!-- Send to printer, checked first (Figma 129, S1): the findings, the file-type rule they use, and the dialog. -->
 <script src="../lib/printer-upload.js"></script>
 <script src="../lib/send-checks.js"></script>
+<script src="slice-choice-sheet.js"></script>
 <script src="send-checks-dialog.js"></script>
 <script src="../lib/library-health.js"></script>
 <script src="../lib/library-hash-plan.js"></script>
@@ -3263,6 +3267,7 @@
 <script src="../lib/shipment.js"></script>
 <script src="order-flows.js"></script>
 <script src="customer-updates.js"></script>
+<script src="lan-owed-drain.js"></script>
 <!-- The quote pay link: the shared rule (what is signed; main signs it), then
      the job line, the Send sheet and the Settings card. -->
 <script src="../lib/quote-pay-link.js"></script>
