@@ -7794,10 +7794,40 @@ async function publishLeadTime() {
 // default 24-hour staleness window, so a storefront keeps quoting even if a
 // publish or two fails. Unref'd so it can never hold the app open.
 function startLeadTimePublisher() {
-  setTimeout(publishLeadTime, 90 * 1000).unref?.();
-  const t = setInterval(publishLeadTime, 6 * 60 * 60 * 1000);
+  // Beside it, on the same timer: the storefront's pricing inputs (the Mac does the same).
+  const both = () => { publishLeadTime(); publishQuoteSheet(); };
+  setTimeout(both, 90 * 1000).unref?.();
+  const t = setInterval(both, 6 * 60 * 60 * 1000);
   t.unref?.();
 }
+
+/* ── The shop's quote sheet (lib/main/quote-sheet-publish.js) ──────────────────
+ * Its pricing inputs, so the storefront quotes an upload with Khayt's own
+ * calculator; token-only on Khayt Cloud, never public. The window shows what it
+ * last did beside "Let customers price their own model" (hub:quote-sheet-status)
+ * and asks for a send when the shop changes those settings (hub:quote-sheet-publish).
+ */
+let _quoteSheetPublisher = null;
+function quoteSheetPublisher() {
+  if (_quoteSheetPublisher) return _quoteSheetPublisher;
+  const { createQuoteSheetPublisher } = require('./lib/main/quote-sheet-publish.js');
+  const { publicEstimatorOpts } = require('./lib/lan-server.js');
+  _quoteSheetPublisher = createQuoteSheetPublisher({
+    getStore: () => lanServerStore,
+    resolveToken: () => {
+      const cloud = (lanServerStore && lanServerStore.settings && lanServerStore.settings.cloud) || {};
+      return resolveStoreSecret(cloud.token, d => d?.settings?.cloud?.token);
+    },
+    client: cloudClient,
+    estimatorOpts: publicEstimatorOpts,
+  });
+  return _quoteSheetPublisher;
+}
+async function publishQuoteSheet() {
+  try { return await quoteSheetPublisher().publish(); } catch (_) { return null; }
+}
+ipcMain.handle('hub:quote-sheet-status', () => quoteSheetPublisher().status());
+ipcMain.handle('hub:quote-sheet-publish', async () => (await publishQuoteSheet()) || quoteSheetPublisher().status());
 
 ipcMain.handle('hub:cloud-catalog-publish', async (_e, { url, shopId, token, catalog } = {}) => {
   try {

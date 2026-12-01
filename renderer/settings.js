@@ -4524,6 +4524,8 @@ function renderLanApiSettings() {
           <div style="font-size:11px;color:var(--text-muted);margin-top:4px;font-weight:400;" data-i18n="lan.iq_enable_hint">Adds a file upload to the intake form. The file is priced in memory and never stored, and the customer is told the figure is not a confirmed quote.</div>
         </span>
       </label>
+      <!-- What this computer last sent the storefront (the quote sheet; Figma 167:495). -->
+      <div id="lanQsLine" style="display:none;font-size:11px;margin:6px 0 0 24px;"></div>
       <div id="lanIqFields" style="margin-top:10px;${lan.intakeQuote?.enabled ? '' : 'display:none;'}">
         <div class="inline-pair">
           <div>
@@ -4633,9 +4635,16 @@ function renderLanApiSettings() {
     refreshLanIntakePinLive?.();
   }
 
-  el.querySelector('#btnSaveLan')?.addEventListener('click', () => {
+  el.querySelector('#btnSaveLan')?.addEventListener('click', async () => {
     saveLanApiSettingsFromForm({ restartServer: true });
     toast(t('lan.settings_saved'), 'success');
+    // The storefront's prices go (or are withdrawn) now, not at the next six-hourly
+    // send: once the book is on disk, so main sends what was just saved.
+    try {
+      if (typeof flushSave === 'function') await flushSave();
+      if (window.hubAPI?.quoteSheetPublish) await window.hubAPI.quoteSheetPublish();
+    } catch (_) { /* the line says what main last did */ }
+    renderQuoteSheetLine(el);
   });
 
   // Reveal the pricing fields only when the shop opts in, so the panel does not
@@ -4643,7 +4652,9 @@ function renderLanApiSettings() {
   el.querySelector('#lan_iq_enabled')?.addEventListener('change', (e) => {
     const fields = el.querySelector('#lanIqFields');
     if (fields) fields.style.display = e.target.checked ? '' : 'none';
+    renderQuoteSheetLine(el);
   });
+  renderQuoteSheetLine(el);
   // A chosen inventory item IS the material price, so the flat figures beside it
   // would be two answers to one question.
   el.querySelector('#lan_iq_filament')?.addEventListener('change', (e) => {
@@ -6088,6 +6099,35 @@ async function renderStorageUsage() {
   el.querySelector('#btnRevealStoreFile')?.addEventListener('click', () => {
     window.hubAPI?.revealStoreFile?.();
   });
+}
+
+/**
+ * The line under "Let customers price their own model": what this computer last
+ * sent Khayt Cloud for the storefront's instant price (lib/quote-sheet-line.js
+ * decides what to say; main's hub:quote-sheet-status says what happened).
+ * The Mac's line (OnlinePane.swift); Figma 167:495.
+ */
+async function renderQuoteSheetLine(el) {
+  const box = el && el.querySelector('#lanQsLine');
+  if (!box || typeof KhaytQuoteSheetLine === 'undefined') return;
+  let status = null;
+  try { status = window.hubAPI?.quoteSheetStatus ? await window.hubAPI.quoteSheetStatus() : null; } catch (_) { status = null; }
+  const cloud = settings.cloud || {};
+  const line = globalThis.KhaytQuoteSheetLine.lineFor(status, {
+    on: !!el.querySelector('#lan_iq_enabled')?.checked,
+    cloud: !!(cloud.url && cloud.shopId),
+  });
+  if (!line) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.style.display = '';
+  if (line.needsCloud) {
+    box.innerHTML = `<span style="color:var(--text-muted);">${escapeHtml(t('lan.qs_needs_cloud'))}</span>`;
+    return;
+  }
+  const reason = line.reasonKey ? ' ' + t(line.reasonKey, { code: line.code }) : (line.reasonText ? ' ' + line.reasonText : '');
+  const when = line.at ? new Date(line.at).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }) : '';
+  box.innerHTML = `<span style="color:var(--text-muted);">${escapeHtml(t('lan.qs_last'))}</span>&nbsp;&nbsp;`
+    + `<span data-qs-said="${escapeHtml(line.key)}" style="color:${line.problem ? 'var(--danger)' : 'var(--text-muted)'};">${escapeHtml(t(line.key) + reason)}</span>`
+    + (when ? `&nbsp;&nbsp;<span style="color:var(--text-faint, var(--text-muted));font-variant-numeric:tabular-nums;">${escapeHtml(when)}</span>` : '');
 }
 
 function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
