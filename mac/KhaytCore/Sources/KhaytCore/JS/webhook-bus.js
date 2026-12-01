@@ -159,7 +159,7 @@
   /**
    * Retry policy (lib/send-retry.js). 2xx is success. A permanent answer stops at once: a 4xx
    * but 408/425/429 (410 Gone among them; the caller also disables the subscription on 410).
-   * Anything else (no answer, 408/425/429, 5xx) retries until 48 h after the first failed try:
+   * Anything else (no answer, 408/425/429, 5xx) retries while the NEXT try lands inside 48 h of the first failed one:
    * `firstFailedAtMs` (the pending entry's firstAttemptAt) and `nowMs` when the caller has them;
    * without them, until the tries the ladder makes in 48 h (MAX_ATTEMPTS).
    */
@@ -168,7 +168,8 @@
     if (SR.isPermanentStatus(status)) return false;
     if (firstFailedAtMs != null && isFinite(Number(firstFailedAtMs))) {
       const now = nowMs != null && isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
-      return !SR.givenUp(Number(firstFailedAtMs), now);
+      // Retried only if the NEXT try still lands inside 48 h of the first failed one.
+      return !SR.givenUp(Number(firstFailedAtMs), now, Number(attempt) || 1);
     }
     return (Number(attempt) || 1) < MAX_ATTEMPTS;
   }
@@ -206,19 +207,22 @@
     const now = typeof nowMs === 'number' ? nowMs : Date.now();
     const all = Array.isArray(pending) ? pending : [];
     const prev = all.find(p => p && p.id === entry.id);
+    // `waitingOnGate`: held by the shop's "make no internet calls" switch, not failed. Its 48 h
+    // has not started, so none is invented here (one it already had is kept).
     const firstAttemptAt = (entry && typeof entry.firstAttemptAt === 'string' && entry.firstAttemptAt)
       || (prev && typeof prev.firstAttemptAt === 'string' && prev.firstAttemptAt)
-      || new Date(now).toISOString();
+      || (entry && entry.waitingOnGate ? null : new Date(now).toISOString());
     const list = all.filter(p => p && p.id !== entry.id);
-    list.push({
+    const next = {
       id: entry.id,
       subscriptionId: entry.subscriptionId,
       event: entry.event,
       payload: entry.payload || {},
       attempt: entry.attempt || 1,
-      firstAttemptAt,
       nextAttemptAt: new Date(now + (delayMs || 0)).toISOString(),
-    });
+    };
+    if (firstAttemptAt) next.firstAttemptAt = firstAttemptAt;
+    list.push(next);
     return list.length > PENDING_CAP ? list.slice(list.length - PENDING_CAP) : list;
   }
 

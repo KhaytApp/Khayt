@@ -85,19 +85,36 @@ test('shouldRetry: 2xx done; a 4xx but 408/425/429 is permanent (410 among them)
   assert.equal(B.isGone(500), false);
 });
 
-test('shouldRetry gives up 48 h after the first failed try, however many tries that took', () => {
+test('shouldRetry: no try is ever made past 48 h from the first failed one, however many tries that took', () => {
   const first = Date.parse('2026-12-01T09:00:00Z');
-  assert.equal(B.shouldRetry(503, 3, first, first + 47 * H), true);
-  assert.equal(B.shouldRetry(503, 3, first, first + 48 * H), false, 'a Mac asleep for two days: given up, not tried 13 more times');
+  assert.equal(B.shouldRetry(503, 3, first, first + 47 * H), true, 'the next try (30 min on) is inside 48 h');
+  assert.equal(B.shouldRetry(503, 5, first, first + 43 * H), false, 'the next try would be at 49 h: given up now, not tried at 49 h');
+  assert.equal(B.shouldRetry(503, 3, first, first + 48 * H), false, 'a Mac asleep for two days: given up');
   assert.equal(B.shouldRetry(503, 40, first, first + H), true, 'the clock decides when it is known, not the count');
-  // a caller with no first-try time: the tries the ladder makes in 48 h
-  assert.equal(B.MAX_ATTEMPTS, 13);
-  assert.equal(B.shouldRetry(503, 12), true);
-  assert.equal(B.shouldRetry(503, 13), false);
-  // following the ladder on time, the last try lands just past 48 h, and that one gives up
-  let t = first, attempt = 1;
-  while (B.shouldRetry(503, attempt, first, t)) { attempt++; t += B.backoffDelayMs(attempt); }
+  // a caller with no first-try time: the tries the ladder makes inside 48 h
+  assert.equal(B.MAX_ATTEMPTS, 12);
+  assert.equal(B.shouldRetry(503, 11), true);
+  assert.equal(B.shouldRetry(503, 12), false);
+  // following the ladder on time: every try lands inside 48 h (the last at 44 h 36 min), and
+  // the count and the clock agree on how many there are
+  let t = first, attempt = 1, last = first;
+  while (B.shouldRetry(503, attempt, first, t)) { attempt++; t += B.backoffDelayMs(attempt); last = t; }
+  assert.ok(last - first <= 48 * H, `a try at ${((last - first) / H).toFixed(1)} h`);
+  assert.equal(last - first, 44 * H + 36 * MIN);
   assert.equal(attempt, B.MAX_ATTEMPTS, 'the count and the clock agree when every try is on time');
+});
+
+test('a delivery held by the shop\'s internet switch waits: its 48 h does not start, and one it had is kept', () => {
+  const now = Date.parse('2026-12-01T09:00:00Z');
+  const q = B.schedulePending([], { id: 'd1', subscriptionId: 's1', event: 'e', attempt: 1, waitingOnGate: true }, 60_000, now);
+  assert.equal(q.length, 1);
+  assert.equal(q[0].attempt, 1, 'no try used');
+  assert.equal(q[0].firstAttemptAt, undefined, 'the clock has not started');
+  assert.equal(q[0].nextAttemptAt, '2026-12-01T09:01:00.000Z', 'looked at again in a minute');
+  const had = B.schedulePending([{ id: 'd2', subscriptionId: 's1', attempt: 3, firstAttemptAt: '2026-12-01T08:00:00.000Z' }],
+    { id: 'd2', subscriptionId: 's1', event: 'e', attempt: 3, waitingOnGate: true }, 60_000, now);
+  assert.equal(had[0].firstAttemptAt, '2026-12-01T08:00:00.000Z');
+  assert.equal(had.length, 1);
 });
 
 test('a delivery queued under the OLD policy (no firstAttemptAt): it keeps its id and its due time, is not doubled, and starts its 48 h at its next re-queue', () => {

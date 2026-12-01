@@ -200,13 +200,13 @@ function disableWebhookSubscription(subId, reason) {
 async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
   const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
   if (!Bus) return;
-  const firstAt = (typeof firstAttemptAt === 'string' && Number.isFinite(Date.parse(firstAttemptAt))) ? firstAttemptAt : new Date().toISOString();
+  const startedAt = (typeof firstAttemptAt === 'string' && Number.isFinite(Date.parse(firstAttemptAt))) ? firstAttemptAt : null;
   // The event webhook's body IS its envelope (lib/webhooks.js), with no
   // `payload` inside: what is logged, retried and resent is the whole body,
   // or a retry after a restart would send an empty one.
   const isEnvelope = Bus.isEventWebhook ? Bus.isEventWebhook(sub) : String(sub.id || '').startsWith('event:');
   const kept = isEnvelope ? body : (body.payload || {});
-  let status, error;
+  let status, error, blocked = false;
   try {
     // A subscription with no secret of its own signs with the shop's one
     // signing secret (`KhaytWebhookBus.subscriptionSecret`) — the Mac stores
@@ -216,10 +216,21 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
     const r = await window.hubAPI?.fireWebhook?.(sub.url, body.event, body, secret);
     status = r && r.status;
     if (r && r.ok === false) error = r.error || `HTTP ${status || '?'}`;
+    blocked = !!(r && r.ok === false && r.error === 'outbound.blocked');
   } catch (e) {
     error = String(e && e.message || e);
   }
   const okDelivered = !error;
+  // Refused by the shop's own "make no internet calls" switch: it WAITS (correctness review,
+  // Dec 1). No try is used and the 48 h clock does not start; it is looked at again in a
+  // minute, at the same attempt, as the Mac's queue holds it while the gate is shut.
+  if (blocked) {
+    persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
+    setTimeout(() => { deliverWebhook(sub, body, attempt, startedAt || undefined); }, 60_000);
+    return;
+  }
+  // The first failed try starts the 48 h (a retry carries it; one queued before this rule starts now).
+  const firstAt = startedAt || new Date().toISOString();
   const retry = !okDelivered && Bus.shouldRetry(status, attempt, Date.parse(firstAt), Date.now());
   recordWebhookDelivery(Bus.deliveryRecord({
     id: body.id, subscriptionId: sub.id, event: body.event, at: new Date().toISOString(),
