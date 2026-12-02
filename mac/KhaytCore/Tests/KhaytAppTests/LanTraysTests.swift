@@ -317,6 +317,39 @@ struct LanTraysTests {
         #expect(Self.rows(await shop.phoneTrays("U1").1).map { $0["linked"] as? String } == ["S1", "S9", nil, nil])
     }
 
+    /// The recorded U1 answer with a card id on heads 1 and 2.
+    static let withUids: String = {
+        guard var root = try? JSONSerialization.jsonObject(with: Data(recorded.utf8)) as? [String: Any],
+              var result = root["result"] as? [String: Any], var status = result["status"] as? [String: Any],
+              var detect = status["filament_detect"] as? [String: Any], var info = detect["info"] as? [[String: Any]]
+        else { return recorded }
+        info[0]["CARD_UID"] = [0x04, 0xA1, 0xB2, 0xC3]
+        info[1]["CARD_UID"] = [0x04, 0x11, 0x22, 0x33]
+        detect["info"] = info; status["filament_detect"] = detect; result["status"] = status; root["result"] = result
+        return String(decoding: try! JSONSerialization.data(withJSONObject: root), as: UTF8.self)
+    }()
+
+    /// Upgrade review MED-1 (Dec 2): the shared rule matches a spool by its
+    /// tag's uid first, and the Mac never recorded one on link or create.
+    @Test("a link and a new spool keep the tag's id, so the next read finds the spool by it")
+    func keepsTheTagUid() async throws {
+        let s1 = Self.spool("S1", "PLA", "#080A0D", brand: "Polymaker")
+        let (shop, _) = Self.shop(Self.book(spools: [s1]), answer: Self.withUids)
+        let rows = Self.rows(await shop.phoneTrays("U1").1)
+        let key1 = try #require(rows[0]["key"] as? String), key2 = try #require(rows[1]["key"] as? String)
+        #expect(await shop.phoneLinkTray("U1", head: 1, body: Self.body(["seen": key1, "spoolId": "S1"])).0 == 200)
+        let (made, text) = await shop.phoneLinkTray("U1", head: 2, body: Self.body(["seen": key2, "create": true]))
+        #expect(made == 201, Comment(rawValue: text))
+        let shelf = Shop.rows(try #require(shop.trayBookForTests), "inventory")
+        guard case .object(let linked) = shelf[0], case .object(let new) = shelf[1] else { Issue.record("shape"); return }
+        #expect(linked["tagUids"] == .array([.string("04A1B2C3")]), Comment(rawValue: "\(String(describing: linked["tagUids"]))"))
+        #expect(new["tagUids"] == .array([.string("04112233")]), Comment(rawValue: "\(String(describing: new["tagUids"]))"))
+        // Linking the same spool again adds nothing.
+        #expect(await shop.phoneLinkTray("U1", head: 1, body: Self.body(["seen": key1, "spoolId": "S1"])).0 == 200)
+        guard case .object(let again) = Shop.rows(try #require(shop.trayBookForTests), "inventory")[0] else { return }
+        #expect(again["tagUids"] == .array([.string("04A1B2C3")]))
+    }
+
     @Test("\"Add spool from the tag\" adds one spool, with no price, and links it")
     func creates() async throws {
         let s1 = Self.spool("S1", "PLA", "#080A0D", brand: "Polymaker")

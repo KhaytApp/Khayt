@@ -98,7 +98,8 @@ extension Shop {
     /// `head` counts from zero. False, with `moveProblem` saying why, when
     /// nothing was written.
     @discardableResult
-    func linkHead(_ machineId: String, head: Int, choice: TrayChoice, prefill: KhaytEngine.HeadRow.Prefill?) async -> Bool {
+    func linkHead(_ machineId: String, head: Int, choice: TrayChoice, prefill: KhaytEngine.HeadRow.Prefill?,
+                  uid: String? = nil) async -> Bool {
         // Linking edits the machine's record: the printer's connection, to the lock. Adding a spool is inventory/create.
         guard permittedPrinter("connection") else { return false }
         if choice == .create { guard permitted("inventory", "create") else { return false } }
@@ -113,7 +114,7 @@ extension Shop {
         do {
             if var book = trayBookForTests {
                 _ = try await Self.linkTray(into: &book, machineId: machineId, head: head + 1, choice: choice, prefill: fill,
-                                            engine: engine, newId: Self.uid("INV"), today: Self.today())
+                                            engine: engine, newId: Self.uid("INV"), today: Self.today(), uid: uid)
                 trayBookForTests = book
                 return true
             }
@@ -124,7 +125,7 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 _ = try await Self.linkTray(into: &root, machineId: machineId, head: head + 1, choice: choice, prefill: fill,
-                                            engine: engine, newId: Self.uid("INV"), today: Self.today())
+                                            engine: engine, newId: Self.uid("INV"), today: Self.today(), uid: uid)
             }
             await load(source)
             return true
@@ -495,7 +496,7 @@ struct LinkHeadSheet: View {
                     saving = true
                     Task {
                         let ok = await shop.linkHead(machineId, head: row.head, choice: chosen == Self.new ? .create : .link(chosen),
-                                                     prefill: row.prefill)
+                                                     prefill: row.prefill, uid: row.uid)
                         saving = false
                         if ok { await done(); dismiss() }
                     }
