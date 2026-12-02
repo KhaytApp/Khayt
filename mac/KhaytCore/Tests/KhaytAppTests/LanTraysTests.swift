@@ -98,6 +98,34 @@ struct LanTraysTests {
         #expect(bench.trayCalls.calls == before)
     }
 
+    /// Pre-release review M3 (Dec 2): a retried "add spool" made a second
+    /// spool, relinked the head to it and orphaned the first.
+    @Test("a retried link with the same Idempotency-Key runs once and replays the first answer, signed")
+    func retryLinksOnce() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        let phone = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "Op")
+        let path = "/api/printer/M1/trays/2/spool"
+        func send(_ key: String, _ body: Data = Self.link) async throws -> LanServerTests.Bench.Reply {
+            var headers = phone.headers("POST", path, body: body)
+            headers["Idempotency-Key"] = key
+            return try await bench.send("POST", path, body: body, headers: headers, timeout: 30)
+        }
+        let first = try await send("tray-0001")
+        let again = try await send("tray-0001")
+        #expect(first.status == 200, Comment(rawValue: first.text))
+        #expect(bench.trayCalls.calls.filter { $0.hasPrefix("link") }.count == 1, "the retry linked again")
+        #expect(again.status == first.status && again.body == first.body)
+        #expect(again.headers["idempotency-replayed"] == "true")
+        #expect(again.headers["x-khayt-reply-mac"] != nil, "the replay is signed for the phone, as the first was")
+        // The same key with another body is refused, as on the create routes.
+        let other = try await send("tray-0001", Data(#"{"seen":"k2","create":true}"#.utf8))
+        #expect(other.status == 422, "same route and key, another body: reused")
+        // Another key links again.
+        _ = try await send("tray-0002")
+        #expect(bench.trayCalls.calls.filter { $0.hasPrefix("link") }.count == 2)
+    }
+
     @Test("both answers are signed for the phone that asked, and the PIN-only refusal is not")
     func signed() async throws {
         let bench = try await PhoneRolesTests.bench()

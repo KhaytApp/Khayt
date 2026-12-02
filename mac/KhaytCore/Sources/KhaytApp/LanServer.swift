@@ -1690,8 +1690,13 @@ final class LanServer {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
             let asked = Self.trayLinkPath(path)!
-            let (status, body) = await host.linkTray!(asked.id, asked.head, request.body)
-            return signedForPhone(.json(status, body), request)
+            // Idempotency-Key: a retry replays the first answer instead of
+            // adding a second spool (`once`, review M3).
+            let answer = await once(request, path: path) {
+                let (status, body) = await host.linkTray!(asked.id, asked.head, request.body)
+                return .json(status, body)
+            }
+            return signedForPhone(answer, request)
 
         // ── PRINTED OUTSIDE KHAYT, FROM A PHONE (page 29, frame 6) ───────
         //
