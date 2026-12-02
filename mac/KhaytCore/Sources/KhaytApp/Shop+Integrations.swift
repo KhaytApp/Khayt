@@ -98,7 +98,11 @@ extension Shop {
         let delivery: KhaytEngine.WebhookDelivery
         let status: Int?
         let error: String?
-        var ok: Bool { error == nil && status.map { (200..<300).contains($0) } == true }
+        /// Not sent: "Make no internet calls" refused it. Not a failure —
+        /// no try is used and its 48 h does not start (`recordWebhookAttempts`).
+        /// `error` then says the switch is on, for the resend and test buttons.
+        var blocked = false
+        var ok: Bool { !blocked && error == nil && status.map { (200..<300).contains($0) } == true }
     }
 
     func attemptWebhook(_ one: KhaytEngine.WebhookDelivery) async -> WebhookTry {
@@ -108,6 +112,13 @@ extension Shop {
         }
         guard !webhookInFlight.contains(one.deliveryId) else {
             return WebhookTry(delivery: one, status: nil, error: words.callIt("mac.hook_in_flight"))
+        }
+        // ASKED BEFORE SENDING (#2907 read): refused by the gate, `deliver`
+        // threw and the refusal was recorded as a failed try — a move made
+        // with the switch on started the 48 h at the move and used a try.
+        guard outboundGate.verdict(.webhooks).allowed else {
+            // The switch's own sentence, for the resend and test buttons.
+            return WebhookTry(delivery: one, status: nil, error: words.callIt("mac.net_row_on"), blocked: true)
         }
         webhookInFlight.insert(one.deliveryId)
         defer { webhookInFlight.remove(one.deliveryId) }
@@ -129,7 +140,24 @@ extension Shop {
     /// logged — a test ping is not a delivery, as on the desktop.
     func recordWebhookAttempts(_ tries: [WebhookTry]) async {
         // lock: system — the log of deliveries the shop's own action already made, and their retries
-        let logged = tries.filter { !($0.delivery.subscriptionId ?? "").isEmpty }
+        let subscribed = tries.filter { !($0.delivery.subscriptionId ?? "").isEmpty }
+        // A try the gate refused is not a try (the desktop's `blocked`): no
+        // log line, no attempt used, no 48 h started. One already on the
+        // queue — a move's owed copy — is left exactly as it is; one that is
+        // not is parked there with `waitingOnGate` (no firstAttemptAt), to be
+        // sent when the switch is off.
+        let held = subscribed.filter(\.blocked).map(\.delivery)
+        if !held.isEmpty, let engine {
+            let nowMs = Date().timeIntervalSince1970 * 1000
+            _ = await updateSettingsOnDisk() { settings in
+                let queued = Set(Self.pendingIds(settings["webhooks"]))
+                let fresh = held.filter { !queued.contains($0.deliveryId) }
+                guard !fresh.isEmpty else { return }
+                settings["webhooks"] = try await engine.webhookOwedPending(
+                    webhooks: settings["webhooks"] ?? .object([:]), deliveries: fresh, nowMs: nowMs, graceMs: 60_000)
+            }
+        }
+        let logged = subscribed.filter { !$0.blocked }
         guard !logged.isEmpty, let engine else { return }
         var soonest: Double?
         let at = ISO8601DateFormatter().string(from: Date())
@@ -152,6 +180,12 @@ extension Shop {
                 await self?.retryDueWebhooks()
             }
         }
+    }
+
+    /// The ids on the retry queue (`settings.webhooks.pending`).
+    nonisolated static func pendingIds(_ webhooks: JSONValue?) -> [String] {
+        guard case .object(let wh)? = webhooks, case .array(let list)? = wh["pending"] else { return [] }
+        return list.compactMap { if case .object(let p) = $0 { return plainString(p["id"]) }; return nil }
     }
 
     /// Send every queued retry whose time has come, including ones that came
