@@ -224,8 +224,13 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
   // Refused by the shop's own "make no internet calls" switch: it WAITS (correctness review,
   // Dec 1). No try is used and the 48 h clock does not start; it is looked at again in a
   // minute, at the same attempt, as the Mac's queue holds it while the gate is shut.
+  // SAVED ONCE (release review Dec 2, MED-2): every minute after, it is looked at again from
+  // memory. Re-saving it moved only its nextAttemptAt, and wrote the whole book each minute.
+  // A launch re-arms it from what was saved (resumePendingWebhooks).
   if (blocked) {
-    persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
+    const saved = typeof Bus.alreadyPending === 'function'
+      && Bus.alreadyPending((settings.webhooks || {}).pending, body.id, attempt, startedAt);
+    if (!saved) persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
     setTimeout(() => { deliverWebhook(sub, body, attempt, startedAt || undefined); }, 60_000);
     return;
   }
