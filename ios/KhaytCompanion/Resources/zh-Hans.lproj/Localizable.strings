@@ -1723,6 +1723,7 @@
 "tray.why.read-only" = "Mac 正在显示示例店铺，无法更改。";
 "tray.why.not-saved" = "Mac 暂时无法保存。请重试。";
 "tray.why.busy" = "Mac 上的应用正在启动。请稍后重试。";
+"tray.why.in-flight" = "Mac 仍在添加。请稍后再试。";
 "tray.why.role-scope" = "这部手机的角色不能执行此操作。请询问店主。";
 "tray.why.device-key-required" = "这部手机需要先与 Mac 重新配对。";
 "tray.why.no-trays" = "这台打印机此处目前没有可读取的标签。";

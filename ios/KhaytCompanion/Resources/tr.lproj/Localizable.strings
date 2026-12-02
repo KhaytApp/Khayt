@@ -1723,6 +1723,7 @@
 "tray.why.read-only" = "Mac örnek atölyeyi gösteriyor; değiştirilemez.";
 "tray.why.not-saved" = "Mac şu anda kaydedemedi. Yeniden deneyin.";
 "tray.why.busy" = "Mac’teki uygulama başlatılıyor. Birazdan yeniden deneyin.";
+"tray.why.in-flight" = "Mac hâlâ ekliyor. Birazdan yeniden deneyin.";
 "tray.why.role-scope" = "Bu telefonun rolü buna izin vermiyor. Sahibine sorun.";
 "tray.why.device-key-required" = "Bu telefonun önce Mac ile yeniden eşleşmesi gerekiyor.";
 "tray.why.no-trays" = "Bu yazıcıda şu anda orada okunacak etiket yok.";

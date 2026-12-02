@@ -36,6 +36,57 @@ final class IdempotencyKeyTests: XCTestCase {
         XCTAssertEqual(KeyedMac.bodies[0], KeyedMac.bodies[1], "the same bytes, so the server does not answer 422")
     }
 
+    /// "Add spool" from a head's tag (#2897 on the Mac): a retry after no
+    /// answer is the same ask with the same key, so a Mac that already added
+    /// the spool replays it rather than adding a second. Another ask, or
+    /// another head, is a new key. A Mac without #2897 ignores the header.
+    func testAddingASpoolFromATagAgainAfterNoAnswerSendsTheSameKey() async throws {
+        let s = ConnectionSettings()
+        let saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.device, s.macIdentityKey)
+        defer { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.device, s.macIdentityKey) = saved }
+        s.host = "khayt-keyed.invalid"; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.macIdentityKey = "test-identity"
+        s.device = .init(deviceId: "dev_test", key: Data(repeating: 7, count: 32).base64EncodedString(), identityKey: "test-identity")
+        let api = KhaytAPIClient(settings: s, protocols: [KeyedMac.self], withBook: false)
+
+        KeyedMac.timeOutFirst = true
+        let first = await api.setTraySpool(machineId: "M-1", head: 0, seen: "k-1", .create, form: "S")
+        XCTAssertEqual(first, .noAnswer)
+        _ = await api.setTraySpool(machineId: "M-1", head: 0, seen: "k-1", .create, form: "S")
+        _ = await api.setTraySpool(machineId: "M-1", head: 0, seen: "k-1", .link(spoolId: "INV-1"), form: "S")
+        _ = await api.setTraySpool(machineId: "M-1", head: 1, seen: "k-1", .create, form: "S")
+        XCTAssertEqual(KeyedMac.keys.count, 4)
+        XCTAssertNotNil(KeyedMac.keys[0])
+        XCTAssertEqual(KeyedMac.keys[0], KeyedMac.keys[1], "the same ask again is the same request")
+        XCTAssertEqual(KeyedMac.bodies[0], KeyedMac.bodies[1], "the same bytes, so the Mac does not answer 422")
+        XCTAssertNotEqual(KeyedMac.keys[1], KeyedMac.keys[2], "a different ask is a new one")
+        XCTAssertNotEqual(KeyedMac.keys[1], KeyedMac.keys[3], "another head is its own")
+    }
+
+    /// Once the Mac has answered, the action is over: asking again later is a
+    /// new ask, never a replay of the first answer.
+    func testAnAnsweredAskLetsItsKeyGo() {
+        let (api, restore) = client()
+        defer { restore() }
+        let body = Data("{}".utf8)
+        let a = api.idempotency(form: "T", body: body)
+        XCTAssertEqual(api.idempotency(form: "T", body: body), a)
+        api.forgetIdempotency(form: "T")
+        XCTAssertNotEqual(api.idempotency(form: "T", body: body), a)
+        api.forgetIdempotency(form: nil)
+    }
+
+    /// The Mac still doing the first ask answers 409 idempotency_in_flight:
+    /// "still working", never "unreachable".
+    func testTheMacStillWorkingOnItIsSaidSo() {
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        let busy = PrinterTrays.outcome(status: 409, body: Data(#"{"error":"idempotency_in_flight"}"#.utf8))
+        XCTAssertEqual(busy, .refused("in-flight"))
+        XCTAssertEqual(PrinterTrays.words("in-flight"), "The Mac is still adding it. Try again in a moment.")
+        XCTAssertEqual(PrinterTrays.outcome(status: 409, body: Data(#"{"reason":"changed","trays":[]}"#.utf8)), .changed([]))
+    }
+
     func testAFormEditedSinceGetsANewKeyAndAnotherFormItsOwn() async throws {
         let (api, restore) = client()
         defer { restore() }

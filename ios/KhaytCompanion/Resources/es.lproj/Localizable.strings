@@ -1723,6 +1723,7 @@
 "tray.why.read-only" = "El Mac muestra la tienda de muestra, que no se puede cambiar.";
 "tray.why.not-saved" = "El Mac no pudo guardarlo ahora. Inténtalo de nuevo.";
 "tray.why.busy" = "La app del Mac se está iniciando. Inténtalo en un momento.";
+"tray.why.in-flight" = "El Mac todavía la está añadiendo. Vuelve a intentarlo en un momento.";
 "tray.why.role-scope" = "El rol de este teléfono no lo permite. Pregunta al propietario.";
 "tray.why.device-key-required" = "Este teléfono necesita emparejarse de nuevo con el Mac primero.";
 "tray.why.no-trays" = "Esta impresora no tiene ahora ninguna etiqueta que leer ahí.";

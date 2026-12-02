@@ -1723,6 +1723,7 @@
 "tray.why.read-only" = "Le Mac affiche l’atelier d’exemple, qui ne peut pas être modifié.";
 "tray.why.not-saved" = "Le Mac n’a pas pu l’enregistrer pour le moment. Réessayez.";
 "tray.why.busy" = "L’app démarre sur le Mac. Réessayez dans un instant.";
+"tray.why.in-flight" = "Le Mac est encore en train de l’ajouter. Réessayez dans un instant.";
 "tray.why.role-scope" = "Le rôle de ce téléphone ne le permet pas. Demandez au propriétaire.";
 "tray.why.device-key-required" = "Ce téléphone doit d’abord être de nouveau jumelé avec le Mac.";
 "tray.why.no-trays" = "Cette imprimante n’a plus d’étiquette à lire à cet endroit.";
