@@ -140,8 +140,10 @@
       return;
     }
     const out = await sendCustomerUpdate(order, msg);
+    // Held by "make no internet calls": quiet (it waits on the gate; the Internet use page says so).
+    const blocked = !!out && ((out.res && out.res.error === 'outbound.blocked') || out.error === 'outbound.blocked');
     if (out.ok) toast(t('cu.sent', { m }), 'success', 4000);
-    else if (!out.inFlight) toast(t('cu.not_sent', { m }) + ' ' + out.text, 'warning', 7000);
+    else if (!out.inFlight && !blocked) toast(t('cu.not_sent', { m }) + ' ' + out.text, 'warning', 7000);
     // Returned: an owed message's drain reads the answer to retry a failed send (renderer/lan-owed-drain.js).
     return out;
   }

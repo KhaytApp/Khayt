@@ -74,6 +74,9 @@ async function autoSendEmailNotification(order, newStatus) {
       toast(t('notify.email_sent'), 'success', 2000);
     } else if (result?.fallback && result?.mailtoUrl) {
       // mailto fallback — no toast
+    } else if (result?.error === 'outbound.blocked') {
+      // Held by the shop's own "make no internet calls": not a failure to announce (the Internet
+      // use page says what waits). An owed one waits on the gate (lan-owed-drain.js).
     } else {
       const msg = result?.error || t('notify.email_failed') || 'Email notification failed';
       console.warn('autoSendEmailNotification:', msg);

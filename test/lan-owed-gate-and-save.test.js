@@ -123,3 +123,29 @@ test('lib: a blocked outcome waits on the gate (no due time); a later real failu
   assert.equal(L.isSendEffect({ type: 'customer_update' }), true);
   assert.equal(L.isSendEffect({ type: 'deduct_filament' }), false);
 });
+
+test('WhatsApp: a send the switch refuses is said as BLOCKED (it waits on the gate), not as no answer (review of #2895)', async () => {
+  const Hook = require('../lib/outbound-hook.js');
+  const Sms = require('../lib/sms.js');
+  const sandbox = { console, KhaytLanOwed: L, window: { hubAPI: {} } };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/lan-owed-drain.js'), 'utf8'), sandbox);
+  const outcomeOfSend = sandbox.KhaytLanOwedDrain.outcomeOfSend;
+  const cfg = { phoneNumberId: '1234567890', token: 'TEST_TOKEN_not_a_real_one_0000' };   // well-formed (20+), fake
+  const msg = { to: '966500000000', template: { name: 'job_ready', language: 'ar' }, params: [] };
+  try {
+    Hook.setOutboundGate(async (purpose) => { const e = new Error(`outbound blocked: ${purpose} (offline)`); e.code = 'outbound.blocked'; throw e; });
+    const r = await Sms.sendWhatsappTemplate(cfg, msg, { fetchImpl: async () => { throw new Error('must not be reached'); } });
+    assert.equal(r.ok, false);
+    assert.equal(r.error, 'outbound.blocked');
+    // As sendCustomerUpdate hands it to the drain: { ok:false, text, res }.
+    assert.deepEqual(JSON.parse(JSON.stringify(outcomeOfSend({ ok: false, text: '', res: r }))), { kind: 'blocked' });
+    // Any other failure (no answer) is still a retry, as before.
+    Hook.setOutboundGate(async () => undefined);
+    const n = await Sms.sendWhatsappTemplate(cfg, msg, { fetchImpl: async () => { throw new Error('ECONNRESET'); } });
+    assert.deepEqual(JSON.parse(JSON.stringify(outcomeOfSend({ ok: false, text: '', res: n }))), { kind: 'network' });
+  } finally {
+    Hook.setOutboundGate(null);
+  }
+});
