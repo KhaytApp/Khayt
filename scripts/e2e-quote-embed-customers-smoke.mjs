@@ -134,11 +134,12 @@ try {
   const delAt = seen.findIndex((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q1');
   ok(delAt > fileAt && fileAt >= 0, 'and only then the request deleted');
   ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/s1'), 'the store order is left alone');
-  const q = await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q1'); return o && { status: o.status, sent: o.quoteSentAt, at: o.intakeAt, files: o.attachedFiles, note: o.internalNotes }; });
+  const q = await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q1'); return o && { status: o.status, sent: o.quoteSentAt, at: o.intakeAt, files: o.attachedFiles, note: o.internalNotes, client: o.clientId, match: o.contactMatch }; });
   ok(q && q.status === 'quote' && q.sent === null, 'a quote, not sent to anyone');
   ok(q && q.at === '2026-12-01T09:00:00.000Z', 'stamped with the request and when it was filed');
   ok(q && q.files.length === 1 && q.files[0].fromVisitor === true && q.files[0].size === MODEL.length, 'the checked file is attached, marked as the visitor\'s');
   ok(q && /imported automatically/.test(q.note), 'labelled as imported automatically');
+  ok(q && q.client === 'c1' && q.match === 'email' && /Put on Sara Example because the request gave their email/.test(q.note), 'put on Sara, whose email it gave, and marked for a person to check');
   const onDisk = await window.evaluate(async () => { const s = await window.hubAPI.loadStore(); return !!(s && (s.printLog || []).some((o) => o.intakeId === 'q1')); });
   ok(onDisk, 'the quote is in the book on disk');
   ok(await waitFor(() => window.evaluate(() => /1 request came in as a quote/.test(document.getElementById('quoteFormEmbedSection').textContent))), 'the card says what came in');
