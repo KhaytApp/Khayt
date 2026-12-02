@@ -35,16 +35,18 @@
       if (!e) continue;   // no protocol, or not set up: the shop plans it by hand (free)
       const heard = !!(e.state || e.progress != null || e.timeRemaining != null);
       const printing = PC && PC.isPrintingState ? PC.isPrintingState(e.state) : /^printing/i.test(String(e.state || ''));
-      if (!e.error && printing) {
+      // Never heard from, or past the grace: not answering. A printer that HAS answered keeps its
+      // last good reading for a couple of misses (PC.isOffline; the cache keeps state, progress and
+      // time left through a failure), as the cards and the Mac do. One missed poll used to drop a
+      // printing machine's reading, so its row went "not known" for that cycle (review, Dec 2).
+      const offline = e.error && e.errorCode !== 'not-set-up'
+        && (!heard || !PC || !PC.isOffline || PC.isOffline(e, OFFLINE_AFTER));
+      if (printing && !offline) {
         const seen = { progress: Number(e.progress) || 0 };
         if (e.timeRemaining != null && Number.isFinite(Number(e.timeRemaining))) seen.timeRemaining = Number(e.timeRemaining);
         live[m.id] = seen;
         continue;
       }
-      // Never heard from, or past the grace: not answering. A printer that HAS answered keeps its
-      // last good reading for a couple of misses (PC.isOffline), as the cards do.
-      const offline = e.error && e.errorCode !== 'not-set-up'
-        && (!heard || !PC || !PC.isOffline || PC.isOffline(e, OFFLINE_AFTER));
       if (offline) live[m.id] = { error: String(e.error) };
     }
     return live;

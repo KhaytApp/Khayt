@@ -339,7 +339,10 @@ function band(input) {
     let cursor = now;
     if (running) {
       const endsAt = endOfRunning(running, reading, now);
-      const startsAt = endsAt - hoursOf(running) * HOUR;
+      // At least now → its end. A job with no printTime (hoursOf 0) whose printer reports
+      // the time left used to start AT its end: a zero-width block, the machine shown free
+      // for those hours and a false gap at the start of the band (feature review, Dec 2).
+      const startsAt = Math.min(now, endsAt - hoursOf(running) * HOUR);
       // Every block carries the same fields, including the two that can only
       // be false here: a running job is neither beyond the window nor waiting
       // on stock. A shape that varies by kind is one a typed caller has to

@@ -25,7 +25,7 @@ test('liveReadings: the Mac\'s rule (Shop+Library liveReadings)', () => {
     a: { state: 'printing', progress: 40, timeRemaining: 18480 },                 // printing: its reading
     b: { state: 'idle', progress: 0 },                                             // idle: nothing (free)
     c: { error: 'timeout', consecutiveFailures: 1 },                               // never heard from: not answering
-    d: { state: 'printing', progress: 10, error: 'timeout', consecutiveFailures: 1 }, // heard, one miss: grace, nothing
+    d: { state: 'printing', progress: 10, error: 'timeout', consecutiveFailures: 1 }, // heard, one miss: its last good reading
     e: { error: 'timeout', state: 'idle', consecutiveFailures: 5 },                // heard, past the grace: not answering
     g: { error: 'not set up', errorCode: 'not-set-up' },                           // not set up: planned by hand
   };
@@ -33,7 +33,9 @@ test('liveReadings: the Mac\'s rule (Shop+Library liveReadings)', () => {
   assert.deepEqual(live.a, { progress: 40, timeRemaining: 18480 });
   assert.equal(live.b, undefined);
   assert.deepEqual(live.c, { error: 'timeout' });
-  assert.equal(live.d, undefined, 'a printer that has answered keeps its grace');
+  // The Mac's PrinterWatch.heard returns `lastGood` for a few misses: a printing machine keeps its
+  // reading through one missed poll (this said "nothing" until the review of Dec 2 found it).
+  assert.deepEqual(live.d, { progress: 10 }, 'a printer that has answered keeps its last good reading through its grace');
   assert.deepEqual(live.e, { error: 'timeout' });
   assert.equal(live.g, undefined);
   const MS = require('../lib/machine-status');
