@@ -1,1 +1,0 @@
-- **A Full Spectrum or many-colour file no longer crashes Snapmaker Orca when it opens.** Paint for the 18th colour and beyond was written in a way Orca reads differently, so it misread the rest of the painted model and could crash on import. Khayt now writes and reads painted colours exactly as Orca does, for any number of colours.

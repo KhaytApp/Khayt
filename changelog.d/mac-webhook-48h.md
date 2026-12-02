@@ -1,1 +1,0 @@
-- **Mac: a webhook that keeps failing is given up 48 hours after its first failure, as on the desktop.** The Mac counted only tries, so a Mac closed over a weekend went on sending days-old status events. A webhook owed by a move starts its 48 hours at its first failed send, never at the move or while "Make no internet calls" is on.

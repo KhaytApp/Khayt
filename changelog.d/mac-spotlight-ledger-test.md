@@ -1,1 +1,0 @@
-- **(Maintainers) Mac (tests only): the Spotlight ledger tests no longer pick up another test's Spotlight withdrawal** when the suites run in parallel.

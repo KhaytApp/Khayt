@@ -1,1 +1,0 @@
-- **A credit note is made out to the customer, as the invoice was.** For a job linked to a customer, the credit note printed the job's name where the customer's should be, with their phone and email underneath. It now names the customer, in your chosen language, as the invoice does. Jobs with no linked customer are unchanged.

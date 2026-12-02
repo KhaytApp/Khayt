@@ -1,1 +1,0 @@
-- **(Maintainers) Tests: the PIN-recovery end-to-end test waits for what it checks.** Every wait has a 20-second limit instead of 5, waits on the real signal (the pad closing after both saves; each wrong code's own answer instead of a fixed pause), and on a timeout prints where the pad was. No check was loosened.

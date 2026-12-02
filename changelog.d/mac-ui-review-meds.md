@@ -1,5 +1,0 @@
-- **Mac: the paired-phones note says what a PIN change really does.** Phones paired with the PIN are signed out; phones paired by code and paired slicers stay until you sign them out.
-- **Mac: the Machines header reads properly.** "Free time counts 2 of 5 machines · 3 can’t be timed" in place of "over 2 of your machines — 3 not answering".
-- **Mac: Reports no longer shows two different "Net income" figures.** The cash-flow total is now called **Net cash**.
-- **Mac: pairing and sign-out notes point to pairing by code.** Re-pairing with the LAN PIN makes a phone the owner, so the notes now say to pair again by code, and the Pair a phone hint names the phone's own button.
-- **Mac (Arabic): «الطلب» for job in the time-lapse proof lines, and «الماك» in the Live Activities note.**

@@ -1,1 +1,0 @@
-- **Windows/Linux: paired slicers stay paired when the PIN changes.** A slicer pairs by its check number and doesn't use the PIN, so turning "Accept files from slicers" off and on again, or changing the owner PIN, leaves every paired OrcaSlicer paired, as phones paired by code are. Sign out… in Connected apps signs one out.

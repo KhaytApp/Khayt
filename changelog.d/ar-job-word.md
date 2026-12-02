@@ -1,1 +1,0 @@
-- **Windows/Linux, Arabic: a job is no longer called «المهمة».** Forty-three sentences called a job «المهمة»; they now say «الطلب», with the words around it agreeing. «المهمة» stays where it means a task: maintenance tasks, and the printer's own print history.

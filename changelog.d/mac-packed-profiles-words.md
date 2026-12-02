@@ -1,1 +1,0 @@
-- **Mac: "this printer's settings are in OrcaSlicer 2.5's packed profiles" is said in the shop's language** on Send to printer, as the other slicer messages are.

@@ -1,1 +1,0 @@
-- iPhone: an expense's receipt is encoded once per photo, so Save again after a timeout sends the same bytes and the same Idempotency-Key, and the Mac never files the expense twice.

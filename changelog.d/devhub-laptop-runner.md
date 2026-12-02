@@ -1,1 +1,0 @@
-- **(Maintainers)** CI: the merge queue's Mac and iPhone jobs can run on a self-hosted Mac (runner group `khayt-laptop`), switched per job by the repo variables `LAPTOP_RUNNER_MAC` / `LAPTOP_RUNNER_IOS`. Off by default; a PR's own checks never use it.
