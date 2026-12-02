@@ -1,0 +1,3 @@
+- iPhone: the paired-phones note points to the Mac's real page (Settings ▸ Online ▸ Paired phones), and a signed-out phone is told to pair again by code, not with the owner PIN (which would make it the owner).
+- iPhone: "Paired by code", as on the desktop and the Mac; Reports and Success rate counts take each language's plural forms ("1 job", not "1 jobs"; Arabic for 1, 2 and 3–10).
+- iPhone Arabic: «الماك» everywhere (was «جهاز Mac» / «الـMac»), «الجوالات المقترنة» and the Mac's pane name «الشبكة»; the Activity empty state no longer says «طلبات الطلب».
