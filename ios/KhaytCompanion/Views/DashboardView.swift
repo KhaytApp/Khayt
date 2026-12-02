@@ -502,7 +502,7 @@ struct DashboardView: View {
                         Text(L10n.tr("reports.title"))
                             .font(.khayt(15, .semibold, relativeTo: .body))
                             .foregroundStyle(KhaytDesign.ink)
-                        Text(L10n.tr("reports.sub"))
+                        Text(L10n.tr(ReportsData.profitShipped ? "reports.sub" : "reports.sub.no_profit"))
                             .font(.khayt(12.5, relativeTo: .caption))
                             .foregroundStyle(KhaytDesign.note)
                     }
