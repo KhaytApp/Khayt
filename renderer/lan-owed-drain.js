@@ -90,6 +90,32 @@
     timer = setTimeout(() => { timer = null; drainLanOwed(); }, wait);
   }
 
+  /** Entry ids this window has drained (or is draining): never run again from a payload. */
+  const handled = new Set();
+
+  /**
+   * A phone's move just arrived with `owedId` (release review Dec 2, desktop MED-1, the belt).
+   * Its entry should be in main's outbox, and is drained. If it is NOT there and this window
+   * has not drained it, a write lost it: the owed effects run here from the move's own
+   * payload, as 4.12 did, so the message, webhooks and deduction are not silently dropped.
+   * (Main's write now keeps the outbox at write time, so this is the backstop, not the path.)
+   * Resolves 'drained', 'ran-from-payload', or 'skipped' (no API, or the list could not be read).
+   */
+  async function settleOwedFromEvent(owedId, order, owedEffects, runEffects) {
+    const api = global.window && global.window.hubAPI;
+    if (!owedId || !api || !api.lanOwedList) return 'skipped';
+    let r = null;
+    try { r = await api.lanOwedList(); } catch (_) { r = null; }
+    // Unreadable: the drain (now, and at the next launch) is the only safe path.
+    if (!r || !Array.isArray(r.pending)) { drainLanOwed(); return 'skipped'; }
+    if (r.pending.some((e) => e && e.id === owedId) || handled.has(owedId)) { drainLanOwed(); return 'drained'; }
+    handled.add(owedId);
+    if (typeof runEffects === 'function' && Array.isArray(owedEffects) && owedEffects.length) {
+      try { await runEffects(order, owedEffects); } catch (e) { console.warn('[lan-owed] from payload:', e && e.message); }
+    }
+    return 'ran-from-payload';
+  }
+
   async function drainLanOwed() {
     const L = global.KhaytLanOwed;
     const api = global.window && global.window.hubAPI;
@@ -101,6 +127,7 @@
       const list = (r && Array.isArray(r.pending)) ? r.pending : [];
       let nextDue = r && typeof r.nextDueAt === 'number' ? r.nextDueAt : null;
       for (const entry of list) {
+        if (entry && entry.id) handled.add(entry.id);
         const effects = Array.isArray(entry.effects) ? entry.effects : [];
         const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === entry.orderId);
         // Main's view of the job (`current`: its transition in main's book, null when gone there).
@@ -170,5 +197,6 @@
   }
 
   global.drainLanOwed = drainLanOwed;
-  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect, outcomeOfSend };
+  global.settleOwedFromEvent = settleOwedFromEvent;
+  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect, outcomeOfSend, settleOwedFromEvent };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
