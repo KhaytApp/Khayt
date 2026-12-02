@@ -2897,7 +2897,8 @@ extension Shop {
         if portalOwed != nil { messages.append(.object(["type": .string("republish_portal"), "newStatus": newStatus])) }
         if Self.whatsAppCloudConfigured(settings),
            let wasJob = ordersAsFound.first(where: { recordId($0) == id }) {
-            messages.append(.object(["type": .string("customer_update"), "newStatus": newStatus, "before": wasJob]))
+            messages.append(.object(["type": .string("customer_update"), "newStatus": newStatus,
+                                     "before": Self.milestoneFields(wasJob)]))
         }
         if !messages.isEmpty, let recorded = try? await engine.lanOwedRecord(
             settings: root["settings"] ?? .object([:]), order: .object(changedOrder), effects: messages) {

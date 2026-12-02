@@ -1317,6 +1317,8 @@ final class Words {
         "mac.cv_quiet_for":  ["en": "quiet {n} days",  "ar": "صامت {n} يومًا"],
         "mac.cv_never":      ["en": "no finished work","ar": "لا عمل منجز"],
         // Cash flow — money paid on a day nobody wrote down.
+        "mac.owed_gave_up": ["en": "{n} customer message(s) could not be sent after several tries and were given up.",
+                             "ar": "تعذّر إرسال {n} من رسائل العملاء بعد عدة محاولات، فتوقّفت المحاولة."],
         "mac.cf_undated":    ["en": "{amount} was collected on days that were never recorded, so it is not on the chart.",
                               "ar": "حُصِّل {amount} في أيام لم تُسجَّل، لذا لا يظهر في الرسم."],
         // Three reports this app could not draw until it bundled their rules,

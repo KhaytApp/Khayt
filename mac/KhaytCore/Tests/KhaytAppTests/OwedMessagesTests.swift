@@ -159,10 +159,78 @@ extension LibraryEditPerfTests {
                     #expect(left.count == 1 && MoveJobTests.number(left.first?["macTries"]) == Double(round),
                             Comment(rawValue: "round \(round): \(left)"))
                 } else {
-                    #expect(left.isEmpty, "never given up")
+                    // Given up, and kept as FAILED for the "couldn't send"
+                    // list, never dropped quietly (#2899 review).
+                    guard case .object(let failed)? = left.first?["failed"] else {
+                        Issue.record("given up without a failed state: \(left)"); continue
+                    }
+                    #expect(MoveJobTests.string(failed["reason"]) == "expired")
+                    #expect(shop.moveProblem != nil, "given up silently")
                 }
             }
+            // A failed one is not tried again by later drains.
+            var again = 0
+            await shop.drainOwedMessages { _ in again += 1; return true }
+            #expect(again == 0)
             await shop.settleLibraryWrites()
         }
+    }
+
+    /// #2899 review A: an id left `owedInFlight` after its send but before
+    /// the write marking it done, so a drain starting in that window — a
+    /// move's, or the five-minute pass — read the stale list and sent it again.
+    @Test("a drain that starts after a send but before it is written done does not send it again")
+    @MainActor func noSecondSendBeforeTheWrite() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, url in
+            var sends = 0
+            var second: Task<Void, Never>?
+            var send: (@MainActor (Shop.OwedSend) async -> Bool)!
+            send = { _ in
+                sends += 1
+                // Sent. The next drain starts NOW, before this one writes it done.
+                if second == nil { second = Task { await shop.drainOwedMessages(send: send) } }
+                return true
+            }
+            await shop.drainOwedMessages(send: send)
+            await second?.value
+            #expect(sends == 1, "sent again by a drain that read the list before it was written done")
+            let left = try Self.settingsOnDisk(url)
+            #expect(Self.owed(left).isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2899 review B: with "Make no internet calls" on, every send was
+    /// refused and each refusal used a try, so the switch gave messages up.
+    @Test("switched off: nothing is sent and no try is used; switched back on: sent once")
+    @MainActor func waitsForTheSwitch() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, url in
+            let gate = OutboundGate()
+            gate.update(book: .settings(.object(["network": .object(["offline": .bool(true)])])))
+            shop.outboundGate = gate
+            var sends = 0
+            for _ in 0..<(Shop.owedGiveUpAfter + 1) {
+                await shop.drainOwedMessages { _ in sends += 1; return true }
+            }
+            #expect(sends == 0, "sent with the switch on")
+            let held = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            #expect(held.count == 1 && held.first?["macTries"] == nil && held.first?["failed"] == nil,
+                    Comment(rawValue: "\(held)"))
+            gate.update(book: .settings(.object([:])))
+            await shop.drainOwedMessages { _ in sends += 1; return true }
+            #expect(sends == 1)
+            let left = try Self.settingsOnDisk(url)
+            #expect(Self.owed(left).isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("an owed WhatsApp update keeps only what its milestone reads of the old job, not the job")
+    func whatsAppKeepsFourFields() {
+        let job: JSONValue = .object(["id": .string("J1"), "status": .string("printing"), "clientName": .string("Nouf"),
+                                      "phone": .string("0500000000"), "total": .number(99), "shippedAt": .string("x")])
+        #expect(Shop.milestoneFields(job) == .object(["status": .string("printing"), "shippedAt": .string("x")]))
     }
 }

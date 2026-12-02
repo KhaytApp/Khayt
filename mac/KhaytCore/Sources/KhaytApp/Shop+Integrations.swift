@@ -199,6 +199,22 @@ extension Shop {
         let settings = settingsDict, clients = clientRows
         let shopName = Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt"
         var done: [String] = [], failed: [String] = []
+        // IN FLIGHT UNTIL WRITTEN DONE (#2899 review A). An id leaves
+        // `owedInFlight` only after the write that marks it done (or counts
+        // its try) has landed: a drain starting between the send and that
+        // write reads a list still holding it, and must not send it again.
+        var claimed: [String] = []
+        defer { for id in claimed { owedInFlight.remove(id) } }
+        func claim(_ id: String) { owedInFlight.insert(id); claimed.append(id) }
+        // "MAKE NO INTERNET CALLS": what is owed WAITS (#2899 review B), as
+        // `retryDueWebhooks` waits. Sent now it would only be refused, and
+        // each refusal would use one of its tries until it was given up
+        // unsent. Telegram, email and WhatsApp ask `.messaging`; the portal
+        // asks `.cloud` — what `Telegram`, `EmailClient`, `WhatsAppCloud`
+        // and `PortalClient` each `require`.
+        func gateOpen(_ type: String) -> Bool {
+            outboundGate.verdict(type == "republish_portal" ? .cloud : .messaging).allowed
+        }
         for case .object(let entry) in list {
             guard let orderId = Self.plainString(entry["orderId"]), case .array(let effects)? = entry["effects"] else { continue }
             let job = orderRows.first { Self.recordId($0) == orderId }.flatMap(Self.asObject)
@@ -210,10 +226,13 @@ extension Shop {
             for case .object(let e) in ordered {
                 guard let id = Self.plainString(e["id"]), let type = Self.plainString(e["type"]),
                       ["telegram", "email", "republish_portal", "customer_update"].contains(type),
-                      !owedInFlight.contains(id) else { continue }
-                owedInFlight.insert(id)
-                defer { owedInFlight.remove(id) }
+                      e["failed"] == nil, !owedInFlight.contains(id) else { continue }
+                // Claimed at once, before any await: two drains must never
+                // both pass the check above (the double-drain test).
+                claim(id)
                 guard let order = job else { done.append(id); continue }
+                // Superseded is asked BEFORE the gate: a message dropped for
+                // the job moving on is done whether or not it could be sent.
                 // NEVER AN OLDER MESSAGE AFTER A NEWER ONE: a message owed by a
                 // move the job has since moved on from is done, unsent — no
                 // "now printing" after "ready for pickup". The shared rule
@@ -223,25 +242,31 @@ extension Shop {
                                                                order: .object(order))) == true {
                     done.append(id); continue
                 }
+                // Switched off: left owed, no try used, and let go at the end.
+                guard gateOpen(type) else { continue }
                 // The message says the RECORDED status, never the job's
                 // current one: built for `newStatus` below.
                 let status = Self.plainString(e["newStatus"]) ?? Self.plainString(order["status"]) ?? ""
+                // A message the rules no longer produce (nil) is done with
+                // nothing sent; an engine that THREW is not that: it stays
+                // owed for the next drain, no try used (#2899 review, minor).
                 var went = true
+                do {
                 switch type {
                 case "telegram":
-                    if let m = try? await engine.telegramMessage(order: .object(order), newStatus: status,
-                                                                 settings: settings, currency: Self.shopCurrencyOf(settings)) {
+                    if let m = try await engine.telegramMessage(order: .object(order), newStatus: status,
+                                                                settings: settings, currency: Self.shopCurrencyOf(settings)) {
                         went = await deliver(.telegram(m))
                     }
                 case "email":
-                    if let m = try? await engine.orderEmail(
+                    if let m = try await engine.orderEmail(
                         order: .object(order), newStatus: status, settings: settings, clients: clients,
                         shopName: shopName, clientName: Self.emailClientName(for: order, in: clients),
                         statusLabel: words.callIt("queue." + status, fallback: status)) {
                         went = await deliver(.email(m))
                     }
                 case "republish_portal":
-                    if let m = try? await engine.portalRefresh(
+                    if let m = try await engine.portalRefresh(
                         order: .object(order), settings: settings, clients: clients, shopName: shopName,
                         shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
                         stages: [
@@ -257,23 +282,33 @@ extension Shop {
                 default:
                     went = await deliver(.whatsApp(before: e["before"], jobId: orderId))
                 }
+                } catch { continue }
                 if went { done.append(id) } else { failed.append(id) }
             }
         }
         guard !done.isEmpty || !failed.isEmpty else { return }
         let giveUp = Self.owedGiveUpAfter
+        let at = ISO8601DateFormatter().string(from: Date())
+        var gaveUp = 0
         _ = await updateSettingsOnDisk { s in
-            let (counted, spent) = Self.countOwedTries(s, failed: failed, giveUpAfter: giveUp)
+            let (counted, spent) = Self.countOwedTries(s, failed: failed, giveUpAfter: giveUp, at: at)
+            gaveUp = spent.count
             guard case .object(let next) = try await engine.lanOwedMarkDone(settings: .object(counted),
-                                                                            ids: done + spent) else { return }
+                                                                            ids: done) else { return }
             s = next
+        }
+        // Given up, and SAID: kept in `lanOwed` as failed, in the shape the
+        // shared retry ladder uses (`failed: {at, reason}`), for the coming
+        // "couldn't send" list; never dropped quietly (#2899 review, minor).
+        if gaveUp > 0 {
+            moveProblem = words.callIt("mac.owed_gave_up", ["n": .number(Double(gaveUp))])
         }
     }
 
     /// `settings` with one more try counted on each `failed` owed effect
     /// (`macTries`), and the ids that have now had `giveUpAfter`.
     nonisolated static func countOwedTries(_ settings: [String: JSONValue], failed: [String],
-                                           giveUpAfter: Int) -> ([String: JSONValue], [String]) {
+                                           giveUpAfter: Int, at: String = "") -> ([String: JSONValue], [String]) {
         guard !failed.isEmpty, case .array(let list)? = settings["lanOwed"] else { return (settings, []) }
         let failing = Set(failed)
         var spent: [String] = []
@@ -283,7 +318,10 @@ extension Shop {
                 guard case .object(var e) = effect, let id = plainString(e["id"]), failing.contains(id) else { return effect }
                 let tries = Int(plainNumber(e["macTries"]) ?? 0) + 1
                 e["macTries"] = .number(Double(tries))
-                if tries >= giveUpAfter { spent.append(id) }
+                if tries >= giveUpAfter {
+                    spent.append(id)
+                    e["failed"] = .object(["at": .string(at), "reason": .string("expired")])
+                }
                 return .object(e)
             })
             return .object(en)
@@ -291,6 +329,17 @@ extension Shop {
         var out = settings
         out["lanOwed"] = .array(next)
         return (out, spent)
+    }
+
+    /// What `lib/whatsapp-message.js milestoneOf` reads of the job as it
+    /// was — all an owed WhatsApp update keeps of it. `settings` goes to a
+    /// paired phone (`/api/store`), so the whole job is not stored there
+    /// (#2899 review, minor).
+    nonisolated static func milestoneFields(_ job: JSONValue) -> JSONValue {
+        guard case .object(let o) = job else { return .null }
+        var kept: [String: JSONValue] = [:]
+        for key in ["status", "voidedAt", "deliveredAt", "shippedAt"] { if let v = o[key] { kept[key] = v } }
+        return .object(kept)
     }
 
     func retryDueWebhooks() async {

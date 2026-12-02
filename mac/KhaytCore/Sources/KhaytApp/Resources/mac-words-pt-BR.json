@@ -271,6 +271,7 @@
  "mac.category_n_models": "Categorizar {n} modelos",
  "mac.category_why": "Diga o que os modelos selecionados SÃO",
  "mac.celsius": "°C",
+ "mac.owed_gave_up": "{n} mensagem(ns) para clientes não puderam ser enviadas após várias tentativas e foram abandonadas.",
  "mac.cf_undated": "{amount} foi recebido em dias que nunca foram registrados, então não aparece no gráfico.",
  "mac.chamber_temp": "Câmara",
  "mac.charged_gross": "Cobrado, bruto",
