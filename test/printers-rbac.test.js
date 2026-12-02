@@ -343,7 +343,9 @@ test('guardWindowStore: settings-less books refused, both guards, main\'s copy w
 test('hub:save-store writes only what guardWindowStore returns', () => {
   const body = handlerBody(mainSrc(), mainSrc().indexOf("ipcMain.handle('hub:save-store'"));
   const g = body.indexOf('guardWindowStore(normalized)');
-  assert.ok(g !== -1 && g < body.indexOf('atomicWriteStore('), 'guarded before the write');
+  // The write is built inside main's write chain since Dec 2 (atomicWriteStoreWith).
+  const w = body.indexOf('atomicWriteStoreWith(');
+  assert.ok(g !== -1 && w !== -1 && g < w, 'guarded before the write');
   assert.match(body, /if \(guarded\.error\) return \{ ok: false, error: guarded\.error \};\s*let merged = guarded\.store;/);
 });
 
