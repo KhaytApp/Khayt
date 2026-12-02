@@ -16,6 +16,7 @@
  * Run: npm run test:e2e:quoteembed   (CI wraps it in xvfb-run)
  */
 import http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import { launchApp, dismissWizard, makeUserDataDir } from './e2e/helpers.mjs';
 
@@ -54,7 +55,7 @@ const server = http.createServer((req, res) => {
     if (req.url === '/v1/shops/shop1/embed' && req.method === 'PUT') { embed = { ...embed, enabled: body.enabled, origins: body.origins }; return send(200, withLinks()); }
     if (req.url.startsWith('/v1/shops/shop1/customers')) return send(204);
     if (req.url === '/v1/shops/shop1/intake' && req.method === 'GET') return send(200, { items: intake });
-    if (req.url === '/v1/shops/shop1/intake/q1/file' && req.method === 'GET') {
+    if (/^\/v1\/shops\/shop1\/intake\/q[12]\/file$/.test(req.url) && req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'application/octet-stream', 'x-content-sha256': MODEL_SHA }); return res.end(MODEL);
     }
     if (req.url.startsWith('/v1/shops/shop1/intake/') && req.method === 'DELETE') { intake = intake.filter((x) => !req.url.endsWith('/' + x.id)); return send(200, { ok: true }); }
@@ -65,7 +66,8 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}`;
 
-const { electronApp, window } = await launchApp(makeUserDataDir());
+const userData = makeUserDataDir();
+const { electronApp, window } = await launchApp(userData);
 let failed = false;
 const shot = async (name, sel) => { if (shots) { await window.waitForTimeout(500); await window.locator(sel).screenshot({ path: path.join(shots, name + '.png') }); } };
 try {
@@ -157,6 +159,31 @@ try {
   if (confirms) ok(await waitFor(() => window.evaluate(() => /1 request came in as a quote/.test(document.getElementById('quoteFormEmbedSection').textContent))), 'the card says what came in');
   ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0) && (await window.evaluate(() => printLog.filter((x) => x.intakeId === 'q1').length)) === 1, 'a second pass makes nothing twice');
   await shot('quote-form-auto-en', '#quoteFormEmbedSection');
+
+  // A save that really fails on disk (the book's path made a folder, so the
+  // write cannot land) deletes nothing on Khayt Cloud: the request and the
+  // customer's file stay.
+  if (confirms) {
+    intake.push({ id: 'q2', createdAt: '2026-12-01T10:00:00Z', payload: { source: 'quote-form', title: 'Hinge', name: 'Sam Sample', contact: 'sam@example.com', file: { name: 'bracket.stl', bytes: MODEL.length, sha256: MODEL_SHA } } });
+    const book = path.join(userData, 'khayt-store.json');
+    const kept = book + '.e2e-kept';
+    fs.renameSync(book, kept);
+    fs.mkdirSync(book); fs.writeFileSync(path.join(book, 'x'), 'not a book');
+    try {
+      ok(await window.evaluate(async () => (await flushSave()) === false), 'with the disk refusing, a save says false');
+      ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0), 'a failed save: the pass counts nothing in');
+      ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q2'), 'and nothing is deleted on Khayt Cloud');
+      ok(intake.some((x) => x.id === 'q2'), 'the request is still there, with its file');
+      // The Import button, pressed while the disk still refuses: no delete either.
+      ok((await window.evaluate((it) => importIntakeAsQuote(it, settings.cloud), intake.find((x) => x.id === 'q2'))) === false, 'Import pressed by hand while the disk still refuses: refused');
+      ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q2'), 'Import pressed by hand while the save fails deletes nothing either');
+      ok(await window.evaluate(() => /could not be saved/.test(document.getElementById('quoteFormEmbedSection').textContent)), 'and the card says why');
+    } finally {
+      fs.rmSync(book, { recursive: true, force: true });
+      fs.renameSync(kept, book);
+    }
+    ok(await window.evaluate(async () => (await flushSave()) === true), 'the disk back: saves land again');
+  }
 
   // ── B: customer records ──
   ok(await window.evaluate(() => document.getElementById('cr_enable').getAttribute('aria-checked') === 'false'), 'customer records start off');
