@@ -8,7 +8,7 @@
  * close: 200 KB took 0.1–2.3 s per pattern, 10 MB about 13 minutes. The
  * PrusaSlicer .ini `grab` was quadratic on whitespace (200 KB: 19 s). All now
  * scan with indexOf (scanTags), and triangles are counted without a match
- * array. Pinned: each shape at 50 KB under 50 ms and linear to 8 MB, through
+ * array. Pinned: each shape linear to 8 MB (and under generous ceilings), through
  * extractMeshFromBuffer and digestModelMember. The answers on the shop's 657
  * local 3MFs were byte-identical before and after (every result field hashed).
  */
@@ -50,15 +50,22 @@ for (const [k, [name, make]] of Object.entries(MEMBER)) {
   CASES['extract, ' + k] = (b) => { const zip = makeZip([{ name, data: make(b), method: 8 }, { name: '3D/3dmodel.model', data: SOLID, method: 8 }]); return () => M.extractMeshFromBuffer(zip, 1); };
 }
 
+// WHAT IS PINNED IS THE SHAPE, NOT THE SPEED (Dec 2). The ratio (8 MB under 4× linear from 1 MB)
+// is what catches a quadratic scan, on any machine. The absolute ceilings only catch a
+// catastrophe even when 1 MB is slow too: the bug this file exists for took 19 s on 200 KB and
+// ~13 min on 10 MB. They were 50 ms and 2 s, which a loaded machine (a Swift build alongside,
+// a busy CI runner) crossed with nothing wrong: 2.7-2.9 s and 7.2 s were seen on correct code.
+const FIFTY_KB_CEILING_MS = 500;
+const EIGHT_MB_CEILING_MS = 10_000;
 for (const [name, make] of Object.entries(CASES)) {
-  test(`${name}: 50 KB under 50 ms`, () => {
+  test(`${name}: 50 KB under ${FIFTY_KB_CEILING_MS} ms`, () => {
     const t = ms(make(50 * 1024));
-    assert.ok(t < 50, `${t.toFixed(1)} ms`);
+    assert.ok(t < FIFTY_KB_CEILING_MS, `${t.toFixed(1)} ms`);
   });
   test(`${name}: 8 MB stays linear`, () => {
     const one = Math.max(ms(make(1 << 20)), 1);
     const eight = ms(make(8 << 20));
-    assert.ok(eight < 2000, `${eight.toFixed(0)} ms`);
+    assert.ok(eight < EIGHT_MB_CEILING_MS, `${eight.toFixed(0)} ms`);
     assert.ok(eight < one * 8 * 4 + 50, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
   });
 }
