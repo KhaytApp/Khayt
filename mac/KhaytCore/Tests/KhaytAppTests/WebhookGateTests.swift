@@ -49,6 +49,37 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// #2907 re-read: Resend under the switch said it had not gone, and
+    /// parked it anyway, so it went out later on its own — and wrote the book
+    /// for a button that did nothing.
+    @Test("switched off: Resend writes nothing and parks nothing; the shop is told the switch is on")
+    @MainActor func resendHeldWritesNothing() async throws {
+        var settings = OwedWebhookTests.subscribed
+        guard case .object(var wh)? = settings["webhooks"] else { Issue.record("no webhooks"); return }
+        wh["deliveries"] = .array([.object([
+            "id": .string("dlv_1"), "subscriptionId": .string("W1"), "event": .string("status_changed"),
+            "at": .string("2026-12-02T10:00:00.000Z"), "status": .string("failed"), "httpStatus": .number(503),
+            "attempts": .number(3), "error": .string("HTTP 503"), "payload": .object(["orderId": .string("J1")]),
+        ])])
+        settings["webhooks"] = .object(wh)
+        let root = MoveJobTests.book(settings: settings)
+        try await withPerfBook(root) { shop, url in
+            let gate = OutboundGate()
+            gate.update(book: .settings(.object(["network": .object(["offline": .bool(true)])])))
+            shop.outboundGate = gate
+            let line = try #require(shop.webhookLog.first)
+            let bytes = try Data(contentsOf: url)
+            let said = await shop.resendWebhook(line)
+            #expect(said.hasPrefix("✗"), Comment(rawValue: said))
+            #expect(said.contains(shop.words.callIt("mac.net_row_on")), "the shop is not told why")
+            #expect(try Data(contentsOf: url) == bytes, "a Resend under the switch wrote the book")
+            // Switched off and a pass run: nothing was left to go out on its own.
+            gate.update(book: .settings(.object([:])))
+            #expect(try Self.pending(url).isEmpty, "parked by a button the shop was told did nothing")
+            await shop.settleLibraryWrites()
+        }
+    }
+
     @Test("switched off: a webhook not on the queue is parked there, with no 48 h")
     @MainActor func webhookNotQueuedIsParked() async throws {
         let root = MoveJobTests.book(settings: OwedWebhookTests.subscribed)

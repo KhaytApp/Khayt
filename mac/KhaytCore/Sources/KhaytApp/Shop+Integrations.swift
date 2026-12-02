@@ -276,6 +276,10 @@ extension Shop {
             return words.callIt("mac.hook_resend_gone")
         }
         let tried = await attemptWebhook(one)
+        // Held by the switch: a Resend is a button, not an owed delivery.
+        // Nothing is written, nothing parked to go out later (#2907 re-read);
+        // the shop is told the switch is on and can press it again after.
+        if tried.blocked { return "✗ " + (tried.error ?? "") }
         await recordWebhookAttempts([tried])
         return tried.ok ? "✓ " + words.callIt("hook.delivered") : "✗ " + (tried.error ?? "")
     }
