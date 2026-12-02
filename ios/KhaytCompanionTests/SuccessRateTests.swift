@@ -16,9 +16,17 @@ final class SuccessRateTests: XCTestCase {
 
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
 
-    private func book(_ store: [String: JSONValue]) throws -> CompanionBook {
-        let b = CompanionBook(directory: dir)
-        try b.replace(with: store, scope: nil)
+    /// The jobs held whole, unless `cutAfter` says the Mac kept back finished
+    /// jobs from that day and older (`BookScope` `openPlusNewest(200)`).
+    static func scope(cutAfter: String? = nil) -> BookScope.Taken {
+        BookScope.Taken(collections: ["printLog": .init(whole: cutAfter == nil, sent: 1, available: cutAfter == nil ? 1 : 999,
+                                                         keptAfter: cutAfter)],
+                        omitted: [], takenAt: "2026-11-24T09:00:00.000Z")
+    }
+
+    private func book(_ store: [String: JSONValue], cutAfter: String? = nil, in folder: URL? = nil) throws -> CompanionBook {
+        let b = CompanionBook(directory: folder ?? dir)
+        try b.replace(with: store, scope: Self.scope(cutAfter: cutAfter))
         return b
     }
 
@@ -97,8 +105,7 @@ final class SuccessRateTests: XCTestCase {
         if case .array(var ms)? = idle["machines"] { ms.append(.object(["id": .string("M-IDLE")])); idle["machines"] = .array(ms) }
         let idleDir = dir.appending(path: "idle", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: idleDir, withIntermediateDirectories: true)
-        let idleBook = CompanionBook(directory: idleDir)
-        try idleBook.replace(with: idle, scope: nil)
+        let idleBook = try book(idle, in: idleDir)
         let never = try await BookReader(book: idleBook).machineSuccess(machineId: "M-IDLE", now: now)
         XCTAssertNil(never, "no runs: no card, not \"0 of 5 needed\"")
         let other = try await reader.machineSuccess(machineId: "M-OTHER", now: now)
@@ -154,6 +161,32 @@ final class SuccessRateTests: XCTestCase {
             let got = try await whole(rate)
             XCTAssertEqual(got, want, "\(String(describing: rate))")
         }
+    }
+
+    /// Release review Dec 2, M6: a busy shop's newest 200 finished jobs can
+    /// end inside the 30 days. The runs left on the Mac are not counted as
+    /// if there were none: the card says "On the Mac" and shows the dash.
+    func testAWindowTheCutBookCannotSeeWholeIsOnTheMac() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-11-24T09:00:00Z")!
+        let runs = (0..<9).map { run("M-SAMPLE", String(format: "2026-11-%02d", 10 + $0), "finished") }
+        var store = SampleShop.book()
+        store["machines"] = .array([.object(["id": .string("M-SAMPLE"), "name": .string("Sample MK4")])])
+        store["printLog"] = .array([.object(["id": .string("J-1"), "project": .string("Sample job"), "status": .string("completed"),
+                                             "printRuns": .array(runs)])])
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        let cut = try await BookReader(book: try book(store, cutAfter: "2026-11-08")).machineSuccess(machineId: "M-SAMPLE", now: now)
+        let s = try XCTUnwrap(cut, "the runs it does hold still say the printer is used")
+        XCTAssertFalse(s.held)
+        XCTAssertNil(s.percent, "not 100% over part of the window")
+        XCTAssertEqual(s.detail, L10n.tr("pulse.on_the_mac"))
+        // Cut before the window (with a day's margin): the window is whole.
+        let earlierDir = dir.appending(path: "earlier", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: earlierDir, withIntermediateDirectories: true)
+        let early = try await BookReader(book: try book(store, cutAfter: "2026-10-20", in: earlierDir))
+            .machineSuccess(machineId: "M-SAMPLE", now: now)
+        XCTAssertEqual(early?.held, true)
+        XCTAssertEqual(early?.percent, "100%")
     }
 
     func testTheCardsWords() {

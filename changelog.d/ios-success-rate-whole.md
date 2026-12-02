@@ -1,0 +1,1 @@
+- iPhone: a printer's 30-day success rate says "On the Mac" when the phone's jobs were cut inside the 30 days, instead of a rate worked out over part of the runs.
