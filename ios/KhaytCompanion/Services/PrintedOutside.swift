@@ -165,11 +165,19 @@ extension KhaytAPIClient {
     /// Keep this print with the job: one write on the server, then the book
     /// is pulled so the phone shows it.
     func keepPrintedOutside(orderId: String, machineId: String, historyId: String, finish: Bool) async -> PrintedOutside.Kept {
+        // One key per print kept on a job, the same on a retry after a lost
+        // answer: the Mac replays its first answer rather than asked to
+        // finish a job the first attempt already finished (review Dec 2, L15).
+        // Sorted keys: the same ask is the same bytes.
+        let slot = "printed-outside|\(orderId)|\(historyId)"
         guard let id = try? encodeOrderIdForPath(orderId),
-              let body = try? JSONSerialization.data(withJSONObject: ["machineId": machineId, "historyId": historyId, "finish": finish]),
-              let answer = await signedLanAnswer(path: "/api/orders/\(id)/printed-outside", method: "POST", body: body)
+              let body = try? JSONSerialization.data(withJSONObject: ["machineId": machineId, "historyId": historyId, "finish": finish],
+                                                     options: [.sortedKeys]),
+              let answer = await signedLanAnswer(path: "/api/orders/\(id)/printed-outside", method: "POST", body: body,
+                                                 headers: idempotency(form: slot, body: body))
         else { return .unreachable }
         let kept = PrintedOutside.readKept(status: answer.status, body: answer.body, signed: answer.signed)
+        if kept != .unreachable { forgetIdempotency(form: slot) }
         if kept == .kept, let book { _ = try? await pullBook(into: book) }
         return kept
     }
