@@ -5250,6 +5250,7 @@
   "lan.qs_published": "ストアフロント用にKhayt Cloudへ送信しました。",
   "lan.qs_withdrawn": "ストアフロントから取り下げました。",
   "lan.qs_not_offered": "Khayt Cloudはまだストアフロントの価格に対応していません。",
+  "lan.qs_held": "「インターネット通信をしない」がオンのため送信していません。",
   "lan.qs_failed": "送信されませんでした：",
   "lan.qs_needs_cloud": "ストアフロントでこの価格を使うには、Khayt Cloudにサインインしてください（設定 › Khayt Cloud）。",
   "lan.qs_why_401": "Khayt Cloudがこのショップのサインインを受け付けませんでした。",

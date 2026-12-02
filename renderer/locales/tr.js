@@ -5250,6 +5250,7 @@
   "lan.qs_published": "Vitriniz için Khayt Cloud'a gönderildi.",
   "lan.qs_withdrawn": "Vitrininizden çekildi.",
   "lan.qs_not_offered": "Khayt Cloud henüz vitrin fiyatlarını kabul etmiyor.",
+  "lan.qs_held": "“İnternet bağlantısı yapma” açıkken gönderilmedi.",
   "lan.qs_failed": "Gönderilmedi:",
   "lan.qs_needs_cloud": "Vitrininizin bu fiyatları kullanabilmesi için Khayt Cloud'a giriş yapın (Ayarlar › Khayt Cloud).",
   "lan.qs_why_401": "Khayt Cloud bu dükkânın girişini kabul etmedi.",

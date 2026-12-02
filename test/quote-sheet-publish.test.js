@@ -68,3 +68,57 @@ test('Khayt Cloud without the endpoint (404) is said quietly; a refusal is a fau
   w.answer({ ok: false, reason: 'read_only', status: 403 });
   assert.deepEqual(await w.p.publish(), { said: 'failed', at: NOW.toISOString(), detail: 'read_only', status: 403 });
 });
+
+// ── feature review (Dec 2): across a restart, and "Make no internet calls" ──
+
+function remembering(store, mem, answer) {
+  const sent = [];
+  const p = createQuoteSheetPublisher({
+    getStore: () => store.current, resolveToken: () => 'tok', now: () => NOW, estimatorOpts: publicEstimatorOpts,
+    client: { putQuoteSheet: async (url, shopId, token, sheet) => { sent.push(sheet); return answer ? answer(sheet) : { ok: true }; } },
+    memory: { read: () => mem.value, write: (v) => { mem.value = v; } },
+  });
+  return { p, sent };
+}
+
+test('published, Khayt restarted, then switched off: the withdrawal is still sent (it was kept in memory only)', async () => {
+  const mem = { value: null };
+  const store = { current: book() };
+  await remembering(store, mem).p.publish();
+  assert.deepEqual(mem.value, { shopId: 'shop1', live: true }, 'this computer remembers a sheet is out there');
+  // A new run of Khayt: a new publisher, the switch now off.
+  store.current = book({ on: false });
+  const later = remembering(store, mem);
+  assert.equal((await later.p.publish()).said, 'withdrawn');
+  assert.deepEqual(later.sent, [null], 'one withdrawal');
+  assert.deepEqual(mem.value, { shopId: 'shop1', live: false });
+  // And after THAT restart, nothing more is sent.
+  const third = remembering(store, mem);
+  await third.p.publish();
+  assert.deepEqual(third.sent, []);
+});
+
+test('a shop that never published is still never sent a withdrawal, and another shop\'s memory does not count', async () => {
+  const store = { current: book({ on: false }) };
+  const none = remembering(store, { value: null });
+  await none.p.publish();
+  assert.deepEqual(none.sent, []);
+  const other = remembering(store, { value: { shopId: 'another-shop', live: true } });
+  await other.p.publish();
+  assert.deepEqual(other.sent, [], 'signed in to a different shop now');
+});
+
+test('"Make no internet calls" on: said as held (not a red failure with the error\'s own English), and nothing remembered', async () => {
+  const mem = { value: null };
+  const store = { current: book() };
+  const w = remembering(store, mem, () => { const e = new Error('outbound blocked: storefront (offline)'); e.code = 'outbound.blocked'; throw e; });
+  const st = await w.p.publish();
+  assert.equal(st.said, 'held');
+  assert.equal(st.detail, undefined);
+  assert.equal(mem.value, null);
+  const Line = require('../lib/quote-sheet-line');
+  const line = Line.lineFor(st, { on: true, cloud: true });
+  assert.equal(line.key, 'lan.qs_held');
+  assert.equal(line.problem, false, 'muted, not red');
+  assert.equal(line.reasonText, undefined);
+});

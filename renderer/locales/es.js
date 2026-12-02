@@ -5250,6 +5250,7 @@
   "lan.qs_published": "Enviado a Khayt Cloud para tu tienda.",
   "lan.qs_withdrawn": "Retirado de tu tienda.",
   "lan.qs_not_offered": "Khayt Cloud aún no admite precios de tienda.",
+  "lan.qs_held": "No enviado mientras “No hacer conexiones a internet” esté activado.",
   "lan.qs_failed": "No enviado:",
   "lan.qs_needs_cloud": "Inicia sesión en Khayt Cloud (Ajustes › Khayt Cloud) para que tu tienda pueda usar estos precios.",
   "lan.qs_why_401": "Khayt Cloud no aceptó el inicio de sesión de esta tienda.",

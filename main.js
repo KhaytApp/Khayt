@@ -7950,6 +7950,11 @@ function quoteSheetPublisher() {
     },
     client: cloudClient,
     estimatorOpts: publicEstimatorOpts,
+    // Whether a sheet is out there, across restarts (a withdrawal is then still sent).
+    memory: {
+      read: () => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'quote-sheet-published.json'), 'utf8')); } catch (_) { return null; } },
+      write: (v) => { fs.writeFileSync(path.join(app.getPath('userData'), 'quote-sheet-published.json'), JSON.stringify(v)); },
+    },
   });
   return _quoteSheetPublisher;
 }
