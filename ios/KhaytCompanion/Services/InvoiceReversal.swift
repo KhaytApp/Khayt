@@ -340,6 +340,12 @@ extension KhaytAPIClient {
         }
         guard isConfigured else { throw KhaytAPIError.server(L10n.tr("reversal.needs_mac")) }
         // Nothing else sends, pulls or syncs while this runs (`holdingTheBook`).
+        // What they skipped meanwhile goes once the hold is let go — unless
+        // an undo failed, whose change must not travel on its own.
+        var undoFailed = false
+        defer {
+            if !undoFailed { Task { await self.deliverPending() } }
+        }
         let ran: Void? = try await holdingTheBook { me in
             // The Mac's own copy first: anything waiting goes, then the book comes down.
             do {
@@ -358,7 +364,10 @@ extension KhaytAPIClient {
                 let refused = { if case KhaytAPIError.server(let s) = error { return !s.isEmpty }; return false }()
                 do {
                     try BookWriter(book: book).undo(written)
+                    // The banner spoke of this change, which is undone now.
+                    forgetMacRefusal()
                 } catch {
+                    undoFailed = true
                     await refreshPendingCount()
                     throw KhaytAPIError.server(L10n.tr("reversal.undo_failed"))
                 }

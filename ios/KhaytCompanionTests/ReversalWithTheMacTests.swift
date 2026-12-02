@@ -72,6 +72,7 @@ final class ReversalWithTheMacTests: XCTestCase {
         await api.refreshPendingCount()
         XCTAssertEqual(api.pendingCount, 0, "nothing left to land later")
         XCTAssertEqual(ReversalMac.posts, 1)
+        XCTAssertNil(api.macRefused, "no banner for a change that was undone")
     }
 
     func testANoteTheMacTookIsKept() async throws {
@@ -101,6 +102,29 @@ final class ReversalWithTheMacTests: XCTestCase {
         XCTAssertTrue(api.mayUseBook(nil), "the hold is let go")
     }
 
+    /// A hold waiting for traffic stops at once when its task is cancelled,
+    /// rather than spinning on the main actor until its wait runs out.
+    func testAHoldWaitingIsCancelledNotSpun() async throws {
+        let api = client()
+        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-9"), "date": .string("2026-12-01")])
+        ReversalMac.hangPosts = true
+        // A background send under way that does not finish.
+        let send = Task { @MainActor in try await api.sendPendingChanges() }
+        let clock = ContinuousClock(), deadline = clock.now.advanced(by: .seconds(5))
+        while api.bookTraffic == 0, clock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(api.bookTraffic, 1, "the send is under way")
+        let waiting = Task { @MainActor in try await api.holdingTheBook(wait: .seconds(20)) { _ in 1 } }
+        try await Task.sleep(for: .milliseconds(100))
+        let started = clock.now
+        waiting.cancel()
+        let got = try await waiting.value
+        XCTAssertNil(got, "cancelled is not done")
+        XCTAssertLessThan(clock.now - started, .seconds(2))
+        XCTAssertTrue(api.mayUseBook(nil), "the hold is let go")
+        send.cancel()
+        _ = try? await send.value
+    }
+
     func testTheStrictReadCountsEverySkip() {
         let skipped = Data(#"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#.utf8)
         XCTAssertEqual(KhaytAPIClient.refusedByMac(skipped), 0, "the everyday read: a stale edit goes at the next pull")
@@ -115,7 +139,9 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
     nonisolated(unsafe) static var asked: [String] = []
     nonisolated(unsafe) static var posts = 0
-    static func reset() { store = [:]; asked = []; posts = 0; deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"# }
+    /// A delta POST that never answers (until the request is cancelled).
+    nonisolated(unsafe) static var hangPosts = false
+    static func reset() { store = [:]; asked = []; posts = 0; hangPosts = false; deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"# }
 
     private struct Pull: Encodable {
         let whole: Bool
@@ -137,6 +163,7 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
             status = 200
         } else if method == "POST", path == "/api/store/deltas" {
             Self.posts += 1
+            if Self.hangPosts { return }
             body = Data(Self.deltaReply.utf8); status = 200
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",

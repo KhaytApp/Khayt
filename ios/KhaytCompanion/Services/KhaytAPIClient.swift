@@ -643,6 +643,9 @@ final class KhaytAPIClient: ObservableObject {
 
     func mayUseBook(_ holder: UUID?) -> Bool { bookHolder == nil || bookHolder == holder }
 
+    /// A refused send that was then undone leaves nothing refused to say.
+    func forgetMacRefusal() { macRefused = nil }
+
     /// Hold the book's traffic for `body`, once what is under way has finished.
     /// Nil (nothing run) if it does not finish within `wait`.
     func holdingTheBook<T>(wait: Duration = .seconds(15),
@@ -654,7 +657,8 @@ final class KhaytAPIClient: ObservableObject {
         let clock = ContinuousClock(), until = clock.now.advanced(by: wait)
         while bookTraffic > 0 {
             guard clock.now < until else { return nil }
-            try? await Task.sleep(for: .milliseconds(50))
+            // Cancelled (the screen went): not done, and no spinning on the main actor.
+            do { try await Task.sleep(for: .milliseconds(50)) } catch { return nil }
         }
         return try await body(me)
     }
@@ -826,6 +830,8 @@ final class KhaytAPIClient: ObservableObject {
     private var cloudRound: Task<CloudSync.Pushed?, Never>?
 
     private func oneCloudRound() async -> CloudSync.Pushed? {
+        // The round's Task may start after a hold began (`holdingTheBook`).
+        guard mayUseBook(nil) else { return nil }
         bookTraffic += 1
         defer { bookTraffic -= 1 }
         guard var session = cloud, let book, let reader else { return nil }
