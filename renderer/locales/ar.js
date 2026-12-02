@@ -6811,5 +6811,7 @@
   "intake.claimed_elsewhere": "جهاز آخر يستورد هذا الطلب الآن.",
   "intake.gone_elsewhere": "هذا الطلب لم يعد في الانتظار: استُورد أو أُغلق على جهاز آخر.",
   "intake.claim_unanswered": "تعذّر على سحابة خيط أن تحدد هل يستورد جهاز آخر هذا الطلب. حاول مرة أخرى بعد قليل.",
+  "intake.contact_matched_email": "⚠ أُضيف إلى {name} لأن الطلب ذكر بريده الإلكتروني. تأكد أنه هو قبل إرسال عرض السعر.",
+  "intake.contact_matched_phone": "⚠ أُضيف إلى {name} لأن الطلب ذكر رقم جواله. تأكد أنه هو قبل إرسال عرض السعر.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

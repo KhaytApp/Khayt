@@ -6811,5 +6811,7 @@
   "intake.claimed_elsewhere": "別のコンピューターがこのリクエストを取り込み中です。",
   "intake.gone_elsewhere": "このリクエストはもう待機していません。別のコンピューターで取り込みまたは破棄されました。",
   "intake.claim_unanswered": "別のコンピューターがこのリクエストを取り込み中かどうか、Khayt Cloud から確認できませんでした。しばらくしてからもう一度お試しください。",
+  "intake.contact_matched_email": "⚠ リクエストのメールアドレスが一致したため {name} に紐付けました。見積もりを送る前に本人か確認してください。",
+  "intake.contact_matched_phone": "⚠ リクエストの電話番号が一致したため {name} に紐付けました。見積もりを送る前に本人か確認してください。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

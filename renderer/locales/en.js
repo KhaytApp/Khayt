@@ -6812,5 +6812,7 @@
   "intake.claimed_elsewhere": "Another computer is importing this request right now.",
   "intake.gone_elsewhere": "This request is no longer waiting: it was imported or dismissed on another computer.",
   "intake.claim_unanswered": "Khayt Cloud could not say whether another computer is importing this request. Try again in a moment.",
+  "intake.contact_matched_email": "⚠ Put on {name} because the request gave their email. Check it is them before sending the quote.",
+  "intake.contact_matched_phone": "⚠ Put on {name} because the request gave their phone number. Check it is them before sending the quote.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

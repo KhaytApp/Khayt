@@ -6811,5 +6811,7 @@
   "intake.claimed_elsewhere": "Ein anderer Computer importiert diese Anfrage gerade.",
   "intake.gone_elsewhere": "Diese Anfrage wartet nicht mehr: Sie wurde auf einem anderen Computer importiert oder verworfen.",
   "intake.claim_unanswered": "Khayt Cloud konnte nicht sagen, ob ein anderer Computer diese Anfrage importiert. Versuche es gleich noch einmal.",
+  "intake.contact_matched_email": "⚠ {name} zugeordnet, weil die Anfrage diese E-Mail-Adresse angab. Prüfen Sie vor dem Senden des Angebots, ob es wirklich diese Person ist.",
+  "intake.contact_matched_phone": "⚠ {name} zugeordnet, weil die Anfrage diese Telefonnummer angab. Prüfen Sie vor dem Senden des Angebots, ob es wirklich diese Person ist.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

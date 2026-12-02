@@ -2295,23 +2295,20 @@ function trackShipment(trackingNumber, carrier) {
   }
 
   // Find-or-create a client from the request's name/contact.
+  // The customer a request is put on: the same email, or the same phone (as
+  // the shared rule compares it, `phoneKey`), is the same customer; anyone
+  // else is a new one, filed as from online. lib/webstore-order.js
+  // `customerFor`, the Mac's rule too. A quote-form request put on a customer
+  // already in the book is flagged for a person to check (`contactMatchOf`).
   function clientFromIntake(p) {
-    const name = (p.name || '').trim();
-    const contact = (p.contact || '').trim();
-    if (!name && !contact) return null;
-    const isEmail = /@/.test(contact);
-    if (contact) {
-      const ex = clients.find(c => isEmail
-        ? String(c.email || '').trim().toLowerCase() === contact.toLowerCase()
-        : String(c.phone || '').trim() === contact);
-      if (ex) return ex.id;
-    }
-    const created = {
-      id: uid('CLI'), nameEn: name || contact, nameAr: '',
-      phone: isEmail ? '' : contact, email: isEmail ? contact : '', source: 'online',
-    };
+    const W = global.KhaytWebstoreOrder
+      || (() => { try { return require('../lib/webstore-order.js'); } catch (e) { return null; } })();
+    const who = W.customerFor(p, clients);
+    if (!who) return { clientId: null, match: null };
+    if (who.clientId) return { clientId: who.clientId, match: W.contactMatchOf(p, who) };
+    const created = { id: uid('CLI'), ...who.create, source: 'online' };
     clients.push(created);
-    return created.id;
+    return { clientId: created.id, match: null };
   }
 
   // The instant price the quote form showed the customer, signed by Khayt Cloud
@@ -2451,6 +2448,7 @@ function trackShipment(trackingNumber, carrier) {
       const r = await takeIntakeAsQuote(it, c, false);
       if (!r.ok) { toast(intakeRefusalText(r), 'error', 8000); return false; }
       if (r.already) toast(t('intake.already_recorded'), 'info');
+      else if (r.matchNote) toast(`${t('intake.imported')} ${r.matchNote}`, 'warning', 10000);
       else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
       if (typeof switchTab === 'function') switchTab('logs-tab');
       return true;
@@ -2663,7 +2661,8 @@ function trackShipment(trackingNumber, carrier) {
         attachedFiles.push({ ...r.attached, fromVisitor: true });
       }
     }
-    const clientId = clientFromIntake(p);
+    const { clientId, match } = clientFromIntake(p);
+    const matchNote = match ? t(match.noteKey, match.noteVars) : '';
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
@@ -2695,7 +2694,10 @@ function trackShipment(trackingNumber, carrier) {
       paymentStatus: 'unpaid',
       paidAmount: 0,
       notes: notes,
-      internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      internalNotes: (automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`) + (matchNote ? `\n${matchNote}` : ''),
+      // Put on a customer already in the book because the request gave their
+      // email or phone: nobody has looked yet (lib/webstore-order.js `contactMatchOf`).
+      ...(match ? { contactMatch: match.contactMatch } : {}),
       // Which request this came from (and when the cloud filed it), as the Mac
       // stamps it: a second pass finds it instead of making it again, and the
       // customer's quote page links back to their request (portal-refresh).
@@ -2771,7 +2773,7 @@ function trackShipment(trackingNumber, carrier) {
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
     rememberImported(it);
-    return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true) };
+    return { ok: true, jobId: order.id, soldFromShelf, fileGone, matchNote, drained: await dismissIntake(it.id, c, true) };
   }
 
   /** The pending save, written now: true (confirmed), false (failed) or undefined (this Khayt's save cannot say). */

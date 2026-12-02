@@ -6811,5 +6811,7 @@
   "intake.claimed_elsewhere": "另一台电脑正在导入此请求。",
   "intake.gone_elsewhere": "此请求已不在等待中：已在另一台电脑上导入或忽略。",
   "intake.claim_unanswered": "Khayt Cloud 无法确认是否有另一台电脑正在导入此请求。请稍后再试。",
+  "intake.contact_matched_email": "⚠ 因请求填写的邮箱相同，已归到 {name}。发送报价前请确认是本人。",
+  "intake.contact_matched_phone": "⚠ 因请求填写的电话号码相同，已归到 {name}。发送报价前请确认是本人。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

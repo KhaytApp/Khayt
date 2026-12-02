@@ -6811,5 +6811,7 @@
   "intake.claimed_elsewhere": "Un autre ordinateur importe cette demande en ce moment.",
   "intake.gone_elsewhere": "Cette demande n'est plus en attente : elle a été importée ou écartée sur un autre ordinateur.",
   "intake.claim_unanswered": "Khayt Cloud n’a pas pu dire si un autre ordinateur importe cette demande. Réessayez dans un instant.",
+  "intake.contact_matched_email": "⚠ Attribué à {name} car la demande indiquait son e-mail. Vérifiez qu'il s'agit bien de cette personne avant d'envoyer le devis.",
+  "intake.contact_matched_phone": "⚠ Attribué à {name} car la demande indiquait son numéro de téléphone. Vérifiez qu'il s'agit bien de cette personne avant d'envoyer le devis.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

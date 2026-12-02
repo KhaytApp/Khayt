@@ -6812,5 +6812,7 @@
   "intake.claimed_elsewhere": "Outro computador está importando esta solicitação agora.",
   "intake.gone_elsewhere": "Esta solicitação não está mais aguardando: foi importada ou descartada em outro computador.",
   "intake.claim_unanswered": "O Khayt Cloud não conseguiu dizer se outro computador está importando esta solicitação. Tente de novo em instantes.",
+  "intake.contact_matched_email": "⚠ Vinculado a {name} porque a solicitação informou o e-mail dessa pessoa. Confirme que é ela antes de enviar o orçamento.",
+  "intake.contact_matched_phone": "⚠ Vinculado a {name} porque a solicitação informou o telefone dessa pessoa. Confirme que é ela antes de enviar o orçamento.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

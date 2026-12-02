@@ -6811,5 +6811,7 @@
   "intake.claimed_elsewhere": "Başka bir bilgisayar bu talebi şu anda içe aktarıyor.",
   "intake.gone_elsewhere": "Bu talep artık beklemiyor: başka bir bilgisayarda içe aktarıldı veya kapatıldı.",
   "intake.claim_unanswered": "Khayt Cloud, bu talebi başka bir bilgisayarın içe aktarıp aktarmadığını söyleyemedi. Birazdan tekrar deneyin.",
+  "intake.contact_matched_email": "⚠ Talep bu e-postayı verdiği için {name} kişisine eklendi. Teklifi göndermeden önce bu kişi olduğunu kontrol edin.",
+  "intake.contact_matched_phone": "⚠ Talep bu telefon numarasını verdiği için {name} kişisine eklendi. Teklifi göndermeden önce bu kişi olduğunu kontrol edin.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
