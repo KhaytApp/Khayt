@@ -23,7 +23,8 @@ const { encodeSolidPaint, dominantState } = require('../lib/mf-mesh');
 function meshXml(states) {
   let v = '', t = '';
   states.forEach((st, i) => {
-    v += `<vertex x="${i}" y="0" z="0"/><vertex x="${i + 1}" y="0" z="0"/><vertex x="${i}" y="1" z="${i}"/>`;
+    // Every triangle the same size (usage is painted AREA: equal triangles keep it in proportion to the count).
+    v += `<vertex x="${i}" y="0" z="0"/><vertex x="${i + 1}" y="0" z="0"/><vertex x="${i}" y="1" z="0"/>`;
     t += `<triangle v1="${i * 3}" v2="${i * 3 + 1}" v3="${i * 3 + 2}"${st ? ` paint_color="${encodeSolidPaint(st)}"` : ''}/>`;
   });
   return '<?xml version="1.0"?><model unit="millimeter"><resources><object id="1" type="model"><mesh>'
@@ -115,7 +116,8 @@ test('mergeToSlots folds six colours into the U1\'s four, paint and all', () => 
   assert.equal(r.ok, true);
   const cfg = settingsOut(r.buffer);
   assert.equal(cfg.filament_colour.length, 4);
-  assert.deepEqual(r.report.colorsMerged, { from: 6, to: 4 });
+  assert.deepEqual([r.report.colorsMerged.from, r.report.colorsMerged.to], [6, 4]);
+  assert.equal(r.report.colorsMerged.merges.length, 2, 'each merged colour is named');
   for (const k of ['filament_type', 'filament_settings_id']) assert.equal(cfg[k].length, 4, k);
   const out = statesOut(r.buffer);
   assert.ok(out.every((s) => s >= 1 && s <= 4), `a painted state points past the slots: ${out}`);
@@ -123,7 +125,7 @@ test('mergeToSlots folds six colours into the U1\'s four, paint and all', () => 
   const near = (hex, pal) => pal.indexOf(pal.slice().sort((a, b) => dist(a, hex) - dist(b, hex))[0]);
   states.forEach((st, i) => assert.equal(out[i] - 1, near(SIX[st - 1], cfg.filament_colour), `triangle ${i}`));
   assert.equal(r.report.verified, true);
-  assert.ok(r.report.warnings.some((w) => /Merged 6 colours into the nearest 4/.test(w)));
+  assert.ok(r.report.warnings.some((w) => /Merged 6 colours into 4 for /.test(w)));
 });
 
 test('without mergeToSlots, extra colours are only warned about — as before', () => {

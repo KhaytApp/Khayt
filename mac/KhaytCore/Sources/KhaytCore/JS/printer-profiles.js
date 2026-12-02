@@ -126,7 +126,9 @@ const PROFILES = [
   {
     id: 'bambu-a1-mini', name: 'Bambu Lab A1 mini', vendor: 'Bambu Lab', flavour: 'bambu',
     maxColors: 4, bed: { x: 180, y: 180, z: 180 }, nozzle: 0.4,
-    printerModel: 'Bambu Lab A1 mini', gcodeFlavour: 'marlin', system: 'AMS lite',
+    // Bambu's own preset (Bambu Studio 2.09.02.62 / OrcaSlicer 2.5.3 BBL machine/"Bambu Lab A1 mini 0.4
+    // nozzle.json"), as for the A1: Bambu Studio fills the start and tool-change G-code from it.
+    printerModel: 'Bambu Lab A1 mini', printerSettingsId: 'Bambu Lab A1 mini 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS lite',
   },
   {
     id: 'prusa-mk4s', name: 'Prusa MK4S', vendor: 'Prusa Research', flavour: 'prusa',

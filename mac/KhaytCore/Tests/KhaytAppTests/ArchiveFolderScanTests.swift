@@ -220,6 +220,35 @@ struct ArchiveFolderScanTests {
                 "status \(said.status), timedOut \(said.timedOut), signal \(said.signal.map(String.init) ?? "-"), stderr: \(words)")
     }
 
+    @Test("a RAR whose names are locked is refused as LOCKED from its own header, before libarchive is asked")
+    func rarHeadersLocked() async throws {
+        let rig = try Self.rig()
+        defer { rig.tidy() }
+        // RAR 5, hand-built: an archive encryption header (type 4) first.
+        var b: [UInt8] = [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00]
+        b += [0, 0, 0, 0, 4, 4, 0, 0, 0]
+        let rar = rig.linked.appending(path: "Locked.rar")
+        try Data(b).write(to: rar)
+        #expect(throws: ArchiveMembers.Failure.locked) { _ = try ArchiveMembers.list(rar) }
+        #expect(throws: ArchiveMembers.Failure.locked) {
+            try ArchiveMembers.extract(.init(path: "a.stl", size: nil), from: rar,
+                                       to: rig.cache.url(key: "x", leaf: "a.stl"), cap: 1 << 20)
+        }
+        #expect(rig.cache.bytes() == 0)
+    }
+
+    @Test("a real, unlocked 7-Zip archive is never read as locked")
+    func real7zIsNotLocked() async throws {
+        let rig = try Self.rig()
+        defer { rig.tidy() }
+        let seven = rig.linked.appending(path: "Open.7z")
+        try Self.pack(["a.stl": Self.stl(10), "b.stl": Self.stl(12)], into: seven, format: "7zip")
+        let verdict = ArchiveLocks.verdict(kind: "7z", url: seven)
+        #expect(verdict == .open || verdict == .unknown, Comment(rawValue: "\(verdict)"))
+        let listed = try ArchiveMembers.list(seven)
+        #expect(listed.filter { $0.type == .file }.allSatisfy { !$0.encrypted }, "\(listed)")
+    }
+
     @Test("a symlink wearing a model's name is not a model, and is never followed")
     func symlinkMember() async throws {
         let rig = try Self.rig()

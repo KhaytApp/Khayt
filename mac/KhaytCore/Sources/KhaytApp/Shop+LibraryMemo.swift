@@ -250,6 +250,12 @@ final class LibraryMemo {
     var facetKey: Int?
     /// Each smart folder's count, for the revisions it was counted at.
     var countsRevision: [Int] = []
+    /// The name sort (`Shop.libraryNameRanks`): every title seen, in the
+    /// order `localizedStandardCompare` puts them, and each one's place —
+    /// as of `nameRevision`.
+    var nameRevision = -1
+    var nameOrder: [String] = []
+    var nameRank: [String: Int] = [:]
     var counts: [LibraryQuery: Int] = [:]
     /// The models a catalogue product is made from, per book revision.
     var catalogueKey = -1
