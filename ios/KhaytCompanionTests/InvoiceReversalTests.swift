@@ -110,7 +110,7 @@ final class InvoiceReversalTests: XCTestCase {
     func testACreditNoteIsNoMoreThanWhatIsLeftAndTheLastOneCreditsInFull() async throws {
         let first = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "One arm cracked",
                                                      engine: engine, nothingLeft: "nothing")
-        guard case .object(let note)? = first, case .string(let id)? = note["id"] else { return XCTFail("no note") }
+        guard case .object(let note)? = first.note, case .string(let id)? = note["id"] else { return XCTFail("no note") }
         XCTAssertTrue(id.hasPrefix("CN-"))
         var now = try await state("J-1")
         XCTAssertEqual(now.credits.map(\.amount), [40])
@@ -146,7 +146,7 @@ final class InvoiceReversalTests: XCTestCase {
     func testTheCreditNotePaperIsDrawnFromTheBook() async throws {
         let note = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "One arm cracked",
                                                     engine: engine, nothingLeft: "")
-        guard case .object(let n)? = note, case .string(let id)? = n["id"] else { return XCTFail("no note") }
+        guard case .object(let n)? = note.note, case .string(let id)? = n["id"] else { return XCTFail("no note") }
         switch try await reader.creditNotePaper(orderId: "J-1", noteId: id, language: "en") {
         case .paper(let doc, let filename):
             XCTAssertTrue(doc.html.contains("Acme Robotics"), "the customer, not the job's name, as the client")
@@ -157,11 +157,48 @@ final class InvoiceReversalTests: XCTestCase {
         }
     }
 
+    /// Review Dec 2, #2854 MED-2: a change the Mac did not take is put back
+    /// on the phone, waste row and all, so nothing is left to land later.
+    func testAVoidTheMacDidNotTakeIsPutBack() async throws {
+        try book.markSynced(try book.read())
+        let before = try book.read()
+        let written = try await writer.voidInvoice(orderId: "J-1", reason: "Duplicate invoice", logWaste: true, engine: engine,
+                                                   wasteNote: "Voided invoice", refused: "already")
+        let w = try XCTUnwrap(written)
+        XCTAssertNotEqual(try book.read(), before)
+        try writer.undo(w)
+        XCTAssertEqual(try book.read()["printLog"], before["printLog"])
+        XCTAssertEqual(try book.read()["wasteLog"] ?? .array([]), before["wasteLog"] ?? .array([]))
+        let left = try await pending()
+        XCTAssertEqual(left.count, 0, "nothing waits to be sent")
+    }
+
+    /// A pull since the write has its own say: undo leaves a row it did not write.
+    func testUndoLeavesARowThatMovedOn() async throws {
+        let issued = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "")
+        let w = try XCTUnwrap(issued.written)
+        try book.update { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
+            o["notes"] = .string("from the Mac"); rows[0] = .object(o); root["printLog"] = .array(rows)
+        }
+        let moved = try book.read()["printLog"]
+        try writer.undo(w)
+        XCTAssertEqual(try book.read()["printLog"], moved)
+    }
+
+    /// Review Dec 2, #2854 MED-1: a note opened again prints its own day.
+    func testACreditNotePrintsTheDayItWasIssued() {
+        let later = ISO8601DateFormatter().date(from: "2026-12-20T09:00:00Z")!
+        let note: JSONValue = .object(["id": .string("CN-1"), "issuedAt": .string("2026-12-03T09:15:00.000Z")])
+        XCTAssertEqual(BookReader.noteDay(note, now: later), "2026-12-03")
+        XCTAssertEqual(BookReader.noteDay(.object(["id": .string("CN-2")]), now: later), BookWriter.localDay(later))
+    }
+
     func testTheWordsAreInEveryLanguage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
         let keys = en.keys.filter { $0.hasPrefix("reversal.") }
-        XCTAssertEqual(keys.count, 28)
+        XCTAssertEqual(keys.count, 31)
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)

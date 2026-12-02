@@ -1794,4 +1794,7 @@
 "reversal.money.reason" = "Reason";
 "reversal.pill.void" = "Void";
 "reversal.needs_book" = "Needs the shop’s book on this phone: pair with the Khayt Mac app.";
+"reversal.needs_mac" = "Voiding or crediting is done with the Mac: be on the shop’s Wi-Fi with Khayt open on the Mac. Nothing was changed.";
+"reversal.mac_refused" = "The Mac did not take it, so nothing was changed. Try again.";
+"reversal.mac_no_answer" = "The Mac did not answer, so this phone changed nothing. The Mac may have taken it: check the job before trying again.";
 "reversal.walk_in" = "Walk-in customer";

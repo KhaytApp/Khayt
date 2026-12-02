@@ -1794,4 +1794,7 @@
 "reversal.money.reason" = "Motif";
 "reversal.pill.void" = "Annulée";
 "reversal.needs_book" = "Il faut le registre de l’atelier sur ce téléphone : associez-le à l’app Khayt sur le Mac.";
+"reversal.needs_mac" = "Annuler ou émettre un avoir se fait avec le Mac : soyez sur le Wi-Fi de l’atelier, Khayt ouvert sur le Mac. Rien n’a été modifié.";
+"reversal.mac_refused" = "Le Mac ne l’a pas accepté, donc rien n’a été modifié. Réessayez.";
+"reversal.mac_no_answer" = "Le Mac n’a pas répondu, donc ce téléphone n’a rien modifié. Le Mac l’a peut-être accepté : vérifiez la commande avant de réessayer.";
 "reversal.walk_in" = "Client sans rendez-vous";

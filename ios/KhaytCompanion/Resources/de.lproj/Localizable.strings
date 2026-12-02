@@ -1794,4 +1794,7 @@
 "reversal.money.reason" = "Grund";
 "reversal.pill.void" = "Storniert";
 "reversal.needs_book" = "Braucht das Buch der Werkstatt auf diesem Telefon: mit der Khayt-App auf dem Mac koppeln.";
+"reversal.needs_mac" = "Stornieren und Gutschriften laufen über den Mac: Sei im WLAN des Shops, mit Khayt auf dem Mac geöffnet. Nichts wurde geändert.";
+"reversal.mac_refused" = "Der Mac hat es nicht übernommen, daher wurde nichts geändert. Versuche es erneut.";
+"reversal.mac_no_answer" = "Der Mac hat nicht geantwortet, daher hat dieses iPhone nichts geändert. Vielleicht hat der Mac es übernommen: Prüfe den Auftrag, bevor du es erneut versuchst.";
 "reversal.walk_in" = "Laufkunde";

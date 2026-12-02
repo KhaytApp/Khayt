@@ -1794,4 +1794,7 @@
 "reversal.money.reason" = "Neden";
 "reversal.pill.void" = "İptal";
 "reversal.needs_book" = "Bu telefonda atölyenin defteri gerekir: Mac'teki Khayt uygulamasıyla eşleştirin.";
+"reversal.needs_mac" = "İptal ve alacak dekontu Mac ile yapılır: atölyenin Wi-Fi’ında olun ve Mac’te Khayt açık olsun. Hiçbir şey değişmedi.";
+"reversal.mac_refused" = "Mac bunu almadı, bu yüzden hiçbir şey değişmedi. Yeniden deneyin.";
+"reversal.mac_no_answer" = "Mac yanıt vermedi, bu yüzden bu telefon hiçbir şeyi değiştirmedi. Mac almış olabilir: yeniden denemeden önce işi kontrol edin.";
 "reversal.walk_in" = "Gelen müşteri";

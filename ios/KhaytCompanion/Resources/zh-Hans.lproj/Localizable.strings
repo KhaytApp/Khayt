@@ -1794,4 +1794,7 @@
 "reversal.money.reason" = "原因";
 "reversal.pill.void" = "已作废";
 "reversal.needs_book" = "需要此 iPhone 上有工坊账本：请与 Mac 上的 Khayt 应用配对。";
+"reversal.needs_mac" = "作废或开具贷项通知需要 Mac：请连接店铺 Wi-Fi，并在 Mac 上打开 Khayt。未做任何更改。";
+"reversal.mac_refused" = "Mac 未接受，因此未做任何更改。请重试。";
+"reversal.mac_no_answer" = "Mac 没有响应，因此此手机未做任何更改。Mac 可能已接受：请先检查订单再重试。";
 "reversal.walk_in" = "散客";

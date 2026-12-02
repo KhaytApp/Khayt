@@ -1794,4 +1794,7 @@
 "reversal.money.reason" = "Motivo";
 "reversal.pill.void" = "Anulada";
 "reversal.needs_book" = "Necesita el libro del taller en este teléfono: vincúlalo con la app Khayt del Mac.";
+"reversal.needs_mac" = "Anular o abonar se hace con el Mac: conéctate a la Wi-Fi de la tienda con Khayt abierto en el Mac. No se cambió nada.";
+"reversal.mac_refused" = "El Mac no lo aceptó, así que no se cambió nada. Inténtalo de nuevo.";
+"reversal.mac_no_answer" = "El Mac no respondió, así que este teléfono no cambió nada. Puede que el Mac lo haya aceptado: revisa el trabajo antes de volver a intentarlo.";
 "reversal.walk_in" = "Cliente sin cita";

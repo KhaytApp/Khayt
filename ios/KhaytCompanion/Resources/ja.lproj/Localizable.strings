@@ -1794,4 +1794,7 @@
 "reversal.money.reason" = "理由";
 "reversal.pill.void" = "無効";
 "reversal.needs_book" = "この iPhone に工房の帳簿が必要です。Mac の Khayt アプリとペアリングしてください。";
+"reversal.needs_mac" = "取り消しとクレジットノートは Mac と一緒に行います。ショップの Wi-Fi に接続し、Mac で Khayt を開いてください。何も変更されていません。";
+"reversal.mac_refused" = "Mac が受け付けなかったため、何も変更されていません。もう一度お試しください。";
+"reversal.mac_no_answer" = "Mac が応答しなかったため、この iPhone では何も変更していません。Mac が受け付けた可能性があります。もう一度試す前に注文を確認してください。";
 "reversal.walk_in" = "飛び込み客";
