@@ -53,6 +53,17 @@ struct ReportsData: Equatable {
     }
 
     func word(_ key: String) -> String { words[key] ?? key }
+
+    /// Profit is held back from the phone until it holds what the Mac takes
+    /// off net (release review Dec 2, H1). The phone's book carries no
+    /// `timeEntries`, only the waste logged on this phone, and no
+    /// `recentMonthlyHours`, so its net read higher than the Mac's for the
+    /// same quarter and, its completeness check asking only about jobs and
+    /// expenses, as whole. Cash and the outlook read none of those and stay.
+    /// The code stays too: turn this on once `BookScope.workingSet` carries
+    /// both collections, `reaches` asks about them, the Mac's hours travel
+    /// with the book, and the page draws a labour line.
+    static let profitShipped = false
 }
 
 extension BookReader {
@@ -116,7 +127,8 @@ extension BookReader {
         var partial = false
         let periods: [ReportsData.Period] = statement.rows.sorted { $0.period > $1.period }.map { row in
             let whole = Self.periodStart(row.period, calendar: calendar).map { reaches($0, collections: both, calendar: calendar) } ?? false
-            if !whole { partial = true }
+            // A Profit the phone does not show is not what makes the page partial.
+            if !whole, ReportsData.profitShipped { partial = true }
             return ReportsData.Period(key: row.period, row: whole ? row : nil)
         }
 
