@@ -87,7 +87,7 @@ struct CashFlowChart: View {
                     // The only figure here that is coloured, and only when it
                     // is negative: more went out than came in, which is the one
                     // thing on this card a shop needs told rather than shown.
-                    Figure(words.callIt("an.pnl_net"),
+                    Figure(words.callIt("mac.cf_net"),
                            Money.text(month?.net ?? flow.totals.net, shop.currency),
                            tint: (month?.net ?? flow.totals.net) < 0 ? Khayt.late : nil,
                            alignment: .trailing)
