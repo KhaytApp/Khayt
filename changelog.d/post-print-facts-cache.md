@@ -1,0 +1,1 @@
+- **Improved (Windows/Linux): "How it prints" in the Edit print file dialog reads a large 3MF once, not at every open.** Reopening the dialog read the whole file again, up to 200 MB, and held up converting and thumbnails while it did. Khayt now keeps the answer until the file changes.

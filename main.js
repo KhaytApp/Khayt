@@ -5135,9 +5135,19 @@ ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
   try {
     const stat = await fs.promises.stat(safe);
     if (stat.size > 200_000_000) return { ok: true, facts: null };
-    return await mfRun('printFacts', { src: safe, maxBytes: 200_000_000 });
+    // Read once per version of the file (lib/main/print-facts-cache.js): reopening the dialog
+    // read up to 200 MB and built the whole mesh in the shared worker every time.
+    return await printFactsCache().get(safe, stat);
   } catch (e) { return { ok: true, facts: null, notHere: true }; }
 });
+let _printFactsCache = null;
+function printFactsCache() {
+  if (!_printFactsCache) {
+    const { createPrintFactsCache } = require('./lib/main/print-facts-cache.js');
+    _printFactsCache = createPrintFactsCache({ run: (src) => mfRun('printFacts', { src, maxBytes: 200_000_000 }) });
+  }
+  return _printFactsCache;
+}
 
 // ── 3MF converter (multi-printer) ───────────────────────────────────────────
 // Reading is confined to the app's own folders + any source the user explicitly
