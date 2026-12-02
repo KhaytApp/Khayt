@@ -237,7 +237,7 @@ function openDialog(onClose, opts) {
     if (!opened || opened.ok === false) {
       const e = opened && opened.error;
       const stopped = tr(slicer ? 'ca.pair_server_stopped' : 'pp.server_stopped');
-      memo.end = e === 'server_stopped' ? stopped : e === 'pin' ? tr('pp.pin_needed') : e === 'not_permitted' ? tr(slicer ? 'ca.pair_ask_owner' : 'pp.ask_owner') : stopped;
+      memo.end = e === 'server_stopped' ? stopped : e === 'pin' ? tr('pp.pin_needed') : e === 'not_accepting' ? tr('ca.pair_needs_accept') : e === 'not_permitted' ? tr(slicer ? 'ca.pair_ask_owner' : 'pp.ask_owner') : stopped;
       draw({});
       return;
     }

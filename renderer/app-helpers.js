@@ -201,6 +201,15 @@ function licenceAtSaleHtml(printFileIds, { creditButton = false, written = '' } 
  * already reads it as sellable), with the optional `licenceCode`,
  * `licenceUrl` (http/https only) and `licenceExpires` (YYYY-MM-DD, the last
  * day it covers). On a remix the override is the remix's own.
+ *
+ * A DESIGNER'S WHOLE CATALOGUE (Dec 2026, Figma 7Iqw0GcrLLRW7CLDEhTa1P 174:151,
+ * signed off by Turki): when the model names a designer (its Source) and the
+ * library holds other models by them, "Also for the N other models by …"
+ * records the same proof on all of them — a Patreon merchant tier or a shop
+ * plan usually covers the whole catalogue. The Mac sheet's rules, from
+ * lib/model-licence.js: never the shop's own models; widening needs a code or
+ * a page (an end date alone proves nothing); the models it will make sellable
+ * are named before saving.
  */
 function openLicenceHave(printFileId, anchor) {
   const records = typeof printFiles !== 'undefined' && Array.isArray(printFiles) ? printFiles : [];
@@ -213,6 +222,11 @@ function openLicenceHave(printFileId, anchor) {
   const line = anchor && anchor.closest ? anchor.closest('div') : null;
   if (!line || line.querySelector('.licence-have-form')) return;
   const keepEnd = String(rec.licence || '').toLowerCase() === 'commercial' && /^\d{4}-\d{2}-\d{2}$/.test(rec.licenceExpires || '');
+  const ML = typeof KhaytModelLicence !== 'undefined' ? KhaytModelLicence : null;
+  const others = ML && ML.sameDesigner ? ML.sameDesigner(rec, records) : [];
+  const designer = String(rec.source || '').trim();
+  const wholeKey = others.length === 1 ? 'lic.whole_catalogue_one' : others.length === 2 ? 'lic.whole_catalogue_two' : 'lic.whole_catalogue';
+  const othersList = others.map((r) => r.name || r.originalName || '').filter(Boolean).join(i18n.current === 'ar' ? '، ' : ', ');
   const form = document.createElement('div');
   form.className = 'licence-have-form';
   form.innerHTML = `
@@ -221,6 +235,10 @@ function openLicenceHave(printFileId, anchor) {
     <label>${escapeHtml(t('lic.code'))}<input type="text" data-lh="code" maxlength="200" value="${escapeHtml(rec.licenceCode || '')}"></label>
     <label>${escapeHtml(t('lic.verify'))}<input type="url" data-lh="url" maxlength="500" placeholder="https://" value="${escapeHtml(rec.licenceUrl || '')}"></label>
     <label>${escapeHtml(t('lic.until'))}<input type="date" data-lh="until" value="${keepEnd ? escapeHtml(rec.licenceExpires) : ''}"></label>
+    ${others.length ? `
+    <label class="licence-have-whole"><input type="checkbox" data-lh="whole" disabled><span>${escapeHtml(t(wholeKey, { n: others.length, designer }))}</span></label>
+    <p class="licence-have-hint" data-lh="whole-list" hidden><bdi>${escapeHtml(othersList)}</bdi></p>
+    <p class="licence-have-hint" data-lh="whole-why">${escapeHtml(t('lic.whole_needs_proof'))}</p>` : ''}
     <p class="licence-have-hint">${escapeHtml(t('lic.proof_hint'))}</p>
     <p class="licence-have-error" role="alert" hidden></p>
     <div class="licence-have-actions">
@@ -230,6 +248,22 @@ function openLicenceHave(printFileId, anchor) {
   line.appendChild(form);
   if (anchor) anchor.hidden = true;
   form.querySelector('[data-lh="code"]').focus();
+  // The catalogue option turns on only once there is a code or a page, and its
+  // list of models shows only while it is ticked (the Mac sheet's behaviour).
+  const whole = form.querySelector('[data-lh="whole"]');
+  if (whole) {
+    const sync = () => {
+      const proof = !!(form.querySelector('[data-lh="code"]').value.trim() || form.querySelector('[data-lh="url"]').value.trim());
+      whole.disabled = !proof;
+      if (!proof) whole.checked = false;
+      form.querySelector('[data-lh="whole-why"]').hidden = proof;
+      form.querySelector('[data-lh="whole-list"]').hidden = !whole.checked;
+    };
+    form.querySelector('[data-lh="code"]').addEventListener('input', sync);
+    form.querySelector('[data-lh="url"]').addEventListener('input', sync);
+    whole.addEventListener('change', sync);
+    sync();
+  }
   form.querySelector('[data-lh="cancel"]').addEventListener('click', () => {
     form.remove();
     if (anchor) anchor.hidden = false;
@@ -239,15 +273,18 @@ function openLicenceHave(printFileId, anchor) {
     const code = val('code'); const url = val('url'); const until = val('until');
     const err = form.querySelector('.licence-have-error');
     const fail = (msg) => { err.textContent = msg; err.hidden = false; };
-    if (url && !/^https?:\/\/\S+$/i.test(url)) return fail(t('lic.bad_link'));
-    if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return fail(t('lic.bad_date'));
-    rec.licence = 'commercial';
-    // '' rather than deleted: an absent field is one a sync merge can bring
-    // back from an older copy.
-    rec.licenceCode = code;
-    rec.licenceUrl = url;
-    rec.licenceExpires = until;
-    rec.updatedAt = Date.now();
+    const widen = whole && whole.checked ? others : [];
+    const problem = ML && ML.licenceProofProblem
+      ? ML.licenceProofProblem({ code, url, expires: until, widen: widen.length })
+      : (url && !/^https?:\/\/\S+$/i.test(url) ? 'bad_link' : until && !/^\d{4}-\d{2}-\d{2}$/.test(until) ? 'bad_date' : null);
+    if (problem) return fail(t('lic.' + problem));
+    const now = Date.now();
+    // '' rather than deleted (applyLicenceProof): an absent field is one a sync
+    // merge can bring back from an older copy.
+    for (const r of [rec, ...widen]) {
+      if (ML && ML.applyLicenceProof) ML.applyLicenceProof(r, { code, url, expires: until }, now);
+      else { r.licence = 'commercial'; r.licenceCode = code; r.licenceUrl = url; r.licenceExpires = until; r.updatedAt = now; }
+    }
     saveAll();
     refreshLicenceWarnings();
     if (typeof renderPrintFiles === 'function') { try { renderPrintFiles(); } catch (_) {} }

@@ -1,8 +1,14 @@
-# iOS Companion (v2)
+# Khayt for iPhone
 
-Native iPhone client. The desktop remains the **book of record** — `khayt-store.json`
-lives there, and that is the copy a shop backs up and bills from — but the phone is
-no longer a live view of it.
+The native iPhone app. The computer (the native Mac app, or the Electron desktop)
+remains the **book of record**: `khayt-store.json` lives there, and that is the copy
+a shop backs up and bills from. The phone is not a live view of it.
+
+**Full parity, not a companion (decided Dec 1 2026).** The iPhone gets the same
+features as the Mac and the desktop, each in a phone-sized form, using the same
+shared rules (`lib/` through `KhaytCore`) and writing the same records. A feature
+the phone lacks is a gap to close, not a design choice; "Not on the phone yet" below
+lists them. The file keeps its old name so links to it keep working.
 
 **Minimum iOS: 27** (since Oct 2026). Nothing below iOS 27 is supported, so
 no `#available` checks for older versions. CI builds and tests on GitHub's
@@ -39,32 +45,34 @@ misleading:
    Typing an address by hand is still there, demoted, because an older Electron
    desktop does not advertise and some networks block Bonjour.
 
-**The two desktops do not serve the same routes.** `lib/lan-server.js` (Electron)
-serves the full surface. The native Mac's `LanServer.swift` serves `/api/status`,
-`/api/queue`, `/api/store` and the customer-facing intake — and nothing else. Five
-of the companion's screens have no endpoint on it at all, which is why they read
-from the book rather than the wire. [LAN_API.md](./LAN_API.md) marks which is
-which; do not assume a route exists on both.
+**The two computers serve almost the same routes, not quite.** Both serve the
+REST surface (orders, inventory, clients, waiting list, waste, machines, quote,
+expense), pairing and signed requests, live printers, the library and job photos.
+The printer controls (pause, resume, stop, trays), time-lapses and the list of
+paired phones are the Mac's only. Only the **native Mac** serves the book itself (`GET /api/store`,
+`/api/store/settings`, `POST /api/store/deltas`), so a phone that keeps the book
+and writes into it works against a Mac. Paired to the Electron desktop, those
+features say "Needs the Khayt Mac app" rather than fail. [LAN_API.md](./LAN_API.md)
+marks which app serves what; do not assume a route exists on both.
 
 ## Feature set
 
-| Area | Features |
-|------|----------|
-| **Pairing** | Pick the shop off the Wi-Fi (Bonjour `_khayt._tcp`), then the owner PIN. Manual address entry kept for older desktops that do not advertise |
-| **Home** | Queue stats, kanban strip, completed today, low-stock & overdue alerts, quick actions, order preview |
-| **Orders** | Active queue + filters (status, overdue) + recent history; detail sheet; advance / set status; **assign machine**; haptics |
-| **New order** | Create an order from the app (client, item, material, qty, due date) — posts to the queue |
-| **Live monitoring** | Real-time printer status (progress %, current job, nozzle/bed temps) from connected machines |
-| **Inventory** | List, search, low-stock filter, sort, spool detail (SKU, lot, temps); **edit remaining grams**; **delete spool**; add spool (photo OCR / NFC / manual), **write NFC tag** (OpenSpool / OpenTag3D / OpenPrintTag) |
-| **Clients** | Client list with order history and contact details |
-| **Intake** | Walk-in / waiting-list triage — review incoming requests, advance or dismiss |
-| **Machines** | Printer list + live status |
-| **Settings** | Connection, language (EN / AR / system), notification toggles, widget guide, unpair |
-| **Connection** | Polling health, top banner when offline/wrong PIN, badge in toolbar |
-| **Notifications** | Local alerts: queue changes, LAN disconnect, overdue orders, low filament |
-| **Widget** | Home Screen queue widget (bundled extension target — see [ios/XCODE_WIDGET.md](../ios/XCODE_WIDGET.md)) |
-| **Shortcuts** | Siri / Shortcuts: open queue, open inventory |
-| **Localization** | English + Arabic strings, RTL layout for Arabic |
+| Area | What the phone does |
+|------|---------------------|
+| **Pairing** | Pick the shop off the Wi-Fi (Bonjour `_khayt._tcp`), then the owner PIN once (the phone enrols a device key and signs from then on), or pair by code with a role (owner, manager, operator, viewer). A manual address is kept for networks that block Bonjour |
+| **Home** | What needs you (late jobs, thin shelf, waiting people, quotes), this month's and this year's takings, money owed, End of Day |
+| **Orders** | Board and list by stage, filters, history; the order page with its stage track, parts, money, photos, time-lapse, "Printing on", Printed outside Khayt; new order or quote; edit; record a payment; ship; WhatsApp update; proforma and invoice pages; the customer portal link |
+| **Quotes** | Price a part from the library or a file (`/api/quote`), the calculator, approve or decline |
+| **Machines** | Live status, pause / resume / stop, bed clear, the spool in each head, printer care, success rate, camera |
+| **Inventory** | Spools with search and low-stock filter, add (label photo, barcode, NFC, manual), edit, delete, write an NFC tag, the shopping list, consumables |
+| **Clients** | List and customer page with their jobs and what they owe |
+| **Intake** | Walk-ins and the waiting list: take one into the queue (once), remind, dismiss |
+| **Money** | Expenses with receipt scanning (ZATCA QR), suppliers, failed-print waste |
+| **Library** | The shop's models with search, folders, filters, pricing; a picture cache kept for away from the shop |
+| **Settings** | Connection, language (9), appearance, notifications, Internet use switch, app lock (Face ID / passcode), connectors, the shop's paired phones and slicer prices (owner, read-only) |
+| **Floor mode** | A phone paired as operator or viewer: the floor's screens only, every write over the wire |
+| **Away from the shop** | Khayt Cloud sign-in: the same book and live printer rows when the Mac is out of reach |
+| **System** | Home Screen widget, Live Activities, Spotlight (jobs), Shortcuts (open a job, advance a job, filament left), notifications |
 
 ## Live Activities
 
@@ -86,28 +94,25 @@ and tested in `PrintActivityTests`.
 
 ## LAN API
 
-Endpoints, and **which desktop serves them** — see [LAN_API.md](./LAN_API.md) for
-the full reference.
+[LAN_API.md](./LAN_API.md) is the reference, and marks which app serves each route.
+In short:
 
-| Feature | Endpoint | Native Mac | Electron |
-|---------|----------|:---:|:---:|
-| The shop's records, as a working set | `GET /api/store` | ✅ | — |
-| Discovery | `_khayt._tcp` (Bonjour) | ✅ | — |
-| Status | `GET /api/status` | ✅ | ✅ |
-| Queue | `GET /api/queue` | ✅ | ✅ |
-| Orders, inventory, clients, machines, waiting list | see below | — | ✅ |
+| What | Routes | Native Mac | Electron |
+|------|--------|:---:|:---:|
+| The book, as a working set, and writing into it | `GET /api/store`, `GET /api/store/settings`, `POST /api/store/deltas` | ✅ | — |
+| Discovery | `_khayt._tcp` (Bonjour; the Mac adds a TXT `store` flag) | ✅ | ✅ |
+| Status, queue, identity | `GET /api/status`, `GET /api/queue`, `GET /api/identity` | ✅ | ✅ |
+| Pairing and signed requests | `POST /api/devices`, pair by code | ✅ | ✅ |
+| REST records | `/api/orders`, `/api/inventory`, `/api/clients`, `/api/waiting-list`, `/api/waste`, `/api/machines`, `POST /api/expense`, `POST /api/quote` | ✅ | ✅ |
+| Live printers, bed clear | `GET /api/machines/live`, `POST /api/printer/{id}/bed-clear` | ✅ | ✅ |
+| Printer controls | `POST /api/printer/{id}/{pause,resume,stop}`, `GET`/`POST …/trays` | ✅ | — |
+| Library | `GET /api/library`, thumbnails, `POST /api/library/{id}/estimate` | ✅ | ✅ |
+| A job's photos and prints | `POST /api/orders/{id}/photos`, `/printed-outside`, `GET /api/machines/{id}/history` | ✅ | ✅ |
+| A job's time-lapse | `GET /api/orders/{id}/timelapse`, `POST …/timelapse/keep` | ✅ | — |
+| The shop's paired phones | `GET /api/devices`, `GET /api/devices/connectors` | ✅ | — |
 
-| Feature | Endpoint |
-|---------|----------|
-| Status | `GET /api/status` |
-| Queue | `GET /api/queue` |
-| Orders | `GET /api/orders?limit=`, `POST /api/orders`, `PATCH /api/orders/:id` |
-| Inventory | `GET /api/inventory`, `POST /api/inventory`, `PATCH /api/inventory/:id`, `DELETE /api/inventory/:id` |
-| Machines | `GET /api/machines`, `GET /api/machines/live` |
-| Clients | `GET /api/clients` |
-| Waiting list | `GET /api/waiting-list`, `PATCH /api/waiting-list/:id` |
-
-See [LAN_API.md](./LAN_API.md).
+A create sent over the wire carries an `Idempotency-Key` (one per form), so Save
+again after a timeout is replayed, not created twice.
 
 ## NFC write
 
@@ -134,24 +139,28 @@ Any individual with an **iPhone + blank NTAG tags** can write tags from the app.
 
 **Important:** Snapmaker U1 extended firmware is **not** issued by Snapmaker. It is **community/third-party** firmware (e.g. paxx12). Stock U1 firmware only reads proprietary Snapmaker tags. Installing extended firmware is optional and at your own risk.
 
-## Out of scope (v2)
+## Not on the phone yet
 
-Calculator, ZATCA, invoicing, full desktop settings, cloud sync, remote push server.
+Parity gaps, in the order they are being closed (plan approved Dec 1 2026). Each is
+drawn in Figma (file `R9W19Jakt19nKs1yM5GEde`) and signed off before it is built.
 
-**No longer out of scope, and once was:** a local business database. The phone
-holds one — see "How it actually works now" above. Anything in this repo that
-still describes the companion as having no local store, or as a live view of the
-desktop, predates that and is wrong.
+1. Void an invoice and issue a credit note. There is no separate refund record: a credit note is the reversal.
+2. Pay links (Khayt Cloud), payment plans, and Tabby/Tamara links (the keys stay on the Mac, so the Mac makes the link).
+3. Reports: P&L, cash flow and forecast. The phone's book is cut to a window, so a period it cannot see whole says so.
+4. Sending a sliced file to a printer (through the Mac, which holds the file and the printer's access code).
+5. Milestone invoices, purchase orders and gift cards. Each needs its records allowed from a phone (`LanServer.phoneWritable`) and sent to it (`BookScope.workingSet`).
+6. Portfolio and campaigns. A campaign is sent by the Mac, which holds the email and SMS keys.
+7. Vault and MakerRun.
 
 **Writes land on the phone first.** Advancing or assigning a job, raising an
 order, booking in or correcting a spool, deleting a spool, triaging a walk-in,
 marking a job shipped, logging waste and filing an expense without a receipt are
-all written into the phone's book (`BookWriter`) and sent on — to the Mac with
+all written into the phone's book (`BookWriter`) and sent on: to the Mac with
 `POST /api/store/deltas`, or through Khayt Cloud when the Mac is out of reach.
 A deletion travels as a tombstone, which `StoreWriter.update` records for every
-record a write removes. Still online-only: a quote (a live question about
-today's prices) and an expense with a receipt photo (the receipt is a file on
-the desk's disk).
+record a write removes. Still sent over the wire, so they need the Mac or desktop
+in reach: a quote (a live question about today's prices) and an expense with a
+receipt photo (the receipt is a file kept on the computer, `POST /api/expense`).
 
 ## iPhone Duo
 

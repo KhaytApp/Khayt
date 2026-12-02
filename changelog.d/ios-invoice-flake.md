@@ -1,0 +1,1 @@
+- iPhone: an invoice or packing slip whose drawing process iOS ends part-way is drawn again, instead of the sheet spinning for good.

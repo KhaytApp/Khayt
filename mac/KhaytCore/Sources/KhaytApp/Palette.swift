@@ -72,7 +72,7 @@ import AppKit
 /// it silently moved them all:
 ///
 ///     done  5.35   attention 5.29   late 5.50   note 5.32   brand 5.60  (light)
-///     done  6.31   attention 8.13   late 4.63   note 6.96   brand 5.26  (dark)
+///     done  6.31   attention 8.13   late 4.63   note 6.96   brand 6.90  (dark)
 ///
 /// The dark column is the tight one and `late` is the tightest thing in it, so
 /// **`late` on `Khayt.surface` is the number to re-check** after any change to
@@ -131,14 +131,20 @@ enum Khayt {
     /// NOT the raw `#0A2A50`. That is a GROUND — 14.4:1 on white, which is a
     /// fine thing to print a logo on and a hole in the middle of a sentence.
     /// The hue is kept and the lightness lifted to where a caption can be read
-    /// on every surface this app draws: 5.60:1 at worst in light, 5.26:1 in
+    /// on every surface this app draws: 5.60:1 at worst in light, 6.90:1 in
     /// dark, both measured against `Khayt.recessed` and `Khayt.surface` rather
     /// than against white.
+    ///
+    /// Dark was `#4C97F0` until Dec 1: 5.2:1 on the cards, but 4.27:1 on the
+    /// macOS dark sidebar, under AA's 4.5. The
+    /// iPhone's audit found the same value drifted from the design's brand-2,
+    /// `#6FB0FF`: 5.70:1 on the sidebar, 6.38:1 on the dark toolbar, and the
+    /// ink on a brand fill (`onBrand`) goes from 6.07 to 8.10:1. Same hue.
     ///
     /// Named for its ROLE and not its hue, which the previous name was. An
     /// accent called `cyan` that stops being cyan is a lie in 59 files, and
     /// renaming it was most of what made this change reviewable.
-    static let brand = adaptive(light: 0x216DCA, dark: 0x4C97F0, name: "khaytBrand")
+    static let brand = adaptive(light: 0x216DCA, dark: 0x6FB0FF, name: "khaytBrand")
 
     /// The ink that goes ON a `brand` fill.
     ///
