@@ -392,11 +392,12 @@ test('the window\'s own handler drains instead of running what is owed (no doubl
 
 // ── correctness review, Dec 1 ────────────────────────────────────────────────────────────────
 
-test('#3 A SAVE THAT FAILS: nothing is marked done; the next drain runs it again and the flag keeps the deduction to ONE', async () => {
+test('#3 A SAVE THAT FAILS: the deduction stays owed and the flag keeps it to ONE; what was SENT is done (review of #2895)', async () => {
   const w = drainWorld({ saveFails: 1 });
   await w.sandbox.drainLanOwed();
   assert.equal(w.calls.deducted, 1);
-  assert.equal(w.owed()[0].effects.length, 3, 'all still owed: the book never reached the disk');
+  // A send has gone whatever the save did: marked done, or the customer gets it every minute.
+  assert.deepEqual(w.owed()[0].effects.map((e) => e.type), ['deduct_filament'], 'only the deduction is still owed: its flag never reached the disk');
   assert.equal(w.calls.timer, 60000, 'drained again a minute on');
   await w.sandbox.drainLanOwed();
   assert.equal(w.calls.deducted, 1, 'the flag (saved this time) keeps it to one');

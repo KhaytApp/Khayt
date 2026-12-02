@@ -153,7 +153,8 @@ test('a backstop run is never handed to the retry ladder, and marks nothing done
 test('an entry the drain left owed because the save did not land is retried by the drain, never run from a payload', async () => {
   const w = windowWorld(OWED, { saveLands: false });
   await w.sandbox.drainLanOwed();
-  assert.deepEqual(w.outbox.done, [], 'the save did not land: nothing marked done');
+  // The message went: marked done whatever the save did. The deduction waits for its save.
+  assert.deepEqual(w.outbox.done, ['e2'], 'the save did not land: only the SENT message is marked done');
   const r = await w.sandbox.settleOwedFromEvent(OWED[0].id, { id: 'X' }, [{ type: 'customer_update' }], w.run);
   assert.equal(r, 'drained', 'still owed in the outbox: the drain owns it');
   assert.deepEqual(w.ran, [], 'not run a second time from the payload');

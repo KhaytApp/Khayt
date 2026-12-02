@@ -90,6 +90,30 @@
     timer = setTimeout(() => { timer = null; drainLanOwed(); }, wait);
   }
 
+  /**
+   * Is the shop's "make no internet calls" switch on, by the window's own copy of the book (the
+   * rule of lib/outbound.js shopOffline)? A message waiting on the gate is not even tried while
+   * it is: no send, no IPC, no save. ("Also on this computer only" lives in main; with only that
+   * on, the try is refused at once and changes nothing: see `quiet` below.)
+   */
+  function gateShut() {
+    const net = typeof settings !== 'undefined' && settings ? settings.network : undefined;
+    if (net === undefined) return false;
+    if (!net || typeof net !== 'object') return true;
+    return net.offline === true;
+  }
+
+  /** While anything waits on the gate: look again every minute, from memory only (no IPC, no save). */
+  let gateTimer = null;
+  function armGateCheck() {
+    if (gateTimer || typeof setTimeout !== 'function') return;
+    gateTimer = setTimeout(() => {
+      gateTimer = null;
+      if (gateShut()) armGateCheck();
+      else drainLanOwed();
+    }, 60000);
+  }
+
   /** Entry ids this window has drained (or is draining): never run again from a payload. */
   const handled = new Set();
 
@@ -126,6 +150,7 @@
       const r = await api.lanOwedList();
       const list = (r && Array.isArray(r.pending)) ? r.pending : [];
       let nextDue = r && typeof r.nextDueAt === 'number' ? r.nextDueAt : null;
+      let gateWaiting = false;
       for (const entry of list) {
         if (entry && entry.id) handled.add(entry.id);
         const effects = Array.isArray(entry.effects) ? entry.effects : [];
@@ -149,10 +174,14 @@
         const after = [];
         const failed = [];
         const now = Date.now();
+        let ranAny = false;
         for (const e of effects) {
           const drop = typeof L.dropAsSuperseded === 'function' && L.dropAsSuperseded(e, entry, order, current);
           if (drop) { after.push(e.id); continue; }            // superseded: done, even one given up
-          if (typeof L.isDue === 'function' && !L.isDue(e, now)) continue;   // waiting, or given up: stays owed
+          // Held by the switch, and the switch still on: not tried at all (review of #2895).
+          const waiting = typeof L.isWaitingOnGate === 'function' && L.isWaitingOnGate(e);
+          if (waiting && gateShut()) { gateWaiting = true; continue; }
+          if (!waiting && typeof L.isDue === 'function' && !L.isDue(e, now)) continue;   // waiting on a clock, or given up
           let outcome = null;
           try {
             const res = await runOwedEffect(order, e, before);
@@ -161,28 +190,41 @@
             console.warn('[lan-owed]', e.type, err && err.message);
             if (RETRIED.has(e.type)) outcome = { kind: 'network' };
           }
+          // Refused again by a gate it was already waiting on: nothing changed, nothing to tell
+          // main (no write), nothing to save; looked at again when the switch turns off.
+          if (outcome && outcome.kind === 'blocked' && waiting) { gateWaiting = true; continue; }
+          if (outcome && outcome.kind === 'blocked') gateWaiting = true;
+          ranAny = true;
           if (outcome && api.lanOwedFailed) failed.push([e.id, outcome]);
           else if (!L.markBeforeSend(e)) after.push(e.id);
         }
+        // Nothing ran (all waiting on a clock or the gate): no save, no IPC.
+        if (!ranAny && !after.length) continue;
         if (typeof saveAll === 'function') saveAll();
-        // Nothing is marked done unless the book is on disk: a deduction and its flag go
-        // together, so a save that failed (disk full, an unreadable book) leaves everything
-        // owed, and the next drain runs it again, the flag saying what already happened
-        // (correctness review, Dec 1: marked done anyway, a quit then deducted nothing).
+        // Only a DEDUCTION needs the book on disk before it is marked done: it and its flag go
+        // together, so a save that failed leaves it owed and the next drain runs it again, the
+        // flag saying what already happened (correctness review, Dec 1). A SEND is different:
+        // it has gone, whatever this window's save does, so it is marked done (or its failure
+        // recorded) in main's outbox all the same. Held back with the save, a customer was
+        // sent the same message every minute for as long as saves failed (review of #2895).
         const saved = typeof flushSave === 'function' ? await flushSave() : true;
-        if (saved === false) {
-          const soon = Date.now() + 60000;
-          if (nextDue == null || soon < nextDue) nextDue = soon;
-          break;
-        }
-        if (after.length) await api.lanOwedDone(after);
+        const markNow = saved === false
+          ? after.filter((id) => { const e = effects.find((x) => x && x.id === id); return !e || (typeof L.isSendEffect === 'function' ? L.isSendEffect(e) : RETRIED.has(e.type)); })
+          : after;
+        if (markNow.length) await api.lanOwedDone(markNow);
         for (const [id, outcome] of failed) {
           const fr = await api.lanOwedFailed(id, outcome);
           // main answers with the earliest retry now owed, this failure's included
           if (fr && typeof fr.nextDueAt === 'number' && (nextDue == null || fr.nextDueAt < nextDue)) nextDue = fr.nextDueAt;
         }
+        if (saved === false) {
+          const soon = Date.now() + 60000;
+          if (nextDue == null || soon < nextDue) nextDue = soon;
+          break;
+        }
       }
       armRetry(nextDue);
+      if (gateWaiting) armGateCheck();
       if (list.length) {
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();

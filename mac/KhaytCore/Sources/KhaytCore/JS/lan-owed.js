@@ -49,8 +49,11 @@
  *            {kind:'network'}                      no answer (offline, timeout, DNS)
  *            {kind:'blocked'}                      the outbound gate ("make no internet calls") refused it
  *   outcomeClass(outcome)   'blocked' | 'permanent' | 'retry'
- *     - blocked: WAITS. No try used, no clock started; due again at once, and
- *       the app does not run it while its gate is shut.
+ *     - blocked: WAITS ON THE GATE. No try used, no clock started, and NO due time
+ *       (retry.waitingOnGate; an earlier nextAt is dropped): nextDueAt skips it, so no
+ *       timer is armed for it, and the app runs it again only once its gate is open
+ *       (review of #2895, Dec 2: an old nextAt in the past made a 1 s loop of tries,
+ *       saves and writes while the switch was on).
  *     - permanent: a 4xx other than 408/425/429 (a bad number, a revoked
  *       token). Given up at once, no retry, surfaced.
  *     - retry: network, 408/425/429, 5xx, anything else.
@@ -306,11 +309,14 @@
       var cls = outcomeClass(outcome);
       var r = e.retry && typeof e.retry === 'object' ? copyObj(e.retry) : { tries: 0 };
       if (cls === 'blocked') {
-        // Waits: no try used, no clock started, due again (the app holds it while its gate is shut).
+        // Waits on the gate: no try used, no clock started, no due time.
         r.last = last;
+        r.waitingOnGate = true;
+        delete r.nextAt;
         e.retry = r;
         return e;
       }
+      delete r.waitingOnGate;
       if (cls === 'permanent') {
         e.failed = { at: iso(now), reason: 'permanent', last: last };
         delete e.retry;
@@ -330,6 +336,16 @@
     });
   }
 
+  /** Held by "make no internet calls": run again only once the gate is open. */
+  function isWaitingOnGate(effect) {
+    return !!(effect && !effect.failed && effect.retry && effect.retry.waitingOnGate);
+  }
+
+  /** A send (a customer message or a webhook): what must never be sent twice. */
+  function isSendEffect(effect) {
+    return !!(effect && isSend(effect.type));
+  }
+
   /** Not given up, and its next try (if any) has come. */
   function isDue(effect, nowMs) {
     if (!effect || effect.failed) return false;
@@ -343,7 +359,7 @@
     var best = null;
     pending(settings).forEach(function (en) {
       en.effects.forEach(function (e) {
-        if (!e || e.failed || !e.retry) return;
+        if (!e || e.failed || !e.retry || e.retry.waitingOnGate) return;   // the gate, not a clock
         var t = msOf(e.retry.nextAt);
         if (t != null && (best == null || t < best)) best = t;
       });
@@ -371,6 +387,7 @@
     RETRY_DELAYS_MS: RETRY_DELAYS_MS, RETRY_EVERY_MS: RETRY_EVERY_MS, GIVE_UP_MS: GIVE_UP_MS,
     outcomeClass: outcomeClass, retryDelayMs: retryDelayMs, recordFailure: recordFailure,
     isDue: isDue, nextDueAt: nextDueAt, failedList: failedList, sendAgain: sendAgain,
+    isWaitingOnGate: isWaitingOnGate, isSendEffect: isSendEffect,
     MESSAGES_AT_LEAST_ONCE: MESSAGES_AT_LEAST_ONCE, CAP: CAP,
     isOwed: isOwed, transitionOf: transitionOf, kindOf: kindOf, effectId: effectId,
     record: record, markDone: markDone, pending: pending, markBeforeSend: markBeforeSend,
