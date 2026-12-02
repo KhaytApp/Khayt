@@ -149,3 +149,37 @@ test('WhatsApp: a send the switch refuses is said as BLOCKED (it waits on the ga
     Hook.setOutboundGate(null);
   }
 });
+
+test('a manual send of the same update at the same moment (inFlight): the owed one stays owed, no failure counted; once the other went, it is done without a second send', async () => {
+  // Dec 2 follow-up: inFlight was read as "went", so the owed message was marked done while the
+  // manual send could still fail, and then the customer was never told.
+  let busy = true;
+  let sentByHand = false;
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => (busy ? { ok: false, text: '', inFlight: true } : (sentByHand ? undefined : { ok: true })) });
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(w.counts.sends, 1);
+  const owed = L.pending(w.book());
+  assert.equal(owed.length, 1, 'still owed: the other send has not answered');
+  const eff = owed[0].effects.find((e) => e.type === 'customer_update');
+  assert.ok(eff, 'the customer update is still owed');
+  assert.equal(eff.retry, undefined, 'no failure recorded: nothing failed');
+  assert.equal(w.counts.failedCalls, 0);
+  // The manual send lands (the customer's log now has it), and the drain looks again within seconds.
+  busy = false; sentByHand = true;
+  await w.tick(6000);
+  assert.equal(w.counts.sends, 2, 'looked again once, in a few seconds');
+  assert.equal(L.pending(w.book()).length, 0, 'done: the update had gone, once');
+});
+
+test('inFlight, and the manual send then FAILS: the owed update is sent by the drain', async () => {
+  let busy = true;
+  let delivered = 0;
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => { if (busy) return { ok: false, text: '', inFlight: true }; delivered++; return { ok: true }; } });
+  await w.sandbox.drainLanOwed(); await w.settle();
+  busy = false;                      // the other send failed: nothing in the log, so the owed one sends
+  await w.tick(6000);
+  assert.equal(delivered, 1, 'the customer is told, by the owed send');
+  assert.equal(L.pending(w.book()).length, 0);
+});
