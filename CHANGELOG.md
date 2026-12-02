@@ -4,6 +4,11 @@ All notable changes to Khayt are documented here. Version format: [VERSIONING.md
 
 ## [Unreleased]
 
+- **Mac: the webhook sent when a customer approves a quote is no longer lost if Khayt quits before sending it.** It is saved with the approval and sent on the next launch, under the same id the desktop gives it.
+- **Mac: messages to your customer about a job (WhatsApp, email, Telegram, the tracking page) are no longer lost if Khayt quits before sending them.** They are saved with the move and sent on the next launch; at worst a customer gets one twice.
+- **Mac: a saved customer message is dropped, not sent late, once the job has moved on.** If a job moved to another status before its message went out, that message is no longer sent, the same rule as the desktop.
+- **Mac: a webhook that keeps failing is given up 48 hours after its first failure, as on the desktop.** The Mac counted only tries, so a Mac closed over a weekend went on sending days-old status events. A webhook owed by a move starts its 48 hours at its first failed send, never at the move or while "Make no internet calls" is on.
+- **Mac (security): a malformed request time can no longer stop Khayt.** A paired-device request carrying an impossible time (such as the smallest 64-bit number) made the LAN server's clock check overflow and the app quit; such a time is now refused before any arithmetic. And the first look at a large phone upload no longer signs its refusals, since it has not checked the request's signature yet.
 - **Fixed (Bed Ready): Send to printer works again.** Since the send checks came in, sending from a printer's card or a job did nothing in Bed Ready: the checks dialog was never loaded, so the send stopped with an error before anything reached the printer. It is loaded now, with the Slice & print choice, as in Khayt.
 - **(Maintainers)** `npm run check:globals` now also follows plain functions a script exports onto the window (`global.foo = foo`): a call to one that a page never loads fails the check, unless the call is guarded with `typeof`. It is what would have caught the Bed Ready send.
 - **Mac: deleting a selection that includes another computer's linked models asks about the rest.** Those models are kept and said, and the confirmation opens for this Mac's own; it used to open for none of them.
