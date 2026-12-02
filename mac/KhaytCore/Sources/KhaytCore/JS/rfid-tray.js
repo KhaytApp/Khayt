@@ -154,6 +154,31 @@ function withTagUid(spool, uid) {
   return Object.assign({}, spool, { tagUids: have.concat([h]) });
 }
 
+/**
+ * The write behind withTagUid, for a shop's click (#2734's "next"): the
+ * spool `spoolId` in `inventory` keeps the tag id its head read, so the next
+ * read finds it by uid first, even from a tag Khayt cannot decode. Pure:
+ * returns a new array with ONE spool replaced, or the same array when there
+ * is nothing to add (no uid, no such spool, already held).
+ * @returns {{ inventory: Array, changed: boolean }}
+ */
+function rememberTag(inventory, spoolId, uid) {
+  const list = Array.isArray(inventory) ? inventory : [];
+  const i = list.findIndex((s) => s && String(s.id) === String(spoolId));
+  if (i < 0) return { inventory: list, changed: false };
+  const next = withTagUid(list[i], uid);
+  if (next === list[i]) return { inventory: list, changed: false };
+  const out = list.slice();
+  out[i] = next;
+  return { inventory: out, changed: true };
+}
+
+/** Each head's tag id, read even where the tag itself cannot be (a "UID only" tag). */
+function uids(filamentDetect) {
+  const info = filamentDetect && Array.isArray(filamentDetect.info) ? filamentDetect.info.slice(0, 16) : [];
+  return info.map(headUid);
+}
+
 /** Every head's tag from a filament_detect object (null where no tag). */
 function trays(filamentDetect) {
   const info = filamentDetect && Array.isArray(filamentDetect.info) ? filamentDetect.info.slice(0, 16) : [];
@@ -232,7 +257,7 @@ function spoolMatch(tray, spools, opts) {
   return { action: 'new', prefill };
 }
 
-const api = { NONE, hexOf, uidOf, rfidTray, headUid, trays, tagUidsOf, withTagUid, spoolMatch };
+const api = { NONE, hexOf, uidOf, rfidTray, headUid, trays, uids, tagUidsOf, withTagUid, rememberTag, spoolMatch };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (global) global.KhaytRfidTray = api;
 

@@ -122,7 +122,7 @@ struct NewJobPreviewParityTests {
         let sheet = EmptyStateTests.source("NewJobSheet.swift")
         #expect(sheet.contains("let preview = await shop.previewNewJob(input)"))
         #expect(sheet.contains("takeable = await shop.canTakeNewJob(input)"))
-        #expect(sheet.contains("await shop.createJob(jobInput(asQuote: asQuote))"))
+        #expect(sheet.contains("await shop.createJob(jobInput(asQuote: asQuote), sheetKey: sheetKey)"))
         #expect(!sheet.contains("shop.previewQuote("), "the sheet builds its own price input again")
         #expect(sheet.components(separatedBy: "shop.newJobInput(").count - 1 == 1, "one builder for both")
     }

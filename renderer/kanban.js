@@ -1341,7 +1341,8 @@ function renderMachineQueues() {
     try {
       // The job's material, for a model that names none (the Mac's headTarget).
       const material = ((order.parts || []).map((p) => p && p.material).find((m) => typeof m === 'string' && m.trim())) || undefined;
-      const sent = await sendToPrinterChecked({ machine, model: !isGcode, orderFile: file.filename, material, slicer: { path: sl.path, args: sl.args } });
+      // The job itself too: the choice sheet shows it, and "Use for this job too" saves to it.
+      const sent = await sendToPrinterChecked({ machine, model: !isGcode, orderFile: file.filename, material, order, slicer: { path: sl.path, args: sl.args } });
       if (!sent.ok) return;   // the shop closed the checks
       const r = sent.sent;
       toast(t('slicer.sent', { name: machine.name }), 'success');

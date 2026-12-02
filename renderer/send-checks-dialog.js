@@ -122,6 +122,14 @@ function rows(findings, ctx) {
         title = say('sc.head_empty', { n: tool, want });
         hint = say('sc.load_hint', { n: tool, want });
         break;
+      // Chosen on the choice sheet: said, both sides, never a stop.
+      case 'substitute': {
+        const from = isObj(f.sub && f.sub.from) ? filament(f.sub.from.type, f.sub.from.colour) : bdi('?');
+        const to = isObj(f.sub && f.sub.to) ? filament(f.sub.to.material, f.sub.to.colour) : bdi('?');
+        title = say('sc.substitute', { n: tool, from, to });
+        hint = say('sc.substitute_hint');
+        break;
+      }
       case 'head-not-reported':
         title = say('sc.unreported', { n: tool });
         hint = say('sc.not_checked');
@@ -233,9 +241,33 @@ function dialogHtml(opts) {
  * Ask before a file goes. Resolves true to send, false to stop.
  * opts: { machine, facts (hub:printer-send-facts), model (true: sliced first) }
  */
+/**
+ * The heads chosen on the choice sheet, ON PURPOSE (lib/head-map.js forSlice
+ * `substituted`): a far colour or another material there is what the shop
+ * picked, so it is SAID, both sides ("the file's filament → the head's"), and
+ * never stops the send. Anything else on that tool still does.
+ */
+function withSubstitutes(findings, substituted) {
+  const subs = Array.isArray(substituted) ? substituted : [];
+  if (!subs.length) return findings;
+  const said = new Set();
+  const out = (Array.isArray(findings) ? findings : []).map((f) => {
+    if (!f || (f.code !== 'colour-far' && f.code !== 'material-mismatch')) return f;
+    const sub = subs.find((x) => x && Number(x.head) + 1 === Number(f.slot));
+    if (!sub) return f;
+    said.add(sub);
+    return Object.assign({}, f, { code: 'substitute', severity: 'info', sub });
+  });
+  // A substitute is sliced as its head holds it, so the file usually MATCHES
+  // the head and there is no finding to turn: it is still said, at the last
+  // step before the print goes (seen in the app, Nov 30).
+  for (const sub of subs) if (sub && !said.has(sub)) out.push({ code: 'substitute', severity: 'info', slot: Number(sub.head) + 1, sub });
+  return out;
+}
+
 function openSendChecks(opts) {
   return new Promise((resolve) => {
-    const findings = sendChecksFor(opts.machine, opts.facts);
+    const findings = withSubstitutes(sendChecksFor(opts.machine, opts.facts), opts.substituted);
     // The shell's stacked modal: it traps Tab inside and gives focus back on close.
     const overlay = appendStackedModal(dialogHtml({ ...opts, findings }));
     overlay.classList.add('sc-overlay');
@@ -293,9 +325,30 @@ async function sendToPrinterChecked(opts) {
   };
   if (o.model) {
     const sl = o.slicer || {};
-    const r = await api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material });
+    // THE CHOICE SHEET FIRST, on every Slice & print (Figma 143:151, Turki,
+    // Nov 30): the printer, the process, each filament's head; a substitute
+    // only on purpose. Nothing is sliced until the shop says Slice & check.
+    let subs = o.order && Array.isArray(o.order.filamentSubstitutes) ? o.order.filamentSubstitutes : undefined;
+    let choice = null;
+    if (api.slicePlan && typeof global.openSliceChoiceSheet === 'function') {
+      const plan = await api.slicePlan({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material, substitutes: subs });
+      if (!plan || !plan.ok) throw fail(plan);
+      choice = await global.openSliceChoiceSheet({ machine, plan, order: o.order });
+      if (!choice) return { ok: false, cancelled: true };
+      // "Use for this job too": saved to the job, with what each replaced, so
+      // the next send maps it by itself (lib/head-map.js applySubstitutes).
+      if (choice.saveToJob && o.order && Array.isArray(choice.substitutes) && choice.substitutes.length) {
+        const kept = (subs || []).filter((x) => !choice.substitutes.some((n) => n.index === x.index));
+        o.order.filamentSubstitutes = kept.concat(choice.substitutes);
+        o.order.updatedAt = Date.now();
+        subs = o.order.filamentSubstitutes;
+        if (typeof saveAll === 'function') saveAll();
+      }
+    }
+    const r = await api.sliceForSend({ modelPath: o.path, orderFile: o.orderFile, slicerPath: sl.path, args: sl.args, machine, material: o.material,
+      chosen: choice && choice.chosen, substitutes: subs });
     if (!r || !r.ok) throw fail(r);
-    const ok = await openSendChecks({ machine, facts: r.facts, model: false });
+    const ok = await openSendChecks({ machine, facts: r.facts, model: false, substituted: r.substituted });
     if (!ok) { try { await api.sliceDiscard({ token: r.token }); } catch (_) { /* gone anyway when it expires */ } return { ok: false, cancelled: true }; }
     const sent = await api.printerSendSliced({ token: r.token, machine, startPrint: true });
     if (!sent || !sent.ok) throw fail(sent);
@@ -313,7 +366,7 @@ async function sendToPrinterChecked(opts) {
   return { ok: true, sent };
 }
 
-const api = { rows, metaLine, sendChecksFor, openSendChecks, sendToPrinterChecked };
+const api = { rows, metaLine, sendChecksFor, withSubstitutes, openSendChecks, sendToPrinterChecked };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytSendChecksView = api;
 global.openSendChecks = openSendChecks;

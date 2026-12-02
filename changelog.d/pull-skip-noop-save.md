@@ -1,0 +1,1 @@
+- **A cloud sync that brings nothing new no longer rewrites the whole data file.** It used to save after every pull, changed or not; now it saves only when the pull changed something (a record, or a delete it had not heard of).
