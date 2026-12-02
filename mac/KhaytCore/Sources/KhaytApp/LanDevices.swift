@@ -63,6 +63,14 @@ final class LanDevices: @unchecked Sendable {
         /// code pairing, so such a device fails the PIN check and is removed
         /// rather than surviving as a pre-roles owner.
         var codePaired: Bool { pinTag.isEmpty && rolesVersion != nil }
+
+        /// Kept when the shop's PIN changes: a code-paired phone (D-P7), and a
+        /// slicer connector — it pairs by the 6-digit check, never uses the
+        /// PIN, and is signed out on its own (Sign out…). Dev Hub, Dec 2, from
+        /// the desktop's e2e: a PIN change made the shop pair OrcaSlicer
+        /// again. A phone that paired WITH the PIN is still signed out by a
+        /// new one, which is how a lost phone is cut off. (Desktop: #2886.)
+        var keptAcrossPin: Bool { codePaired || kind == LanDevices.kindConnector }
     }
 
     /// The version `rolesVersion` is written as.
@@ -427,8 +435,8 @@ final class LanDevices: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let current = tag(pin)
         // Anything enrolled under another PIN is gone now, not when next seen.
-        // A code-paired phone holds no PIN tag and stays (D-P7).
-        saved.devices.removeAll { (!$0.codePaired && $0.pinTag != current) || $0.id == deviceId }
+        // A code-paired phone (D-P7) and a slicer connector stay (`keptAcrossPin`).
+        saved.devices.removeAll { (!$0.keptAcrossPin && $0.pinTag != current) || $0.id == deviceId }
         // A full store makes room within the SAME kind: a connector never
         // pushes out a phone (the shop would find it unpaired with no reason
         // shown), and a phone never pushes out a connector. Mac review, Nov 15.
@@ -517,9 +525,9 @@ final class LanDevices: @unchecked Sendable {
         guard let at = saved.devices.firstIndex(where: { $0.id == id }) else {
             return .refused(saved.revoked?[id] != nil ? "device-revoked" : "device-unknown", now: nil)
         }
-        // A code-paired phone was never bound to a PIN (D-P7): only a phone or
-        // connector that enrolled under one is signed out when it changes.
-        guard saved.devices[at].codePaired || saved.devices[at].pinTag == tag(pin) else {
+        // A code-paired phone (D-P7) and a slicer connector are never bound to
+        // the PIN (`keptAcrossPin`): only a phone that paired WITH it is signed out.
+        guard saved.devices[at].keptAcrossPin || saved.devices[at].pinTag == tag(pin) else {
             saved.devices.remove(at: at)
             seen.removeValue(forKey: id)
             save()

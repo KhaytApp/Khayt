@@ -4358,7 +4358,7 @@
  "mac.apps_open": "Abrir Apps conectados",
  "mac.apps_none": "Nenhum ainda",
  "mac.apps_unnamed": "Fatiador",
- "mac.apps_hint": "Fatiadores que podem enviar arquivos para a caixa “Do fatiador”. Eles não leem seu livro, seus clientes nem seus preços. Trocar o PIN da rede local também os desconecta.",
+ "mac.apps_hint": "Fatiadores que podem enviar arquivos para a caixa “Do fatiador”. Eles não leem seu livro, seus clientes nem seus preços. Trocar o PIN da rede local os mantém pareados; use “Desconectar…” para remover um.",
  "mac.apps_remove": "Desconectar",
  "mac.apps_remove_q": "Desconectar “{name}”?",
  "mac.apps_remove_note": "Ele para de enviar para este Mac na hora. Para usá-lo de novo, pareie outra vez.",
