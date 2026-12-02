@@ -244,26 +244,27 @@
   }
 
   // ── retrying a send that failed ─────────────────────────────────────────
-  var RETRY_DELAYS_MS = [60000, 5 * 60000, 30 * 60000, 2 * 3600000];   // after tries 1..4
-  var RETRY_EVERY_MS = 6 * 3600000;                                       // after that
-  var GIVE_UP_MS = 48 * 3600000;                                          // from the first failed try
+  // ONE ladder for every send the shop makes (lib/send-retry.js, the webhooks' since #2832):
+  // 1 min, 5 min, 30 min, 2 h, then every 6 h, none past 48 h; a 4xx but 408/425/429 is
+  // permanent. Loaded before this file everywhere (index.html, bedready.html, KhaytEngine).
+  // The same lookup as lib/webhook-bus.js (which the Mac's bundle already runs).
+  var SendRetry = (typeof require === 'function') ? require('./send-retry.js') : globalThis.KhaytSendRetry;
+  var RETRY_DELAYS_MS = SendRetry.RETRY_DELAYS_MS;
+  var RETRY_EVERY_MS = SendRetry.RETRY_EVERY_MS;
+  var GIVE_UP_MS = SendRetry.GIVE_UP_MS;
 
   function isSend(type) { return !!(MESSAGE[type] || WEBHOOK[type]); }
 
   function outcomeClass(outcome) {
     var o = outcome || {};
     if (o.kind === 'blocked') return 'blocked';
-    if (o.kind === 'status') {
-      var s = Number(o.status);
-      if (s >= 400 && s < 500 && s !== 408 && s !== 425 && s !== 429) return 'permanent';
-    }
+    if (o.kind === 'status' && SendRetry.isPermanentStatus(Number(o.status))) return 'permanent';
     return 'retry';
   }
 
   /** The wait after the n-th failed try (n from 1). */
   function retryDelayMs(tries) {
-    var n = Math.max(1, Math.floor(Number(tries) || 1));
-    return n <= RETRY_DELAYS_MS.length ? RETRY_DELAYS_MS[n - 1] : RETRY_EVERY_MS;
+    return SendRetry.retryDelayMs(Math.max(1, Math.floor(Number(tries) || 1)));
   }
 
   function iso(ms) { return new Date(ms).toISOString(); }
