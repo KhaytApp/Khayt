@@ -1,1 +1,0 @@
-- **Mac: prices in OrcaSlicer wait for the plugin's v1.1.** Khayt for OrcaSlicer shows no prices yet (plugin v0.1.0), so no price is handed to a plugin. In Arabic the app no longer writes «الـMac».

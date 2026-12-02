@@ -1,1 +1,0 @@
-- iPhone: adding a spool from a printer head's tag sends an Idempotency-Key, so tapping it again after no answer cannot add the spool twice on a Mac that replays keys; "the Mac is still adding it" is said instead of "unreachable" while the first ask runs.

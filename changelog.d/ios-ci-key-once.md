@@ -1,1 +1,0 @@
-- **(Maintainers)** CI: the iPhone job hashes its package pins once, before the build, instead of calling hashFiles after the tests, where it timed out on a full workspace and dropped #2817 from the merge queue.

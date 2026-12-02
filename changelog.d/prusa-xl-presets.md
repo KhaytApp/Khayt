@@ -1,1 +1,0 @@
-- **Converter: the Prusa XL 2T is a target, and both XLs carry Prusa's own Input Shaper preset name.** The XL 2T joins the printer list, and a Prusa XL is named by Prusa's own Input Shaper preset ("Original Prusa XL - 5T Input Shaper 0.4 nozzle", or the 2T one). Writing a PrusaSlicer project is still held: a file converted for a Prusa XL is a Generic 3MF, as before.

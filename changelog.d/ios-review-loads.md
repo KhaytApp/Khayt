@@ -1,1 +1,0 @@
-- iPhone: Paired phones and a job's time-lapse card now appear. Each waited to load on a view that was never drawn, so none of them ever showed. Leaving a job while "Keep as proof" is copying now stops the phone from checking on the copy.

@@ -1,1 +1,0 @@
-- **(Maintainers) Mac (tests only): the repeated-key speed check allows for a busy build machine** while still telling a linear check from a quadratic one.

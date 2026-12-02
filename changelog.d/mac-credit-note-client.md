@@ -1,1 +1,0 @@
-- **Mac: a credit note is made out to the customer, not the job.** It named the job as the client on a document the customer receives; it now names the linked customer.

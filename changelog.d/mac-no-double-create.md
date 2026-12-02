@@ -1,1 +1,0 @@
-- **Mac: pressing Take the job twice makes one job, not two.** The buttons go grey with a spinner from the first press until the job is saved, and a second press is ignored.

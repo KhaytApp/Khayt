@@ -1,1 +1,0 @@
-- **Mac: a job moved from your phone is no longer reported as failed when an email, Telegram or webhook is slow.** The Mac answers the phone as soon as the change is saved, then sends those messages.

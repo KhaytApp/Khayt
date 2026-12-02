@@ -1,1 +1,0 @@
-- **Mac: the note under "Find models in Spotlight" says everything it indexes** — each model's name, picture, project, material, category, tags, file name and print count; never jobs, customers or prices. It said "names, projects and tags only".
