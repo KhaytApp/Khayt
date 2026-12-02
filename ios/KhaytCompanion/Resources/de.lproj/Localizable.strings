@@ -1765,3 +1765,36 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Der Mac hat nicht rechtzeitig geantwortet, und der Auftrag ist noch in seiner alten Phase. Versuche es erneut.";
 "move.unconfirmed.unknown" = "Der Mac hat nicht rechtzeitig geantwortet. Die Änderung wurde vielleicht gespeichert; zum Prüfen nach unten ziehen.";
+
+/* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
+"reports.title" = "Berichte";
+"reports.sub" = "Gewinn, Geldfluss und Ausblick";
+"reports.sub.no_profit" = "Geldfluss und Ausblick";
+"reports.page.profit" = "Gewinn";
+"reports.page.cash" = "Geldfluss";
+"reports.page.outlook" = "Ausblick";
+"reports.by_quarter" = "Quartale";
+"reports.by_month" = "Monate";
+"reports.quarter" = "Q%1$@ %2$@";
+"reports.jobs" = "%d Aufträge";
+"reports.share" = "Als PDF teilen";
+"reports.profit.foot" = "Nach denselben Regeln wie auf dem Mac berechnet. Ein laufender Zeitraum trägt seinen Anteil an den Fixkosten.";
+"reports.cash.line" = "eingenommen %1$@ · ausgegeben %2$@";
+"reports.cash.total" = "%d Monate";
+"reports.cash.undated" = "An einem nicht erfassten Tag eingenommen";
+"reports.cash.undated.sub" = "Ältere Zahlungen ohne Datum; in keinem Monat";
+"reports.cash.foot" = "Tatsächlich ein- und ausgezahltes Geld, Monat für Monat — nicht das Berechnete.";
+"reports.cash.none" = "In den letzten sechs Monaten ist kein Geld ein- oder ausgegangen.";
+"reports.outlook.eyebrow" = "Dieser Monat, hochgerechnet · %@";
+"reports.outlook.up" = "▲ %1$@%% gegenüber %2$@, nach dem Trend der letzten sechs vollen Monate";
+"reports.outlook.down" = "▼ %1$@%% gegenüber %2$@, nach dem Trend der letzten sechs vollen Monate";
+"reports.outlook.note.trend" = "Ein Anhaltspunkt, kein Versprechen: eine Gerade durch das, was die Werkstatt in den letzten vollen Monaten verdient hat. Der laufende Monat zählt erst, wenn er vorbei ist.";
+"reports.outlook.note.average" = "Ein Anhaltspunkt, kein Versprechen: der Durchschnitt der letzten vollen Monate, da es noch keine drei Monate mit Umsatz für einen Trend gibt.";
+"reports.outlook.none" = "Noch nicht genug abgeschlossene Arbeit für eine Hochrechnung.";
+"reports.empty.title" = "Noch nichts abgeschlossen";
+"reports.empty.body" = "Gewinn erscheint, sobald ein Auftrag abgeschlossen ist. Geldfluss, sobald Geld ein- oder ausgeht.";
+"reports.partial" = "Dieses Telefon hält die neueste Arbeit. Ein Zeitraum, den es nicht ganz sieht, zeigt „Auf dem Mac“, nie eine Schätzung.";
+"reports.needs_book" = "Berichte brauchen das Buch der Werkstatt auf diesem Telefon.";
+"reports.paper.title" = "Gewinn und Verlust";
+"reports.paper.failed" = "Die Aufstellung konnte nicht erstellt werden.";
+"reports.paper.partial" = "Dieses Telefon hält nur die neueste Arbeit: ältere Zeiträume fehlen in dieser Aufstellung. Teile die vollständige vom Mac.";

@@ -577,6 +577,8 @@ async function deleteClient(clientId) {
   }
   saveAll();   // cloud-on: this re-push propagates the erasure to the server copy
   renderClients();
+  // The storefront's customer copy (renderer/customer-records.js) follows now, not in ten minutes.
+  if (typeof customersChangedOnCloud === 'function') customersChangedOnCloud();
   if (takedowns) runPortalTakedowns();
   toast(fullErase ? (t('priv.erased_full') || 'Customer fully erased') : t('ce.deleted'), 'success', 5000, removed ? {
     undo: () => {
@@ -594,6 +596,7 @@ async function deleteClient(clientId) {
       if (removedHistory.length) waitingListHistory = waitingListHistory.concat(removedHistory);
       saveAll();
       renderClients();
+      if (typeof customersChangedOnCloud === 'function') customersChangedOnCloud();
     },
   } : {});
 }

@@ -2527,6 +2527,13 @@
              Mac and Figma call this pane "Sales channels". -->
         <div class="card settings-card" id="quotePayLinkSection"></div>
 
+        <!-- The cloud's quote form on the shop's own store (renderer/quote-form-embed.js)
+             and the customers copy for its storefront (renderer/customer-records.js).
+             Both save themselves as they are switched, like the Mac; the pane's Save
+             is not theirs. Figma 7Iqw0GcrLLRW7CLDEhTa1P, page 160:151. -->
+        <div class="card settings-card" id="quoteFormEmbedSection"></div>
+        <div class="card settings-card" id="customerRecordsSection"></div>
+
         <div class="card settings-card pro-only">
         <div class="settings-section-head" data-i18n="set.salla_zid_title">Salla / Zid Webhooks</div>
         <div id="sallaZidContainer"></div>
@@ -3042,6 +3049,7 @@
 <script src="../lib/printer-relocate.js"></script>
 <script src="../lib/privacy.js"></script>
 <script src="../lib/assembly.js"></script>
+<script src="../lib/send-retry.js"></script>
 <script src="../lib/webhook-bus.js"></script>
 <script src="../lib/lan-owed.js"></script>
 <!-- Connectors (plugins v1): the contract, the payload builder and the host
@@ -3224,9 +3232,13 @@
 <script src="../lib/print-library-tier.js"></script>
 <!-- Library Health and Find Similar: ports of the Mac rules (print-fit for "too big"). -->
 <script src="../lib/print-fit.js"></script>
+<!-- Library Ranges and printer-fit chips: ports of the Mac rules (LibraryQuery.Ranges, ModelReadiness, LibraryFitChips). -->
+<script src="../lib/library-ranges.js"></script>
+<script src="../lib/library-fit-chips.js"></script>
 <!-- Send to printer, checked first (Figma 129, S1): the findings, the file-type rule they use, and the dialog. -->
 <script src="../lib/printer-upload.js"></script>
 <script src="../lib/send-checks.js"></script>
+<script src="slice-choice-sheet.js"></script>
 <script src="send-checks-dialog.js"></script>
 <script src="../lib/library-health.js"></script>
 <script src="../lib/library-hash-plan.js"></script>
@@ -3272,6 +3284,12 @@
      the job line, the Send sheet and the Settings card. -->
 <script src="../lib/quote-pay-link.js"></script>
 <script src="quote-pay-link.js"></script>
+<!-- Quote form for your store + customer records (after webstore-order.js and order-money.js, which customer-records.js reads as it loads). -->
+<script src="../lib/quote-form-embed.js"></script>
+<script src="quote-form-embed.js"></script>
+<script src="../lib/customer-records.js"></script>
+<script src="../lib/customer-records-send.js"></script>
+<script src="customer-records.js"></script>
 <script src="payment-plan-dialog.js"></script>
 <script src="job-page-cards.js"></script>
 <script src="../lib/printed-outside.js"></script>

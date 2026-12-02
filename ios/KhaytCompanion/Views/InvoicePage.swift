@@ -217,8 +217,24 @@ final class InvoicePaper: NSObject, ObservableObject, WKNavigationDelegate {
         if let html = pending { pending = nil; load(html) }
     }
 
+    /// The page last asked for, so a web content process that dies before
+    /// it is drawn can be asked again.
+    private var loading: String?
+    /// How many times the web content process died before the paper was drawn.
+    private(set) var restarts = 0
+
     private func load(_ html: String) {
+        loading = html
         webView.loadHTMLString(html, baseURL: nil)
+    }
+
+    /// WebKit draws in a process of its own, which iOS may end under memory
+    /// pressure (or a busy simulator). Without this the paper never finished
+    /// and the sheet spun for good; it is asked again, a few times at most.
+    func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+        guard !drawn, let html = loading, restarts < 3 else { return }
+        restarts += 1
+        load(html)
     }
 
     /// `wholePage`: the document is a page of its own, styles and all — the

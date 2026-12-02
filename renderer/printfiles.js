@@ -100,6 +100,10 @@
     else if (_folderFilter) rows = rows.filter((r) => groupOf(r).toLowerCase() === _folderFilter.toLowerCase());
     if (_catFilter === UNFILED) rows = rows.filter((r) => !categoryOf(r));
     else if (_catFilter) rows = rows.filter((r) => categoryOf(r).toLowerCase() === _catFilter.toLowerCase());
+    if (_fitsOn || (_RG() && _RG().isActive(_rangesNow()))) {
+      const prices = pricesNow(); const today = _todayStr();
+      rows = rows.filter((r) => passesRangesFits(r, prices, today));
+    }
     if (focusOrder) return rows.sort((a, b) => focusOrder.get(a.id) - focusOrder.get(b.id));
     return rows.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
   }
@@ -150,7 +154,19 @@
   function rowsExcept(field) {
     const list = pool();
     const q = (_query || '').trim().toLowerCase();
+    // Ranges narrow every count (as on the Mac); Fits narrows all but its own row.
+    // 'ranges': everything but the ranges — what the popover counts its unknowns over.
+    const RG = _RG(); const rangesOn = field !== 'ranges' && !!(RG && RG.isActive(_rangesNow()));
+    const fitsOn = field !== 'fits' && !!_fitsOn;
+    const prices = rangesOn ? pricesNow() : null; const today = rangesOn ? _todayStr() : '';
+    const saved = _fitsOn;
     return list.filter((r) => {
+      if (rangesOn || fitsOn) {
+        if (!fitsOn) _fitsOn = '';
+        const ok = passesRangesFits(r, prices, today);
+        _fitsOn = saved;
+        if (!ok) return false;
+      }
       if (q && !(r.name + ' ' + (r.originalName || '') + ' ' + (r.tags || []).join(' ') + ' ' + (r.material || '')).toLowerCase().includes(q)) return false;
       if (_tagFilter && !(r.tags || []).some((tg) => tg.toLowerCase() === _tagFilter.toLowerCase())) return false;
       if (field !== 'group') {
@@ -509,6 +525,191 @@
       } catch (_) { /* one unreadable file does not stop the rest */ }
     }
     if (changed) { saveAll(); renderPrintFiles(); }
+  }
+
+  const _RG = () => (typeof window !== 'undefined' && window.KhaytLibraryRanges) || null;
+  const _FC = () => (typeof window !== 'undefined' && window.KhaytLibraryFitChips) || null;
+  const _rangesNow = () => { if (!_ranges && _RG()) _ranges = _RG().empty(); return _ranges; };
+
+  /** The 3D printers a model can go on — the health check's rule: FDM and resin,
+   *  not retired. A laser or UV bed says nothing about a model. */
+  function fitMachines() {
+    return (typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [])
+      .filter((m) => m && m.id && !m.retiredAt && ['fdm', 'resin'].includes(String(m.kind || 'fdm').toLowerCase()));
+  }
+
+  /** One model on each printer: the Mac's ModelReadiness, bed and spools together. */
+  function fitStates(rec) {
+    const FC = _FC();
+    if (!FC) return [];
+    const LH = _LH(); const LC = (typeof KhaytLoadedColours !== 'undefined') ? KhaytLoadedColours : null;
+    const mesh = LH && LH.meshOf ? LH.meshOf(rec.geometryKey) : null;
+    const bb = rec.parsed && rec.parsed.bbox;
+    const bounds = mesh ? { x: mesh.x, y: mesh.y, z: mesh.z } : (bb && bb.x ? { x: bb.x, y: bb.y, z: bb.z } : null);
+    const cache = (typeof machineStatusCache !== 'undefined' && machineStatusCache) || {};
+    return fitMachines().map((m) => {
+      const live = LC ? LC.normalizeLoaded((cache[m.id] || {}).loaded) : [];
+      // Spools: only when the machine reports what is loaded AND the model lists its colours.
+      let spoolsReady = null;
+      if (LC && live.length) { const f = LC.fit(rec, live); if (f.known) spoolsReady = f.fits; }
+      return { id: m.id, name: m.name || '', state: FC.state(bounds, m.bed && typeof m.bed === 'object' ? m.bed : null, spoolsReady) };
+    });
+  }
+
+  /** The printer chips under a tile's facts (Figma 178:151): at most three, then "+N". */
+  function fitChipsHtml(rec) {
+    const FC = _FC();
+    if (!FC) return '';
+    const row = FC.leading(FC.row(fitStates(rec)), _fitsOn || null);
+    if (row.tooBigEverywhere) return `<div class="pf-fit"><span class="pf-fit-chip big" title="${escapeHtml(t('plib.fit_too_big_says'))}">${escapeHtml(t('plib.fit_too_big'))}</span></div>`;
+    if (!row.chips.length) return '';
+    const { shown, more } = FC.visible(row, 3);
+    // The hover names the whole machine and says what the chip means (the Mac's inspector words).
+    const state = (c) => (c.tone === 'ready' ? (c.turned ? 'ready_turned' : 'ready') : c.tone === 'swap' ? 'needs_swap' : (c.turned ? 'fits_turned' : 'fits'));
+    const tip = (c) => `${c.name}: ${t('plib.fit_state_' + state(c))}`;
+    const all = row.chips.map(tip).join('\n');
+    return `<div class="pf-fit">${shown.map((c) => `<span class="pf-fit-chip ${c.tone}" title="${escapeHtml(tip(c))}"><bdi>${escapeHtml(c.label)}</bdi>${c.turned ? ' <span aria-hidden="true">⟳</span>' : ''}</span>`).join('')}`
+      + (more ? `<span class="pf-fit-chip fits" title="${escapeHtml(all)}">+${more}</span>` : '') + '</div>';
+  }
+
+  /** Does a model pass the Ranges and the Fits filter? */
+  function passesRangesFits(rec, prices, today) {
+    const RG = _RG(); const r = _rangesNow();
+    if (RG && r && RG.isActive(r) && !RG.matches(r, figuresFor(rec, prices), today)) return false;
+    if (_fitsOn) {
+      const FC = _FC();
+      const mine = fitStates(rec).find((f) => f.id === _fitsOn);
+      if (!FC || !mine || !FC.shows(mine.state)) return false;
+    }
+    return true;
+  }
+  function figuresFor(rec, prices) {
+    const RG = _RG();
+    const dayOf = (v) => { const d = typeof v === 'number' ? new Date(v) : v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) && typeof localDateStr === 'function' ? localDateStr(d) : null; };
+    return RG.figuresOf(rec, { price: prices ? prices.get(rec.id) : null, dayOf });
+  }
+  /** The catalogue's price per model (the Mac's pricesByFile), once per render. */
+  function pricesNow() {
+    const RG = _RG();
+    const PP = (typeof window !== 'undefined' && window.KhaytProductPricing) || null;
+    if (!RG || !PP || typeof PP.priceProduct !== 'function') return new Map();
+    // The catalogue's own price rule (inventory.js productDefaultPricing), asked through the lib.
+    const ctx = {
+      inventory: typeof inventory !== 'undefined' ? inventory : [],
+      settings: typeof settings !== 'undefined' ? settings : {},
+      consumables: typeof consumables !== 'undefined' ? consumables : [],
+    };
+    return RG.pricesByFile(typeof products !== 'undefined' ? products : [], (p) => { const x = PP.priceProduct(p, ctx); return x && x.final; });
+  }
+  const _todayStr = () => (typeof localDateStr === 'function' ? localDateStr() : '');
+
+  /** "Fits" row (one chip per printer, counted) and the Ranges button + popover. */
+  function fitsBarHtml() {
+    const RG = _RG(); const FC = _FC();
+    if (!RG || !FC) return '';
+    const ms = fitMachines();
+    const r = _rangesNow();
+    const n = RG.activeCount(r);
+    const pool = rowsExcept('fits');
+    const counts = new Map(ms.map((m) => [m.id, 0]));
+    for (const rec of pool) for (const f of fitStates(rec)) if (FC.shows(f.state)) counts.set(f.id, (counts.get(f.id) || 0) + 1);
+    const chip = (id, label, c, on) => `<button type="button" class="pf-folderchip ${on ? 'on' : ''}" data-act="pf-fits" data-id="${escapeHtml(id)}" aria-pressed="${on}"><bdi>${escapeHtml(label)}</bdi>${c != null ? ` <span class="pf-tagchip-n">${c}</span>` : ''}</button>`;
+    const fits = ms.length
+      ? `<span class="pf-fits-label">${escapeHtml(t('plib.fits'))}</span>` + chip('', t('plib.fits_any'), null, !_fitsOn)
+        + ms.map((m) => chip(m.id, m.name || '', counts.get(m.id) || 0, _fitsOn === m.id)).join('')
+      : '';
+    const btn = `<button type="button" class="btn ghost small pf-ranges-btn${n ? ' state-on' : ''}" popovertarget="pfRangesPop" title="${escapeHtml(t('plib.ranges_help') + '\n' + t('plib.ranges_unknown_rule'))}">${escapeHtml(n ? t('plib.ranges_on', { n: String(n) }) : t('plib.ranges'))}</button>`;
+    return `<div class="pf-folderbar pf-fitsbar" role="group" aria-label="${escapeHtml(t('plib.fits'))}">${fits}<span class="pf-fits-gap"></span>${btn}</div>`
+      + rangesPopoverHtml(rowsExcept('ranges')) + rangesSummaryHtml();
+  }
+
+  /** The five ranges (Figma 178:151 §2): a min and a max each, the day added, and
+   *  under each range that is on, how many it leaves out for want of a figure. */
+  function rangesPopoverHtml(pool) {
+    const RG = _RG(); const r = _rangesNow();
+    const prices = pricesNow(); const today = _todayStr();
+    const figs = (pool || []).map((rec) => figuresFor(rec, prices));
+    const cur = (typeof settings !== 'undefined' && settings && settings.currency) || '';
+    const show = (v, scale) => (v == null ? '' : String(Math.round((v / scale) * 100) / 100));
+    const row = (k, label, scale) => {
+      const b = r[k] || {};
+      const unk = RG.unknownCount(r, k, figs);
+      return `<label class="pf-rng-label" for="pfRng-${k}-min">${escapeHtml(label)}</label>`
+        + `<input id="pfRng-${k}-min" class="pf-rng-in" inputmode="decimal" dir="ltr" data-rng="${k}" data-end="min" data-scale="${scale}" value="${escapeHtml(show(b.min, scale))}" aria-label="${escapeHtml(label + ' · ' + t('plib.ranges_min'))}">`
+        + `<input class="pf-rng-in" inputmode="decimal" dir="ltr" data-rng="${k}" data-end="max" data-scale="${scale}" value="${escapeHtml(show(b.max, scale))}" aria-label="${escapeHtml(label + ' · ' + t('plib.ranges_max'))}">`
+        + (unk ? `<span></span><span class="pf-rng-unk">ⓘ ${escapeHtml(t('plib.ranges_unknown_n', { n: String(unk) }))}</span>` : '');
+    };
+    const a = r.added || {};
+    const preset = a.lastDays === 7 ? '7' : a.lastDays === 30 ? '30' : a.lastDays === 90 ? '90' : (a.from || a.to) ? 'between' : '';
+    const unkAdded = RG.unknownCount(r, 'added', figs);
+    void today;
+    return `<div id="pfRangesPop" class="pf-ranges-pop" popover="auto" role="dialog" aria-label="${escapeHtml(t('plib.ranges'))}">
+      <div class="pf-rng-grid">
+        <span></span><span class="pf-rng-head">${escapeHtml(t('plib.ranges_min'))}</span><span class="pf-rng-head">${escapeHtml(t('plib.ranges_max'))}</span>
+        ${row('minutes', t('plib.ranges_time'), 60)}
+        ${row('grams', t('plib.ranges_grams'), 1)}
+        ${row('price', t('plib.ranges_price', { currency: cur }), 1)}
+        ${row('timesPrinted', t('plib.ranges_printed'), 1)}
+        <label class="pf-rng-label" for="pfRngAdded">${escapeHtml(t('plib.ranges_added'))}</label>
+        <select id="pfRngAdded" class="pf-rng-sel" data-rng="added">
+          <option value=""${preset === '' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_any_time'))}</option>
+          <option value="7"${preset === '7' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_last_7'))}</option>
+          <option value="30"${preset === '30' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_last_30'))}</option>
+          <option value="90"${preset === '90' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_last_90'))}</option>
+          <option value="between"${preset === 'between' ? ' selected' : ''}>${escapeHtml(t('plib.ranges_between'))}</option>
+        </select>
+        ${preset === 'between' ? `<span></span><input type="date" class="pf-rng-in" data-rng="added-from" value="${escapeHtml(a.from || '')}" aria-label="${escapeHtml(t('plib.ranges_from'))}"><input type="date" class="pf-rng-in" data-rng="added-to" value="${escapeHtml(a.to || '')}" aria-label="${escapeHtml(t('plib.ranges_to'))}">` : ''}
+        ${unkAdded ? `<span></span><span class="pf-rng-unk">ⓘ ${escapeHtml(t('plib.ranges_unknown_date_n', { n: String(unkAdded) }))}</span>` : ''}
+      </div>
+      <div class="pf-rng-foot"><span>${escapeHtml(t('plib.ranges_unknown_rule'))}</span>
+        <button type="button" class="btn ghost small" data-act="pf-ranges-clear"${RG.isActive(r) ? '' : ' disabled'}>${escapeHtml(t('plib.ranges_clear'))}</button></div>
+    </div>`;
+  }
+
+  /** "Print time 0–2 h · Filament ≤ 80 g", under the bar while any range is on. */
+  function rangesSummaryHtml() {
+    const RG = _RG(); const r = _rangesNow();
+    if (!RG.isActive(r)) return '';
+    // Each range as its own label and figures: "Print time (h) 0–2", "Filament (g) ≤ 80".
+    const fmt = (b, scale) => {
+      const lo = b.min != null ? Math.round((b.min / scale) * 100) / 100 : null;
+      const hi = b.max != null ? Math.round((b.max / scale) * 100) / 100 : null;
+      return lo != null && hi != null ? `${Math.min(lo, hi)}–${Math.max(lo, hi)}` : lo != null ? `≥ ${lo}` : `≤ ${hi}`;
+    };
+    const cur = (typeof settings !== 'undefined' && settings && settings.currency) || '';
+    const parts = [];
+    if (RG.boundActive(r.minutes)) parts.push(t('plib.ranges_time') + ' ' + fmt(r.minutes, 60));
+    if (RG.boundActive(r.grams)) parts.push(t('plib.ranges_grams') + ' ' + fmt(r.grams, 1));
+    if (RG.boundActive(r.price)) parts.push(t('plib.ranges_price', { currency: cur }) + ' ' + fmt(r.price, 1));
+    if (RG.boundActive(r.timesPrinted)) parts.push(t('plib.ranges_printed') + ' ' + fmt(r.timesPrinted, 1));
+    if (RG.daysActive(r.added)) { const sp = RG.daysSpan(r.added, _todayStr()); parts.push(t('plib.ranges_added') + ' ' + [sp.from, sp.to].filter(Boolean).join(' – ')); }
+    return `<div class="pf-rng-summary">${parts.map((x) => `<bdi>${escapeHtml(x.trim())}</bdi>`).join(' · ')}</div>`;
+  }
+
+  /** A typed range field, a date or the preset: the Mac's RangeNumber.parse, then redraw. */
+  function onRangeChange(e) {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.rng) return;
+    const RG = _RG(); const r = _rangesNow();
+    if (!RG || !r) return;
+    const k = el.dataset.rng;
+    if (k === 'added') {
+      const v = el.value;
+      r.added = v === '' ? { from: null, to: null, lastDays: null }
+        : v === 'between' ? { from: r.added.from || null, to: r.added.to || _todayStr(), lastDays: null }
+        : { from: null, to: null, lastDays: Number(v) };
+    } else if (k === 'added-from' || k === 'added-to') {
+      r.added = { ...r.added, lastDays: null, [k === 'added-from' ? 'from' : 'to']: /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : null };
+    } else if (RG.KEYS.includes(k)) {
+      const n = RG.parseNumber(el.value);
+      const scale = Number(el.dataset.scale) || 1;
+      r[k] = { ...(r[k] || {}), [el.dataset.end === 'min' ? 'min' : 'max']: n == null ? null : n * scale };
+    } else return;
+    resetPage();
+    const pop = document.getElementById('pfRangesPop');
+    const wasOpen = !!(pop && pop.matches && pop.matches(':popover-open'));
+    renderList();
+    if (wasOpen) { const again = document.getElementById('pfRangesPop'); try { again && again.showPopover(); } catch (_) {} }
   }
 
   function metaChips(rec) {
@@ -924,6 +1125,10 @@
         || `Nothing was deleted: ${offscreen.length} selected files are not shown (${names}). Show them, or select again.`), 'error', 9000);
       return;
     }
+    // Models linked on another computer are never deleted from here (lib/library-health.js
+    // linkedElsewhere): nothing is deleted, as for a selection partly off screen.
+    const away = recs.filter(isLinkedElsewhere);
+    if (away.length) { explainLinkedElsewhere(away, recs.length); return; }
     const n = recs.length;
     askWhereToDelete(recs).then((asked) => { if (!asked) bulkDeletePlain(recs); });
   }
@@ -993,6 +1198,7 @@
         <div class="pf-body">
           <div class="pf-name" title="${escapeHtml(rec.originalName || rec.name)}">${escapeHtml(rec.name || rec.originalName || 'Untitled')}</div>
           <div class="pf-chips">${metaChips(rec)}</div>
+          ${fitChipsHtml(rec)}
           ${platesHtml(rec)}
           ${partsListHtml(rec)}
           ${colorDotsHtml(rec)}
@@ -1091,6 +1297,11 @@
   const UNFILED = '\u2400unfiled';   // in code only; never written to markup
   let _folderFilter = ''; // '' = all, UNFILED = no group, else group name
   let _catFilter = '';    // the other axis; the two narrow together
+  /* Ranges and Fits (parity item 8A, Figma 7Iqw0GcrLLRW7CLDEhTa1P 178:151): the
+   * Mac's LibraryQuery.Ranges and its Fits <machine>, through lib/library-ranges.js
+   * and lib/library-fit-chips.js — never a second rule here. */
+  let _ranges = null;     // KhaytLibraryRanges.empty() once the lib is loaded
+  let _fitsOn = '';       // a machine id: only the tiles that carry its chip
   /** Two filter values meaning the same thing. UNFILED compares exactly; a name
    *  compares the way the rest of this file compares names. */
   const sameFilter = (a, b) => (a === UNFILED || b === UNFILED)
@@ -1198,8 +1409,8 @@
              <button class="btn ghost small" data-act="pf-more">${escapeHtml(t('plib.show_more', { n: String(Math.min(more, PAGE)) }))}</button>
              <span class="pf-more-n">${escapeHtml(t('plib.n_of_m', { n: String(painted.length), m: String(rows.length) }))}</span>
            </div>` : '')
-      : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
-    return focusBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + grid;
+      : `<div class="pf-empty">${escapeHtml(total ? ((_tagFilter || _folderFilter || _catFilter || _fitsOn || (_RG() && _RG().isActive(_rangesNow()))) ? (t('plib.no_filter_match') || 'No files match this filter.') : (t('plib.no_match') || 'No files match your search.')) : (t('plib.empty') || 'No print files yet. Add your first STL, 3MF or G-code file.'))}</div>`;
+    return focusBarHtml() + archivedBarHtml() + fileBarHtml('group') + fileBarHtml('category') + tagBarHtml() + fitsBarHtml() + grid;
   }
 
   /** Drop from the selection whatever the current filter, search or view
@@ -1342,6 +1553,7 @@
       </div>`;
 
     el.onclick = onClick;
+    el.onchange = onRangeChange;
     const search = document.getElementById('pfSearch');
     /* DEBOUNCED, because a keystroke re-renders the whole grid.
      *
@@ -1474,6 +1686,8 @@
     async function worker() {
       while (next < recs.length) {
         const r = recs[next++];
+        // A file in a folder linked on another computer is not missing: it was never here.
+        if (_LH() && _LH().linkedElsewhere(r)) { out.set(r.id, 'elsewhere'); continue; }
         const fn = r.sourceFile && r.sourceFile.filename;
         // No file named at all (made from a printer's history): nothing to be missing.
         if (!fn) { out.set(r.id, 'web'); continue; }
@@ -1733,6 +1947,8 @@
       case 'pf-more': showMore(); break;
       /* Every narrowing starts at the top again: a shop that has scrolled deep
        * into one group and then picks another is asking a new question. */
+      case 'pf-fits': { const id = btn.dataset.id || ''; _fitsOn = (_fitsOn === id) ? '' : id; resetPage(); renderList(); break; }
+      case 'pf-ranges-clear': { if (_RG()) _ranges = _RG().empty(); resetPage(); renderList(); break; }
       case 'pf-tag': { const tg = btn.dataset.tag || ''; _tagFilter = (_tagFilter.toLowerCase() === tg.toLowerCase()) ? '' : tg; resetPage(); renderList(); break; }
       case 'pf-tag-clear': _tagFilter = ''; resetPage(); renderList(); break;
       case 'pf-archived': _archived = !_archived; resetPage(); renderList(); break;
@@ -2896,8 +3112,34 @@
     saveAll(); renderPrintFiles();
   }
 
+  /** A record whose file is in a folder linked on ANOTHER computer (lib/library-health.js). */
+  function isLinkedElsewhere(rec) {
+    const H = _LH();
+    return H ? H.linkedElsewhere(rec) : !!(rec && (rec.externalPath || rec.archiveMember));
+  }
+
+  /**
+   * Why a model linked on another computer cannot be deleted here, with no button that
+   * deletes. Its delete would not stick: the computer that linked it adds it back under a
+   * new id, and whatever used the old one loses its model. Nothing is removed or hidden.
+   */
+  function explainLinkedElsewhere(away, selected) {
+    const one = away.length === 1 && selected === 1;
+    const name = (r) => r.name || r.originalName || r.id;
+    openFormModal({
+      title: t('plib.elsewhere_title'),
+      sizeLg: false, noSave: true,
+      bodyHtml: (one
+        ? `<p>${escapeHtml(t('plib.elsewhere_one', { name: name(away[0]) }))}</p>`
+        : `<p>${escapeHtml(t('plib.elsewhere_some', { n: String(away.length) }))}</p>`
+          + `<ul class="pf-del-list">${away.slice(0, 8).map((r) => `<li>${escapeHtml(name(r))}</li>`).join('')}</ul>`)
+        + `<p>${escapeHtml(t('plib.elsewhere_why'))}</p>`,
+    });
+  }
+
   async function deletePrintFile(id) {
     const rec = (printFiles || []).find((r) => r.id === id); if (!rec) return;
+    if (isLinkedElsewhere(rec)) { explainLinkedElsewhere([rec], 1); return; }
     // A model with an online copy is asked about where it should go (askWhereToDelete).
     if (await askWhereToDelete([rec])) return;
     openFormModal({
