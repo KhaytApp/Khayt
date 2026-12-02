@@ -62,6 +62,18 @@ final class ReportsTests: XCTestCase {
         XCTAssertEqual(data.word("an.revenue").isEmpty, false)
     }
 
+    /// Release review Dec 2, H1: the phone's net left out labour and most
+    /// waste, and called the period whole. Profit waits until it holds them.
+    func testProfitIsHeldBackUntilThePhoneHoldsLabourAndWaste() async throws {
+        XCTAssertFalse(ReportsData.profitShipped)
+        XCTAssertEqual(ReportsView.pages, [.cash, .outlook])
+        // A whole book of jobs and expenses is still not partial for Cash and
+        // the outlook; a cut one is partial only through them.
+        try load(cutAfter: nil)
+        let whole = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian))
+        XCTAssertFalse(whole.partial)
+    }
+
     func testAPeriodTheCutBookCannotSeeWholeIsOnTheMac() async throws {
         try load(cutAfter: "2026-09-20")
         let data = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian))
@@ -95,7 +107,7 @@ final class ReportsTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
         let keys = en.keys.filter { $0.hasPrefix("reports.") }
-        XCTAssertEqual(keys.count, 30)
+        XCTAssertEqual(keys.count, 31)
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)

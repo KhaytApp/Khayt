@@ -1769,6 +1769,7 @@
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Informes";
 "reports.sub" = "Beneficio, caja y previsión";
+"reports.sub.no_profit" = "Caja y previsión";
 "reports.page.profit" = "Beneficio";
 "reports.page.cash" = "Caja";
 "reports.page.outlook" = "Previsión";

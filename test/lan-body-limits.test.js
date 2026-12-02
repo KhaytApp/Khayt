@@ -58,6 +58,8 @@ before(async () => {
     updateStoreOnDisk: async (fn) => { store = fn(store); return store; },
     getLanServerStore: () => store, setLanServerStore: (s) => { store = s; },
     getMainWindow: () => null,
+    // Tests only: which "address" a request comes from (one test machine has one), and a short idle.
+    lanPreBody: { addressOf: (r) => r.headers['x-test-addr'] || 'one', idleMs: 1500 },
     statusPagesDir: path.join(ROOT, 'status-pages'), appRoot: ROOT, getPrinterStatusCache: () => ({}),
   });
   store = { settings: {}, printLog: [], machines: [], clients: [], inventory: [], waitingList: [], wasteLog: [], tombstones: [], expenses: [] };
@@ -124,16 +126,65 @@ test('an Idempotency-Key on a route it does not apply to is not read up front (n
   r.sock.destroy();
 });
 
-test('at most 16 bodies read at once for the whole server: the 17th is told busy (503)', async () => {
+const settle = () => new Promise((r) => setTimeout(r, 250));
+
+test('at most 16 bodies read at once for the whole server (from four addresses): the 17th is told busy (503)', async () => {
   const held = [];
-  for (let i = 0; i < 16; i++) held.push(await raw({ headers: { 'Idempotency-Key': 'slow-' + i }, length: 1000, send: 10, waitMs: 20 }));
-  const extra = await raw({ headers: { 'Idempotency-Key': 'slow-x' }, length: 1000, send: 10, waitMs: 300 });
+  for (let a = 0; a < 4; a++) for (let i = 0; i < 4; i++) {
+    const h = await raw({ headers: { 'Idempotency-Key': `slow-${a}-${i}`, 'x-test-addr': 'addr-' + a }, length: 1000, send: 10, waitMs: 20 });
+    held.push(h);
+  }
+  for (const h of held) assert.equal(h.code, 'none', 'each of the 16 is being read');
+  const extra = await raw({ headers: { 'Idempotency-Key': 'slow-x', 'x-test-addr': 'addr-9' }, length: 1000, send: 10, waitMs: 300 });
   assert.equal(extra.code, '503');
   for (const h of held) h.sock.destroy();
   extra.sock.destroy();
-  await new Promise((r) => setTimeout(r, 200));
-  // and once they have gone, a request is read again
+  await settle();
   const after1 = await raw({ headers: { 'Idempotency-Key': 'after-1' }, length: 2, send: 2, waitMs: 400 });
   assert.notEqual(after1.code, '503', 'the slots come back when the connections close');
   after1.sock.destroy();
+  await settle();
+});
+
+// ── MED-1 (security review, Dec 2): the pre-auth buffer cannot be starved ───────────────────
+
+test('one address holds at most 4 slots: its 5th is busy, and another address is still read', async () => {
+  const held = [];
+  for (let i = 0; i < 4; i++) held.push(await raw({ headers: { 'Idempotency-Key': 'hog-' + i, 'x-test-addr': 'hog' }, length: 1000, send: 10, waitMs: 20 }));
+  const fifth = await raw({ headers: { 'Idempotency-Key': 'hog-5', 'x-test-addr': 'hog' }, length: 1000, send: 10, waitMs: 300 });
+  assert.equal(fifth.code, '503', 'the same address: busy');
+  const other = await raw({ headers: { 'Idempotency-Key': 'phone-1', 'x-test-addr': 'phone' }, length: 1000, send: 10, waitMs: 300 });
+  assert.equal(other.code, 'none', 'another address is still being read, not busy');
+  for (const h of [...held, fifth, other]) h.sock.destroy();
+  await settle();
+});
+
+test('the review\'s attack: 16 slow bodies under a made-up device id take NO slot, so a real request still gets in', async () => {
+  const junk = [];
+  for (let i = 0; i < 16; i++) junk.push(await raw({ headers: { 'x-khayt-device': 'dev_junk' + i, 'x-test-addr': 'attacker' }, length: 100000, send: 10, waitMs: 20 }));
+  const after2 = await raw({ headers: { 'Idempotency-Key': 'real-1', 'x-test-addr': 'phone' }, length: 1000, send: 10, waitMs: 300 });
+  assert.equal(after2.code, 'none', 'not 503: being read');
+  const unknown = await raw({ method: 'GET', p: '/api/devices/self', headers: { 'x-khayt-device': 'dev_junk_x', 'x-khayt-pin': PIN, 'x-test-addr': 'attacker' }, length: 0, waitMs: 300 });
+  assert.equal(unknown.code, '401', 'an id nobody enrolled is refused by the route, as before, not 503');
+  for (const h of [...junk, after2, unknown]) h.sock.destroy();
+  await settle();
+});
+
+test('a Host that is not this computer\'s is refused (421) before a byte is read', async () => {
+  const r = await raw({ headers: { 'Idempotency-Key': 'host-1', Host: 'evil.example.com' }, length: 1000, send: 10, waitMs: 300 });
+  assert.equal(r.code, '421');
+  r.sock.destroy();
+  await settle();
+});
+
+test('a body that stops sending is dropped after the idle limit (408), and its slot comes back', async () => {
+  const held = [];
+  for (let i = 0; i < 4; i++) held.push(await raw({ headers: { 'Idempotency-Key': 'stall-' + i, 'x-test-addr': 'staller' }, length: 1000, send: 10, waitMs: 20 }));
+  const busy = await raw({ headers: { 'Idempotency-Key': 'stall-5', 'x-test-addr': 'staller' }, length: 1000, send: 10, waitMs: 200 });
+  assert.equal(busy.code, '503');
+  await new Promise((r) => setTimeout(r, 1900));   // past the 1.5 s idle limit
+  const back = await raw({ headers: { 'Idempotency-Key': 'stall-6', 'x-test-addr': 'staller' }, length: 1000, send: 10, waitMs: 300 });
+  assert.equal(back.code, 'none', 'the stalled ones were dropped: the address is read again');
+  for (const h of [...held, busy, back]) h.sock.destroy();
+  await settle();
 });
