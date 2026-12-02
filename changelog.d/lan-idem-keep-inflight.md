@@ -1,0 +1,1 @@
+- **A job sent from a phone is no longer created twice when the phone's connection drops.** If the phone lost its connection while Khayt was still saving a new job, spool, waste entry or expense, the phone's automatic retry could create a second copy. Khayt now finishes the first save and answers the retry with it.

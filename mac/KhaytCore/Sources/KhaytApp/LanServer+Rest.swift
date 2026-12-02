@@ -193,6 +193,16 @@ extension LanServer {
                            args: (JSONValue) -> [JSONValue]) async -> Response? {
         guard let write = host.restWrite else { return nil }
         if let refused = await pinGate(request) { return refused }
+        // After the gate: a repeat with the same Idempotency-Key replays
+        // the first answer (`LanServer+Idempotency`).
+        return await once(request, path: Self.routePath(request.path)) {
+            await restWriteAfterGate(request, empty: empty, args: args, write: write, op: op)
+        }
+    }
+
+    private func restWriteAfterGate(_ request: Request, empty: JSONValue, args: (JSONValue) -> [JSONValue],
+                                    write: @escaping (_ op: String, _ args: [JSONValue]) async throws -> KhaytEngine.LanRestOutcome,
+                                    op: String) async -> Response {
         let body: JSONValue
         if request.body.allSatisfy({ $0 == 0x20 || $0 == 0x0A || $0 == 0x0D || $0 == 0x09 }) {
             body = empty

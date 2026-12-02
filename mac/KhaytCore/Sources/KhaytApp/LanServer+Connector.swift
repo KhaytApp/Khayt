@@ -18,10 +18,12 @@ import KhaytCore
 /// Every other `/api/connectors/*` path is 404 for every verb — there is no
 /// pause, resume or stop, and no print is ever started from here.
 ///
-/// ── DARK WHILE "PAIR A SLICER" IS OFF ────────────────────────────────────
+/// ── DARK WHILE PAIRING IS OFF, OR FILES ARE NOT ACCEPTED ─────────────────
 ///
 /// Every route here answers the ordinary 404 while `LanConnectorPairing` is
-/// disabled (the beta.38 flag, default OFF), exactly like the pairing.
+/// disabled (on by default from beta.44; a shop can turn it off) OR "Accept
+/// files from slicers" is off (`connectorsOn`): one switch for the OctoPrint
+/// upload and a paired plugin alike, as the desktop gates them.
 ///
 /// ── INBOX-FIRST ──────────────────────────────────────────────────────────
 ///
@@ -85,7 +87,15 @@ extension LanServer {
 
     /// On while pairing a slicer is: the window's own answer in a test bench,
     /// else the app's flag.
-    var connectorsOn: Bool { host.connectorPairing?.enabledHere ?? LanConnectorPairing.enabled }
+    /// Pairing allowed AND "Accept files from slicers" on — one switch for
+    /// both (MA6), as the desktop gates its connector routes (`isEnabled() &&
+    /// accepting()`). Pairing alone was enough, so with pairing on by default
+    /// (#2825) a slicer paired earlier could still announce and send files
+    /// into the inbox after the shop turned accepting OFF (pre-release
+    /// security review, Dec 1). Asked per request, like the OctoPrint routes.
+    var connectorsOn: Bool {
+        (host.connectorPairing?.enabledHere ?? LanConnectorPairing.enabled) && host.slicersAccepting()
+    }
 
     // MARK: - Slices
 
@@ -262,6 +272,15 @@ extension LanServer {
         return false
     }
 
+    /// Connectors are off (pairing switched off, or "Accept files from
+    /// slicers" off): every `/api/connectors/*` route, pairing included,
+    /// answers this — the desktop's shape, its own words for where the switch
+    /// is. The plugin keys on `reason` alone and says it in its own language;
+    /// a 404 now means a Khayt with no connectors at all (Dev Hub, Dec 1).
+    nonisolated static let connectorsOffBody =
+        #"{"ok":false,"reason":"connectors-off","error":"On the Mac, open Connected apps in Khayt (under Floor) and turn on Accept files from slicers"}"#
+    nonisolated static var connectorsOff: Response { .json(403, connectorsOffBody) }
+
     func connectorNotFound() async -> Response {
         .json(404, (try? await host.engine.lanNotFoundBody(endpoints: Self.endpoints)) ?? #"{"error":"Not found"}"#)
     }
@@ -411,7 +430,11 @@ extension LanServer {
     /// routes are `route`'s own). Runs before any other route.
     func connectorRoute(_ request: Request, path: String) async -> Response? {
         guard let shape = Self.connectorPath(path), shape != .pair else { return nil }
-        guard connectorsOn else { return await connectorNotFound() }
+        // Off the local network first: a foreign Host never learns whether
+        // connectors exist, on or off. Then off is SAID, not a 404 like an
+        // older Mac's (launch review item 4, Dec 1).
+        guard Self.hostIsLocal(request.headers["host"]) else { return .json(421, #"{"error":"host-not-local"}"#) }
+        guard connectorsOn else { return Self.connectorsOff }
         let method = request.method == "HEAD" ? "GET" : request.method
         let allowed: [String]
         switch shape {
@@ -763,7 +786,12 @@ extension LanServer {
         let target = requestLine[1]
         let components = URLComponents(string: target.hasPrefix("/") ? "http://localhost\(target)" : target)
         let path = Self.routePath(components?.path ?? target)
-        guard connectorsOn, case .sliceFile(let sliceId)? = Self.connectorPath(path) else {
+        // As `connectorRoute`: a foreign Host first, then off said as off.
+        guard Self.hostIsLocal(headers["host"]) else {
+            throw ReadRefusal.refused(.json(421, #"{"error":"host-not-local"}"#))
+        }
+        guard connectorsOn else { throw ReadRefusal.refused(Self.connectorsOff) }
+        guard case .sliceFile(let sliceId)? = Self.connectorPath(path) else {
             throw ReadRefusal.refused(await connectorNotFound())
         }
         let probe = Request(method: "PUT", path: components?.path ?? target, query: [:], headers: headers,

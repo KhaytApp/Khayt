@@ -105,6 +105,16 @@ touches nothing the phone builds from. A skipped job still reports, and a requir
 as passing. The relevant paths are `ios/`, `mac/KhaytCore/`, `lib/lan-server.js`,
 `renderer/analytics.js` and `scripts/ios-contract-*`.
 
+### PRs run the Mac and iPhone jobs only with `full-ci` or a risky path (since Dec 1 2026, #2857)
+
+On a **pull request**, "Mac app tests" and the iPhone job run only when the PR has the `full-ci`
+label or touches a risky path: KhaytCore sources (not the synced `JS/` copies on their own),
+`ios/`, the workflows, the Swift package files, or a `lib/` file whose synced Mac copy was not
+updated. Otherwise both show *skipped*, which passes, and the **merge queue is the real gate**
+(it always runs them). Run `swift test` before queueing anything under `mac/`, and add `full-ci`
+when in doubt. The rule lives in `scripts/ci-full-gate.sh`. Push stacked branches only after
+their parent merges: the 5 macOS runners are shared by the whole queue.
+
 ## Sign-off is enforced — commit with `-s`
 
 Every non-merge commit in a PR must carry a `Signed-off-by` trailer whose email matches its own

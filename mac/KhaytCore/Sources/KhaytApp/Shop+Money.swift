@@ -775,7 +775,25 @@ extension Shop {
     /// an invoice number from a counter the shop owns; saving the order without
     /// the counter hands the same number to the next job, and saving the counter
     /// without the order burns one for nothing. One swap, both records.
-    func createJob(_ input: [String: JSONValue]) async {
+    ///
+    /// ── ONCE, HOWEVER MANY TIMES IT IS PRESSED ────────────────────────────
+    ///
+    /// Turki, Nov 30: "I pressed take a job and it froze, I clicked twice
+    /// thinking it didn't click, only to end up with two of the same job."
+    /// Nothing stopped a second call: the button stayed live through the
+    /// write and the reload after it, and each call wrote a new order. Now
+    /// a call while one is under way is ignored (`creatingJob`, checked and
+    /// set before anything is awaited, so two presses cannot both pass), and
+    /// a sheet that already made its job (`sheetKey`, `createdBySheet`) makes
+    /// nothing new — it is put back on the job it made.
+    func createJob(_ input: [String: JSONValue], sheetKey: String? = nil) async {
+        if let sheetKey, let made = createdBySheet[sheetKey] {
+            selection = made
+            return
+        }
+        guard !creatingJob else { return }
+        creatingJob = true
+        defer { creatingJob = false }
         moveProblem = nil
         moveNotices = []
         guard permitted("orders", "create") else { return }
@@ -824,7 +842,14 @@ extension Shop {
                 quoted = Self.plainString(record["status"]) == "quote"
             }
             lastCreated = created
+            if let sheetKey, let created { createdBySheet[sheetKey] = created }
             if created != nil { Telemetry.feature(quoted ? .quoteCreated : .orderCreated, in: self) }
+            // The job is IN THE BOOK now: the sheet closes here, not after the
+            // reload below. On a 16,000-job book that reload is ~2 s, and the
+            // sheet sat open with a spinner through it — Turki's "it froze, I
+            // clicked twice" (Nov 30). `creatingJob` still holds until this
+            // returns, so nothing can start a second create meanwhile.
+            if created != nil { takingAJob = false }
             await load(source)
             // Put the person on the job they just took.
             if let created {

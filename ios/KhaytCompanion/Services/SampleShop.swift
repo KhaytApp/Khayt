@@ -97,6 +97,10 @@ enum SampleShop {
                 "rev": .number(1),
             ]
             if let due { o["dueDate"] = day(due) }
+            // Paid money is dated, as Khayt has written it since `paidAt`
+            // existed: without it every sample payment was "collected on a
+            // day nobody recorded" and Reports › Cash showed six empty months.
+            if paid > 0 { o["paidAt"] = day(placed) }
             if let machine { o["machineId"] = .string(machine.0); o["machine"] = .string(machine.1) }
             for (k, v) in extra { o[k] = v }
             return .object(o)

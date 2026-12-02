@@ -82,7 +82,12 @@ struct Beta34ReviewTests {
         #expect(source.contains("private var priceNotRead: Bool { TypedNumber.unreadable(overrideText) }"))
         #expect(source.contains("if TypedNumber.unreadable(overrideText) {\n"), "the box itself is outlined")
         #expect(source.contains("shop.words.callIt(\"mac.price_not_read\")"), "and the sheet says why")
-        #expect(source.contains("|| priceNotRead)"), "Save is greyed out")
-        #expect(source.contains("guard !priceNotRead else { return }"), "and Return cannot save past it")
+        // The New Job sheet also holds its buttons while the job is written
+        // (`creatingJob`, Nov 30): the same lines, with that beside it.
+        #expect(source.contains("|| priceNotRead)") || source.contains("|| priceNotRead || shop.creatingJob)"),
+                "Save is greyed out")
+        #expect(source.contains("guard !priceNotRead else { return }")
+                || source.contains("guard !priceNotRead, !shop.creatingJob else { return }"),
+                "and Return cannot save past it")
     }
 }

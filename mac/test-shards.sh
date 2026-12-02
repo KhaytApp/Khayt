@@ -44,7 +44,12 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 PKG="mac/KhaytCore"
-PERF='LibraryEditPerfTests'
+# The perf shard also takes the few tests that MEASURE TIME and flaked in the
+# niced shards (CI audit of Dec 1, 72 h of runs): a wait under 100 ms measured
+# 140-314 ms beside two niced processes, a timeout that a starved process
+# overran. Here they run un-niced, one process, as their budgets assume.
+# `a` and `b` skip this same pattern, so nothing falls between the shards.
+PERF='LibraryEditPerfTests|SyncEngineTests/syncHasItsOwnEngine|BoundedProcessDrainTests/stderrKeptWithoutGrace|LanKeepAliveTests/idleGivesWay|LibraryTenThousandTests/facetRecount|SpotlightLedgerTests/firstLaunch'
 SPLIT='^KhaytAppTests\.[A-N]'
 OUT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/khayt-test-shards"
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -69,7 +74,10 @@ for name in perf a b; do
   status=$(cat "$OUT/$name.status" 2>/dev/null || echo 1)
   [ "$status" = 0 ] || failed=1
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::group::shard $name — exit $status, $(cat "$OUT/$name.seconds")s"; fi
-  cat "$OUT/$name.log"
+  # The whole log only for a shard that FAILED: three passing logs were ~80 MB
+  # a job (CI audit, Dec 1). A passing shard prints its last lines — the
+  # count and the time; a failing one prints everything, as before.
+  if [ "$status" = 0 ]; then tail -n 5 "$OUT/$name.log"; else cat "$OUT/$name.log"; fi
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::endgroup::"; fi
 done
 

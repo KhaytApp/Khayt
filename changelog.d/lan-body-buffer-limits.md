@@ -1,0 +1,1 @@
+- **Khayt's network server is harder to overload.** It now refuses an oversized request straight away and closes the connection instead of reading it all, and it limits how many uploads it reads at once. Receipt and job photos from a paired phone keep their larger size limit. Two integrations with their own API tokens no longer share one set of repeat-request records.

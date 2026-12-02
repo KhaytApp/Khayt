@@ -123,22 +123,26 @@
     if (!data || typeof data !== 'object' || typeof visit !== 'function') return;
     for (const path of SECRET_PATHS) {
       const [head, tail] = path.includes('[]') ? path.split('[].') : [null, path];
+      // The third argument says WHERE (additive: callers that take two ignore it):
+      // { path } as listed above, and for a `[]` path the `item` it is in (a
+      // machine, a connector), so a secret can be named to the shop by what it
+      // belongs to (lib/secret-names.js).
       if (head === null) {
-        visitOne(data, tail.split('.'), visit);
+        visitOne(data, tail.split('.'), visit, { path });
       } else {
         const arr = walk(data, head.split('.'));
-        if (Array.isArray(arr)) for (const item of arr) visitTail(item, tail, visit);
+        if (Array.isArray(arr)) for (const item of arr) visitTail(item, tail, visit, { path, item });
       }
     }
   }
 
   // `a.b` visits one leaf; `a{}` visits every value of the object at `a`.
-  function visitTail(root, tail, visit) {
-    if (!tail.endsWith('{}')) { visitOne(root, tail.split('.'), visit); return; }
+  function visitTail(root, tail, visit, where) {
+    if (!tail.endsWith('{}')) { visitOne(root, tail.split('.'), visit, where); return; }
     const obj = walk(root, tail.slice(0, -2).split('.'));
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
     for (const k of Object.keys(obj)) {
-      if (obj[k]) visit(obj[k], (next) => { obj[k] = next; });
+      if (obj[k]) visit(obj[k], (next) => { obj[k] = next; }, where);
     }
   }
 
@@ -151,13 +155,13 @@
     return cur;
   }
 
-  function visitOne(root, keys, visit) {
+  function visitOne(root, keys, visit, where) {
     const parent = walk(root, keys.slice(0, -1));
     if (!parent || typeof parent !== 'object') return;
     const leaf = keys[keys.length - 1];
     const value = parent[leaf];
     if (!value) return;
-    visit(value, (next) => { parent[leaf] = next; });
+    visit(value, (next) => { parent[leaf] = next; }, where);
   }
 
   /* ── DEVICE-PRIVATE: shown here, never sent to a phone or the cloud ──────
