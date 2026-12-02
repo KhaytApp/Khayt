@@ -93,6 +93,20 @@ extension LanServer {
 
     nonisolated static let idempotentPaths: Set<String> = ["/api/orders", "/api/inventory", "/api/waste", "/api/expense"]
 
+    /// The create routes, and the phone's "which spool is in this head"
+    /// (`POST /api/printer/{id}/trays/{head}/spool`), which may ADD a spool:
+    /// a retry made a second one, relinked the head to it and orphaned the
+    /// first (pre-release review M3, Dec 2). That route is the Mac's own; the
+    /// desktop does not serve it.
+    nonisolated static func idempotent(_ path: String) -> Bool {
+        idempotentPaths.contains(path) || trayLinkPath(path) != nil
+    }
+
+    /// `lib/lan-idempotency.js keyOf`: "POST /api/orders <key>".
+    nonisolated static func idempotencyKeyOf(_ method: String, _ path: String, _ key: String) -> String {
+        method.uppercased() + " " + path + " " + key
+    }
+
     /// `lib/lan-idempotency.js validKey`: 1-64 of [A-Za-z0-9-].
     nonisolated static func validIdempotencyKey(_ key: String) -> Bool {
         guard (1...64).contains(key.unicodeScalars.count) else { return false }
@@ -115,7 +129,7 @@ extension LanServer {
     /// Run `handler` once for this request's key, AFTER the caller's gate has
     /// passed. No key, or not one of the routes: just the handler.
     func once(_ request: Request, path: String, _ handler: () async -> Response) async -> Response {
-        guard request.method == "POST", Self.idempotentPaths.contains(path),
+        guard request.method == "POST", Self.idempotent(path),
               let key = request.headers["idempotency-key"] else { return await handler() }
         guard Self.validIdempotencyKey(key) else {
             return .json(400, #"{"error":"bad_idempotency_key"}"#)
@@ -124,7 +138,9 @@ extension LanServer {
         // scoped API token stands in for the PIN, as on the desktop.
         let signed = !request.tokenScoped && LanDevices.isSigned(request.headers)
         let scope = Self.idempotencyScope(verified: signed, deviceId: request.headers["x-khayt-device"])
-        let id = scope + "|" + key
+        // With the route in it (`lib/lan-idempotency.js keyOf`, #2840): one
+        // key on two routes is two entries, not a 422 on the second.
+        let id = scope + "|" + Self.idempotencyKeyOf("POST", path, key)
         switch idempotency.begin(id, fingerprint: Self.fingerprint(request.body), now: host.now()) {
         case .reused:
             return .json(422, #"{"error":"idempotency_key_reused"}"#)
