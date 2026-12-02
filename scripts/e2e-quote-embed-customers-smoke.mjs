@@ -125,25 +125,10 @@ try {
   await window.click('#qfe_auto');
   ok(await window.evaluate(() => localStorage.getItem('khayt.quoteForm.autoImport') === '1' && document.getElementById('qfe_auto').getAttribute('aria-checked') === 'true'), 'on, for this computer');
   // Unattended, a request is deleted only on a save the store CONFIRMS
-  // (flushSave() === true). A Khayt whose save cannot say yet keeps it.
+  // (flushSave() === true, renderer/app-state.js since #2895).
   const confirms = await window.evaluate(async () => (await flushSave()) === true);
-  if (!confirms) {
-    ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0), 'saves cannot confirm yet: the pass counts nothing in');
-    ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q1'), 'and the request is NOT deleted');
-    ok(await window.evaluate(() => printLog.filter((x) => x.intakeId === 'q1').length === 1), 'though the quote is made');
-    ok(await window.evaluate(() => /cannot yet confirm/.test(document.getElementById('quoteFormEmbedSection').textContent)), 'and the card says why');
-    await shot('quote-form-auto-unconfirmed', '#quoteFormEmbedSection');
-    // What a Khayt with confirming saves does (renderer/app-state.js after
-    // lan-owed-retry), with "restart" so the kept request is tried again.
-    await window.evaluate(() => {
-      const real = flushSave;
-      window.flushSave = async () => { const r = await real(); return r !== false; };
-      __quoteFormAutoImport.state.gaveUp.clear();
-    });
-    ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0), 'confirmed: the quote already in the book is not made again');
-  } else {
-    ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 1), 'a pass brings the quote-form request in');
-  }
+  ok(confirms, 'a save says it landed (flushSave resolves true)');
+  ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 1), 'a pass brings the quote-form request in');
   ok(seen.some((s) => s.method === 'GET' && s.url === '/v1/shops/shop1/intake/q1/file'), 'its file was downloaded');
   const fileAt = seen.findIndex((s) => s.url === '/v1/shops/shop1/intake/q1/file');
   const delAt = seen.findIndex((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q1');
@@ -156,14 +141,14 @@ try {
   ok(q && /imported automatically/.test(q.note), 'labelled as imported automatically');
   const onDisk = await window.evaluate(async () => { const s = await window.hubAPI.loadStore(); return !!(s && (s.printLog || []).some((o) => o.intakeId === 'q1')); });
   ok(onDisk, 'the quote is in the book on disk');
-  if (confirms) ok(await waitFor(() => window.evaluate(() => /1 request came in as a quote/.test(document.getElementById('quoteFormEmbedSection').textContent))), 'the card says what came in');
+  ok(await waitFor(() => window.evaluate(() => /1 request came in as a quote/.test(document.getElementById('quoteFormEmbedSection').textContent))), 'the card says what came in');
   ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0) && (await window.evaluate(() => printLog.filter((x) => x.intakeId === 'q1').length)) === 1, 'a second pass makes nothing twice');
   await shot('quote-form-auto-en', '#quoteFormEmbedSection');
 
   // A save that really fails on disk (the book's path made a folder, so the
   // write cannot land) deletes nothing on Khayt Cloud: the request and the
   // customer's file stay.
-  if (confirms) {
+  {
     intake.push({ id: 'q2', createdAt: '2026-12-01T10:00:00Z', payload: { source: 'quote-form', title: 'Hinge', name: 'Sam Sample', contact: 'sam@example.com', file: { name: 'bracket.stl', bytes: MODEL.length, sha256: MODEL_SHA } } });
     const book = path.join(userData, 'khayt-store.json');
     const kept = book + '.e2e-kept';
