@@ -4358,7 +4358,7 @@
  "mac.apps_open": "Verbundene Apps öffnen",
  "mac.apps_none": "Noch keine",
  "mac.apps_unnamed": "Slicer",
- "mac.apps_hint": "Slicer, die Dateien in Ihren Eingang „Vom Slicer“ senden können. Sie können weder Ihr Buch noch Kunden oder Preise lesen. Eine Änderung der LAN-PIN meldet sie ebenfalls ab.",
+ "mac.apps_hint": "Slicer, die Dateien in Ihren Eingang „Vom Slicer“ senden können. Sie können weder Ihr Buch noch Kunden oder Preise lesen. Eine Änderung der LAN-PIN lässt sie gekoppelt; mit „Abmelden…“ entfernen Sie einen.",
  "mac.apps_remove": "Abmelden",
  "mac.apps_remove_q": "„{name}“ abmelden?",
  "mac.apps_remove_note": "Er sendet sofort nichts mehr an diesen Mac. Um ihn wieder zu nutzen, koppeln Sie ihn erneut.",

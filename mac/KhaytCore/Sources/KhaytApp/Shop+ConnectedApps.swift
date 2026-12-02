@@ -29,8 +29,8 @@ extension Shop {
         lanConnectorPairing.close()
     }
 
-    /// Enrol the plugin that asked, under the PIN the server holds now, so a
-    /// PIN change signs it out with the phones.
+    /// Enrol the plugin that asked. A slicer is kept across a PIN change
+    /// (`LanDevices.Device.keptAcrossPin`); Sign out… removes it.
     func approveConnector() async {
         guard permitted("settings", "edit") else { return }
         // REFUSED when the PIN will not unseal, never enrolled under "". The

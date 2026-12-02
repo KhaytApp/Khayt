@@ -4358,7 +4358,7 @@
  "mac.apps_open": "Ouvrir Apps connectées",
  "mac.apps_none": "Aucune pour l’instant",
  "mac.apps_unnamed": "Trancheur",
- "mac.apps_hint": "Trancheurs pouvant envoyer des fichiers dans votre boîte « Du trancheur ». Ils ne peuvent lire ni votre registre, ni vos clients, ni vos prix. Changer le code PIN du réseau local les déconnecte aussi.",
+ "mac.apps_hint": "Trancheurs pouvant envoyer des fichiers dans votre boîte « Du trancheur ». Ils ne peuvent lire ni votre registre, ni vos clients, ni vos prix. Changer le code PIN du réseau local les garde associés ; utilisez « Déconnecter… » pour en retirer un.",
  "mac.apps_remove": "Déconnecter",
  "mac.apps_remove_q": "Déconnecter « {name} » ?",
  "mac.apps_remove_note": "Il cesse aussitôt d’envoyer à ce Mac. Pour le réutiliser, associez-le à nouveau.",

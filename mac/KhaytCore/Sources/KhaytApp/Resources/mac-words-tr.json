@@ -4358,7 +4358,7 @@
  "mac.apps_open": "Bağlı uygulamaları aç",
  "mac.apps_none": "Henüz yok",
  "mac.apps_unnamed": "Dilimleyici",
- "mac.apps_hint": "“Dilimleyiciden” kutunuza dosya gönderebilen dilimleyiciler. Defterinizi, müşterilerinizi veya fiyatlarınızı okuyamazlar. Yerel ağ PIN’ini değiştirmek onların da oturumunu kapatır.",
+ "mac.apps_hint": "“Dilimleyiciden” kutunuza dosya gönderebilen dilimleyiciler. Defterinizi, müşterilerinizi veya fiyatlarınızı okuyamazlar. Yerel ağ PIN’ini değiştirmek onları eşli tutar; birini kaldırmak için “Oturumu kapat…”ı kullanın.",
  "mac.apps_remove": "Oturumu kapat",
  "mac.apps_remove_q": "“{name}” oturumu kapatılsın mı?",
  "mac.apps_remove_note": "Bu Mac’e göndermeyi hemen bırakır. Yeniden kullanmak için yeniden eşleştirin.",

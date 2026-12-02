@@ -4358,7 +4358,7 @@
  "mac.apps_open": "Abrir Apps conectadas",
  "mac.apps_none": "Ninguna todavía",
  "mac.apps_unnamed": "Laminador",
- "mac.apps_hint": "Laminadores que pueden enviar archivos a tu bandeja «Del laminador». No pueden leer tu libro, tus clientes ni tus precios. Cambiar el PIN de la red local también los desconecta.",
+ "mac.apps_hint": "Laminadores que pueden enviar archivos a tu bandeja «Del laminador». No pueden leer tu libro, tus clientes ni tus precios. Cambiar el PIN de la red local los mantiene emparejados; usa «Cerrar sesión…» para quitar uno.",
  "mac.apps_remove": "Cerrar sesión",
  "mac.apps_remove_q": "¿Cerrar la sesión de «{name}»?",
  "mac.apps_remove_note": "Deja de enviar a este Mac al instante. Para volver a usarlo, emparéjalo de nuevo.",
