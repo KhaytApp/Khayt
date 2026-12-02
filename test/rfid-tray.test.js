@@ -142,3 +142,48 @@ test('a used-up or resin spool is never matched by uid either', () => {
   const spools = [{ id: 'S1', material: 'PLA', weight: 0, tagUids: ['70AF91E2'] }, { id: 'R1', materialType: 'resin', tagUids: ['70AF91E2'] }];
   assert.deepEqual(R.spoolMatch(null, spools, { uid: '70AF91E2' }), { action: 'none' });
 });
+
+// ── the link writes the tag id (#2734's "next"; withTagUid had no caller) ──
+
+test('rememberTag: the linked spool keeps the head\'s tag id; one spool replaced, the array given untouched', () => {
+  const inv = [{ id: 'S1', material: 'PLA', color: '#080A0D', weight: 500 }, { id: 'S2', material: 'PETG', color: '#FFFFFF', weight: 800 }];
+  const r = R.rememberTag(inv, 'S1', [112, 175, 145, 226]);
+  assert.equal(r.changed, true);
+  assert.deepEqual(r.inventory[0].tagUids, ['70AF91E2']);
+  assert.equal(r.inventory[1], inv[1], 'the other spool is the same object');
+  assert.equal(inv[0].tagUids, undefined, 'the spool given is not changed');
+  // the other flange, later: the set grows
+  const r2 = R.rememberTag(r.inventory, 'S1', '90BB91E2');
+  assert.deepEqual(r2.inventory[0].tagUids, ['70AF91E2', '90BB91E2']);
+  // nothing to add: the same array back
+  for (const [id, uid] of [['S1', '70af91e2'], ['S9', '70AF91E2'], ['S1', null], ['S1', [0, 0, 0, 0]]]) {
+    const n = R.rememberTag(r2.inventory, id, uid);
+    assert.equal(n.changed, false, `${id} ${uid}`);
+    assert.equal(n.inventory, r2.inventory);
+  }
+});
+
+test('uids: each head\'s tag id, also from a "UID only" tag that reads as no tag; then a spool that kept it is found by it', () => {
+  const detect = { info: [
+    { VERSION: 1, MAIN_TYPE: 'NONE', OFFICIAL: false, CARD_UID: [112, 175, 145, 226] },   // UID only
+    { VERSION: 0, MAIN_TYPE: 'NONE' },
+  ] };
+  assert.deepEqual(R.trays(detect), [null, null], 'no tag to show on either');
+  assert.deepEqual(R.uids(detect), ['70AF91E2', null]);
+  const inv = R.rememberTag([{ id: 'S1', material: 'PLA', color: '#080A0D', weight: 500 }], 'S1', R.uids(detect)[0]).inventory;
+  assert.deepEqual(R.spoolMatch(null, inv, { uid: R.uids(detect)[0] }), { action: 'link', spoolId: 'S1', by: 'uid' });
+});
+
+test('wiring: main answers uids; the Link dialog matches by the head\'s uid and its save keeps it on the spool (inventory edit, or the spool it just added)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.match(main, /return \{ ok: true, heads: RT\.trays\(detect\), uids: RT\.uids\(detect\) \};/);
+  const m = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'machines.js'), 'utf8');
+  const link = m.slice(m.indexOf('function openHeadLink('), m.indexOf('\nfunction ', m.indexOf('function openHeadLink(') + 30));
+  assert.match(link, /RT\.spoolMatch\(tray, inventory, \{ uid: r\.uid \}\)/);
+  assert.match(link, /const mayEditSpool = chosen === '__new' \|\| !\(typeof operatorCan === 'function'\) \|\| operatorCan\('inventory', 'edit'\);/);
+  assert.match(link, /if \(r\.uid && RT && typeof RT\.rememberTag === 'function' && mayEditSpool\) \{\s*const kept = RT\.rememberTag\(inventory, spoolId, r\.uid\);/);
+  assert.ok(link.indexOf('RT.rememberTag') < link.indexOf('saveAll()'), 'kept before the save');
+  assert.match(m, /const uid = tagUids\[i\] \|\| \(tag && tag\.uid\) \|\| null;/);
+});

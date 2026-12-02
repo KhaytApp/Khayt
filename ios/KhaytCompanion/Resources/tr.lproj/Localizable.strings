@@ -1765,3 +1765,36 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
+
+/* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
+"reports.title" = "Raporlar";
+"reports.sub" = "Kâr, nakit ve görünüm";
+"reports.sub.no_profit" = "Nakit ve görünüm";
+"reports.page.profit" = "Kâr";
+"reports.page.cash" = "Nakit";
+"reports.page.outlook" = "Görünüm";
+"reports.by_quarter" = "Çeyrekler";
+"reports.by_month" = "Aylar";
+"reports.quarter" = "%2$@ Ç%1$@";
+"reports.jobs" = "%d iş";
+"reports.share" = "PDF olarak paylaş";
+"reports.profit.foot" = "Mac ile aynı kurallarla hesaplanır. Süren bir dönem sabit giderlerden payını alır.";
+"reports.cash.line" = "tahsil %1$@ · ödenen %2$@";
+"reports.cash.total" = "%d ay";
+"reports.cash.undated" = "Kaydedilmemiş bir günde tahsil edildi";
+"reports.cash.undated.sub" = "Tarihsiz eski ödemeler; hiçbir ayda değil";
+"reports.cash.foot" = "Gerçekten giren ve çıkan para, ay ay — faturalanan değil.";
+"reports.cash.none" = "Son altı ayda para girişi ya da çıkışı olmadı.";
+"reports.outlook.eyebrow" = "Bu ay, tahmini · %@";
+"reports.outlook.up" = "%2$@ ayına göre ▲%%%1$@, son altı tam ayın eğilimine göre";
+"reports.outlook.down" = "%2$@ ayına göre ▼%%%1$@, son altı tam ayın eğilimine göre";
+"reports.outlook.note.trend" = "Bir rehber, söz değil: atölyenin son tam aylarda kazandığından geçen düz bir çizgi. Bu ay bitene kadar çizgiye katılmaz.";
+"reports.outlook.note.average" = "Bir rehber, söz değil: son tam ayların ortalaması; eğilim çizmek için henüz satış olan üç ay yok.";
+"reports.outlook.none" = "Bir ayı tahmin etmeye yetecek kadar tamamlanmış iş henüz yok.";
+"reports.empty.title" = "Henüz tamamlanan bir şey yok";
+"reports.empty.body" = "Bir iş tamamlanınca kâr görünür. Para girip çıkınca nakit görünür.";
+"reports.partial" = "Bu telefonda en yeni işler var. Tamamını göremediği bir dönem tahmin değil, “Mac'te” gösterir.";
+"reports.needs_book" = "Raporlar için bu telefonda atölyenin defteri gerekir.";
+"reports.paper.title" = "Kâr ve zarar";
+"reports.paper.failed" = "Tablo oluşturulamadı.";
+"reports.paper.partial" = "Bu telefonda yalnızca en yeni işler var: daha eski dönemler bu tabloda yok. Tam tabloyu Mac'ten paylaşın.";

@@ -36,6 +36,26 @@ final class IdempotencyKeyTests: XCTestCase {
         XCTAssertEqual(KeyedMac.bodies[0], KeyedMac.bodies[1], "the same bytes, so the server does not answer 422")
     }
 
+    /// Release review Dec 2, M7: the receipt was encoded again on every Save,
+    /// so a retry's bytes (and key) could differ. One photo is encoded once.
+    func testARetriedReceiptSendsTheSameBytesAndSoTheSameKey() throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 600)).image { ctx in
+            UIColor.white.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 600))
+            UIColor.black.setFill(); ctx.fill(CGRect(x: 40, y: 40, width: 200, height: 30))
+        }
+        let first = try XCTUnwrap(ExpenseSheet.upload(photo, kept: nil))
+        let again = try XCTUnwrap(ExpenseSheet.upload(photo, kept: first))
+        XCTAssertTrue(again.photo === first.photo)
+        XCTAssertEqual(again.jpeg, first.jpeg, "the same photo: the bytes already sent")
+        let retaken = UIImage(cgImage: try XCTUnwrap(photo.cgImage))
+        XCTAssertFalse(try XCTUnwrap(ExpenseSheet.upload(retaken, kept: first)).photo === photo, "a new photo is encoded afresh")
+        // And the client keys on the bytes: the same bytes, the same key.
+        let (api, restore) = client()
+        defer { restore() }
+        let body = Data(first.jpeg.base64EncodedString().utf8)
+        XCTAssertEqual(api.idempotency(form: "E-1", body: body), api.idempotency(form: "E-1", body: Data(again.jpeg.base64EncodedString().utf8)))
+    }
+
     func testAFormEditedSinceGetsANewKeyAndAnotherFormItsOwn() async throws {
         let (api, restore) = client()
         defer { restore() }

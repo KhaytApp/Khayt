@@ -1,0 +1,1 @@
+- **The fix for phones being locked out of the computer is tightened.** A momentary keychain hiccup no longer leaves a phone's request unanswered. Requests through the internet tunnel can't dodge the limits by claiming to be someone else. Requests that don't come from a paired phone or slicer can't take more than a few of the computer's connection slots.

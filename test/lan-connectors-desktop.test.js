@@ -590,6 +590,39 @@ test('rate limits per connector, on the injected clock: 30 announces an hour, 42
   assert.equal(r.rate('dev_c', 'all')[0], 429);
 });
 
+test('a paired slicer is not tied to the PIN: an owner PIN change, and Accept off then on (D1 clears the PIN and a new one is made), keep it', async () => {
+  connectorLocal.setAcceptingUploads(true);
+  const c = await pairConnector();
+  assert.equal((await signed(c, 'GET', '/api/connectors/self')).status, 200, 'paired');
+  const restart = async (pin) => {
+    await handlers.get('hub:stop-lan-server')(null, {});
+    assert.ok((await ipc('hub:start-lan-server', { port: PORT, pin, bindLan: 'loopback' })).ok);
+    await fetch(`${BASE}/api/status?format=json`).catch(() => {});
+  };
+  try {
+    // The owner changes the PIN.
+    await restart('98765432abc');
+    assert.equal((await signed(c, 'GET', '/api/connectors/self')).status, 200, 'a new owner PIN keeps the slicer');
+    // "Accept files from slicers" off: the switch off, and the PIN it made cleared (D1).
+    connectorLocal.setAcceptingUploads(false);
+    await restart('');
+    const off = await signed(c, 'GET', '/api/connectors/self');
+    assert.deepEqual([off.status, off.json.reason], [403, 'connectors-off'], 'off says so');
+    // On again: a new PIN made, the same slicer answered without pairing again.
+    connectorLocal.setAcceptingUploads(true);
+    await restart('13572468');
+    const back = await signed(c, 'GET', '/api/connectors/self');
+    assert.equal(back.status, 200, 'switched on again: still paired');
+    assert.ok(macOk(c, back), 'and its answers are still signed for it');
+    // Remove still signs it out.
+    const removed = await ipc('hub:lan-device-remove', c.id);
+    assert.equal(removed.ok, true);
+    assert.equal((await signed(c, 'GET', '/api/connectors/self')).json.reason, 'device-revoked');
+  } finally {
+    await restart(PIN);
+  }
+});
+
 test('DELETE /api/connectors/self unpairs: the next request is device-revoked', async () => {
   const p = pluginHalf();
   void p;

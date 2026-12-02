@@ -70,15 +70,30 @@ test('record keeps only what is owed (never a redraw or a toast), adds the custo
   assert.deepEqual(L.record({}, o, [{ type: 'render' }]).lanOwed, undefined, 'nothing owed: nothing written');
 });
 
-test('markDone removes by id and drops an emptied entry; markBeforeSend is the one switch (messages at most once)', () => {
+test('markDone removes by id and drops an emptied entry; markBeforeSend is the one switch (messages AT LEAST once, Turki Nov 30)', () => {
   const s = L.record({}, Object.assign(job(), { status: 'completed' }), [{ type: 'deduct_filament' }, { type: 'telegram', status: 'completed' }]);
   const [d, tg] = s.lanOwed[0].effects;
   assert.equal(L.markDone(s, [d.id]).lanOwed[0].effects.length, 1);
   assert.deepEqual(L.markDone(s, [d.id, tg.id]).lanOwed, []);
-  assert.equal(L.MESSAGES_AT_LEAST_ONCE, false);
-  assert.equal(L.markBeforeSend(tg), true, 'a message: done before it is sent');
+  assert.equal(L.MESSAGES_AT_LEAST_ONCE, true);
+  assert.equal(L.markBeforeSend(tg), false, 'a message: done only after it is sent and saved (a duplicate beats a miss)');
   assert.equal(L.markBeforeSend(d), false, 'a deduction: done after its save');
   assert.equal(L.markBeforeSend({ type: 'webhook' }), false, 'a webhook: done after its first attempt');
+});
+
+test('superseded: a message owed by a move the job has moved on from is dropped; webhooks and deductions are not', () => {
+  const moved = Object.assign(job(), { status: 'printing', statusHistory: job().statusHistory.concat([{ status: 'printing', at: '2026-11-30T10:00:00.000Z' }]) });
+  const s = L.record({}, moved, [{ type: 'telegram', status: 'printing' }, { type: 'webhook', event: 'status_changed', newStatus: 'printing' }, { type: 'deduct_filament' }]);
+  const entry = s.lanOwed[0];
+  const [tg, wh, d] = entry.effects;
+  assert.equal(L.isSuperseded(entry, moved), false, 'the job is still at this move');
+  assert.equal(L.dropAsSuperseded(tg, entry, moved), false);
+  const ready = Object.assign({}, moved, { status: 'ready', statusHistory: moved.statusHistory.concat([{ status: 'ready', at: '2026-11-30T11:00:00.000Z' }]) });
+  assert.equal(L.isSuperseded(entry, ready), true, 'marked ready since');
+  assert.equal(L.dropAsSuperseded(tg, entry, ready), true, 'no "printing" after "ready"');
+  assert.equal(L.dropAsSuperseded(wh, entry, ready), false, 'a webhook is history: it still goes');
+  assert.equal(L.dropAsSuperseded(d, entry, ready), false, 'a deduction still runs (exactly once, by its flag)');
+  assert.equal(L.isSuperseded({ id: 'x' }, ready), false, 'no transition to compare: never dropped on a guess');
 });
 
 // ── main: the move and what it owes, ONE write; the reply does not wait ──
@@ -173,13 +188,16 @@ test('a window save keeps the disk\'s settings.lanOwed, whatever the window sent
 
 // ── the drain (renderer/lan-owed-drain.js), with the window's functions stubbed ──
 
-function drainWorld({ failDoneAfterFirst = false } = {}) {
+// `crashOnDone`: the n-th mark-done call is lost (a quit after the effects ran, before their mark).
+// `supersede`: the job is moved on (marked ready in the window) after the move was recorded.
+function drainWorld({ crashOnDone = 0, supersede = false } = {}) {
   const Deduction = require('../lib/order-deduction');
   let settings = L.record({}, Object.assign(job(), { status: 'completed', statusHistory: job().statusHistory.concat([{ status: 'completed' }]) }),
     [{ type: 'deduct_filament' }, { type: 'webhook', event: 'status_changed', newStatus: 'completed' }, { type: 'save' }]);
   const order = Object.assign(job(), { status: 'completed', statusHistory: job().statusHistory.concat([{ status: 'completed' }]) });
+  if (supersede) { order.status = 'ready'; order.statusHistory = order.statusHistory.concat([{ status: 'ready', at: '2026-11-30T12:00:00.000Z' }]); }
   const calls = { deducted: 0, messages: 0, webhooks: [], doneCalls: 0, saves: 0 };
-  let crash = failDoneAfterFirst;
+  let crash = crashOnDone;
   const sandbox = {
     console,
     printLog: [order],
@@ -194,7 +212,7 @@ function drainWorld({ failDoneAfterFirst = false } = {}) {
       lanOwedDone: async (ids) => {
         calls.doneCalls++;
         // a quit after the messages were marked, before the rest landed: the next launch drains again
-        if (crash && calls.doneCalls === 2) { crash = false; throw new Error('quit'); }
+        if (crash && calls.doneCalls === crash) { crash = 0; throw new Error('quit'); }
         settings = L.markDone(settings, ids);
         return { ok: true };
       },
@@ -226,15 +244,28 @@ test('DOUBLE DRAIN (two at once, then again): no second deduction, no second cus
   assert.equal(w.calls.webhooks.length, 1);
 });
 
-test('A QUIT MID-DRAIN (after the message was marked, before the rest): the next launch deducts nothing twice, sends no message twice, and resends the webhook with the SAME id', async () => {
-  const w = drainWorld({ failDoneAfterFirst: true });
-  await w.sandbox.drainLanOwed();          // marks the message, runs everything, then the "quit" loses the last mark
-  assert.equal(w.owed().length, 1, 'still owed: the deduction and the webhook');
+test('A CRASH BETWEEN SEND AND RECORD: the next launch sends the message AGAIN (at least once), resends the webhook with the SAME id, and deducts nothing twice', async () => {
+  const w = drainWorld({ crashOnDone: 1 });
+  await w.sandbox.drainLanOwed();          // runs everything, saves, then the "quit" loses the mark
+  assert.equal(w.calls.messages, 1);
+  assert.equal(w.owed().length, 1, 'all of it still owed: the message, the deduction and the webhook');
   await w.sandbox.drainLanOwed();          // the next launch
-  assert.equal(w.calls.deducted, 1, 'the deduction found its flag');
-  assert.equal(w.calls.messages, 1, 'the message was done before it was sent');
+  assert.equal(w.calls.messages, 2, 'sent again: a duplicate beats a miss');
+  assert.equal(w.calls.deducted, 1, 'the deduction found its flag: filament is never taken twice');
   assert.deepEqual(w.calls.webhooks, ['owed_INV-2026-0042_completed@n3_webhook-status_changed', 'owed_INV-2026-0042_completed@n3_webhook-status_changed'], 'at least once, the same id');
   assert.deepEqual(w.owed(), []);
+  await w.sandbox.drainLanOwed();          // and a third launch has nothing left to do
+  assert.equal(w.calls.messages, 2);
+  assert.equal(w.calls.deducted, 1);
+});
+
+test('A SUPERSEDED MOVE: the job was marked ready before the drain; its "completed" message is dropped, its webhook and deduction still happen, and it is all marked done', async () => {
+  const w = drainWorld({ supersede: true });
+  await w.sandbox.drainLanOwed();
+  assert.equal(w.calls.messages, 0, 'no stale message after "ready"');
+  assert.equal(w.calls.deducted, 1);
+  assert.equal(w.calls.webhooks.length, 1);
+  assert.deepEqual(w.owed(), [], 'the dropped message is marked done, not owed forever');
 });
 
 test('the window\'s own handler drains instead of running what is owed (no double run), and every launch drains', () => {

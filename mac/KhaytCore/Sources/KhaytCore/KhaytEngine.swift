@@ -291,6 +291,10 @@ public actor KhaytEngine {
         // deliver from these, so a consumer cannot be told two different things
         // about the same order by two copies of one shop.
         "webhooks",
+        // How long any failed send is tried again (1 min … every 6 h, given up after
+        // 48 h; a 4xx but 408/425/429 stops at once): read by webhook-bus below, so
+        // loaded before it.
+        "send-retry",
         "webhook-bus",
         // A move's owed effects and their STABLE ids (orderId, the move's own
         // statusHistory time, the kind): a webhook a move owes is sent with

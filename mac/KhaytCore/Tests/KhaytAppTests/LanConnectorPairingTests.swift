@@ -470,8 +470,11 @@ struct LanConnectorPairingTests {
 
     // MARK: - Units
 
-    @Test("a PIN change signs a connector out, as it does a phone")
-    func pinChangeSignsOut() throws {
+    /// Reversed Dec 2 (Dev Hub, from the desktop's e2e): a slicer pairs by the
+    /// check number and never uses the PIN, so a PIN change keeps it — it was
+    /// making the shop pair OrcaSlicer again. Sign out… removes one.
+    @Test("a PIN change keeps a paired connector, through the real admit path")
+    func pinChangeKeepsTheConnector() throws {
         let devices = LanDevices.inMemory()
         let plugin = Curve25519.KeyAgreement.PrivateKey()
         let server = Curve25519.KeyAgreement.PrivateKey()
@@ -487,7 +490,8 @@ struct LanConnectorPairingTests {
                                pin: Self.pin, now: now) == .pass)
         let h2 = signer.headers("GET", "/api/connectors/queue", Data(), time: Int(now.timeIntervalSince1970))
         #expect(devices.verify(headers: h2, method: "GET", target: "/api/connectors/queue", body: Data(),
-                               pin: "13571357", now: now) == .refused("device-unknown", now: nil))
+                               pin: "13571357", now: now) == .pass)
+        #expect(devices.list().contains { $0.id == id })
     }
 
     @Test("names are trimmed, cut short and stripped of control characters")

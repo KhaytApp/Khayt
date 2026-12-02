@@ -1,0 +1,1 @@
+- **Mac: one device can no longer take every LAN connection.** When the server was full, a host already holding its own 16 connections could close the phones' idle ones and take their slots; it now only ever gives way to its own.

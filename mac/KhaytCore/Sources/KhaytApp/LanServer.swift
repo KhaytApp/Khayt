@@ -657,11 +657,10 @@ final class LanServer {
                     // one from this address, else the oldest idle one at all,
                     // is closed and this one is served. Its count goes when
                     // its `serve` unwinds, a moment later.
-                    let atCap = self.open >= Self.maxConnections
-                    let atAddressCap = (self.openBy[who] ?? 0) >= Self.maxConnectionsPerAddress
-                    if atCap || atAddressCap {
-                        guard let victim = Self.idleToClose(self.waiting, who: who, addressOnly: atAddressCap && !atCap)
-                        else { connection.cancel(); return }
+                    switch Self.makeRoom(self.waiting, who: who, open: self.open, openByWho: self.openBy[who] ?? 0) {
+                    case .free: break
+                    case .refuse: connection.cancel(); return
+                    case .close(let victim):
                         self.waiting[victim].connection.cancel()
                         self.waiting.remove(at: victim)
                     }
@@ -1690,8 +1689,13 @@ final class LanServer {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
             let asked = Self.trayLinkPath(path)!
-            let (status, body) = await host.linkTray!(asked.id, asked.head, request.body)
-            return signedForPhone(.json(status, body), request)
+            // Idempotency-Key: a retry replays the first answer instead of
+            // adding a second spool (`once`, review M3).
+            let answer = await once(request, path: path) {
+                let (status, body) = await host.linkTray!(asked.id, asked.head, request.body)
+                return .json(status, body)
+            }
+            return signedForPhone(answer, request)
 
         // ── PRINTED OUTSIDE KHAYT, FROM A PHONE (page 29, frame 6) ───────
         //
@@ -3308,6 +3312,22 @@ final class LanServer {
         return addressOnly ? nil : (idle.isEmpty ? nil : 0)
     }
 
+    enum Room: Equatable { case free, close(Int), refuse }
+
+    /// Whether a new connection from `who` is served, and which idle one gives
+    /// way for it. An address AT ITS OWN CAP only ever closes one of its own
+    /// idle connections — also when the server as a whole is full. That case
+    /// read `addressOnly: atAddressCap && !atCap`, so a host already holding
+    /// its 16 could, once the server was full, close the phones' idle
+    /// connections one by one and take every slot (pre-release review M4,
+    /// Dec 2).
+    nonisolated static func makeRoom(_ idle: [IdleConnection], who: String, open: Int, openByWho: Int) -> Room {
+        let atCap = open >= maxConnections
+        let atAddressCap = openByWho >= maxConnectionsPerAddress
+        guard atCap || atAddressCap else { return .free }
+        return idleToClose(idle, who: who, addressOnly: atAddressCap).map(Room.close) ?? .refuse
+    }
+
     nonisolated static let maxConnections = 64
     nonisolated static let maxConnectionsPerAddress = 16
 
@@ -3646,6 +3666,10 @@ extension Shop {
         return "http://\(host):\(server.port)/"
     }
 
+    /// What the snapshot runner shows instead of asking a server that is not
+    /// running there (the website's screenshots). Nil in the app, always.
+    nonisolated(unsafe) static var pretendSlicerAddresses: [String]?
+
     /// The addresses a SLICER is given, best first, while the server is on
     /// the network: this Mac's Bonjour name (`Workshop-Mac.local`), which a
     /// new DHCP lease or another Wi‑Fi does not change, then its IPv4 as the
@@ -3653,6 +3677,7 @@ extension Shop {
     /// given, and an IP that moved broke that silently (launch review item
     /// 6, Dec 1). The server accepts `.local` hosts (`hostIsLocal`).
     var slicerAddresses: [String] {
+        if let pretend = Self.pretendSlicerAddresses { return pretend }
         guard let server = lanServer, server.running, lanRunning?.bindLan == true else { return [] }
         return LanServer.slicerAddresses(localName: LanServer.localHostName(), ip: LanServer.lanIPv4(), port: server.port)
     }

@@ -220,3 +220,39 @@ test('capNote: trimmed, cut in UTF-16 units, never half an emoji', () => {
   assert.equal(cut.length, 499);
   assert.ok(!/[\uD800-\uDBFF]$/.test(cut), 'a lone high surrogate was kept');
 });
+
+// ── a designer's whole catalogue (Mac parity, Dec 2026) ───────────────────
+// The same rules as the Mac's Shop.sameDesigner / setLicenceProof.
+
+test('sameDesigner: same Source, accent- and case-insensitive, never the shop\'s own, never itself', () => {
+  const lib = [
+    { id: 'a', name: 'Dragon Egg Box', source: 'Studio Fernández', licence: 'cc-by-nc' },
+    { id: 'b', name: 'Wyvern Lamp', source: 'studio fernandez', licence: 'cc-by-nc' },
+    { id: 'c', name: 'Castle Planter', source: ' Studio Fernandez ', licence: 'personal' },
+    { id: 'd', name: 'Our Bracket', source: 'Studio Fernandez', licence: 'own' },
+    { id: 'e', name: 'Someone else', source: 'Other Studio', licence: 'cc-by' },
+  ];
+  assert.deepEqual(L.sameDesigner(lib[0], lib).map((r) => r.id), ['b', 'c']);
+  assert.deepEqual(L.sameDesigner({ id: 'x', source: 'https://printables.com/@sf' }, lib), [], 'an address is not a designer');
+  assert.deepEqual(L.sameDesigner({ id: 'x', source: '' }, lib), []);
+  assert.deepEqual(L.sameDesigner(null, lib), []);
+});
+
+test('licenceProofProblem: widening needs a code or a page; links http(s); dates real', () => {
+  assert.equal(L.licenceProofProblem({ code: '', url: '', expires: '2027-01-31', widen: 0 }), null, 'one model may be recorded with no proof at all');
+  assert.equal(L.licenceProofProblem({ code: '', url: '', expires: '2027-01-31', widen: 3 }), 'whole_needs_proof', 'an end date alone proves nothing');
+  assert.equal(L.licenceProofProblem({ code: 'SF-1', widen: 3 }), null);
+  assert.equal(L.licenceProofProblem({ url: 'https://patreon.com/sf', widen: 3 }), null);
+  assert.equal(L.licenceProofProblem({ url: 'ftp://x', widen: 0 }), 'bad_link');
+  assert.equal(L.licenceProofProblem({ url: 'javascript:alert(1)', widen: 0 }), 'bad_link');
+  assert.equal(L.licenceProofProblem({ expires: '2027-02-30', widen: 0 }), 'bad_date');
+  assert.equal(L.licenceProofProblem({ expires: '31/01/2027', widen: 0 }), 'bad_date');
+});
+
+test('applyLicenceProof: commercial, proof trimmed, empty as "" so a sync cannot resurrect an old value', () => {
+  const r = { id: 'a', licence: 'cc-by-nc', licenceCode: 'OLD' };
+  L.applyLicenceProof(r, { code: ' SF-1 ', url: '', expires: '2027-01-31' }, 123);
+  assert.deepEqual(r, { id: 'a', licence: 'commercial', licenceCode: 'SF-1', licenceUrl: '', licenceExpires: '2027-01-31', updatedAt: 123 });
+  assert.equal(L.sellableOn(r, '2027-01-31'), true);
+  assert.equal(L.sellableOn(r, '2027-02-01'), false, 'and it lapses like any bought licence');
+});

@@ -1603,8 +1603,12 @@ final class Words {
         // The library in this Mac's own search.
         "mac.spotlight":     ["en": "Find models in Spotlight",
                               "ar": "البحث عن النماذج في Spotlight"],
-        "mac.spotlight_note": ["en": "Model names, projects and tags only — never jobs or customers.",
-                               "ar": "أسماء النماذج والمشاريع والوسوم فقط — لا الطلبات ولا العملاء."],
+        // What `Spotlight.card(for:)` really sends, and nothing less: the
+        // note said "names, projects and tags only" while the item also
+        // carried the material, category, picture, original file name and
+        // print count (privacy page review, Dec 1).
+        "mac.spotlight_note": ["en": "Each model’s name, picture, project, material, category, tags, file name and how often it was printed — never jobs, customers or prices.",
+                               "ar": "اسم كل نموذج وصورته ومشروعه وخامته وفئته ووسومه واسم ملفه وعدد مرات طباعته — لا الطلبات ولا العملاء ولا الأسعار."],
 
         // Which digits a figure is written in, on this Mac (`Digits`).
         "mac.mac_digits":      ["en": "Use the Mac's number format",
@@ -4350,7 +4354,7 @@ final class Words {
         "mac.apps_open": ["en": "Open Connected apps", "ar": "فتح التطبيقات المتصلة"],
         "mac.apps_none": ["en": "None yet", "ar": "لا يوجد بعد"],
         "mac.apps_unnamed": ["en": "Slicer", "ar": "برنامج تقطيع"],
-        "mac.apps_hint": ["en": "Slicers that can send files to your From slicer inbox. They can’t read your book, customers or prices. Changing the LAN PIN signs them out too.", "ar": "برامج التقطيع التي يمكنها إرسال الملفات إلى صندوق «من برنامج التقطيع». لا يمكنها قراءة دفترك أو عملائك أو أسعارك. تغيير رمز الشبكة المحلية يسجّل خروجها أيضًا."],
+        "mac.apps_hint": ["en": "Slicers that can send files to your From slicer inbox. They can’t read your book, customers or prices. Changing the LAN PIN keeps them paired; use Sign out… to remove one.", "ar": "برامج التقطيع التي يمكنها إرسال الملفات إلى صندوق «من برنامج التقطيع». لا يمكنها قراءة دفترك أو عملائك أو أسعارك. تغيير رمز الشبكة المحلية يُبقيها مقترنة؛ استخدم «تسجيل الخروج…» لإزالة أحدها."],
         "mac.apps_remove": ["en": "Sign out", "ar": "تسجيل الخروج"],
         "mac.apps_remove_q": ["en": "Sign out “{name}”?", "ar": "تسجيل خروج «{name}»؟"],
         "mac.apps_remove_note": ["en": "It stops sending to this Mac at once. To use it again, pair it again.", "ar": "يتوقف عن الإرسال إلى هذا الماك فورًا. لاستخدامه مجددًا، اقرنه من جديد."],

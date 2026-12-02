@@ -1374,6 +1374,10 @@
         || `Nothing was deleted: ${offscreen.length} selected files are not shown (${names}). Show them, or select again.`), 'error', 9000);
       return;
     }
+    // Models linked on another computer are never deleted from here (lib/library-health.js
+    // linkedElsewhere): nothing is deleted, as for a selection partly off screen.
+    const away = recs.filter(isLinkedElsewhere);
+    if (away.length) { explainLinkedElsewhere(away, recs.length); return; }
     const n = recs.length;
     askWhereToDelete(recs).then((asked) => { if (!asked) bulkDeletePlain(recs); });
   }
@@ -1942,6 +1946,8 @@
     async function worker() {
       while (next < recs.length) {
         const r = recs[next++];
+        // A file in a folder linked on another computer is not missing: it was never here.
+        if (_LH() && _LH().linkedElsewhere(r)) { out.set(r.id, 'elsewhere'); continue; }
         const fn = r.sourceFile && r.sourceFile.filename;
         // No file named at all (made from a printer's history): nothing to be missing.
         if (!fn) { out.set(r.id, 'web'); continue; }
@@ -3370,8 +3376,34 @@
     saveAll(); renderPrintFiles();
   }
 
+  /** A record whose file is in a folder linked on ANOTHER computer (lib/library-health.js). */
+  function isLinkedElsewhere(rec) {
+    const H = _LH();
+    return H ? H.linkedElsewhere(rec) : !!(rec && (rec.externalPath || rec.archiveMember));
+  }
+
+  /**
+   * Why a model linked on another computer cannot be deleted here, with no button that
+   * deletes. Its delete would not stick: the computer that linked it adds it back under a
+   * new id, and whatever used the old one loses its model. Nothing is removed or hidden.
+   */
+  function explainLinkedElsewhere(away, selected) {
+    const one = away.length === 1 && selected === 1;
+    const name = (r) => r.name || r.originalName || r.id;
+    openFormModal({
+      title: t('plib.elsewhere_title'),
+      sizeLg: false, noSave: true,
+      bodyHtml: (one
+        ? `<p>${escapeHtml(t('plib.elsewhere_one', { name: name(away[0]) }))}</p>`
+        : `<p>${escapeHtml(t('plib.elsewhere_some', { n: String(away.length) }))}</p>`
+          + `<ul class="pf-del-list">${away.slice(0, 8).map((r) => `<li>${escapeHtml(name(r))}</li>`).join('')}</ul>`)
+        + `<p>${escapeHtml(t('plib.elsewhere_why'))}</p>`,
+    });
+  }
+
   async function deletePrintFile(id) {
     const rec = (printFiles || []).find((r) => r.id === id); if (!rec) return;
+    if (isLinkedElsewhere(rec)) { explainLinkedElsewhere([rec], 1); return; }
     // A model with an online copy is asked about where it should go (askWhereToDelete).
     if (await askWhereToDelete([rec])) return;
     openFormModal({
