@@ -16859,9 +16859,12 @@ public actor KhaytEngine {
                                    nowMs: Double, graceMs: Double) throws -> JSONValue {
         let list: [JSONValue] = deliveries.compactMap { d in
             guard d.connector == nil, let sub = d.subscriptionId, !sub.isEmpty else { return nil }
+            // Not tried yet, so its 48 h has not started: `waitingOnGate` is
+            // schedulePending's "invent no firstAttemptAt" (not stored). The
+            // first FAILED try starts it (`webhookAttempt`).
             return .object(["id": .string(d.deliveryId), "subscriptionId": .string(sub),
                             "event": .string(d.event), "payload": d.payload ?? .object([:]),
-                            "attempt": .number(Double(d.attempt ?? 1))])
+                            "attempt": .number(Double(d.attempt ?? 1)), "waitingOnGate": .bool(true)])
         }
         guard !list.isEmpty else { return webhooks }
         return try runtime.call2("""
@@ -16885,7 +16888,12 @@ public actor KhaytEngine {
               var B = KhaytWebhookBus, wh = Object.assign({}, a.webhooks || {});
               var d = a.delivery, attempt = d.attempt || 1;
               var ok = a.status != null && a.status >= 200 && a.status < 300 && !a.error;
-              var retry = !ok && B.shouldRetry(a.status == null ? 0 : a.status, attempt);
+              // The 48 h runs from the FIRST failed try: the pending entry's
+              // firstAttemptAt when this is a retry, else now (this failure).
+              var prev = (Array.isArray(wh.pending) ? wh.pending : []).filter(function (p) { return p && p.id === d.deliveryId; })[0];
+              var firstAt = prev && typeof prev.firstAttemptAt === 'string' && prev.firstAttemptAt ? prev.firstAttemptAt : null;
+              var firstMs = firstAt && isFinite(Date.parse(firstAt)) ? Date.parse(firstAt) : a.nowMs;
+              var retry = !ok && B.shouldRetry(a.status == null ? 0 : a.status, attempt, firstMs, a.nowMs);
               var gone = !ok && B.isGone(a.status);
               wh.deliveries = B.appendDelivery(wh.deliveries, B.deliveryRecord({
                 id: d.deliveryId, subscriptionId: d.subscriptionId, event: d.event, at: a.at,
@@ -16900,6 +16908,7 @@ public actor KhaytEngine {
                 wh.pending = B.schedulePending(wh.pending, {
                   id: d.deliveryId, subscriptionId: d.subscriptionId, event: d.event,
                   payload: d.payload || {}, attempt: attempt + 1,
+                  firstAttemptAt: new Date(firstMs).toISOString(),
                 }, afterMs, a.nowMs);
               } else {
                 wh.pending = B.removePending(wh.pending, d.deliveryId);

@@ -116,6 +116,56 @@ struct IntegrationsParityTests {
         #expect(p["orderId"] == .string("J1"))
     }
 
+    /// Parity review MED-2 (Dec 2): the Mac asked `shouldRetry(status,
+    /// attempt)` without the first failure's time, so it gave up only after
+    /// 12 tries however old the event — a Mac closed over a weekend sent
+    /// days-old status events. The desktop passes `firstAttemptAt`.
+    @Test("a retry stops once the next try would land 48 h after the first failed one; the 48 h starts at that failure")
+    func fortyEightHours() async throws {
+        let engine = try KhaytEngine()
+        let start = 1_800_000_000_000.0, hour = 3_600_000.0
+        let owed = try await engine.webhookDeliveries(
+            order: .object(["id": .string("J1")]),
+            effects: [.init(kind: "webhook", event: "status_changed", newStatus: "completed")],
+            settings: Self.book(), shopName: "Acme", clientName: "", currency: "SAR",
+            at: "2026-11-05T10:00:00.000Z", nowMs: start)
+        let one = try #require(owed.first)
+        guard case .object(let s) = Self.book()["webhooks"]! else { return }
+        // Owed in the move's own write, NOT tried: no 48 h yet.
+        let parked = try await engine.webhookOwedPending(webhooks: .object(s), deliveries: [one], nowMs: start, graceMs: 30_000)
+        guard case .object(let pw) = parked, case .array(let pl)? = pw["pending"], case .object(let p0)? = pl.first else {
+            Issue.record("not parked"); return
+        }
+        #expect(p0["firstAttemptAt"] == nil, "the clock started at the move, before any try")
+        // The first failure, a weekend later: its 48 h starts NOW, not at the move.
+        let late = start + 60 * hour
+        let first = try await engine.webhookAttempt(webhooks: parked, delivery: one, status: 503,
+                                                    error: "HTTP 503", nowMs: late, at: "T1")
+        #expect(first.retry, "the first failure is retried, however long it was parked")
+        guard case .object(let fw) = first.webhooks, case .array(let fl)? = fw["pending"],
+              case .object(let f0)? = fl.first else { Issue.record("not queued"); return }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamped = iso.date(from: MoveJobTests.string(f0["firstAttemptAt"]) ?? "")
+        #expect(stamped.map { abs($0.timeIntervalSince1970 * 1000 - late) < 1000 } == true,
+                Comment(rawValue: "firstAttemptAt \(String(describing: f0["firstAttemptAt"]))"))
+        // The retry, off the queue as the app takes it (attempt 2).
+        var settings = Self.book()
+        settings["webhooks"] = first.webhooks
+        let due = try await engine.webhookDue(first.webhooks, nowMs: late + 30 * hour)
+        let dueOne = try #require(due.first)
+        let again = try #require(try await engine.webhookRedelivery(dueOne, settings: settings,
+                                                                     resend: false, nowMs: late + 30 * hour, at: "T2"))
+        // 30 h after the first failure: inside, so retried again.
+        let inside = try await engine.webhookAttempt(webhooks: first.webhooks, delivery: again, status: 503,
+                                                     error: "HTTP 503", nowMs: late + 30 * hour, at: "T2")
+        #expect(inside.retry)
+        // 72 h after it: given up, though only attempt 2 of 12 (the old rule retried).
+        let outside = try await engine.webhookAttempt(webhooks: inside.webhooks, delivery: again, status: 503,
+                                                      error: "HTTP 503", nowMs: late + 72 * hour, at: "T3")
+        #expect(!outside.retry, "retried 72 h after the first failure")
+    }
+
     @Test("a failure goes in the log and on the queue; a 410 switches the subscription off")
     func attemptPolicy() async throws {
         let engine = try KhaytEngine()
