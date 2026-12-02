@@ -464,7 +464,7 @@
 "pair.manual.title" = "The Mac’s address";
 "pair.manual.body" = "Khayt prints both on the desktop, under Settings → LAN API.";
 "pair.manual.port" = "Port";
-"pair.signed_out" = "The Mac signed this phone out. Pair it again with the owner PIN.";
+"pair.signed_out" = "The Mac signed this phone out. Pair it again: on the Mac, click Pair a phone and check the number.";
 "pair.pin.title" = "The owner PIN";
 "pair.pin.body" = "The owner PIN from Settings → Online on the Mac or PC, 8 characters or more. The intake PIN will not work here.";
 "pair.pin.foot" = "Sent only to this Mac, to pair, then deleted from the phone. A computer that cannot pair a phone keeps it in the iPhone Keychain.";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@ (this phone)";
 "owner.phones.unnamed" = "A phone";
 "owner.phones.by_pin" = "Paired with the PIN";
-"owner.phones.by_code" = "Paired by number";
+"owner.phones.by_code" = "Paired by code";
 "owner.phones.seen" = "last seen %@";
 "owner.phones.now" = "now";
 "owner.phones.yesterday" = "yesterday";
-"owner.phones.foot" = "Roles and removing a phone are set on your Mac (Settings › Phones & Wi-Fi). Shown to the owner only, on the shop's Wi-Fi.";
+"owner.phones.foot" = "Roles and removing a phone are set on your Mac (Settings ▸ Online ▸ Paired phones). Shown to the owner only, on the shop's Wi-Fi.";
 "owner.role.owner" = "Owner";
 "owner.role.manager" = "Manager";
 "owner.role.operator" = "Operator";
@@ -1672,7 +1672,6 @@
 "success.title" = "Success rate";
 "success.window" = "%@ · last 30 days";
 "success.counts" = "%1$d finished, %2$d failed";
-"success.cancelled" = "%d cancelled not counted";
 "success.not_enough" = "Not enough prints yet: %1$d of %2$d needed";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · time-lapse";
@@ -1776,11 +1775,9 @@
 "reports.by_quarter" = "Quarters";
 "reports.by_month" = "Months";
 "reports.quarter" = "Q%1$@ %2$@";
-"reports.jobs" = "%d jobs";
 "reports.share" = "Share as PDF";
 "reports.profit.foot" = "Worked out by the same rules as the Mac. A period in progress is charged its share of the overhead.";
 "reports.cash.line" = "collected %1$@ · paid out %2$@";
-"reports.cash.total" = "%d months";
 "reports.cash.undated" = "Collected on a day nobody recorded";
 "reports.cash.undated.sub" = "Older payments with no date; in no month";
 "reports.cash.foot" = "Money actually paid in and out, month by month — not what was billed.";

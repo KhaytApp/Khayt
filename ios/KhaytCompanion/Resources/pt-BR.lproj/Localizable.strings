@@ -464,7 +464,7 @@
 "pair.manual.title" = "O endereço do Mac";
 "pair.manual.body" = "O Khayt mostra os dois no computador, em Ajustes → API de rede local.";
 "pair.manual.port" = "Porta";
-"pair.signed_out" = "O Mac desconectou este iPhone. Pareie novamente com o PIN do proprietário.";
+"pair.signed_out" = "O Mac desconectou este iPhone. Pareie novamente: no Mac, clique em “Parear um celular” e confira o número.";
 "pair.pin.title" = "O PIN do proprietário";
 "pair.pin.body" = "O PIN do proprietário em Ajustes → Online no Mac ou PC, com 8 caracteres ou mais. O PIN de solicitações não funciona aqui.";
 "pair.pin.foot" = "Enviado só para este Mac, para parear, e depois apagado do iPhone. Com um computador que não pareia telefones, fica guardado no Chaveiro do iPhone.";
@@ -1522,7 +1522,7 @@
 "pair.code.cancel" = "Cancelar";
 "pair.approved.title" = "Pareado";
 "pair.approved.body" = "Seu Mac aprovou este telefone como";
-"pair.approved.foot" = "Só o proprietário pode mudar isso, no Mac (Ajustes ▸ On-line ▸ Telefones pareados).";
+"pair.approved.foot" = "Só o proprietário pode mudar isso, no Mac (Ajustes ▸ Online ▸ Celulares pareados).";
 "pair.approved.continue" = "Continuar";
 "role.owner" = "Proprietário";
 "role.manager" = "Gerente";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@ (este telefone)";
 "owner.phones.unnamed" = "Um telefone";
 "owner.phones.by_pin" = "Pareado com o PIN";
-"owner.phones.by_code" = "Pareado por número";
+"owner.phones.by_code" = "Pareado por código";
 "owner.phones.seen" = "visto por último %@";
 "owner.phones.now" = "agora";
 "owner.phones.yesterday" = "ontem";
-"owner.phones.foot" = "Funções e a remoção de um telefone são definidas no seu Mac (Ajustes › Telefones e Wi-Fi). Visível só para o proprietário, no Wi-Fi da loja.";
+"owner.phones.foot" = "Funções e a remoção de um telefone são definidas no seu Mac (Ajustes ▸ Online ▸ Celulares pareados). Visível só para o proprietário, no Wi-Fi da loja.";
 "owner.role.owner" = "Proprietário";
 "owner.role.manager" = "Gerente";
 "owner.role.operator" = "Operador";
@@ -1672,7 +1672,6 @@
 "success.title" = "Taxa de sucesso";
 "success.window" = "%@ · últimos 30 dias";
 "success.counts" = "%1$d concluídas, %2$d com falha";
-"success.cancelled" = "%d canceladas não contadas";
 "success.not_enough" = "Ainda não há impressões suficientes: %1$d de %2$d necessárias";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · time-lapse";
@@ -1776,11 +1775,9 @@
 "reports.by_quarter" = "Trimestres";
 "reports.by_month" = "Meses";
 "reports.quarter" = "T%1$@ %2$@";
-"reports.jobs" = "%d pedidos";
 "reports.share" = "Compartilhar como PDF";
 "reports.profit.foot" = "Calculado pelas mesmas regras do Mac. Um período em andamento recebe sua parte das despesas fixas.";
 "reports.cash.line" = "recebido %1$@ · pago %2$@";
-"reports.cash.total" = "%d meses";
 "reports.cash.undated" = "Recebido em um dia não registrado";
 "reports.cash.undated.sub" = "Pagamentos antigos sem data; em nenhum mês";
 "reports.cash.foot" = "Dinheiro que realmente entrou e saiu, mês a mês — não o faturado.";
