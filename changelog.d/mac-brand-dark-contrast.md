@@ -1,0 +1,1 @@
+- **Mac: the brand blue in dark mode is easier to read** on the sidebar and toolbar (#6FB0FF, the design's brand-2; 5.7:1 on the dark sidebar where it was 4.3:1).

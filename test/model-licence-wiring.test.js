@@ -75,3 +75,26 @@ test('the model editor keeps a licence note, trimmed and capped by the shared ru
   assert.match(src, /<textarea id="pfLicenceNote"[^>]*maxlength="\$\{\(window\.KhaytModelLicence && window\.KhaytModelLicence\.NOTE_MAX\) \|\| 500\}"/);
   assert.match(src, /rec\.licenceNote = window\.KhaytModelLicence\s*\? window\.KhaytModelLicence\.capNote\(modal\.querySelector\('#pfLicenceNote'\)\.value\)/);
 });
+
+// ── a designer's whole catalogue (Dec 2026, Figma 174:151) ─────────────────
+test('the licence proof form offers the designer\'s catalogue with the Mac\'s rules', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/app-helpers.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function openLicenceHave('), src.indexOf('function refreshLicenceWarnings('));
+  assert.match(fn, /ML\.sameDesigner\(rec, records\)/, 'the candidates come from lib, not a second rule here');
+  assert.match(fn, /data-lh="whole" disabled/, 'off until there is a code or a page');
+  assert.match(fn, /ML\.licenceProofProblem\(\{ code, url, expires: until, widen: widen\.length \}\)/);
+  assert.match(fn, /for \(const r of \[rec, \.\.\.widen\]\)/, 'the same proof goes on every covered model');
+  assert.match(fn, /ML\.applyLicenceProof\(r,/);
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    global.window = global.window || {};
+    const before = global.KhaytLocales;
+    require(`../renderer/locales/${lang}.js`);
+    const L = (global.KhaytLocales || window.KhaytLocales)[lang];
+    for (const k of ['lic.whole_catalogue', 'lic.whole_catalogue_one', 'lic.whole_catalogue_two', 'lic.whole_needs_proof']) {
+      assert.ok(L && L[k], `${lang}: ${k}`);
+    }
+    assert.match(L['lic.whole_catalogue'], /\{n\}/, `${lang}: the count`);
+    assert.match(L['lic.whole_catalogue'], /\{designer\}/, `${lang}: the designer`);
+    void before;
+  }
+});

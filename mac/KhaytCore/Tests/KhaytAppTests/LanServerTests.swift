@@ -75,7 +75,7 @@ struct LanServerTests {
              identity: Curve25519.Signing.PrivateKey = .init(),
              port wanted: UInt16 = 0, libraryAsBeforeFilters: Bool = false,
              slicerRoot: URL? = nil, slicerMaxBytes: Int = LanServer.maxInflate,
-             connectorsEnabled: Bool = true,
+             connectorsEnabled: Bool = true, slicersAccepting: Bool = true,
              connectorPrices: Bool = false, priceContext: JSONValue? = nil,
              phoneCodePairing: Bool = false) async throws {
             let shop = Shop()
@@ -110,6 +110,8 @@ struct LanServerTests {
             host.pairing = pairing
             // Off in beta.38; these tests exercise it, on this window only.
             let connectorPairing = LanConnectorPairing(clock: { box.now.timeIntervalSince1970 }, enabled: connectorsEnabled)
+            box.slicersAccepting = slicersAccepting
+            host.slicersAccepting = { box.slicersAccepting }
             // Pairing a phone by code: off unless a test asks, as in the app.
             let phonePairing = LanConnectorPairing(clock: { box.now.timeIntervalSince1970 }, enabled: phoneCodePairing,
                                                    flavor: .phone)
@@ -348,6 +350,8 @@ struct LanServerTests {
 
     final class ClockBox: @unchecked Sendable {
         var now: Date
+        /// "Accept files from slicers" for this bench: a test may turn it off mid-way.
+        var slicersAccepting = true
         init(_ d: Date) { now = d }
     }
     final class Recorded: @unchecked Sendable {

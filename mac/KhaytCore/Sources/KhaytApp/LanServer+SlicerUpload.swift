@@ -67,7 +67,19 @@ extension LanServer {
 
     /// Nil when this request carries the right key; the refusal otherwise —
     /// the ordinary 404 while the feature is off.
+    ///
+    /// ── A HOST THAT IS NOT THIS MAC'S IS REFUSED FIRST ───────────────────
+    ///
+    /// A `Host` that is not an address, `localhost` or a Bonjour `.local`
+    /// name is somebody's domain pointed at this Mac (DNS rebinding): 421
+    /// `host-not-local`, before the key or even whether uploads are on — the
+    /// desktop's own order (`lib/main/slicer-upload.js`, `isLocal`). The rest
+    /// of this server already refused such a host; the slicer routes did not
+    /// (Nov 30, before the OrcaSlicer launch).
     func slicerGate(headers: [String: String], remote: String) async -> Response? {
+        guard Self.hostIsLocal(headers["host"]) else {
+            return .json(421, #"{"error":"host-not-local"}"#)
+        }
         guard let key = host.slicerKey(), !key.isEmpty else {
             let body = (try? await host.engine.lanNotFoundBody(endpoints: Self.endpoints)) ?? #"{"error":"Not found"}"#
             return .json(404, body)

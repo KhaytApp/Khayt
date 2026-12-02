@@ -128,7 +128,7 @@ struct IntegrationsParityTests {
         guard case .object(let s) = Self.book()["webhooks"]! else { return }
         let failed = try await engine.webhookAttempt(webhooks: .object(s), delivery: one, status: 503,
                                                      error: "HTTP 503", nowMs: 1_800_000_000_000, at: "T")
-        #expect(failed.retry && failed.afterMs == 30_000)
+        #expect(failed.retry && failed.afterMs == 60_000, "the shared ladder: 1 min first (lib/send-retry.js)")
         guard case .object(let wh) = failed.webhooks, case .array(let log)? = wh["deliveries"],
               case .array(let pending)? = wh["pending"] else { Issue.record("no log"); return }
         #expect(log.count == 1 && pending.count == 1)
@@ -137,16 +137,16 @@ struct IntegrationsParityTests {
             #expect(line["payload"] != nil, "a resend needs what was sent")
         }
         // The retry comes back off the queue, addressed as the settings now say.
-        let due = try await engine.webhookDue(failed.webhooks, nowMs: 1_800_000_000_000 + 31_000)
+        let due = try await engine.webhookDue(failed.webhooks, nowMs: 1_800_000_000_000 + 61_000)
         #expect(due.count == 1)
         var settings = Self.book()
         settings["webhooks"] = failed.webhooks
         let again = try #require(try await engine.webhookRedelivery(due[0], settings: settings, resend: false,
-                                                                     nowMs: 1_800_000_031_000, at: "T2"))
+                                                                     nowMs: 1_800_000_061_000, at: "T2"))
         #expect(again.attempt == 2 && again.deliveryId == one.deliveryId && again.secret == "shared")
         // Delivered: off the queue.
         let ok = try await engine.webhookAttempt(webhooks: failed.webhooks, delivery: again, status: 200,
-                                                 error: nil, nowMs: 1_800_000_031_000, at: "T2")
+                                                 error: nil, nowMs: 1_800_000_061_000, at: "T2")
         guard case .object(let okWh) = ok.webhooks, case .array(let left)? = okWh["pending"] else { return }
         #expect(left.isEmpty && !ok.retry)
         // Gone: never again, and the subscription is switched off.

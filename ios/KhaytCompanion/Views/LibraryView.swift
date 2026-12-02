@@ -168,8 +168,11 @@ struct LibraryFolderPage: View {
     private func loadMore() async {
         loading = true
         defer { loading = false }
+        let asked = loadKey
         guard let next = try? await api.fetchLibrary(query: query, folder: query.isEmpty ? folder : "",
-                                                    offset: items.count, filter: filter) else { return }
+                                                    offset: items.count, filter: filter),
+              // The search changed while it was asked: these rows are the old one's.
+              asked == loadKey else { return }
         let seen = Set(items.map(\.id))
         more += next.items.filter { !seen.contains($0.id) }
     }

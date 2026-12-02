@@ -1765,3 +1765,36 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "The Mac did not answer in time, and the job is still at its old stage. Try again.";
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
+
+/* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
+"reports.title" = "Reports";
+"reports.sub" = "Profit, cash and the outlook";
+"reports.sub.no_profit" = "Cash and the outlook";
+"reports.page.profit" = "Profit";
+"reports.page.cash" = "Cash";
+"reports.page.outlook" = "Outlook";
+"reports.by_quarter" = "Quarters";
+"reports.by_month" = "Months";
+"reports.quarter" = "Q%1$@ %2$@";
+"reports.jobs" = "%d jobs";
+"reports.share" = "Share as PDF";
+"reports.profit.foot" = "Worked out by the same rules as the Mac. A period in progress is charged its share of the overhead.";
+"reports.cash.line" = "collected %1$@ · paid out %2$@";
+"reports.cash.total" = "%d months";
+"reports.cash.undated" = "Collected on a day nobody recorded";
+"reports.cash.undated.sub" = "Older payments with no date; in no month";
+"reports.cash.foot" = "Money actually paid in and out, month by month — not what was billed.";
+"reports.cash.none" = "No money has come in or gone out in the last six months.";
+"reports.outlook.eyebrow" = "This month, projected · %@";
+"reports.outlook.up" = "▲ %1$@%% on %2$@, by the trend of the last six whole months";
+"reports.outlook.down" = "▼ %1$@%% on %2$@, by the trend of the last six whole months";
+"reports.outlook.note.trend" = "A guide, not a promise: a straight line through what the shop earned in its last whole months. This month itself is left out of the line until it ends.";
+"reports.outlook.note.average" = "A guide, not a promise: the average of the last whole months, as there are not yet three months with sales to draw a trend.";
+"reports.outlook.none" = "Not enough finished work yet to project a month.";
+"reports.empty.title" = "Nothing finished yet";
+"reports.empty.body" = "Profit shows once a job is completed. Cash shows once money comes in or goes out.";
+"reports.partial" = "This phone holds the newest work. A period it cannot see whole says “On the Mac”, never a guess.";
+"reports.needs_book" = "Reports need the shop’s book on this phone.";
+"reports.paper.title" = "Profit and loss";
+"reports.paper.failed" = "The statement could not be made.";
+"reports.paper.partial" = "This phone holds the newest work only: periods before it are not on this statement. Share the full statement from the Mac.";

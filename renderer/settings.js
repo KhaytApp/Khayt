@@ -6015,6 +6015,8 @@ function loadSettingsIntoForm() {
   // Online (customer intake)
   renderOnlineSettings?.();
   if (typeof renderPayLinkSettings === 'function') renderPayLinkSettings();
+  if (typeof renderQuoteFormEmbedSettings === 'function') renderQuoteFormEmbedSettings();
+  if (typeof renderCustomerRecordsSettings === 'function') renderCustomerRecordsSettings();
   // Round 12: LAN API
   renderLanApiSettings();
   renderEstimatorSettings();
@@ -6169,6 +6171,14 @@ function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
       hourlyLimit: Math.max(1, Math.min(10000, parseInt(section.querySelector('#lan_iq_limit')?.value, 10) || 12)),
     },
   };
+  // What the shop sets here by hand is the shop's: "Accept files from slicers"
+  // off never undoes it (connected-apps.js setAccepting, D1).
+  if (prev.slicersChanged && typeof prev.slicersChanged === 'object') {
+    const sc = Object.assign({}, prev.slicersChanged);
+    if (settings.lanApi.bindLan !== (prev.bindLan === true)) sc.opened = false;
+    if (settings.lanApi.pin !== prev.pin) sc.pinMade = false;
+    settings.lanApi.slicersChanged = sc;
+  }
   if (!restartServer) return;
   saveAll();
   if (settings.lanApi.enabled) {
@@ -6443,7 +6453,7 @@ async function openOffsiteRestoreModal() {
       i18n.set(settings.lang);
       refreshCurrencyLabels();
       // Parts the staff lock put back were already said (re-review of #2609).
-      if (!(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('offsite.restored', { name: chosen.value }), 'success');
+      if (!sayToSetAgain(data) && !(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('offsite.restored', { name: chosen.value }), 'success');
       return true;
     },
   });
@@ -6524,7 +6534,7 @@ async function openRestoreBackupModal() {
         refreshCurrencyLabels();
         // Parts put back as they were for this role were already said (the
         // refused toast); "Restore successful" over them would contradict it.
-        if (!(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('set.restore_success'), 'success');
+        if (!sayToSetAgain(data) && !(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('set.restore_success'), 'success');
         return true;
       } catch (e) {
         console.error('restore backup failed', e);
@@ -6537,6 +6547,27 @@ async function openRestoreBackupModal() {
 
 /** Named restore points: create labeled snapshots + one-click restore/delete.
  *  Disaster recovery beyond the dated auto-backups (separate, non-pruned set). */
+/**
+ * A restore that left secrets empty (it could not carry them forward from the
+ * book it replaced, nor that book's rollback copy) says which, by the names
+ * Settings gives them, and offers the way there. Never a value: main sends
+ * only where each one lives (lib/secret-names.js).
+ */
+function sayToSetAgain(data) {
+  const list = Array.isArray(data && data.__reenter) ? data.__reenter : [];
+  if (!list.length) return false;
+  const names = list.map((e) => {
+    const area = t(e && e.area) || '';
+    const who = (e && (e.machine || e.connector)) || null;
+    return who && who.name ? t('secret.area.on', { area, name: who.name }) : area;
+  }).filter(Boolean);
+  const sep = (typeof i18n !== 'undefined' && i18n.current === 'ar') ? '، ' : ', ';
+  // Titled as what happened, not "Confirm": nothing is being asked but where to go next.
+  confirmModal(t('restore.reenter', { list: names.join(sep) }), { title: t('restore.done'), okText: t('nav.settings'), cancelText: t('common.close') })
+    .then((go) => { if (go && typeof switchTab === 'function') switchTab('settings-tab'); });
+  return true;
+}
+
 async function openRestorePointsModal() {
   if (!window.hubAPI?.listRestorePoints) { toast(t('rp.unavailable') || 'Restore points unavailable', 'error'); return; }
   const fmtWhen = (ms) => { try { return new Date(ms).toLocaleString(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } };
@@ -6575,7 +6606,7 @@ async function openRestorePointsModal() {
         const point = safeJsonParse(json);
         if (!replaceStoreFromSnapshot(point)) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
         saveAll(); initialRender(); loadSettingsIntoForm(); applyTheme(settings.theme); i18n.set(settings.lang); refreshCurrencyLabels();
-        if (!(Array.isArray(point && point.__refused) && point.__refused.length)) toast(t('set.restore_success') || 'Restored', 'success');
+        if (!sayToSetAgain(point) && !(Array.isArray(point && point.__refused) && point.__refused.length)) toast(t('set.restore_success') || 'Restored', 'success');
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('restore point failed', e); toast(t('set.restore_error') || 'Restore failed', 'error'); }
     }));

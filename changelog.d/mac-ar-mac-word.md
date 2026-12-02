@@ -1,0 +1,1 @@
+- **Mac: prices in OrcaSlicer wait for v1.1.** The "Show prices in OrcaSlicer" switch is hidden and off (plugin v0.1.0 shows no prices), so nothing hands a price to a plugin that ignores it; the Connected apps subtitle no longer mentions prices. In Arabic the app writes «الماك» everywhere.
