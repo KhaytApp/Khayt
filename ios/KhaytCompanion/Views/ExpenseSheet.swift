@@ -25,6 +25,10 @@ struct ExpenseSheet: View {
     @State private var category = "filament"
     @State private var note = ""
     @State private var receipt: UIImage?
+    /// The receipt as it is sent, encoded once per photo. Save again after a
+    /// timeout must send the same bytes, or the form's Idempotency-Key is a
+    /// new one and the Mac files the expense twice (release review Dec 2, M7).
+    @State private var sentReceipt: SentReceipt?
     @State private var showCamera = false
     @State private var isSaving = false
     @State private var error: String?
@@ -318,8 +322,9 @@ struct ExpenseSheet: View {
         // slip, and every one of those bytes crosses the shop's Wi-Fi and then
         // sits on the desktop's disk forever.
         var base64: String?
-        if let receipt, let data = Self.jpegForUpload(receipt) {
-            base64 = data.base64EncodedString()
+        if let receipt {
+            sentReceipt = Self.upload(receipt, kept: sentReceipt)
+            base64 = sentReceipt?.jpeg.base64EncodedString()
         }
 
         var payload = ExpenseDraft(
@@ -343,6 +348,21 @@ struct ExpenseSheet: View {
 
     /// Longest edge capped, JPEG quality traded for size. Kept `static` and pure
     /// so the sizing rule is testable without a view.
+    /// The photo and its bytes as sent.
+    struct SentReceipt {
+        let photo: UIImage
+        let jpeg: Data
+    }
+
+    /// The bytes to send for `photo`: the ones already sent for this very
+    /// photo, or a fresh encoding for a new one (retaken or removed and
+    /// taken again). The photo is held, not its address, so a new photo
+    /// at an old one's address is never taken for it.
+    static func upload(_ photo: UIImage, kept: SentReceipt?) -> SentReceipt? {
+        if let kept, kept.photo === photo { return kept }
+        return jpegForUpload(photo).map { SentReceipt(photo: photo, jpeg: $0) }
+    }
+
     static func jpegForUpload(_ image: UIImage, maxEdge: CGFloat = 2000, quality: CGFloat = 0.7) -> Data? {
         let longest = max(image.size.width, image.size.height)
         guard longest > maxEdge else { return image.jpegData(compressionQuality: quality) }
