@@ -1,0 +1,3 @@
+- **Mac: the paired-phones note says what a PIN change really does.** Phones paired with the PIN are signed out; phones paired by code and paired slicers stay until you sign them out.
+- **Mac: the Machines header reads properly.** "Free time counts 2 of 5 machines · 3 can’t be timed" in place of "over 2 of your machines — 3 not answering".
+- **Mac: Reports no longer shows two different "Net income" figures.** The cash-flow total is now called **Net cash**.

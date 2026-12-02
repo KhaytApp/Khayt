@@ -142,6 +142,7 @@ struct MachineBandView: View {
             if band.unknownMachines > 0 {
                 Label(shop.words.callIt("mac.band_over", [
                     "counted": .number(Double(band.countedMachines)),
+                    "total": .number(Double(band.countedMachines + band.unknownMachines)),
                     "silent": .number(Double(band.unknownMachines)),
                 ]), systemImage: "questionmark.circle")
                     .font(.caption).foregroundStyle(Khayt.attention)

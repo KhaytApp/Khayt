@@ -753,8 +753,8 @@ final class Words {
                               "ar": "من الآن إلى {hours} ساعة · كل علامة 6 ساعات"],
         // Said ONLY when a machine cannot be asked, so it reads as news rather
         // than as a permanent disclaimer nobody sees any more.
-        "mac.band_over":     ["en": "over {counted} of your machines — {silent} not answering",
-                              "ar": "على {counted} من طابعاتك — {silent} لا تجيب"],
+        "mac.band_over":     ["en": "Free time counts {counted} of {total} machines · {silent} can’t be timed",
+                              "ar": "الوقت المتاح يحسب {counted} من {total} طابعات · {silent} لا يمكن تقدير وقتها"],
         // When NONE of them can be timed the band has nothing to draw, so it is
         // not drawn: one line saying what is missing beats three empty lanes and
         // a legend for marks that do not appear.
@@ -1317,6 +1317,7 @@ final class Words {
         "mac.cv_quiet_for":  ["en": "quiet {n} days",  "ar": "صامت {n} يومًا"],
         "mac.cv_never":      ["en": "no finished work","ar": "لا عمل منجز"],
         // Cash flow — money paid on a day nobody wrote down.
+        "mac.cf_net": ["en": "Net cash", "ar": "صافي النقد"],
         "mac.cf_undated":    ["en": "{amount} was collected on days that were never recorded, so it is not on the chart.",
                               "ar": "حُصِّل {amount} في أيام لم تُسجَّل، لذا لا يظهر في الرسم."],
         // Three reports this app could not draw until it bundled their rules,
@@ -4132,7 +4133,7 @@ final class Words {
         "mac.phones_sign_out": ["en": "Sign out", "ar": "تسجيل الخروج"],
         "mac.phones_sign_out_q": ["en": "Sign out “{name}”?", "ar": "تسجيل خروج «{name}»؟"],
         "mac.phones_sign_out_note": ["en": "It can no longer reach this Mac until someone enters the LAN PIN on it again. Your other phones stay signed in. If the phone was lost, also change the LAN PIN, and sign it out of Khayt Cloud if it uses it: this does not reach the cloud.", "ar": "لن يتمكن من الوصول إلى هذا الماك حتى يُدخَل رمز الشبكة المحلية عليه من جديد. جوالاتك الأخرى تبقى مسجّلة الدخول. إن كان الجوال مفقودًا فغيّر رمز الشبكة المحلية أيضًا، وسجّل خروجه من سحابة خيط إن كان يستخدمها: هذا الإجراء لا يصل إلى السحابة."],
-        "mac.phones_hint": ["en": "A phone pairs once with the LAN PIN, after you click Pair a phone here, and signs its requests after that. Changing the PIN signs every phone out.", "ar": "يقترن الجوال مرة واحدة برمز الشبكة المحلية بعد أن تضغط «إقران جوال» هنا، ثم يوقّع طلباته بعد ذلك. تغيير الرمز يسجّل خروج كل الجوالات."],
+        "mac.phones_hint": ["en": "A phone pairs once with the LAN PIN, after you click Pair a phone here, and signs its requests after that. Changing the PIN signs out phones paired with the PIN. Phones paired by code stay until you sign them out here, and paired slicers stay until you sign them out under Connected apps.", "ar": "يقترن الجوال مرة واحدة برمز الشبكة المحلية بعد أن تضغط «إقران جوال» هنا، ثم يوقّع طلباته بعد ذلك. تغيير الرمز يسجّل خروج الجوالات المقترنة بالرمز. أما الجوالات المقترنة بالرقم فتبقى حتى تسجّل خروجها هنا، وبرامج التقطيع المقترنة تبقى حتى تسجّل خروجها من «التطبيقات المتصلة»."],
         "mac.pair_open": ["en": "Pair a phone", "ar": "إقران جوال"],
         "mac.ppair_waiting": ["en": "Waiting for a phone…", "ar": "بانتظار جوال…"],
         "mac.ppair_left": ["en": "{time} left", "ar": "بقي {time}"],
