@@ -19,6 +19,7 @@
 "connection.banner.pin" = "LAN-PIN abgelehnt. Aktualisiere die PIN in den Einstellungen passend zum Desktop.";
 "sync.pending" = "%d Änderung(en) auf diesem iPhone warten auf den Mac.";
 "sync.mac_refused" = "Der Mac hat %d davon nicht übernommen. Sie bleiben auf diesem iPhone und werden erneut gesendet.";
+"sync.mac_newer" = "Zuerst am Mac geändert, daher hier nicht übernommen (%d). Prüfe es und wiederhole es.";
 "connection.error.reach_status" = "%@ ist nicht erreichbar. Gleiches WLAN? Desktop → Einstellungen → LAN-API: aktiviert, auf allen Schnittstellen, IP und Port notieren.";
 "settings.host_required" = "Gib die IP-Adresse deines Computers ein.";
 "settings.host_invalid" = "Ungültige Adresse. Beispiel: 192.168.1.42 (keine vollständige URL mit http://).";

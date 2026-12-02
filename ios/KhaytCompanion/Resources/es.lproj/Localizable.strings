@@ -19,6 +19,7 @@
 "connection.banner.pin" = "PIN de red local rechazado. Actualiza el PIN en Ajustes para que coincida con el del ordenador.";
 "sync.pending" = "%d cambio(s) en este iPhone en espera del Mac.";
 "sync.mac_refused" = "El Mac no aceptó %d de ellos. Se quedan en este iPhone y se vuelven a enviar.";
+"sync.mac_newer" = "Se cambió antes en el Mac, así que no se aplicó aquí (%d). Revísalo y vuelve a hacerlo.";
 "connection.error.reach_status" = "No se puede acceder a %@. ¿Misma red Wi‑Fi? Ordenador → Ajustes → API de red local: activada, escuchando en todas las interfaces; anota la IP y el puerto.";
 "settings.host_required" = "Introduce la dirección IP de tu ordenador.";
 "settings.host_invalid" = "Dirección no válida. Usa, por ejemplo, 192.168.1.42 (no una URL completa con http://).";

@@ -625,6 +625,17 @@ final class KhaytAPIClient: ObservableObject {
             await refreshPendingCount()
             throw KhaytAPIError.server(L10n.format("sync.mac_refused", refused))
         }
+        // A record the Mac's newer copy outranked is skipped, even with
+        // nothing dropped. Part of an edit (a job's completion: the job, its
+        // spools) may then have landed without the rest (audit Dec 2, sync
+        // H3): not marked delivered in silence. Kept pending, said, and the
+        // next pull brings the Mac's copy to redo it on.
+        let stale = Self.staleOnMac(data)
+        guard stale == 0 else {
+            macRefused = L10n.format("sync.mac_newer", stale)
+            await refreshPendingCount()
+            throw KhaytAPIError.server(L10n.format("sync.mac_newer", stale))
+        }
         macRefused = nil
         // The Mac has it. Only now do the two agree — up to what was sent.
         try book.markSynced(measured)
@@ -638,6 +649,18 @@ final class KhaytAPIClient: ObservableObject {
     /// skipped too. Kept pending, that one goes at the next pull, when the
     /// Mac's copy becomes the baseline and the edit is no longer a change.
     /// A reply that cannot be read counts as nothing refused, as before.
+    /// Records the Mac skipped beyond those it dropped: its own copy was
+    /// newer (`skipped` counts both, LanServer's delta reply).
+    nonisolated static func staleOnMac(_ reply: Data) -> Int {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return 0 }
+        func count(_ key: String) -> Int {
+            if case .number(let n)? = o[key], n.isFinite { return max(0, Int(n)) }
+            return 0
+        }
+        guard o["dropped"] != nil else { return 0 }   // an older Mac: `skipped` is already read as refused
+        return max(0, count("skipped") - count("dropped"))
+    }
+
     nonisolated static func refusedByMac(_ reply: Data) -> Int {
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return 0 }
         func count(_ key: String) -> Int? {

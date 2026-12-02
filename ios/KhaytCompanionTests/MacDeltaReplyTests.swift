@@ -72,6 +72,23 @@ final class MacDeltaReplyTests: XCTestCase {
         XCTAssertTrue(rows.isEmpty, "the baseline moved past an edit the Mac never took")
     }
 
+    /// Audit Dec 2, sync H3: a reply naming `dropped: 0` with `skipped: 1`
+    /// (a record the Mac's newer copy outranked) is not "all of it landed".
+    /// Part of a job's completion may have been applied without the job:
+    /// kept pending, and said, so it is not marked delivered in silence.
+    func testASkipBesideAZeroDropIsNotDelivered() async throws {
+        try bookWithOneEdit()
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = client()
+        defer { restore() }
+        do {
+            try await api.sendPendingChanges()
+            XCTFail("a skipped change read as delivered")
+        } catch {}
+        XCTAssertEqual(api.pendingCount, 1)
+        XCTAssertEqual(api.macRefused, L10n.format("sync.mac_newer", 1), "changed on the Mac first: said as such")
+    }
+
     func testChangesTheMacTookAreMarkedSynced() async throws {
         try bookWithOneEdit()
         let api = client()
