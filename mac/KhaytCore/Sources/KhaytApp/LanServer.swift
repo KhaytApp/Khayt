@@ -657,11 +657,10 @@ final class LanServer {
                     // one from this address, else the oldest idle one at all,
                     // is closed and this one is served. Its count goes when
                     // its `serve` unwinds, a moment later.
-                    let atCap = self.open >= Self.maxConnections
-                    let atAddressCap = (self.openBy[who] ?? 0) >= Self.maxConnectionsPerAddress
-                    if atCap || atAddressCap {
-                        guard let victim = Self.idleToClose(self.waiting, who: who, addressOnly: atAddressCap && !atCap)
-                        else { connection.cancel(); return }
+                    switch Self.makeRoom(self.waiting, who: who, open: self.open, openByWho: self.openBy[who] ?? 0) {
+                    case .free: break
+                    case .refuse: connection.cancel(); return
+                    case .close(let victim):
                         self.waiting[victim].connection.cancel()
                         self.waiting.remove(at: victim)
                     }
@@ -3306,6 +3305,22 @@ final class LanServer {
     nonisolated static func idleToClose(_ idle: [IdleConnection], who: String, addressOnly: Bool) -> Int? {
         if let mine = idle.firstIndex(where: { $0.who == who }) { return mine }
         return addressOnly ? nil : (idle.isEmpty ? nil : 0)
+    }
+
+    enum Room: Equatable { case free, close(Int), refuse }
+
+    /// Whether a new connection from `who` is served, and which idle one gives
+    /// way for it. An address AT ITS OWN CAP only ever closes one of its own
+    /// idle connections — also when the server as a whole is full. That case
+    /// read `addressOnly: atAddressCap && !atCap`, so a host already holding
+    /// its 16 could, once the server was full, close the phones' idle
+    /// connections one by one and take every slot (pre-release review M4,
+    /// Dec 2).
+    nonisolated static func makeRoom(_ idle: [IdleConnection], who: String, open: Int, openByWho: Int) -> Room {
+        let atCap = open >= maxConnections
+        let atAddressCap = openByWho >= maxConnectionsPerAddress
+        guard atCap || atAddressCap else { return .free }
+        return idleToClose(idle, who: who, addressOnly: atAddressCap).map(Room.close) ?? .refuse
     }
 
     nonisolated static let maxConnections = 64
