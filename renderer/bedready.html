@@ -2104,6 +2104,14 @@
      could monitor a printer it could not look at. -->
 <script src="../lib/webcam.js"></script>
 <script src="../lib/printer-upload.js"></script>
+<!-- Send to printer, checked first (#2785): machines.js and kanban.js call sendToPrinterChecked
+     on every send. Without these, Bed Ready's Send to printer threw a ReferenceError and sent
+     nothing (delivery audit, Dec 2). The checks, the heads rule the choice sheet says, the sheet,
+     and the dialog, in index.html's order. -->
+<script src="../lib/send-checks.js"></script>
+<script src="../lib/head-map.js"></script>
+<script src="slice-choice-sheet.js"></script>
+<script src="send-checks-dialog.js"></script>
 <script src="machines.js"></script>
 <script src="labels.js"></script>
 <!-- How each print ended, for costing a failure (waste.js; integrations.js writes it). -->
