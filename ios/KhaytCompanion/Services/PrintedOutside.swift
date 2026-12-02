@@ -138,7 +138,11 @@ extension PrintedOutside {
         // 404 naming the job or the print is the server's answer.
         if status == 404 {
             let why = reason(body)
-            return (why == nil || why == "Not found") ? .notServed : .refused(why!)
+            if why == nil || why == "Not found" { return .notServed }
+            // Words on screen only from an answer the Mac signed: anything on
+            // the Wi-Fi can answer 404 with its own text (review Dec 2, L14).
+            guard signed else { return .unreachable }
+            return .refused(why!)
         }
         guard signed else { return .unreachable }
         guard (200...299).contains(status) else { return .refused(reason(body) ?? "HTTP \(status)") }

@@ -81,6 +81,16 @@ extension BookReader {
         "vatInput": "pnl.vat_input", "vatAdjustment": "pnl.vat_adjustment",
     ]
 
+    /// The statement's line names in `language`, English where the catalogue
+    /// has none, by `statementKeys`' labels. The screen and the PDF both read
+    /// these: the PDF once printed a raw key ("pnl.cogs") for a missing word
+    /// (review Dec 2, L16).
+    nonisolated static func statementWords(_ engine: KhaytEngine, language: String) async -> [String: String] {
+        let catalogue = (try? await engine.translations(language: language)) ?? [:]
+        let english = language == "en" ? catalogue : ((try? await engine.translations(language: "en")) ?? [:])
+        return statementKeys.mapValues { catalogue[$0] ?? english[$0] ?? $0 }
+    }
+
     /// Whether the phone holds `collections` whole from `start` on: whole,
     /// or cut on a day before it (a day of margin for a UTC stamp, as Home).
     func reaches(_ start: Date, collections: [String], calendar: Calendar) -> Bool {
@@ -169,10 +179,8 @@ extension BookReader {
         let anything = orders.contains { if case .object(let o) = $0, o["status"] == .string("completed") { return true }; return false }
         var currency: String?
         if case .string(let c)? = settings["currency"], !c.isEmpty { currency = c }
-        let catalogue = (try? await engine.translations(language: language)) ?? [:]
-        let english = catalogue.isEmpty ? [:] : ((try? await engine.translations(language: "en")) ?? [:])
         var words: [String: String] = [:]
-        for (_, key) in Self.statementKeys { words[key] = catalogue[key] ?? english[key] ?? key }
+        for (label, word) in await Self.statementWords(engine, language: language) { words[Self.statementKeys[label] ?? label] = word }
         return ReportsData(periods: periods, cash: cash,
                            cashTotals: cashTotals.map { (collected: $0.0, paidOut: $0.1, net: $0.2, undated: $0.3) },
                            outlook: outlook, partial: partial, currency: currency, anything: anything, words: words)
@@ -192,8 +200,7 @@ extension BookReader {
         let input = PnlInputs(orders: rows("printLog"), expenses: rows("expenses"), settings: settings, clients: rows("clients"),
                               currencies: currencies, now: now, granularity: byMonth ? "month" : "quarter",
                               wasteLog: rows("wasteLog"), inventory: rows("inventory"), machines: rows("machines"))
-        let catalogue = (try? await engine.translations(language: language)) ?? [:]
-        var labels = Self.statementKeys.mapValues { catalogue[$0] ?? $0 }
+        var labels = await Self.statementWords(engine, language: language)
         // The title is a Mac word (`Words.swift`), not in the shared catalogue.
         labels["title"] = L10n.tr("reports.paper.title")
         var currency = ""

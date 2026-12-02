@@ -128,6 +128,11 @@ final class PrintedOutsideTests: XCTestCase {
         XCTAssertEqual(kept, .refused("That job is a quote."))
         XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Order not found"}"#.utf8), signed: true),
                        .refused("Order not found"), "a 404 naming the job is an answer, not a missing route")
+        // Review Dec 2, L14: an unsigned 404 puts no words of its own on screen.
+        XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Call +966 now"}"#.utf8), signed: false),
+                       .unreachable)
+        XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Not found"}"#.utf8), signed: false),
+                       .notServed, "a plain missing route signs nothing and has nothing to forge")
     }
 
     // ── Who is offered what ──────────────────────────────────────────
