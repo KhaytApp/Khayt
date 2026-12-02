@@ -1,1 +1,1 @@
-- **Mac (tests only): the sync-engine check asks about order, not a time limit,** so a busy build machine no longer fails it while the app is behaving correctly.
+- **(Maintainers) Mac (tests only): the sync-engine check asks about order, not a time limit,** so a busy build machine no longer fails it while the app is behaving correctly.
