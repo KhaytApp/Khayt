@@ -141,7 +141,8 @@ extension LibraryEditPerfTests {
                 return true
             }
             #expect(said.isEmpty, "a stale message went: \(said)")
-            #expect(Self.owed(try Self.settingsOnDisk(url)).isEmpty, "the dropped one is still owed")
+            let after = try Self.settingsOnDisk(url)
+            #expect(Self.owed(after).isEmpty, "the dropped one is still owed")
             await shop.settleLibraryWrites()
         }
     }

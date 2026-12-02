@@ -1,1 +1,2 @@
 - **Mac: messages to your customer about a job (WhatsApp, email, Telegram, the tracking page) are no longer lost if Khayt quits before sending them.** They are saved with the move and sent on the next launch; at worst a customer gets one twice.
+- **Mac: a saved customer message is dropped, not sent late, once the job has moved on.** If a job moved to another status before its message went out, that message is no longer sent, the same rule as the desktop.
