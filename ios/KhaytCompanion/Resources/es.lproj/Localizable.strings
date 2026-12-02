@@ -1765,3 +1765,36 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "El Mac no respondió a tiempo y el trabajo sigue en su etapa anterior. Inténtalo de nuevo.";
 "move.unconfirmed.unknown" = "El Mac no respondió a tiempo. Puede que el cambio se haya guardado; desliza hacia abajo para comprobarlo.";
+
+/* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
+"reports.title" = "Informes";
+"reports.sub" = "Beneficio, caja y previsión";
+"reports.sub.no_profit" = "Caja y previsión";
+"reports.page.profit" = "Beneficio";
+"reports.page.cash" = "Caja";
+"reports.page.outlook" = "Previsión";
+"reports.by_quarter" = "Trimestres";
+"reports.by_month" = "Meses";
+"reports.quarter" = "T%1$@ %2$@";
+"reports.jobs" = "%d trabajos";
+"reports.share" = "Compartir como PDF";
+"reports.profit.foot" = "Calculado con las mismas reglas que el Mac. Un periodo en curso asume su parte de los gastos fijos.";
+"reports.cash.line" = "cobrado %1$@ · pagado %2$@";
+"reports.cash.total" = "%d meses";
+"reports.cash.undated" = "Cobrado un día que nadie registró";
+"reports.cash.undated.sub" = "Pagos antiguos sin fecha; en ningún mes";
+"reports.cash.foot" = "Dinero que realmente entró y salió, mes a mes — no lo facturado.";
+"reports.cash.none" = "No ha entrado ni salido dinero en los últimos seis meses.";
+"reports.outlook.eyebrow" = "Este mes, previsto · %@";
+"reports.outlook.up" = "▲ %1$@%% sobre %2$@, según la tendencia de los últimos seis meses completos";
+"reports.outlook.down" = "▼ %1$@%% sobre %2$@, según la tendencia de los últimos seis meses completos";
+"reports.outlook.note.trend" = "Una guía, no una promesa: una línea recta por lo que el taller ganó en sus últimos meses completos. Este mes queda fuera de la línea hasta que termine.";
+"reports.outlook.note.average" = "Una guía, no una promesa: la media de los últimos meses completos, porque aún no hay tres meses con ventas para trazar una tendencia.";
+"reports.outlook.none" = "Aún no hay suficiente trabajo terminado para prever un mes.";
+"reports.empty.title" = "Nada terminado todavía";
+"reports.empty.body" = "El beneficio aparece al completar un trabajo. La caja, cuando entra o sale dinero.";
+"reports.partial" = "Este teléfono tiene el trabajo más reciente. Un periodo que no ve entero dice «En el Mac», nunca una suposición.";
+"reports.needs_book" = "Los informes necesitan el libro del taller en este teléfono.";
+"reports.paper.title" = "Pérdidas y ganancias";
+"reports.paper.failed" = "No se pudo generar el estado.";
+"reports.paper.partial" = "Este teléfono solo tiene el trabajo más reciente: los periodos anteriores no están en este estado. Comparte el completo desde el Mac.";

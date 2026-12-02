@@ -301,7 +301,9 @@ private struct SpoolRow: View {
                     .lineLimit(1)
                     .padding(.top, 12)
             }
-            Text(title)
+            // A no-break space before the dot: at large text "Polymaker · PETG"
+            // breaks after it, never as a line that starts "· PETG".
+            Text(title.replacingOccurrences(of: " · ", with: "\u{00A0}· "))
                 .font(.khayt(16, .semibold, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.ink)
                 .lineLimit(2)

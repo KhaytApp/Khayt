@@ -1,0 +1,1 @@
+- **Mac: opening Library Health no longer freezes the window.** Working out its groups of models now happens in the background; on a 16,000-model library the longest freeze fell from about 0.4 s to under 0.1 s.

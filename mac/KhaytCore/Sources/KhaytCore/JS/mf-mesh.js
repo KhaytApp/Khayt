@@ -53,11 +53,43 @@
     }
     return h;
   }
+  // ── ONE LEAF'S STATE, AS ORCA WRITES IT ─────────────────────────────────────────────────────
+  // Snapmaker/OrcaSlicer 2.4.1 src/libslic3r/TriangleSelector.cpp (serialize / deserialize): a
+  // leaf with state >= 3 is "11", then (state - 3) in 4-bit chunks, least significant bit first,
+  // where a chunk of 1111 means "+15, another chunk follows". Writer: n = state - 3; while n >= 15,
+  // push 1111 and n -= 15; then push n's 4 bits. Reader: skip `num` chunks of 1111, then
+  // state = next_code + 15 * num + 3.
+  // Every encoder and decoder here used ONE chunk: state 18 was written as 1111, which Orca reads
+  // as "continue" and so eats the NEXT triangle's bits. The stream misaligns and Snapmaker Orca's
+  // GUI crashes on import (SIGBUS/SIGSEGV), and states above 18 wrapped to the wrong colour. A
+  // Full Spectrum file with 4 heads + 14 mixes, or a Bambu source with 18+ filaments, did it (the
+  // BedReady lane, Nov 30: a 32-colour MakerWorld file crashed the GUI every time).
+  const PAINT_STATE_MAX = 1 << 12;   // a crafted stream of 1111s stops here, never runs on
+
+  /** Append one leaf state's bits (after the leaf's "00" split code) to `bits`. */
+  function pushPaintState(bits, state) {
+    if (state >= 3) {
+      bits.push(1, 1);
+      let n = state - 3;
+      while (n >= 15) { bits.push(1, 1, 1, 1); n -= 15; }
+      for (let i = 0; i < 4; i++) bits.push((n >> i) & 1);
+    } else {
+      bits.push(state & 1, (state >> 1) & 1);
+    }
+    return bits;
+  }
+
+  /** Read one leaf state (after its "00" split code) with `rd(k)`, the k-bit reader. */
+  function readPaintState(rd) {
+    const lo = rd(2);
+    if (lo !== 3) return lo;
+    let num = 0, code = rd(4);
+    while (code === 15 && 15 * (num + 1) + 3 < PAINT_STATE_MAX) { num++; code = rd(4); }
+    return code + 15 * num + 3;
+  }
+
   function encodeSolidPaint(state) {
-    const bits = [0, 0];
-    if (state >= 3) { bits.push(1, 1); for (let i = 0; i < 4; i++) bits.push((state - 3) >> i & 1); }
-    else { bits.push(state & 1, (state >> 1) & 1); }
-    return bitsToHex(bits);
+    return bitsToHex(pushPaintState([0, 0], state));
   }
   // Real 3MF paint subdivision is only a few levels deep; cap recursion so an over-long / crafted
   // paint_color code from an untrusted file can't drive the decoder to a stack overflow.
@@ -71,7 +103,7 @@
     (function tri(depth) {
       const ss = rd(2);
       if (ss && depth < PAINT_MAX_DEPTH) { rd(2); for (let c = 0; c < ss + 1; c++) tri(depth + 1); }
-      else { const lo = rd(2); const s = lo === 3 ? rd(4) + 3 : lo; if (st === 0) st = s; }
+      else { const s = readPaintState(rd); if (st === 0) st = s; }
     })(0);
     return st;
   }
@@ -86,7 +118,7 @@
     (function tri(depth) {
       const ss = rd(2);
       if (ss && depth < PAINT_MAX_DEPTH) { rd(2); for (let c = 0; c < ss + 1; c++) tri(depth + 1); }
-      else { const lo = rd(2); out.add(lo === 3 ? rd(4) + 3 : lo); }
+      else { out.add(readPaintState(rd)); }
     })(0);
     return out;
   }
@@ -738,7 +770,7 @@
     return extractMeshFromMembers(members, maxFaces, hardCap);
   }
 
-  const api = { extractMeshFromMembers, extractMeshFromBuffer, digestModelMember, slotsUsedFromDigests, dominantState, leafStates, hexToBits, bitsToHex, encodeSolidPaint, normalizeHex, paletteFromFullSpectrum, recipesFromFullSpectrum, fullSpectrumFromMembers, unitScale, PREVIEW_BUDGET, HARD_CAP, MAX_WALK_VISITS };
+  const api = { extractMeshFromMembers, extractMeshFromBuffer, digestModelMember, slotsUsedFromDigests, dominantState, leafStates, hexToBits, bitsToHex, encodeSolidPaint, pushPaintState, readPaintState, normalizeHex, paletteFromFullSpectrum, recipesFromFullSpectrum, fullSpectrumFromMembers, unitScale, PREVIEW_BUDGET, HARD_CAP, MAX_WALK_VISITS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') global.KhaytMfMesh = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

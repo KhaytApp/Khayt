@@ -17,8 +17,8 @@ final class PrinterNeedsTests: XCTestCase {
         var thrown: String?
         ctx.exceptionHandler = { _, e in thrown = e?.toString() }
         for f in files {
-            ctx.evaluateScript(try String(contentsOf: root.appending(path: "lib/\(f).js"), encoding: .utf8))
-            XCTAssertNil(thrown, "lib/\(f).js did not load: \(thrown ?? "")")
+            ctx.evaluateScript(try RepoFile.lib(f))
+            XCTAssertNil(thrown, "\(f).js did not load: \(thrown ?? "")")
         }
         return (ctx, { thrown })
     }

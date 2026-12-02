@@ -1238,6 +1238,7 @@ private struct StageStepper: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var at: Int { current.flatMap { stages.firstIndex(of: $0) } ?? -1 }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // Down the card at the accessibility text sizes: five across cut
@@ -1310,10 +1311,16 @@ private struct StageStepper: View {
                         .background(Circle().fill(tone.opacity(on ? 0.25 : 0)).frame(width: 26, height: 26))
                 }
                 .frame(height: 26)
+                // One line, shrunk if need be. At the larger text sizes five
+                // labels filled their columns edge to edge and read as one
+                // ("Pending Printing Post-proc…"): there each keeps a gap and
+                // may shrink further. Two lines broke "Completed" mid-word.
                 Text(stage.localizedLabel)
                     .font(.khayt(11.5, on ? .semibold : .medium, relativeTo: .caption2))
                     .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                    .minimumScaleFactor(typeSize >= .xLarge ? 0.55 : 0.7)
+                    .padding(.horizontal, typeSize >= .xLarge ? 4 : 0)
             }
             .frame(maxWidth: .infinity, minHeight: 52)
             .contentShape(Rectangle())

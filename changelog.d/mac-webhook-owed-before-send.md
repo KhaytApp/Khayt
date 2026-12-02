@@ -1,0 +1,1 @@
+- **Mac: a webhook a job move owes is no longer lost if Khayt quits before sending it.** It is saved with the move and sent on the next launch, with the same id the desktop uses, so a receiver can tell a repeat.

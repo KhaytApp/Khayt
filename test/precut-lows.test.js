@@ -104,12 +104,13 @@ test('correctness review: a restore with refused parts does not also say "Restor
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   const fn = main.slice(main.indexOf('async function restoreSnapshotForWindow'), main.indexOf("ipcMain.handle('hub:restore-backup'"));
   assert.match(fn, /refused = g\.refused\.slice\(\);/);
-  assert.match(fn, /Object\.assign\(\{\}, r\.masked, \{ __refused: refused \}\)/);
+  assert.match(fn, /if \(refused\.length\) extra\.__refused = refused;/);
+  assert.match(fn, /Object\.assign\(\{\}, r\.masked, extra\)/);
   const set = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'settings.js'), 'utf8');
-  assert.match(set, /if \(!\(Array\.isArray\(data && data\.__refused\) && data\.__refused\.length\)\) toast\(t\('set\.restore_success'\)/);
-  assert.match(set, /if \(!\(Array\.isArray\(point && point\.__refused\) && point\.__refused\.length\)\) toast\(t\('set\.restore_success'\)/);
-  assert.match(set, /if \(!\(Array\.isArray\(data && data\.__refused\) && data\.__refused\.length\)\) toast\(t\('offsite\.restored'/, 'the offsite restore too (re-review)');
-  assert.match(set, /if \(!\(Array\.isArray\(data && data\.__refused\) && data\.__refused\.length\)\) toast\(t\('offsite\.restored'/, 'the offsite restore too (re-review)');
+  // (and not over a restore that left secrets to set again: sayToSetAgain says that instead)
+  assert.match(set, /if \(!sayToSetAgain\(data\) && !\(Array\.isArray\(data && data\.__refused\) && data\.__refused\.length\)\) toast\(t\('set\.restore_success'\)/);
+  assert.match(set, /if \(!sayToSetAgain\(point\) && !\(Array\.isArray\(point && point\.__refused\) && point\.__refused\.length\)\) toast\(t\('set\.restore_success'\)/);
+  assert.match(set, /if \(!sayToSetAgain\(data\) && !\(Array\.isArray\(data && data\.__refused\) && data\.__refused\.length\)\) toast\(t\('offsite\.restored'/, 'the offsite restore too (re-review)');
   // The marker never becomes part of the book.
   const V = require('../lib/store-validate.js');
   const { normalized } = V.normalizeStoreSnapshot({ settings: { bizName: 'x' }, printLog: [], __refused: ['operators'] });
