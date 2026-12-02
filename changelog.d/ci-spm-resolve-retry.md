@@ -1,1 +1,1 @@
-- **CI: Swift packages are cached and resolved with retries** on the iPhone and Mac jobs, so a GitHub download blip on Sparkle no longer fails a run or drops a PR from the merge queue.
+- **(Maintainers) CI: Swift packages are cached and resolved with retries** on the iPhone and Mac jobs, so a GitHub download blip on Sparkle no longer fails a run or drops a PR from the merge queue.

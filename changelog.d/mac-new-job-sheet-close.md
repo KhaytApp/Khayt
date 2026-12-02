@@ -1,1 +1,1 @@
-- **Mac: Take the job closes the sheet as soon as the job is saved,** not after the book has reloaded: on a 16,000-job book the sheet now closes in about 1.4 s instead of 3.1 s.
+- **Mac: Take the job closes the sheet as soon as the job is saved,** not after the book has reloaded: on a book with a 16,000-model library the sheet now closes in about 1.4 s instead of 3.1 s.

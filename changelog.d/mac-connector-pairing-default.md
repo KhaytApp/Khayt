@@ -1,1 +1,1 @@
-- **Mac: Pair a Slicer is available from the start,** for Khayt for OrcaSlicer. A shop that turned it off keeps it off.
+- **Mac: Connected apps is in the sidebar from the start,** for Khayt for OrcaSlicer. Pair a slicer works once "Accept files from slicers" is on.

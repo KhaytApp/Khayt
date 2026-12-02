@@ -1,1 +1,1 @@
-- **Mac: after an edit that could not be saved, ⌘Z always undoes your previous change.**
+- **(Maintainers) Mac (tests only; the race was in the test helper): after an edit that could not be saved, ⌘Z always undoes your previous change.**

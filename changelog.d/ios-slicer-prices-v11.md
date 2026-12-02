@@ -1,1 +1,1 @@
-- iPhone: "Prices in the slicer" under Settings › Connectors is hidden until the OrcaSlicer plugin's v1.1 shows prices, matching the Mac. The paired-phones list stays.
+- **(Maintainers)** iPhone: "Prices in the slicer" (never shipped) under Settings › Connectors is hidden until the OrcaSlicer plugin's v1.1 shows prices, matching the Mac. The paired-phones list stays.

@@ -1,1 +1,1 @@
-- iPhone tests: the invoice local-only test gives the paper 30 s to draw (was 10 s), so a busy CI runner no longer fails it; the "paper is drawn" check stays, since without it a page that never loaded would pass.
+- **(Maintainers)** iPhone tests: the invoice local-only test gives the paper 30 s to draw (was 10 s), so a busy CI runner no longer fails it; the "paper is drawn" check stays, since without it a page that never loaded would pass.
