@@ -2349,15 +2349,31 @@ extension Shop {
     /// tracking page and the webhooks. Shared by a move made here (`moveJob`)
     /// and one asked for over the LAN (`lanRestWrite`), so the two send the
     /// same things.
+    /// What a move owes, after its write. The customer's messages go through
+    /// the owed list the move recorded (`drainOwedMessages`: at least once,
+    /// marked done only once sent); the payloads in hand are what a book with
+    /// no list to drain sends instead — the sample, which nothing is written
+    /// to. The webhooks are already on their queue (`applyMove`).
     func deliverMove(telegram: TelegramMessage?, email: OrderEmail?, portal: PortalRefresh?,
                      webhooks: [KhaytEngine.WebhookDelivery], before: JSONValue?, jobId: Order.ID) async {
-        // WhatsApp first: it writes the customer's log, which starts from a
-        // clean `moveProblem`, so a failure the others report must come after.
-        await sendOwedWhatsApp(before: before, jobId: jobId)
-        if let telegram { await tell(telegram) }
-        if let email { await post(email) }
-        if let portal { await refresh(portal) }
+        if source.build != nil {
+            await drainOwedMessages()
+        } else {
+            // WhatsApp first: it writes the customer's log, which starts from a
+            // clean `moveProblem`, so a failure the others report must come after.
+            await sendOwedWhatsApp(before: before, jobId: jobId)
+            if let telegram { await tell(telegram) }
+            if let email { await post(email) }
+            if let portal { await refresh(portal) }
+        }
         if !webhooks.isEmpty { await fire(webhooks) }
+    }
+
+    /// Whether WhatsApp Cloud is the shop's provider, from the settings alone
+    /// (`whatsAppBusinessAccount`, without the shop).
+    nonisolated static func whatsAppCloudConfigured(_ settings: [String: JSONValue]) -> Bool {
+        guard case .object(let c)? = settings["smsConfig"], plainString(c["provider"]) == "whatsapp_cloud" else { return false }
+        return !(plainString(c["phoneNumberId"]) ?? "").isEmpty && !(plainString(c["token"]) ?? "").isEmpty
     }
 
     /// Deliver what the move owes, and say what did not arrive.
@@ -2428,8 +2444,9 @@ extension Shop {
     /// finished and the book says so. But a stale page is the failure mode this
     /// whole refusal existed to prevent — a customer reading "Printing" about a
     /// job that was collected yesterday — so it is said out loud.
-    func refresh(_ portal: PortalRefresh) async {
-        guard let engine else { return }
+    @discardableResult
+    func refresh(_ portal: PortalRefresh) async -> Bool {
+        guard let engine else { return false }
         do {
             var cloud: [String: JSONValue] = [:]
             if case .object(let c)? = settingsDict["cloud"] { cloud = c }
@@ -2445,6 +2462,7 @@ extension Shop {
                 shopId: Self.plainString(cloud["shopId"]) ?? "",
                 token: token, engine: engine)
             moveNotices.append(words.callIt("mac.portal_refreshed"))
+            return true
         } catch let failure as PortalClient.Failure {
             moveProblem = words.callIt("mac.portal_failed") + " "
                 + (failure.errorDescription ?? String(describing: failure))
@@ -2453,9 +2471,11 @@ extension Shop {
         } catch {
             moveProblem = words.callIt("mac.portal_failed") + " " + self.said(error)
         }
+        return false
     }
 
-    func post(_ mail: OrderEmail) async {
+    @discardableResult
+    func post(_ mail: OrderEmail) async -> Bool {
         do {
             // OPENED AT THE POINT OF USE, like the bot token and the webhook
             // secret. `settings.emailConfig.apiKey` is a registered sealed
@@ -2476,6 +2496,7 @@ extension Shop {
             try await EmailClient.send(mail, apiKey: key, config: config,
                                        smtpPassword: smtpPassword, engine: engine)
             moveNotices.append(words.callIt("mac.email_sent"))
+            return true
         } catch let failure as EmailClient.Failure {
             moveProblem = words.callIt("mac.email_failed") + " "
                 + (failure.errorDescription ?? String(describing: failure))
@@ -2484,9 +2505,11 @@ extension Shop {
         } catch {
             moveProblem = words.callIt("mac.email_failed") + " " + self.said(error)
         }
+        return false
     }
 
-    private func tell(_ message: TelegramMessage) async {
+    @discardableResult
+    func tell(_ message: TelegramMessage) async -> Bool {
         do {
             // THE TOKEN IS ENCRYPTED ON DISK, and the rule that this app never
             // decrypts belonged to the WRITE path. Handed the `__enc__` string
@@ -2498,6 +2521,7 @@ extension Shop {
             try await Telegram.send(botToken: token, chatId: message.chatId,
                                     message: message.message)
             moveNotices.append(words.callIt("mac.telegram_sent"))
+            return true
         } catch let failure as Telegram.Failure {
             moveProblem = words.callIt("mac.telegram_failed") + " " + Self.describe(failure)
         } catch let locked as Secrets.Failure {
@@ -2505,6 +2529,7 @@ extension Shop {
         } catch {
             moveProblem = words.callIt("mac.telegram_failed") + " " + self.said(error)
         }
+        return false
     }
 
     static func describe(_ failure: Telegram.Failure) -> String {
@@ -2855,6 +2880,32 @@ extension Shop {
 
         if let text = move.activity {
             appendActivity(&root, text: text, ref: id, root: root, actor: actor)
+        }
+
+        // ── THE CUSTOMER'S MESSAGES, OWED IN THIS WRITE ───────────────────
+        //
+        // At least once (Turki, Nov 30: a duplicate is better than a missed
+        // message). Recorded here, in the move's own write, through the
+        // shared outbox (`lib/lan-owed.js record`, the desktop's shape and
+        // ids); sent after the write by `drainOwedMessages`, which marks each
+        // done only once it has gone, and which runs again at launch and with
+        // every integrations pass. Only the KIND and the status: the message
+        // itself is built again from the job when it is sent — the Telegram
+        // one names the bot's sealed token, the email the customer's address,
+        // and `settings` is handed to a paired phone (`/api/store`).
+        var messages: [JSONValue] = []
+        let newStatus: JSONValue = .string(stage.rawValue)
+        if telegram != nil { messages.append(.object(["type": .string("telegram"), "newStatus": newStatus])) }
+        if mail != nil { messages.append(.object(["type": .string("email"), "newStatus": newStatus])) }
+        if portalOwed != nil { messages.append(.object(["type": .string("republish_portal"), "newStatus": newStatus])) }
+        if Self.whatsAppCloudConfigured(settings),
+           let wasJob = ordersAsFound.first(where: { recordId($0) == id }) {
+            messages.append(.object(["type": .string("customer_update"), "newStatus": newStatus,
+                                     "before": Self.milestoneFields(wasJob)]))
+        }
+        if !messages.isEmpty, let recorded = try? await engine.lanOwedRecord(
+            settings: root["settings"] ?? .object([:]), order: .object(changedOrder), effects: messages) {
+            root["settings"] = recorded
         }
 
         let notices = (move.notices ?? []).map { words.sentence(for: $0) }

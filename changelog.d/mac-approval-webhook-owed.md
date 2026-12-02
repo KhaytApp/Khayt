@@ -1,0 +1,1 @@
+- **Mac: the webhook sent when a customer approves a quote is no longer lost if Khayt quits before sending it.** It is saved with the approval and sent on the next launch, under the same id the desktop gives it.

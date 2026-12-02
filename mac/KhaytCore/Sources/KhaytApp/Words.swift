@@ -1318,6 +1318,8 @@ final class Words {
         "mac.cv_quiet_for":  ["en": "quiet {n} days",  "ar": "صامت {n} يومًا"],
         "mac.cv_never":      ["en": "no finished work","ar": "لا عمل منجز"],
         // Cash flow — money paid on a day nobody wrote down.
+        "mac.owed_gave_up": ["en": "Customer messages not sent after several tries, and given up: {n}.",
+                             "ar": "رسائل عملاء تعذّر إرسالها بعد عدة محاولات فتوقّفت المحاولة: {n}."],
         "mac.cf_net": ["en": "Net cash", "ar": "صافي النقد"],
         "mac.cf_undated":    ["en": "{amount} was collected on days that were never recorded, so it is not on the chart.",
                               "ar": "حُصِّل {amount} في أيام لم تُسجَّل، لذا لا يظهر في الرسم."],
