@@ -1130,6 +1130,7 @@
  "mac.lh_orphans_says": "Estes produtos do catálogo são impressos a partir de um modelo que não está mais na biblioteca. Abra cada um para escolher outro arquivo ou tirar a peça.",
  "mac.lh_plan_deleted": "Excluídos do Vault pelo limite do plano",
  "mac.lh_plan_deleted_says": "Este Mac tinha só a cópia do Vault destes, e o Vault os excluiu enquanto tinha mais do que o plano permite. Outro Mac ainda pode ter os arquivos: procure lá antes de removê-los, porque Remover os tira da biblioteca em todos os Macs.",
+ "mac.lib_elsewhere_kept": "{n} deles estão vinculados em outro computador, então os arquivos não estão neste Mac. Foram mantidos: remova-os no computador que os vinculou, ou eles voltarão como modelos novos e perderão seus trabalhos e produtos.",
  "mac.lh_remove": "Remover da biblioteca",
  "mac.lh_same_file": "O mesmo arquivo duas vezes",
  "mac.lh_same_file_says": "São exatamente os mesmos bytes, adicionados mais de uma vez. Nada é mesclado: veja cada cópia e remova as que você não precisa.",

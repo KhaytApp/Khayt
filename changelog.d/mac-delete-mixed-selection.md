@@ -1,0 +1,1 @@
+- **Mac: deleting a selection that includes another computer's linked models asks about the rest.** Those models are kept and said, and the confirmation opens for this Mac's own; it used to open for none of them.

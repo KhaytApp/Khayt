@@ -580,6 +580,7 @@ final class Words {
         "mac.lh_show": ["en": "Show in Library", "ar": "اعرضها في المكتبة"],
         "mac.lh_show_select": ["en": "Show and Select", "ar": "اعرضها وحدّدها"],
         "mac.lh_side_by_side": ["en": "Show Side by Side", "ar": "اعرضها جنبًا إلى جنب"],
+        "mac.lib_elsewhere_kept": ["en": "{n} of these are linked on another computer, so their files aren’t on this Mac. They were kept: remove them on the computer that linked them, or they’ll come back as new models and lose their jobs and products.", "ar": "{n} منها مرتبطة بجهاز آخر، فملفاتها ليست على هذا الماك. أُبقيت: احذفها من الجهاز الذي ربطها، وإلا ستعود نماذج جديدة وتفقد طلباتها ومنتجاتها."],
         "mac.lh_remove": ["en": "Remove from Library", "ar": "أزلها من المكتبة"],
         "mac.lh_measure": ["en": "Measure", "ar": "قِسها"],
         "mac.lh_catalogue": ["en": "Open the Catalogue", "ar": "افتح الكتالوج"],
