@@ -1766,6 +1766,19 @@
 "move.unconfirmed.not_moved" = "El Mac no respondió a tiempo y el trabajo sigue en su etapa anterior. Inténtalo de nuevo.";
 "move.unconfirmed.unknown" = "El Mac no respondió a tiempo. Puede que el cambio se haya guardado; desliza hacia abajo para comprobarlo.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portafolio";
+"portfolio.partial" = "Este teléfono tiene los trabajos terminados más recientes. Las fotos de trabajos anteriores están en el Mac.";
+"portfolio.empty.title" = "Aún no hay fotos";
+"portfolio.empty.body" = "Añade una desde la página de un trabajo terminado, o deja que la impresora tome una al final de la impresión.";
+"portfolio.no_match" = "No hay fotos de trabajos que coincidan con «%@».";
+"portfolio.search" = "Buscar trabajos y clientes";
+"portfolio.search.jobs" = "Buscar trabajos";
+"portfolio.source.printer" = "Tomada por la impresora al final de la impresión";
+"portfolio.source.shop" = "Añadida en el taller";
+"portfolio.source.phone" = "Tomada con un teléfono";
+"portfolio.open_job" = "Abrir el trabajo";
+"portfolio.finished" = "terminado %@";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Informes";
 "reports.sub" = "Beneficio, caja y previsión";

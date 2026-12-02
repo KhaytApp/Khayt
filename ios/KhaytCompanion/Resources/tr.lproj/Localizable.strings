@@ -1766,6 +1766,19 @@
 "move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
 
+/* Portfolio (iPhone parity phase 6a). */
+"portfolio.title" = "Portfolyo";
+"portfolio.partial" = "Bu telefonda en yeni tamamlanan işler var. Daha eski işlerin fotoğrafları Mac'te.";
+"portfolio.empty.title" = "Henüz fotoğraf yok";
+"portfolio.empty.body" = "Tamamlanan bir işin sayfasından ekleyin ya da yazıcının baskı sonunda çekmesine izin verin.";
+"portfolio.no_match" = "“%@” ile eşleşen işlerin fotoğrafı yok.";
+"portfolio.search" = "İşlerde ve müşterilerde ara";
+"portfolio.search.jobs" = "İşlerde ara";
+"portfolio.source.printer" = "Baskı sonunda yazıcı çekti";
+"portfolio.source.shop" = "Atölyede eklendi";
+"portfolio.source.phone" = "Bir telefonla çekildi";
+"portfolio.open_job" = "İşi aç";
+"portfolio.finished" = "%@ tamamlandı";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Raporlar";
 "reports.sub" = "Kâr, nakit ve görünüm";
