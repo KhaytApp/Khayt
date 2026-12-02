@@ -25,7 +25,8 @@ final class ReportsTests: XCTestCase {
                  "paidAt": .string(day), "paymentStatus": .string("paid"), "rev": .number(1)])
     }
 
-    private func load(cutAfter: String?) throws {
+    private func load(cutAfter: String?, wasteCutAfter: String? = nil, labour: [JSONValue] = [],
+                      labourHeld: Bool = true) throws {
         var orders: [JSONValue] = []
         for (i, m) in ["06", "07", "08", "09", "10", "11", "12"].enumerated() {
             orders.append(job("J-\(m)a", "2026-\(m)-05", Double(100 + i * 20)))
@@ -36,11 +37,16 @@ final class ReportsTests: XCTestCase {
             "printLog": .array(orders),
             "expenses": .array([.object(["id": .string("E-1"), "date": .string("2026-11-02"), "amount": .number(30),
                                          "category": .string("rent"), "rev": .number(1)])]),
+            "wasteLog": .array([]),
+            "timeEntries": .array(labour),
         ]
-        let held: [String: BookScope.Taken.Held] = [
+        var held: [String: BookScope.Taken.Held] = [
             "printLog": .init(whole: cutAfter == nil, sent: orders.count, available: cutAfter == nil ? orders.count : 999, keptAfter: cutAfter),
             "expenses": .init(whole: true, sent: 1, available: 1),
+            "wasteLog": .init(whole: wasteCutAfter == nil, sent: 0, available: wasteCutAfter == nil ? 0 : 50, keptAfter: wasteCutAfter),
+            "timeEntries": .init(whole: true, sent: labour.count, available: labour.count),
         ]
+        if !labourHeld { held["timeEntries"] = nil }
         try book.replace(with: store, scope: BookScope.Taken(collections: held, omitted: [], takenAt: "2026-12-15T11:00:00.000Z"))
     }
 
@@ -62,16 +68,79 @@ final class ReportsTests: XCTestCase {
         XCTAssertEqual(data.word("an.revenue").isEmpty, false)
     }
 
-    /// Release review Dec 2, H1: the phone's net left out labour and most
-    /// waste, and called the period whole. Profit waits until it holds them.
-    func testProfitIsHeldBackUntilThePhoneHoldsLabourAndWaste() async throws {
-        XCTAssertFalse(ReportsData.profitShipped)
-        XCTAssertEqual(ReportsView.pages, [.cash, .outlook])
-        // A whole book of jobs and expenses is still not partial for Cash and
-        // the outlook; a cut one is partial only through them.
+    /// Release review Dec 2, H1: Profit is shown only with the Mac's hours
+    /// (an older Mac sends none), and a period is whole only when its waste
+    /// and labour reach back to its first day as well as its jobs.
+    func testProfitNeedsTheMacsHours() async throws {
         try load(cutAfter: nil)
-        let whole = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian))
-        XCTAssertFalse(whole.partial)
+        let without = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian))
+        XCTAssertFalse(without.profit)
+        XCTAssertEqual(ReportsView.pages(profit: false), [.cash, .outlook])
+        let with = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian),
+                                            macHours: ["M-1": 40])
+        XCTAssertTrue(with.profit)
+        XCTAssertEqual(ReportsView.pages(profit: true), [.profit, .cash, .outlook])
+        XCTAssertFalse(with.partial)
+    }
+
+    func testAPeriodWhoseWasteIsCutIsOnTheMac() async throws {
+        // Every job whole, but the waste log cut on 1 Nov: Q4 began before it.
+        try load(cutAfter: nil, wasteCutAfter: "2026-11-01")
+        let data = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian),
+                                            macHours: [:])
+        XCTAssertNil(data.periods.first { $0.key == "2026-Q4" }?.row, "its waste reaches back only to November")
+        XCTAssertTrue(data.partial)
+    }
+
+    func testLabourIsALineOfItsOwn() async throws {
+        let hours: JSONValue = .object(["id": .string("T-1"), "date": .string("2026-12-03"), "hours": .number(5),
+                                        "cost": .number(125), "operatorId": .string("O-1"), "rev": .number(1)])
+        try load(cutAfter: nil, labour: [hours])
+        let data = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian),
+                                            macHours: [:])
+        let q4 = try XCTUnwrap(data.periods.first { $0.key == "2026-Q4" }?.row)
+        XCTAssertEqual(q4.labour ?? 0, 125, accuracy: 0.001, "the hours logged, as the Mac's P&L charges them")
+        XCTAssertFalse(data.word("pnl.labour").isEmpty)
+    }
+
+    /// The time log is staff hours and pay: the Mac sends it to an owner
+    /// phone only. A manager's book, without it, keeps Profit on the Mac.
+    func testAManagersBookWithoutTheTimeLogKeepsProfitOnTheMac() async throws {
+        try load(cutAfter: nil, labourHeld: false)
+        let data = try await reader.reports(byMonth: false, language: "en", now: now, calendar: Calendar(identifier: .gregorian),
+                                            macHours: ["M-1": 40])
+        XCTAssertFalse(data.profit)
+        XCTAssertFalse(data.partial, "Cash and the outlook are whole; a Profit not shown is not what is partial")
+        XCTAssertFalse(BookReader.holdsLabour(book.scope()))
+        XCTAssertTrue(BookReader.holdsLabour(nil), "a book with no scope is whole")
+    }
+
+    /// The waste log comes as the newest slice: a row that falls out of it at
+    /// the next pull leaves this phone's book, and is never sent as a delete.
+    func testAWasteRowOutsideTheSliceIsNotADelete() async throws {
+        var shop: [String: JSONValue] = ["settings": .object([:]), "printLog": .array([]),
+                                         "wasteLog": .array([.object(["id": .string("W-old"), "date": .string("2026-01-05"),
+                                                                      "rev": .number(1)])])]
+        try book.replace(with: shop, scope: nil)
+        shop["wasteLog"] = .array([.object(["id": .string("W-new"), "date": .string("2026-12-10"), "rev": .number(1)])])
+        let cut = BookScope.Taken(collections: ["wasteLog": .init(whole: false, sent: 1, available: 2, keptAfter: "2026-12-01")],
+                                  omitted: [], takenAt: "2026-12-15T11:00:00.000Z")
+        try await reader.adopt(shop, scope: cut)
+        let outbox = try await reader.pendingChanges()
+        XCTAssertEqual(outbox?.tombstones.count ?? 0, 0, "no delete for a row the slice left out")
+        XCTAssertEqual(outbox?.deltas.count ?? 0, 0)
+    }
+
+    func testTheMacsHoursAreKeptBesideTheBookAndForgotten() throws {
+        XCTAssertNil(book.macHours(), "none until a Mac sends them")
+        book.writeMacHours(["M-1": 42.5])
+        XCTAssertEqual(book.macHours(), ["M-1": 42.5])
+        book.writeMacHours(nil)
+        XCTAssertNil(book.macHours(), "a Mac that does not send them: Profit goes back to the Mac")
+        book.writeMacHours([:])
+        XCTAssertEqual(book.macHours(), [:])
+        book.forget()
+        XCTAssertNil(book.macHours())
     }
 
     func testAPeriodTheCutBookCannotSeeWholeIsOnTheMac() async throws {

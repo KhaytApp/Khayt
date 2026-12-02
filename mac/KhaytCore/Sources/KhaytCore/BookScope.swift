@@ -98,6 +98,18 @@ public enum BookScope {
         // maintenance tasks (`lib/maintenance.js`), so the phone can say what
         // is due and tick it off. A shop has a dozen per printer, not thousands.
         ("machMaintTasks", .whole(cap: 2_000)),
+        // The phone's Profit (Dec 2026): the P&L charges waste on the day a
+        // print failed and labour on the day the hours were worked
+        // (`lib/pnl-report.js`), so a quarter is whole on the phone only when
+        // these reach back to its first day too (`BookReader.reaches`). The
+        // newest by day: what is cut off is history, and a period before the
+        // cut says "On the Mac", as one before the jobs' cut already does.
+        // Both are small rows (a failure, a stretch of hours): about 0.7 MB
+        // at these caps. The time log is staff hours and pay, so the Mac sends
+        // it to an OWNER phone only; a manager's book has none, and Profit
+        // stays on the Mac there (`ReportsData.profit`).
+        ("wasteLog", .newest(1_000)),
+        ("timeEntries", .newest(2_000)),
     ]
 
     /// What a pull actually contained.

@@ -1,0 +1,1 @@
+- iPhone: Reports › Profit is back on an owner's phone paired with a Mac that sends each machine's recent hours: the P&L charges waste and labour as the Mac's does, draws a Labour line, and a period whose jobs, expenses, waste or hours do not reach back to its first day says "On the Mac". A manager's phone, or one paired with an older Mac, keeps Profit on the Mac.
