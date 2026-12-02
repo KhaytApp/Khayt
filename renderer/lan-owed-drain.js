@@ -62,7 +62,8 @@
    * has not drained it, a write lost it: the owed effects run here from the move's own
    * payload, as 4.12 did, so the message, webhooks and deduction are not silently dropped.
    * (Main's write now keeps the outbox at write time, so this is the backstop, not the path.)
-   * Resolves 'drained', 'ran-from-payload', or 'skipped' (no API, or the list could not be read).
+   * Resolves 'drained', 'ran-from-payload', 'settled' (main says another window settled it), or
+   * 'skipped' (no API, or the list could not be read).
    */
   async function settleOwedFromEvent(owedId, order, owedEffects, runEffects) {
     const api = global.window && global.window.hubAPI;
@@ -72,6 +73,14 @@
     // Unreadable: the drain (now, and at the next launch) is the only safe path.
     if (!r || !Array.isArray(r.pending)) { drainLanOwed(); return 'skipped'; }
     if (r.pending.some((e) => e && e.id === owedId) || handled.has(owedId)) { drainLanOwed(); return 'drained'; }
+    // Main decides, once for every window (#2893 follow-up): an entry another window drained, or
+    // ran from its payload, is 'settled' and runs nothing here. An answer that cannot be read
+    // runs nothing either: the move's entry may yet be in the outbox, and the drain sends it.
+    if (api.lanOwedClaim) {
+      let c = null;
+      try { c = await api.lanOwedClaim(owedId); } catch (_) { c = null; }
+      if (!c || c.state !== 'claimed') { handled.add(owedId); drainLanOwed(); return c && c.state === 'settled' ? 'settled' : 'drained'; }
+    }
     handled.add(owedId);
     if (typeof runEffects === 'function' && Array.isArray(owedEffects) && owedEffects.length) {
       try { await runEffects(order, owedEffects); } catch (e) { console.warn('[lan-owed] from payload:', e && e.message); }
