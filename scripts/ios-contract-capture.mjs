@@ -265,6 +265,24 @@ for (const [name, ep] of Object.entries(ENDPOINTS)) {
 fs.rmSync(KEYS, { recursive: true, force: true });
 
 console.log(JSON.stringify(summary, null, 2));
+
+// Every lib/ module this run loaded is named in ios-contract.yml's path
+// pattern, so a PR that changes one runs the iOS job (Dec 2026: the pattern
+// names lib/ modules one by one instead of all of lib/). A module newly
+// required by lan-server.js fails here, on the PR that adds the require.
+{
+  const yml = fs.readFileSync(path.join(ROOT, '.github/workflows/ios-contract.yml'), 'utf8');
+  const m = yml.match(/pattern='([^']+)'/);
+  if (!m) throw new Error('ios-contract.yml has no pattern= line');
+  const pattern = new RegExp(m[1]);
+  const libDir = path.join(ROOT, 'lib') + path.sep;
+  const loaded = Object.keys(require.cache).filter((f) => f.startsWith(libDir)).map((f) => path.relative(ROOT, f).split(path.sep).join('/'));
+  const missed = loaded.filter((f) => !pattern.test(f)).sort();
+  if (missed.length) {
+    console.error(`ios-contract: lib/ modules the contract loads but ios-contract.yml's pattern misses (the iOS job would skip a PR that changes them):\n  ${missed.join('\n  ')}`);
+    process.exit(1);
+  }
+}
 const stop = handlers.get('hub:stop-lan-server');
 if (stop) await stop(null, {});
 process.exit(0);

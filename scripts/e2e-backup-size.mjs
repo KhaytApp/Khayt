@@ -26,8 +26,15 @@ try {
   await dismissWizard(window);
 
   // ~30 MB of JSON: over the old 20 MB backup gate, under the 50 MB store ceiling.
+  // The app's OWN book, padded: hub:write-backup guards a backup against the book on disk
+  // (guardedSnapshot), and a payload that is not a book (no settings) is refused as soon as
+  // there IS a book on disk. The old `{ schemaVersion, note }` passed only while the app had
+  // not saved yet, so it failed when the first save won the race (CI, Nov 30: "Invalid JSON
+  // in backup data"). The book is flushed first, so the guard always runs, as for a shop.
   const r = await window.evaluate(async () => {
-    const big = { schemaVersion: 1, note: 'x'.repeat(30 * 1000 * 1000) };
+    if (typeof flushSave === 'function') await flushSave();
+    const big = buildStoreSnapshot();
+    big.note = 'x'.repeat(30 * 1000 * 1000);
     const json = JSON.stringify(big);
     const res = await window.hubAPI.writeBackup(json);
     return { bytes: json.length, res };

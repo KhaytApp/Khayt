@@ -15,16 +15,22 @@ extension Shop {
     }
 
     func openConnectorPairing() {
-        guard permitted("settings", "edit") else { return }
+        // One switch for both (MA6): no pairing while files are not accepted.
+        guard permitted("settings", "edit"), slicersAccepting, !connectorPinMissing else { return }
         lanConnectorPairing.open()
     }
+
+    /// No LAN PIN stored at all: pairing cannot enrol anything (a stored but
+    /// short one is caught when the PIN is opened, at Approve). The switch
+    /// makes one; a shop that cleared it in Settings ▸ Online is told here.
+    var connectorPinMissing: Bool { lanConfig.pin.isEmpty }
 
     func closeConnectorPairing() {
         lanConnectorPairing.close()
     }
 
-    /// Enrol the plugin that asked, under the PIN the server holds now, so a
-    /// PIN change signs it out with the phones.
+    /// Enrol the plugin that asked. A slicer is kept across a PIN change
+    /// (`LanDevices.Device.keptAcrossPin`); Sign out… removes it.
     func approveConnector() async {
         guard permitted("settings", "edit") else { return }
         // REFUSED when the PIN will not unseal, never enrolled under "". The
@@ -34,6 +40,10 @@ extension Shop {
         let pin: String
         do { pin = try await Secrets.open(lanConfig.pin, for: source) }
         catch { lanConnectorPairing.refuse(.pinUnreadable); return }
+        // Nor under a PIN too short to be one (the Online pane can save a
+        // blank): opened as "", it enrolled the plugin under "", and every
+        // call it made was then refused device-unknown (launch review, Dec 1).
+        guard pin.count >= LanServer.minimumPin else { lanConnectorPairing.refuse(.pinMissing); return }
         let store = lanDeviceStore
         let now = Date()
         try? lanConnectorPairing.approve { asked in
@@ -125,7 +135,12 @@ struct PairASlicer: View {
                     "address": .string(asked.address)]))
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: LanConnectorPairing.spaced(check))
+                // In a left-to-right ISOLATE, as the phone's sheet draws it:
+                // `.layoutDirection` places the view but does not order its
+                // text, and in Arabic "259 918" read "918 259" — a shop
+                // comparing it with the slicer saw two different numbers and
+                // denied (the website's screenshots, Dec 1).
+                Text(verbatim: PhonePairingUI.number(check))
                     .font(.system(size: 28, weight: .medium, design: .monospaced))
                     .frame(maxWidth: .infinity)
                     .environment(\.layoutDirection, .leftToRight)
@@ -181,9 +196,25 @@ struct PairASlicer: View {
             } else {
                 HStack {
                     Button(shop.words.callIt("mac.apps_pair")) { shop.openConnectorPairing() }
-                        .disabled(!mayApprove || !reachable)
+                        .disabled(!mayApprove || !reachable || !shop.slicersAccepting || shop.connectorPinMissing)
                         .accessibilityIdentifier("connector-pair-open")
                     Spacer(minLength: 0)
+                }
+                // Why the button is off, and the one thing that fixes it: the
+                // switch, which binds the server to the network and makes a
+                // PIN if there is none (launch review, Dec 1: a new shop saw
+                // a grey button and nothing else).
+                if let why = Self.whyNoPairing(accepting: shop.slicersAccepting, reachable: reachable,
+                                               pinMissing: shop.connectorPinMissing) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(shop.words.callIt(why)).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if why != "ca.pair_needs_accept", shop.permitted("security", "edit") {
+                            Button(shop.words.callIt("mac.apps_fix_server")) { Task { await shop.setAcceptSlicers(true) } }
+                                .controlSize(.small)
+                                .accessibilityIdentifier("connector-fix-server")
+                        }
+                    }
                 }
                 if let said = Self.outcome(window.lastClosed, words: shop.words) {
                     Text(said).font(.caption).foregroundStyle(.secondary)
@@ -203,8 +234,18 @@ struct PairASlicer: View {
         case .offersUsed?: return words.callIt("mac.apps_offers_used")
         case .serverStopped?: return words.callIt("mac.pair_server_stopped")
         case .pinUnreadable?: return words.callIt("mac.apps_pin_unreadable")
+        case .pinMissing?: return words.callIt("mac.apps_pin_missing")
         case .byOwner?, nil: return nil
         }
+    }
+
+    /// The key saying why Pair a Slicer cannot be pressed, or nil when it
+    /// can. In order: the switch, then a PIN, then the network.
+    static func whyNoPairing(accepting: Bool, reachable: Bool, pinMissing: Bool) -> String? {
+        if !accepting { return "ca.pair_needs_accept" }
+        if pinMissing { return "mac.apps_pin_missing" }
+        if !reachable { return "mac.apps_unreachable" }
+        return nil
     }
 }
 

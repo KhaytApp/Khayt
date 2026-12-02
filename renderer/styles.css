@@ -1556,6 +1556,12 @@ tbody tr:hover { background: var(--surface-2); }
 .licence-have-hint { font-size: 12px; color: var(--text-muted); margin: 0; }
 .licence-have-error { color: var(--danger); font-size: 12px; margin: 0; }
 .licence-have-actions { display: flex; gap: 6px; justify-content: flex-end; }
+/* "Also for the N other models by …" (Figma 7Iqw0GcrLLRW7CLDEhTa1P 174:151): a checkbox row, not the
+   grid the text fields use; logical properties so it mirrors in Arabic. */
+.licence-have-form label.licence-have-whole { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; }
+.licence-have-whole input { margin: 2px 0 0; flex: none; }
+.licence-have-whole input:disabled + span { color: var(--text-muted); }
+.licence-have-whole input:checked + span { font-weight: 500; }
 .order-photo-cell .to-product {
   position: absolute;
   bottom: 6px;
@@ -3794,6 +3800,29 @@ body.mode-enthusiast .biz-only { display: none !important; }
 .pf-folderchip.on { background: var(--accent); color: #fff; }
 .pf-folderchip.on .pf-tagchip-n { opacity: 0.85; }
 .pf-folderchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ── Library: printer-fit chips and Ranges (parity item 8A, Figma 7Iqw0GcrLLRW7CLDEhTa1P 178:151) ──
+   Ready (green) first, then "fits, change a spool" (amber), then fits (neutral); one red chip when it is
+   too big for every printer. Logical properties throughout, so Arabic mirrors. */
+.pf-fit { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 6px; }
+.pf-fit-chip { font-size: 11px; font-weight: 600; line-height: 1.2; padding: 3px 8px; border-radius: 999px; white-space: nowrap; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pf-fit-chip.ready { background: var(--st-done-bg); color: var(--st-done-ink, var(--success)); }
+.pf-fit-chip.swap { background: var(--warn-soft, color-mix(in srgb, var(--warn) 16%, transparent)); color: var(--warn); }
+.pf-fit-chip.fits { background: var(--bg-soft, var(--bg-alt)); color: var(--text-muted); }
+.pf-fit-chip.big { background: var(--danger-soft, color-mix(in srgb, var(--danger) 14%, transparent)); color: var(--danger); }
+.pf-fitsbar { align-items: center; }
+.pf-fits-label { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-inline-end: 4px; }
+.pf-fits-gap { flex: 1; }
+.pf-ranges-btn.state-on { border-color: var(--accent); color: var(--accent); }
+.pf-ranges-pop { inline-size: min(400px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card, var(--surface)); color: var(--text); box-shadow: 0 8px 30px rgba(0, 0, 0, .18); margin: auto; }
+.pf-rng-grid { display: grid; grid-template-columns: 1fr 100px 100px; gap: 8px; align-items: center; }
+.pf-rng-head { font-size: 11px; color: var(--text-muted); }
+.pf-rng-label { font-size: 12px; }
+.pf-rng-in, .pf-rng-sel { font-size: 12px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-soft, var(--bg)); color: var(--text); min-inline-size: 0; text-align: end; }
+.pf-rng-sel { grid-column: span 2; text-align: start; }
+.pf-rng-unk { grid-column: span 2; font-size: 11px; color: var(--text-muted); }
+.pf-rng-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 12px; padding-block-start: 10px; border-block-start: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
+.pf-rng-summary { font-size: 12px; color: var(--text-muted); margin-block: 2px 8px; }
 
 /* Shopping list modal */
 .shop-list { display: flex; flex-direction: column; gap: 14px; }
@@ -6113,6 +6142,35 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 [dir="rtl"] .sc-eyebrow { letter-spacing: 0; font-family: inherit; font-weight: 600; }
 .sc-list { display: flex; flex-direction: column; gap: 12px; }
 .sc-row { display: flex; gap: 10px; align-items: flex-start; }
+
+/* Slice & print: the choice sheet (renderer/slice-choice-sheet.js; Figma 143:151). */
+.scs-modal { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.scs-modal h3 { margin: 0; font-size: 18px; }
+.scs-file { font-size: 13px; color: var(--text); }
+.scs-eyebrow { font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.scs-field { font-size: 13px; }
+.scs-label { color: var(--text-muted); margin-inline-end: 6px; }
+.scs-source { font-size: 12px; color: var(--text-muted); }
+.scs-strip { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; }
+.scs-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border); vertical-align: -2px; margin-inline-end: 6px; }
+.scs-row { display: flex; align-items: center; gap: 12px; }
+.scs-fil { display: flex; align-items: flex-start; width: 190px; flex: none; }
+.scs-fil-name { font-weight: 600; font-size: 13px; }
+.scs-fil-sub { font-size: 12px; color: var(--text-muted); }
+.scs-arrow { color: var(--text-muted); }
+[dir="rtl"] .scs-arrow { transform: scaleX(-1); }
+.scs-pick { flex: 1; min-width: 0; }
+.scs-ok, .scs-sub, .scs-bad { font-size: 12px; padding-inline-start: 214px; margin-top: -6px; }
+.scs-ok { color: var(--success); }
+.scs-sub { color: var(--warning); }
+.scs-bad { color: var(--danger); }
+.scs-banner { border-radius: 8px; padding: 12px 14px; font-size: 13px; font-weight: 600; }
+.scs-banner-hint { font-size: 12px; font-weight: 500; color: var(--text-muted); margin-top: 4px; }
+.scs-stop { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.scs-warn { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
+.scs-note { font-size: 13px; color: var(--text-muted); }
+.scs-tick { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.scs-tick-hint { font-size: 12px; color: var(--text-muted); }
 .sc-icon { flex: none; width: 16px; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; }
 .sc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sc-title { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text); }
@@ -6190,6 +6248,13 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 .ca-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 3px; }
 .ca-note { margin-top: 0; }
 .ca-owner-only { margin-top: -2px; }
+/* CA5 / CA6: "Accept files from slicers" (Figma page 131:151) */
+.ca-accept .ca-accept-note { margin-top: 4px; }
+.ca-kv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ca-kv .ca-k { flex: 0 0 220px; font-size: 12px; color: var(--text-muted); }
+.ca-kv .ca-v { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; unicode-bidi: isolate; }
+.ca-accept .ca-ok { color: var(--success, #178c45); margin-top: 6px; }
+.ca-accept .ca-bad { color: var(--danger); margin-top: 6px; }
 .ca-empty { max-width: 560px; gap: 0; }
 .ca-empty .ca-title { margin-bottom: 16px; }
 .ca-none { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 16px; }
@@ -6285,3 +6350,23 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .pout-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
 .pout-check > span { display: flex; flex-direction: column; gap: 2px; }
 .pout-hint { font-size: 11.5px; color: var(--text-muted); }
+
+/* Quote form for your store + customers on your web store (renderer/quote-form-embed.js, customer-records.js). Figma page 160:151. */
+.qfe-body { display: flex; flex-direction: column; gap: 10px; }
+.qfe-switch-row { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
+.qfe-switch-label { font-weight: 500; cursor: pointer; }
+.qfe-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qfe-grow { flex: 1 1 auto; }
+.qfe-label { color: var(--text-muted); font-size: 12.5px; font-weight: 500; }
+.qfe-value { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.qfe-block { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--border); }
+.qfe-block-title { font-weight: 600; }
+.qfe-origins { width: 100%; min-height: 64px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; text-align: left; }
+.qfe-code { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--bg-soft); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; white-space: pre-wrap; word-break: break-all; text-align: left; user-select: text; }
+.qfe-snippet { display: flex; flex-direction: column; gap: 6px; }
+.qfe-snippet-head { display: flex; align-items: center; gap: 8px; }
+.qfe-snippet-title { flex: 1 1 auto; font-weight: 500; }
+.qfe-picks { gap: 12px; }
+.qfe-pick { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.qfe-warn { color: var(--warn) !important; font-weight: 500; }
+.qfe-problem { color: var(--danger) !important; }
