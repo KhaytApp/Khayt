@@ -8,14 +8,17 @@
  * still sends its message, its webhooks and deducts its filament.
  *
  * Per entry, in this order:
- *   1. customer messages are marked done FIRST (at most once; the switch is
- *      KhaytLanOwed.MESSAGES_AT_LEAST_ONCE);
- *   2. every owed effect runs;
+ *   1. anything KhaytLanOwed.markBeforeSend names is marked done first (nothing
+ *      now: customer messages are at least once, MESSAGES_AT_LEAST_ONCE);
+ *   2. every owed effect runs, except a customer message of a move the job
+ *      has since moved on from (KhaytLanOwed.dropAsSuperseded): never sent,
+ *      so no "printing" arrives after "ready";
  *   3. the book is saved and FLUSHED, so a deduction and its flag
  *      (materialDeducted / packagingDeducted) are on disk together;
  *   4. the rest are marked done. A crash before 4 runs them again: the
  *      deduction finds its flag (exactly once), a webhook goes again with the
- *      SAME body id (at least once, deduped by the receiver).
+ *      SAME body id, a customer message is sent again (at least once: a
+ *      duplicate beats a miss).
  */
 (function (global) {
   'use strict';
@@ -69,8 +72,11 @@
         if (first.length) await api.lanOwedDone(first.map((e) => e.id));
         const after = [];
         for (const e of effects) {
-          try { await runOwedEffect(order, e, before); }
-          catch (err) { console.warn('[lan-owed]', e.type, err && err.message); }
+          const drop = typeof L.dropAsSuperseded === 'function' && L.dropAsSuperseded(e, entry, order);
+          if (!drop) {
+            try { await runOwedEffect(order, e, before); }
+            catch (err) { console.warn('[lan-owed]', e.type, err && err.message); }
+          }
           if (!L.markBeforeSend(e)) after.push(e.id);
         }
         if (typeof saveAll === 'function') saveAll();
