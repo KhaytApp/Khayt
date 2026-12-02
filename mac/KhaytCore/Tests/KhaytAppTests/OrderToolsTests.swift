@@ -164,6 +164,46 @@ struct OrderToolsTests {
         #expect(doc.html.contains("60.00"))
     }
 
+    /// iPhone lane, Dec 1: the Mac passed the job's name as the client, so a
+    /// customer-facing credit note named the JOB as the customer.
+    @Test("the credit note is made out to the customer, not the job; then the job's name; then walk-in")
+    func creditNoteNamesTheCustomer() async throws {
+        let pick = { (en: String?, ar: String?, project: String, lang: String) in
+            Shop.creditNoteClientName(nameEn: en, nameAr: ar, project: project, language: lang, walkIn: "Walk-in")
+        }
+        #expect(pick("Sara Ahmed", "سارة أحمد", "Desk lamp ×4", "en") == "Sara Ahmed")
+        #expect(pick("Sara Ahmed", "سارة أحمد", "Desk lamp ×4", "ar") == "سارة أحمد", "the paper's language first")
+        #expect(pick("", "سارة أحمد", "Desk lamp ×4", "en") == "سارة أحمد", "else the other name")
+        #expect(pick(nil, nil, " Desk lamp ×4 ", "en") == "Desk lamp ×4", "no customer: the job's name, as the desktop")
+        #expect(pick(" ", "", "  ", "en") == "Walk-in")
+
+        // On the paper itself: the customer in the bill-to, not the job.
+        let engine = try KhaytEngine()
+        var root = Self.book()
+        let out = try await Shop.applyCredit(&root, id: "ORD-1", amount: 60, reason: "defect", engine: engine,
+                                             now: Date(), noteId: "CN-a", nothing: "none", gone: "gone")
+        let doc = try await engine.creditNoteHtml(
+            order: .object(Self.job(root)), note: out.note ?? .null, settings: [:], language: "en",
+            shopName: "Athar", currencySymbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1",
+            clientName: pick("Sara Ahmed", nil, "Desk lamp ×4", "en"), clientSub: "", today: "2026-11-05")
+        #expect(doc.html.contains(#"<div class="name">Sara Ahmed</div>"#), Comment(rawValue: String(doc.html.prefix(0))))
+        #expect(!doc.html.contains(#"<div class="name">Desk lamp"#), "the job is not the customer")
+    }
+
+    /// The path the shop takes, not only the rule: the sample's ORD-01000 is
+    /// "Turbine bracket" for KAUST Prototyping Lab.
+    @MainActor @Test("Credit Note on a sample job puts its customer on the paper")
+    func creditNoteOnTheShop() async throws {
+        let shop = Shop()
+        await shop.load(.sample)
+        let note: JSONValue = .object(["id": .string("CN-t"), "amount": .number(10), "reason": .string("defect"),
+                                       "at": .string("2026-11-05T10:00:00.000Z")])
+        await shop.showCreditNote("ORD-01000", note: note)
+        let html = try #require(shop.creditPaper?.document.html)
+        #expect(html.contains(#"<div class="name">KAUST Prototyping Lab</div>"#))
+        #expect(!html.contains(#"<div class="name">Turbine bracket</div>"#), "the job is not the customer")
+    }
+
     // MARK: - RMA and reprint
 
     @Test("an RMA reprint within warranty makes a free linked job and links it back")
