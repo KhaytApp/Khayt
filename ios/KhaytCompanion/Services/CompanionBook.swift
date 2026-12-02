@@ -592,6 +592,10 @@ struct CompanionBook {
         try? FileManager.default.removeItem(at: baseRevsURL)
         try? FileManager.default.removeItem(at: url)
         try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
+        // The notification extension's index (job id → stage, up to 2,000
+        // jobs) is written beside the book from it, and goes with it (privacy
+        // audit Dec 2: it outlived Sign out until the app was deleted).
+        try? FileManager.default.removeItem(at: AlertIndex.url(in: directory))
     }
 }
 
