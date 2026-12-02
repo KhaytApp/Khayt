@@ -72,7 +72,9 @@ function stubApp(takeFile) {
   Object.assign(global, {
     printLog: [], clients: [], settings: {}, saveAll() {}, toast() {}, switchTab() {},
     t: (k) => k, uid: (p) => `${p}-1`, localDateStr: () => '2026-10-29', nextQuoteSeq: () => '0001',
+    flushSave: undefined,
   });
+  require('../lib/quote-form-intake.js'); // as index.html loads it
   require('../renderer/currency.js'); // stampJobCurrency, as index.html loads it
   return calls;
 }
@@ -161,7 +163,8 @@ test('the shop\'s own default margin prices it, and a quote with no part opens a
   const quote = { price: 65.88, currency: 'SAR', qty: 3, grams: 20, hours: 1.5, verified: true };
   assert.equal(await importIntakeAsQuote({ ...REQ, payload: { ...REQ.payload, qty: '3', quote } }, CLOUD), true);
   assert.equal(global.printLog[0].price, 15.75);
-  assert.equal(await importIntakeAsQuote({ ...REQ, payload: { ...REQ.payload, quote: { price: 9, grams: 20, hours: 1.5 } } }, CLOUD), true);
+  // A second request (its own id): the same id would be the quote already made.
+  assert.equal(await importIntakeAsQuote({ ...REQ, id: 'IN2', payload: { ...REQ.payload, quote: { price: 9, grams: 20, hours: 1.5 } } }, CLOUD), true);
   assert.equal(global.printLog[0].price, 0, 'nothing measured, nothing to price');
 });
 
@@ -192,4 +195,118 @@ test('a verified quote becomes a job part on the new rule (labourPerLine), and r
   assert.ok(Math.abs(part.baseCost - 163.5) < 1e-9, String(part.baseCost));
   const CC = global.KhaytCalculatorCost;
   assert.ok(Math.abs(CC.partTotalCost(part, { inventory: global.inventory, settings: global.settings }) - part.baseCost) < 1e-9, 'a later re-cost agrees');
+});
+
+
+// --- the order, the stamp, a second pass (parity gap 9) -----------------------
+
+test('a file the request only vouches for in the header is refused: the request’s own hash is required', async () => {
+  await withServer((req, res) => { res.writeHead(200, { 'x-content-sha256': SHA }); res.end(BYTES); }, async (url) => {
+    await assert.rejects(cc.downloadIntakeFile(url, 'S', 't', 'I', { bytes: BYTES.length }), /does not say/);
+  });
+  await withServer((req, res) => { res.writeHead(200, { 'x-content-sha256': 'f'.repeat(64) }); res.end(BYTES); }, async (url) => {
+    await assert.rejects(cc.downloadIntakeFile(url, 'S', 't', 'I', { bytes: BYTES.length, sha256: SHA }), /does not match/, 'a header that disagrees');
+  });
+  await withServer((req, res) => { res.writeHead(200); res.end(BYTES); }, async (url) => {
+    const r = await cc.downloadIntakeFile(url, 'S', 't', 'I', { sha256: SHA });
+    assert.ok(r.bytes.equals(BYTES), 'no header, no size: the request’s hash decides');
+  });
+});
+
+const TAKEN = () => ({ ok: true, gone: false, attached: { filename: 'QUO-1.stl', originalName: 'bracket.stl', size: BYTES.length } });
+
+test('the quote is ON DISK before the request (and the customer’s file) is deleted', async () => {
+  const calls = stubApp(TAKEN);
+  global.flushSave = async () => { calls.push(['save', global.printLog.length]); return true; };
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  assert.equal(await importIntakeAsQuote(REQ, CLOUD), true);
+  assert.deepEqual(calls, [['take', 'IN1'], ['save', 1], ['delete', 'IN1']]);
+});
+
+test('a save that fails deletes nothing: the request stays, with its file', async () => {
+  const calls = stubApp(TAKEN);
+  global.flushSave = async () => { calls.push(['save']); return false; };
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  assert.equal(await importIntakeAsQuote(REQ, CLOUD), false);
+  assert.deepEqual(calls, [['take', 'IN1'], ['save']]);
+});
+
+test('the quote carries the request it came from, and the file is marked as a visitor’s', async () => {
+  stubApp(TAKEN);
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  assert.equal(await importIntakeAsQuote({ ...REQ, createdAt: '2026-12-01T09:00:00Z' }, CLOUD), true);
+  const o = global.printLog[0];
+  assert.equal(o.intakeId, 'IN1');
+  assert.equal(o.intakeAt, '2026-12-01T09:00:00.000Z');
+  assert.equal(o.attachedFiles[0].fromVisitor, true);
+  assert.equal(o.internalNotes, '↳ intake.requests', 'the button’s quote is not called automatic');
+});
+
+test('a second import of the same request makes no second quote: it only deletes the request', async () => {
+  const calls = stubApp(TAKEN);
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  assert.equal(await importIntakeAsQuote(REQ, CLOUD), true);
+  assert.equal(await importIntakeAsQuote(REQ, CLOUD), true);
+  assert.equal(global.printLog.length, 1);
+  assert.deepEqual(calls, [['take', 'IN1'], ['delete', 'IN1'], ['delete', 'IN1']], 'no second download either');
+});
+
+test('a file with no name is still taken before the delete', async () => {
+  const seen = [];
+  const calls = stubApp((o) => { seen.push(o.file); return TAKEN(); });
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  const req = { ...REQ, payload: { ...REQ.payload, file: { bytes: BYTES.length, sha256: SHA } } };
+  assert.equal(await importIntakeAsQuote(req, CLOUD), true);
+  assert.deepEqual(calls, [['take', 'IN1'], ['delete', 'IN1']]);
+  assert.equal(seen[0].name, 'model');
+  assert.equal(seen[0].sha256, SHA);
+});
+
+test('the automatic pass leaves a file lost before its expiry for a person; the button takes it with a note', async () => {
+  const early = { ...REQ, payload: { ...REQ.payload, file: { ...REQ.payload.file, expiresAt: new Date(Date.now() + 9 * 86400000).toISOString() } } };
+  let calls = stubApp(() => ({ ok: true, gone: true }));
+  const { takeIntakeAsQuote, importIntakeAsQuote } = require('../renderer/integrations.js');
+  assert.deepEqual(await takeIntakeAsQuote(early, CLOUD, true), { ok: false, code: 'missing-early' });
+  assert.deepEqual(calls, [['take', 'IN1']]);
+  assert.equal(global.printLog.length, 0);
+  calls = stubApp(() => ({ ok: true, gone: true }));
+  assert.equal(await importIntakeAsQuote(early, CLOUD), true);
+  assert.match(global.printLog[0].notes, /intake\.file_gone_note/);
+});
+
+test('the automatic pass labels its quote and reports a delete that did not go through', async () => {
+  stubApp(TAKEN);
+  global.flushSave = async () => true;
+  global.window.hubAPI.cloudIntakeDelete = async () => ({ ok: false, error: 'HTTP 503' });
+  const { takeIntakeAsQuote } = require('../renderer/integrations.js');
+  const r = await takeIntakeAsQuote(REQ, CLOUD, true);
+  assert.equal(r.ok, true);
+  assert.equal(r.drained, false);
+  assert.equal(global.printLog[0].internalNotes, '↳ intake.requests · qfe.auto_imported');
+});
+
+test('the automatic pass deletes only on a CONFIRMED save; a save that cannot say keeps the request (the button still deletes)', async () => {
+  let calls = stubApp(TAKEN);
+  global.flushSave = async () => { calls.push(['save']); return undefined; };   // main before lan-owed-retry
+  const { takeIntakeAsQuote, importIntakeAsQuote } = require('../renderer/integrations.js');
+  const r = await takeIntakeAsQuote(REQ, CLOUD, true);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'unconfirmed');
+  assert.deepEqual(calls, [['take', 'IN1'], ['save']], 'never deleted');
+  assert.equal(global.printLog.length, 1, 'the quote is made');
+  assert.equal(r.jobId, global.printLog[0].id);
+  // A second automatic pass: the quote is found, and still not deleted.
+  calls.length = 0;
+  assert.equal((await takeIntakeAsQuote(REQ, CLOUD, true)).code, 'unconfirmed');
+  assert.deepEqual(calls, [['save']]);
+  // The button, with a person watching, finds it and deletes (undefined is not a failure).
+  calls.length = 0;
+  assert.equal(await importIntakeAsQuote(REQ, CLOUD), true);
+  assert.deepEqual(calls, [['save'], ['delete', 'IN1']]);
+  assert.equal(global.printLog.length, 1);
+  // And a brand-new request by the button on that Khayt is deleted as before.
+  calls = stubApp(TAKEN);
+  global.flushSave = async () => undefined;
+  assert.equal(await importIntakeAsQuote({ ...REQ, id: 'IN9' }, CLOUD), true);
+  assert.deepEqual(calls, [['take', 'IN9'], ['delete', 'IN9']]);
 });

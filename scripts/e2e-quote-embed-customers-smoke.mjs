@@ -16,6 +16,7 @@
  * Run: npm run test:e2e:quoteembed   (CI wraps it in xvfb-run)
  */
 import http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import { launchApp, dismissWizard, makeUserDataDir } from './e2e/helpers.mjs';
 
@@ -31,6 +32,14 @@ let embed = {
   month: { month: '2026-12', quotes: 12, requests: 4 },
   footer: { hide: false, canHide: true, shown: true },
 };
+// Parity 9: one quote-form request with a kept file, and one store order that
+// must never be imported by itself.
+const MODEL = Buffer.from('solid e2e\nendsolid e2e\n');
+const MODEL_SHA = (await import('node:crypto')).createHash('sha256').update(MODEL).digest('hex');
+let intake = [
+  { id: 'q1', createdAt: '2026-12-01T09:00:00Z', payload: { source: 'quote-form', title: 'Shelf bracket', name: 'Sara Example', contact: 'sara@example.com', file: { name: 'bracket.stl', bytes: MODEL.length, sha256: MODEL_SHA } } },
+  { id: 's1', createdAt: '2026-12-01T09:01:00Z', payload: { source: 'salla', ref: 'S-1001', title: 'A store order' } },
+];
 const server = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (c) => { raw += c; });
@@ -45,6 +54,11 @@ const server = http.createServer((req, res) => {
     if (req.url === '/v1/shops/shop1/embed' && req.method === 'GET') return send(200, withLinks());
     if (req.url === '/v1/shops/shop1/embed' && req.method === 'PUT') { embed = { ...embed, enabled: body.enabled, origins: body.origins }; return send(200, withLinks()); }
     if (req.url.startsWith('/v1/shops/shop1/customers')) return send(204);
+    if (req.url === '/v1/shops/shop1/intake' && req.method === 'GET') return send(200, { items: intake });
+    if (/^\/v1\/shops\/shop1\/intake\/q[12]\/file$/.test(req.url) && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'x-content-sha256': MODEL_SHA }); return res.end(MODEL);
+    }
+    if (req.url.startsWith('/v1/shops/shop1/intake/') && req.method === 'DELETE') { intake = intake.filter((x) => !req.url.endsWith('/' + x.id)); return send(200, { ok: true }); }
     void base;
     send(200, { ok: true, items: [] });
   });
@@ -52,7 +66,8 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}`;
 
-const { electronApp, window } = await launchApp(makeUserDataDir());
+const userData = makeUserDataDir();
+const { electronApp, window } = await launchApp(userData);
 let failed = false;
 const shot = async (name, sel) => { if (shots) { await window.waitForTimeout(500); await window.locator(sel).screenshot({ path: path.join(shots, name + '.png') }); } };
 try {
@@ -102,6 +117,58 @@ try {
   ok(await waitFor(() => window.evaluate(() => /needs the Studio plan/.test(document.getElementById('quoteFormEmbedSection').textContent))), 'refused (402) with the reason');
   ok(await window.evaluate(() => document.getElementById('qfe_footer').getAttribute('aria-checked') === 'false'), 'and the switch is put back');
   await shot('quote-form-en', '#quoteFormEmbedSection');
+
+  // ── Parity 9: import requests as quotes automatically ──
+  ok(await window.evaluate(() => document.getElementById('qfe_auto') && document.getElementById('qfe_auto').getAttribute('aria-checked') === 'false'), 'the auto-import switch is in the card, off');
+  ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0), 'off: a pass imports nothing');
+  ok(!seen.some((s) => s.url.startsWith('/v1/shops/shop1/intake')), 'off: the queue is not even read');
+  await window.click('#qfe_auto');
+  ok(await window.evaluate(() => localStorage.getItem('khayt.quoteForm.autoImport') === '1' && document.getElementById('qfe_auto').getAttribute('aria-checked') === 'true'), 'on, for this computer');
+  // Unattended, a request is deleted only on a save the store CONFIRMS
+  // (flushSave() === true, renderer/app-state.js since #2895).
+  const confirms = await window.evaluate(async () => (await flushSave()) === true);
+  ok(confirms, 'a save says it landed (flushSave resolves true)');
+  ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 1), 'a pass brings the quote-form request in');
+  ok(seen.some((s) => s.method === 'GET' && s.url === '/v1/shops/shop1/intake/q1/file'), 'its file was downloaded');
+  const fileAt = seen.findIndex((s) => s.url === '/v1/shops/shop1/intake/q1/file');
+  const delAt = seen.findIndex((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q1');
+  ok(delAt > fileAt && fileAt >= 0, 'and only then the request deleted');
+  ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/s1'), 'the store order is left alone');
+  const q = await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q1'); return o && { status: o.status, sent: o.quoteSentAt, at: o.intakeAt, files: o.attachedFiles, note: o.internalNotes }; });
+  ok(q && q.status === 'quote' && q.sent === null, 'a quote, not sent to anyone');
+  ok(q && q.at === '2026-12-01T09:00:00.000Z', 'stamped with the request and when it was filed');
+  ok(q && q.files.length === 1 && q.files[0].fromVisitor === true && q.files[0].size === MODEL.length, 'the checked file is attached, marked as the visitor\'s');
+  ok(q && /imported automatically/.test(q.note), 'labelled as imported automatically');
+  const onDisk = await window.evaluate(async () => { const s = await window.hubAPI.loadStore(); return !!(s && (s.printLog || []).some((o) => o.intakeId === 'q1')); });
+  ok(onDisk, 'the quote is in the book on disk');
+  ok(await waitFor(() => window.evaluate(() => /1 request came in as a quote/.test(document.getElementById('quoteFormEmbedSection').textContent))), 'the card says what came in');
+  ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0) && (await window.evaluate(() => printLog.filter((x) => x.intakeId === 'q1').length)) === 1, 'a second pass makes nothing twice');
+  await shot('quote-form-auto-en', '#quoteFormEmbedSection');
+
+  // A save that really fails on disk (the book's path made a folder, so the
+  // write cannot land) deletes nothing on Khayt Cloud: the request and the
+  // customer's file stay.
+  {
+    intake.push({ id: 'q2', createdAt: '2026-12-01T10:00:00Z', payload: { source: 'quote-form', title: 'Hinge', name: 'Sam Sample', contact: 'sam@example.com', file: { name: 'bracket.stl', bytes: MODEL.length, sha256: MODEL_SHA } } });
+    const book = path.join(userData, 'khayt-store.json');
+    const kept = book + '.e2e-kept';
+    fs.renameSync(book, kept);
+    fs.mkdirSync(book); fs.writeFileSync(path.join(book, 'x'), 'not a book');
+    try {
+      ok(await window.evaluate(async () => (await flushSave()) === false), 'with the disk refusing, a save says false');
+      ok(await window.evaluate(async () => (await quoteFormAutoImportPass()) === 0), 'a failed save: the pass counts nothing in');
+      ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q2'), 'and nothing is deleted on Khayt Cloud');
+      ok(intake.some((x) => x.id === 'q2'), 'the request is still there, with its file');
+      // The Import button, pressed while the disk still refuses: no delete either.
+      ok((await window.evaluate((it) => importIntakeAsQuote(it, settings.cloud), intake.find((x) => x.id === 'q2'))) === false, 'Import pressed by hand while the disk still refuses: refused');
+      ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q2'), 'Import pressed by hand while the save fails deletes nothing either');
+      ok(await window.evaluate(() => /could not be saved/.test(document.getElementById('quoteFormEmbedSection').textContent)), 'and the card says why');
+    } finally {
+      fs.rmSync(book, { recursive: true, force: true });
+      fs.renameSync(kept, book);
+    }
+    ok(await window.evaluate(async () => (await flushSave()) === true), 'the disk back: saves land again');
+  }
 
   // ── B: customer records ──
   ok(await window.evaluate(() => document.getElementById('cr_enable').getAttribute('aria-checked') === 'false'), 'customer records start off');
