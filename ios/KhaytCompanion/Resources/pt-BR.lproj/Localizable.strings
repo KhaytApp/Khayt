@@ -1722,6 +1722,7 @@
 "tray.why.read-only" = "O Mac está mostrando a loja de exemplo, que não pode ser alterada.";
 "tray.why.not-saved" = "O Mac não conseguiu salvar agora. Tente de novo.";
 "tray.why.busy" = "O app no Mac está iniciando. Tente de novo em instantes.";
+"tray.why.in-flight" = "O Mac ainda está adicionando. Tente de novo daqui a pouco.";
 "tray.why.role-scope" = "A função deste telefone não permite isso. Pergunte ao proprietário.";
 "tray.why.device-key-required" = "Este telefone precisa parear com o Mac de novo primeiro.";
 "tray.why.no-trays" = "Esta impressora não tem etiqueta para ler ali agora.";

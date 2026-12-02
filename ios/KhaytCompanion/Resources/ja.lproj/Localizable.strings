@@ -1722,6 +1722,7 @@
 "tray.why.read-only" = "Mac はサンプルショップを表示中で、変更できません。";
 "tray.why.not-saved" = "Mac が今は保存できませんでした。もう一度お試しください。";
 "tray.why.busy" = "Mac のアプリが起動中です。少ししてからお試しください。";
+"tray.why.in-flight" = "Mac がまだ追加しています。しばらくしてからもう一度お試しください。";
 "tray.why.role-scope" = "この電話の役割ではできません。オーナーに確認してください。";
 "tray.why.device-key-required" = "先にこの電話を Mac と再度ペアリングしてください。";
 "tray.why.no-trays" = "このプリンタには現在そこで読み取れるタグがありません。";

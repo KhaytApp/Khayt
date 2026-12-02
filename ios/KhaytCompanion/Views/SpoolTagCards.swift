@@ -24,6 +24,8 @@ struct SpoolTagCards: View {
     /// stay, each says so.
     @State private var answering = true
     @State private var working: Int?
+    /// Names this screen's asks for their Idempotency-Key (`setTraySpool`).
+    @State private var form = UUID().uuidString
     @State private var notes: [Int: String] = [:]
     /// The head whose actions are open.
     @State private var asking: PrinterTray?
@@ -254,7 +256,7 @@ struct SpoolTagCards: View {
         guard working == nil else { return }
         working = tray.head
         defer { working = nil }
-        let outcome = await api.setTraySpool(machineId: machineId, head: tray.head, seen: tray.key, what)
+        let outcome = await api.setTraySpool(machineId: machineId, head: tray.head, seen: tray.key, what, form: form)
         switch outcome {
         case .linked:
             notes[tray.head] = L10n.tr("tray.done.linked")

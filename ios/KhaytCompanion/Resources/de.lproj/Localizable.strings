@@ -1722,6 +1722,7 @@
 "tray.why.read-only" = "Der Mac zeigt den Beispiel-Shop, der nicht geändert werden kann.";
 "tray.why.not-saved" = "Der Mac konnte es gerade nicht speichern. Versuchen Sie es erneut.";
 "tray.why.busy" = "Die App auf dem Mac startet gerade. Versuchen Sie es gleich noch einmal.";
+"tray.why.in-flight" = "Der Mac fügt sie noch hinzu. Versuche es gleich noch einmal.";
 "tray.why.role-scope" = "Die Rolle dieses Telefons erlaubt das nicht. Fragen Sie den Inhaber.";
 "tray.why.device-key-required" = "Dieses Telefon muss zuerst erneut mit dem Mac gekoppelt werden.";
 "tray.why.no-trays" = "Dieser Drucker hat dort jetzt kein lesbares Etikett.";

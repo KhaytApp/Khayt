@@ -1722,6 +1722,7 @@
 "tray.why.read-only" = "The Mac is showing the sample shop, which cannot be changed.";
 "tray.why.not-saved" = "The Mac could not save it just now. Try again.";
 "tray.why.busy" = "The app on the Mac is starting. Try again in a moment.";
+"tray.why.in-flight" = "The Mac is still adding it. Try again in a moment.";
 "tray.why.role-scope" = "This phone's role cannot do that. Ask the owner.";
 "tray.why.device-key-required" = "This phone needs to pair with the Mac again first.";
 "tray.why.no-trays" = "This printer has no tag to read there now.";
