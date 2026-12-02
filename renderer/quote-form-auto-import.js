@@ -84,6 +84,10 @@
       for (const it of Q.candidates(items, state.gaveUp, inFlight)) {
         // Switched off part-way through a pass: stop at the next request.
         if (!isOn()) break;
+        // Looked at again for EACH request, as the Mac's `where` clause is: the
+        // Import button may have taken this one while an earlier one downloaded.
+        // Its in-flight mark is the button's, and only the button clears it.
+        if (inFlight.has(it.id) || state.gaveUp.has(it.id)) continue;
         inFlight.add(it.id);
         let r;
         try { r = await global.takeIntakeAsQuote(it, c, true); }

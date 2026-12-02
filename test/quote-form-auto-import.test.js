@@ -176,6 +176,19 @@ test('a request the button is importing right now is left to the button', async 
   assert.deepEqual(c.calls, [['list']]);
 });
 
+test('Import clicked on a later request while the pass downloads an earlier one: the pass leaves it, and leaves the button its mark', async () => {
+  const c = app({ on: true, items: [req('r1'), req('r2')] });
+  await shown(c);
+  const orig = c.w.hubAPI.cloudIntakeTakeFile;
+  // The shop clicks Import on r2 while the pass is busy with r1.
+  c.w.hubAPI.cloudIntakeTakeFile = async (o) => { if (o.id === 'r1') c.w.intakeInFlight.add('r2'); return orig(o); };
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1);
+  assert.ok(!c.calls.some((x) => x[1] === 'r2'), 'r2 is not downloaded, saved or deleted by the pass');
+  assert.equal(c.w.printLog.length, 1);
+  assert.ok(c.w.intakeInFlight.has('r2'), "the button's in-flight mark is not cleared by the pass");
+  assert.ok(!c.w.intakeInFlight.has('r1'), 'the pass clears only what it marked');
+});
+
 test('a problem that is no longer waiting stops being shown', async () => {
   let items = [req('bad')];
   const c = app({ on: true, items: () => items, take: () => ({ ok: false, error: 'nope' }) });
