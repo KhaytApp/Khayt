@@ -130,7 +130,7 @@ struct LanConnectorQueueTests {
     func gate() async throws {
         let (off, offRoot) = try await R.bench(enabled: false)
         defer { off.stop(); try? FileManager.default.removeItem(at: offRoot) }
-        #expect(try await Self.queue(off, try R.enrol(off)).0.status == 404)
+        #expect(try await Self.queue(off, try R.enrol(off)).0.status == 403)
 
         let (bench, root) = try await R.bench()
         defer { bench.stop(); try? FileManager.default.removeItem(at: root) }

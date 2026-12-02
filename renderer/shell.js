@@ -127,7 +127,7 @@ function appendStackedModal(innerHtml, { zIndex = 10050 } = {}) {
   return overlay;
 }
 
-function confirmModal(message, { okText, cancelText, danger = false } = {}) {
+function confirmModal(message, { okText, cancelText, danger = false, title } = {}) {
   return new Promise(resolve => {
     const mount = $('#modalMount');
     const overlay = document.createElement('div');
@@ -135,7 +135,7 @@ function confirmModal(message, { okText, cancelText, danger = false } = {}) {
     overlay.style.zIndex = '10050';
     overlay.innerHTML = `
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
-          <h3 id="confirmModalTitle">${escapeHtml(t('common.confirm'))}</h3>
+          <h3 id="confirmModalTitle">${escapeHtml(title || t('common.confirm'))}</h3>
           <!-- pre-line so a message can use a blank line to separate the question
                from what the user needs to know before answering it. Runs of
                spaces still collapse, so single-line messages render unchanged. -->

@@ -17,6 +17,15 @@ extension Shop {
         slicerUploads = SlicerInbox.list(root: root)
     }
 
+    /// The same, with the folder read OFF the main actor: up to a hundred
+    /// files and their sidecars, read on every screen open and every arrival
+    /// (launch review item 7, Dec 1). What every async caller uses; the sync
+    /// one stays for a single discard.
+    func reloadSlicerInbox() async {
+        guard let root = slicerInboxRoot else { slicerUploads = []; return }
+        slicerUploads = await Task.detached(priority: .userInitiated) { SlicerInbox.list(root: root) }.value
+    }
+
     /// File one upload: its figures read by the library's own reader
     /// (`SlicerFigures`), then moved into the inbox off the main actor. Static
     /// and handed everything, so a test runs exactly this against a scratch
@@ -43,7 +52,7 @@ extension Shop {
             slicerUploads.removeAll { $0.id == item.id }
             slicerUploads.insert(item, at: 0)
         } catch is SlicerInbox.Duplicate {
-            refreshSlicerInbox()
+            await reloadSlicerInbox()
             slicerDuplicate = name
         }
     }
@@ -119,7 +128,7 @@ extension Shop {
         let url = SlicerInbox.file(of: item, root: root)
         guard let hash = await PinWork.run({ try? LibraryImport.contentHash(of: url) }) ?? nil else {
             slicerInboxProblem = words.callIt("mac.su_gone")
-            refreshSlicerInbox()
+            await reloadSlicerInbox()
             return
         }
         if !files.contains(where: { $0.contentHash == hash }) {
@@ -130,7 +139,7 @@ extension Shop {
             return
         }
         SlicerInbox.remove(item, root: root)
-        refreshSlicerInbox()
+        await reloadSlicerInbox()
         if let asQuote {
             let carried = Self.slicerCarried(item)
             if showingSlicerInbox {

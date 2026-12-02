@@ -73,7 +73,7 @@
 /* Dark. Only the colours change — the geometry and the type scale are one
    set of numbers in the Mac app and stay one set here. */
 [data-theme="dark"] {
-  --khayt-brand: #4c97f0;
+  --khayt-brand: #6fb0ff;
   --khayt-on-brand: #0b1622;
   --khayt-thread: #f2a541;
   --khayt-done: #4fbfa0;
@@ -107,7 +107,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --khayt-brand: #4c97f0;
+    --khayt-brand: #6fb0ff;
     --khayt-on-brand: #0b1622;
     --khayt-thread: #f2a541;
     --khayt-done: #4fbfa0;

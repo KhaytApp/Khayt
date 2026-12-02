@@ -276,11 +276,21 @@ The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`, below)
 > ([`lib/main/phone-pairing.js`](../lib/main/phone-pairing.js)) with the connector's
 > prefixes ([`lib/main/connector-pairing.js`](../lib/main/connector-pairing.js)); its
 > routes are [`lib/main/connector-routes.js`](../lib/main/connector-routes.js).
-> **Off by default on both.** On the Mac, the `connectorPairing` defaults switch; on
-> Windows/Linux, main reads `KHAYT_CONNECTOR_PAIRING=1` from the environment at launch
-> (nothing the window sends can switch it on). While it is off the desktop answers
-> every `/api/connectors/*` path, the pairing included, with the ordinary **404**; the
-> Mac answers the pairing `403 pairing-closed` and the rest 404.
+> **On by default since the plugin's launch (Nov 30), on both**, and answered only
+> while the shop has **"Accept files from slicers"** on (Connected apps; one switch for
+> the plugin and the OctoPrint upload, signed off by Turki). On Windows/Linux the switch
+> is `slicerUploadAccept` in `khayt-slicer-settings.json` beside the app's data (never
+> the book); a developer can still switch the whole feature off with
+> `KHAYT_CONNECTOR_PAIRING=0`, read by main at launch (nothing the window sends can
+> switch it on). While **"Accept files from slicers"** is off the desktop answers every
+> `/api/connectors/*` path, the pairing and the streamed file's head included, with
+> **`403 {"ok":false,"reason":"connectors-off","error":…}`** (since Dec 1), so a paired
+> plugin can tell "switched off" from a Khayt too old to have these routes; a Host that
+> is not this computer's is still `421` first. With the feature itself off
+> (`KHAYT_CONNECTOR_PAIRING=0`) every path is the ordinary **404**. The Mac answers the
+> pairing `403 pairing-closed` and the rest 404.
+
+**A slicer is not signed out by a PIN change** (the desktop, since Dec 2): it pairs by its check number and holds no PIN, as a phone paired by code does, so a new owner PIN, or "Accept files from slicers" off and on again (which clears and remakes the PIN it made), keeps it paired. **Remove** still signs it out (`device-revoked`). The Mac signs a slicer out on a PIN change until it follows.
 
 A **connector** (Khayt for OrcaSlicer) signs its requests exactly as a phone
 does, but its key opens `/api/connectors/*` and nothing else: any other route
@@ -346,7 +356,7 @@ and the nonce base64, standard and padded, of the raw bytes), joined with
 
 ### The connector's own routes — a paired plugin sends its slices (both apps)
 
-All dark (the ordinary 404) while "Pair a slicer" is off. Exact paths, a
+All dark (the ordinary 404) while "Pair a slicer" is off; on the desktop, 403 `connectors-off` while "Accept files from slicers" is off (above). Exact paths, a
 connector's signed request only: unsigned is 401, a phone's key, the PIN or an
 API token 403 `connector-only`. Every answer to a verified request carries
 `x-khayt-reply-mac` = base64 `HMAC-SHA256(K, "khayt-reply-v1\n" + requestNonce +
@@ -362,7 +372,7 @@ verify. Per connector: 600 requests, 30 announces and 30 files an hour (429 with
 | `PUT /api/connectors/slices/{sliceId}/file` | the raw file, exact `Content-Length`, `x-khayt-content-sha256` | 201 `{sliceId, state:"in-inbox"}`; 422 `hash-mismatch` (`retry` once) |
 | `GET /api/connectors/slices/{sliceId}` | none | `{sliceId, state}`: `awaiting-file`, `in-inbox`, `left-inbox`, `expired` |
 | `GET /api/connectors/queue` | none | 200 sealed `{v, at, shop:{name}, jobs:[{id, number, stage, machine, file}], machines:[{id, name, state}], inbox:{waiting}, more?}` with `ETag`; 304 on a matching `If-None-Match`; 1 per 10 s |
-| `POST /api/connectors/price` | sealed slice facts, ≤ 8 KB opened: `{v, qty, timeSec, filaments:[{type, colour, grams}], printer:{preset}}` | 200 sealed `{prices:"off"}` when the shop's "Show prices in OrcaSlicer" is off or this device has no grant; `{prices:"on", currency, qty, unit, total, rounded, basis}` for the `price` grant, with `round:{step}` only when `rounded` is true; plus `cost:{unit, total}` and `margin:{pct, pctOnCost, amount}` for `cost` (`pctOnCost` is absent when the cost shows as 0.00; `amount` is `total − cost.total` to the cent); `{prices:"on", unpriced:"no-material"\|"no-currency"\|"bad-facts"}`; 120 an hour |
+| `POST /api/connectors/price` | sealed slice facts, ≤ 8 KB opened: `{v, qty, timeSec, filaments:[{type, colour, grams}], printer:{preset}}` | 200 sealed `{prices:"off"}` when the shop's "Show prices in OrcaSlicer" is off or this device has no grant, and **always on the desktop until prices ship** (v1.1 of the plugin; main's `KHAYT_CONNECTOR_PRICES=1`, as the Mac's `pricesShipped`); `{prices:"on", currency, qty, unit, total, rounded, basis}` for the `price` grant, with `round:{step}` only when `rounded` is true; plus `cost:{unit, total}` and `margin:{pct, pctOnCost, amount}` for `cost` (`pctOnCost` is absent when the cost shows as 0.00; `amount` is `total − cost.total` to the cent); `{prices:"on", unpriced:"no-material"\|"no-currency"\|"bad-facts"}`; 120 an hour |
 
 **Sealed capture.** `{"v":1,"alg":"A256GCM","nonce":b64(12 bytes),"ct":b64(ciphertext ‖ 16-byte tag)}`
 under `HKDF-SHA256(K, salt "khayt-connector-seal-v1", info connectorId)`, AAD
@@ -1771,11 +1781,15 @@ Defined in `preload.js`:
 
 Renderer handlers: `renderer/app-boot.js` (`onLanSpoolAdded`, `onLanOrderUpdated`).
 
-## Out of scope for companion v1
+## What the phone does not do yet
 
-Calculator, ZATCA, invoicing, CRM, analytics, settings editor, cloud sync, local offline DB. Use the desktop app or LAN PWA for those flows.
+Since Dec 1 2026 the iPhone is meant to reach full parity with the Mac and the
+desktop; the list of what it still lacks, and the order it is being closed in, is
+"Not on the phone yet" in [IOS_COMPANION.md](./IOS_COMPANION.md). The phone already
+holds a local book, runs the calculator, ZATCA QR reading, invoices and proformas,
+and cloud sync, which this section once listed as out of scope.
 
 ## Related docs
 
-- [IOS_COMPANION.md](./IOS_COMPANION.md) — SwiftUI app architecture
+- [IOS_COMPANION.md](./IOS_COMPANION.md) — the iPhone app: architecture, features, and what it lacks yet
 - [ios/README.md](../ios/README.md) — build and run

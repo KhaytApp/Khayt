@@ -987,6 +987,12 @@ final class Activator: NSObject, NSApplicationDelegate {
                 NSApp.terminate(nil)
                 return
             }
+            // khaytapp.com/connectors' three pictures (`SnapshotConnectedApps.swift`).
+            if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_WEBSITE"] == "1", let shop = subject {
+                await captureConnectorsWebsite(shop, into: dir, dark: dark)
+                NSApp.terminate(nil)
+                return
+            }
             // Machine profit with the success figures, page 25 frame 5 (`SnapshotSuccessRate.swift`).
             if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_SUCCESS"] == "1", let shop = subject {
                 await captureSuccessRate(shop, into: dir, dark: dark)
