@@ -75,6 +75,7 @@ extension Shop {
 
     /// Remember that this Mac located these models (`locatedHere`).
     func rememberLocated(_ ids: [String]) async {
+        // lock: callers — locateMissing
         guard !ids.isEmpty, let build = source.build else { return }
         _ = try? await StoreWriter.updateOffMain(build) { root in
             var settings = Self.settings(root)
