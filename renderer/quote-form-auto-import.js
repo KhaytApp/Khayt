@@ -30,7 +30,7 @@
     busy: false,
     last: null,       // { n, at } — the last pass that brought something in
     problems: [],     // [{ id, title, said }] — requests left for a person this session
-    deleteProblem: '',
+    undeleted: new Set(), // requests made quotes whose delete did not go through yet
     timer: null,
   };
 
@@ -83,7 +83,7 @@
       // dismissed by hand) stops being reported.
       const waiting = new Set(items.map((x) => x && x.id));
       state.problems = state.problems.filter((x) => waiting.has(x.id));
-      let undeleted = false;
+      for (const id of [...state.undeleted]) if (!waiting.has(id)) state.undeleted.delete(id);
       const inFlight = global.intakeInFlight instanceof Set ? global.intakeInFlight : new Set();
       for (const it of Q.candidates(items, state.gaveUp, inFlight)) {
         // Switched off part-way through a pass: stop at the next request.
@@ -106,10 +106,9 @@
           state.problems = state.problems.filter((x) => x.id !== it.id).concat([{ id: it.id, title: titleOf(it), said }]).slice(-3);
           continue;
         }
-        if (r.drained === false) undeleted = true;
+        if (r.drained === false) state.undeleted.add(it.id); else state.undeleted.delete(it.id);
         if (!r.already) made++;
       }
-      state.deleteProblem = undeleted ? t('qfe.auto_not_deleted', { place: t('intake.requests') }) : '';
       if (made > 0) {
         state.last = { n: made, at: Date.now() };
         if (typeof renderLogs === 'function') { try { renderLogs(); } catch { /* the list redraws on its next visit */ } }
@@ -169,7 +168,7 @@
         out.push(hint('✓ ' + line));
       } else if (!state.problems.length) out.push(hint(t('qfe.auto_every')));
       for (const p of state.problems) out.push(hint('⚠ ' + t('qfe.auto_kept', { title: p.title, why: p.said, place: t('intake.requests') }), 'qfe-warn'));
-      if (state.deleteProblem) out.push(hint('⚠ ' + state.deleteProblem, 'qfe-warn'));
+      if (state.undeleted.size) out.push(hint('⚠ ' + t('qfe.auto_not_deleted', { place: t('intake.requests') }), 'qfe-warn'));
     }
     return out.join('');
   }
@@ -185,8 +184,14 @@
     document.addEventListener('DOMContentLoaded', () => { const Q = I(); if (Q && isOn()) schedule(Q.PASS_FIRST_MS); });
   }
 
+  /** A request deleted on Khayt Cloud by anyone here (the button, or a later pass): its warning goes now, not at the next pass. */
+  function deleted(id) {
+    if (state.undeleted.delete(id)) redraw();
+  }
+
   Object.assign(global, {
     quoteFormAutoImportHtml,
+    quoteFormAutoImportDeleted: deleted,
     quoteFormAutoImportPass: pass,
     __quoteFormAutoImport: { state, isOn, setOn, schedule, stop, KEY },
   });

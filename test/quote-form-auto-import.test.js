@@ -294,6 +294,34 @@ test('the Import button, while another computer holds the request: refused, and 
   assert.ok(c.w.toasts.some((m) => /intake\.claimed_elsewhere/.test(m)));
 });
 
+test('a quote the shop deleted, from a request whose delete had failed, is never made again', async () => {
+  let delOk = false;
+  const c = app({ on: true, items: [req('r1')], del: () => (delOk ? { ok: true } : { ok: false, error: 'offline' }) });
+  await shown(c);
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1);
+  assert.equal(c.w.printLog.length, 1);
+  // The shop deletes the quote (spam); the request is still on Khayt Cloud.
+  c.w.printLog.length = 0;
+  delOk = true;
+  c.calls.length = 0;
+  assert.equal(await c.w.quoteFormAutoImportPass(), 0);
+  assert.equal(c.w.printLog.length, 0, 'not made again');
+  assert.deepEqual(c.calls.filter((x) => x[0] !== 'save'), [['list'], ['delete', 'r1']], 'no second download: only the delete it was owed');
+});
+
+test('"not deleted" goes as soon as the request is deleted by anyone here, not at the next pass', async () => {
+  let delOk = false;
+  const c = app({ on: true, items: [req('r1')], del: () => (delOk ? { ok: true } : { ok: false, error: 'offline' }) });
+  await shown(c);
+  await c.w.quoteFormAutoImportPass();
+  assert.match(c.el().textContent, /qfe\.auto_not_deleted/);
+  // The shop presses Import on it in Order requests: the quote is found, the delete goes through.
+  delOk = true;
+  assert.equal(await c.w.importIntakeAsQuote(req('r1'), c.w.settings.cloud), true);
+  await tick();
+  assert.doesNotMatch(c.el().textContent, /qfe\.auto_not_deleted/);
+});
+
 test('cannot reach the cloud: quiet, nothing written', async () => {
   const c = app({ on: true });
   await shown(c);
