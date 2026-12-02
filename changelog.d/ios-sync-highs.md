@@ -1,0 +1,1 @@
+- iPhone: a manager's phone no longer saves edits into its copy of the book that the Mac would refuse for good; it sends them through the role-checked routes (jobs, stage moves, spools, waste, expenses, the waiting list), and an edit only the owner's phone can make says so and changes nothing. A Mac refusing a phone's role is now shown, not retried in silence.

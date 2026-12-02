@@ -1796,3 +1796,6 @@
 "reports.paper.title" = "Compte de résultat";
 "reports.paper.failed" = "Le relevé n’a pas pu être créé.";
 "reports.paper.partial" = "Ce téléphone ne détient que le travail récent : les périodes plus anciennes manquent à ce relevé. Partagez le relevé complet depuis le Mac.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "Seul le téléphone du propriétaire peut faire cela : le Mac ne l’accepte que de lui, ou faites-le sur le Mac. Rien n’a été modifié.";

@@ -129,7 +129,8 @@ extension KhaytAPIClient {
     /// the shared shape, so both apps list it and the job stops offering an
     /// update it has sent.
     func logWhatsApp(orderId: String, text: String, milestone: String?, lang: String?, now: Date = Date()) async {
-        guard let book, let r = rows(for: orderId), case .string(let cid)? = r.client?["id"],
+        // Logged in the book only where this phone writes it (sync H1).
+        guard mayWriteBook, let book, let r = rows(for: orderId), case .string(let cid)? = r.client?["id"],
               let reader, let engine = try? await reader.sharedEngine(),
               let entry = try? await engine.whatsAppCommEntry(id: BookWriter.lanId("CMM", now: now), at: now, text: text,
                                                               orderId: orderId, milestone: milestone, lang: lang)
