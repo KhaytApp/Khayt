@@ -87,22 +87,25 @@ test('main: the window\'s save is built inside the chain, and main\'s copy publi
 
 // ── the window's backstop (renderer/lan-owed-drain.js settleOwedFromEvent) ──
 
-function windowWorld(pending) {
+function windowWorld(pending, { saveLands = true } = {}) {
   let settings = { lanOwed: pending };
   const ran = [];
+  const outbox = { done: [], failed: [] };   // what the window told main's outbox (the retry ladder's input)
   const sandbox = {
     console, printLog: [{ id: 'X', status: 'completed' }],
-    deductFilamentForOrder: () => {}, sendOwedCustomerUpdate: async () => {}, saveAll: () => {}, flushSave: async () => {},
+    deductFilamentForOrder: () => {}, sendOwedCustomerUpdate: async () => {}, saveAll: () => {},
+    flushSave: async () => saveLands,
     window: { hubAPI: {
       lanOwedList: async () => (settings === null ? null : { ok: true, pending: L.pending(settings) }),
-      lanOwedDone: async (ids) => { settings = L.markDone(settings, ids); return { ok: true }; },
+      lanOwedDone: async (ids) => { outbox.done.push(...ids); settings = L.markDone(settings, ids); return { ok: true }; },
+      lanOwedFailed: async (id, outcome) => { outbox.failed.push(id); return { ok: true }; },
     } },
   };
   sandbox.globalThis = sandbox;
   sandbox.KhaytLanOwed = L;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/lan-owed-drain.js'), 'utf8'), sandbox);
-  return { sandbox, ran, run: async (o, effs) => { ran.push(effs.map((e) => e.type)); }, lose: () => { settings = { lanOwed: [] }; }, unreadable: () => { settings = null; } };
+  return { sandbox, ran, outbox, run: async (o, effs) => { ran.push(effs.map((e) => e.type)); }, lose: () => { settings = { lanOwed: [] }; }, unreadable: () => { settings = null; } };
 }
 
 test('backstop: the entry is in main\'s outbox: drained, nothing run from the payload', async () => {
@@ -136,4 +139,22 @@ test('backstop: the outbox cannot be read: nothing run from the payload (the dra
   const r = await w.sandbox.settleOwedFromEvent(OWED[0].id, { id: 'X' }, [{ type: 'customer_update' }], w.run);
   assert.equal(r, 'skipped');
   assert.deepEqual(w.ran, []);
+});
+
+// ── with the retry ladder (#2895): the backstop and "nothing done unless the save landed" agree ──
+
+test('a backstop run is never handed to the retry ladder, and marks nothing done in main\'s outbox', async () => {
+  const w = windowWorld([]);
+  const r = await w.sandbox.settleOwedFromEvent('X:completed@1', { id: 'X' }, [{ type: 'customer_update' }], w.run);
+  assert.equal(r, 'ran-from-payload');
+  assert.deepEqual(w.outbox, { done: [], failed: [] }, 'not in the outbox: nothing for the ladder to retry, nothing marked');
+});
+
+test('an entry the drain left owed because the save did not land is retried by the drain, never run from a payload', async () => {
+  const w = windowWorld(OWED, { saveLands: false });
+  await w.sandbox.drainLanOwed();
+  assert.deepEqual(w.outbox.done, [], 'the save did not land: nothing marked done');
+  const r = await w.sandbox.settleOwedFromEvent(OWED[0].id, { id: 'X' }, [{ type: 'customer_update' }], w.run);
+  assert.equal(r, 'drained', 'still owed in the outbox: the drain owns it');
+  assert.deepEqual(w.ran, [], 'not run a second time from the payload');
 });
