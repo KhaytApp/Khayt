@@ -1821,6 +1821,11 @@
 "vault.err.other" = "Khayt Cloud 的响应不符合预期。请重试。";
 "vault.download.failed" = "无法下载文件。";
 "vault.link.failed" = "无法生成链接。";
+"vault.links.turn_off.title" = "关闭此链接？";
+"vault.links.turn_off.explain" = "任何人都无法再打开或通过它下载。正在进行的下载可能会在 15 分钟内完成。此操作无法撤销。";
+"vault.links.half_made" = "未完成：请关闭";
+"vault.err.incomplete" = "并非所有文件都能添加，因此链接已取消。未分享任何内容。请重试。";
+"vault.err.incomplete_live" = "并非所有文件都能添加，且未完成的链接无法取消。请打开“链接”并关闭它。";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "报表";
 "reports.sub" = "利润、现金与展望";

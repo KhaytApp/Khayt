@@ -66,6 +66,9 @@ struct PhoneVaultLink: Identifiable, Equatable {
     let password: Bool
     /// This phone holds the secret, so Copy link works.
     let madeHere: Bool
+    /// Made here but not finished (not every file was added, and the clean-up
+    /// did not reach the cloud): it may be live, so it is shown to be turned off.
+    var halfMade = false
     var id: String { grantId }
 }
 
@@ -166,11 +169,14 @@ extension KhaytAPIClient {
         if isSampleShop { return SampleVault.links }
         guard let links = vaultLinks() else { return [] }
         var out: [PhoneVaultLink] = []
-        for g in try await links.list() {
-            let madeHere = await links.link(g.grantId) != nil
+        // `tidy`, as the Mac's Links sheet: a dead link's secret is forgotten,
+        // a half-made one past its grace is revoked, and each says what it is here.
+        let (grants, local) = await links.tidy(try await links.list())
+        for g in grants {
             out.append(PhoneVaultLink(grantId: g.grantId, names: g.items.map { names[$0.fileId] ?? "—" },
                                       state: g.state.rawValue, used: g.used, maxDownloads: g.limits.maxDownloads,
-                                      expiresAt: g.expiresAt, password: g.password, madeHere: madeHere))
+                                      expiresAt: g.expiresAt, password: g.password,
+                                      madeHere: local[g.grantId] == .copyable, halfMade: local[g.grantId] == .incomplete))
         }
         return out.sorted { $0.grantId > $1.grantId }
     }
@@ -201,6 +207,10 @@ extension KhaytAPIClient {
         case VaultClient.Failure.vaultOver: return L10n.tr("vault.err.over")
         case VaultLinks.Failure.weakPassword: return L10n.format("vault.err.weak_password", VaultCrypto.linkPasswordMinimum)
         case VaultLinks.Failure.secretNotHere: return L10n.tr("vault.err.other_device")
+        // A clean-up that failed is not "nothing was shared": the half-made
+        // link is live until it is turned off (the Mac's `linkProblem`).
+        case VaultLinks.Failure.incomplete(_, _, _, let revoked, _):
+            return L10n.tr(revoked ? "vault.err.incomplete" : "vault.err.incomplete_live")
         default: return L10n.tr("vault.err.other")
         }
     }

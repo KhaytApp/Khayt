@@ -1821,6 +1821,11 @@
 "vault.err.other" = "Khayt Cloud hat nicht wie erwartet geantwortet. Versuche es erneut.";
 "vault.download.failed" = "Die Datei konnte nicht geladen werden.";
 "vault.link.failed" = "Der Link konnte nicht erstellt werden.";
+"vault.links.turn_off.title" = "Diesen Link ausschalten?";
+"vault.links.turn_off.explain" = "Niemand kann ihn mehr öffnen oder darüber herunterladen. Ein bereits laufender Download kann innerhalb von 15 Minuten noch abgeschlossen werden. Das lässt sich nicht rückgängig machen.";
+"vault.links.half_made" = "halb erstellt: ausschalten";
+"vault.err.incomplete" = "Es konnten nicht alle Dateien hinzugefügt werden, daher wurde der Link abgebrochen. Nichts wurde geteilt. Versuche es erneut.";
+"vault.err.incomplete_live" = "Es konnten nicht alle Dateien hinzugefügt werden, und der halb erstellte Link ließ sich nicht abbrechen. Öffne „Links“ und schalte ihn aus.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Berichte";
 "reports.sub" = "Gewinn, Geldfluss und Ausblick";

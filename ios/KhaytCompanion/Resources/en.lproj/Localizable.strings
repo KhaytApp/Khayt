@@ -1821,6 +1821,11 @@
 "vault.err.other" = "Khayt Cloud did not answer as expected. Try again.";
 "vault.download.failed" = "The file could not be downloaded.";
 "vault.link.failed" = "The link could not be made.";
+"vault.links.turn_off.title" = "Turn off this link?";
+"vault.links.turn_off.explain" = "Nobody can open it or download from it again. A download already under way may finish within 15 minutes. This cannot be undone.";
+"vault.links.half_made" = "half-made: turn it off";
+"vault.err.incomplete" = "Not every file could be added, so the link was cancelled. Nothing was shared. Try again.";
+"vault.err.incomplete_live" = "Not every file could be added, and the half-made link could not be cancelled. Open Links and turn it off.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Reports";
 "reports.sub" = "Profit, cash and the outlook";

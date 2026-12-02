@@ -77,11 +77,33 @@ final class PhoneVaultTests: XCTestCase {
         XCTAssertEqual(VaultView.filter(files, "dental").map(\.fileId), ["sv-3"], "folder names are searched too")
     }
 
+    /// Review Dec 2, #2863 MED-1: every live link can be turned off from the
+    /// phone, the one it made included; an ended one cannot. A half-made link
+    /// says so, and a failed clean-up never reads "nothing was shared".
+    func testEveryLiveLinkCanBeTurnedOffAndAHalfMadeOneSaysSo() {
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        func link(_ state: String, here: Bool, half: Bool = false) -> PhoneVaultLink {
+            PhoneVaultLink(grantId: "g", names: ["a.3mf"], state: state, used: 0, maxDownloads: nil, expiresAt: nil,
+                           password: false, madeHere: here, halfMade: half)
+        }
+        XCTAssertTrue(VaultLinksPage.mayTurnOff(link("ok", here: true)), "made here")
+        XCTAssertTrue(VaultLinksPage.mayTurnOff(link("ok", here: false)))
+        XCTAssertTrue(VaultLinksPage.mayTurnOff(link("ok", here: false, half: true)))
+        XCTAssertFalse(VaultLinksPage.mayTurnOff(link("revoked", here: false)))
+        XCTAssertFalse(VaultLinksPage.mayTurnOff(link("expired", here: true)))
+        XCTAssertTrue(VaultLinksPage.subline(link("ok", here: false, half: true)).hasSuffix("half-made: turn it off"))
+        let live = VaultLinks.Failure.incomplete(grantId: "g", sent: 1, total: 2, revoked: false, why: "x")
+        let gone = VaultLinks.Failure.incomplete(grantId: "g", sent: 1, total: 2, revoked: true, why: "x")
+        XCTAssertTrue(KhaytAPIClient.vaultWords(live).contains("turn it off"))
+        XCTAssertTrue(KhaytAPIClient.vaultWords(gone).contains("Nothing was shared"))
+    }
+
     func testTheWordsAreInEveryLanguage() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
         let keys = en.keys.filter { $0.hasPrefix("vault.") }
-        XCTAssertEqual(keys.count, 54)
+        XCTAssertEqual(keys.count, 59)
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)

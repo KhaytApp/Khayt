@@ -327,6 +327,7 @@ struct VaultLinksPage: View {
     @State private var links: [PhoneVaultLink]?
     @State private var problem: String?
     @State private var copiedId: String?
+    @State private var confirming: PhoneVaultLink?
 
     var body: some View {
         ScrollView {
@@ -354,6 +355,15 @@ struct VaultLinksPage: View {
         .navigationTitle(L10n.tr("vault.links.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        // As the Mac's Revoke: asked first, because it cannot be undone.
+        .confirmationDialog(L10n.tr("vault.links.turn_off.title"),
+                            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                            titleVisibility: .visible, presenting: confirming) { link in
+            Button(L10n.tr("vault.links.turn_off"), role: .destructive) { Task { await turnOff(link) } }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(L10n.tr("vault.links.turn_off.explain"))
+        }
     }
 
     private func load() async {
@@ -372,18 +382,26 @@ struct VaultLinksPage: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            if link.state != "ok" {
+            if !Self.mayTurnOff(link) {
                 Text(L10n.tr("vault.links.ended")).font(.khayt(13, .semibold, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
-            } else if link.madeHere {
-                Button(L10n.tr(copiedId == link.grantId ? "vault.link.copied" : "vault.links.copy")) { Task { await copy(link) } }
-                    .font(.khayt(13, .semibold, relativeTo: .footnote))
             } else {
-                Button(L10n.tr("vault.links.turn_off"), role: .destructive) { Task { await turnOff(link) } }
-                    .font(.khayt(13, .semibold, relativeTo: .footnote))
+                // Every live link can be turned off here, the one this phone
+                // just made included (review Dec 2, #2863 MED-1).
+                HStack(spacing: 14) {
+                    if link.madeHere {
+                        Button(L10n.tr(copiedId == link.grantId ? "vault.link.copied" : "vault.links.copy")) { Task { await copy(link) } }
+                    }
+                    Button(L10n.tr("vault.links.turn_off"), role: .destructive) { confirming = link }
+                }
+                .font(.khayt(13, .semibold, relativeTo: .footnote))
+                .buttonStyle(.borderless)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
     }
+
+    /// A link still live in the cloud (or half-made, which may be) can be turned off.
+    nonisolated static func mayTurnOff(_ link: PhoneVaultLink) -> Bool { link.state == "ok" }
 
     nonisolated static func subline(_ link: PhoneVaultLink) -> String {
         var parts: [String] = []
@@ -396,7 +414,8 @@ struct VaultLinksPage: View {
         default:
             if let day = link.expiresAt.flatMap({ DueDateParser.display(String($0.prefix(10))) }) { parts.append(L10n.format("vault.links.expires", day)) }
         }
-        parts.append(L10n.tr(link.madeHere ? "vault.links.made_here" : "vault.links.made_elsewhere"))
+        parts.append(L10n.tr(link.halfMade ? "vault.links.half_made"
+                             : link.madeHere ? "vault.links.made_here" : "vault.links.made_elsewhere"))
         return parts.joined(separator: " · ")
     }
 

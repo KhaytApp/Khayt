@@ -1821,6 +1821,11 @@
 "vault.err.other" = "لم تُجب سحابة خيط كما هو متوقع. حاول مرة أخرى.";
 "vault.download.failed" = "تعذّر تنزيل الملف.";
 "vault.link.failed" = "تعذّر إنشاء الرابط.";
+"vault.links.turn_off.title" = "إيقاف هذا الرابط؟";
+"vault.links.turn_off.explain" = "لن يستطيع أحد فتحه أو التنزيل منه بعد الآن. قد يكتمل تنزيل جارٍ خلال 15 دقيقة. لا يمكن التراجع عن هذا.";
+"vault.links.half_made" = "ناقص: أوقفه";
+"vault.err.incomplete" = "تعذّرت إضافة كل الملفات، فأُلغي الرابط ولم يُشارَك شيء. حاول مرة أخرى.";
+"vault.err.incomplete_live" = "تعذّرت إضافة كل الملفات، وتعذّر إلغاء الرابط الناقص. افتح «الروابط» وأوقفه.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "التقارير";
 "reports.sub" = "الربح والنقد والتوقعات";

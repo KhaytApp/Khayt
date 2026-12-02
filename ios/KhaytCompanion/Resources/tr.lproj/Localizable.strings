@@ -1821,6 +1821,11 @@
 "vault.err.other" = "Khayt Cloud beklendiği gibi yanıt vermedi. Tekrar deneyin.";
 "vault.download.failed" = "Dosya indirilemedi.";
 "vault.link.failed" = "Bağlantı oluşturulamadı.";
+"vault.links.turn_off.title" = "Bu bağlantı kapatılsın mı?";
+"vault.links.turn_off.explain" = "Artık kimse onu açamaz veya ondan indiremez. Süren bir indirme 15 dakika içinde tamamlanabilir. Bu geri alınamaz.";
+"vault.links.half_made" = "yarım kaldı: kapatın";
+"vault.err.incomplete" = "Dosyaların hepsi eklenemedi, bu yüzden bağlantı iptal edildi. Hiçbir şey paylaşılmadı. Yeniden deneyin.";
+"vault.err.incomplete_live" = "Dosyaların hepsi eklenemedi ve yarım kalan bağlantı iptal edilemedi. Bağlantılar'ı açıp kapatın.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Raporlar";
 "reports.sub" = "Kâr, nakit ve görünüm";
