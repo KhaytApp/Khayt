@@ -905,12 +905,7 @@ extension Shop {
         // record would sync away and that computer's next scan would add the
         // file back under a NEW id, losing its jobs, products and quotes
         // (Dec 1; the desktop refuses the same, #2859). Kept, and said.
-        let linked = linkedFolders
-        let foreign = files.filter { Self.linkedElsewhere($0, linked: linked) }
-        let files = files.filter { !Self.linkedElsewhere($0, linked: linked) }
-        if !foreign.isEmpty {
-            importProblem = words.callIt("mac.lib_elsewhere_kept", ["n": .number(Double(foreign.count))])
-        }
+        let files = ownModels(files)
         guard !files.isEmpty else { return }
         guard let build = source.build else {
             importProblem = words.callIt("mac.move_sample"); return

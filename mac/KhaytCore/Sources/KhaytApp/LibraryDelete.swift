@@ -380,6 +380,9 @@ extension Shop {
            ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_DIR"] != nil,
            deletePlan?.ids == chosen.map(\.id) { return }
         deletePlan = nil
+        // Another computer's linked models leave the plan HERE, before any
+        // online copy is planned, let alone deleted (feature review Dec 2).
+        let chosen = ownModels(chosen)
         guard !chosen.isEmpty else { return }
         // No library on disk (the sample shop) or no engine: nothing can be
         // online or in place, and the question must still have its answer

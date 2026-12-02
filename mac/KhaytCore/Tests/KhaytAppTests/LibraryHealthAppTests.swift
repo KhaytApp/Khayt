@@ -446,6 +446,45 @@ struct LibraryHealthAppTests {
         let vault = try JSONDecoder().decode(LibraryFile.self, from: Data(#"{"id":"PF-v","name":"v","title":"v"}"#.utf8))
         #expect(!Shop.linkedElsewhere(vault, linked: []))
     }
+
+    /// Feature review Dec 2: by path alone, a model this Mac's Locate pointed
+    /// outside every linked folder became "another computer's" the moment
+    /// its file was deleted — then it could be neither located nor removed.
+    @Test("a model this Mac located stays this Mac's when its file is gone: missing, not elsewhere")
+    func locatedHereSurvivesItsFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-lh-\(UUID().uuidString)")
+        let linked = dir.appending(path: "Drive"), vault = dir.appending(path: "Library")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for d in [linked, vault] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        try Data("x".utf8).write(to: vault.appending(path: ".keep"))
+        // Located to a file on the Desktop, which was then deleted.
+        let located = try Self.record("PF-loc", external: dir.appending(path: "Desktop-copy.stl").path)
+        #expect(Shop.linkedElsewhere(located, linked: [linked.path]), "by path alone it reads as elsewhere")
+        #expect(!Shop.linkedElsewhere(located, linked: [linked.path], located: ["PF-loc"]))
+        let presence = Shop.healthPresence([located], roots: [vault.path], online: [], linkedRoots: [linked.path],
+                                           located: ["PF-loc"], linkedOnline: { _ in false })
+        #expect(presence["PF-loc"] == .missing, "located here: missing, so Locate and Remove are offered")
+        // Another computer's is still elsewhere, marks or no marks.
+        let pc = try Self.record("PF-pc", external: #"C:\Prints\bracket.stl"#)
+        #expect(Shop.linkedElsewhere(pc, linked: [linked.path], located: ["PF-loc"]))
+    }
+
+    /// Feature review Dec 2: "Delete completely" deleted the ONLINE copies of
+    /// every chosen model before the record delete filtered another
+    /// computer's out. The plan itself now leaves them out.
+    @MainActor @Test("the delete plan leaves another computer's linked models out, before anything online is planned")
+    func deletePlanKeepsOthersOut() async throws {
+        let shop = Shop()
+        await shop.load(.sample)
+        let pc = try Self.record("PF-pc", external: #"C:\Prints\bracket.stl"#)
+        let vault = try JSONDecoder().decode(LibraryFile.self, from: Data(#"{"id":"PF-v","name":"v","title":"v"}"#.utf8))
+        await shop.planDeletes([pc, vault])
+        #expect(shop.deletePlan?.ids == ["PF-v"], Comment(rawValue: "\(String(describing: shop.deletePlan?.ids))"))
+        #expect(shop.importProblem == shop.words.callIt("mac.lib_elsewhere_kept", ["n": .number(1)]))
+        // Only another computer's chosen: no plan, no question.
+        await shop.planDeletes([pc])
+        #expect(shop.deletePlan == nil)
+    }
 }
 
 /// The Print next writes on a real (temporary) book. In `LibraryEditPerfTests`
