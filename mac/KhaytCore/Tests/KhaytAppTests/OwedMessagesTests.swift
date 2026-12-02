@@ -122,8 +122,11 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("the message says the status RECORDED for the move, not the job's current one")
-    @MainActor func saysTheRecordedStatus() async throws {
+    /// The shared rule (`lib/lan-owed.js dropAsSuperseded`, #2831), as the
+    /// desktop's drain asks it: a move the job has moved on from owes no
+    /// message — not one with the old status, and not one with the new.
+    @Test("a message owed by a move the job has since moved on from is dropped unsent, and no longer owed")
+    @MainActor func movedOnIsDropped() async throws {
         var root = try await Self.movedBook()
         // Moved on since, by something that owed no Telegram: the job now says Shipped.
         root["printLog"] = .array(Shop.rows(root, "printLog").map { row in
@@ -131,18 +134,14 @@ extension LibraryEditPerfTests {
             o["status"] = .string("shipped")
             return .object(o)
         })
-        let job = try #require(MoveJobTests.row(root, "printLog", "J1"))
-        guard case .object(let settings)? = root["settings"] else { Issue.record("no settings"); return }
-        let engine = try KhaytEngine()
-        let completed = try await engine.telegramMessage(order: .object(job), newStatus: "completed",
-                                                         settings: settings, currency: "SAR")
-        try await withPerfBook(root) { shop, _ in
-            var sent: TelegramMessage?
+        try await withPerfBook(root) { shop, url in
+            var said: [String] = []
             await shop.drainOwedMessages { one in
-                if case .telegram(let m) = one { sent = m }
+                if case .telegram(let m) = one { said.append(m.message) }
                 return true
             }
-            #expect(sent != nil && sent?.message == completed?.message, Comment(rawValue: "\(String(describing: sent))"))
+            #expect(said.isEmpty, "a stale message went: \(said)")
+            #expect(Self.owed(try Self.settingsOnDisk(url)).isEmpty, "the dropped one is still owed")
             await shop.settleLibraryWrites()
         }
     }

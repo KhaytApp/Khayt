@@ -199,15 +199,8 @@ extension Shop {
         let settings = settingsDict, clients = clientRows
         let shopName = Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt"
         var done: [String] = [], failed: [String] = []
-        // NEVER AN OLDER MESSAGE AFTER A NEWER ONE (Dev Hub, Nov 30): a move
-        // that owes the same customer the same channel LATER supersedes this
-        // one, which is dropped unsent — no "now printing" after "ready for
-        // pickup". Later by the move's own time (`transition` is
-        // `<status>@<its statusHistory time>`, ISO and so ordered as text).
-        let newest = Self.newestOwed(list)
         for case .object(let entry) in list {
             guard let orderId = Self.plainString(entry["orderId"]), case .array(let effects)? = entry["effects"] else { continue }
-            let when = Self.owedTime(Self.plainString(entry["transition"]) ?? "")
             let job = orderRows.first { Self.recordId($0) == orderId }.flatMap(Self.asObject)
             // WhatsApp first, as the move sent it: it writes the customer's log.
             let ordered = effects.sorted { a, _ in
@@ -218,10 +211,18 @@ extension Shop {
                 guard let id = Self.plainString(e["id"]), let type = Self.plainString(e["type"]),
                       ["telegram", "email", "republish_portal", "customer_update"].contains(type),
                       !owedInFlight.contains(id) else { continue }
-                if let latest = newest[orderId + "|" + type], latest > when { done.append(id); continue }
                 owedInFlight.insert(id)
                 defer { owedInFlight.remove(id) }
                 guard let order = job else { done.append(id); continue }
+                // NEVER AN OLDER MESSAGE AFTER A NEWER ONE: a message owed by a
+                // move the job has since moved on from is done, unsent — no
+                // "now printing" after "ready for pickup". The shared rule
+                // (`lib/lan-owed.js dropAsSuperseded`, #2831), as the desktop's
+                // drain asks it; a job with no transition to compare keeps it.
+                if (try? await engine.lanOwedDropAsSuperseded(effect: .object(e), entry: .object(entry),
+                                                               order: .object(order))) == true {
+                    done.append(id); continue
+                }
                 // The message says the RECORDED status, never the job's
                 // current one: built for `newStatus` below.
                 let status = Self.plainString(e["newStatus"]) ?? Self.plainString(order["status"]) ?? ""
@@ -267,27 +268,6 @@ extension Shop {
                                                                             ids: done + spent) else { return }
             s = next
         }
-    }
-
-    /// The move's own time out of a transition (`<status>@<time>`).
-    nonisolated static func owedTime(_ transition: String) -> String {
-        guard let at = transition.firstIndex(of: "@") else { return "" }
-        return String(transition[transition.index(after: at)...])
-    }
-
-    /// The latest owed move's time for each order and kind, `order|type`.
-    nonisolated static func newestOwed(_ list: [JSONValue]) -> [String: String] {
-        var out: [String: String] = [:]
-        for case .object(let entry) in list {
-            guard let orderId = plainString(entry["orderId"]), case .array(let effects)? = entry["effects"] else { continue }
-            let when = owedTime(plainString(entry["transition"]) ?? "")
-            for case .object(let e) in effects {
-                guard let type = plainString(e["type"]) else { continue }
-                let key = orderId + "|" + type
-                if when > (out[key] ?? "") { out[key] = when }
-            }
-        }
-        return out
     }
 
     /// `settings` with one more try counted on each `failed` owed effect

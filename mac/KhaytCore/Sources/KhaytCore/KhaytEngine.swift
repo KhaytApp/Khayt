@@ -16864,6 +16864,13 @@ public actor KhaytEngine {
                           [settings, order, .array(effects)], as: JSONValue.self)
     }
 
+    /// A customer message owed by a move the job has since moved on from:
+    /// marked done, never sent (`lib/lan-owed.js dropAsSuperseded`, #2831).
+    public func lanOwedDropAsSuperseded(effect: JSONValue, entry: JSONValue, order: JSONValue) throws -> Bool {
+        try runtime.call2("KhaytLanOwed.dropAsSuperseded(ARG0, ARG1, ARG2)",
+                          [effect, entry, order], as: Bool.self)
+    }
+
     /// `settings` without the owed effects `ids` (`lib/lan-owed.js markDone`).
     public func lanOwedMarkDone(settings: JSONValue, ids: [String]) throws -> JSONValue {
         try runtime.call2("KhaytLanOwed.markDone(ARG0 || {}, ARG1)",
