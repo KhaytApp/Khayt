@@ -291,7 +291,16 @@ public actor KhaytEngine {
         // deliver from these, so a consumer cannot be told two different things
         // about the same order by two copies of one shop.
         "webhooks",
+        // How long any failed send is tried again (1 min … every 6 h, given up after
+        // 48 h; a 4xx but 408/425/429 stops at once): read by webhook-bus below, so
+        // loaded before it.
+        "send-retry",
         "webhook-bus",
+        // A move's owed effects and their STABLE ids (orderId, the move's own
+        // statusHistory time, the kind): a webhook a move owes is sent with
+        // the same body id however many times it is retried, on either app,
+        // so a receiver dedupes it. After `webhook-bus`.
+        "lan-owed",
         // The other integrations both apps now send the same way: an SMS
         // provider's request (Twilio, Unifonic, the shop's own webhook), a
         // paid invoice pushed to the accounting system, and the shop's own
@@ -16699,10 +16708,14 @@ public actor KhaytEngine {
     /// URLs each with its own secret, and `eventWebhooks` is one URL with one
     /// switch per event. A shop can have both, and then a job that completes
     /// sends to both — which is what the other app does today.
+    /// `owed`: these are what a STATUS MOVE owes, and `order` is the job after
+    /// it — each subscription delivery's body id is then the move's stable id
+    /// (`lib/lan-owed.js effectId`, `_<subscription>` after it), the id the
+    /// desktop gives the same move, rather than a random one.
     public func webhookDeliveries(order: JSONValue, effects: [WebhookEffect],
                                   settings: [String: JSONValue], shopName: String,
                                   clientName: String, currency: String,
-                                  at: String, nowMs: Double) throws -> [WebhookDelivery] {
+                                  at: String, nowMs: Double, owed: Bool = false) throws -> [WebhookDelivery] {
         let asked = effects.map { effect -> JSONValue in
             .object(["kind": .string(effect.kind), "event": .string(effect.event),
                      "newStatus": effect.newStatus.map { JSONValue.string($0) } ?? .null])
@@ -16734,7 +16747,11 @@ public actor KhaytEngine {
                     KhaytWebhookBus.migrateLegacyWebhooks(wh), e.event);
                   if (!subs.length) continue;
                   var payload = KhaytWebhookBus.statusPayload(e.event, a.order, e.newStatus);
-                  var body = KhaytWebhookBus.buildDeliveryBody(e.event, payload, null, a.at);
+                  var owedId = a.owed && typeof KhaytLanOwed !== 'undefined' && a.order && a.order.id
+                    ? KhaytLanOwed.effectId(a.order.id, KhaytLanOwed.transitionOf(a.order),
+                                            KhaytLanOwed.kindOf({ type: 'webhook', event: e.event }))
+                    : null;
+                  var body = KhaytWebhookBus.buildDeliveryBody(e.event, payload, owedId, a.at);
                   for (var j = 0; j < subs.length; j++) {
                     // The id carries the subscription, so two consumers on one
                     // event do not dedupe each other's delivery away.
@@ -16774,7 +16791,7 @@ public actor KhaytEngine {
             [.object(["order": order, "effects": .array(asked),
                       "settings": .object(settings), "shopName": .string(shopName),
                       "clientName": .string(clientName), "currency": .string(currency),
-                      "at": .string(at), "nowMs": .number(nowMs)])],
+                      "at": .string(at), "nowMs": .number(nowMs), "owed": .bool(owed)])],
             as: [WebhookDelivery].self)
     }
 
@@ -16814,6 +16831,51 @@ public actor KhaytEngine {
         public let retry: Bool
         public let afterMs: Double
         public let gone: Bool
+    }
+
+    /// `webhooks` with each of these deliveries on the retry queue
+    /// (`settings.webhooks.pending`), due `graceMs` from now: written in the
+    /// SAME write as the move that owes them, so a quit or crash before they
+    /// are sent leaves them owed, and the next launch's retry sends them with
+    /// the same body id (at least once; a receiver dedupes on the id). The
+    /// send in this session clears or reschedules each by that id
+    /// (`webhookAttempt`). Connectors and deliveries with no subscription are
+    /// not on the ladder and are left out, as the ladder leaves them out.
+    /// The stable id of what a move owes (`lib/lan-owed.js effectId`), for the
+    /// job as the move left it: `owed_<order>_<status>@<its statusHistory
+    /// time>_<kind>`. The same move gives the same id on either app.
+    public func owedEffectId(order: JSONValue, type: String, event: String?) throws -> String {
+        try runtime.call2("""
+            (function (a) {
+              var L = KhaytLanOwed, o = a.order || {};
+              return L.effectId(o.id, L.transitionOf(o), L.kindOf({ type: a.type, event: a.event }));
+            })(ARG0)
+            """,
+            [.object(["order": order, "type": .string(type), "event": event.map(JSONValue.string) ?? .null])],
+            as: String.self)
+    }
+
+    public func webhookOwedPending(webhooks: JSONValue, deliveries: [WebhookDelivery],
+                                   nowMs: Double, graceMs: Double) throws -> JSONValue {
+        let list: [JSONValue] = deliveries.compactMap { d in
+            guard d.connector == nil, let sub = d.subscriptionId, !sub.isEmpty else { return nil }
+            return .object(["id": .string(d.deliveryId), "subscriptionId": .string(sub),
+                            "event": .string(d.event), "payload": d.payload ?? .object([:]),
+                            "attempt": .number(Double(d.attempt ?? 1))])
+        }
+        guard !list.isEmpty else { return webhooks }
+        return try runtime.call2("""
+            (function (a) {
+              var wh = Object.assign({}, a.webhooks || {});
+              for (var i = 0; i < a.list.length; i++) {
+                wh.pending = KhaytWebhookBus.schedulePending(wh.pending, a.list[i], a.graceMs, a.nowMs);
+              }
+              return wh;
+            })(ARG0)
+            """,
+            [.object(["webhooks": webhooks, "list": .array(list), "nowMs": .number(nowMs),
+                      "graceMs": .number(graceMs)])],
+            as: JSONValue.self)
     }
 
     public func webhookAttempt(webhooks: JSONValue, delivery: WebhookDelivery, status: Int?,

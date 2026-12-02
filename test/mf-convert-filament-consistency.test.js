@@ -25,7 +25,8 @@ const { encodeSolidPaint, dominantState } = require('../lib/mf-mesh');
 function meshXml(states, attr = 'paint_color') {
   let v = '', t = '';
   states.forEach((st, i) => {
-    v += `<vertex x="${i}" y="0" z="0"/><vertex x="${i + 1}" y="0" z="0"/><vertex x="${i}" y="1" z="${i}"/>`;
+    // Every triangle the same size (usage is painted AREA: equal triangles keep it in proportion to the count).
+    v += `<vertex x="${i}" y="0" z="0"/><vertex x="${i + 1}" y="0" z="0"/><vertex x="${i}" y="1" z="0"/>`;
     t += `<triangle v1="${i * 3}" v2="${i * 3 + 1}" v3="${i * 3 + 2}"${st ? ` ${attr}="${encodeSolidPaint(st)}"` : ''}/>`;
   });
   return '<?xml version="1.0"?><model unit="millimeter"><resources><object id="1" type="model"><mesh>'
@@ -145,7 +146,8 @@ test('a 6→4 merge leaves every per-filament array four long, each slot one fil
   // red that survives is #FF0000 (filament 1), not the folded #FE0202 (filament 0).
   const states = [1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6];
   const r = convert(bambu(SIX, states, { support_filament: '6', wall_filament: '1' }), { targetId: 'snapmaker-u1', mergeToSlots: true });
-  assert.deepEqual(r.report.colorsMerged, { from: 6, to: 4 });
+  assert.deepEqual([r.report.colorsMerged.from, r.report.colorsMerged.to], [6, 4]);
+  assert.equal(r.report.colorsMerged.merges.length, 2, 'each merged colour is named');
   const c = cfgOf(r.buffer);
   const src = assertConsistent(c, SIX, ['0.5x1', '270.5x1', '270.5x271', '0.5x271']);
   assert.ok(!src.includes(0) && !src.includes(5), `the folded twins kept a slot: ${src}`);

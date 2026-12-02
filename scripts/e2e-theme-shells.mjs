@@ -199,6 +199,15 @@ async function assertEveryShellScrolls(window, themeCases) {
  *
  * The skip-to-content link is exempt: sitting off-screen until focused is what
  * it is for.
+ *
+ * So is a control inside a box hidden the screen-reader way (1px, clip-path
+ * inset(50%): Meridian's real sidebar, kept for keyboard and screen readers),
+ * but ONLY when the shell shows it elsewhere: a tab button there must have its
+ * proxy in the shell's own chrome (Meridian's top bar, [data-mrd-tab]), which
+ * this same check then holds to the edge of the window. A hidden tab with no
+ * proxy is still lost. (Nov 30: Connected apps, always shown since the
+ * plugin's launch, pushed that hidden row past 1024px; every tab was already
+ * invisible there by design, and the row only fitted before by luck.)
  */
 async function assertNoControlsOffscreen(window, themeCases) {
   const original = await window.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
@@ -219,6 +228,21 @@ async function assertNoControlsOffscreen(window, themeCases) {
             const r = el.getBoundingClientRect();
             if (r.width < 1 || r.height < 1) continue;
             if (!(r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh)) continue;
+            // Hidden the screen-reader way on purpose: not lost IF shown elsewhere.
+            let sr = el.parentElement, srHidden = false;
+            while (sr && sr !== document.body) {
+              const scs = getComputedStyle(sr);
+              const sb = sr.getBoundingClientRect();
+              if (scs.clipPath === 'inset(50%)' && sb.width <= 1 && sb.height <= 1) { srHidden = true; break; }
+              sr = sr.parentElement;
+            }
+            if (srHidden) {
+              const tab = el.matches('.tab-btn[data-tab]') ? el.getAttribute('data-tab') : null;
+              const proxy = tab ? document.querySelector(`[data-mrd-tab="${CSS.escape(tab)}"]`) : null;
+              if (tab && proxy && getComputedStyle(proxy).display !== 'none') continue;
+              out.push(`${el.id || tab || el.tagName} (hidden nav, no proxy in the shell)`);
+              continue;
+            }
             // an ancestor that scrolls can still bring it into view
             let p = el.parentElement, rescuable = false;
             while (p && p !== document.body) {

@@ -91,6 +91,11 @@ extension Shop {
     /// was printed, and `materialDeducted` stays false on a record that never
     /// consumed anything.
     func sellFromShelf(_ product: Product, count: Int = 1) async {
+        // Once per press, as `createJob`: a second press while the sale is
+        // being written is ignored.
+        guard !creatingJob else { return }
+        creatingJob = true
+        defer { creatingJob = false }
         guard permitted("orders", "create") else { return }
         guard case .store(let build) = source, let engine, count > 0 else { return }
         let onShelf = stockCount(of: product.id)

@@ -47,6 +47,19 @@ final class InvoiceLocalOnlyTests: XCTestCase {
         }
     }
 
+    /// The control web view's own account of its load: whether it finished,
+    /// and how often its web content process died (and was asked again).
+    private final class Probe: NSObject, WKNavigationDelegate {
+        var finished = false
+        var restarts = 0
+        var html = ""
+        func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) { finished = true }
+        func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+            restarts += 1
+            view.loadHTMLString(html, baseURL: nil)
+        }
+    }
+
     private func waitUntil(_ seconds: Double, _ condition: () -> Bool) async {
         let end = Date().addingTimeInterval(seconds)
         while !condition() && Date() < end { try? await Task.sleep(for: .milliseconds(50)) }
@@ -115,11 +128,24 @@ final class InvoiceLocalOnlyTests: XCTestCase {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         config.websiteDataStore = .nonPersistent()
+        // A busy runner can take its time to start WebKit's processes (4 of
+        // ~303 CI runs heard nothing in 30 s, Nov 30-Dec 1), so the wait is
+        // on WebKit's own events, the page is asked again if it finished
+        // unheard, and a failure says which step stalled.
         let plain = WKWebView(frame: .zero, configuration: config)
+        let probe = Probe()
+        probe.html = remote("http://127.0.0.1:\(controlPort)")
+        plain.navigationDelegate = probe
         let w0 = host(plain)
-        plain.loadHTMLString(remote("http://127.0.0.1:\(controlPort)"), baseURL: nil)
-        await waitUntil(30) { control.count > 0 }
-        XCTAssertGreaterThan(control.count, 0, "an unguarded web view fetches the remote parts")
+        plain.loadHTMLString(probe.html, baseURL: nil)
+        var asked = 1
+        let end = Date().addingTimeInterval(90)
+        while control.count == 0 && Date() < end {
+            await waitUntil(15) { control.count > 0 }
+            if control.count == 0, probe.finished { probe.finished = false; asked += 1; plain.loadHTMLString(probe.html, baseURL: nil) }
+        }
+        XCTAssertGreaterThan(control.count, 0,
+                             "an unguarded web view fetches the remote parts (finished: \(probe.finished), asked \(asked)×, process restarts \(probe.restarts))")
         _ = w0
         XCTAssertEqual(server.count, 0, "nothing has named the guarded listener yet")
         var before = server.count
@@ -142,12 +168,30 @@ final class InvoiceLocalOnlyTests: XCTestCase {
             let paper = InvoicePaper()
             let w = host(paper.webView)
             paper.show(InvoiceDocument(html: doc, arabicNumerals: false, selector: "p"), filename: "x.pdf", wholePage: whole)
-            await waitUntil(30) { paper.drawn }
-            XCTAssertTrue(paper.drawn, "the paper is drawn")
+            await waitUntil(90) { paper.drawn }
+            XCTAssertTrue(paper.drawn, "the paper is drawn (whole page: \(whole), rules settled: \(paper.rulesSettled), process restarts: \(paper.restarts))")
             try? await Task.sleep(for: .seconds(1))
             XCTAssertEqual(server.count, before, "nothing left the phone (whole page: \(whole))")
             _ = w
         }
         XCTAssertTrue(InvoicePaper.withPolicy(wholePage).contains("<head lang=\"en\"><meta http-equiv=\"Content-Security-Policy\""))
     }
+
+    /// WebKit's content process can be ended before the paper is drawn; the
+    /// paper asks again rather than leaving the sheet spinning, and stops
+    /// asking once it is drawn.
+    func testAPaperWhoseWebKitProcessDiesIsAskedAgain() async throws {
+        let paper = InvoicePaper()
+        let w = host(paper.webView)
+        await waitUntil(10) { paper.rulesSettled }
+        paper.show(InvoiceDocument(html: "<p>INV-1</p>", arabicNumerals: false, selector: "p"), filename: "x.pdf")
+        paper.webViewWebContentProcessDidTerminate(paper.webView)
+        XCTAssertEqual(paper.restarts, 1)
+        await waitUntil(90) { paper.drawn }
+        XCTAssertTrue(paper.drawn, "drawn after being asked again")
+        paper.webViewWebContentProcessDidTerminate(paper.webView)
+        XCTAssertEqual(paper.restarts, 1, "a drawn paper is left as it is")
+        _ = w
+    }
+
 }

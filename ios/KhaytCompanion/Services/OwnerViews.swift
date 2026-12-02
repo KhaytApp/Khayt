@@ -70,6 +70,13 @@ enum OwnerViews {
     static let phonesCapability = "devices"
     static let pricesCapability = "slicer-prices"
 
+    /// Prices in the slicer arrive with the OrcaSlicer plugin's v1.1 (its tab
+    /// prices). Plugin v0.1.0 shows none, so the Mac hides its card
+    /// (`LanConnectorPairing.pricesShipped`) and its `/api/status` reads
+    /// `slicerPrices: false`; the phone hides "Prices in the slicer" to match.
+    /// The code stays: turn this on with the plugin's v1.1.
+    static let slicerPricesShipped = false
+
     /// Asked only by a phone that acts as the owner, in reach of the Mac,
     /// never on the sample shop. The Mac checks the role itself.
     static func asks(role: String, macInReach: Bool, sampleShop: Bool) -> Bool {

@@ -107,7 +107,7 @@ struct ScreenActions: View {
                 }
                 // WHAT A SLICER SENT — only once the shop has switched it on,
                 // or something is waiting.
-                if SlicerKey.accepting || !shop.slicerUploads.isEmpty {
+                if shop.slicersAccepting || !shop.slicerUploads.isEmpty {
                     NavyAction(label: shop.words.callIt("mac.su_button")
                                + (shop.slicerUploads.isEmpty ? "" : " (\(Figure.isolated(Format.count(shop.slicerUploads.count))))"),
                                symbol: "tray.and.arrow.down") { shop.showingSlicerInbox = true }

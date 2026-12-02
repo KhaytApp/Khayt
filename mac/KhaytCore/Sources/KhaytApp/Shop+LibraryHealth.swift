@@ -158,13 +158,17 @@ extension Shop {
         let linkedOnline = linkedIsOnline
         let linkedRoots = linkedFolders
         let indexPending = index == nil && remote != nil
-        let presence = await PinWork.run {
-            pretend ?? Shop.healthPresence(files, roots: roots, online: online, linkedRoots: linkedRoots,
-                                           indexPending: indexPending, linkedOnline: linkedOnline)
+        // The models and their grouping off the main thread too (hang plan B:
+        // the grouping alone held it 173 ms on a 15,930-model book, measured
+        // by `libraryHealthPhases`). Only the answer is put up here.
+        let machines = healthMachines, products = Self.healthProducts(productRows)
+        let groups = await PinWork.run {
+            let presence = pretend ?? Shop.healthPresence(files, roots: roots, online: online, linkedRoots: linkedRoots,
+                                                          indexPending: indexPending, linkedOnline: linkedOnline)
+            let models = files.map { Shop.healthModel($0, presence: presence[$0.id] ?? .here) }
+            return LibraryHealth.groups(models: models, machines: machines, products: products)
         }
-        let models = files.map { Self.healthModel($0, presence: presence[$0.id] ?? .here) }
-        libraryHealthGroups = LibraryHealth.groups(models: models, machines: healthMachines,
-                                                   products: Self.healthProducts(productRows))
+        if groups != libraryHealthGroups { libraryHealthGroups = groups }
         await countOnlineUnmeasured()
     }
 

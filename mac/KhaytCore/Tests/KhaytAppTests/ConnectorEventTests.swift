@@ -80,7 +80,7 @@ struct ConnectorEventTests {
                                             post: { _ in (503, nil) }, now: Date(timeIntervalSince1970: 1_800_000_000), delivery: "dlv_a")
         #expect(down == .failed("HTTP 503", status: 503))
         let next = try await engine.webhookNext(status: 503, attempt: 1)
-        #expect(next.retry && next.afterMs == 30_000)
+        #expect(next.retry && next.afterMs == 60_000, "the shared ladder: 1 min first (lib/send-retry.js)")
         let gone = try await engine.webhookNext(status: 410, attempt: 1)
         #expect(!gone.retry)
 
