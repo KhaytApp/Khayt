@@ -844,6 +844,12 @@ extension Shop {
             lastCreated = created
             if let sheetKey, let created { createdBySheet[sheetKey] = created }
             if created != nil { Telemetry.feature(quoted ? .quoteCreated : .orderCreated, in: self) }
+            // The job is IN THE BOOK now: the sheet closes here, not after the
+            // reload below. On a 16,000-job book that reload is ~2 s, and the
+            // sheet sat open with a spinner through it — Turki's "it froze, I
+            // clicked twice" (Nov 30). `creatingJob` still holds until this
+            // returns, so nothing can start a second create meanwhile.
+            if created != nil { takingAJob = false }
             await load(source)
             // Put the person on the job they just took.
             if let created {
