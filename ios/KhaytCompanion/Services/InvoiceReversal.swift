@@ -338,26 +338,37 @@ extension KhaytAPIClient {
             _ = try await change(book, engine)
             return
         }
-        // The Mac's own copy first: anything waiting goes, then the book comes down.
         guard isConfigured else { throw KhaytAPIError.server(L10n.tr("reversal.needs_mac")) }
-        do {
+        // Nothing else sends, pulls or syncs while this runs (`holdingTheBook`).
+        let ran: Void? = try await holdingTheBook { me in
+            // The Mac's own copy first: anything waiting goes, then the book comes down.
+            do {
+                await refreshPendingCount()
+                if pendingCount > 0 { _ = try await sendPendingChanges(holder: me) }
+                _ = try await pullBook(into: book, holder: me)
+            } catch {
+                throw KhaytAPIError.server(L10n.tr("reversal.needs_mac"))
+            }
+            guard let written = try await change(book, engine) else { return }
             await refreshPendingCount()
-            if pendingCount > 0 { _ = try await sendPendingChanges() }
-            _ = try await pullBook(into: book)
-        } catch {
-            throw KhaytAPIError.server(L10n.tr("reversal.needs_mac"))
+            do {
+                // Strict: a job the Mac skipped (its own copy newer) is not taken.
+                guard try await sendPendingChanges(holder: me, strict: true) != nil else { throw KhaytAPIError.server("") }
+            } catch {
+                let refused = { if case KhaytAPIError.server(let s) = error { return !s.isEmpty }; return false }()
+                do {
+                    try BookWriter(book: book).undo(written)
+                } catch {
+                    await refreshPendingCount()
+                    throw KhaytAPIError.server(L10n.tr("reversal.undo_failed"))
+                }
+                await refreshPendingCount()
+                throw KhaytAPIError.server(L10n.tr(refused ? "reversal.mac_refused" : "reversal.mac_no_answer"))
+            }
         }
-        guard let written = try await change(book, engine) else { return }
-        await refreshPendingCount()
-        do {
-            guard try await sendPendingChanges() != nil else { throw KhaytAPIError.server("") }
-        } catch {
-            try? BookWriter(book: book).undo(written)
-            await refreshPendingCount()
-            let refused = { if case KhaytAPIError.server(let s) = error { return !s.isEmpty }; return false }()
-            throw KhaytAPIError.server(L10n.tr(refused ? "reversal.mac_refused" : "reversal.mac_no_answer"))
-        }
+        guard ran != nil else { throw KhaytAPIError.server(L10n.tr("reversal.busy")) }
     }
+
 
     func creditNotePaper(orderId: String, noteId: String) async -> InvoiceBuild {
         guard let reader, holdsBookOnDisk else { return .refused(.missing) }

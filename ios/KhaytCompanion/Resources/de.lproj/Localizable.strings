@@ -1797,6 +1797,8 @@
 "reversal.needs_mac" = "Stornieren und Gutschriften laufen über den Mac: Sei im WLAN des Shops, mit Khayt auf dem Mac geöffnet. Nichts wurde geändert.";
 "reversal.mac_refused" = "Der Mac hat es nicht übernommen, daher wurde nichts geändert. Versuche es erneut.";
 "reversal.mac_no_answer" = "Der Mac hat nicht geantwortet, daher hat dieses iPhone nichts geändert. Vielleicht hat der Mac es übernommen: Prüfe den Auftrag, bevor du es erneut versuchst.";
+"reversal.busy" = "Das iPhone gleicht gerade mit dem Mac ab. Versuche es gleich noch einmal. Nichts wurde geändert.";
+"reversal.undo_failed" = "Der Mac hat es nicht übernommen, und dieses iPhone konnte den Auftrag nicht zurücksetzen. Teile noch nichts: Aktualisiere den Auftrag und prüfe ihn auf dem Mac.";
 "reversal.walk_in" = "Laufkunde";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Berichte";

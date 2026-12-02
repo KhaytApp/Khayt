@@ -1797,6 +1797,8 @@
 "reversal.needs_mac" = "Anular ou emitir crédito é feito com o Mac: esteja no Wi-Fi da loja com o Khayt aberto no Mac. Nada foi alterado.";
 "reversal.mac_refused" = "O Mac não aceitou, então nada foi alterado. Tente novamente.";
 "reversal.mac_no_answer" = "O Mac não respondeu, então este telefone não alterou nada. O Mac pode ter aceitado: confira o pedido antes de tentar de novo.";
+"reversal.busy" = "O telefone está sincronizando com o Mac. Tente de novo daqui a pouco. Nada foi alterado.";
+"reversal.undo_failed" = "O Mac não aceitou, e este telefone não conseguiu desfazer no pedido. Não compartilhe nada ainda: atualize o pedido e confira no Mac.";
 "reversal.walk_in" = "Cliente avulso";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Relatórios";

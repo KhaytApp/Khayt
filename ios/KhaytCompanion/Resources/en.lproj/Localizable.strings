@@ -1797,6 +1797,8 @@
 "reversal.needs_mac" = "Voiding or crediting is done with the Mac: be on the shop’s Wi-Fi with Khayt open on the Mac. Nothing was changed.";
 "reversal.mac_refused" = "The Mac did not take it, so nothing was changed. Try again.";
 "reversal.mac_no_answer" = "The Mac did not answer, so this phone changed nothing. The Mac may have taken it: check the job before trying again.";
+"reversal.busy" = "The phone is syncing with the Mac. Try again in a moment. Nothing was changed.";
+"reversal.undo_failed" = "The Mac did not take it, and this phone could not put the job back. Share nothing yet: refresh the job, and check it on the Mac.";
 "reversal.walk_in" = "Walk-in customer";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Reports";

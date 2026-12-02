@@ -1797,6 +1797,8 @@
 "reversal.needs_mac" = "Annuler ou émettre un avoir se fait avec le Mac : soyez sur le Wi-Fi de l’atelier, Khayt ouvert sur le Mac. Rien n’a été modifié.";
 "reversal.mac_refused" = "Le Mac ne l’a pas accepté, donc rien n’a été modifié. Réessayez.";
 "reversal.mac_no_answer" = "Le Mac n’a pas répondu, donc ce téléphone n’a rien modifié. Le Mac l’a peut-être accepté : vérifiez la commande avant de réessayer.";
+"reversal.busy" = "Le téléphone se synchronise avec le Mac. Réessayez dans un instant. Rien n’a été modifié.";
+"reversal.undo_failed" = "Le Mac ne l’a pas accepté, et ce téléphone n’a pas pu remettre la commande comme avant. Ne partagez rien pour l’instant : actualisez la commande et vérifiez-la sur le Mac.";
 "reversal.walk_in" = "Client sans rendez-vous";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Rapports";

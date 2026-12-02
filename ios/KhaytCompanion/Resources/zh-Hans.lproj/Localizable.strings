@@ -1797,6 +1797,8 @@
 "reversal.needs_mac" = "作废或开具贷项通知需要 Mac：请连接店铺 Wi-Fi，并在 Mac 上打开 Khayt。未做任何更改。";
 "reversal.mac_refused" = "Mac 未接受，因此未做任何更改。请重试。";
 "reversal.mac_no_answer" = "Mac 没有响应，因此此手机未做任何更改。Mac 可能已接受：请先检查订单再重试。";
+"reversal.busy" = "手机正在与 Mac 同步。请稍后再试。未做任何更改。";
+"reversal.undo_failed" = "Mac 未接受，且此手机无法将订单恢复原状。暂时不要分享任何内容：请刷新订单，并在 Mac 上核对。";
 "reversal.walk_in" = "散客";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "报表";

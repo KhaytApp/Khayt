@@ -1797,6 +1797,8 @@
 "reversal.needs_mac" = "İptal ve alacak dekontu Mac ile yapılır: atölyenin Wi-Fi’ında olun ve Mac’te Khayt açık olsun. Hiçbir şey değişmedi.";
 "reversal.mac_refused" = "Mac bunu almadı, bu yüzden hiçbir şey değişmedi. Yeniden deneyin.";
 "reversal.mac_no_answer" = "Mac yanıt vermedi, bu yüzden bu telefon hiçbir şeyi değiştirmedi. Mac almış olabilir: yeniden denemeden önce işi kontrol edin.";
+"reversal.busy" = "Telefon Mac ile eşitleniyor. Birazdan yeniden deneyin. Hiçbir şey değişmedi.";
+"reversal.undo_failed" = "Mac bunu almadı ve bu telefon işi eski haline getiremedi. Henüz hiçbir şey paylaşmayın: işi yenileyin ve Mac’te kontrol edin.";
 "reversal.walk_in" = "Gelen müşteri";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Raporlar";
