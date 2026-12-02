@@ -175,7 +175,7 @@ final class SuccessRateTests: XCTestCase {
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)
-            for key in ["success.title", "success.window", "success.counts", "success.cancelled", "success.not_enough"] {
+            for key in ["success.title", "success.window", "success.counts", "success.not_enough"] {
                 XCTAssertFalse((table[key] ?? "").isEmpty, "\(lang): \(key)")
             }
             for key in ["success.counts", "success.not_enough"] {

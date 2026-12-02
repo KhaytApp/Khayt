@@ -46,7 +46,7 @@ struct MachineSuccess: Equatable, Sendable {
     var detail: String {
         guard enough else { return L10n.format("success.not_enough", decided, needed) }
         var parts = [L10n.format("success.counts", finished, failed)]
-        if cancelled > 0 { parts.append(L10n.format("success.cancelled", cancelled)) }
+        if cancelled > 0 { parts.append(L10n.count("success.cancelled", cancelled)) }
         return parts.joined(separator: " · ")
     }
 
