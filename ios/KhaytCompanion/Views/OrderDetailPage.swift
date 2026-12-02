@@ -1236,7 +1236,6 @@ private struct StageStepper: View {
     let disabled: Bool
     let onPick: (OrderStatus) -> Void
 
-    @Environment(\.dynamicTypeSize) private var typeSize
     private var at: Int { current.flatMap { stages.firstIndex(of: $0) } ?? -1 }
     @Environment(\.dynamicTypeSize) private var typeSize
 
