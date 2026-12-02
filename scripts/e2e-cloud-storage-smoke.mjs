@@ -16,14 +16,16 @@
  */
 import { _electron as electron } from 'playwright-core';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { makeUserDataDir } from './e2e/helpers.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ok = (c, m) => { if (!c) throw new Error('ASSERT FAILED: ' + m); console.log('  ✓ ' + m); };
 
-const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-cloud-'));
+// The suites' own data folder (scripts/e2e/helpers.mjs): the keychain note and this
+// version's "Before you update" already seen, so neither can stand in front of the app.
+const userData = makeUserDataDir();
 let app;
 let failed = false;
 try {
@@ -39,6 +41,15 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push('[console] ' + m.text().slice(0, 300)); });
 
   await page.waitForSelector('.khayt-app', { timeout: 60_000 });
+  // BOOT FINISHED, as launchApp waits (scripts/e2e/helpers.mjs): the book loaded and the
+  // dashboard drawn. Waiting only for .khayt-app and 500 ms let a slow runner finish booting
+  // AFTER Settings was opened, and boot's own first screen left Settings hidden: the Library
+  // button "resolved to hidden" 63 times and the run failed (runs 46788397522, 46801490432).
+  await page.waitForFunction(
+    () => typeof window.hubAPI?.loadStore === 'function'
+      && (document.querySelector('#dashboardContent')?.innerHTML?.length || 0) > 100,
+    null, { timeout: 60_000 },
+  );
 
   // Past the first-run wizard, which otherwise covers the app.
   await page.evaluate(() => {
@@ -51,10 +62,15 @@ try {
   // panel is displayed — reaching the tab alone leaves it hidden. Driven through
   // the real nav item rather than by setting classes, so this exercises the same
   // path a shop does.
-  await page.evaluate(() => window.KhaytShell?.switchTab?.('settings-tab'));
-  // Waited on the nav item itself, not a fixed 600 ms: clicked through `?.click()` before
-  // Settings had painted, the click did nothing and the 30 s wait below ran out (CI audit).
-  await page.waitForSelector('.settings-nav-item[data-settings-section="library"]', { state: 'visible', timeout: 30_000 });
+  // Asked again until Settings is ON SCREEN, not once: anything that draws its own first
+  // screen after this (a late boot step) would otherwise leave it hidden for good. Waited
+  // on the nav item itself, not a fixed delay (CI audit).
+  await page.waitForFunction(() => {
+    const nav = document.querySelector('.settings-nav-item[data-settings-section="library"]');
+    if (nav && nav.offsetParent !== null) return true;
+    window.KhaytShell?.switchTab?.('settings-tab');
+    return false;
+  }, null, { timeout: 30_000, polling: 500 });
   // S3/R2 tiering is Professional (S4 card 8), and Simple hides it. Set the mode
   // once the Settings tab is open (opening it re-reads the mode) and apply it.
   await page.evaluate(() => { settings.mode = 'professional'; if (typeof applyMode === 'function') applyMode(); });
