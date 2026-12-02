@@ -6798,5 +6798,7 @@
   "intake.file_missing_early": "Khayt Cloud'da bu isteğin model dosyası, süresinin dolmasından çok önce artık yok. Hiçbir şey kaybolmasın diye istek listede tutuluyor.",
   "intake.kept_not_saved": "Teklif kaydedilemedi, bu yüzden istek dosyasıyla birlikte listede kalıyor.",
   "intake.save_unconfirmed": "Teklif oluşturuldu, ancak Khayt'ın bu sürümü diske kaydedildiğini henüz doğrulayamıyor; bu yüzden istek, kaydı doğrulayan bir güncellemeye kadar tutuluyor.",
+  "intake.claimed_elsewhere": "Başka bir bilgisayar bu talebi şu anda içe aktarıyor.",
+  "intake.gone_elsewhere": "Bu talep artık beklemiyor: başka bir bilgisayarda içe aktarıldı veya kapatıldı.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

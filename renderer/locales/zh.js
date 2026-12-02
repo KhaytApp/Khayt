@@ -6798,5 +6798,7 @@
   "intake.file_missing_early": "Khayt Cloud 已不再保存此请求的模型文件，远早于其到期时间。为避免丢失，请求仍保留在列表中。",
   "intake.kept_not_saved": "报价未能保存，因此请求及其文件仍保留在列表中。",
   "intake.save_unconfirmed": "报价已创建，但此版本的 Khayt 还无法确认其已保存到磁盘，因此请求会保留，直到更新能确认保存。",
+  "intake.claimed_elsewhere": "另一台电脑正在导入此请求。",
+  "intake.gone_elsewhere": "此请求已不在等待中：已在另一台电脑上导入或忽略。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

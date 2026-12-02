@@ -6798,5 +6798,7 @@
   "intake.file_missing_early": "Khayt Cloudに、この依頼のモデルファイルがもうありません（期限よりかなり前です）。何も失われないよう、リストに残しています。",
   "intake.kept_not_saved": "見積を保存できなかったため、依頼はファイルとともにリストに残っています。",
   "intake.save_unconfirmed": "見積は作成されましたが、このバージョンのKhaytではディスクへの保存をまだ確認できないため、保存を確認できるアップデートまで依頼を残しています。",
+  "intake.claimed_elsewhere": "別のコンピューターがこのリクエストを取り込み中です。",
+  "intake.gone_elsewhere": "このリクエストはもう待機していません。別のコンピューターで取り込みまたは破棄されました。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

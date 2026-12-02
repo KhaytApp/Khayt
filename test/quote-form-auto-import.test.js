@@ -222,6 +222,78 @@ test('switched off mid-pass: stops at the next request', async () => {
   assert.ok(!c.calls.some((x) => x[1] === 'r2'));
 });
 
+// ── Two computers: Khayt Cloud's claim says which one imports a request ──
+function withClaims(c, answer) {
+  c.w.hubAPI.cloudIntakeClaim = async (o) => { c.calls.push(['claim', o.id, o.device]); return answer(o); };
+  c.w.hubAPI.cloudIntakeRelease = async (o) => { c.calls.push(['release', o.id, o.device]); return { ok: true }; };
+}
+
+test('claimed first, then file → save → delete; a done import does not let go (the delete ends the hold)', async () => {
+  const c = app({ on: true, items: [req('r1')] });
+  await shown(c);
+  withClaims(c, () => ({ ok: true }));
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1);
+  assert.deepEqual(c.calls.map((x) => x.slice(0, 2)), [['list'], ['claim', 'r1'], ['take', 'r1'], ['save'], ['delete', 'r1']]);
+  const device = c.calls.find((x) => x[0] === 'claim')[2];
+  assert.match(device, /^pc-[0-9a-f]{24}$/, 'a random id for this computer');
+  assert.equal(c.w.localStorage.getItem('khayt.intake.device'), device, 'kept, so this computer asking again extends its own hold');
+});
+
+test('another computer holds it: left alone, not given up on, nothing reported — and taken on a later pass once free', async () => {
+  let held = true;
+  const c = app({ on: true, items: [req('r1')] });
+  await shown(c);
+  withClaims(c, () => (held ? { ok: false, reason: 'claimed' } : { ok: true }));
+  assert.equal(await c.w.quoteFormAutoImportPass(), 0);
+  assert.ok(!c.calls.some((x) => x[0] === 'take'), 'no download');
+  assert.equal(c.w.printLog.length, 0);
+  assert.doesNotMatch(c.el().textContent, /qfe\.auto_kept/);
+  held = false;
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1);
+});
+
+test('gone (imported elsewhere) is skipped quietly', async () => {
+  const c = app({ on: true, items: [req('r1')] });
+  await shown(c);
+  withClaims(c, () => ({ ok: false, reason: 'gone' }));
+  assert.equal(await c.w.quoteFormAutoImportPass(), 0);
+  assert.equal(c.w.printLog.length, 0);
+  assert.doesNotMatch(c.el().textContent, /qfe\.auto_kept/);
+});
+
+test('the file could not be taken: no quote, so the hold is let go at once', async () => {
+  const c = app({ on: true, items: [req('r1')], take: () => ({ ok: false, error: 'nope' }) });
+  await shown(c);
+  withClaims(c, () => ({ ok: true }));
+  await c.w.quoteFormAutoImportPass();
+  assert.ok(c.calls.some((x) => x[0] === 'release' && x[1] === 'r1'));
+});
+
+test('a quote made but its delete failed: the hold is KEPT, so another computer cannot make it twice', async () => {
+  const c = app({ on: true, items: [req('r1')], del: () => ({ ok: false, error: 'offline' }) });
+  await shown(c);
+  withClaims(c, () => ({ ok: true }));
+  await c.w.quoteFormAutoImportPass();
+  assert.equal(c.w.printLog.length, 1);
+  assert.ok(!c.calls.some((x) => x[0] === 'release'));
+});
+
+test('an older Khayt Cloud without claims: imported as before', async () => {
+  const c = app({ on: true, items: [req('r1')] });
+  await shown(c);
+  withClaims(c, () => ({ ok: false, reason: 'no-route' }));
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1);
+});
+
+test('the Import button, while another computer holds the request: refused, and told why', async () => {
+  const c = app({ on: false, items: [] });
+  await shown(c);
+  withClaims(c, () => ({ ok: false, reason: 'claimed' }));
+  assert.equal(await c.w.importIntakeAsQuote(req('r9'), c.w.settings.cloud), false);
+  assert.ok(!c.calls.some((x) => x[0] === 'take'));
+  assert.ok(c.w.toasts.some((m) => /intake\.claimed_elsewhere/.test(m)));
+});
+
 test('cannot reach the cloud: quiet, nothing written', async () => {
   const c = app({ on: true });
   await shown(c);

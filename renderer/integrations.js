@@ -2449,6 +2449,8 @@ function trackShipment(trackingNumber, carrier) {
     if (r && r.code === 'missing-early') return t('intake.file_missing_early');
     if (r && r.code === 'write') return t('intake.kept_not_saved');
     if (r && r.code === 'unconfirmed') return t('intake.save_unconfirmed');
+    if (r && r.code === 'claimed') return t('intake.claimed_elsewhere');
+    if (r && r.code === 'gone') return t('intake.gone_elsewhere');
     return t('intake.kept_not_saved');
   }
 
@@ -2467,7 +2469,58 @@ function trackShipment(trackingNumber, carrier) {
    * ('unconfirmed': automatic only — the quote is made, the save could not
    * confirm it reached the disk, so the request is kept).
    */
+  // This computer, as Khayt Cloud's intake claim knows it: a random id kept per
+  // computer (as the automatic import's switch is), never anything about it.
+  function intakeDevice() {
+    const KEY = 'khayt.intake.device';
+    try {
+      let d = global.localStorage.getItem(KEY);
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(d || '')) {
+        const b = crypto.getRandomValues(new Uint8Array(12));
+        d = 'pc-' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        global.localStorage.setItem(KEY, d);
+      }
+      return d;
+    } catch { return null; }
+  }
+
+  /**
+   * Import one request, held by this computer while it does: two of a shop's
+   * computers (or one's automatic import and another's button) never both make
+   * it a quote. Khayt Cloud says who holds it (POST /intake/{id}/claim); one
+   * from before claims answers `no-route`, and the import goes on as it always
+   * did. An import that made no quote (its file could not be taken) lets go at
+   * once, so another computer, or a person, need not wait out the hold.
+   */
   async function takeIntakeAsQuote(it, c, automatic) {
+    const api = window.hubAPI || {};
+    const device = typeof api.cloudIntakeClaim === 'function' ? intakeDevice() : null;
+    const ask = { url: c.url, shopId: c.shopId, token: c.token, id: it.id, device };
+    let held = false;
+    if (device) {
+      const cl = await api.cloudIntakeClaim(ask);
+      if (cl && cl.ok) held = true;
+      else if (cl && cl.reason === 'claimed') return { ok: false, code: 'claimed' };
+      else if (cl && cl.reason === 'gone') return { ok: false, code: 'gone' };
+      // 'no-route' (an older Khayt Cloud) or a failed call: go on unheld. A
+      // cloud that cannot be reached fails the download next, with its reason.
+    }
+    let r;
+    try { r = await takeIntakeAsQuoteHeld(it, c, automatic); }
+    finally {
+      // Let go only when NO quote was made (the file could not be taken). Once a
+      // quote exists here — even one whose save or delete did not go through —
+      // the hold stays until it runs out, so another computer, which cannot see
+      // this book yet, does not make it a second time; this one's next try
+      // extends it and finishes.
+      if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early') && typeof api.cloudIntakeRelease === 'function') {
+        try { await api.cloudIntakeRelease(ask); } catch { /* the hold runs out by itself */ }
+      }
+    }
+    return r;
+  }
+
+  async function takeIntakeAsQuoteHeld(it, c, automatic) {
     const Q = global.KhaytQuoteFormIntake;
     const p = it.payload || {};
     // Already in the book — an earlier import whose delete did not go through.

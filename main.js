@@ -8312,6 +8312,20 @@ ipcMain.handle('hub:cloud-intake-list', async (_e, { url, shopId, token } = {}) 
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+// One computer takes a request before importing it (lib/cloud-client.js claimIntake).
+ipcMain.handle('hub:cloud-intake-claim', async (_e, { url, shopId, token, id, device } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.claimIntake(url, shopId, token, id, device);
+  } catch (e) { return { ok: false, reason: 'error', error: String(e && e.message || e) }; }
+});
+ipcMain.handle('hub:cloud-intake-release', async (_e, { url, shopId, token, id, device } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.releaseIntakeClaim(url, shopId, token, id, device);
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
 ipcMain.handle('hub:cloud-intake-delete', async (_e, { url, shopId, token, id } = {}) => {
   try {
     token = cloudToken(token, url);

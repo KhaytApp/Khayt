@@ -6799,5 +6799,7 @@
   "intake.file_missing_early": "Khayt Cloud no longer has this request's model file, well before it was due to expire. It is kept in the list so nothing is lost.",
   "intake.kept_not_saved": "The quote could not be saved, so the request stays in the list with its file.",
   "intake.save_unconfirmed": "The quote was made, but this version of Khayt cannot yet confirm it reached the disk, so the request is kept until an update confirms saves.",
+  "intake.claimed_elsewhere": "Another computer is importing this request right now.",
+  "intake.gone_elsewhere": "This request is no longer waiting: it was imported or dismissed on another computer.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

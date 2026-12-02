@@ -6798,5 +6798,7 @@
   "intake.file_missing_early": "Khayt Cloud hat die Modelldatei dieser Anfrage nicht mehr, lange bevor sie ablaufen sollte. Die Anfrage bleibt in der Liste, damit nichts verloren geht.",
   "intake.kept_not_saved": "Das Angebot konnte nicht gespeichert werden, daher bleibt die Anfrage mit ihrer Datei in der Liste.",
   "intake.save_unconfirmed": "Das Angebot wurde erstellt, aber diese Khayt-Version kann noch nicht bestätigen, dass es gespeichert ist. Die Anfrage bleibt daher, bis ein Update das Speichern bestätigt.",
+  "intake.claimed_elsewhere": "Ein anderer Computer importiert diese Anfrage gerade.",
+  "intake.gone_elsewhere": "Diese Anfrage wartet nicht mehr: Sie wurde auf einem anderen Computer importiert oder verworfen.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

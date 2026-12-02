@@ -6799,5 +6799,7 @@
   "intake.file_missing_early": "O Khayt Cloud não tem mais o arquivo do modelo deste pedido, bem antes do prazo de expiração. Ele fica na lista para que nada se perca.",
   "intake.kept_not_saved": "Não foi possível salvar o orçamento, então o pedido continua na lista com o arquivo.",
   "intake.save_unconfirmed": "O orçamento foi criado, mas esta versão do Khayt ainda não consegue confirmar que ele foi salvo no disco, então o pedido fica guardado até uma atualização confirmar o salvamento.",
+  "intake.claimed_elsewhere": "Outro computador está importando esta solicitação agora.",
+  "intake.gone_elsewhere": "Esta solicitação não está mais aguardando: foi importada ou descartada em outro computador.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
