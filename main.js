@@ -355,6 +355,8 @@ const {
   writeStoreToDisk,
   restoreSnapshotToDisk,
   atomicWriteStore,
+  atomicWriteStoreWith,
+  reconcileMainOwned,
   recoverStoreRaw,
   syncLanServerStoreFromDisk,
   migrateLanApiSecrets,
@@ -3214,16 +3216,28 @@ ipcMain.handle('hub:save-store', async (event, data) => {
     if (!_quittingNow && hasPlaintextSecrets(merged)) {
       await maybeShowKeychainExplanation(BrowserWindow.fromWebContents(event.sender));
     }
-    const serialized = JSON.stringify(encryptForDisk(merged));
-    // Write-side guard: mirror the 50 MB read-side limit from hub:load-store.
-    // Prevents runaway data-URL or blob embedding from silently bloating the store.
-    if (serialized.length > MAX_STORE_BYTES) {
-      console.error('hub:save-store: refusing to write store exceeding 50 MB');
-      return { ok: false, error: 'Store too large' };
+    // Built INSIDE the write chain (lib/store-io.js atomicWriteStoreWith; release review
+    // Dec 2, desktop MED-1): what only main writes (the LAN outbox, the job fields main
+    // writes) is taken again from the newest book at write time, so a phone's move written
+    // while this save waited is not overwritten with the older copy read above.
+    let tooLarge = false;
+    try {
+      // Atomic + durable: fsync'd temp swap, with a one-generation .prev rollback.
+      await atomicWriteStoreWith(() => {
+        reconcileMainOwned(merged);
+        const serialized = JSON.stringify(encryptForDisk(merged));
+        // Write-side guard: mirror the 50 MB read-side limit from hub:load-store.
+        // Prevents runaway data-URL or blob embedding from silently bloating the store.
+        if (serialized.length > MAX_STORE_BYTES) { tooLarge = true; throw new Error('Store too large'); }
+        return serialized;
+      }, () => { lanServerStore = merged; });  // keep LAN server in sync (plaintext in-memory), inside the chain
+    } catch (e) {
+      if (tooLarge) {
+        console.error('hub:save-store: refusing to write store exceeding 50 MB');
+        return { ok: false, error: 'Store too large' };
+      }
+      throw e;
     }
-    // Atomic + durable: fsync'd temp swap, with a one-generation .prev rollback.
-    await atomicWriteStore(serialized);
-    lanServerStore = merged;  // keep LAN server in sync (plaintext in-memory)
     try { outboundGate.observe({ fromSave: true }); } catch (_) { /* the switch's last sync: see lib/main/outbound-fetch.js */ }
     return guarded.refused && guarded.refused.length ? { ok: true, refused: guarded.refused } : { ok: true };
   } catch (e) {
@@ -6575,8 +6589,11 @@ ipcMain.handle('hub:printer-spool-tags', async (_e, { machine } = {}) => {
   try {
     const body = await moonrakerRead(machine, '/printer/objects/query?filament_detect', 10000);
     const detect = body && body.result && body.result.status && body.result.status.filament_detect;
-    if (!detect || typeof detect !== 'object') return { ok: true, heads: [] };
-    return { ok: true, heads: require('./lib/rfid-tray.js').trays(detect) };
+    if (!detect || typeof detect !== 'object') return { ok: true, heads: [], uids: [] };
+    // `uids`: each head's tag id, also where the tag reads as none ("UID
+    // only"), so a spool linked to it before is still found by it.
+    const RT = require('./lib/rfid-tray.js');
+    return { ok: true, heads: RT.trays(detect), uids: RT.uids(detect) };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
 

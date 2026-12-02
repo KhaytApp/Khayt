@@ -1,0 +1,1 @@
+- CI: the iPhone job runs only when a PR touches what the phone builds from or its tests read: the KhaytCore library's own sources (not the Mac app or the Mac tests) and the lib/ modules named one by one. On main's last 300 commits that is 198 runs instead of 268.

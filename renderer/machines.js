@@ -586,9 +586,11 @@ function machineNeedsSince(since) {
  * (the poll's `loaded`) and, for a tagged spool, its RFID tag (filament_detect,
  * lib/rfid-tray.js through hub:printer-spool-tags). Which of the shop's spools
  * a head holds is the shop's own record, `machine.headSpools[head] = spoolId`,
- * written only by a click in the Link dialog. Khayt never changes a spool.
+ * written only by a click in the Link dialog. The same click lets the linked
+ * spool keep the head's tag id (lib/rfid-tray.js rememberTag; #2734), so the
+ * next read finds it by uid first; nothing else about a spool is changed.
  */
-const _headTags = new Map();     // machine id → { at, heads }
+const _headTags = new Map();     // machine id → { at, heads, uids }
 const HEAD_TAGS_EVERY_MS = 60000;
 async function renderMachineHeads() {
   const els = document.querySelectorAll('#machinesList [data-machine-heads]');
@@ -600,9 +602,9 @@ async function renderMachineHeads() {
     const had = _headTags.get(m.id);
     // Only a printer that says how many heads it has is asked what they hold.
     if (answering && Number.isInteger(entry.heads) && entry.heads > 0 && window.hubAPI?.printerSpoolTags && (!had || Date.now() - had.at > HEAD_TAGS_EVERY_MS)) {
-      _headTags.set(m.id, { at: Date.now(), heads: had ? had.heads : [] });
+      _headTags.set(m.id, { at: Date.now(), heads: had ? had.heads : [], uids: had ? had.uids : [] });
       window.hubAPI.printerSpoolTags(m).then((r) => {
-        if (r && r.ok) { _headTags.set(m.id, { at: Date.now(), heads: Array.isArray(r.heads) ? r.heads : [] }); paintMachineHeads(m.id); }
+        if (r && r.ok) { _headTags.set(m.id, { at: Date.now(), heads: Array.isArray(r.heads) ? r.heads : [], uids: Array.isArray(r.uids) ? r.uids : [] }); paintMachineHeads(m.id); }
       }).catch(() => {});
     }
     paintMachineHeads(m.id);
@@ -630,6 +632,7 @@ function _headTray(tag, live) {
 function machineHeadsRows(m) {
   const entry = ((typeof machineStatusCache !== 'undefined' && machineStatusCache) || {})[m.id] || {};
   const tags = (_headTags.get(m.id) || {}).heads || [];
+  const tagUids = (_headTags.get(m.id) || {}).uids || [];
   const LC = (typeof KhaytLoadedColours !== 'undefined') ? KhaytLoadedColours : null;
   const live = LC ? LC.normalizeLoaded(entry.loaded) : [];
   const links = (m.headSpools && typeof m.headSpools === 'object') ? m.headSpools : {};
@@ -643,7 +646,8 @@ function machineHeadsRows(m) {
     const tag = tags[i] || null;
     const slot = live.find((l) => l.slot === i) || null;
     const spool = links[i] != null ? inventory.find((x) => String(x.id) === String(links[i])) : null;
-    rows.push({ head: i, tag, live: slot, spool, hex: (tag && tag.colours && tag.colours[0]) || (slot && slot.hex) || (spool && spool.color) || '' });
+    const uid = tagUids[i] || (tag && tag.uid) || null;
+    rows.push({ head: i, tag, uid, live: slot, spool, hex: (tag && tag.colours && tag.colours[0]) || (slot && slot.hex) || (spool && spool.color) || '' });
   }
   return rows;
 }
@@ -668,7 +672,7 @@ function _headNozzleHtml(m, r, ctx) {
   else if (r.spool && (HS ? HS.shown(r.spool.id, reportsEmpty) : (reportsEmpty ? 'not-in-printer' : 'linked')) === 'not-in-printer') state = 'not-in-printer';
   else if (!r.tag && !r.live) state = 'empty';
   else if (r.spool) state = 'linked';
-  else if (r.tag && ctx.RT && ctx.RT.spoolMatch(r.tag, inventory).action === 'new') state = 'no-match';
+  else if (r.tag && ctx.RT && ctx.RT.spoolMatch(r.tag, inventory, { uid: r.uid }).action === 'new') state = 'no-match';
   else state = 'not-linked';
   const hex = state === 'not-in-printer' ? (r.spool && r.spool.color) : r.hex;
   const colourWord = hex && typeof spoolColourWord === 'function'
@@ -731,7 +735,9 @@ function openHeadLink(machineId, head) {
   if (!r) return;
   const RT = (typeof KhaytRfidTray !== 'undefined') ? KhaytRfidTray : null;
   const tray = _headTray(r.tag, r.live);
-  const match = RT && tray ? RT.spoolMatch(tray, inventory) : { action: 'none' };
+  // The head's tag id first: a spool that kept it is that spool, even when
+  // the tag reads as none (lib/rfid-tray.js spoolMatch).
+  const match = RT && (tray || r.uid) ? RT.spoolMatch(tray, inventory, { uid: r.uid }) : { action: 'none' };
   const ids = match.action === 'link' ? [match.spoolId] : (match.action === 'ask' ? match.candidates.map((c) => c.spoolId) : []);
   const candidates = ids.map((id) => inventory.find((s) => String(s.id) === String(id))).filter(Boolean);
   const bestWhy = match.action === 'link' ? t('mach.heads_best') : t('mach.heads_same');
@@ -782,16 +788,27 @@ function openHeadLink(machineId, head) {
       // link before, so a spool moved from head 1 to head 2 stayed in both.
       const HS = (typeof globalThis !== 'undefined' && globalThis.KhaytHeadSpools) || null;
       if (!HS || !machines.some((x) => x.id === machineId)) return true;
-      const r = HS.link(machines, machineId, head, spoolId);
-      if (r.error) { toast(t('common.save_failed'), 'error'); return false; }
+      const linked = HS.link(machines, machineId, head, spoolId);
+      if (linked.error) { toast(t('common.save_failed'), 'error'); return false; }
+      // The spool keeps this head's tag id (#2734): the next read finds it by
+      // it. A spool edit, so only where the shop may edit inventory (a spool
+      // just added from the tag was the shop's own create).
+      const mayEditSpool = chosen === '__new' || !(typeof operatorCan === 'function') || operatorCan('inventory', 'edit');
+      if (r.uid && RT && typeof RT.rememberTag === 'function' && mayEditSpool) {
+        const kept = RT.rememberTag(inventory, spoolId, r.uid);
+        if (kept.changed) {
+          const i = inventory.findIndex((s) => s && String(s.id) === String(spoolId));
+          if (i >= 0) inventory[i] = kept.inventory[i];
+        }
+      }
       // The same array the rest of the window holds: only the changed records are replaced.
-      for (const id of r.changed) {
+      for (const id of linked.changed) {
         const i = machines.findIndex((x) => String(x.id) === id);
-        const next = r.machines.find((x) => x && String(x.id) === id);
+        const next = linked.machines.find((x) => x && String(x.id) === id);
         if (i >= 0 && next) machines[i] = next;
       }
       saveAll();
-      for (const id of new Set([String(machineId), ...r.changed])) paintMachineHeads(id);
+      for (const id of new Set([String(machineId), ...linked.changed])) paintMachineHeads(id);
       if (chosen === '__new' && typeof openInventoryEditor === 'function') setTimeout(() => openInventoryEditor(spoolId), 50);
       return true;
     },
@@ -2728,7 +2745,7 @@ function machineWearRate(m) {
     openHeadLink,
     printerSwitch,
     // What a U1's heads' tags said, set as hub:printer-spool-tags would (tests).
-    setHeadTags: (id, heads) => { _headTags.set(String(id), { at: Date.now(), heads: Array.isArray(heads) ? heads : [] }); },
+    setHeadTags: (id, heads, uids) => { _headTags.set(String(id), { at: Date.now(), heads: Array.isArray(heads) ? heads : [], uids: Array.isArray(uids) ? uids : [] }); },
     updateMachinesLiveStatus,
     machineRecentHours,
     machineWearRate,

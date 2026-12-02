@@ -210,14 +210,50 @@ struct ArchiveFolderScanTests {
             try ArchiveMembers.extract(.init(path: "a.stl", size: nil), from: Self.renamed(zip, to: "Secret.rar"),
                                        to: rig.cache.url(key: "x", leaf: "a.stl"), cap: 1 << 20)
         }
+        // THE APP'S LOCK IS THE ZIP'S OWN FLAG: general-purpose bit 0, read by
+        // the app's reader before libarchive is asked anything — the same
+        // answer on every machine and every run.
+        let members = try ArchiveMembers.list(zip)
+        let files = members.filter { $0.type == .file }
+        #expect(files.map(\.path) == ["./a.stl"] && files.allSatisfy(\.encrypted), "\(members)")
         let said = try ArchiveMembers.runTar(["-x", "-O", "-f", zip.path, "--passphrase", ArchiveMembers.noPassphrase,
                                               "--", "a.stl"], timeout: 120, keepOut: 1 << 20, every: 0.25)
-        // Said in full when it fails: CI once saw status 1 and no lock in the
-        // words (run 46277413874), with nothing to tell a late reader from a
-        // different message. `BoundedProcess` now keeps what was written.
+        // libarchive, asked directly with the wrong passphrase, REFUSES AT
+        // ONCE, never prompting — its WORDS are not promised. ZipCrypto checks
+        // a passphrase against ONE byte of a random 12-byte header, so about
+        // one fresh zip in 256 lets a wrong one through to the inflater, which
+        // then says "ZIP decompression failed (-3)" (job 141645825784; 5 of
+        // 1,500 fresh zips locally, libarchive 3.7.4). That is why the app
+        // never reads the wording for a zip.
         let words = String(decoding: said.stderr, as: UTF8.self)
-        #expect(said.status != 0 && ArchiveFolder.saysLocked(words),
+        #expect(said.status != 0 && !said.timedOut && said.signal == nil,
                 "status \(said.status), timedOut \(said.timedOut), signal \(said.signal.map(String.init) ?? "-"), stderr: \(words)")
+    }
+
+    @Test("the zip whose wrong passphrase passes ZipCrypto's one-byte check is still locked to the app")
+    func zipCryptFalsePass() async throws {
+        let rig = try Self.rig()
+        defer { rig.tidy() }
+        // About one fresh ZipCrypto zip in 256 lets a wrong passphrase through
+        // its check byte, and libarchive then says "ZIP decompression failed"
+        // rather than anything about a passphrase (job 141645825784). This is
+        // one of them, kept: `a.stl` under the passphrase "pw", found against
+        // `ArchiveMembers.noPassphrase` (the 65th fresh zip, Nov 30).
+        let unlucky = "UEsDBBQACQAIAAhPfl0AAAAAAAAAAAAAAAAFACAAYS5zdGx1eAsAAQT1AQAABBQAAABVVA0ABxAeDWsQHg1rEB4Na3USkWve0+JB/iSrFUvirwGyjneeHJVsh04d/0+VBHZGmq8aB7ZItIysUK6AK0s4nBY/F/ogvZKCbvNdGaDPHsB1T/SY2jvZju7KW+wnkhUczfMy/HEelKBQSwcIGUDalVgAAAB4AAAAUEsBAhQDFAAJAAgACE9+XRlA2pVYAAAAeAAAAAUAGAAAAAAAAAAAAKSBAAAAAGEuc3RsdXgLAAEE9QEAAAQUAAAAVVQFAAEQHg1rUEsFBgAAAAABAAEASwAAAKsAAAAAAA=="
+        let zip = rig.linked.appending(path: "Unlucky.zip")
+        try #require(Data(base64Encoded: unlucky)).write(to: zip)
+        // It IS the unlucky kind: libarchive does not say "locked".
+        let said = try ArchiveMembers.runTar(["-x", "-O", "-f", zip.path, "--passphrase", ArchiveMembers.noPassphrase,
+                                              "--", "a.stl"], timeout: 120, keepOut: 1 << 20, every: 0.25)
+        let words = String(decoding: said.stderr, as: UTF8.self)
+        #expect(said.status != 0 && !ArchiveFolder.saysLocked(words), Comment(rawValue: words))
+        // The app decides from the zip's own header flag, so it is locked.
+        let member = try #require(try ArchiveMembers.list(zip).first { $0.type == .file })
+        #expect(member.encrypted)
+        #expect(throws: ArchiveMembers.Failure.locked) {
+            try ArchiveMembers.extract(member, from: zip, to: rig.cache.url(key: "x", leaf: "a.stl"), cap: 1 << 20)
+        }
+        #expect(rig.cache.bytes() == 0, "a locked member was written out")
     }
 
     @Test("a RAR whose names are locked is refused as LOCKED from its own header, before libarchive is asked")

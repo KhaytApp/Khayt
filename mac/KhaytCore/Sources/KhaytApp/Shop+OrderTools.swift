@@ -232,15 +232,32 @@ extension Shop {
         if case .number(let n)? = await invoiceNumbering(of: row) { invoiceNumber = n }
         let client = job.clientId.flatMap { cid in clients.first { $0.id == cid } }
         let sub = [client?.phone ?? "", client?.email ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-        let name = job.project.trimmingCharacters(in: .whitespaces)
+        let name = Self.creditNoteClientName(nameEn: client?.nameEn, nameAr: client?.nameAr, project: job.project,
+                                             language: words.language, walkIn: words.callIt("inv.walk_in"))
         guard let doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: settingsDict, language: words.language,
             shopName: shopName, currencySymbol: symbol, invoiceNumber: invoiceNumber,
-            jobRef: job.reference, clientName: name.isEmpty ? words.callIt("inv.walk_in") : name,
+            jobRef: job.reference, clientName: name,
             clientSub: sub, today: Self.localDay()) else {
             moveProblem = words.callIt("mac.no_document"); return
         }
         creditPaper = CreditPaperRequest(document: doc, number: "CN-" + job.id, project: job.project)
+    }
+
+    /// Who the credit note is FOR, as the desktop picks it
+    /// (`lib/invoice-reversal.js`: clientName || project || walk-in): the
+    /// linked customer's name in the paper's language, then the other one;
+    /// else the job's name; else "walk-in". It passed the job's name always,
+    /// so a customer-facing paper named the JOB as the client (iPhone lane,
+    /// Dec 1). Never the record's id.
+    nonisolated static func creditNoteClientName(nameEn: String?, nameAr: String?, project: String,
+                                                 language: String, walkIn: String) -> String {
+        let en = (nameEn ?? "").trimmingCharacters(in: .whitespaces)
+        let ar = (nameAr ?? "").trimmingCharacters(in: .whitespaces)
+        let client = language == "ar" ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en)
+        if !client.isEmpty { return client }
+        let job = project.trimmingCharacters(in: .whitespaces)
+        return job.isEmpty ? walkIn : job
     }
 
     /// A credit note on screen.

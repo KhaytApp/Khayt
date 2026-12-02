@@ -37,6 +37,23 @@ final class LibraryCancelTests: XCTestCase {
         XCTAssertEqual(SlowLibraryMac.asked.count, 2, "the second search went to the Mac")
     }
 
+    func testAPictureScrolledAwayIsCancelledNotAwayAndTheNextOneAsksTheMac() async throws {
+        let (api, restore) = client()
+        defer { restore() }
+        await api.thumbShelf.remove("slow-a"); await api.thumbShelf.remove("slow-b")
+        let first = Task { await api.libraryThumb(id: "slow-a") }
+        for _ in 0..<200 where SlowLibraryMac.asked.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        first.cancel()
+        let none = await first.value
+        XCTAssertNil(none, "nothing kept, nothing shown")
+        // The next row's picture still goes to the Mac: not a minute of "away".
+        let second = Task { await api.libraryThumb(id: "slow-b") }
+        for _ in 0..<200 where SlowLibraryMac.paths.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        second.cancel()
+        _ = await second.value
+        XCTAssertEqual(SlowLibraryMac.paths.filter { $0.hasSuffix("/thumb") }.count, 2, "the second picture was asked of the Mac")
+    }
+
     func testOnlyACancelledQuestionIsACancellation() {
         XCTAssertTrue(KhaytAPIClient.isCancellation(KhaytAPIError.transport(URLError(.cancelled))))
         XCTAssertTrue(KhaytAPIClient.isCancellation(CancellationError()))
@@ -54,13 +71,15 @@ final class LibraryCancelTests: XCTestCase {
 /// A Mac that sits on a search for "be" and answers "bed" at once.
 final class SlowLibraryMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var asked: [String] = []
-    static func reset() { asked = [] }
+    nonisolated(unsafe) static var paths: [String] = []
+    static func reset() { asked = []; paths = [] }
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-slow-library.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
         let query = request.url?.query ?? ""
         Self.asked.append(query)
+        Self.paths.append(request.url?.path ?? "")
         guard query.contains("q=bed") else { return } // never answers
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!

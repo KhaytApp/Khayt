@@ -1898,6 +1898,11 @@ final class KhaytAPIClient: ObservableObject {
         do {
             answer = try await request(path: "/api/library/\(encoded)/thumb", method: "GET", body: nil, requiresPin: true)
         } catch {
+            // A row scrolled away drops its picture's question. That says
+            // nothing about the Mac (#2815's rule for searches): marking it
+            // down skipped every picture for a minute, and a failure counted
+            // towards stopping the walk that keeps the whole library.
+            if Self.isCancellation(error) { return kept.map { use($0.data) } }
             lastThumbFailed = true
             if Self.isUnreachable(error) { libraryMacDownSince = Date() }
             return kept.map { use($0.data) }

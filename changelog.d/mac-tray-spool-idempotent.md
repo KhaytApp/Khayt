@@ -1,0 +1,1 @@
+- **Mac: a phone retrying "add spool" no longer adds two.** The spool-tag route takes an `Idempotency-Key`, so a retry replays the first answer instead of making a second spool and orphaning the first. A key now also belongs to its route, as on the desktop.
