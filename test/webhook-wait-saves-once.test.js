@@ -28,7 +28,7 @@ function windowWorld(answer) {
   const calls = { saves: 0, fired: 0 };
   const sandbox = {
     console, Date, JSON, Math, Promise, Object, Array, String, Number, Boolean, Error, Map, Set, URL, encodeURIComponent,
-    settings: { webhooks: { subscriptions: [], pending: [], deliveries: [] } },
+    settings: { webhooks: { subscriptions: [SUB], pending: [], deliveries: [] } },
     saveAll: () => { calls.saves++; },
     toast: () => {}, t: (k) => k,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
@@ -73,4 +73,50 @@ test('the switch turns off: the next look delivers it, and it leaves the queue',
   await w.timers.shift().fn();
   await new Promise((r) => setImmediate(r));
   assert.equal(w.sandbox.settings.webhooks.pending.length, 0, 'delivered: no longer pending');
+});
+
+// ── #2894 follow-ups (Dec 2) ────────────────────────────────────────────
+
+test('held twice (Resend pressed again while the switch is on): one minute-loop, ONE delivery when it opens', async () => {
+  let open = false;
+  const w = windowWorld(() => (open ? { ok: true, status: 200 } : { ok: false, error: 'outbound.blocked' }));
+  await w.sandbox.deliverWebhook(SUB, BODY, 1);
+  await w.sandbox.deliverWebhook(SUB, BODY, 1);
+  assert.equal(w.timers.length, 1, 'one timer for the one delivery');
+  open = true;
+  const before = w.calls.fired;
+  while (w.timers.length) { await w.timers.shift().fn(); await new Promise((r) => setImmediate(r)); }
+  assert.equal(w.calls.fired - before, 1, 'delivered once');
+});
+
+test('held, then the subscription is switched off: nothing is sent, and it leaves the queue', async () => {
+  const w = windowWorld(() => ({ ok: false, error: 'outbound.blocked' }));
+  await w.sandbox.deliverWebhook(SUB, BODY, 1);
+  w.sandbox.settings.webhooks.subscriptions = [{ ...SUB, enabled: false }];
+  const before = w.calls.fired;
+  await w.timers.shift().fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(w.calls.fired, before, 'not sent to a switched-off subscription');
+  assert.equal(w.sandbox.settings.webhooks.pending.length, 0, 'and no longer waiting');
+  assert.equal(w.timers.length, 0, 'no loop left');
+});
+
+test('held, then the subscription is deleted, or its address changed: gone → dropped; changed → sent to the NEW address', async () => {
+  const gone = windowWorld(() => ({ ok: false, error: 'outbound.blocked' }));
+  await gone.sandbox.deliverWebhook(SUB, BODY, 1);
+  gone.sandbox.settings.webhooks.subscriptions = [];
+  await gone.timers.shift().fn();
+  assert.equal(gone.sandbox.settings.webhooks.pending.length, 0);
+
+  let open = false;
+  const urls = [];
+  const moved = windowWorld(() => (open ? { ok: true, status: 200 } : { ok: false, error: 'outbound.blocked' }));
+  const fire = moved.sandbox.window.hubAPI.fireWebhook;
+  moved.sandbox.window.hubAPI.fireWebhook = async (url, ...rest) => { urls.push(url); return fire(url, ...rest); };
+  await moved.sandbox.deliverWebhook(SUB, BODY, 1);
+  moved.sandbox.settings.webhooks.subscriptions = [{ ...SUB, url: 'https://hooks.example.invalid/new' }];
+  open = true;
+  await moved.timers.shift().fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(urls[urls.length - 1], 'https://hooks.example.invalid/new');
 });
