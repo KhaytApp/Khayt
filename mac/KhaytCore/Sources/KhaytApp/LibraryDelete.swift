@@ -383,6 +383,15 @@ extension Shop {
         // Another computer's linked models leave the plan HERE, before any
         // online copy is planned, let alone deleted (feature review Dec 2).
         let chosen = ownModels(chosen)
+        // The question on screen asks about THIS Mac's models only (#2865
+        // re-read, Dec 2): it still held the other computer's ids, so it
+        // never matched the plan below, the confirmation never opened, and a
+        // mixed selection deleted nothing while "kept" read as if the rest
+        // had gone. Pruned here, before the plan, so the question, the plan
+        // and `stillTheQuestion` all name the same models.
+        let own = Set(chosen.map(\.id))
+        if let one = pendingLibraryDelete, !own.contains(one.id) { pendingLibraryDelete = nil }
+        pendingLibraryDeletes = pendingLibraryDeletes.filter { own.contains($0.id) }
         guard !chosen.isEmpty else { return }
         // No library on disk (the sample shop) or no engine: nothing can be
         // online or in place, and the question must still have its answer

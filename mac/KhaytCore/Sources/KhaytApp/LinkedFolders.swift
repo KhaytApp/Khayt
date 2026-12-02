@@ -77,7 +77,9 @@ extension Shop {
     func rememberLocated(_ ids: [String]) async {
         // lock: callers — locateMissing
         guard !ids.isEmpty, let build = source.build else { return }
-        _ = try? await StoreWriter.updateOffMain(build) { root in
+        // A failed write is logged, not dropped: the model is located either
+        // way, and is only read as "elsewhere" again if its file goes too.
+        do { try await StoreWriter.updateOffMain(build) { root in
             var settings = Self.settings(root)
             var library: [String: JSONValue] = [:]
             if case .object(let l)? = settings["printLibrary"] { library = l }
@@ -90,6 +92,8 @@ extension Shop {
             library["locatedHere"] = .array(next.map(JSONValue.string))
             settings["printLibrary"] = .object(library)
             root["settings"] = .object(settings)
+        } } catch {
+            Self.scanLog.error("locatedHere not saved for \(ids.count, privacy: .public) model(s): \(String(describing: error), privacy: .public)")
         }
     }
 
