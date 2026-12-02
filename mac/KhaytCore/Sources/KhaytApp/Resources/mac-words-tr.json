@@ -271,7 +271,7 @@
  "mac.category_n_models": "{n} Modeli Kategorilendir",
  "mac.category_why": "Seçili modellerin NE olduğunu söyleyin",
  "mac.celsius": "°C",
- "mac.owed_gave_up": "{n} müşteri mesajı birkaç denemeden sonra gönderilemedi ve bırakıldı.",
+ "mac.owed_gave_up": "Birkaç denemeden sonra gönderilemeyip bırakılan müşteri mesajları: {n}.",
  "mac.cf_undated": "{amount} hiç kaydedilmemiş günlerde tahsil edildi, bu yüzden grafikte yok.",
  "mac.chamber_temp": "Hazne",
  "mac.charged_gross": "Ücretlendirilen, brüt",

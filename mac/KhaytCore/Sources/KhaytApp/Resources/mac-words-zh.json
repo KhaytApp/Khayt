@@ -271,7 +271,7 @@
  "mac.category_n_models": "为 {n} 个模型分类",
  "mac.category_why": "说明所选模型是什么",
  "mac.celsius": "°C",
- "mac.owed_gave_up": "{n} 条客户消息多次尝试后仍无法发送，已放弃。",
+ "mac.owed_gave_up": "多次尝试后仍未发送并已放弃的客户消息：{n} 条。",
  "mac.cf_undated": "{amount} 是在从未记录的日期收到的，因此不在图表上。",
  "mac.chamber_temp": "腔体",
  "mac.charged_gross": "收费，含税",

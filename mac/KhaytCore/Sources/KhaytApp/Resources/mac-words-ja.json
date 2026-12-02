@@ -271,7 +271,7 @@
  "mac.category_n_models": "{n} 件のモデルを分類",
  "mac.category_why": "選択したモデルが何であるかを指定します",
  "mac.celsius": "°C",
- "mac.owed_gave_up": "{n} 件の顧客メッセージは数回試しても送信できず、送信を諦めました。",
+ "mac.owed_gave_up": "数回試しても送信できず、送信を諦めた顧客メッセージ：{n} 件。",
  "mac.cf_undated": "{amount} は記録されていない日に回収されたため、グラフには表示されません。",
  "mac.chamber_temp": "チャンバー",
  "mac.charged_gross": "請求額（税込）",
