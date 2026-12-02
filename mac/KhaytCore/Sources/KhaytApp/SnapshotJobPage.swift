@@ -58,6 +58,13 @@ extension Snapshot {
             shop.editingCustomer = someone
             await settle()
             captureSheet(named: "s4-simple-customer\(tag)", into: dir)
+            // Closed and SETTLED before the section quits, as captureJobPage
+            // closes its sheet. Closed only by the defer, the sheet was still
+            // leaving when NSApp.terminate came, and the runner sat idle until
+            // its 90 s watchdog (UI review MED-6, Dec 2: the app's main thread
+            // was idle in all three samples, not looping).
+            shop.editingCustomer = nil
+            await settle()
         }
     }
 }
