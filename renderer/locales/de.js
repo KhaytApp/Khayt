@@ -5649,6 +5649,7 @@
   "plib.mo_colours": "Farbe",
   "plib.mo_fileTypes": "Dateityp",
   "plib.mo_other": "weitere Filter",
+  "plib.mo_words": "Suchwörter",
   "plib.lh_too_big_says": "Größer als das Druckbett jedes Ihrer 3D-Drucker – meist eine Datei im falschen Maßstab. Laser und UV-Drucker werden nicht mitgezählt.",
   "plib.lh_unorganised": "Kein Schlagwort oder keine Kategorie",
   "plib.lh_unorganised_says": "Nichts, wodurch ein Filter diese finden könnte. Wählen Sie alle aus und fügen Sie in einem Zug ein Schlagwort oder eine Kategorie hinzu.",

@@ -5649,6 +5649,7 @@
   "plib.mo_colours": "颜色",
   "plib.mo_fileTypes": "文件类型",
   "plib.mo_other": "其他筛选条件",
+  "plib.mo_words": "搜索词",
   "plib.lh_too_big_says": "比你所有 3D 打印机的热床都大——通常是文件比例不对。激光机和 UV 打印机不计入。",
   "plib.lh_unorganised": "无标签或分类",
   "plib.lh_unorganised_says": "筛选器无法通过任何条件找到这些模型。请全选它们，一次性添加标签或分类。",

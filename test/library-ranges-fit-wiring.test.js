@@ -27,10 +27,11 @@ test('the grid and every facet count are narrowed by the same ranges and Fits', 
 test('both entry points load the two libs', () => {
   for (const html of ['renderer/index.html', 'renderer/bedready.html']) {
     const h = fs.readFileSync(path.join(root, html), 'utf8');
-    for (const lib of ['library-ranges.js', 'library-fit-chips.js', 'print-history.js', 'library-saved-searches.js']) {
+    for (const lib of ['library-ranges.js', 'library-fit-chips.js', 'print-history.js', 'search-text.js', 'library-saved-searches.js']) {
       const i = h.indexOf(`../lib/${lib}`); const j = h.indexOf('src="printfiles.js"');
       assert.ok(i > 0 && i < j, `${html}: ${lib} before printfiles.js`);
     }
+    assert.ok(h.indexOf('../lib/search-text.js') < h.indexOf('../lib/library-saved-searches.js'), `${html}: the fold before the saved searches`);
   }
 });
 
@@ -69,4 +70,41 @@ test('8B: smart folders and saved searches go through lib, on the Mac\'s list', 
     for (const k of keys) assert.ok(L[k], `${lang}: ${k}`);
     for (const [k, ph] of [['plib.sf_copy_name', /\{name\}[\s\S]*\{n\}/], ['plib.sf_delete_title', /\{name\}/], ['plib.sf_mac_only', /\{list\}/], ['plib.sf_update_help', /\{name\}/]]) assert.match(L[k], ph, `${lang}: ${k}`);
   }
+});
+
+// ── Dec 2 review (Dev Hub) ──
+
+test('a render works the dear facts out once: fit per model across renders, the rest per pass', () => {
+  // Fit states are kept per model until its fit inputs or the printers' change.
+  assert.match(pf, /const hit = _fitMemo\.get\(rec\);\n\s*if \(hit && hit\.env === env\.sig && hit\.inputs === inputs\) return hit\.states;/);
+  assert.match(pf, /function fitInputs\(rec\)[\s\S]{0,400}rec\.geometryKey[\s\S]{0,200}rec\.material[\s\S]{0,40}colours/);
+  // Prices, print history and the catalogue once per pass; each render starts a fresh pass.
+  assert.match(pf, /function pricesNow\(\) \{ return _passed\('prices'/);
+  assert.match(pf, /function printedMap\(\) \{\n\s*return _passed\('printed'/);
+  assert.match(pf, /const catalogueIds = \(\) => _passed\('catalogue'/);
+  assert.match(pf, /function renderList\(\) \{\n\s*_passMemo = null;/);
+  assert.match(pf, /function renderPrintFiles\(\) \{\n\s*_passMemo = null;/);
+  // A saved search is counted without sorting.
+  assert.match(pf, /if \(countOnly\) return rows;/);
+  assert.match(pf, /filtered\(_query, true\)\.length/);
+});
+
+test('the search box matches folded text, the Mac\'s way, on the grid and every facet', () => {
+  assert.match(pf, /const q = foldQuery\(query\);/);
+  assert.match(pf, /rows\.filter\(\(r\) => hayOf\(r\)\.includes\(q\)\)/);
+  assert.match(pf, /const q = foldQuery\(_query\);/);
+  assert.match(pf, /if \(q && !hayOf\(r\)\.includes\(q\)\) return false;/);
+  assert.doesNotMatch(pf, /\(r\.material \|\| ''\)\)\.toLowerCase\(\)\.includes\(q\)/, 'no unfolded match left');
+});
+
+test('Health "Show" and Find Similar clear every other narrowing, smart folders included', () => {
+  assert.match(pf, /function setFocus\(ids, label, note\) \{[\s\S]{0,500}_fitsOn = ''; _ranges = null; _smart = ''; _openSearch = ''; _editSearch = '';/);
+});
+
+test('Enter in the name box does not save while an input method is composing', () => {
+  assert.match(pf, /e\.key === 'Enter' && !e\.isComposing && e\.keyCode !== 229\) \{ e\.preventDefault\(\); nameOk\(\); \}/);
+});
+
+test('the Mac-only note names the Mac\'s search words', () => {
+  assert.match(pf, /if \(k === 'words'\) return `\$\{t\('plib\.mo_words'\)\} \(\$\{\(words \|\| \[\]\)\.join\(' '\)\}\)`;/);
 });

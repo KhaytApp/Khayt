@@ -5649,6 +5649,7 @@
   "plib.mo_colours": "Couleur",
   "plib.mo_fileTypes": "Type de fichier",
   "plib.mo_other": "d’autres filtres",
+  "plib.mo_words": "Mots de recherche",
   "plib.lh_too_big_says": "Plus grand que le plateau de toutes vos imprimantes 3D — en général un fichier à la mauvaise échelle. Les lasers et imprimantes UV ne sont pas comptés.",
   "plib.lh_unorganised": "Sans étiquette ni catégorie",
   "plib.lh_unorganised_says": "Rien par quoi un filtre puisse les trouver. Sélectionnez-les tous et ajoutez une étiquette ou une catégorie en une seule fois.",

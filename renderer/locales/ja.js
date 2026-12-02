@@ -5649,6 +5649,7 @@
   "plib.mo_colours": "色",
   "plib.mo_fileTypes": "ファイル形式",
   "plib.mo_other": "その他のフィルター",
+  "plib.mo_words": "検索キーワード",
   "plib.lh_too_big_says": "お持ちのどの3Dプリンターのベッドよりも大きいモデルです。たいていは、スケールの誤ったファイルです。レーザーとUVプリンターは含まれません。",
   "plib.lh_unorganised": "タグもカテゴリもなし",
   "plib.lh_unorganised_says": "フィルタで見つけるための手がかりがありません。すべて選択して、タグまたはカテゴリを一度に追加してください。",

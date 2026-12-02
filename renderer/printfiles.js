@@ -82,16 +82,33 @@
     return la ? la.pool(all, _archived) : all;
   }
 
-  function filtered(query) {
+  /* The search box matches FOLDED text, as the Mac's does (lib/search-text.js):
+   * "احمد" finds "أحمد", "١٢" finds "12", a vowelled name is found unvowelled.
+   * A model's folded text is kept until its words change, so a keystroke over
+   * thousands of models does not fold them all again. */
+  const _STX = () => (typeof window !== 'undefined' && window.KhaytSearchText) || null;
+  const _hayMemo = new WeakMap();
+  function hayOf(r) {
+    const src = r.name + ' ' + (r.originalName || '') + ' ' + (r.tags || []).join(' ') + ' ' + (r.material || '');
+    const hit = _hayMemo.get(r);
+    if (hit && hit.src === src) return hit.folded;
+    const ST = _STX();
+    const folded = ST ? ST.fold(src) : src.toLowerCase();
+    _hayMemo.set(r, { src, folded });
+    return folded;
+  }
+  const foldQuery = (q) => { const s = (q || '').trim(); const ST = _STX(); return ST ? ST.fold(s) : s.toLowerCase(); };
+
+  function filtered(query, countOnly) {
     const list = pool();
-    const q = (query || '').trim().toLowerCase();
+    const q = foldQuery(query);
     /* A focus (Library Health's Show, or Find Similar) is a list of ids in
      * THEIR order — the copies of one model stand together, the closest
      * match comes first — so it narrows too and keeps that order. */
     const focusOrder = _focus ? new Map(_focus.ids.map((id, i) => [id, i])) : null;
     let rows = focusOrder ? list.filter((r) => focusOrder.has(r.id)) : list;
     rows = q
-      ? rows.filter((r) => (r.name + ' ' + (r.originalName || '') + ' ' + (r.tags || []).join(' ') + ' ' + (r.material || '')).toLowerCase().includes(q))
+      ? rows.filter((r) => hayOf(r).includes(q))
       : rows.slice();
     if (_tagFilter) rows = rows.filter((r) => (r.tags || []).some((tg) => tg.toLowerCase() === _tagFilter.toLowerCase()));
     /* Both axes narrow at once, deliberately: "the busts in the Saudi Kings"
@@ -102,6 +119,7 @@
     else if (_catFilter) rows = rows.filter((r) => categoryOf(r).toLowerCase() === _catFilter.toLowerCase());
     const extras = extrasCtx('');
     if (extras) rows = rows.filter((r) => passesExtras(r, extras));
+    if (countOnly) return rows; // a saved search's count: no order needed
     if (focusOrder) return rows.sort((a, b) => focusOrder.get(a.id) - focusOrder.get(b.id));
     return rows.sort((a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
   }
@@ -151,14 +169,14 @@
    *  bar included, since both narrow the grid too. */
   function rowsExcept(field) {
     const list = pool();
-    const q = (_query || '').trim().toLowerCase();
+    const q = foldQuery(_query);
     // Ranges, Fits and a built-in folder narrow every count (as on the Mac), each
     // but its own row: 'fits', 'ranges' (what the popover counts its unknowns over)
     // and 'smart' leave themselves out.
     const extras = extrasCtx(field);
     return list.filter((r) => {
       if (extras && !passesExtras(r, extras)) return false;
-      if (q && !(r.name + ' ' + (r.originalName || '') + ' ' + (r.tags || []).join(' ') + ' ' + (r.material || '')).toLowerCase().includes(q)) return false;
+      if (q && !hayOf(r).includes(q)) return false;
       if (_tagFilter && !(r.tags || []).some((tg) => tg.toLowerCase() === _tagFilter.toLowerCase())) return false;
       if (field !== 'group') {
         if (_folderFilter === UNFILED) { if (groupOf(r)) return false; }
@@ -529,22 +547,70 @@
       .filter((m) => m && m.id && !m.retiredAt && ['fdm', 'resin'].includes(String(m.kind || 'fdm').toLowerCase()));
   }
 
+  /* ── Worked out once, not once per pass ──
+   * A render asks the same questions many times: every facet row, the grid, the
+   * selection prune, the bulk bar and each built-in's count run the filter again.
+   * The Mac keeps these per change to the book (LibraryMemo, keyed on
+   * bookRevision). Here:
+   *   _pass()   a memo for ONE synchronous pass (a render and everything it
+   *             calls), dropped at the next microtask, so the book cannot
+   *             change under it: prices, print history, catalogue ids, and
+   *             the printers with what is loaded on each.
+   *   fitStates per model ACROSS renders, until the model's own fit inputs
+   *             or the printers' change (compared by value, not by identity:
+   *             the book is edited in place). */
+  let _passMemo = null;
+  function _pass() {
+    if (!_passMemo) {
+      _passMemo = {};
+      const drop = () => { _passMemo = null; };
+      if (typeof queueMicrotask === 'function') queueMicrotask(drop); else Promise.resolve().then(drop);
+    }
+    return _passMemo;
+  }
+  const _passed = (key, make) => { const m = _pass(); if (!(key in m)) m[key] = make(); return m[key]; };
+
+  /** The 3D printers with what each has loaded, and one string that changes when any of it does. */
+  function fitEnv() {
+    return _passed('fitEnv', () => {
+      const LC = (typeof KhaytLoadedColours !== 'undefined') ? KhaytLoadedColours : null;
+      const cache = (typeof machineStatusCache !== 'undefined' && machineStatusCache) || {};
+      const list = fitMachines().map((m) => ({
+        id: m.id, name: m.name || '',
+        bed: m.bed && typeof m.bed === 'object' ? m.bed : null,
+        live: LC ? LC.normalizeLoaded((cache[m.id] || {}).loaded) : [],
+      }));
+      return { list, LC, sig: JSON.stringify(list.map((m) => [m.id, m.name, m.bed, m.live])) };
+    });
+  }
+  /** What one model's fit is worked out from (lib/library-fit-chips state + lib/loaded-colours fit). */
+  function fitInputs(rec) {
+    const bb = rec.parsed && rec.parsed.bbox;
+    const colours = Array.isArray(rec.colors) ? rec.colors.map((c) => (c && (c.hex || c.color)) || '').join(',') : '';
+    return `${rec.geometryKey || ''}|${bb ? `${bb.x},${bb.y},${bb.z}` : ''}|${rec.material || ''}|${colours}`;
+  }
+  const _fitMemo = new WeakMap();
+
   /** One model on each printer: the Mac's ModelReadiness, bed and spools together. */
   function fitStates(rec) {
     const FC = _FC();
-    if (!FC) return [];
-    const LH = _LH(); const LC = (typeof KhaytLoadedColours !== 'undefined') ? KhaytLoadedColours : null;
+    if (!FC || !rec) return [];
+    const env = fitEnv();
+    const inputs = fitInputs(rec);
+    const hit = _fitMemo.get(rec);
+    if (hit && hit.env === env.sig && hit.inputs === inputs) return hit.states;
+    const LH = _LH(); const LC = env.LC;
     const mesh = LH && LH.meshOf ? LH.meshOf(rec.geometryKey) : null;
     const bb = rec.parsed && rec.parsed.bbox;
     const bounds = mesh ? { x: mesh.x, y: mesh.y, z: mesh.z } : (bb && bb.x ? { x: bb.x, y: bb.y, z: bb.z } : null);
-    const cache = (typeof machineStatusCache !== 'undefined' && machineStatusCache) || {};
-    return fitMachines().map((m) => {
-      const live = LC ? LC.normalizeLoaded((cache[m.id] || {}).loaded) : [];
+    const states = env.list.map((m) => {
       // Spools: only when the machine reports what is loaded AND the model lists its colours.
       let spoolsReady = null;
-      if (LC && live.length) { const f = LC.fit(rec, live); if (f.known) spoolsReady = f.fits; }
-      return { id: m.id, name: m.name || '', state: FC.state(bounds, m.bed && typeof m.bed === 'object' ? m.bed : null, spoolsReady) };
+      if (LC && m.live.length) { const f = LC.fit(rec, m.live); if (f.known) spoolsReady = f.fits; }
+      return { id: m.id, name: m.name, state: FC.state(bounds, m.bed, spoolsReady) };
     });
+    _fitMemo.set(rec, { env: env.sig, inputs, states });
+    return states;
   }
 
   /** The printer chips under a tile's facts (Figma 178:151): at most three, then "+N". */
@@ -606,14 +672,16 @@
    *  its finished jobs (lib/print-history.js, the Mac's LibraryFile.printCount). */
   const _PH = () => (typeof window !== 'undefined' && window.KhaytPrintHistory) || null;
   function printedMap() {
-    const PH = _PH();
-    return PH ? PH.byFile(typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : []) : {};
+    return _passed('printed', () => {
+      const PH = _PH();
+      return PH ? PH.byFile(typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : []) : {};
+    });
   }
   function printedOf(rec, hist) {
     const PH = _PH();
     return PH ? PH.merge(rec, hist && hist[rec.id]).timesPrinted : (rec.timesPrinted || 0);
   }
-  const catalogueIds = () => (_SS() ? _SS().catalogueFileIds(typeof products !== 'undefined' ? products : []) : new Set());
+  const catalogueIds = () => _passed('catalogue', () => (_SS() ? _SS().catalogueFileIds(typeof products !== 'undefined' ? products : []) : new Set()));
   function figuresFor(rec, prices, hist) {
     const RG = _RG();
     const dayOf = (v) => { const d = typeof v === 'number' ? new Date(v) : v ? new Date(v) : null; return d && !Number.isNaN(d.getTime()) && typeof localDateStr === 'function' ? localDateStr(d) : null; };
@@ -621,7 +689,8 @@
     return RG.figuresOf(r, { price: prices ? prices.get(rec.id) : null, dayOf });
   }
   /** The catalogue's price per model (the Mac's pricesByFile), once per render. */
-  function pricesNow() {
+  function pricesNow() { return _passed('prices', pricesNowUncached); }
+  function pricesNowUncached() {
     const RG = _RG();
     const PP = (typeof window !== 'undefined' && window.KhaytProductPricing) || null;
     if (!RG || !PP || typeof PP.priceProduct !== 'function') return new Map();
@@ -668,7 +737,7 @@
   /** How many a query would show, worked out with the grid's own filter. */
   function countFor(bar) {
     const was = _barState();
-    try { applyBar(bar); return filtered(_query).length; } finally { _barRestore(was); }
+    try { applyBar(bar); return filtered(_query, true).length; } finally { _barRestore(was); }
   }
   /** Write the list back to the book: exactly the Mac's {id, name, query, createdAt}. */
   function writeSaved(list) {
@@ -718,9 +787,13 @@
   function macOnlyNoteHtml() {
     const o = openSaved(); const SS = _SS();
     if (!o || !SS) return '';
-    const { macOnly } = SS.barOf(o.query);
+    const { macOnly, words } = SS.barOf(o.query);
     if (!macOnly.length) return '';
-    const names = [...new Set(macOnly.map((k) => { const v = t('plib.mo_' + k); return v && v !== 'plib.mo_' + k ? v : t('plib.mo_other'); }))];
+    const names = [...new Set(macOnly.map((k) => {
+      // The Mac's search words (tag:dragon, printer:U1) are named as typed: "Search words (tag:dragon)".
+      if (k === 'words') return `${t('plib.mo_words')} (${(words || []).join(' ')})`;
+      const v = t('plib.mo_' + k); return v && v !== 'plib.mo_' + k ? v : t('plib.mo_other');
+    }))];
     let list = names.join(', ');
     try { list = new Intl.ListFormat((typeof i18n !== 'undefined' && i18n.current) || 'en', { style: 'long', type: 'conjunction' }).format(names); } catch (_) { /* keep the plain join */ }
     return `<div class="pf-sf-maconly" role="note"><strong>${escapeHtml(t('plib.sf_mac_only_title'))}</strong>`
@@ -753,7 +826,8 @@
     const other = n && savedList().find((x) => x.name.toLowerCase() === n && !(_nameMode === 'rename' && x.id === _menuFor));
     warn.textContent = other ? t(_nameMode === 'rename' ? 'plib.sf_rename_taken' : 'plib.sf_replaces') : '';
     warn.classList.toggle('refuse', !!other && _nameMode === 'rename');
-    if (e.type === 'keydown' && e.key === 'Enter') { e.preventDefault(); nameOk(); }
+    // Not while an input method is composing: Enter there picks the kana or hanzi, not "Save".
+    if (e.type === 'keydown' && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); nameOk(); }
   }
   const _nowIso = () => new Date().toISOString(); // the Mac's StoreWriter.iso: UTC, milliseconds, Z
   function nameOk() {
@@ -1681,6 +1755,7 @@
   }
 
   function renderList() {
+    _passMemo = null; // a fresh pass: a click handler may have just changed the book
     const list = document.getElementById('pfList');
     if (list) list.innerHTML = listInnerHtml();
     pruneSelectionToShown();
@@ -1763,6 +1838,7 @@
   }
 
   function renderPrintFiles() {
+    _passMemo = null; // a fresh pass: the book may have changed since the last one
     if (!_coloursSweep) setTimeout(sweepColours, 5000);
     if (!renderPrintFiles._vlAsked) { renderPrintFiles._vlAsked = true; refreshVaultLinksOn(); }
     // Older multi-plate 3MFs get their corrected totals, once, after the library shows.
@@ -1906,6 +1982,9 @@
     _focus = { ids, label, note: note || '' };
     _healthOpen = false;
     _query = ''; _tagFilter = ''; _folderFilter = ''; _catFilter = ''; _archived = false;
+    // ...and the Fits row, the Ranges and any smart folder or saved search: "these 12"
+    // means all 12, not the 3 of them a folder left open would let through.
+    _fitsOn = ''; _ranges = null; _smart = ''; _openSearch = ''; _editSearch = '';
     resetPage();
     renderPrintFiles();
   }

@@ -5650,6 +5650,7 @@
   "plib.mo_colours": "Colour",
   "plib.mo_fileTypes": "File type",
   "plib.mo_other": "other filters",
+  "plib.mo_words": "Search words",
   "plib.lh_too_big_says": "Bigger than the bed of every 3D printer you have — usually a file at the wrong scale. Lasers and UV printers are not counted.",
   "plib.lh_unorganised": "No tag or category",
   "plib.lh_unorganised_says": "Nothing a filter can find these by. Select them all and add a tag or a category in one go.",

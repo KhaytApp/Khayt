@@ -5649,6 +5649,7 @@
   "plib.mo_colours": "Renk",
   "plib.mo_fileTypes": "Dosya türü",
   "plib.mo_other": "diğer süzgeçler",
+  "plib.mo_words": "Arama sözcükleri",
   "plib.lh_too_big_says": "Sahip olduğunuz her 3D yazıcının tablasından büyük — genellikle yanlış ölçekteki bir dosya. Lazerler ve UV yazıcılar sayılmaz.",
   "plib.lh_unorganised": "Etiket veya kategori yok",
   "plib.lh_unorganised_says": "Bir süzgecin bunları bulabileceği hiçbir şey yok. Hepsini seçin ve tek seferde bir etiket veya kategori ekleyin.",

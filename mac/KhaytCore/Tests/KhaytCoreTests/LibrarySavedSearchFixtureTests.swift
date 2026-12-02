@@ -37,6 +37,20 @@ struct LibrarySavedSearchFixtureTests {
         #expect(LibrarySavedSearch.encode(Self.list(fx["desktopWritten"])) == fx["desktopWritten"])
     }
 
+    /// The desktop's lib/search-text.js folds a saved search's text as `SearchText.fold`
+    /// does, so "احمد" saved on the Mac finds "أحمد" on both. Same cases, both apps.
+    @Test func bothAppsFoldSearchTextTheSameWay() throws {
+        let fx = try Self.fixture()
+        guard case .array(let cases)? = fx["fold"] else { Issue.record("no fold cases"); return }
+        #expect(!cases.isEmpty)
+        for case .array(let pair) in cases {
+            guard pair.count == 2, case .string(let typed) = pair[0], case .string(let folded) = pair[1] else {
+                Issue.record("bad fold case \(pair)"); continue
+            }
+            #expect(SearchText.fold(typed) == folded, "\(typed)")
+        }
+    }
+
     @Test func theSameFiveEditsGiveTheSameList() throws {
         let fx = try Self.fixture()
         var l = Self.list(fx["macWritten"])
