@@ -2908,7 +2908,11 @@ final class LanServer {
     //
     // 403 `{"reason":"role-scope","required":…}`, the shape an API token gets
     // for a scope it lacks. A rule that cannot be asked refuses: closed.
-    func roleRefusal(_ request: Request) async -> Response? {
+    func roleRefusal(_ request: Request, sign: Bool = true) async -> Response? {
+        // Signed for the phone only when its request was verified in full.
+        func signedForPhone(_ response: Response, _ request: Request) -> Response {
+            sign ? self.signedForPhone(response, request) : response
+        }
         guard let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) else {
             return .json(401, #"{"reason":"device-unknown"}"#)
         }
@@ -3184,8 +3188,12 @@ final class LanServer {
                 }
                 return refusal
             }
-            // The key is good: now what this PHONE's role opens (C9).
-            return await roleRefusal(request)
+            // The key is good: now what this PHONE's role opens (C9). On a
+            // large-upload HEAD the MAC was not checked (there is no body
+            // yet), so a refusal is NOT signed: a sniffed device id must not
+            // get answers signed for a nonce of its choosing (whole-server
+            // audit MED-1, Dec 2). The route signs once the body verifies.
+            return await roleRefusal(request, sign: !headOnly)
         }
         let provided = (formPin ?? Self.pinProvided(request)).trimmingCharacters(in: .whitespaces)
         // Under the counter lock: see `lockCounters`.
