@@ -668,6 +668,8 @@
       <!-- Next up: the dispatcher's proposals (lib/auto-dispatch.js) -->
       <div id="nextUpPanel" class="card next-up" hidden></div>
       <!-- Machine Queues -->
+      <!-- The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) -->
+      <div id="machineBand" class="card machine-band" hidden></div>
       <details id="machineQueuesWrap" class="queue-machines">
         <summary class="queue-machines-summary"><span data-i18n="queue.machines_toggle">Machines</span></summary>
         <div id="machineQueuesContainer" class="mb-6"></div>
@@ -3094,6 +3096,8 @@
 <script src="../lib/inventory-units.js"></script>
 <script src="../lib/material-cost.js"></script>
 <script src="../lib/order-deduction.js"></script>
+<script src="../lib/machine-band.js"></script>
+<script src="machine-band-view.js"></script>
 <script src="../lib/lan-auth.js"></script>
 <!-- Which jobs a filament lot went into (spool history, Lot recall). -->
 <script src="../lib/lot-trace.js"></script>
