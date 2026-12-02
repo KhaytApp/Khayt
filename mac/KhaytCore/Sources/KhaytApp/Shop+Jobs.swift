@@ -2392,6 +2392,9 @@ extension Shop {
             // would fail verification at the consumer.
             let tried = await attemptWebhook(one)
             tries.append(tried)
+            // Held by "Make no internet calls": waits on the queue, said by
+            // the switch's own notice, not as a failure of this consumer.
+            if tried.blocked { continue }
             if tried.ok {
                 sent += 1
             } else {
