@@ -13,7 +13,10 @@ struct ReportsView: View {
         var titleKey: String { "reports.page.\(rawValue)" }
     }
 
-    @State private var page: Page = .profit
+    /// The pages this build shows: no Profit until `ReportsData.profitShipped`.
+    static var pages: [Page] { ReportsData.profitShipped ? Page.allCases : [.cash, .outlook] }
+
+    @State private var page: Page = ReportsView.pages[0]
     @State private var byMonth = false
     @State private var data: ReportsData?
     @State private var loaded = false
@@ -23,7 +26,7 @@ struct ReportsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Picker(L10n.tr("reports.title"), selection: $page) {
-                    ForEach(Page.allCases) { Text(L10n.tr($0.titleKey)).tag($0) }
+                    ForEach(Self.pages) { Text(L10n.tr($0.titleKey)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 if let data {
@@ -32,7 +35,7 @@ struct ReportsView: View {
                     } else {
                         if data.partial { partialNote }
                         switch page {
-                        case .profit: profit(data)
+                        case .profit: if ReportsData.profitShipped { profit(data) }
                         case .cash: cash(data)
                         case .outlook: outlook(data)
                         }
@@ -61,8 +64,8 @@ struct ReportsView: View {
             // `-KhaytReports profit|cash|outlook|months`: a page, for screenshots.
             if let v = UserDefaults.standard.string(forKey: "KhaytReports") {
                 if v == "months", !byMonth { byMonth = true }
-                if let p = Page(rawValue: v) { page = p }
-                if v == "paper" { sharing = true }
+                if let p = Page(rawValue: v), Self.pages.contains(p) { page = p }
+                if v == "paper", ReportsData.profitShipped { sharing = true }
             }
             #endif
         }
