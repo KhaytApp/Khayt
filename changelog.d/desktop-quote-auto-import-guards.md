@@ -1,0 +1,1 @@
+- **Windows/Linux: importing quote-form requests automatically follows the signed-in operator's role.** While someone who cannot create orders is signed in (the operator lock), the automatic import waits instead of making quotes in their name, and the *Quote form for your store* card says it is paused. It goes on when someone who can create orders signs in.

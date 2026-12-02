@@ -6785,6 +6785,7 @@
   "qfe.auto_import": "Importer automatiquement les demandes comme devis",
   "qfe.auto_import_hint": "Sur cet ordinateur. Chaque demande devient un devis avec son fichier, et rien n’est envoyé au client avant que vous envoyiez le devis.",
   "qfe.auto_no_permission": "Seule une personne autorisée à créer des commandes peut modifier ce réglage.",
+  "qfe.auto_paused_role": "En pause : la personne connectée ne peut pas créer de commandes. Cela reprend quand quelqu'un qui le peut se connecte.",
   "qfe.auto_every": "Cherche de nouvelles demandes toutes les deux minutes tant que Khayt est ouvert.",
   "qfe.auto_last_one": "1 demande est arrivée comme devis · {time}",
   "qfe.auto_last": "{n} demandes sont arrivées comme devis · {time}",

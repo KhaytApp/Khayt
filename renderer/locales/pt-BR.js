@@ -6786,6 +6786,7 @@
   "qfe.auto_import": "Importar pedidos automaticamente como orçamentos",
   "qfe.auto_import_hint": "Neste computador. Cada pedido vira um orçamento com o arquivo dele, e nada é enviado ao cliente até você enviar o orçamento.",
   "qfe.auto_no_permission": "Só quem pode criar pedidos pode mudar isto.",
+  "qfe.auto_paused_role": "Pausado: quem está conectado agora não pode criar pedidos. Continua quando alguém que pode entrar.",
   "qfe.auto_every": "Procura pedidos novos a cada dois minutos enquanto o Khayt está aberto.",
   "qfe.auto_last_one": "1 pedido chegou como orçamento · {time}",
   "qfe.auto_last": "{n} pedidos chegaram como orçamentos · {time}",

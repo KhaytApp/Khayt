@@ -6785,6 +6785,7 @@
   "qfe.auto_import": "Importar solicitudes como presupuestos automáticamente",
   "qfe.auto_import_hint": "En este ordenador. Cada solicitud se convierte en un presupuesto con su archivo, y no se envía nada al cliente hasta que envíes el presupuesto.",
   "qfe.auto_no_permission": "Solo quien puede crear pedidos puede cambiar esto.",
+  "qfe.auto_paused_role": "En pausa: quien ha iniciado sesión ahora no puede crear pedidos. Sigue cuando inicie sesión alguien que sí pueda.",
   "qfe.auto_every": "Busca solicitudes nuevas cada dos minutos mientras Khayt está abierto.",
   "qfe.auto_last_one": "1 solicitud llegó como presupuesto · {time}",
   "qfe.auto_last": "{n} solicitudes llegaron como presupuestos · {time}",

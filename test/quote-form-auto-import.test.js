@@ -102,6 +102,19 @@ test('someone who cannot create orders sees it, cannot change it, and is told wh
   assert.equal(c.w.localStorage.getItem('khayt.quoteForm.autoImport'), null, 'the click is refused as well as the button');
 });
 
+test('switched on, then someone who cannot create orders signs in: the pass waits, says so, and goes on when they leave', async () => {
+  const c = app({ on: true, items: [req('r1')] });
+  await shown(c);
+  c.w.operatorCan = (area, action) => !(area === 'orders' && action === 'create');
+  assert.equal(await c.w.quoteFormAutoImportPass(), 0);
+  assert.deepEqual(c.calls, [], 'not even the queue is read');
+  assert.equal(c.w.printLog.length, 0);
+  assert.match(c.el().textContent, /qfe\.auto_paused_role/);
+  c.w.operatorCan = () => true;
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1);
+  assert.doesNotMatch(c.el().textContent, /qfe\.auto_paused_role/);
+});
+
 test('a pass: quote-form requests only, file → save → delete, each stamped and labelled', async () => {
   const store = { id: 's1', payload: { source: 'salla', ref: 'S-1', title: 'A store order' } };
   const c = app({ on: true, items: [req('r1'), store, req('r2')] });

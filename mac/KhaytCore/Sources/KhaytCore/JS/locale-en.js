@@ -6786,6 +6786,7 @@
   "qfe.auto_import": "Import requests as quotes automatically",
   "qfe.auto_import_hint": "On this computer. Each request becomes a quote with its file, and nothing is sent to the customer until you send the quote.",
   "qfe.auto_no_permission": "Only someone who can create orders can change this.",
+  "qfe.auto_paused_role": "Paused: whoever is signed in now cannot create orders. It goes on when someone who can signs in.",
   "qfe.auto_every": "Looks for new requests every two minutes while Khayt is open.",
   "qfe.auto_last_one": "1 request came in as a quote · {time}",
   "qfe.auto_last": "{n} requests came in as quotes · {time}",

@@ -6785,6 +6785,7 @@
   "qfe.auto_import": "自动将请求导入为报价",
   "qfe.auto_import_hint": "在这台电脑上。每个请求都会成为带文件的报价，在你发送报价之前不会向客户发送任何内容。",
   "qfe.auto_no_permission": "只有能创建订单的人才能更改此项。",
+  "qfe.auto_paused_role": "已暂停：当前登录的人不能创建订单。能创建订单的人登录后会继续。",
   "qfe.auto_every": "Khayt 打开期间，每两分钟查看一次新请求。",
   "qfe.auto_last_one": "1 个请求已成为报价 · {time}",
   "qfe.auto_last": "{n} 个请求已成为报价 · {time}",

@@ -6785,6 +6785,7 @@
   "qfe.auto_import": "Anfragen automatisch als Angebote importieren",
   "qfe.auto_import_hint": "Auf diesem Computer. Jede Anfrage wird mit ihrer Datei zu einem Angebot, und nichts wird an den Kunden gesendet, bis Sie das Angebot senden.",
   "qfe.auto_no_permission": "Nur wer Aufträge anlegen darf, kann das ändern.",
+  "qfe.auto_paused_role": "Pausiert: Wer gerade angemeldet ist, darf keine Aufträge anlegen. Es geht weiter, sobald sich jemand anmeldet, der es darf.",
   "qfe.auto_every": "Sucht alle zwei Minuten nach neuen Anfragen, solange Khayt geöffnet ist.",
   "qfe.auto_last_one": "1 Anfrage kam als Angebot herein · {time}",
   "qfe.auto_last": "{n} Anfragen kamen als Angebote herein · {time}",

@@ -6785,6 +6785,7 @@
   "qfe.auto_import": "İstekleri otomatik olarak teklif olarak içe aktar",
   "qfe.auto_import_hint": "Bu bilgisayarda. Her istek dosyasıyla birlikte bir teklif olur ve siz teklifi göndermedikçe müşteriye hiçbir şey gönderilmez.",
   "qfe.auto_no_permission": "Bunu yalnızca sipariş oluşturabilen biri değiştirebilir.",
+  "qfe.auto_paused_role": "Duraklatıldı: şu an oturum açmış kişi sipariş oluşturamaz. Oluşturabilen biri oturum açınca devam eder.",
   "qfe.auto_every": "Khayt açıkken her iki dakikada bir yeni istekleri kontrol eder.",
   "qfe.auto_last_one": "1 istek teklif olarak geldi · {time}",
   "qfe.auto_last": "{n} istek teklif olarak geldi · {time}",

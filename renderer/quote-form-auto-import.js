@@ -64,6 +64,10 @@
   async function pass() {
     const Q = I();
     if (!isOn() || state.busy || !Q) return 0;
+    // The signed-in operator's role, as the Import button's: someone who may
+    // not create orders makes none by leaving Khayt open. The pass waits; the
+    // card says so, and it goes on when someone who may is signed in.
+    if (!canChange()) { redraw(); return 0; }
     const c = cloud();
     if (!c || typeof global.takeIntakeAsQuote !== 'function' || !global.hubAPI || !global.hubAPI.cloudIntakeList) return 0;
     state.busy = true;
@@ -155,7 +159,8 @@
     const hint = (text, cls) => `<div class="settings-field-hint${cls ? ' ' + cls : ''}">${escapeHtml(text)}</div>`;
     out.push(hint(t('qfe.auto_import_hint')));
     if (!may) out.push(hint(t('qfe.auto_no_permission')));
-    if (on) {
+    if (on && !may) out.push(hint('⚠ ' + t('qfe.auto_paused_role'), 'qfe-warn'));
+    if (on && may) {
       if (state.last) {
         const line = state.last.n === 1 ? t('qfe.auto_last_one', { time: timeOf(state.last.at) }) : t('qfe.auto_last', { n: state.last.n, time: timeOf(state.last.at) });
         out.push(hint('✓ ' + line));
