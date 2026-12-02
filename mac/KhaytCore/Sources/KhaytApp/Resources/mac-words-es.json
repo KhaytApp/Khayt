@@ -271,6 +271,7 @@
  "mac.category_n_models": "Categorizar {n} modelos",
  "mac.category_why": "Indica qué SON los modelos seleccionados",
  "mac.celsius": "°C",
+ "mac.owed_gave_up": "Mensajes a clientes que no se enviaron tras varios intentos y se abandonaron: {n}.",
  "mac.cf_net": "Efectivo neto",
  "mac.cf_undated": "{amount} se cobró en días que nunca se registraron, así que no aparece en el gráfico.",
  "mac.chamber_temp": "Cámara",
