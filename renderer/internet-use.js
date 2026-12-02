@@ -567,7 +567,7 @@ const PERSON_STARTED = new Set([
   'orcaFilaManifest', 'orcaFilaInstall', 'connectorUpdate',
   'offsiteRun', 'printLibS3Test', 'gdriveConnect', 'vaultShare',
   'cloudCreateKeyset', 'cloudSignup', 'cloudLogin', 'cloudAcceptInvite', 'cloudMemberInvite', 'cloudMemberRemove',
-  'cloudSetSlug', 'cloudPayLink', 'cloudCatalogPublish', 'cloudDeleteReview', 'cloudRequestReset', 'cloudResetPassword',
+  'cloudSetSlug', 'cloudPayLink', 'cloudEmbed', 'cloudCatalogPublish', 'cloudDeleteReview', 'cloudRequestReset', 'cloudResetPassword',
   'cloudRequestVerify', 'cloudVerifyEmail', 'cloudPublish', 'cloudUnpublish', 'cloudIntakeTakeFile', 'cloudPortalReply',
   'cloudSetPlan', 'cloudUnlock', 'cloudSnapshotGet', 'cloudAcceptRollback',
   'startTunnel', 'zatcaCompliance', 'zatcaProductionCsid',

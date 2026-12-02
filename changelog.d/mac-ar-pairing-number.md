@@ -1,0 +1,1 @@
+- **Mac: in Arabic, the slicer pairing number reads in the right order.** The two halves of the 6-digit number were drawn swapped ("918 259" for 259 918), so a shop comparing it with OrcaSlicer saw two different numbers.

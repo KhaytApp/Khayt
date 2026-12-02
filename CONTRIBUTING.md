@@ -56,6 +56,23 @@ GPL/AGPL).
 - For bugs: steps to reproduce, expected vs actual.
 - Screenshots for UI changes (light and dark if relevant).
 
+### `full-ci`: when a PR runs the Mac and iPhone jobs itself
+
+The merge queue runs **Mac app tests** and **LAN server and companion models**
+on every relevant entry, and that is the gate code lands through. A pull request
+runs them on its own only when it is worth a macOS runner
+(`scripts/ci-full-gate.sh`):
+
+- it has the **`full-ci` label** (adding it starts the run, no new push needed);
+- it touches `mac/KhaytCore/Sources/KhaytCore/` (not its `JS/` copies), `ios/`, `.github/workflows/`
+  or `mac/KhaytCore/Package.swift`/`Package.resolved`;
+- or it changes a `lib/*.js` the Mac bundles without running `mac/sync-js.sh`.
+
+Otherwise the two checks show **skipped**, which counts as passing, and the PR
+can be queued. So a Mac or iPhone break is found in the queue, where it costs
+two or three queue runs: run `swift test --package-path mac/KhaytCore` before
+queueing anything that touches `mac/`, and add `full-ci` when in doubt.
+
 ## Code areas
 
 | Path | Role |

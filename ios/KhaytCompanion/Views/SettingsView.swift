@@ -204,8 +204,9 @@ struct SettingsView: View {
         case .connectors:
             SettingsPage {
                 ConnectorsSettingsSection { EmptyView() }.padding(.top, 8)
-                // Which slicers may see prices, for the owner to look at (frame 268:28).
-                SlicerPricesSection()
+                // Which slicers may see prices, for the owner to look at (frame 268:28),
+                // once the slicer can show them (plugin v1.1).
+                if OwnerViews.slicerPricesShipped { SlicerPricesSection() }
             }
                 .settingsPageTitle(L10n.tr("connectors.title"))
         case .makerrun: SettingsMakerRunPage()

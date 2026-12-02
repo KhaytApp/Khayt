@@ -1,0 +1,67 @@
+{
+  "_about": "One set of cases for the quote form's rules, read by BOTH test/quote-form-embed.test.js (lib/quote-form-embed.js, the desktop) and mac/KhaytCore/Tests/KhaytAppTests/QuoteFormEmbedParityTests.swift (QuoteFormEmbed.swift, the Mac). A case that one passes and the other fails is the two apps disagreeing about what a shop may type or paste.",
+  "maxOrigins": 10,
+  "isOrigin": [
+    ["https://shop.example", true],
+    ["https://shop.example:8443", true],
+    ["https://a.b.c.example", true],
+    ["https://xn--mgbh0fb.example", true],
+    ["https://shop-1.example", true],
+    ["https://localhost", true],
+    ["https://shop.example:1", true],
+    ["https://shop.example:65535", true],
+    ["https://shop.example:0", false],
+    ["https://shop.example:65536", false],
+    ["https://shop.example:123456", false],
+    ["https://shop.example/", false],
+    ["https://shop.example/path", false],
+    ["https://shop.example?x=1", false],
+    ["https://shop.example#top", false],
+    ["http://shop.example", false],
+    ["HTTPS://shop.example", false],
+    ["https://*.shop.example", false],
+    ["https://user@shop.example", false],
+    ["https://-shop.example", false],
+    ["https://shop-.example", false],
+    ["https://shop..example", false],
+    ["https://shop.example.", false],
+    ["https://", false],
+    ["shop.example", false],
+    [" https://shop.example", false],
+    ["https://shop_x.example", false],
+    ["", false]
+  ],
+  "tidy": [
+    ["https://a.example\n\n  https://b.example  \n", ["https://a.example", "https://b.example"]],
+    ["", []],
+    ["   \n\t\n", []],
+    ["https://a.example\r\nhttps://b.example", ["https://a.example", "https://b.example"]]
+  ],
+  "problem": [
+    [["https://a.example", "https://b.example:8443"], null],
+    [["https://a.example", "https://b.example/"], {"code": "bad-origin", "value": "https://b.example/"}],
+    [["http://a.example", "https://b.example/"], {"code": "bad-origin", "value": "http://a.example"}],
+    [["https://1.example", "https://2.example", "https://3.example", "https://4.example", "https://5.example", "https://6.example", "https://7.example", "https://8.example", "https://9.example", "https://10.example"], null],
+    [["https://1.example", "https://2.example", "https://3.example", "https://4.example", "https://5.example", "https://6.example", "https://7.example", "https://8.example", "https://9.example", "https://10.example", "https://11.example"], {"code": "too-many"}],
+    [["https://1.example", "https://2.example", "https://3.example", "https://4.example", "https://5.example", "https://6.example", "https://7.example", "https://8.example", "https://9.example", "https://10.example", "bad"], {"code": "too-many"}]
+  ],
+  "sharedPlatformOrigins": [
+    [["https://shop.example", "https://salla.sa", "https://www.zid.store:443", "https://SALLA.COM", "https://my.salla.sa"], ["https://salla.sa", "https://www.zid.store:443", "https://SALLA.COM"]],
+    [["https://s.salla.sa", "https://zid.sa", "https://www.zid.sa", "https://zid.store", "https://www.salla.sa", "https://salla.com", "https://www.salla.com"], ["https://s.salla.sa", "https://zid.sa", "https://www.zid.sa", "https://zid.store", "https://www.salla.sa", "https://salla.com", "https://www.salla.com"]],
+    [[], []]
+  ],
+  "page": [
+    ["https://cloud.khaytapp.com/q/shop-1", "ar", "light", "https://cloud.khaytapp.com/q/shop-1?lang=ar&theme=light"],
+    ["https://cloud.khaytapp.com/q/shop-1?lang=en&theme=dark", "ar", "light", "https://cloud.khaytapp.com/q/shop-1?lang=ar&theme=light"],
+    ["https://cloud.khaytapp.com/q/shop-1?ref=store&lang=en", "en", "dark", "https://cloud.khaytapp.com/q/shop-1?ref=store&lang=en&theme=dark"],
+    ["https://cloud.khaytapp.com/q/shop-1?theme=dark&ref=a", "en", "light", "https://cloud.khaytapp.com/q/shop-1?ref=a&lang=en&theme=light"]
+  ],
+  "frame": [
+    ["https://cloud.khaytapp.com/q/shop-1/frame", "Quote form for your store", "ar", "light", "<iframe src=\"https://cloud.khaytapp.com/q/shop-1/frame?lang=ar&amp;theme=light\" title=\"Quote form for your store\" style=\"width:100%;min-height:640px;border:0\" loading=\"lazy\"></iframe>"],
+    ["https://cloud.khaytapp.com/q/shop-1/frame", "Quotes \"& more\" <here>", "en", "dark", "<iframe src=\"https://cloud.khaytapp.com/q/shop-1/frame?lang=en&amp;theme=dark\" title=\"Quotes &quot;&amp; more&quot; &lt;here&gt;\" style=\"width:100%;min-height:640px;border:0\" loading=\"lazy\"></iframe>"]
+  ],
+  "script": [
+    ["https://cloud.khaytapp.com/embed.js", "shop-1", "ar", "light", "<script src=\"https://cloud.khaytapp.com/embed.js\" data-shop=\"shop-1\" data-lang=\"ar\" data-theme=\"light\" async></script>"],
+    ["https://cloud.khaytapp.com/embed.js?v=2&x=1", "a\"b<c>&d", "en", "dark", "<script src=\"https://cloud.khaytapp.com/embed.js?v=2&amp;x=1\" data-shop=\"a&quot;b&lt;c&gt;&amp;d\" data-lang=\"en\" data-theme=\"dark\" async></script>"]
+  ]
+}

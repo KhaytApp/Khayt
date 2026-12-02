@@ -748,7 +748,15 @@ document.addEventListener('DOMContentLoaded', async () => {
           runStatusEffects(order, local, { prevTier });
         }
         saveAll();
-        if (owedHere && typeof drainLanOwed === 'function') drainLanOwed();
+        // Drained from main's outbox; if a write lost the entry, run from this payload instead
+        // (lan-owed-drain.js settleOwedFromEvent; release review Dec 2, desktop MED-1).
+        if (owedHere && typeof settleOwedFromEvent === 'function') {
+          const owedEffects = payload.effects.filter((e) => e && KhaytLanOwed.isOwed(e.type) && e.type !== 'save');
+          settleOwedFromEvent(payload.owed, order, owedEffects, (o, effs) => {
+            if (typeof runStatusEffects === 'function') runStatusEffects(o, effs, { prevTier });
+            saveAll();
+          });
+        } else if (owedHere && typeof drainLanOwed === 'function') drainLanOwed();
         renderLogs();
         renderKanban();
         renderDashboard();

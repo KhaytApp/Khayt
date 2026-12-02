@@ -27,6 +27,9 @@
   var mixRgb = mixer.mixRgb;
   var hexToBits = mfMesh.hexToBits;
   var bitsToHex = mfMesh.bitsToHex;
+  // Orca's multi-chunk leaf state (lib/mf-mesh.js pushPaintState / readPaintState).
+  var pushPaintState = mfMesh.pushPaintState;
+  var readPaintState = mfMesh.readPaintState;
 
   function normalizeHex(h) {
     var s = String(h || '').replace('#', '');
@@ -295,15 +298,13 @@
         for (var c = 0; c < ss + 1; c++) tri(depth + 1);
         return;
       }
-      var lo = rd(2);
-      var s = lo === 3 ? rd(4) + 3 : lo;
+      var s = readPaintState(rd);
       var ns = stateMap(s);
       out.push(0, 0);
       if (ns > MAX_ENCODABLE_SLOT) {
         throw new RangeError('full-spectrum: slot ' + ns + ' exceeds the 3MF paint encoding limit of ' + MAX_ENCODABLE_SLOT);
       }
-      if (ns >= 3) { out.push(1, 1); for (var i = 0; i < 4; i++) out.push((ns - 3) >> i & 1); }
-      else out.push(ns & 1, (ns >> 1) & 1);
+      pushPaintState(out, ns);
     })(0);
     while (out.length % 4 !== 0) out.push(0);
     return bitsToHex(out);
@@ -331,8 +332,11 @@
   // project_settings.config could otherwise declare thousands of colours and wedge the main
   // process. Above the cap, decline to plan (caller falls back to a normal reduce).
   var MAX_FS_COLORS = 32;
-  // Highest slot the 3MF paint encoding can represent: the extension field is 4 bits
-  // holding (state - 3), so state <= 3 + 15 = 18.
+  // Highest slot Full Spectrum plans for. It was "the paint encoding's limit" when the
+  // encoding used one 4-bit chunk (state <= 18) — wrongly, as state 18 itself was the one
+  // Orca misreads (lib/mf-mesh.js pushPaintState). Orca's encoding chains chunks and has no
+  // such limit; the cap is kept at 18 so what Full Spectrum PLANS is unchanged by that fix.
+  // Raising it is a separate decision.
   var MAX_ENCODABLE_SLOT = 18;
   function planFullSpectrum(colors, usage, opts) {
     opts = opts || {};
