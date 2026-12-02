@@ -1,1 +1,1 @@
-- CI: the merge queue's Mac and iPhone jobs can run on a self-hosted Mac (runner group `khayt-laptop`), switched per job by the repo variables `LAPTOP_RUNNER_MAC` / `LAPTOP_RUNNER_IOS`. Off by default; a PR's own checks never use it.
+- **(Maintainers) CI: a self-hosted Mac runner option for the merge queue's Mac and iPhone jobs (`LAPTOP_RUNNER_MAC` / `LAPTOP_RUNNER_IOS`) was tried and removed in the same cycle.** It ran about twice as slow as GitHub's runners and added no capacity; see devhub-ci-hardening-dec2.
