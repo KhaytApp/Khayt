@@ -6113,6 +6113,35 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 [dir="rtl"] .sc-eyebrow { letter-spacing: 0; font-family: inherit; font-weight: 600; }
 .sc-list { display: flex; flex-direction: column; gap: 12px; }
 .sc-row { display: flex; gap: 10px; align-items: flex-start; }
+
+/* Slice & print: the choice sheet (renderer/slice-choice-sheet.js; Figma 143:151). */
+.scs-modal { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
+.scs-modal h3 { margin: 0; font-size: 18px; }
+.scs-file { font-size: 13px; color: var(--text); }
+.scs-eyebrow { font-family: var(--font-mono, monospace); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.scs-field { font-size: 13px; }
+.scs-label { color: var(--text-muted); margin-inline-end: 6px; }
+.scs-source { font-size: 12px; color: var(--text-muted); }
+.scs-strip { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; }
+.scs-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--border); vertical-align: -2px; margin-inline-end: 6px; }
+.scs-row { display: flex; align-items: center; gap: 12px; }
+.scs-fil { display: flex; align-items: flex-start; width: 190px; flex: none; }
+.scs-fil-name { font-weight: 600; font-size: 13px; }
+.scs-fil-sub { font-size: 12px; color: var(--text-muted); }
+.scs-arrow { color: var(--text-muted); }
+[dir="rtl"] .scs-arrow { transform: scaleX(-1); }
+.scs-pick { flex: 1; min-width: 0; }
+.scs-ok, .scs-sub, .scs-bad { font-size: 12px; padding-inline-start: 214px; margin-top: -6px; }
+.scs-ok { color: var(--success); }
+.scs-sub { color: var(--warning); }
+.scs-bad { color: var(--danger); }
+.scs-banner { border-radius: 8px; padding: 12px 14px; font-size: 13px; font-weight: 600; }
+.scs-banner-hint { font-size: 12px; font-weight: 500; color: var(--text-muted); margin-top: 4px; }
+.scs-stop { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+.scs-warn { background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
+.scs-note { font-size: 13px; color: var(--text-muted); }
+.scs-tick { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.scs-tick-hint { font-size: 12px; color: var(--text-muted); }
 .sc-icon { flex: none; width: 16px; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; }
 .sc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .sc-title { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--text); }
@@ -6190,6 +6219,13 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 .ca-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 3px; }
 .ca-note { margin-top: 0; }
 .ca-owner-only { margin-top: -2px; }
+/* CA5 / CA6: "Accept files from slicers" (Figma page 131:151) */
+.ca-accept .ca-accept-note { margin-top: 4px; }
+.ca-kv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ca-kv .ca-k { flex: 0 0 220px; font-size: 12px; color: var(--text-muted); }
+.ca-kv .ca-v { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; unicode-bidi: isolate; }
+.ca-accept .ca-ok { color: var(--success, #178c45); margin-top: 6px; }
+.ca-accept .ca-bad { color: var(--danger); margin-top: 6px; }
 .ca-empty { max-width: 560px; gap: 0; }
 .ca-empty .ca-title { margin-bottom: 16px; }
 .ca-none { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 16px; }

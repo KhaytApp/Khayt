@@ -208,7 +208,7 @@ test('outside a split, plateColours is the only way in: mergeToSlots and no opti
   const merged = mf.convert(buf, { targetId: 'snapmaker-u1', mergeToSlots: true });
   assert.equal(cfg(merged.buffer).filament_colour.length, 4);
   assert.equal(merged.report.plateColours, undefined);
-  assert.ok(merged.report.warnings.some((w) => /Merged 8 colours into the nearest 4/.test(w)));
+  assert.ok(merged.report.warnings.some((w) => /Merged 8 colours into 4 for /.test(w)));
 });
 
 test('vlhGuard "keep-layers" is the guard of today, the same as no option', () => {

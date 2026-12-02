@@ -19,11 +19,20 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # `labeled`: adding `full-ci` runs the iPhone job on the PR without a new
+    # push (scripts/ci-full-gate.sh).
+    types: [opened, synchronize, reopened, labeled]
   # The merge queue on main (Nov 26 2026) tests each queued PR on top of the
   # latest main before it lands, instead of `strict` making every PR re-run
   # after each merge. A queue run is a `merge_group` event; the relevance
   # jobs below diff it against the queue's base, as a PR is diffed against its.
   merge_group:
+
+# A newer run of the same PR (a push, or the `full-ci` label) replaces the
+# older one, as in ci.yml; queue and main runs are never cancelled.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every `run:` is `bash -eo pipefail` (GitHub's default without `shell:` is
 # `bash -e`, with NO pipefail): a step that pipes a test into tail, tee or grep
@@ -53,6 +62,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           if [ "$EVENT" != "pull_request" ] && [ "$EVENT" != "merge_group" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only "$BASE"...HEAD)
@@ -79,6 +89,17 @@ jobs:
           # A here-string, not `printf | grep -q`: under pipefail grep's early
           # exit can SIGPIPE printf on a long list and flip the answer.
           if grep -qE "$pattern" <<< "$files"; then run=true; else run=false; fi
+          # A PULL REQUEST runs the iPhone job only with `full-ci`, a risky
+          # path or a drifted bundled copy; the merge queue always does (see
+          # ci.yml and scripts/ci-full-gate.sh). Skipped, it reports passing.
+          if [ "$run" = true ] && [ "$EVENT" = "pull_request" ]; then
+            drift=false
+            if grep -qE '^lib/' <<< "$files"; then
+              bash mac/sync-js.sh >/dev/null
+              git diff --quiet -- mac/KhaytCore/Sources/KhaytCore/JS || drift=true
+            fi
+            run=$(printf '%s\n' "$files" | DRIFT=$drift bash scripts/ci-full-gate.sh | sed 's/^full=//')
+          fi
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
 
   contract:
@@ -89,13 +110,20 @@ jobs:
     # SDK. `macos-latest` (macos-26) tops out at Xcode 26.6 / iOS 26.5; GitHub's
     # `xcode-27` image (public preview) has Xcode 27.0 as default and iOS 27.0
     # simulators.
-    runs-on: xcode-27
+    # On the laptop runner (LAPTOP_RUNNER_IOS == 'true', queue and main only;
+    # see the Mac job in ci.yml) the build uses the laptop's own Xcode.
+    runs-on: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && fromJSON('["self-hosted","macOS","khayt-laptop"]') || 'xcode-27' }}
+    # actions: write only so the step after "Save DerivedData" can delete the
+    # entry it replaces (GitHub caches cannot be overwritten in place).
+    permissions:
+      contents: read
+      actions: write
     # Xcode 27.1, not the image's default 27.0: the iPhone Duo fold API
     # (`GeometryProxy.reservedRegions`, iOS 27.1) is only in the 27.1 SDK. The
     # image carries it (27A9275), the same build the TestFlight uploads use.
     # Tests still run on the iOS 27.0 simulator, the app's minimum.
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -111,6 +139,77 @@ jobs:
       - name: Decode live server responses with the shipping Swift models
         run: npm run test:ios-contract
 
+      # ── PACKAGES: CACHED, AND RESOLVED WITH RETRIES ─────────────────────
+      #
+      # Dec 1 2026: three runs failed before compiling anything, on SwiftPM
+      # downloading Sparkle's release zip from GitHub ("badResponseStatusCode
+      # (618)", runs 46573295699 and 46587407972, and #2815 in the queue). Each
+      # dropped a PR from the merge queue. The phone never links Sparkle, but
+      # KhaytCore's Package.swift depends on it (for the Mac app's target), and
+      # SwiftPM resolves EVERY dependency of a package, whatever is built. So
+      # the packages are kept in one folder that both xcodebuild steps use,
+      # cached on the two Package.resolved files, and resolved first in a step
+      # of their own that tries three times — a download blip retries instead
+      # of failing the job. A cache hit downloads nothing at all.
+      # The packages' hash, once, before anything is built. hashFiles walks the
+      # whole workspace whatever paths it is given, and after the tests it
+      # "couldn't finish within 120 seconds" (merge-queue run 46696270688,
+      # which dropped #2817): the late steps reuse this instead.
+      - name: Hash the package pins
+        id: keys
+        run: echo "packages=$(cat mac/KhaytCore/Package.resolved ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum -a 256 | cut -c1-64)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Swift packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/spm
+          key: ios-spm-${{ steps.keys.outputs.packages }}
+          restore-keys: ios-spm-
+
+      # The app's build was ~10 of the job's minutes (Dec 1 2026: 630 s and
+      # 660 s before the first test, on two runs with #2833's package cache).
+      # DerivedData is kept between runs — both build folders below — keyed
+      # on the Xcode build and the packages, restored from the newest main.
+      #
+      # A restore alone saves nothing: a fresh checkout stamps every file with
+      # the checkout's time, and Xcode recompiles whatever looks newer than its
+      # last build (measured: ~415 files, 39 s vs 40 s cold). So every tracked
+      # file under ios/ and mac/KhaytCore/ first gets a time derived from its
+      # CONTENT (scripts/ios-contract-mtimes.py): same bytes, same time, on
+      # every checkout. Measured locally: a re-clone then recompiled 0 files,
+      # and a one-file change recompiled that file alone.
+      #
+      # Saved only from a push to main (below): caches from main are readable
+      # by every PR and queue group, and one ~650 MB entry per main commit
+      # stays inside the repository's 10 GB, evicting the oldest.
+      - name: Give the sources content-derived times
+        run: python3 scripts/ios-contract-mtimes.py ios mac/KhaytCore
+
+      - name: Which Xcode
+        id: xcode
+        run: echo "build=$(xcodebuild -version | tr '\n' ' ' | tr -cd '[:alnum:].' )" >> "$GITHUB_OUTPUT"
+
+      - name: Restore DerivedData
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ runner.temp }}/kc-ios
+            ${{ runner.temp }}/dd-app
+          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
+          restore-keys: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-
+
+      - name: Resolve Swift packages (three tries)
+        run: |
+          for try in 1 2 3; do
+            if xcodebuild -resolvePackageDependencies \
+                 -project ios/KhaytCompanion.xcodeproj -scheme KhaytCompanion \
+                 -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"; then exit 0; fi
+            [ "$try" = 3 ] && break
+            echo "::warning::Resolving packages failed (try $try); retrying in $((try * 20)) s."
+            sleep $((try * 20))
+          done
+          echo "::error::Could not resolve Swift packages after three tries."; exit 1
+
       # BEFORE the app, on purpose. If KhaytCore has stopped being portable the
       # app build fails too, but it fails with the app's name on it and a list
       # of missing types — which sends whoever reads it looking in `ios/`. This
@@ -124,6 +223,7 @@ jobs:
             -scheme KhaytCore \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/kc-ios" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
             CODE_SIGNING_ALLOWED=NO | tail -30
 
       # The companion's own unit tests. They need a booted simulator, which the
@@ -172,6 +272,8 @@ jobs:
               -scheme KhaytCompanion \
               -project ios/KhaytCompanion.xcodeproj \
               -destination "id=$UDID" \
+              -derivedDataPath "$RUNNER_TEMP/dd-app" \
+              -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
               2>&1 | tee "$LOG" | tail -60
           }
@@ -188,6 +290,36 @@ jobs:
           xcrun simctl erase "$UDID" || true
           boot
           run
+
+      # Main's build, for every later run to start from. Not from a PR or a
+      # queue group: their caches are scoped to their own ref and would only
+      # crowd main's out of the 10 GB. A failed run saves nothing.
+      - name: Save DerivedData
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ runner.temp }}/kc-ios
+            ${{ runner.temp }}/dd-app
+          key: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
+
+      # ONE DerivedData entry on main, ever: the one just saved. A cache key
+      # cannot be overwritten, and ~650 MB per main push would otherwise fill
+      # the repository's 10 GB and evict the Mac job's caches. Every older
+      # `ios-dd-` entry on main goes; a PR's or queue group's are never saved.
+      # A failure here costs disk, not the run.
+      - name: Keep only this DerivedData
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ios-dd-${{ steps.xcode.outputs.build }}-${{ steps.keys.outputs.packages }}-${{ github.sha }}
+        run: |
+          gh cache list -R "$GITHUB_REPOSITORY" --key ios-dd- --ref refs/heads/main --limit 100 --json id,key \
+            --jq ".[] | select(.key != env.KEEP) | .id" |
+          while read -r id; do
+            gh cache delete "$id" -R "$GITHUB_REPOSITORY" && echo "Deleted older DerivedData cache $id"
+          done
 
       # The assertion lines are spread through the log, above tail's 60.
       - name: Which assertions failed

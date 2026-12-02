@@ -3472,6 +3472,12 @@ final class Shop {
     /// What stopped the last settings save, and what it did.
     var settingsProblem: String?
     var settingsNote: String?
+    /// "Accept files from slicers", as the screens show it: this Mac's own
+    /// switch (`SlicerKey.accepting`), observed (`Shop+AcceptSlicers`).
+    var slicersAccepting = SlicerKey.accepting
+    /// Where the switch is kept: this Mac's defaults (`SlicerKey.acceptKey`,
+    /// which the server reads); a test's own suite.
+    var acceptDefaults: UserDefaults = .standard
     /// Why the last "Filed" toggle on a VAT return could not be written
     /// (Shop+Pnl.swift `setVatPeriodFiled`).
     var vatFiledProblem: String?

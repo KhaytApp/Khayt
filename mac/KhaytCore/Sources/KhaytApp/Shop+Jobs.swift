@@ -2596,6 +2596,10 @@ extension Shop {
         return ""
     }
 
+    /// How long a move's owed webhook waits on the retry queue before the
+    /// sweep may send it: long enough for this session's own send to go first.
+    static let owedWebhookGraceMs: Double = 120_000
+
     static func applyMove(to root: inout [String: JSONValue],
                                   id: Order.ID, stage: Stage,
                                   engine: KhaytEngine, words: Words,
@@ -2773,7 +2777,24 @@ extension Shop {
                 shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
                 clientName: clientName, currency: shopCurrencyOf(settings),
                 at: ISO8601DateFormatter().string(from: Date()),
-                nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+                nowMs: Date().timeIntervalSince1970 * 1000, owed: true)) ?? []
+        }
+        // ── OWED BEFORE IT IS SENT ────────────────────────────────────────
+        //
+        // On the retry queue in THIS write, the move's own: sent after the
+        // write (and, from a phone, after the reply), so a quit or a crash
+        // in between used to lose them for good — the queue was only written
+        // after an attempt had failed. Due two minutes from now, so the send
+        // this session makes goes first and clears them by id; the next
+        // launch sends whatever it did not (Dev Hub, Nov 30: at least once,
+        // keyed by the move's stable id, as the desktop's owed outbox).
+        if !owed.isEmpty, case .object(var s)? = root["settings"] {
+            if let pending = try? await engine.webhookOwedPending(
+                webhooks: s["webhooks"] ?? .object([:]), deliveries: owed,
+                nowMs: Date().timeIntervalSince1970 * 1000, graceMs: Self.owedWebhookGraceMs) {
+                s["webhooks"] = pending
+                root["settings"] = .object(s)
+            }
         }
 
         // ── AND WHAT IT OWES THE CUSTOMER ─────────────────────────────────

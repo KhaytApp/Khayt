@@ -545,6 +545,7 @@
 "intake.take" = "受理";
 "intake.dismiss" = "忽略";
 "intake.take.needs_book" = "将请求加入队列需要此 iPhone 上有店铺账本。";
+"intake.take.already" = "此请求已加入队列。";
 
 /* New order, as design/ios-v2 draws it */
 "order.new.note.sent" = "已存储在此 iPhone 上，并已发送到 Mac。";
