@@ -215,6 +215,20 @@ extension Shop {
         func gateOpen(_ type: String) -> Bool {
             outboundGate.verdict(type == "republish_portal" ? .cloud : .messaging).allowed
         }
+        // STILL OWED NOW, not only in the list this drain read when it began
+        // (#2899 third read). A drain held up on one slow send walks on to
+        // ids another drain has meanwhile sent, written done and let go:
+        // unclaimed then, and gone from the book. Asked right after the
+        // claim, with no await between, against the book as it is now.
+        func stillOwed(_ id: String) -> Bool {
+            guard case .array(let now)? = settingsDict["lanOwed"] else { return false }
+            for case .object(let en) in now {
+                guard case .array(let effects)? = en["effects"] else { continue }
+                for case .object(let e) in effects where Self.plainString(e["id"]) == id { return e["failed"] == nil }
+            }
+            return false
+        }
+        let nowDate = owedNow()
         for case .object(let entry) in list {
             guard let orderId = Self.plainString(entry["orderId"]), case .array(let effects)? = entry["effects"] else { continue }
             let job = orderRows.first { Self.recordId($0) == orderId }.flatMap(Self.asObject)
@@ -227,9 +241,15 @@ extension Shop {
                 guard let id = Self.plainString(e["id"]), let type = Self.plainString(e["type"]),
                       ["telegram", "email", "republish_portal", "customer_update"].contains(type),
                       e["failed"] == nil, !owedInFlight.contains(id) else { continue }
+                // ONE TRY PER PASS (#2899 third read): every move drains
+                // everything, so with the internet down five moves would use
+                // up five tries in a minute. A failed message waits
+                // `owedRetryAfter` before it is tried — and counted — again.
+                if Self.triedRecently(e, now: nowDate) { continue }
                 // Claimed at once, before any await: two drains must never
                 // both pass the check above (the double-drain test).
                 claim(id)
+                guard stillOwed(id) else { continue }
                 guard let order = job else { done.append(id); continue }
                 // Superseded is asked BEFORE the gate: a message dropped for
                 // the job moving on is done whether or not it could be sent.
@@ -288,7 +308,7 @@ extension Shop {
         }
         guard !done.isEmpty || !failed.isEmpty else { return }
         let giveUp = Self.owedGiveUpAfter
-        let at = ISO8601DateFormatter().string(from: Date())
+        let at = ISO8601DateFormatter().string(from: nowDate)
         var gaveUp = 0
         _ = await updateSettingsOnDisk { s in
             let (counted, spent) = Self.countOwedTries(s, failed: failed, giveUpAfter: giveUp, at: at)
@@ -305,8 +325,21 @@ extension Shop {
         }
     }
 
+    /// How long a failed owed message waits before it is tried again: the
+    /// integrations pass's own five minutes, a little under, so a pass that
+    /// comes a few seconds early still tries it.
+    nonisolated static let owedRetryAfter: TimeInterval = 290
+
+    /// Tried and failed less than `owedRetryAfter` ago (`macTriedAt`).
+    nonisolated static func triedRecently(_ effect: [String: JSONValue], now: Date) -> Bool {
+        guard let at = plainString(effect["macTriedAt"]),
+              let then = ISO8601DateFormatter().date(from: at) else { return false }
+        return now.timeIntervalSince(then) < owedRetryAfter
+    }
+
     /// `settings` with one more try counted on each `failed` owed effect
-    /// (`macTries`), and the ids that have now had `giveUpAfter`.
+    /// (`macTries`, and when: `macTriedAt`), and the ids that have now had
+    /// `giveUpAfter`.
     nonisolated static func countOwedTries(_ settings: [String: JSONValue], failed: [String],
                                            giveUpAfter: Int, at: String = "") -> ([String: JSONValue], [String]) {
         guard !failed.isEmpty, case .array(let list)? = settings["lanOwed"] else { return (settings, []) }
@@ -318,6 +351,7 @@ extension Shop {
                 guard case .object(var e) = effect, let id = plainString(e["id"]), failing.contains(id) else { return effect }
                 let tries = Int(plainNumber(e["macTries"]) ?? 0) + 1
                 e["macTries"] = .number(Double(tries))
+                if !at.isEmpty { e["macTriedAt"] = .string(at) }
                 if tries >= giveUpAfter {
                     spent.append(id)
                     e["failed"] = .object(["at": .string(at), "reason": .string("expired")])

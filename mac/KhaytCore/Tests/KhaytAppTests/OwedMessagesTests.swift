@@ -151,7 +151,11 @@ extension LibraryEditPerfTests {
     @MainActor func failureStaysOwed() async throws {
         let root = try await Self.movedBook()
         try await withPerfBook(root) { shop, url in
+            var clock = Date()
+            shop.owedNow = { clock }
             for round in 1...Shop.owedGiveUpAfter {
+                // One try per pass: each round is a pass five minutes on.
+                clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
                 await shop.drainOwedMessages { _ in false }
                 await shop.load(shop.source)
                 let left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
@@ -169,6 +173,7 @@ extension LibraryEditPerfTests {
                 }
             }
             // A failed one is not tried again by later drains.
+            clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
             var again = 0
             await shop.drainOwedMessages { _ in again += 1; return true }
             #expect(again == 0)
@@ -223,6 +228,68 @@ extension LibraryEditPerfTests {
             #expect(sends == 1)
             let left = try Self.settingsOnDisk(url)
             #expect(Self.owed(left).isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2899 third read, 2: every move drains everything, so with the
+    /// internet down a burst of moves used up a message's tries in a minute.
+    @Test("a failed message is tried once per pass: drains in quick succession neither send nor count it again")
+    @MainActor func oneTryPerPass() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, url in
+            var clock = Date()
+            shop.owedNow = { clock }
+            var tries = 0
+            for _ in 0..<4 { await shop.drainOwedMessages { _ in tries += 1; return false } }
+            #expect(tries == 1, "tried again inside the five minutes")
+            var left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            #expect(MoveJobTests.number(left.first?["macTries"]) == 1)
+            clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
+            await shop.drainOwedMessages { _ in tries += 1; return true }
+            #expect(tries == 2)
+            left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            #expect(left.isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2899 third read, 1: drain D claims p and is slow; drain A skips p,
+    /// sends i, writes it done and lets it go; D walks on to i in the list
+    /// it read at the start and found it unclaimed.
+    @Test("a slow drain does not send what a faster one has sent and written done meanwhile")
+    @MainActor func staleListDoesNotResend() async throws {
+        var root = try await Self.movedBook()
+        // A second owed message, i, after the first, p, in the same book.
+        guard case .object(var settings)? = root["settings"], case .array(var list)? = settings["lanOwed"],
+              case .object(let first)? = list.first else { Issue.record("nothing owed"); return }
+        var second = first
+        second["id"] = .string("J1:second")
+        second["effects"] = .array([.object(["type": .string("telegram"), "newStatus": .string("completed"),
+                                             "id": .string("owed_second_telegram")])])
+        list.append(.object(second))
+        settings["lanOwed"] = .array(list)
+        root["settings"] = .object(settings)
+        try await withPerfBook(root) { shop, url in
+            var sent: [Int] = []
+            var faster: Task<Void, Never>?
+            var n = 0
+            var slow: (@MainActor (Shop.OwedSend) async -> Bool)!
+            slow = { _ in
+                n += 1
+                let mine = n
+                sent.append(mine)
+                if faster == nil {
+                    // Drain A runs to the end while D is still on p.
+                    faster = Task { await shop.drainOwedMessages { _ in n += 1; sent.append(n); return true } }
+                    await faster?.value
+                }
+                return true
+            }
+            await shop.drainOwedMessages(send: slow)
+            #expect(sent.count == 2, "a message was sent twice: \(sent)")
+            let after = try Self.settingsOnDisk(url)
+            #expect(Self.owed(after).isEmpty)
             await shop.settleLibraryWrites()
         }
     }
