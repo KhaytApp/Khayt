@@ -105,10 +105,9 @@ final class LineLabourTests: XCTestCase {
         for file in ["tax", "product-price", "pricing", "working-week", "depreciation", "print-rates", "order-money",
                      "order-payment", "calculator-cost", "part-ids", "product-pricing", "order-new", "store-order-job",
                      "payment-terms", "content-languages"] {
-            let url = root.appending(path: "lib/\(file).js")
-            guard FileManager.default.fileExists(atPath: url.path) else { continue }
-            ctx.evaluateScript(try String(contentsOf: url, encoding: .utf8))
-            XCTAssertNil(thrown, "lib/\(file).js did not load: \(thrown ?? "")")
+            guard FileManager.default.fileExists(atPath: RepoFile.root.appending(path: "lib").appending(path: file + ".js").path) else { continue }
+            ctx.evaluateScript(try RepoFile.lib(file))
+            XCTAssertNil(thrown, "\(file).js did not load: \(thrown ?? "")")
         }
         let fixture = try String(contentsOf: root.appending(path: "test/fixtures/line-labour-vectors.json"), encoding: .utf8)
         let result = try XCTUnwrap(ctx.evaluateScript("JSON.stringify((\(Self.runner))(\(fixture)))")?.toString())

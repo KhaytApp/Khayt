@@ -8,14 +8,17 @@
  * still sends its message, its webhooks and deducts its filament.
  *
  * Per entry, in this order:
- *   1. customer messages are marked done FIRST (at most once; the switch is
- *      KhaytLanOwed.MESSAGES_AT_LEAST_ONCE);
- *   2. every owed effect runs;
+ *   1. anything KhaytLanOwed.markBeforeSend names is marked done first (nothing
+ *      now: customer messages are at least once, MESSAGES_AT_LEAST_ONCE);
+ *   2. every owed effect runs, except a customer message of a move the job
+ *      has since moved on from (KhaytLanOwed.dropAsSuperseded): never sent,
+ *      so no "printing" arrives after "ready";
  *   3. the book is saved and FLUSHED, so a deduction and its flag
  *      (materialDeducted / packagingDeducted) are on disk together;
  *   4. the rest are marked done. A crash before 4 runs them again: the
  *      deduction finds its flag (exactly once), a webhook goes again with the
- *      SAME body id (at least once, deduped by the receiver).
+ *      SAME body id, a customer message is sent again (at least once: a
+ *      duplicate beats a miss).
  */
 (function (global) {
   'use strict';
@@ -50,6 +53,32 @@
     }
   }
 
+  /** Entry ids this window has drained (or is draining): never run again from a payload. */
+  const handled = new Set();
+
+  /**
+   * A phone's move just arrived with `owedId` (release review Dec 2, desktop MED-1, the belt).
+   * Its entry should be in main's outbox, and is drained. If it is NOT there and this window
+   * has not drained it, a write lost it: the owed effects run here from the move's own
+   * payload, as 4.12 did, so the message, webhooks and deduction are not silently dropped.
+   * (Main's write now keeps the outbox at write time, so this is the backstop, not the path.)
+   * Resolves 'drained', 'ran-from-payload', or 'skipped' (no API, or the list could not be read).
+   */
+  async function settleOwedFromEvent(owedId, order, owedEffects, runEffects) {
+    const api = global.window && global.window.hubAPI;
+    if (!owedId || !api || !api.lanOwedList) return 'skipped';
+    let r = null;
+    try { r = await api.lanOwedList(); } catch (_) { r = null; }
+    // Unreadable: the drain (now, and at the next launch) is the only safe path.
+    if (!r || !Array.isArray(r.pending)) { drainLanOwed(); return 'skipped'; }
+    if (r.pending.some((e) => e && e.id === owedId) || handled.has(owedId)) { drainLanOwed(); return 'drained'; }
+    handled.add(owedId);
+    if (typeof runEffects === 'function' && Array.isArray(owedEffects) && owedEffects.length) {
+      try { await runEffects(order, owedEffects); } catch (e) { console.warn('[lan-owed] from payload:', e && e.message); }
+    }
+    return 'ran-from-payload';
+  }
+
   async function drainLanOwed() {
     const L = global.KhaytLanOwed;
     const api = global.window && global.window.hubAPI;
@@ -60,6 +89,7 @@
       const r = await api.lanOwedList();
       const list = (r && Array.isArray(r.pending)) ? r.pending : [];
       for (const entry of list) {
+        if (entry && entry.id) handled.add(entry.id);
         const effects = Array.isArray(entry.effects) ? entry.effects : [];
         const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && o.id === entry.orderId);
         // A job that is gone (deleted, or a restore without it) owes nothing.
@@ -69,8 +99,11 @@
         if (first.length) await api.lanOwedDone(first.map((e) => e.id));
         const after = [];
         for (const e of effects) {
-          try { await runOwedEffect(order, e, before); }
-          catch (err) { console.warn('[lan-owed]', e.type, err && err.message); }
+          const drop = typeof L.dropAsSuperseded === 'function' && L.dropAsSuperseded(e, entry, order);
+          if (!drop) {
+            try { await runOwedEffect(order, e, before); }
+            catch (err) { console.warn('[lan-owed]', e.type, err && err.message); }
+          }
           if (!L.markBeforeSend(e)) after.push(e.id);
         }
         if (typeof saveAll === 'function') saveAll();
@@ -91,5 +124,6 @@
   }
 
   global.drainLanOwed = drainLanOwed;
-  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect };
+  global.settleOwedFromEvent = settleOwedFromEvent;
+  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect, settleOwedFromEvent };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,1 @@
+- iPhone: at large text sizes a job's stage labels keep a gap between them instead of reading as one line, and a spool's name breaks after its "·" rather than starting a line with it.
