@@ -193,7 +193,11 @@ function defaultSettings() {
     supplierPhone:   '',
     // v2.0 — worldwide
     currency:        (typeof document !== 'undefined' && document.documentElement?.dataset.app === 'bedready') ? 'USD' : 'SAR',
-    enableZatca:     true,
+    // OFF for a new book (Dec 3 review, item 10): ZATCA invoices are for a VAT-registered Saudi
+    // shop, and on by default every new shop — a hobbyist in Riyadh or a shop in Ohio — printed
+    // "ZATCA compliant" tax invoices with a 0% VAT QR. The setup asks (renderer/app-boot.js), and
+    // a book saved before this, which never stored the key, keeps the old default on load.
+    enableZatca:     false,
     zatcaPhase2:     { enabled: false, environment: 'sandbox', csid: '', pcsid: '', cn: '', invoiceCounter: 0, lastInvoiceHash: 'NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI4NjJhNGRhNjM3NWQ2OGM5', org: '', city: 'Riyadh', industry: '3D Printing', autoSubmit: true, emailAfterSubmit: false, submissions: [] },
     bnpl: {
       tabby:  { enabled: false, apiKey: '', merchantCode: '', currency: 'SAR' },
@@ -726,7 +730,12 @@ function applyStoreFromSnapshot(store) {
   if (store.auditLog)            auditLog            = store.auditLog.filter(isObj);
   if (store.printFiles)          printFiles          = store.printFiles.filter(isValidRecord);
   if (store.filamentDryLog)      filamentDryLog      = store.filamentDryLog.filter(isValidRecord);
-  if (store.settings)            settings            = Object.assign({}, defaultSettings(), sanitiseForAssign(store.settings));
+  if (store.settings) {
+    const saved = sanitiseForAssign(store.settings);
+    // A book from before the default changed never stored enableZatca and was ON: it stays on.
+    if (saved && typeof saved === 'object' && !Object.prototype.hasOwnProperty.call(saved, 'enableZatca')) saved.enableZatca = true;
+    settings = Object.assign({}, defaultSettings(), saved);
+  }
   migrateLanApiSettings();
   migrateLegacyDesignTheme();
   migrateDesign2026();

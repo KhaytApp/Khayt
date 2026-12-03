@@ -262,7 +262,14 @@ function initWizard() {
         locations.push({ id: uid('LOC'), name: t('farm.second_site') || 'Site 2', address: '' });
       }
     }
-    settings.enableZatca = $('#wizEnableZatca')?.checked !== false;
+    // Asked, not assumed (Dec 3 review, item 10): only a Saudi shop that says it is VAT-registered
+    // gets ZATCA invoices, and it gets VAT with them; every other new shop gets neither.
+    const vatRegistered = ($('#wizCurrency')?.value || settings.currency) === 'SAR' && $('#wizEnableZatca')?.checked === true;
+    settings.enableZatca = vatRegistered;
+    if (vatRegistered) {
+      settings.enableVat = true;
+      if (!(+settings.vatRate > 0)) settings.vatRate = 15;
+    }
     const enableOnline = $('#wizEnableOnline')?.checked === true;
     settings.onlineEnabled = enableOnline;
     if (enableOnline && typeof applyOnlineLanPrefs === 'function') {
@@ -308,6 +315,14 @@ function initWizard() {
     // Kick off the guided tour for first-time owners.
     if (typeof startTour === 'function') setTimeout(startTour, 800);
   }
+
+  // The VAT question is a Saudi one: shown only while the currency is SAR.
+  const syncVatRow = () => {
+    const row = $('#wizVatRow');
+    if (row) row.style.display = ($('#wizCurrency')?.value === 'SAR') ? 'flex' : 'none';
+  };
+  $('#wizCurrency')?.addEventListener('change', syncVatRow);
+  syncVatRow();
 
   goToStep(1);
 }
