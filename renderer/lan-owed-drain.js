@@ -34,6 +34,8 @@
       case 'email': return typeof autoSendEmailNotification === 'function' ? autoSendEmailNotification(order, e.status) : undefined;
       case 'telegram': return typeof sendTelegramForOrder === 'function' ? sendTelegramForOrder(order, e.status) : undefined;
       case 'export_status_page': if (typeof autoExportStatusPage === 'function') await autoExportStatusPage(order); break;
+      // A payment's push to the shop's accounting app (#2941): the payment dialog's own call.
+      case 'accounting': if (typeof maybePushAccounting === 'function') maybePushAccounting(order); break;
       case 'republish_portal': if (typeof republishPortalIfPublished === 'function') await republishPortalIfPublished(order.id); break;
       case 'webhook': if (typeof fireStatusWebhook === 'function') await fireStatusWebhook(e.event, order, e.newStatus, { id: e.id }); break;
       // awaited, and with the stable id like fireStatusWebhook (a crash resends the SAME id)

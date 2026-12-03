@@ -88,7 +88,11 @@
   var MESSAGE = { email: 1, telegram: 1, customer_update: 1, republish_portal: 1, export_status_page: 1 };
   var WEBHOOK = { webhook: 1, order_webhook: 1 };
   var DEDUCT = { deduct_filament: 1, deduct_packaging: 1 };
-  var OTHER = { quote_approved: 1, ensure_survey_token: 1 };
+  // `accounting`: the push to the shop's accounting app a payment owes (the window's
+  // maybePushAccounting, which keeps its own retry and its own "already pushed"): run once (#2941).
+  var OTHER = { quote_approved: 1, ensure_survey_token: 1, accounting: 1 };
+  /** Another app's name for an owed effect, and the name this rule keeps it under. */
+  var ALIASES = { portal_republish: 'republish_portal' };
 
   /** Whether an effect of this type is owed to the world (the rest are the window's own: redraws, toasts). */
   function isOwed(type) {
@@ -139,16 +143,26 @@
    * customer's update (it is sent after the save, as runStatusEffects does).
    * The same move recorded twice is recorded once.
    */
-  function record(settings, order, effects) {
+  /**
+   * `opts.key` (#2941; Dev Hub, Dec 3): what is owed by a write that is NOT a status move — a
+   * payment (`pay:<paymentId>`), the first parcel out (`shipped:<jobId>`). The key takes the
+   * transition's place in the entry's and the effects' ids, so two payments while the job stays in
+   * one status are two entries (by the transition they were one, and the second was dropped as
+   * already owed), and the entry is never superseded by a later status move (a payment's receipt is
+   * not a status message). The gate, the retry ladder and the 48 h expiry apply as to any entry.
+   */
+  function record(settings, order, effects, opts) {
     var out = copySettings(settings);
     var list = Array.isArray(out.lanOwed) ? out.lanOwed.slice() : [];
     if (!order || order.id == null) return out;
-    var t = transitionOf(order);
+    var key = opts && typeof opts.key === 'string' && opts.key ? clean(opts.key).slice(0, 120) : '';
+    var t = key || transitionOf(order);
     var owed = [];
     var seen = {};
     var effs = Array.isArray(effects) ? effects : [];
     for (var i = 0; i < effs.length; i++) {
       var e = effs[i];
+      if (e && ALIASES[e.type]) { var a = {}; for (var ak in e) if (Object.prototype.hasOwnProperty.call(e, ak)) a[ak] = e[ak]; a.type = ALIASES[e.type]; e = a; }
       if (!e || !isOwed(e.type)) continue;
       var kind = kindOf(e);
       if (seen[kind]) continue;
@@ -164,7 +178,9 @@
     if (!owed.length) return out;
     var entryId = clean(order.id) + ':' + t;
     for (var m = 0; m < list.length; m++) if (list[m] && list[m].id === entryId) return out;   // already owed
-    list.push({ id: entryId, orderId: String(order.id), transition: t, effects: owed, at: new Date().toISOString() });
+    var entry = { id: entryId, orderId: String(order.id), transition: key ? transitionOf(order) : t, effects: owed, at: new Date().toISOString() };
+    if (key) entry.key = key;
+    list.push(entry);
     if (list.length > CAP) list = capKeepingDeductions(list, CAP);
     out.lanOwed = list;
     return out;
@@ -233,6 +249,8 @@
    */
   function isSuperseded(entry, order, current) {
     if (!entry || typeof entry.transition !== 'string' || !entry.transition) return false;
+    // Owed by a payment or a parcel (record's `key`), not by a move: no later move supersedes it.
+    if (typeof entry.key === 'string' && entry.key) return false;
     // `current`: the job's transition as MAIN's book has it now (hub:lan-owed-list sends it).
     // It decides when given: the window's copy can lag a move main has already written, and
     // judged by it, the NEWER move's own message was dropped (correctness review, Dec 1).
