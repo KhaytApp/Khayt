@@ -527,6 +527,46 @@
     return rec.id + '~' + originOf(rec).toString(36);
   }
 
+  /**
+   * What applyDeltas WOULD do with one delta, by its own rules, writing nothing:
+   *   'apply'    taken (new here, a higher rev with nothing local lost, or the same content
+   *              read later);
+   *   'noop'     already here (same rev, same content; an append-only row present; one of our
+   *              own jobs another computer filed under a collision id), or not a record at all;
+   *   'stale'    loses: a lower rev, a lost tie, or deleted here;
+   *   'conflict' a tie with different content, or a higher rev over an unsynced local edit.
+   * Two records in one batch with the same id are judged against the book as it is.
+   */
+  function judgeDelta(snapshot, d, ctx) {
+    const coll = d && d.collection;
+    let incoming = d && d.record;
+    if (!coll || !incoming || typeof incoming.id !== 'string' || !isRecordCollection(snapshot, coll)) return 'noop';
+    const arr = Array.isArray(snapshot[coll]) ? snapshot[coll] : [];
+    const at = (id) => arr.findIndex((r) => r && r.id === id);
+    let i = at(incoming.id);
+    if (ORIGIN_KEYED.has(coll)) {
+      if (i !== -1 && differentOrigin(arr[i], incoming)) {
+        const asId = collisionId(incoming);
+        incoming = Object.assign({}, incoming, { id: asId, collidedId: incoming.id });
+        i = at(asId);
+      } else if (i === -1 && typeof incoming.collidedId === 'string') {
+        const ownAt = at(incoming.collidedId);
+        if (ownAt !== -1 && sameOrigin(arr[ownAt], incoming)) return 'noop';
+      }
+    }
+    if (i === -1) return ctx.localTombs.get(coll + ':' + incoming.id) ? 'stale' : 'apply';
+    if (ctx.appendOnly.has(coll)) return 'noop';
+    const curRev = revOf(arr[i]);
+    const inRev = revOf(incoming);
+    if (inRev > curRev) {
+      const base = syncedRevOf(coll, incoming.id, ctx.scope);
+      return base !== null && curRev > base && fingerprint(incoming, coll) !== fingerprint(arr[i], coll) ? 'conflict' : 'apply';
+    }
+    if (inRev < curRev) return 'stale';
+    if (fingerprint(incoming, coll) !== fingerprint(arr[i], coll)) return 'conflict';
+    return derivedWins(coll, incoming, arr[i]) ? 'apply' : 'noop';
+  }
+
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
     const appendOnly = new Set(opts.appendOnly || []);
@@ -581,11 +621,41 @@
       if (m && r && !m.has(r.id)) m.set(r.id, arr.length - 1);
     };
 
+    /* ── A MOVE'S RECORDS LAND TOGETHER, OR NOT AT ALL (audit iPhone H3, Dec 3) ──
+     *
+     * A phone that finishes a job sends the job's row and the spool and consumable deductions of
+     * that one move. Judged one by one, a stale job row (the job had moved on here) was skipped
+     * while its fresh deductions landed: finished twice, filament deducted twice. A delta MAY
+     * carry `group` (the phone's id for the move); when any does, every record is judged FIRST by
+     * the rules below, nothing written, and a group with any member stale, losing a tie, or in a
+     * conflict is HELD whole: none of it is applied (its tombstones neither). A member already
+     * here (same content) does not hold its group, so a resend of a group that landed is a no-op.
+     * Ungrouped records are judged one by one, as always, and a batch with no group gets exactly
+     * the old result. The result then adds `heldGroups` and `stale` ({collection, id, reason: 'stale' | 'conflict', group?}). */
+    const groupOf = (d) => (d && typeof d.group === 'string' && d.group ? d.group : null);
+    const grouped = ((payload && payload.deltas) || []).some(groupOf)
+      || ((payload && payload.tombstones) || []).some(groupOf);
+    const heldGroups = new Set();
+    const staleList = [];
+    if (grouped) {
+      for (const d of (payload && payload.deltas) || []) {
+        const v = judgeDelta(snapshot, d, { appendOnly, localTombs, scope });
+        const g = groupOf(d);
+        if (v === 'stale' || v === 'conflict') {
+          staleList.push(Object.assign({ collection: d.collection, id: d.record.id, reason: v }, g ? { group: g } : {}));
+          if (g) heldGroups.add(g);
+        }
+      }
+      result.heldGroups = [...heldGroups];
+      result.stale = staleList;
+    }
+
     for (const d of (payload && payload.deltas) || []) {
       const coll = d && d.collection;
       let incoming = d && d.record;
       if (!coll || !incoming || typeof incoming.id !== 'string') { result.skipped++; continue; }
       if (!isRecordCollection(snapshot, coll)) { result.skipped++; continue; }
+      if (groupOf(d) && heldGroups.has(groupOf(d))) { result.skipped++; continue; }   // its move is held
       if (!Array.isArray(snapshot[coll])) snapshot[coll] = [];
       const arr = snapshot[coll];
       let i = indexOfId(arr, incoming.id);
@@ -691,6 +761,7 @@
 
     for (const t of (payload && payload.tombstones) || []) {
       if (!t || !t.collection || !t.id) continue;
+      if (groupOf(t) && heldGroups.has(groupOf(t))) continue;   // its move is held: not even recorded
 
       // Keep the tombstone, not just its effect.
       //
