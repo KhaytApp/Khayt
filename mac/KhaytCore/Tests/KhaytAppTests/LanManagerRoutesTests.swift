@@ -59,7 +59,7 @@ struct LanManagerRoutesTests {
         defer { bench.stop() }
         let manager = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "M")
         let r = try await Self.send(bench, manager, "/api/orders/PAY1/payment",
-                                    #"{"totalPaid":70,"method":"cash","device":"forged","role":"owner"}"#)
+                                    #"{"amount":50,"method":"cash","device":"forged","role":"owner"}"#)
         #expect(r.status == 200, Comment(rawValue: r.text))
         let job = try #require(Self.row(bench, "printLog", "PAY1"))
         #expect(job["paidAmount"] == .number(70))
@@ -76,7 +76,7 @@ struct LanManagerRoutesTests {
         let bench = try await Self.bench()
         defer { bench.stop() }
         let op = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "O")
-        let r = try await Self.send(bench, op, "/api/orders/PAY1/payment", #"{"totalPaid":70,"method":"cash"}"#)
+        let r = try await Self.send(bench, op, "/api/orders/PAY1/payment", #"{"amount":50,"method":"cash"}"#)
         #expect(r.status == 403)
         #expect(r.json["required"] as? String == "invoicing:write")
         #expect(Self.row(bench, "printLog", "PAY1")?["paidAmount"] == .number(20))
@@ -87,9 +87,9 @@ struct LanManagerRoutesTests {
         let bench = try await Self.bench()
         defer { bench.stop() }
         let manager = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "M")
-        let lower = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"totalPaid":10,"method":"cash"}"#)
+        let lower = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"amount":0,"method":"cash"}"#)
         #expect(lower.status == 400 && lower.json["code"] as? String == "positive_only")
-        let over = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"totalPaid":150,"method":"cash"}"#)
+        let over = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"amount":130,"method":"cash"}"#)
         #expect(over.status == 409 && over.json["code"] as? String == "over_balance")
         #expect(over.json["balance"] as? Double == 80)
         #expect(Self.row(bench, "printLog", "PAY1")?["paidAmount"] == .number(20))
@@ -100,7 +100,7 @@ struct LanManagerRoutesTests {
         let bench = try await Self.bench()
         defer { bench.stop() }
         let manager = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "M")
-        let body = #"{"totalPaid":70,"method":"cash"}"#
+        let body = #"{"amount":50,"method":"cash"}"#
         let first = try await Self.send(bench, manager, "/api/orders/PAY1/payment", body, key: "pay-0001")
         let again = try await Self.send(bench, manager, "/api/orders/PAY1/payment", body, key: "pay-0001")
         #expect(first.status == 200 && again.status == 200)
@@ -109,6 +109,36 @@ struct LanManagerRoutesTests {
             Issue.record("no audit"); return
         }
         #expect(audit.count == 1, "the retry paid twice")
+    }
+
+    /// #2941's read, D2: the amount ADDED, decided on the live book, so two
+    /// phones that both last saw 20 paid lose nothing.
+    @Test("two phones each recording money both count; the old absolute total is refused")
+    func twoPhonesBothCount() async throws {
+        let bench = try await Self.bench()
+        defer { bench.stop() }
+        let a = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "A")
+        let b = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "B")
+        let ra = try await Self.send(bench, a, "/api/orders/PAY1/payment", #"{"amount":30,"method":"cash"}"#)
+        let rb = try await Self.send(bench, b, "/api/orders/PAY1/payment", #"{"amount":40,"method":"card"}"#)
+        #expect(ra.status == 200 && rb.status == 200, Comment(rawValue: rb.text))
+        #expect(Self.row(bench, "printLog", "PAY1")?["paidAmount"] == .number(90), "20 + 30 + 40")
+        let old = try await Self.send(bench, a, "/api/orders/PAY1/payment", #"{"totalPaid":95,"method":"cash"}"#)
+        #expect(old.status == 400 && old.json["code"] as? String == "amount_required")
+        #expect(Self.row(bench, "printLog", "PAY1")?["paidAmount"] == .number(90))
+    }
+
+    /// #2941's read, D3.
+    @Test("marking a job shipped twice stamps it once")
+    func shippedOnce() async throws {
+        let bench = try await Self.bench()
+        defer { bench.stop() }
+        let op = try PhoneRolesTests.codePaired(bench.devices, role: "operator", name: "O")
+        #expect(try await Self.send(bench, op, "/api/orders/SHIP1/shipped", "{}").status == 200)
+        let first = Self.row(bench, "printLog", "SHIP1")
+        let again = try await Self.send(bench, op, "/api/orders/SHIP1/shipped", "{}")
+        #expect(again.status == 200 && again.json["unchanged"] as? Bool == true)
+        #expect(Self.row(bench, "printLog", "SHIP1") == first, "a second shipped changed the job")
     }
 
     // MARK: - Take from the waiting list
@@ -229,9 +259,9 @@ struct LanManagerRoutesTests {
         let bench = try await Self.bench()
         defer { bench.stop() }
         let manager = try PhoneRolesTests.codePaired(bench.devices, role: "manager", name: "M")
-        let first = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"totalPaid":70,"method":"cash"}"#, key: "pay-0002")
+        let first = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"amount":50,"method":"cash"}"#, key: "pay-0002")
         #expect(first.status == 200)
-        let other = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"totalPaid":90,"method":"cash"}"#, key: "pay-0002")
+        let other = try await Self.send(bench, manager, "/api/orders/PAY1/payment", #"{"amount":70,"method":"cash"}"#, key: "pay-0002")
         #expect(other.status == 422 && other.text.contains("idempotency_key_reused"))
         #expect(Self.row(bench, "printLog", "PAY1")?["paidAmount"] == .number(70))
     }

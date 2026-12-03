@@ -22,46 +22,79 @@ const book = () => ({
 
 // ── PAYMENT ───────────────────────────────────────────────────────────────
 
-test('payment: a new total records through the shared rule, with who recorded it', () => {
-  const r = R.orderPayment(book(), 'o1', { totalPaid: 70, method: 'cash' }, ctx);
+test('payment: the amount received is ADDED to the live book, by the shared rule, with who recorded it', () => {
+  const r = R.orderPayment(book(), 'o1', { amount: 50, method: 'cash' }, { ...ctx, rand: 'ab12' });
   assert.equal(r.status, 200);
   const o = r.store.printLog.find((x) => x.id === 'o1');
   assert.equal(o.paidAmount, 70);
   assert.equal(o.paymentMethod, 'cash');
   assert.equal(o.paymentStatus, 'partial');
   assert.equal(o.paidAt, '2026-12-03');
-  assert.deepEqual(o.paymentAudit, [{ at: new Date(NOW).toISOString(), device: 'dev-mgr-1', role: 'manager', added: 50, total: 70, method: 'cash' }]);
+  assert.equal(o.paymentAudit.length, 1);
+  const line = o.paymentAudit[0];
+  assert.match(line.id, /^pay-/);
+  assert.deepEqual({ ...line, id: 'x' }, { id: 'x', at: new Date(NOW).toISOString(), device: 'dev-mgr-1', role: 'manager', added: 50, total: 70, method: 'cash' });
+  assert.equal(r.body.paymentId, line.id, 'the reply names the payment');
+  assert.equal(r.emit.payload.paymentId, line.id);
   assert.ok(r.emit.payload.effects.some((e) => e.type === 'webhook' && e.event === 'payment_received'));
   assert.ok(!r.emit.payload.effects.some((e) => /^toast|^save$|^render$/.test(e.type)), 'no desk-only effects for the host');
 });
 
 test('payment: paying the rest settles the job', () => {
-  const r = R.orderPayment(book(), 'o1', { totalPaid: 100, method: 'card' }, ctx);
+  const r = R.orderPayment(book(), 'o1', { amount: 80, method: 'card' }, ctx);
   assert.equal(r.status, 200);
   assert.equal(r.store.printLog[0].paymentStatus, 'paid');
 });
 
-test('payment: the same or a lower total is a refund — the owner\'s, nothing changes', () => {
-  for (const totalPaid of [20, 10, 0, -5]) {
+/** #2941's read, D2: two phones on stale copies both counted, never the second overwriting the first. */
+test('payment: two phones each recording money on a stale copy both count', () => {
+  const cur = book();
+  cur.printLog[0].price = 200;
+  // Both phones last saw 20 paid. A takes 50, B takes 70; each sends what IT received.
+  const a = R.orderPayment(cur, 'o1', { amount: 50, method: 'cash' }, { ...ctx, rand: 'aaaa', actor: { device: 'A', role: 'manager' } });
+  const b = R.orderPayment(a.store, 'o1', { amount: 70, method: 'card' }, { ...ctx, rand: 'bbbb', actor: { device: 'B', role: 'manager' } });
+  assert.equal(b.status, 200);
+  const o = b.store.printLog[0];
+  assert.equal(o.paidAmount, 140, '20 + 50 + 70: no money lost');
+  assert.deepEqual(o.paymentAudit.map((l) => [l.device, l.added, l.total]), [['A', 50, 70], ['B', 70, 140]]);
+  assert.notEqual(o.paymentAudit[0].id, o.paymentAudit[1].id, 'each payment its own id');
+});
+
+test('payment: zero or less is a refund — the owner\'s, nothing changes', () => {
+  for (const amount of [0, -5, 0.001]) {
     const cur = book();
-    const r = R.orderPayment(cur, 'o1', { totalPaid, method: 'cash' }, ctx);
-    assert.equal(r.status, 400, `totalPaid ${totalPaid}`);
+    const r = R.orderPayment(cur, 'o1', { amount, method: 'cash' }, ctx);
+    assert.equal(r.status, 400, `amount ${amount}`);
     assert.equal(r.body.code, 'positive_only');
     assert.equal(r.store, undefined, 'no write');
     assert.equal(cur.printLog[0].paidAmount, 20);
   }
 });
 
-test('payment: more than is owed is 409 with the balance, never capped in silence', () => {
-  const r = R.orderPayment(book(), 'o1', { totalPaid: 100.5, method: 'cash' }, ctx);
+test('payment: the old absolute totalPaid is refused, never read the old way', () => {
+  for (const body of [{ totalPaid: 70 }, { totalPaid: 70, amount: 50 }]) {
+    const r = R.orderPayment(book(), 'o1', body, ctx);
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'amount_required');
+    assert.equal(r.store, undefined);
+  }
+});
+
+test('payment: more than the LIVE balance is 409 with the balance, never capped in silence', () => {
+  const r = R.orderPayment(book(), 'o1', { amount: 80.5, method: 'cash' }, ctx);
   assert.equal(r.status, 409);
   assert.equal(r.body.code, 'over_balance');
   assert.equal(r.body.balance, 80);
   assert.equal(r.store, undefined);
+  // The second of two phones is measured against what the first already recorded.
+  const first = R.orderPayment(book(), 'o1', { amount: 60, method: 'cash' }, ctx);
+  const second = R.orderPayment(first.store, 'o1', { amount: 30, method: 'cash' }, ctx);
+  assert.equal(second.status, 409);
+  assert.equal(second.body.balance, 20);
 });
 
 test('payment: the recorder comes from the host, never from the body', () => {
-  const r = R.orderPayment(book(), 'o1', { totalPaid: 30, method: 'cash', device: 'forged', role: 'owner' },
+  const r = R.orderPayment(book(), 'o1', { amount: 10, method: 'cash', device: 'forged', role: 'owner' },
     { ...ctx, actor: { device: 'dev-op', role: 'operator' } });
   const a = r.store.printLog[0].paymentAudit[0];
   assert.equal(a.device, 'dev-op');
@@ -71,25 +104,25 @@ test('payment: the recorder comes from the host, never from the body', () => {
 test('payment: the audit keeps the newest fifty', () => {
   const cur = book();
   cur.printLog[0].paymentAudit = Array.from({ length: 50 }, (_, i) => ({ at: String(i) }));
-  const a = R.orderPayment(cur, 'o1', { totalPaid: 30, method: 'cash' }, ctx).store.printLog[0].paymentAudit;
+  const a = R.orderPayment(cur, 'o1', { amount: 10, method: 'cash' }, ctx).store.printLog[0].paymentAudit;
   assert.equal(a.length, 50);
   assert.equal(a[0].at, '1');
   assert.equal(a[49].total, 30);
 });
 
 test('payment: refused for a missing job, a cancelled one, or a body that is not a number', () => {
-  assert.equal(R.orderPayment(book(), 'nope', { totalPaid: 30 }, ctx).status, 404);
-  const c = R.orderPayment(book(), 'o2', { totalPaid: 30 }, ctx);
+  assert.equal(R.orderPayment(book(), 'nope', { amount: 10 }, ctx).status, 404);
+  const c = R.orderPayment(book(), 'o2', { amount: 10 }, ctx);
   assert.equal(c.status, 409);
   assert.equal(c.body.code, 'not_payable');
-  for (const totalPaid of ['30', null, undefined, NaN, Infinity]) {
-    assert.equal(R.orderPayment(book(), 'o1', { totalPaid }, ctx).status, 400, String(totalPaid));
+  for (const amount of ['30', null, undefined, NaN, Infinity]) {
+    assert.equal(R.orderPayment(book(), 'o1', { amount }, ctx).status, 400, String(amount));
   }
 });
 
 test('payment: a plan\'s floor is the shared rule\'s refusal, passed on', () => {
   // o3 has 60 recorded by its plan; adding to 80 is allowed, the rule sees no floor problem.
-  assert.equal(R.orderPayment(book(), 'o3', { totalPaid: 80, method: 'cash' }, ctx).status, 200);
+  assert.equal(R.orderPayment(book(), 'o3', { amount: 20, method: 'cash' }, ctx).status, 200);
 });
 
 // ── SHIP, MARK SHIPPED, QUOTE SHARED ──────────────────────────────────────
@@ -110,9 +143,21 @@ test('mark shipped: the shared rule stamps shippedAt; unfinished or delivered jo
   assert.equal(r.status, 200);
   assert.equal(r.store.printLog[0].shippedAt, new Date(NOW).toISOString());
   assert.equal(r.store.printLog[0].status, 'completed', 'the status is left alone');
+  assert.ok(r.emit.payload.effects.some((e) => e.type === 'webhook' && e.event === 'order_shipped'));
   assert.equal(R.orderShipped(jobs(), 'p1', ctx).body.code, 'not_completed');
   assert.equal(R.orderShipped(jobs(), 'd2', ctx).body.code, 'already_delivered');
   assert.equal(R.orderShipped(jobs(), 'x', ctx).status, 404);
+});
+
+/** #2941's read, D3: a second "shipped" is not a second parcel. */
+test('mark shipped: a job already shipped is no change — no second stamp, no second history line', () => {
+  const first = R.orderShipped(jobs(), 'd1', ctx);
+  const stamped = first.store.printLog[0];
+  const again = R.orderShipped(first.store, 'd1', { ...ctx, nowMs: NOW + 60000 });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.unchanged, true);
+  assert.equal(again.store, undefined, 'nothing written, so nothing sent outward');
+  assert.equal(again.body.order.shippedAt, stamped.shippedAt);
 });
 
 test('ship: carrier and tracking on a finished job, by KhaytShipment.create', () => {
@@ -123,6 +168,10 @@ test('ship: carrier and tracking on a finished job, by KhaytShipment.create', ()
   assert.equal(o.trackingNumber, '123');
   assert.equal(o.shippingService, 'express');
   assert.equal(o.shippingStatus, 'label_created');
+  assert.deepEqual(r.emit.payload.effects, [{ type: 'webhook', event: 'order_shipped' }, { type: 'portal_republish' }]);
+  // A tracking number on a parcel already out: no second order_shipped.
+  const again = R.orderShip(r.store, 'd1', { carrier: 'smsa', tracking: 'T2' }, ctx);
+  assert.deepEqual(again.emit.payload.effects, [{ type: 'portal_republish' }]);
   assert.equal(R.orderShip(jobs(), 'p1', { carrier: 'smsa', tracking: '1' }, ctx).body.code, 'not_shippable');
   assert.equal(R.orderShip(jobs(), 'd2', { carrier: 'smsa', tracking: '1' }, ctx).body.code, 'not_shippable');
   assert.equal(R.orderShip(jobs(), 'd1', { carrier: '', tracking: '1' }, ctx).status, 400);
