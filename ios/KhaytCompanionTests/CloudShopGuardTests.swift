@@ -227,7 +227,7 @@ final class CloudShopGuardTests: XCTestCase {
         var switched = 0, reported = 0
         var adopting = sync()
         adopting.switchedShop = { switched += 1 }
-        adopting.notKept = { reported += $0 }
+        adopting.notKept = { reported += $0.count }
         let (s, pulled) = try await adopting.pull(chosen)
         guard case .whole = pulled else { return XCTFail("the override was ignored: \(pulled)") }
         XCTAssertFalse(s.adoptOtherShop, "the override outlived its pull")

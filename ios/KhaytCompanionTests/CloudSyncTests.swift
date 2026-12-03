@@ -182,7 +182,7 @@ final class CloudSyncTests: XCTestCase {
 
     private func sync(_ lost: Lost) -> CloudSync {
         var s = sync()
-        s.notKept = { lost.counts.append($0) }
+        s.notKept = { lost.counts.append($0.count) }
         return s
     }
 
