@@ -470,3 +470,41 @@ test('Bed Ready\'s update explanations name Bed Ready, not Khayt', () => {
   for (const m of messages) assert.doesNotMatch(m, /Khayt/, m);
   assert.ok(messages.some((m) => /Bed Ready/.test(m)), 'at least one sentence names the app');
 });
+
+/**
+ * Feature review (Dec 3): a Microsoft Store copy and the portable .exe updated themselves from
+ * GitHub like the installer. The Store updates its own copy (a GitHub download over it fights
+ * the Store), and the portable build runs from wherever it was copied. Neither self-updates now;
+ * each, and a .deb/.rpm install, is told what to do instead.
+ */
+test('installKind: the Store copy, the portable .exe, a Linux package, and everything else', () => {
+  const { installKind } = require('../lib/updater');
+  assert.equal(installKind('win32', {}, true), 'store');
+  assert.equal(installKind('win32', { PORTABLE_EXECUTABLE_DIR: 'C:\\\\Tools' }, false), 'portable');
+  assert.equal(installKind('win32', { PORTABLE_EXECUTABLE_FILE: 'C:\\\\Tools\\\\Khayt.exe' }), 'portable');
+  assert.equal(installKind('win32', {}, false), 'self', 'the NSIS installer');
+  assert.equal(installKind('linux', {}), 'package', 'a .deb or .rpm');
+  assert.equal(installKind('linux', { APPIMAGE: '/opt/K.AppImage' }), 'self');
+  assert.equal(installKind('darwin', {}), 'self');
+});
+
+test('canSelfUpdate: the Store copy and the portable .exe never update themselves from GitHub', () => {
+  assert.equal(canSelfUpdate('win32', {}, true, true), false, 'the Store copy');
+  assert.equal(canSelfUpdate('win32', { PORTABLE_EXECUTABLE_DIR: 'C:\\\\Tools' }, true, false), false, 'the portable build');
+  assert.equal(canSelfUpdate('win32', {}, true, false), true, 'the installer still does');
+});
+
+test('a manual install is told what to do, by its kind; the Store copy is offered no GitHub download', () => {
+  const store = interpretUpdateCheckResult({ isPackaged: true, currentVersion: '4.13.0', selfUpdatable: false, installKind: 'store' });
+  assert.equal(store.status, 'manual');
+  assert.equal(store.releasesUrl, null);
+  assert.match(store.message, /Microsoft Store/);
+  const portable = interpretUpdateCheckResult({ isPackaged: true, currentVersion: '4.13.0', selfUpdatable: false, installKind: 'portable' });
+  assert.match(portable.message, /portable version/);
+  assert.ok(portable.releasesUrl);
+  const deb = interpretUpdateCheckResult({ isPackaged: true, currentVersion: '4.13.0', selfUpdatable: false, installKind: 'package' });
+  assert.match(deb.message, /\.deb or \.rpm/);
+  assert.match(deb.message, /install it over this one/);
+  const unknown = interpretUpdateCheckResult({ isPackaged: true, currentVersion: '4.13.0', selfUpdatable: false });
+  assert.match(unknown.message, /cannot update itself/, 'no kind given: the message as before');
+});
