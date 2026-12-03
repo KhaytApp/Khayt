@@ -34,8 +34,10 @@
       case 'email': return typeof autoSendEmailNotification === 'function' ? autoSendEmailNotification(order, e.status) : undefined;
       case 'telegram': return typeof sendTelegramForOrder === 'function' ? sendTelegramForOrder(order, e.status) : undefined;
       case 'export_status_page': if (typeof autoExportStatusPage === 'function') await autoExportStatusPage(order); break;
-      // A payment's push to the shop's accounting app (#2941): the payment dialog's own call.
-      case 'accounting': if (typeof maybePushAccounting === 'function') maybePushAccounting(order); break;
+      // A payment's push to the shop's accounting app (#2941): the payment dialog's own call, AWAITED
+      // (#2946 read): its answer is recorded on the job before the next effect runs, so a second
+      // entry in the same pass finds it pushed and pushes nothing; a failure is retried on the ladder.
+      case 'accounting': return typeof maybePushAccounting === 'function' ? maybePushAccounting(order) : undefined;
       case 'republish_portal': if (typeof republishPortalIfPublished === 'function') await republishPortalIfPublished(order.id); break;
       case 'webhook': if (typeof fireStatusWebhook === 'function') await fireStatusWebhook(e.event, order, e.newStatus, { id: e.id }); break;
       // awaited, and with the stable id like fireStatusWebhook (a crash resends the SAME id)
@@ -61,7 +63,7 @@
   // The customer messages a failed send keeps owed and retries (lib/lan-owed.js recordFailure).
   // Webhooks are retried by their own delivery queue; the portal and the status page publish the
   // job as it is now, so they are run once and done.
-  const RETRIED = new Set(['email', 'telegram', 'customer_update']);
+  const RETRIED = new Set(['email', 'telegram', 'customer_update', 'accounting']);
 
   /**
    * What a customer message's send answered, as the shared outcome, or null when it went (or

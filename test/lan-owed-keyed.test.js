@@ -26,7 +26,7 @@ test('two payments while the job stays in one status are TWO entries (by the mov
   const ids = s.lanOwed.flatMap((e) => e.effects.map((x) => x.id));
   assert.equal(new Set(ids).size, ids.length, 'every effect its own id');
   assert.ok(ids.every((id) => /pay-1-aaa|pay-2-bbb/.test(id)), 'keyed on the payment');
-  assert.deepEqual(s.lanOwed.map((e) => e.key), ['pay-pay-1-aaa', 'pay-pay-2-bbb'], 'the key, cleaned as ids are');
+  assert.deepEqual(s.lanOwed.map((e) => e.key), ['pay:pay-1-aaa', 'pay:pay-2-bbb'], 'the raw key is kept on the entry');
   // The same payment recorded twice (a replay) is recorded once.
   assert.equal(L.record(s, o, PAY, { key: 'pay:pay-1-aaa' }).lanOwed.length, 2);
 });
@@ -68,7 +68,8 @@ function world(book, order) {
     printLog: [order],
     autoSendEmailNotification: async () => { counts.emails++; return { ok: true }; },
     fireStatusWebhook: async () => { counts.hooks++; },
-    maybePushAccounting: () => { counts.accounting++; },
+    // As the real one: nothing when already pushed; the push recorded on the job before it answers.
+    maybePushAccounting: async (o) => { if (o.accountingPushedAt) return undefined; await Promise.resolve(); if (sandbox.failAccounting) return { ok: false, error: 'HTTP 503' }; counts.accounting++; o.accountingPushedAt = 'now'; return { ok: true }; },
     saveAll: () => {}, flushSave: async () => true,
     setTimeout: () => 0, clearTimeout: () => {},
     window: { hubAPI: {
@@ -90,7 +91,7 @@ test('DELIVERED: two payments in one status both send their receipt, webhook and
   s = L.record(s, o, PAY, { key: 'pay:pay-2-bbb' });
   const w = world(s, o);
   await w.sandbox.drainLanOwed();
-  assert.deepEqual(w.counts, { emails: 2, hooks: 2, accounting: 2 });
+  assert.deepEqual(w.counts, { emails: 2, hooks: 2, accounting: 1 }, 'one invoice to the books: the push is awaited, so the second finds it pushed');
   assert.deepEqual(w.owed(), [], 'both done');
 });
 
@@ -104,4 +105,61 @@ test('DELIVERED: a keyed receipt still goes after the job moved on before it was
   await w.sandbox.drainLanOwed();
   assert.equal(w.counts.emails, 1, 'sent, not dropped as superseded');
   assert.deepEqual(w.owed(), []);
+});
+
+test('#2946 read: a failed accounting push goes on the ladder, not marked done', async () => {
+  const o = job();
+  const s0 = L.record({}, o, [{ type: 'accounting' }], { key: 'pay:pay-1-aaa' });
+  const w = world(s0, o);
+  w.sandbox.failAccounting = true;
+  await w.sandbox.drainLanOwed();
+  const e = w.owed()[0].effects[0];
+  assert.equal(e.type, 'accounting');
+  assert.equal(e.retry.tries, 1, 'a try used, a retry due');
+  assert.ok(e.retry.nextAt);
+});
+
+test('#2946 read: keyed ids cannot collide with each other or with a transition', () => {
+  const o = job();
+  const idOf = (key) => L.record({}, o, [{ type: 'accounting' }], { key }).lanOwed[0].effects[0].id;
+  assert.notEqual(idOf('pay:a'), idOf('pay-a'), 'alike after clean()');
+  const long = 'pay:' + 'x'.repeat(200);
+  assert.notEqual(idOf(long + '1'), idOf(long + '2'), 'alike in their first 120');
+  const t = L.transitionOf(o);
+  const unkeyed = L.record({}, o, [{ type: 'accounting' }]).lanOwed[0].effects[0].id;
+  assert.notEqual(idOf(t), unkeyed, 'a key equal to a transition is not that transition');
+  assert.match(idOf('pay:a'), /_k-pay-a-[0-9a-f]{8}_/);
+});
+
+test('#2946 read: recordOwed names the entry as it is stored (keyed or not), and the host tells the window that id', () => {
+  const o = job();
+  const keyed = L.recordOwed({}, o, PAY, { key: 'pay:pay-1-aaa' });
+  assert.equal(keyed.entryId, keyed.settings.lanOwed[0].id);
+  assert.match(keyed.entryId, /^INV-7:k-pay-pay-1-aaa-[0-9a-f]{8}$/);
+  const plain = L.recordOwed({}, o, PAY);
+  assert.equal(plain.entryId, 'INV-7:' + L.transitionOf(o));
+  assert.equal(L.recordOwed({}, o, [{ type: 'toast' }]).entryId, null, 'nothing owed: no entry');
+  const src = fs.readFileSync(path.join(ROOT, 'lib/lan-server.js'), 'utf8');
+  const w = src.slice(src.indexOf('const withOwed = (out) =>'), src.indexOf('const withOwed = (out) =>') + 1400);
+  assert.match(w, /LanOwed\.recordOwed\(/);
+  assert.match(w, /p\.owed = r\.entryId/);
+  assert.doesNotMatch(w, /p\.owed = p\.id \+ ':'/, 'never rebuilt as id:transition');
+});
+
+test('#2946 read: an unkeyed caller is byte-identical to before (no opts, undefined, {}, an empty key)', () => {
+  const o = job();
+  const eff = [{ type: 'webhook', event: 'status_changed', newStatus: 'completed' }, { type: 'email', status: 'completed' }, { type: 'deduct_filament' }, { type: 'save' }];
+  const base = L.record({ other: 1 }, o, eff);
+  for (const opts of [undefined, {}, { key: '' }, { key: null }, { key: 5 }]) {
+    const r = L.record({ other: 1 }, o, eff, opts);
+    r.lanOwed[0].at = base.lanOwed[0].at;
+    assert.deepEqual(r, base, JSON.stringify(opts));
+  }
+  const t = L.transitionOf(o);
+  const ct = t.replace(/[^A-Za-z0-9._@>-]/g, '-');
+  assert.deepEqual(base.lanOwed[0].effects.map((e) => e.id),
+    [`owed_INV-7_${ct}_webhook-status_changed`, `owed_INV-7_${ct}_email`, `owed_INV-7_${ct}_deduct_filament`, `owed_INV-7_${ct}_customer_update`],
+    'the ids an unkeyed move always had');
+  assert.equal(base.lanOwed[0].id, 'INV-7:' + t);
+  assert.equal(base.lanOwed[0].key, undefined, 'no key field on an unkeyed entry');
 });

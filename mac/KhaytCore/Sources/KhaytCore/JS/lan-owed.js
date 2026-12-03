@@ -88,15 +88,17 @@
   var MESSAGE = { email: 1, telegram: 1, customer_update: 1, republish_portal: 1, export_status_page: 1 };
   var WEBHOOK = { webhook: 1, order_webhook: 1 };
   var DEDUCT = { deduct_filament: 1, deduct_packaging: 1 };
-  // `accounting`: the push to the shop's accounting app a payment owes (the window's
-  // maybePushAccounting, which keeps its own retry and its own "already pushed"): run once (#2941).
-  var OTHER = { quote_approved: 1, ensure_survey_token: 1, accounting: 1 };
+  var OTHER = { quote_approved: 1, ensure_survey_token: 1 };
+  // `accounting`: the push to the shop's accounting app a payment owes (#2941). A SEND (its failure
+  // goes on the retry ladder, and it is marked done whatever the window's save does), but not a
+  // customer message, so it is never dropped as superseded (#2946 read).
+  var SEND_OTHER = { accounting: 1 };
   /** Another app's name for an owed effect, and the name this rule keeps it under. */
   var ALIASES = { portal_republish: 'republish_portal' };
 
   /** Whether an effect of this type is owed to the world (the rest are the window's own: redraws, toasts). */
   function isOwed(type) {
-    return !!(MESSAGE[type] || WEBHOOK[type] || DEDUCT[type] || OTHER[type]);
+    return !!(MESSAGE[type] || WEBHOOK[type] || DEDUCT[type] || OTHER[type] || SEND_OTHER[type]);
   }
 
   function clean(s) { return String(s == null ? '' : s).replace(/[^A-Za-z0-9._@>-]/g, '-'); }
@@ -122,6 +124,42 @@
     if (!e) return '';
     if (e.type === 'webhook' || e.type === 'order_webhook') return e.type + ':' + clean(e.event);
     return clean(e.type);
+  }
+
+  /** FNV-1a (32 bit) of a string, as 8 hex digits: a key's own mark, whatever clean() makes of it. */
+  function fnv(s) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+
+  /**
+   * What a keyed entry's ids are built from, in place of the transition (#2946 read): "k-", the key
+   * made readable (at most 40 characters), and a hash of the RAW key. Two keys that clean() would make
+   * alike (pay:a, pay-a), or that share their first 40, still differ; and none can equal a
+   * transition, which is "<status>@<time>".
+   */
+  function keyPart(key) { return 'k-' + clean(key).slice(0, 40) + '-' + fnv(String(key)); }
+
+  /** The id of the entry `record` makes for this order (with `opts.key`, keyed), so a host can name it. */
+  function entryIdOf(order, opts) {
+    var key = opts && typeof opts.key === 'string' && opts.key ? opts.key : '';
+    return clean(order && order.id) + ':' + (key ? keyPart(key) : transitionOf(order));
+  }
+
+  /**
+   * Record what a write owes and say which entry holds it: `{ settings, entryId }`, entryId null when
+   * nothing was owed. The host names that entry to the window (lib/lan-server.js withOwed), which
+   * settles it by that id; built here so a keyed entry is named as it is stored (#2946 read: the host
+   * built "id:transition" and the window ran a keyed payment's effects twice).
+   */
+  function recordOwed(settings, order, effects, opts) {
+    var out = record(settings, order, effects, opts);
+    var id = entryIdOf(order, opts);
+    var has = false;
+    var list = Array.isArray(out.lanOwed) ? out.lanOwed : [];
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) has = true;
+    return { settings: out, entryId: has ? id : null };
   }
 
   /** The effect's stable id: the same move, the same id, on either app. */
@@ -155,8 +193,9 @@
     var out = copySettings(settings);
     var list = Array.isArray(out.lanOwed) ? out.lanOwed.slice() : [];
     if (!order || order.id == null) return out;
-    var key = opts && typeof opts.key === 'string' && opts.key ? clean(opts.key).slice(0, 120) : '';
-    var t = key || transitionOf(order);
+    var rawKey = opts && typeof opts.key === 'string' && opts.key ? opts.key : '';
+    var key = rawKey.slice(0, 200);   // kept on the entry; the ids hash the WHOLE key
+    var t = rawKey ? keyPart(rawKey) : transitionOf(order);
     var owed = [];
     var seen = {};
     var effs = Array.isArray(effects) ? effects : [];
@@ -274,7 +313,7 @@
   var RETRY_EVERY_MS = SendRetry.RETRY_EVERY_MS;
   var GIVE_UP_MS = SendRetry.GIVE_UP_MS;
 
-  function isSend(type) { return !!(MESSAGE[type] || WEBHOOK[type]); }
+  function isSend(type) { return !!(MESSAGE[type] || WEBHOOK[type] || SEND_OTHER[type]); }
 
   function outcomeClass(outcome) {
     var o = outcome || {};
@@ -405,7 +444,7 @@
     RETRY_DELAYS_MS: RETRY_DELAYS_MS, RETRY_EVERY_MS: RETRY_EVERY_MS, GIVE_UP_MS: GIVE_UP_MS,
     outcomeClass: outcomeClass, retryDelayMs: retryDelayMs, recordFailure: recordFailure,
     isDue: isDue, nextDueAt: nextDueAt, failedList: failedList, sendAgain: sendAgain,
-    isWaitingOnGate: isWaitingOnGate, isSendEffect: isSendEffect,
+    isWaitingOnGate: isWaitingOnGate, isSendEffect: isSendEffect, entryIdOf: entryIdOf, recordOwed: recordOwed,
     MESSAGES_AT_LEAST_ONCE: MESSAGES_AT_LEAST_ONCE, CAP: CAP,
     isOwed: isOwed, transitionOf: transitionOf, kindOf: kindOf, effectId: effectId,
     record: record, markDone: markDone, pending: pending, markBeforeSend: markBeforeSend,
