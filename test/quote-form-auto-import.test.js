@@ -341,3 +341,114 @@ test('a Khayt whose save cannot confirm (undefined): the quote is made, the requ
   assert.match(text, /Bracket r1/);
   assert.equal(c.w.toasts.length, 0, 'no “came in” toast for a request still waiting');
 });
+
+// ── A claim the cloud did not answer is not a free pass ──
+test('the claim errored (5xx, 401, timeout, gate): nothing downloaded, not given up on, imported once it answers', async () => {
+  let answer = { ok: false, reason: 'error', error: 'HTTP 500' };
+  const c = app({ on: true, items: [req('r1')] });
+  await shown(c);
+  withClaims(c, () => answer);
+  assert.equal(await c.w.quoteFormAutoImportPass(), 0);
+  assert.ok(!c.calls.some((x) => x[0] === 'take'), 'no download while nobody can say who holds it');
+  assert.equal(c.w.printLog.length, 0);
+  assert.doesNotMatch(c.el().textContent, /qfe\.auto_kept/, 'quiet, as for claimed');
+  answer = { ok: true };
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1, 'not given up on');
+});
+
+test('a claim call that throws is an error too, and the Import button says the cloud could not answer', async () => {
+  const c = app({ on: false, items: [] });
+  await shown(c);
+  c.w.hubAPI.cloudIntakeClaim = async () => { throw new Error('timeout'); };
+  assert.equal(await c.w.importIntakeAsQuote(req('r9'), c.w.settings.cloud), false);
+  assert.ok(!c.calls.some((x) => x[0] === 'take'));
+  assert.ok(c.w.toasts.some((m) => /intake\.claim_unanswered/.test(m)));
+});
+
+test('a claim endpoint broken for an hour on one request gives way, and says so in the log', async () => {
+  const c = app({ on: true, items: [req('r1')] });
+  await shown(c);
+  withClaims(c, () => ({ ok: false, reason: 'error', error: 'HTTP 500' }));
+  let now = Date.parse('2026-12-03T09:00:00Z');
+  c.w.Date.now = () => now;
+  const warned = [];
+  c.w.console.warn = (...a) => warned.push(a.join(' '));
+  assert.equal(await c.w.quoteFormAutoImportPass(), 0);
+  now += 59 * 60 * 1000;
+  assert.equal(await c.w.quoteFormAutoImportPass(), 0, 'still waiting at 59 minutes');
+  now += 2 * 60 * 1000;
+  assert.equal(await c.w.quoteFormAutoImportPass(), 1, 'imported unheld past an hour');
+  assert.ok(warned.some((m) => /an hour/.test(m) && /r1/.test(m)));
+});
+
+// ── Two computers against one Khayt Cloud that holds claims as the server does ──
+function fakeCloud() {
+  const holds = new Map();
+  const gone = new Set();
+  const cloud = { now: Date.parse('2026-12-03T09:00:00Z'), holds, gone };
+  cloud.claim = (o) => {
+    if (gone.has(o.id)) return { ok: false, reason: 'gone' };
+    const h = holds.get(o.id);
+    if (h && h.until > cloud.now && h.device !== o.device) return { ok: false, reason: 'claimed' };
+    holds.set(o.id, { device: o.device, until: cloud.now + 10 * 60 * 1000 });
+    return { ok: true };
+  };
+  return cloud;
+}
+function computer(cloud, device, opts) {
+  const c = app(opts);
+  c.w.localStorage.setItem('khayt.intake.device', device);
+  c.w.hubAPI.cloudIntakeClaim = async (o) => { c.calls.push(['claim', o.id, o.device]); await tick(); return cloud.claim(o); };
+  c.w.hubAPI.cloudIntakeRelease = async (o) => { c.calls.push(['release', o.id]); const h = cloud.holds.get(o.id); if (h && h.device === o.device) cloud.holds.delete(o.id); return { ok: true }; };
+  return c;
+}
+
+test('two computers, one request, at the same moment: exactly one quote', async () => {
+  const cloud = fakeCloud();
+  const items = () => (cloud.gone.has('r1') ? [] : [req('r1')]);
+  const del = (o) => { cloud.gone.add(o.id); return { ok: true }; };
+  const a = computer(cloud, 'pc-aaaaaaaaaaaaaaaaaaaaaaaa', { on: true, items, del });
+  const b = computer(cloud, 'pc-bbbbbbbbbbbbbbbbbbbbbbbb', { on: true, items, del });
+  const [ma, mb] = await Promise.all([a.w.quoteFormAutoImportPass(), b.w.quoteFormAutoImportPass()]);
+  assert.equal(ma + mb, 1);
+  assert.equal(a.w.printLog.length + b.w.printLog.length, 1);
+  const loser = ma ? b : a;
+  assert.ok(!loser.calls.some((x) => x[0] === 'take'), 'the other never downloaded it');
+});
+
+test('a quote made here whose save failed: the hold is renewed, so after ten minutes another computer still leaves it', async () => {
+  const cloud = fakeCloud();
+  let saveOk = false;
+  const items = () => (cloud.gone.has('r1') ? [] : [req('r1')]);
+  const del = (o) => { cloud.gone.add(o.id); return { ok: true }; };
+  const a = computer(cloud, 'pc-aaaaaaaaaaaaaaaaaaaaaaaa', { on: true, items, del, save: () => saveOk });
+  const b = computer(cloud, 'pc-bbbbbbbbbbbbbbbbbbbbbbbb', { on: true, items, del });
+  assert.equal(await a.w.quoteFormAutoImportPass(), 0);
+  assert.equal(a.w.printLog.length, 1, 'the quote is made here, its save failed');
+  // Every four minutes while Khayt is open, A asks again: its own hold extends.
+  for (let i = 0; i < 4; i++) { cloud.now += 4 * 60 * 1000; await a.w.renewIntakeHolds(); }
+  assert.equal(await b.w.quoteFormAutoImportPass(), 0, 'sixteen minutes on, B is still told it is claimed');
+  assert.equal(b.w.printLog.length, 0);
+  // A's save lands and the shop presses Import: the quote is found and the request deleted; renewing stops.
+  saveOk = true;
+  assert.equal(await a.w.importIntakeAsQuote(req('r1'), a.w.settings.cloud), true);
+  assert.equal(a.w.printLog.length, 1, 'not made twice here either');
+  const before = a.calls.filter((x) => x[0] === 'claim').length;
+  await a.w.renewIntakeHolds();
+  assert.equal(a.calls.filter((x) => x[0] === 'claim').length, before, 'nothing left to hold');
+});
+
+test('without renewal the hold runs out: what renewal prevents (the claim alone lasts ten minutes)', async () => {
+  const cloud = fakeCloud();
+  const items = () => [req('r1')];
+  const a = computer(cloud, 'pc-aaaaaaaaaaaaaaaaaaaaaaaa', { on: true, items, save: () => false });
+  const b = computer(cloud, 'pc-bbbbbbbbbbbbbbbbbbbbbbbb', { on: true, items });
+  await a.w.quoteFormAutoImportPass();
+  cloud.now += 11 * 60 * 1000;
+  assert.equal(await b.w.quoteFormAutoImportPass(), 1, 'B makes it: the duplicate the renewal exists for');
+  // A's next renewal learns another computer took it, and stops asking.
+  await a.w.renewIntakeHolds();
+  const n = a.calls.filter((x) => x[0] === 'claim').length;
+  await a.w.renewIntakeHolds();
+  assert.equal(a.calls.filter((x) => x[0] === 'claim').length, n);
+});

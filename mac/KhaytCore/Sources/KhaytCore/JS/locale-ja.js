@@ -6800,5 +6800,6 @@
   "intake.save_unconfirmed": "見積は作成されましたが、このバージョンのKhaytではディスクへの保存をまだ確認できないため、保存を確認できるアップデートまで依頼を残しています。",
   "intake.claimed_elsewhere": "別のコンピューターがこのリクエストを取り込み中です。",
   "intake.gone_elsewhere": "このリクエストはもう待機していません。別のコンピューターで取り込みまたは破棄されました。",
+  "intake.claim_unanswered": "別のコンピューターがこのリクエストを取り込み中かどうか、Khayt Cloud から確認できませんでした。しばらくしてからもう一度お試しください。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

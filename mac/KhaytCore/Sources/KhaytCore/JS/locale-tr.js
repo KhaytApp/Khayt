@@ -6800,5 +6800,6 @@
   "intake.save_unconfirmed": "Teklif oluşturuldu, ancak Khayt'ın bu sürümü diske kaydedildiğini henüz doğrulayamıyor; bu yüzden istek, kaydı doğrulayan bir güncellemeye kadar tutuluyor.",
   "intake.claimed_elsewhere": "Başka bir bilgisayar bu talebi şu anda içe aktarıyor.",
   "intake.gone_elsewhere": "Bu talep artık beklemiyor: başka bir bilgisayarda içe aktarıldı veya kapatıldı.",
+  "intake.claim_unanswered": "Khayt Cloud, bu talebi başka bir bilgisayarın içe aktarıp aktarmadığını söyleyemedi. Birazdan tekrar deneyin.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -6800,5 +6800,6 @@
   "intake.save_unconfirmed": "Le devis a été créé, mais cette version de Khayt ne peut pas encore confirmer qu’il est enregistré sur le disque ; la demande est donc gardée jusqu’à ce qu’une mise à jour confirme l’enregistrement.",
   "intake.claimed_elsewhere": "Un autre ordinateur importe cette demande en ce moment.",
   "intake.gone_elsewhere": "Cette demande n'est plus en attente : elle a été importée ou écartée sur un autre ordinateur.",
+  "intake.claim_unanswered": "Khayt Cloud n’a pas pu dire si un autre ordinateur importe cette demande. Réessayez dans un instant.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

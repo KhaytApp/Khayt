@@ -6800,5 +6800,6 @@
   "intake.save_unconfirmed": "Das Angebot wurde erstellt, aber diese Khayt-Version kann noch nicht bestätigen, dass es gespeichert ist. Die Anfrage bleibt daher, bis ein Update das Speichern bestätigt.",
   "intake.claimed_elsewhere": "Ein anderer Computer importiert diese Anfrage gerade.",
   "intake.gone_elsewhere": "Diese Anfrage wartet nicht mehr: Sie wurde auf einem anderen Computer importiert oder verworfen.",
+  "intake.claim_unanswered": "Khayt Cloud konnte nicht sagen, ob ein anderer Computer diese Anfrage importiert. Versuche es gleich noch einmal.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

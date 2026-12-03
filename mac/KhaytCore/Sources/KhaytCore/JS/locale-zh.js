@@ -6800,5 +6800,6 @@
   "intake.save_unconfirmed": "报价已创建，但此版本的 Khayt 还无法确认其已保存到磁盘，因此请求会保留，直到更新能确认保存。",
   "intake.claimed_elsewhere": "另一台电脑正在导入此请求。",
   "intake.gone_elsewhere": "此请求已不在等待中：已在另一台电脑上导入或忽略。",
+  "intake.claim_unanswered": "Khayt Cloud 无法确认是否有另一台电脑正在导入此请求。请稍后再试。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

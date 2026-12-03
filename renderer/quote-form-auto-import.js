@@ -97,9 +97,10 @@
         try { r = await global.takeIntakeAsQuote(it, c, true); }
         catch (e) { console.error('[quote-form auto-import] the import threw', e); r = { ok: false, code: 'write', error: String((e && e.message) || e) }; }
         finally { inFlight.delete(it.id); }
-        // Another computer is importing it, or already has: nothing to report,
-        // and not given up on — the next pass finds it gone or free.
-        if (r && (r.code === 'claimed' || r.code === 'gone')) continue;
+        // Another computer is importing it, or already has, or the cloud could
+        // not say who holds it: nothing to report, and not given up on — the
+        // next pass finds it gone, free or answered.
+        if (r && (r.code === 'claimed' || r.code === 'gone' || r.code === 'claim-error')) continue;
         if (!r || !r.ok) {
           state.gaveUp.add(it.id);
           const said = typeof global.intakeRefusalText === 'function' ? global.intakeRefusalText(r) : '';

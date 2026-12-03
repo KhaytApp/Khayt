@@ -6801,5 +6801,6 @@
   "intake.save_unconfirmed": "O orçamento foi criado, mas esta versão do Khayt ainda não consegue confirmar que ele foi salvo no disco, então o pedido fica guardado até uma atualização confirmar o salvamento.",
   "intake.claimed_elsewhere": "Outro computador está importando esta solicitação agora.",
   "intake.gone_elsewhere": "Esta solicitação não está mais aguardando: foi importada ou descartada em outro computador.",
+  "intake.claim_unanswered": "O Khayt Cloud não conseguiu dizer se outro computador está importando esta solicitação. Tente de novo em instantes.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

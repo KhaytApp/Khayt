@@ -6801,5 +6801,6 @@
   "intake.save_unconfirmed": "The quote was made, but this version of Khayt cannot yet confirm it reached the disk, so the request is kept until an update confirms saves.",
   "intake.claimed_elsewhere": "Another computer is importing this request right now.",
   "intake.gone_elsewhere": "This request is no longer waiting: it was imported or dismissed on another computer.",
+  "intake.claim_unanswered": "Khayt Cloud could not say whether another computer is importing this request. Try again in a moment.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
