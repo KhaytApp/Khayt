@@ -96,6 +96,17 @@ struct IntegrationsPane: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                // Updates the shared outbox owes that only the desktop app runs
+                // (webhooks, filament deductions, status pages): left for it,
+                // never dropped, and said here (#2964).
+                if shop.owedForDesktop > 0 {
+                    Section {
+                        Label(shop.words.callIt("mac.owed_for_desktop", ["n": .number(Double(shop.owedForDesktop))]),
+                              systemImage: "tray.full")
+                            .font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 Section {
                     Picker(shop.words.callIt("integ.market"),
                            selection: Binding(get: { viewing }, set: { market = $0 })) {

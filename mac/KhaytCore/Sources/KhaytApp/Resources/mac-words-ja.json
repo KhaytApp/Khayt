@@ -2708,6 +2708,7 @@
  "mac.sample": "サンプルデータ",
  "mac.sample_read_only": "これは見学用のサンプルショップです。追加するには、ご自身の帳簿を開いてください。",
  "mac.save_pdf": "PDFを保存",
+ "mac.owed_for_desktop": "Windows アプリを待っている更新が {n} 件あります（Webhook、フィラメントの差し引き、ステータスページなど、Windows アプリだけが送るもの）。保持され、次にこのショップを開いたときに送信されます。",
  "mac.save_quote": "見積として保存",
  "mac.save_zero_do": "0で保存",
  "mac.save_zero_new": "この商品は、無料で販売および見積されます。",

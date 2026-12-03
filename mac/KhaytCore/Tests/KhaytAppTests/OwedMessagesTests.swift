@@ -66,6 +66,41 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("what only the DESKTOP runs — a deduction, a webhook, any other type — survives a Mac drain, counted (#2964 read)")
+    @MainActor func desktopTypesSurviveAMacDrain() async throws {
+        var root = try await Self.movedBook()
+        // Beside the Telegram message the move owes: a type the shared outbox
+        // does not know, and two it owes that only the desktop's drain sends.
+        guard case .object(var s)? = root["settings"], case .array(var list)? = s["lanOwed"],
+              case .object(var entry)? = list.first, case .array(var effects)? = entry["effects"] else {
+            Issue.record("the moved book owes nothing"); return
+        }
+        effects.append(.object(["id": .string("owed-accounting-1"), "type": .string("accounting")]))
+        effects.append(.object(["id": .string("owed-deduct-1"), "type": .string("deduct_filament")]))
+        effects.append(.object(["id": .string("owed-webhook-1"), "type": .string("order_webhook")]))
+        entry["effects"] = .array(effects)
+        list[0] = .object(entry)
+        s["lanOwed"] = .array(list)
+        root["settings"] = .object(s)
+        try await withPerfBook(root) { shop, url in
+            var kinds: [String] = []
+            await shop.drainOwedMessages { one in
+                if case .telegram = one { kinds.append("telegram") } else { kinds.append("other") }
+                return true
+            }
+            #expect(kinds == ["telegram"], Comment(rawValue: "\(kinds)"))
+            let after = try Self.settingsOnDisk(url)
+            // Telegram went; everything else is the desktop's, untouched and counted.
+            let left = Set(Self.owed(after).compactMap { Shop.plainString($0["id"]) })
+            #expect(left == ["owed-accounting-1", "owed-deduct-1", "owed-webhook-1"],
+                    Comment(rawValue: "a Mac drain dropped what the desktop delivers: \(left)"))
+            #expect(Self.owed(after).allSatisfy { $0["retry"] == nil && $0["failed"] == nil },
+                    "a Mac drain used a try on what it never runs")
+            #expect(shop.owedForDesktop == 3)
+            await shop.settleLibraryWrites()
+        }
+    }
+
     @Test("two drains at once send it once; one after it is done sends nothing")
     @MainActor func doubleDrain() async throws {
         let root = try await Self.movedBook()
@@ -252,6 +287,28 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// #2926 read, 4: the switch turned on DURING a send. The sender's refusal
+    /// is the switch's, not the provider's: held, no try used.
+    @Test("the switch flips on during a send: the message stays owed and no try is used")
+    @MainActor func gateFlipsDuringSend() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, url in
+            let gate = OutboundGate()
+            gate.update(book: .settings(.object([:])))
+            shop.outboundGate = gate
+            await shop.drainOwedMessages { _ in
+                // The shop turns "Make no internet calls" on while this goes out.
+                gate.update(book: .settings(.object(["network": .object(["offline": .bool(true)])])))
+                return false
+            }
+            let held = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            #expect(held.count == 1, "the message was dropped")
+            #expect(held.first?["retry"] == nil && held.first?["failed"] == nil,
+                    Comment(rawValue: "a try was used on the switch's refusal: \(held)"))
+            await shop.settleLibraryWrites()
+        }
+    }
+
     /// #2899 third read, 2: every move drains everything, so a burst of moves
     /// must not spend a message's tries. On the ladder a failed message waits
     /// its rung (1 minute after the first failure) whatever drains meanwhile.
@@ -312,6 +369,78 @@ extension LibraryEditPerfTests {
             #expect(sent.count == 2, "a message was sent twice: \(sent)")
             let after = try Self.settingsOnDisk(url)
             #expect(Self.owed(after).isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2926 read, 3 and 5: the early rungs need a wake, ONE for a burst,
+    /// timed from the write, and a test must never arm a real one.
+    @Test("a failure arms one wake at its first rung, timed from the write; a burst arms no second")
+    @MainActor func oneWakeAtTheRung() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, _ in
+            let start = Date()
+            var clock = start
+            shop.owedNow = { clock }
+            var waits: [Double] = []
+            shop.owedWakeScheduler = { ms, _ in waits.append(ms) }
+            await shop.drainOwedMessages { _ in false }
+            #expect(waits.count == 1, "no wake for the 1-minute rung: \(waits)")
+            if let w = waits.first { #expect(w >= 60_000 && w <= 61_000, "wait \(w)") }
+            // A burst of moves draining inside that minute: no second wake.
+            for _ in 0..<3 {
+                clock = clock.addingTimeInterval(5)
+                await shop.drainOwedMessages { _ in false }
+            }
+            #expect(waits.count == 1, "a wake per drain: \(waits)")
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("one pending wake: the same or a later due time arms nothing new; an earlier one does")
+    @MainActor func wakeIsDeduplicated() async {
+        let shop = Shop()
+        var waits: [Double] = []
+        shop.owedWakeScheduler = { ms, _ in waits.append(ms) }
+        shop.wakeOwedDrain(at: 60_000, now: 0)
+        shop.wakeOwedDrain(at: 60_000, now: 1_000)
+        shop.wakeOwedDrain(at: 300_000, now: 2_000)
+        #expect(waits.count == 1, "\(waits)")
+        shop.wakeOwedDrain(at: 30_000, now: 3_000)
+        #expect(waits.count == 2, "an earlier rung must still get its wake: \(waits)")
+    }
+
+    /// #2926 read, 5: isDue must read the effect as the book holds it NOW.
+    /// Drain D is slow on p; meanwhile drain A fails i (its next rung a
+    /// minute away); D reaches i in the list it began with, where i still
+    /// looks due, and must not send it.
+    @Test("isDue reads the live effect: a message another drain just failed is not sent again at once")
+    @MainActor func isDueReadsLive() async throws {
+        var root = try await Self.movedBook()
+        guard case .object(var settings)? = root["settings"], case .array(var list)? = settings["lanOwed"],
+              case .object(let first)? = list.first else { Issue.record("nothing owed"); return }
+        var second = first
+        second["id"] = .string("J1:second")
+        second["effects"] = .array([.object(["type": .string("telegram"), "newStatus": .string("completed"),
+                                             "id": .string("owed_second_telegram")])])
+        list.append(.object(second))
+        settings["lanOwed"] = .array(list)
+        root["settings"] = .object(settings)
+        try await withPerfBook(root) { shop, _ in
+            var sends = 0
+            var other: Task<Void, Never>?
+            var slow: (@MainActor (Shop.OwedSend) async -> Bool)!
+            slow = { _ in
+                sends += 1
+                if other == nil {
+                    // Drain A fails everything it can reach (i), while D is on p.
+                    other = Task { await shop.drainOwedMessages { _ in sends += 1; return false } }
+                    await other?.value
+                }
+                return true
+            }
+            await shop.drainOwedMessages(send: slow)
+            #expect(sends == 2, "i was sent again inside its first rung: \(sends) sends")
             await shop.settleLibraryWrites()
         }
     }
