@@ -1960,7 +1960,8 @@ extension Shop {
                 guard let at = orders.firstIndex(where: { Self.recordId($0) == id }) else { return }
                 let numbered = try await engine.ensureInvoiceNumber(
                     order: orders[at], settings: Self.settings(root),
-                    year: Calendar.book.component(.year, from: Date()), orders: orders)
+                    year: Calendar.book.component(.year, from: Date()), orders: orders,
+                    clients: Self.rows(root, "clients"))
                 guard numbered.number != nil, case .object(var o) = numbered.order else { return }
                 StoreWriter.stamp(&o)
                 orders[at] = .object(o)
@@ -2767,7 +2768,8 @@ extension Shop {
            stage != .quote, stage != .cancelled {
             let numbered = try await engine.ensureInvoiceNumber(
                 order: .object(changedOrder), settings: settings,
-                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"))
+                year: Calendar.book.component(.year, from: Date()), orders: Self.rows(root, "printLog"),
+                clients: Self.rows(root, "clients"))
             if numbered.number != nil, case .object(let o) = numbered.order,
                case .object(let s) = numbered.settings {
                 changedOrder = o
@@ -2777,11 +2779,14 @@ extension Shop {
                 // and leaves the number on the job — the counter has no gap,
                 // and approving again (`invoiceNumberOwed` is false now) takes
                 // no second number. Written into the before-copy here, so the
-                // field-by-field undo sees no change on these two fields.
+                // field-by-field undo sees no change on these fields — the
+                // buyer and kind stamped with the number included, or an undo
+                // would drop them and nothing would stamp them again.
                 if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
                    case .object(var before) = ordersAsFound[at] {
-                    before["invoiceNum"] = o["invoiceNum"]
-                    before["invoiceNumber"] = o["invoiceNumber"]
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType"] where o[key] != nil {
+                        before[key] = o[key]
+                    }
                     ordersAsFound[at] = .object(before)
                 }
             }
