@@ -211,6 +211,10 @@ function processQuoteFollowUps() {
 
   let sent = 0;
   for (const q of due) {
+    // Nothing goes out on its own while the shop still owes a typed request's
+    // "looks like" its Link or Keep separate (integrations.js openContactSuggestion).
+    const s = q.contactSuggestion;
+    if (s && s.clientId && s.clientId !== q.clientId && clients.some((c) => c && c.id === s.clientId)) continue;
     const client = q.clientId ? clients.find(c => c.id === q.clientId) : null;
     const phone = (client?.phone || '').replace(/\D/g, '');
     if (phone && typeof sendQuoteFollowUp === 'function') {

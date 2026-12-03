@@ -18,6 +18,7 @@ const INTAKE = read('lib/quote-form-intake.js');
 const EMBED = read('lib/quote-form-embed.js');
 const CARD = read('renderer/quote-form-embed.js');
 const AUTO = read('renderer/quote-form-auto-import.js');
+const WA = read('lib/whatsapp-message.js');
 const WEBSTORE = read('lib/webstore-order.js');
 const INTEGRATIONS = read('renderer/integrations.js');
 const CURRENCY = read('renderer/currency.js');
@@ -59,7 +60,7 @@ function app({ items = [], take = () => ({ ok: true, gone: false, attached: { fi
     cloudIntakeDelete: async (o) => { calls.push(['delete', o.id]); return del(o); },
   };
   if (on) w.localStorage.setItem('khayt.quoteForm.autoImport', '1');
-  w.eval(MONEY); w.eval(CURRENCY); w.eval(INTAKE); w.eval(EMBED); w.eval(WEBSTORE); w.eval(INTEGRATIONS); w.eval(CARD); w.eval(AUTO);
+  w.eval(MONEY); w.eval(CURRENCY); w.eval(INTAKE); w.eval(EMBED); w.eval(WA); w.eval(WEBSTORE); w.eval(INTEGRATIONS); w.eval(CARD); w.eval(AUTO);
   return { w, calls, el: () => w.document.getElementById('quoteFormEmbedSection'), sw: () => w.document.getElementById('qfe_auto') };
 }
 

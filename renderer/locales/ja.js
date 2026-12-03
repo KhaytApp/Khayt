@@ -6811,7 +6811,14 @@
   "intake.claimed_elsewhere": "別のコンピューターがこのリクエストを取り込み中です。",
   "intake.gone_elsewhere": "このリクエストはもう待機していません。別のコンピューターで取り込みまたは破棄されました。",
   "intake.claim_unanswered": "別のコンピューターがこのリクエストを取り込み中かどうか、Khayt Cloud から確認できませんでした。しばらくしてからもう一度お試しください。",
-  "intake.contact_matched_email": "⚠ リクエストのメールアドレスが一致したため {name} に紐付けました。見積もりを送る前に本人か確認してください。",
-  "intake.contact_matched_phone": "⚠ リクエストの電話番号が一致したため {name} に紐付けました。見積もりを送る前に本人か確認してください。",
+  "intake.looks_like_title": "既存のお客様ですか？",
+  "intake.looks_like_email": "この依頼には、登録済みのお客様 {name} のメールアドレスが入力されていました。メールアドレスは誰でも入力できるため、見積もりは別のお客様として登録しました。",
+  "intake.looks_like_phone": "この依頼には、登録済みのお客様 {name} の電話番号が入力されていました。電話番号は家族で共有されることがあるため、見積もりは別のお客様として登録しました。",
+  "intake.looks_like_both": "この依頼には、登録済みのお客様 {name} のメールアドレスと電話番号の両方が入力されていました。本人と確認されるまで、見積もりは別のお客様として登録しています。",
+  "intake.looks_like_gave": "依頼に入力された連絡先: {contact}",
+  "intake.looks_like_link": "リンク: {name} 本人です。見積もりをこのお客様に付けます。",
+  "intake.looks_like_keep": "別のままにする: 別の人です。",
+  "intake.looks_like_pick": "「リンク」か「別のままにする」を選んでください。",
+  "intake.looks_like_badge": "{name} さん？",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -134,12 +134,12 @@ try {
   const delAt = seen.findIndex((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/q1');
   ok(delAt > fileAt && fileAt >= 0, 'and only then the request deleted');
   ok(!seen.some((s) => s.method === 'DELETE' && s.url === '/v1/shops/shop1/intake/s1'), 'the store order is left alone');
-  const q = await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q1'); return o && { status: o.status, sent: o.quoteSentAt, at: o.intakeAt, files: o.attachedFiles, note: o.internalNotes, client: o.clientId, match: o.contactMatch }; });
+  const q = await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q1'); return o && { status: o.status, sent: o.quoteSentAt, at: o.intakeAt, files: o.attachedFiles, note: o.internalNotes, client: o.clientId, suggest: o.contactSuggestion }; });
   ok(q && q.status === 'quote' && q.sent === null, 'a quote, not sent to anyone');
   ok(q && q.at === '2026-12-01T09:00:00.000Z', 'stamped with the request and when it was filed');
   ok(q && q.files.length === 1 && q.files[0].fromVisitor === true && q.files[0].size === MODEL.length, 'the checked file is attached, marked as the visitor\'s');
   ok(q && /imported automatically/.test(q.note), 'labelled as imported automatically');
-  ok(q && q.client === 'c1' && q.match === 'email' && /Put on Sara Example because the request gave their email/.test(q.note), 'put on Sara, whose email it gave, and marked for a person to check');
+  ok(q && q.client && q.client !== 'c1' && q.suggest && q.suggest.clientId === 'c1' && q.suggest.matched === 'email' && q.suggest.preselect === false, 'NOT put on Sara, whose email it gave: on a customer of its own, which looks like her');
   const onDisk = await window.evaluate(async () => { const s = await window.hubAPI.loadStore(); return !!(s && (s.printLog || []).some((o) => o.intakeId === 'q1')); });
   ok(onDisk, 'the quote is in the book on disk');
   ok(await waitFor(() => window.evaluate(() => /1 request came in as a quote/.test(document.getElementById('quoteFormEmbedSection').textContent))), 'the card says what came in');
@@ -169,6 +169,27 @@ try {
       fs.renameSync(kept, book);
     }
     ok(await window.evaluate(async () => (await flushSave()) === true), 'the disk back: saves land again');
+  }
+
+  // The suggestion, answered by hand: the badge on the job in Orders, then
+  // Link. The quote goes on Sara and the customer the import made is gone.
+  {
+    await window.evaluate(() => switchTab('logs-tab'));
+    const badge = '[data-act="contact-suggest"]';
+    ok(await waitFor(() => window.evaluate((sel) => [...document.querySelectorAll(sel)].some((b) => /Looks like Sara Example\?/.test(b.textContent)), badge)), 'the job shows "Looks like Sara Example?"');
+    await shot('contact-suggest-badge-en', '#logs-tab');
+    await window.evaluate((sel) => [...document.querySelectorAll(sel)].find((b) => /Sara Example/.test(b.textContent)).click(), badge);
+    await window.waitForSelector('input[name="contactSuggest"][value="link"]');
+    ok(await window.evaluate(() => !document.querySelector('input[name="contactSuggest"]:checked')), 'an email alone pre-selects nothing');
+    ok(await window.evaluate(() => /gave the email address of Sara Example/.test(document.querySelector('.modal-body').textContent)), 'the question says why');
+    await shot('contact-suggest-ask-en', '.modal');
+    await window.check('input[name="contactSuggest"][value="link"]');
+    await window.click('[data-act="save"]');
+    const after = await window.evaluate((made) => { const o = printLog.find((x) => x.intakeId === 'q1'); return { client: o.clientId, pending: 'contactSuggestion' in o, made: clients.some((c) => c.id === made) }; }, q.client);
+    ok(after.client === 'c1' && !after.pending && !after.made, 'Link: on Sara, the question gone, the made customer removed');
+    // Sam's request (made while the disk refused) looks like Sam: linked too,
+    // so the customer list below is the two it started with.
+    ok(await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q2'); return !!(o && o.contactSuggestion && o.contactSuggestion.clientId === 'c2' && resolveContactSuggestion(o.id, true) && o.clientId === 'c2'); }), 'Sam\'s request, linked to Sam');
   }
 
   // ── B: customer records ──

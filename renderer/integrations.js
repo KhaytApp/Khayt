@@ -2295,20 +2295,94 @@ function trackShipment(trackingNumber, carrier) {
   }
 
   // Find-or-create a client from the request's name/contact.
-  // The customer a request is put on: the same email, or the same phone (as
-  // the shared rule compares it, `phoneKey`), is the same customer; anyone
-  // else is a new one, filed as from online. lib/webstore-order.js
-  // `customerFor`, the Mac's rule too. A quote-form request put on a customer
-  // already in the book is flagged for a person to check (`contactMatchOf`).
+  // A STORE order goes on the customer whose email or phone it gave (phones
+  // compared with their country, `phoneKey`); anyone else is a new customer,
+  // filed as from online (lib/webstore-order.js `customerFor`, the Mac's rule
+  // too). A request somebody TYPED (the quote form, the order form) is never
+  // put on a customer already in the book: anybody can type Sara's email. It
+  // gets a customer of its own holding the contact it gave, and
+  // `contactSuggestionOf` says who it looks like, for the shop to Link or
+  // Keep separate (openContactSuggestion).
   function clientFromIntake(p) {
     const W = global.KhaytWebstoreOrder
       || (() => { try { return require('../lib/webstore-order.js'); } catch (e) { return null; } })();
-    const who = W.customerFor(p, clients);
-    if (!who) return { clientId: null, match: null };
-    if (who.clientId) return { clientId: who.clientId, match: W.contactMatchOf(p, who) };
+    const looksLike = W.contactSuggestionOf(p, clients);
+    const who = W.customerFor(p, looksLike ? [] : clients);
+    if (!who) return { clientId: null, suggestion: null };
+    if (who.clientId) return { clientId: who.clientId, suggestion: null };
     const created = { id: uid('CLI'), ...who.create, source: 'online' };
     clients.push(created);
-    return { clientId: created.id, match: null };
+    return { clientId: created.id, suggestion: looksLike ? { ...looksLike, madeClientId: created.id } : null };
+  }
+
+  /** The job's pending "looks like" customer, when there still is one to ask about. */
+  function pendingSuggestion(order) {
+    const s = order && order.contactSuggestion;
+    if (!s || !s.clientId) return null;
+    const target = clients.find((c) => c && c.id === s.clientId);
+    if (!target || target.id === order.clientId) return null;
+    return { ...s, target };
+  }
+
+  /**
+   * "This looks like Sara, link?" — Link puts the quote on the customer the
+   * request looks like; Keep separate leaves it on its own. Closing it decides
+   * nothing: the badge stays on the job. Link is ticked first only when the
+   * request gave that customer's email AND phone, and is still the shop's to
+   * press. Nothing is linked without it.
+   */
+  function openContactSuggestion(orderId) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!s) return false;
+    const name = localName(s.target) || s.name || '';
+    const made = order.clientId ? clients.find((c) => c && c.id === order.clientId) : null;
+    const gave = [made && made.email, made && made.phone].filter(Boolean).join(' · ');
+    openFormModal({
+      title: t('intake.looks_like_title'),
+      sizeLg: false,
+      saveLabel: t('common.save'),
+      bodyHtml: `
+        <p style="margin-bottom:12px;">${escapeHtml(t('intake.looks_like_' + s.matched, { name }))}</p>
+        ${gave ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('intake.looks_like_gave', { contact: gave }))}</p>` : ''}
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;margin-bottom:8px;">
+          <input type="radio" name="contactSuggest" value="link" ${s.preselect ? 'checked' : ''} style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_link', { name }))}</span>
+        </label>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;">
+          <input type="radio" name="contactSuggest" value="keep" style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_keep'))}</span>
+        </label>`,
+      onSave(modal) {
+        const pick = modal.querySelector('input[name="contactSuggest"]:checked')?.value;
+        if (!pick) { toast(t('intake.looks_like_pick'), 'info'); return false; }
+        resolveContactSuggestion(orderId, pick === 'link');
+        return true;
+      },
+    });
+    return true;
+  }
+
+  /**
+   * The shop's answer. Link: the job goes on the customer it looked like, and
+   * the customer the import made for it is removed when nothing else uses it.
+   * Keep separate: the job stays where it is. Either way the question is gone.
+   */
+  function resolveContactSuggestion(orderId, link) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!order || !order.contactSuggestion) return false;
+    if (link && s) {
+      const was = order.clientId;
+      order.clientId = s.target.id;
+      const made = s.madeClientId && s.madeClientId === was ? s.madeClientId : '';
+      const used = made && printLog.some((o) => o && o !== order && o.clientId === made);
+      if (made && !used) clients = clients.filter((c) => c.id !== made);
+    }
+    delete order.contactSuggestion;
+    saveAll();
+    if (typeof renderLogs === 'function') renderLogs();
+    return true;
   }
 
   // The instant price the quote form showed the customer, signed by Khayt Cloud
@@ -2448,9 +2522,11 @@ function trackShipment(trackingNumber, carrier) {
       const r = await takeIntakeAsQuote(it, c, false);
       if (!r.ok) { toast(intakeRefusalText(r), 'error', 8000); return false; }
       if (r.already) toast(t('intake.already_recorded'), 'info');
-      else if (r.matchNote) toast(`${t('intake.imported')} ${r.matchNote}`, 'warning', 10000);
       else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
       if (typeof switchTab === 'function') switchTab('logs-tab');
+      // The question is asked once the requests list has closed (it shares
+      // the one modal mount); unanswered, it waits as the job's badge.
+      if (r.suggested) setTimeout(() => openContactSuggestion(r.jobId), 0);
       return true;
     } finally { intakeInFlight.delete(it.id); }
   }
@@ -2661,8 +2737,7 @@ function trackShipment(trackingNumber, carrier) {
         attachedFiles.push({ ...r.attached, fromVisitor: true });
       }
     }
-    const { clientId, match } = clientFromIntake(p);
-    const matchNote = match ? t(match.noteKey, match.noteVars) : '';
+    const { clientId, suggestion } = clientFromIntake(p);
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
@@ -2694,10 +2769,14 @@ function trackShipment(trackingNumber, carrier) {
       paymentStatus: 'unpaid',
       paidAmount: 0,
       notes: notes,
-      internalNotes: (automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`) + (matchNote ? `\n${matchNote}` : ''),
-      // Put on a customer already in the book because the request gave their
-      // email or phone: nobody has looked yet (lib/webstore-order.js `contactMatchOf`).
-      ...(match ? { contactMatch: match.contactMatch } : {}),
+      internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      // On a customer of its own, though its email or phone is a customer
+      // already in the book: who it looks like, for the shop to Link or Keep
+      // separate (openContactSuggestion). Never linked by the import.
+      ...(suggestion ? { contactSuggestion: {
+        clientId: suggestion.clientId, name: suggestion.name, matched: suggestion.matched,
+        preselect: suggestion.preselect, madeClientId: suggestion.madeClientId,
+      } } : {}),
       // Which request this came from (and when the cloud filed it), as the Mac
       // stamps it: a second pass finds it instead of making it again, and the
       // customer's quote page links back to their request (portal-refresh).
@@ -2773,7 +2852,7 @@ function trackShipment(trackingNumber, carrier) {
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
     rememberImported(it);
-    return { ok: true, jobId: order.id, soldFromShelf, fileGone, matchNote, drained: await dismissIntake(it.id, c, true) };
+    return { ok: true, jobId: order.id, soldFromShelf, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true) };
   }
 
   /** The pending save, written now: true (confirmed), false (failed) or undefined (this Khayt's save cannot say). */
@@ -2843,6 +2922,8 @@ function trackShipment(trackingNumber, carrier) {
     openStoreLinesModal,
     openOrderRequestsModal,
     importIntakeAsQuote,
+    openContactSuggestion,
+    resolveContactSuggestion,
     takeIntakeAsQuote,
     renewIntakeHolds,
     intakeRefusalText,

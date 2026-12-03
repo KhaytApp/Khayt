@@ -132,20 +132,29 @@
     return { email: email.toLowerCase(), phone };
   }
 
+  /** `lib/whatsapp-message.js`, however this file was loaded. */
+  function waApi() {
+    if (global.KhaytWhatsappMessage) return global.KhaytWhatsappMessage;
+    try { return require('./whatsapp-message.js'); } catch (e) { return null; }
+  }
+
   /**
-   * A phone number as something to compare.
+   * A phone number as something to compare: the international number, digits
+   * only, as `lib/whatsapp-message.js normalizePhone` writes it.
    *
-   * Digits only, Arabic-Indic folded, and the LAST NINE kept: `+966 50 123
-   * 4567`, `0501234567` and `966501234567` are one Saudi mobile written three
-   * ways. Fewer than seven digits is not a number anybody can be found by.
+   * The COUNTRY IS KEPT. `+966 50 123 4567`, `0501234567` and `966501234567`
+   * are one Saudi mobile written three ways (a local `05…` is read as Saudi),
+   * but `+971 50 123 4567` is somebody else in another country. Comparing the
+   * last nine digits whatever the country made those two one customer.
+   *
+   * A number normalizePhone refuses (too short, or a local number that is not
+   * Saudi-shaped, so its country cannot be known) is not one anybody can be
+   * found by: ''.
    */
   function phoneKey(v) {
-    const digits = str(v)
-      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
-      .replace(/\D/g, '');
-    if (digits.length < 7) return '';
-    return digits.slice(-9);
+    const Wa = waApi();
+    const n = Wa && typeof Wa.normalizePhone === 'function' ? Wa.normalizePhone(str(v)) : null;
+    return n && n.ok ? n.digits : '';
   }
 
   /**
@@ -206,32 +215,46 @@
   }
 
   /**
-   * A quote-form request put on a customer ALREADY IN THE BOOK, because it gave
-   * that customer's email or phone.
+   * Who a typed request LOOKS LIKE, never who it is.
    *
-   * Anybody can type anybody's email into a quote form. `customerFor` still
-   * puts the quote on the customer it matches (a returning customer is the
-   * usual case, and a duplicate is its own nuisance), but nobody has looked:
-   * the job carries `contactMatch` ('email' or 'phone') so it can be shown,
-   * and a note saying so, for a person to check before the quote is sent.
+   * Anybody can type anybody's email or phone into a quote form or the order
+   * form. A request that gives Sara's email is not Sara's request until a
+   * person says so: filed on her, its quote would be emailed to her, under her
+   * name, beside her orders. So a request that is not a store order is filed
+   * on a customer of its own, holding the contact it gave (`customerFor` with
+   * an empty book), and this says which customer it looks like, for the shop
+   * to Link or Keep separate.
    *
-   * One rule for both apps: the desktop's Order requests and the Mac's queue
-   * call this with what `customerFor` returned. Store orders are not flagged:
-   * the platform took the order and the payment.
+   * Store orders (`platformOf`) are not asked about: the platform took the
+   * order and the payment, and `customerFor` files them as it always has.
    *
-   * Returns null when there is nothing to check, else
-   * `{ contactMatch, noteKey, noteVars }` — the note is a locale key and its
-   * values, worded by each app in the shop's language.
+   * Returns null when the request looks like nobody in the book, else
+   * `{ clientId, name, matched, preselect }`:
+   *   - `matched` 'both' (the same customer's email AND phone), 'email' or
+   *     'phone';
+   *   - `preselect` true only for 'both': the shop's Link may be offered
+   *     first, but is still the shop's to press. A shared family phone, or an
+   *     email alone, is never pre-selected.
+   * A NAME ALONE NEVER MATCHES.
    */
-  function contactMatchOf(payload, who) {
+  function contactSuggestionOf(payload, clients) {
     const p = payload || {};
-    if (str(p.source) !== 'quote-form') return null;
-    if (!who || !str(who.clientId)) return null;
-    if (who.matched !== 'email' && who.matched !== 'phone') return null;
+    if (platformOf(p)) return null;
+    const { email, phone } = contactOf(p);
+    const key = phoneKey(phone);
+    const rows = Array.isArray(clients) ? clients : [];
+    const byEmail = email ? rows.find((c) => c && c.id && lower(c.email) === email) : null;
+    const byPhone = key ? rows.find((c) => c && c.id && phoneKey(c.phone) === key) : null;
+    // Email first when they name two customers: an address is one person's,
+    // a phone is often a household's.
+    const hit = byEmail || byPhone;
+    if (!hit) return null;
+    const both = !!(byEmail && byPhone && byEmail.id === byPhone.id);
     return {
-      contactMatch: who.matched,
-      noteKey: 'intake.contact_matched_' + who.matched,
-      noteVars: { name: str(who.name) },
+      clientId: str(hit.id),
+      name: str(hit.nameEn) || str(hit.nameAr) || str(hit.name),
+      matched: both ? 'both' : (byEmail ? 'email' : 'phone'),
+      preselect: both,
     };
   }
 
@@ -491,7 +514,7 @@
 
   const api = {
     PLATFORMS, PAID_WHEN_PLACED,
-    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactMatchOf,
+    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf,
     storeStatusOf, scopedRef, statusFor, fingerprint, pending,
     linePrices, paidTotal,
   };

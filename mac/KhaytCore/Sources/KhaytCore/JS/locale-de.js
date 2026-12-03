@@ -6811,7 +6811,14 @@
   "intake.claimed_elsewhere": "Ein anderer Computer importiert diese Anfrage gerade.",
   "intake.gone_elsewhere": "Diese Anfrage wartet nicht mehr: Sie wurde auf einem anderen Computer importiert oder verworfen.",
   "intake.claim_unanswered": "Khayt Cloud konnte nicht sagen, ob ein anderer Computer diese Anfrage importiert. Versuche es gleich noch einmal.",
-  "intake.contact_matched_email": "⚠ {name} zugeordnet, weil die Anfrage diese E-Mail-Adresse angab. Prüfen Sie vor dem Senden des Angebots, ob es wirklich diese Person ist.",
-  "intake.contact_matched_phone": "⚠ {name} zugeordnet, weil die Anfrage diese Telefonnummer angab. Prüfen Sie vor dem Senden des Angebots, ob es wirklich diese Person ist.",
+  "intake.looks_like_title": "Ist das ein Kunde, den Sie schon haben?",
+  "intake.looks_like_email": "Diese Anfrage nannte die E-Mail-Adresse von {name}, einem Kunden in Ihrem Bestand. Jeder kann eine E-Mail eintippen, daher wurde das Angebot bei einem eigenen Kunden abgelegt.",
+  "intake.looks_like_phone": "Diese Anfrage nannte die Telefonnummer von {name}, einem Kunden in Ihrem Bestand. Eine Nummer kann sich ein Haushalt teilen, daher wurde das Angebot bei einem eigenen Kunden abgelegt.",
+  "intake.looks_like_both": "Diese Anfrage nannte E-Mail-Adresse und Telefonnummer von {name}, einem Kunden in Ihrem Bestand. Das Angebot liegt trotzdem bei einem eigenen Kunden, bis Sie bestätigen, dass es diese Person ist.",
+  "intake.looks_like_gave": "Die Anfrage nannte: {contact}",
+  "intake.looks_like_link": "Verknüpfen: Das ist {name}. Angebot dieser Person zuordnen.",
+  "intake.looks_like_keep": "Getrennt lassen: Das ist jemand anderes.",
+  "intake.looks_like_pick": "Wählen Sie Verknüpfen oder Getrennt lassen.",
+  "intake.looks_like_badge": "Sieht aus wie {name}?",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -6811,7 +6811,14 @@
   "intake.claimed_elsewhere": "Başka bir bilgisayar bu talebi şu anda içe aktarıyor.",
   "intake.gone_elsewhere": "Bu talep artık beklemiyor: başka bir bilgisayarda içe aktarıldı veya kapatıldı.",
   "intake.claim_unanswered": "Khayt Cloud, bu talebi başka bir bilgisayarın içe aktarıp aktarmadığını söyleyemedi. Birazdan tekrar deneyin.",
-  "intake.contact_matched_email": "⚠ Talep bu e-postayı verdiği için {name} kişisine eklendi. Teklifi göndermeden önce bu kişi olduğunu kontrol edin.",
-  "intake.contact_matched_phone": "⚠ Talep bu telefon numarasını verdiği için {name} kişisine eklendi. Teklifi göndermeden önce bu kişi olduğunu kontrol edin.",
+  "intake.looks_like_title": "Bu zaten kayıtlı bir müşteriniz mi?",
+  "intake.looks_like_email": "Bu talep, kayıtlarınızdaki müşteri {name} adlı kişinin e-posta adresini verdi. Herkes bir e-posta yazabilir; bu yüzden teklif ayrı bir müşteriye kaydedildi.",
+  "intake.looks_like_phone": "Bu talep, kayıtlarınızdaki müşteri {name} adlı kişinin telefon numarasını verdi. Bir numarayı bir hane paylaşabilir; bu yüzden teklif ayrı bir müşteriye kaydedildi.",
+  "intake.looks_like_both": "Bu talep, kayıtlarınızdaki müşteri {name} adlı kişinin hem e-posta adresini hem telefon numarasını verdi. Siz onaylayana kadar teklif yine de ayrı bir müşteride duruyor.",
+  "intake.looks_like_gave": "Talebin verdiği: {contact}",
+  "intake.looks_like_link": "Bağla: Bu {name}. Teklifi bu müşteriye koy.",
+  "intake.looks_like_keep": "Ayrı tut: Bu başka biri.",
+  "intake.looks_like_pick": "Bağla veya Ayrı tut seçin.",
+  "intake.looks_like_badge": "{name} gibi görünüyor?",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
