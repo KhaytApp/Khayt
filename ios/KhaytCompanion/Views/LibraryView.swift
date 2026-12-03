@@ -8,6 +8,7 @@ struct LibraryView: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
     @State private var showVault = false
+    @State private var showMakerRun = false
 
     var body: some View {
         NavigationStack {
@@ -19,9 +20,15 @@ struct LibraryView: View {
                         Button { showVault = true } label: { Image(systemName: "lock.shield") }
                             .accessibilityLabel(L10n.tr("vault.title"))
                     }
+                    // MakerRun (signed frame 294:3 · A): the public catalogue.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showMakerRun = true } label: { Image(systemName: "globe") }
+                            .accessibilityLabel(L10n.tr("makerrun.title"))
+                    }
                 }
                 .navigationDestination(item: $opened) { LibraryItemPage(item: $0) }
                 .navigationDestination(isPresented: $showVault) { VaultView() }
+                .navigationDestination(isPresented: $showMakerRun) { MakerRunView() }
         }
         #if DEBUG
         .onAppear {
@@ -34,6 +41,8 @@ struct LibraryView: View {
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryFilter") { filter = LibraryFilter(launchFlag: v) }
             // `-KhaytVault YES`: the vault, for screenshots.
             if UserDefaults.standard.bool(forKey: "KhaytVault") { showVault = true }
+            // `-KhaytMakerRun YES`: the catalogue, for screenshots.
+            if UserDefaults.standard.bool(forKey: "KhaytMakerRun") { showMakerRun = true }
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryMenu"), let m = LibraryFilterMenu(rawValue: v) {
                 Task { try? await Task.sleep(for: .seconds(1.5)); openMenu = m }
             }

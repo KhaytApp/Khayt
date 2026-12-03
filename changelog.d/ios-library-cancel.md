@@ -1,1 +1,0 @@
-- iPhone: a library search typed over while the Mac was answering no longer reads as "the Mac is away" — no "no copy" note, no page from the phone's copy, and the next minute of searches still asks the Mac. "More" keeps only rows for the search it was asked for.

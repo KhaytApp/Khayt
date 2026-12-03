@@ -56,12 +56,22 @@ extension Shop {
     /// vault model not on disk while the sync index has not loaded yet, with
     /// online storage set up, is `.unknown`: it may well be online.
     nonisolated static func healthPresence(_ files: [LibraryFile], roots: [String]?, online: Set<String>,
-                                           linkedRoots: [String] = [], indexPending: Bool = false,
+                                           linkedRoots: [String]? = nil, indexPending: Bool = false,
+                                           located: Set<String> = [],
                                            linkedOnline: @Sendable (URL) -> Bool) -> [String: LibraryHealth.Presence] {
         var out: [String: LibraryHealth.Presence] = [:]
         // A compressed file is asked about ONCE, however many models it holds.
         var archives: [String: LibraryHealth.Presence] = [:]
-        var reach = HealthReach(linkedRoots: linkedRoots)
+        var reach = HealthReach(linkedRoots: linkedRoots ?? [])
+        // `linkedRoots` given (the app always gives it): a linked file outside
+        // every one of THIS Mac's linked folders is another computer's —
+        // `.elsewhere`, never asked of the disk, never missing (Dec 1). Nil is
+        // "not asked", as before, for callers about one folder.
+        // A model this Mac located (`locatedHere`) is this Mac's, file or no file.
+        func elsewhere(_ path: String, _ id: String) -> Bool {
+            guard let linkedRoots, !located.contains(id) else { return false }
+            return Shop.pathElsewhere(path, linked: linkedRoots)
+        }
         var vaultReachable: Bool?
         for file in files {
             if file.isWebOnly { out[file.id] = .web; continue }
@@ -79,6 +89,7 @@ extension Shop {
             if let path = file.archivePath {
                 // No library folder (the sample): nothing is known, as below.
                 guard let roots, !roots.isEmpty else { out[file.id] = .unknown; continue }
+                if elsewhere(path, file.id) { out[file.id] = .elsewhere; continue }
                 // A changed archive that no longer holds it: gone, on its own.
                 if file.archiveGone == true { out[file.id] = .missing; continue }
                 if let known = archives[path] { out[file.id] = known; continue }
@@ -90,6 +101,7 @@ extension Shop {
                 continue
             }
             if let path = file.externalPath, !path.isEmpty {
+                if elsewhere(path, file.id) { out[file.id] = .elsewhere; continue }
                 guard FileManager.default.fileExists(atPath: path) else {
                     out[file.id] = reach.isReachable(path) ? .missing : .unreachable; continue
                 }
@@ -146,7 +158,7 @@ extension Shop {
         let online = Set(files.lazy.filter { index?.state($0.id, remote: remote) == .online }.map(\.id))
         let pretend = pretendHealthPresence
         let linkedOnline = linkedIsOnline
-        let linkedRoots = linkedFolders
+        let linkedRoots = linkedFolders, located = locatedHere
         let indexPending = index == nil && remote != nil
         // The models and their grouping off the main thread too (hang plan B:
         // the grouping alone held it 173 ms on a 15,930-model book, measured
@@ -154,7 +166,8 @@ extension Shop {
         let machines = healthMachines, products = Self.healthProducts(productRows)
         let groups = await PinWork.run {
             let presence = pretend ?? Shop.healthPresence(files, roots: roots, online: online, linkedRoots: linkedRoots,
-                                                          indexPending: indexPending, linkedOnline: linkedOnline)
+                                                          indexPending: indexPending, located: located,
+                                                          linkedOnline: linkedOnline)
             let models = files.map { Shop.healthModel($0, presence: presence[$0.id] ?? .here) }
             return LibraryHealth.groups(models: models, machines: machines, products: products)
         }
@@ -334,12 +347,14 @@ extension Shop {
                 record["externalPath"] = .string(path)
             }
             await settleLibraryWrites()
+            await rememberLocated(ids)
         } else if file.isLinked {
             let path = url.standardizedFileURL.path
             editFiles([file.id], named: words.callIt("mac.lh_locate")) { record in
                 record["externalPath"] = .string(path)
             }
             await settleLibraryWrites()
+            await rememberLocated([file.id])
         } else {
             let name = file.sourceFile?.filename.flatMap { $0.isEmpty ? nil : $0 } ?? url.lastPathComponent
             let dir = URL(fileURLWithPath: roots.primary).appending(path: LibraryLocation.itemDirName(file.id))

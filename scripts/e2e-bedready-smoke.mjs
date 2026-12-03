@@ -69,6 +69,21 @@ async function main() {
   assert('body has mode-enthusiast class', entry.modeClass === true);
   assert('document title is "Bed Ready"', entry.title === 'Bed Ready');
 
+  console.log('\n[send to printer is wired]');
+  // #2785 made the machine card's and the job's Send call sendToPrinterChecked
+  // (send-checks-dialog.js), which this page did not load: Send threw a
+  // ReferenceError and nothing was sent (delivery audit, Dec 2).
+  const send = await window.evaluate(() => ({
+    checked: typeof sendToPrinterChecked === 'function',
+    dialog: typeof openSendChecks === 'function',
+    findings: typeof KhaytSendChecks !== 'undefined' && typeof KhaytSendChecks.blocks === 'function',
+    sheet: typeof openSliceChoiceSheet === 'function',
+  }));
+  assert('sendToPrinterChecked is on the page', send.checked);
+  assert('the checks dialog is on the page', send.dialog);
+  assert('lib/send-checks.js is loaded', send.findings);
+  assert('the Slice & print choice sheet is on the page', send.sheet);
+
   console.log('\n[business modules NOT shipped]');
   const bizScripts = await window.evaluate(() => {
     const BUSINESS = ['analytics.js', 'order-flows.js', 'integrations.js', 'invoicing.js',

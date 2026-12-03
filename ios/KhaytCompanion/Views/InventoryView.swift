@@ -7,6 +7,7 @@ import SwiftUI
 /// Inventory travels WHOLE to the phone, so the list ends with a line saying
 /// so: this is every spool the shop has, not the newest few.
 struct InventoryView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var ordersNav: OrdersNavigationState
     @EnvironmentObject private var settings: ConnectionSettings
@@ -147,11 +148,12 @@ struct InventoryView: View {
     }
 
     private var chips: some View {
-        HStack(spacing: 7) {
+        // One above the other at the accessibility text sizes ("Low sto…").
+        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 7)) : AnyLayout(HStackLayout(spacing: 7))) {
             chip(L10n.tr("inventory.filter.all"), count: spools.count, tone: KhaytDesign.brand, on: !lowOnly) { lowOnly = false }
             chip(L10n.tr("inventory.filter.low"), count: spools.filter(\.isLowStock).count,
                  tone: KhaytDesign.attention, on: lowOnly) { lowOnly = true }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
@@ -203,7 +205,10 @@ struct InventoryView: View {
         } else {
             // The redesign's shelf: spools as tiles, two to a row on a
             // phone and as many as fit where there is room.
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 10)], spacing: 10) {
+            // One to a row at the accessibility text sizes ("120 ·…1 2 %"
+            // two to a row; a11y audit, Dec 1 2026).
+            LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible())]
+                          : [GridItem(.adaptive(minimum: 155), spacing: 10)], spacing: 10) {
                 ForEach(displayed) { spool in
                     Button { openSpool = spool } label: { SpoolRow(spool: spool) }
                         .buttonStyle(.plain)

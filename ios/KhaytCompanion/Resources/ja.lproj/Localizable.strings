@@ -464,7 +464,7 @@
 "pair.manual.title" = "Macのアドレス";
 "pair.manual.body" = "デスクトップ版の「設定」→「LAN API」に、アドレスとポートの両方が表示されています。";
 "pair.manual.port" = "ポート";
-"pair.signed_out" = "MacからこのiPhoneがサインアウトされました。オーナーPINでもう一度ペアリングしてください。";
+"pair.signed_out" = "MacからこのiPhoneがサインアウトされました。もう一度ペアリングしてください：Macで「スマートフォンをペアリング」をクリックし、番号を確認します。";
 "pair.pin.title" = "オーナーPIN";
 "pair.pin.body" = "MacまたはPCの「設定」→「オンライン」にあるオーナーPIN(8文字以上)です。受付用PINは使用できません。";
 "pair.pin.foot" = "ペアリングのためにこのMacにだけ送信され、その後iPhoneから削除されます。電話をペアリングできないコンピュータの場合は、iPhoneのキーチェーンに保存されます。";
@@ -1522,7 +1522,7 @@
 "pair.code.cancel" = "キャンセル";
 "pair.approved.title" = "ペアリングしました";
 "pair.approved.body" = "Macはこの電話を次の役割で承認しました";
-"pair.approved.foot" = "変更できるのはオーナーだけです（Macの「設定 ▸ オンライン ▸ ペアリング済みの電話」）。";
+"pair.approved.foot" = "変更できるのはオーナーだけです（Macの「設定 ▸ オンライン ▸ ペアリング済みのスマートフォン」）。";
 "pair.approved.continue" = "続ける";
 "role.owner" = "オーナー";
 "role.manager" = "マネージャー";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@（この電話）";
 "owner.phones.unnamed" = "電話";
 "owner.phones.by_pin" = "PIN でペアリング";
-"owner.phones.by_code" = "番号でペアリング";
+"owner.phones.by_code" = "コードでペアリング";
 "owner.phones.seen" = "最終確認 %@";
 "owner.phones.now" = "たった今";
 "owner.phones.yesterday" = "昨日";
-"owner.phones.foot" = "役割の設定と電話の削除は Mac で行います（設定 › 電話と Wi-Fi）。オーナーにのみ、ショップの Wi-Fi 上で表示されます。";
+"owner.phones.foot" = "役割の設定と電話の削除は Mac で行います（設定 ▸ オンライン ▸ ペアリング済みのスマートフォン）。オーナーにのみ、ショップの Wi-Fi 上で表示されます。";
 "owner.role.owner" = "オーナー";
 "owner.role.manager" = "マネージャー";
 "owner.role.operator" = "オペレーター";
@@ -1672,7 +1672,6 @@
 "success.title" = "成功率";
 "success.window" = "%@ · 過去 30 日間";
 "success.counts" = "完了 %1$d、失敗 %2$d";
-"success.cancelled" = "キャンセル %d は対象外";
 "success.not_enough" = "まだ印刷数が足りません: 必要 %2$d 中 %1$d";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · タイムラプス";
@@ -1723,6 +1722,7 @@
 "tray.why.read-only" = "Mac はサンプルショップを表示中で、変更できません。";
 "tray.why.not-saved" = "Mac が今は保存できませんでした。もう一度お試しください。";
 "tray.why.busy" = "Mac のアプリが起動中です。少ししてからお試しください。";
+"tray.why.in-flight" = "Mac がまだ追加しています。しばらくしてからもう一度お試しください。";
 "tray.why.role-scope" = "この電話の役割ではできません。オーナーに確認してください。";
 "tray.why.device-key-required" = "先にこの電話を Mac と再度ペアリングしてください。";
 "tray.why.no-trays" = "このプリンタには現在そこで読み取れるタグがありません。";
@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "%1$@ の履歴を読み込めませんでした: %2$@";
 "outside.not_served" = "Mac またはコンピューターは、まだ iPhone のためにプリンターの履歴を読めません。そちらの Khayt をアップデートするか、Mac で「Khayt 以外で印刷」を使ってください。";
 "outside.unreachable" = "Mac に接続できませんでした。何も変更されていません。ショップの Wi-Fi が必要です。";
+"outside.why.no_machine" = "そのプリンターはもう工房にありません。";
+"outside.why.no_job" = "その注文はもう工房の帳簿にありません。";
+"outside.why.no_history" = "このプリンターはKhaytが読める履歴を残しません。Klipperプリンター（Moonraker）は残します。";
+"outside.why.not_for_job" = "見積もり、またはキャンセル・発送済み・納品済みの注文には印刷を紐付けられません。";
+"outside.why.not_in_history" = "その印刷はもうプリンターの最近の履歴にありません。";
+"outside.why.other" = "Macは今これを実行できませんでした。何も変更されていません。";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac が時間内に応答せず、ジョブは前の段階のままです。もう一度お試しください。";
 "move.unconfirmed.unknown" = "Mac が時間内に応答しませんでした。移動は保存された可能性があります。引き下げて更新し、確認してください。";
@@ -1826,6 +1832,19 @@
 "vault.links.half_made" = "作成途中：オフにしてください";
 "vault.err.incomplete" = "一部のファイルを追加できなかったため、リンクは取り消されました。何も共有されていません。もう一度お試しください。";
 "vault.err.incomplete_live" = "一部のファイルを追加できず、作成途中のリンクも取り消せませんでした。「リンク」を開いてオフにしてください。";
+/* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
+"makerrun.title" = "MakerRun";
+"makerrun.sub" = "デザインを探す・この iPhone の連携";
+"makerrun.err.other" = "MakerRun から想定どおりの応答がありませんでした。もう一度お試しください。";
+"makerrun.code.invalid" = "MakerRun の接続コードではありません。";
+"makerrun.share_files" = "ファイルを共有";
+"makerrun.save_files" = "ファイルに保存";
+"makerrun.code.open" = "makerrun.com/app-link を開く";
+"makerrun.code.field" = "接続コード";
+"makerrun.linked" = "この iPhone は MakerRun アカウントに接続されています。";
+"makerrun.not_linked" = "この iPhone は MakerRun に接続されていません。";
+"makerrun.disconnect" = "接続を解除";
+"makerrun.foot" = "MakerRun の閲覧にアカウントは不要です。デザインのファイル保存にはこの iPhone 自身の連携を使います。解除するとこの iPhone からのみ削除されます。";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "レポート";
 "reports.sub" = "利益・資金・見通し";
@@ -1836,11 +1855,9 @@
 "reports.by_quarter" = "四半期";
 "reports.by_month" = "月";
 "reports.quarter" = "%2$@年 第%1$@四半期";
-"reports.jobs" = "%d件";
 "reports.share" = "PDFで共有";
 "reports.profit.foot" = "Mac と同じルールで計算しています。進行中の期間には固定費の按分を計上します。";
 "reports.cash.line" = "入金 %1$@ · 出金 %2$@";
-"reports.cash.total" = "%dか月";
 "reports.cash.undated" = "記録されていない日の入金";
 "reports.cash.undated.sub" = "日付のない古い入金。どの月にも入りません";
 "reports.cash.foot" = "実際に入出金されたお金を月ごとに表示します。請求額ではありません。";

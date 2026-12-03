@@ -1,1 +1,0 @@
-- **Arabic: a job is «الطلب» everywhere.** Forty-three Windows/Linux sentences called a job «المهمة»; they now say «الطلب», with the words around it agreeing, as the rest of the app, the Mac and the iPhone do. «المهمة» stays where it means a task: maintenance tasks, and the printer's own print history.

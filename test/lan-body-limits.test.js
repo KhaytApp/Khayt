@@ -59,7 +59,11 @@ before(async () => {
     getLanServerStore: () => store, setLanServerStore: (s) => { store = s; },
     getMainWindow: () => null,
     // Tests only: which "address" a request comes from (one test machine has one), and a short idle.
-    lanPreBody: { addressOf: (r) => r.headers['x-test-addr'] || 'one', idleMs: 1500 },
+    lanPreBody: {
+      addressOf: (r) => r.headers['x-test-addr'] || 'one', idleMs: 1500,
+      // who is enrolled: ids starting dev_ok; dev_throw is a sealed key file that cannot be read
+      knows: (id) => { if (id === 'dev_throw') throw new Error('keychain locked'); return String(id).startsWith('dev_ok'); },
+    },
     statusPagesDir: path.join(ROOT, 'status-pages'), appRoot: ROOT, getPrinterStatusCache: () => ({}),
   });
   store = { settings: {}, printLog: [], machines: [], clients: [], inventory: [], waitingList: [], wasteLog: [], tombstones: [], expenses: [] };
@@ -131,11 +135,11 @@ const settle = () => new Promise((r) => setTimeout(r, 250));
 test('at most 16 bodies read at once for the whole server (from four addresses): the 17th is told busy (503)', async () => {
   const held = [];
   for (let a = 0; a < 4; a++) for (let i = 0; i < 4; i++) {
-    const h = await raw({ headers: { 'Idempotency-Key': `slow-${a}-${i}`, 'x-test-addr': 'addr-' + a }, length: 1000, send: 10, waitMs: 20 });
+    const h = await raw({ headers: { 'x-khayt-device': `dev_ok_${a}_${i}`, 'x-test-addr': 'addr-' + a }, length: 1000, send: 10, waitMs: 20 });
     held.push(h);
   }
   for (const h of held) assert.equal(h.code, 'none', 'each of the 16 is being read');
-  const extra = await raw({ headers: { 'Idempotency-Key': 'slow-x', 'x-test-addr': 'addr-9' }, length: 1000, send: 10, waitMs: 300 });
+  const extra = await raw({ headers: { 'x-khayt-device': 'dev_ok_x', 'x-test-addr': 'addr-9' }, length: 1000, send: 10, waitMs: 300 });
   assert.equal(extra.code, '503');
   for (const h of held) h.sock.destroy();
   extra.sock.destroy();
@@ -150,10 +154,10 @@ test('at most 16 bodies read at once for the whole server (from four addresses):
 
 test('one address holds at most 4 slots: its 5th is busy, and another address is still read', async () => {
   const held = [];
-  for (let i = 0; i < 4; i++) held.push(await raw({ headers: { 'Idempotency-Key': 'hog-' + i, 'x-test-addr': 'hog' }, length: 1000, send: 10, waitMs: 20 }));
-  const fifth = await raw({ headers: { 'Idempotency-Key': 'hog-5', 'x-test-addr': 'hog' }, length: 1000, send: 10, waitMs: 300 });
+  for (let i = 0; i < 4; i++) held.push(await raw({ headers: { 'x-khayt-device': 'dev_ok_hog' + i, 'x-test-addr': 'hog' }, length: 1000, send: 10, waitMs: 20 }));
+  const fifth = await raw({ headers: { 'x-khayt-device': 'dev_ok_hog5', 'x-test-addr': 'hog' }, length: 1000, send: 10, waitMs: 300 });
   assert.equal(fifth.code, '503', 'the same address: busy');
-  const other = await raw({ headers: { 'Idempotency-Key': 'phone-1', 'x-test-addr': 'phone' }, length: 1000, send: 10, waitMs: 300 });
+  const other = await raw({ headers: { 'x-khayt-device': 'dev_ok_phone', 'x-test-addr': 'phone' }, length: 1000, send: 10, waitMs: 300 });
   assert.equal(other.code, 'none', 'another address is still being read, not busy');
   for (const h of [...held, fifth, other]) h.sock.destroy();
   await settle();
@@ -187,4 +191,36 @@ test('a body that stops sending is dropped after the idle limit (408), and its s
   assert.equal(back.code, 'none', 'the stalled ones were dropped: the address is read again');
   for (const h of [...held, busy, back]) h.sock.destroy();
   await settle();
+});
+
+// ── the review of #2891 (Dec 2) ─────────────────────────────────────────────────────────────
+
+test('the enrolment lookup throwing (a sealed key file not readable for a moment) is answered, device-unknown, never left hanging', async () => {
+  const r = await raw({ method: 'GET', p: '/api/devices/self', headers: { 'x-khayt-device': 'dev_throw', 'x-khayt-pin': PIN }, length: 0, waitMs: 600 });
+  assert.equal(r.code, '401', 'answered, as verify() always answered it');
+  r.sock.destroy();
+  await settle();
+});
+
+test('anonymous reads (an Idempotency-Key create, nobody enrolled named) take at most 4 of the 16, whatever addresses they use', async () => {
+  const anon = [];
+  for (let a = 0; a < 4; a++) anon.push(await raw({ headers: { 'Idempotency-Key': 'anon-' + a, 'x-test-addr': 'net-' + a }, length: 1000, send: 10, waitMs: 20 }));
+  for (const h of anon) assert.equal(h.code, 'none');
+  const fifth = await raw({ headers: { 'Idempotency-Key': 'anon-5', 'x-test-addr': 'net-5' }, length: 1000, send: 10, waitMs: 300 });
+  assert.equal(fifth.code, '503', 'a fifth anonymous one, from a fresh address: busy');
+  const phone = await raw({ headers: { 'x-khayt-device': 'dev_ok_phone2', 'x-test-addr': 'phone' }, length: 1000, send: 10, waitMs: 300 });
+  assert.equal(phone.code, 'none', 'a paired phone is still read');
+  for (const h of [...anon, fifth, phone]) h.sock.destroy();
+  await settle();
+});
+
+test('through the tunnel every request shares ONE bucket: X-Forwarded-For (the client\'s to write) cannot dodge it or name a victim', () => {
+  const { preBodyAddress } = require(path.join(ROOT, 'lib/lan-server.js'));
+  assert.equal(preBodyAddress('127.0.0.1', '203.0.113.9', true), 'tunnel');
+  assert.equal(preBodyAddress('::1', '198.51.100.1, 10.0.0.2', true), 'tunnel', 'any claim, one bucket');
+  assert.equal(preBodyAddress('::ffff:127.0.0.1', '192.168.1.20', true), 'tunnel', 'naming a phone on the Wi-Fi takes nothing of its');
+  assert.equal(preBodyAddress('127.0.0.1', '', true), '127.0.0.1', 'a tunnel that sends no header: the loopback bucket, capped the same');
+  assert.equal(preBodyAddress('192.168.1.20', '203.0.113.9', true), '192.168.1.20', 'on the Wi-Fi the header means nothing');
+  assert.equal(preBodyAddress('127.0.0.1', '203.0.113.9', false), '127.0.0.1', 'no tunnel: the socket');
+  assert.equal(preBodyAddress('::ffff:192.168.1.30', null, false), '192.168.1.30');
 });

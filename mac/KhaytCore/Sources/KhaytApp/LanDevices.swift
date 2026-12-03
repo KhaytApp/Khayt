@@ -517,6 +517,7 @@ final class LanDevices: @unchecked Sendable {
         let auth = Verdict.refused("device-auth", now: nil)
         guard let id = headers["x-khayt-device"], Self.plausibleId(id),
               let timeText = headers["x-khayt-time"], let time = Int(timeText), String(time) == timeText,
+              Self.plausibleTime(time),
               let nonce = headers["x-khayt-nonce"], Self.plausibleNonce(nonce),
               let macText = headers["x-khayt-mac"], let sent = Data(base64Encoded: macText), sent.count == 32
         else { return auth }
@@ -540,7 +541,7 @@ final class LanDevices: @unchecked Sendable {
                                                               nonce: nonce, body: body, bodyHash: bodyHash))
             guard Self.constantTimeEqual(expected, sent) else { return auth }
         }
-        guard abs(time - nowSeconds) <= Int(Self.skew), time >= since else {
+        guard Self.withinSkew(time, nowSeconds), time >= since else {
             return .refused("device-clock", now: nowSeconds)
         }
         if headOnly { return .pass }
@@ -557,6 +558,21 @@ final class LanDevices: @unchecked Sendable {
             save()
         }
         return .pass
+    }
+
+    /// A request's time is an epoch second that could be today: after 1970
+    /// and before 2100. Anything else is refused as `device-auth` before any
+    /// arithmetic (whole-server audit HIGH-1, Dec 2): `abs(time - now)` on
+    /// `x-khayt-time: -9223372036854775808` overflowed and trapped, and the
+    /// large-upload head reaches it without a MAC, so anyone on the Wi-Fi
+    /// who had seen a device id could stop the Mac.
+    static func plausibleTime(_ time: Int) -> Bool { time > 0 && time < 4_102_444_800 }
+
+    /// `|time − now| ≤ skew`, never trapping: an overflow is simply too far.
+    static func withinSkew(_ time: Int, _ now: Int) -> Bool {
+        let (diff, overflow) = time.subtractingReportingOverflow(now)
+        guard !overflow, diff != Int.min else { return false }
+        return abs(diff) <= Int(skew)
     }
 
     /// Every byte looked at, whatever the first difference.
@@ -578,6 +594,7 @@ final class LanDevices: @unchecked Sendable {
     func revokedReplyKey(headers: [String: String], method: String, target: String, body: Data, now: Date) -> Data? {
         guard let id = headers["x-khayt-device"], Self.plausibleId(id),
               let timeText = headers["x-khayt-time"], let time = Int(timeText), String(time) == timeText,
+              Self.plausibleTime(time),
               let nonce = headers["x-khayt-nonce"], Self.plausibleNonce(nonce),
               let macText = headers["x-khayt-mac"], let sent = Data(base64Encoded: macText), sent.count == 32
         else { return nil }
@@ -588,7 +605,7 @@ final class LanDevices: @unchecked Sendable {
                                                                    nonce: nonce, body: body, bodyHash: nil))
         guard Self.constantTimeEqual(expected, sent) else { return nil }
         let nowSeconds = Int(now.timeIntervalSince1970.rounded(.down))
-        guard abs(time - nowSeconds) <= Int(Self.skew) else { return nil }
+        guard Self.withinSkew(time, nowSeconds) else { return nil }
         return key
     }
 

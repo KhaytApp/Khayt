@@ -99,6 +99,25 @@ extension PrintedOutside {
         return nil
     }
 
+    /// What the person is shown for the server's refusal: its own words are
+    /// English and for the log, so each known one is said in the phone's
+    /// language, and anything else ("HTTP 500", "?") is one plain line.
+    /// The texts are `lib/lan-rest.js printedOutside` and `historyTarget`'s.
+    static func words(_ why: String) -> String {
+        let known: [String: String] = [
+            "Machine not found": "outside.why.no_machine",
+            "Order not found": "outside.why.no_job",
+            "no-history": "outside.why.no_history",
+            "not-for-this-job": "outside.why.not_for_job",
+            "not-in-history": "outside.why.not_in_history",
+        ]
+        if let key = known[why] { return L10n.tr(key) }
+        if why.hasPrefix("This printer does not keep a history") { return L10n.tr("outside.why.no_history") }
+        if why.hasPrefix("A quote, or a cancelled") { return L10n.tr("outside.why.not_for_job") }
+        if why.hasPrefix("That print is not in the printer") { return L10n.tr("outside.why.not_in_history") }
+        return L10n.tr("outside.why.other")
+    }
+
     /// The history route's answer, read.
     static func readHistory(status: Int, body: Data, signed: Bool) -> History {
         if status == 404 || status == 405 { return .notServed }
@@ -161,7 +180,9 @@ extension PrintedOutside.Print {
         case "cancelled": "outside.cancelled"
         default: "outside.stopped"
         }
-        let when = endedAt.map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)) } ?? "—"
+        // The book's calendar, not the phone's: a Saudi phone runs Umm al-Qura.
+        let style = Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: OwnerViews.bookCalendar).locale(L10n.locale)
+        let when = endedAt.map { $0.formatted(style) } ?? "—"
         let time = durationS.map { PrintedOutside.duration($0) } ?? "—"
         return L10n.format(key, PrintedOutside.isolated(when), PrintedOutside.isolated(time))
     }

@@ -1,1 +1,0 @@
-- **Saving is faster on a large shop.** Each save read and checked the whole book on disk twice, and its JSON reading was slower than it needed to be; on a 16,000-model library a save now takes about a third of the time. What is saved, and how secrets are kept out of the window, is unchanged.

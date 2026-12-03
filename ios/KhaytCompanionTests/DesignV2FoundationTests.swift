@@ -32,7 +32,7 @@ final class DesignV2FoundationTests: XCTestCase {
         // The same numbers as the Mac's Palette.swift / Surface.swift (#2183).
         XCTAssertEqual(hex(KhaytDesign.ground, .dark), "06182F")
         XCTAssertEqual(hex(KhaytDesign.ground, .light), "F6F8F8")
-        XCTAssertEqual(hex(KhaytDesign.brand, .dark), "4C97F0")
+        XCTAssertEqual(hex(KhaytDesign.brand, .dark), "6FB0FF", "the design's brand/primary dark (a11y, Dec 1)")
         XCTAssertEqual(hex(KhaytDesign.brand, .light), "216DCA")
         XCTAssertEqual(hex(KhaytDesign.surface, .dark), "0D2444")
         XCTAssertEqual(hex(KhaytDesign.surface, .light), "FFFFFF")

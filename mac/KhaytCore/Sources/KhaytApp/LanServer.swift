@@ -89,6 +89,11 @@ final class LanServer {
         /// test can shorten it for ITS OWN server rather than for every server
         /// running at the same time.
         var readTimeout: TimeInterval = 15
+        /// How long a kept-alive connection waits for its next request
+        /// (`LanServer.keepAliveIdle`). Settable for the same reason: a test
+        /// that builds a full house of idle connections on a slow runner had
+        /// its first ones let go before its last one was open.
+        var keepAliveIdle: TimeInterval = LanServer.keepAliveIdle
         /// The phones enrolled to sign their requests instead of sending the
         /// PIN. The app hands over the Keychain's; a test gets its own.
         var devices: LanDevices = .inMemory()
@@ -657,11 +662,10 @@ final class LanServer {
                     // one from this address, else the oldest idle one at all,
                     // is closed and this one is served. Its count goes when
                     // its `serve` unwinds, a moment later.
-                    let atCap = self.open >= Self.maxConnections
-                    let atAddressCap = (self.openBy[who] ?? 0) >= Self.maxConnectionsPerAddress
-                    if atCap || atAddressCap {
-                        guard let victim = Self.idleToClose(self.waiting, who: who, addressOnly: atAddressCap && !atCap)
-                        else { connection.cancel(); return }
+                    switch Self.makeRoom(self.waiting, who: who, open: self.open, openByWho: self.openBy[who] ?? 0) {
+                    case .free: break
+                    case .refuse: connection.cancel(); return
+                    case .close(let victim):
                         self.waiting[victim].connection.cancel()
                         self.waiting.remove(at: victim)
                     }
@@ -794,7 +798,7 @@ final class LanServer {
                 let again = Self.staysOpen(request, served: served, slotHeld: slot.held || slot.slicer)
                 try await write(response, method: request.method, to: connection, keepAlive: again)
                 guard again else { return }
-                idle = Self.keepAliveIdle
+                idle = host.keepAliveIdle
             }
         // ── A REFUSAL FROM THE HEAD IS ANSWERED, THEN LINGERED ON ─────────
         //
@@ -1690,8 +1694,13 @@ final class LanServer {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
             let asked = Self.trayLinkPath(path)!
-            let (status, body) = await host.linkTray!(asked.id, asked.head, request.body)
-            return signedForPhone(.json(status, body), request)
+            // Idempotency-Key: a retry replays the first answer instead of
+            // adding a second spool (`once`, review M3).
+            let answer = await once(request, path: path) {
+                let (status, body) = await host.linkTray!(asked.id, asked.head, request.body)
+                return .json(status, body)
+            }
+            return signedForPhone(answer, request)
 
         // ── PRINTED OUTSIDE KHAYT, FROM A PHONE (page 29, frame 6) ───────
         //
@@ -2904,7 +2913,11 @@ final class LanServer {
     //
     // 403 `{"reason":"role-scope","required":…}`, the shape an API token gets
     // for a scope it lacks. A rule that cannot be asked refuses: closed.
-    func roleRefusal(_ request: Request) async -> Response? {
+    func roleRefusal(_ request: Request, sign: Bool = true) async -> Response? {
+        // Signed for the phone only when its request was verified in full.
+        func signedForPhone(_ response: Response, _ request: Request) -> Response {
+            sign ? self.signedForPhone(response, request) : response
+        }
         guard let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) else {
             return .json(401, #"{"reason":"device-unknown"}"#)
         }
@@ -3180,8 +3193,12 @@ final class LanServer {
                 }
                 return refusal
             }
-            // The key is good: now what this PHONE's role opens (C9).
-            return await roleRefusal(request)
+            // The key is good: now what this PHONE's role opens (C9). On a
+            // large-upload HEAD the MAC was not checked (there is no body
+            // yet), so a refusal is NOT signed: a sniffed device id must not
+            // get answers signed for a nonce of its choosing (whole-server
+            // audit MED-1, Dec 2). The route signs once the body verifies.
+            return await roleRefusal(request, sign: !headOnly)
         }
         let provided = (formPin ?? Self.pinProvided(request)).trimmingCharacters(in: .whitespaces)
         // Under the counter lock: see `lockCounters`.
@@ -3306,6 +3323,22 @@ final class LanServer {
     nonisolated static func idleToClose(_ idle: [IdleConnection], who: String, addressOnly: Bool) -> Int? {
         if let mine = idle.firstIndex(where: { $0.who == who }) { return mine }
         return addressOnly ? nil : (idle.isEmpty ? nil : 0)
+    }
+
+    enum Room: Equatable { case free, close(Int), refuse }
+
+    /// Whether a new connection from `who` is served, and which idle one gives
+    /// way for it. An address AT ITS OWN CAP only ever closes one of its own
+    /// idle connections — also when the server as a whole is full. That case
+    /// read `addressOnly: atAddressCap && !atCap`, so a host already holding
+    /// its 16 could, once the server was full, close the phones' idle
+    /// connections one by one and take every slot (pre-release review M4,
+    /// Dec 2).
+    nonisolated static func makeRoom(_ idle: [IdleConnection], who: String, open: Int, openByWho: Int) -> Room {
+        let atCap = open >= maxConnections
+        let atAddressCap = openByWho >= maxConnectionsPerAddress
+        guard atCap || atAddressCap else { return .free }
+        return idleToClose(idle, who: who, addressOnly: atAddressCap).map(Room.close) ?? .refuse
     }
 
     nonisolated static let maxConnections = 64
@@ -4157,6 +4190,23 @@ extension Shop {
         // number. Same write as the job, so the number on the job and the
         // counter that issued it cannot land apart.
         if let settings = result.settings { root["settings"] = settings }
+        // ── OWED BEFORE IT IS SENT ────────────────────────────────────────
+        //
+        // The `quote_approved` webhook, on the retry queue in this same
+        // write (`applyMove` does the same for a move): sent after the
+        // customer's page has its answer, so a quit or a crash in between
+        // would otherwise lose it. The next launch sends what this session
+        // did not, with the same id.
+        if case .object(let job)? = result.order, case .object(var settings)? = root["settings"] {
+            let owed = await Shop.approvalWebhooks(job: job, settings: settings,
+                                                   clients: Shop.rows(root, "clients"), engine: engine)
+            if !owed.isEmpty, let pending = try? await engine.webhookOwedPending(
+                webhooks: settings["webhooks"] ?? .object([:]), deliveries: owed,
+                nowMs: Date().timeIntervalSince1970 * 1000, graceMs: Shop.owedWebhookGraceMs) {
+                settings["webhooks"] = pending
+                root["settings"] = .object(settings)
+            }
+        }
         return result.order
     }
 
