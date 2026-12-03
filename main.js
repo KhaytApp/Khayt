@@ -8439,10 +8439,10 @@ ipcMain.handle('hub:cloud-intake-take-file', async (_e, { url, shopId, token, id
     const r = await cloudClient.downloadIntakeFile(url, shopId, token, id, file || {});
     if (r.gone) return { ok: true, gone: true };
     const originalName = path.basename(String((file && file.name) || 'model')).slice(0, 200) || 'model';
-    const ext = (path.extname(originalName).slice(1).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin').slice(0, 10);
-    const safeId = path.basename(String(orderId || '')).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `${safeId}-${Date.now().toString(36)}.${ext}`;
-    await fs.promises.writeFile(path.join(orderFilesDir(), filename), r.bytes);
+    // A random tag keeps the files of one request apart (lib/safe-names.js intakeFileName), and
+    // 'wx' refuses to write over any file already there: a clash is an error, never a lost model.
+    const filename = safeNames.intakeFileName(orderId, originalName, Date.now(), crypto.randomBytes(4));
+    await fs.promises.writeFile(path.join(orderFilesDir(), filename), r.bytes, { flag: 'wx' });
     return { ok: true, gone: false, attached: { filename, originalName, size: r.bytes.length } };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
