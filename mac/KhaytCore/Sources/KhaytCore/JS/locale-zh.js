@@ -5250,6 +5250,7 @@
   "lan.qs_published": "已发送到 Khayt Cloud，供你的店面使用。",
   "lan.qs_withdrawn": "已从你的店面撤回。",
   "lan.qs_not_offered": "Khayt Cloud 暂不接收店面价格。",
+  "lan.qs_held": "“不进行任何联网请求”开启时不会发送。",
   "lan.qs_failed": "未发送：",
   "lan.qs_needs_cloud": "登录 Khayt Cloud（设置 › Khayt Cloud），你的店面才能使用这些价格。",
   "lan.qs_why_401": "Khayt Cloud 未接受此店铺的登录。",

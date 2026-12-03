@@ -5251,6 +5251,7 @@
   "lan.qs_published": "Sent to Khayt Cloud for your storefront.",
   "lan.qs_withdrawn": "Withdrawn from your storefront.",
   "lan.qs_not_offered": "Khayt Cloud does not take storefront prices yet.",
+  "lan.qs_held": "Not sent while “Make no internet calls” is on.",
   "lan.qs_failed": "Not sent:",
   "lan.qs_needs_cloud": "Sign in to Khayt Cloud (Settings › Khayt Cloud) so your storefront can use these prices.",
   "lan.qs_why_401": "Khayt Cloud did not accept this shop’s sign-in.",

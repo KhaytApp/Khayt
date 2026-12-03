@@ -5250,6 +5250,7 @@
   "lan.qs_published": "An Khayt Cloud für Ihren Shop gesendet.",
   "lan.qs_withdrawn": "Aus Ihrem Shop zurückgezogen.",
   "lan.qs_not_offered": "Khayt Cloud nimmt noch keine Shop-Preise an.",
+  "lan.qs_held": "Nicht gesendet, solange „Keine Internetverbindungen herstellen“ an ist.",
   "lan.qs_failed": "Nicht gesendet:",
   "lan.qs_needs_cloud": "Melden Sie sich bei Khayt Cloud an (Einstellungen › Khayt Cloud), damit Ihr Shop diese Preise nutzen kann.",
   "lan.qs_why_401": "Khayt Cloud hat die Anmeldung dieses Shops nicht akzeptiert.",

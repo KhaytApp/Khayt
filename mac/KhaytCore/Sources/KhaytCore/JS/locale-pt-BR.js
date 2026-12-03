@@ -5251,6 +5251,7 @@
   "lan.qs_published": "Enviado ao Khayt Cloud para a sua loja virtual.",
   "lan.qs_withdrawn": "Retirado da sua loja virtual.",
   "lan.qs_not_offered": "O Khayt Cloud ainda não aceita preços da loja virtual.",
+  "lan.qs_held": "Não enviado enquanto “Não fazer conexões com a internet” estiver ativado.",
   "lan.qs_failed": "Não enviado:",
   "lan.qs_needs_cloud": "Entre no Khayt Cloud (Configurações › Khayt Cloud) para que a sua loja virtual possa usar estes preços.",
   "lan.qs_why_401": "O Khayt Cloud não aceitou o login desta loja.",
