@@ -416,17 +416,26 @@ struct JobDetail: View {
                         .foregroundStyle(Khayt.late)
                     Text(shop.words.callIt("jp.pav_sub"))
                         .font(.caption).foregroundStyle(.secondary)
-                    if shop.canMoveJobs {
-                        HStack(spacing: 8) {
+                    // What is left to hand back after recorded refunds — the
+                    // desktop's "Owed back" row (300 in, 100 refunded: 200).
+                    DetailLine(shop.words.callIt("jp.owed_back"),
+                               Money.text(job.paidAfterVoid ?? 0, job.currency), strong: true)
+                    HStack(spacing: 8) {
+                        // Recording a refund is invoicing's (`permitted("invoicing",
+                        // "edit")`): offered only to whoever may save it, so an
+                        // operator is not handed a sheet whose Save is refused.
+                        if shop.canReverseInvoices {
                             Button(shop.words.callIt("jp.pav_refund")) {
                                 shop.pendingRefundAfterVoid = Shop.PendingHold(id: job.id, project: job.project)
                             }
+                        }
+                        if shop.canMoveJobs {
                             Button(shop.words.callIt("jp.pav_new_invoice")) {
                                 Task { await shop.reinvoiceAfterVoid(job.id) }
                             }
                         }
-                        .controlSize(.small)
                     }
+                    .controlSize(.small)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }

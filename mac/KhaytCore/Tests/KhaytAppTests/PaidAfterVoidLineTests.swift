@@ -34,6 +34,14 @@ struct PaidAfterVoidLineTests {
         #expect(done.paidAfterVoidReceived == nil && done.paidAfterVoidAt == nil)
     }
 
+    /// "New invoice" asks first only while money is still owed back; fully
+    /// refunded, it simply copies the job, as the desktop does.
+    @Test("New invoice asks first only while money is owed back")
+    func reinvoiceAsks() throws {
+        #expect(Shop.reinvoiceAsksFirst(try Self.job(["amount": .number(300), "refunded": .number(100)])))
+        #expect(!Shop.reinvoiceAsksFirst(try Self.job(["amount": .number(300), "refunded": .number(300)])))
+    }
+
     /// Every word the screens use is the desktop's own, listed as borrowed
     /// so `WordsTests` proves it in every language.
     @Test("the screens' words are borrowed from the desktop")

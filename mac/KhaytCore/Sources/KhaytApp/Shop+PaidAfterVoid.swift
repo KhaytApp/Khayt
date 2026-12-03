@@ -46,8 +46,11 @@ extension Shop {
 
     /// The jobs with money paid after a void still owed back, newest first:
     /// the Owing report's list under its total (the desktop's `backRows`).
+    /// The WHOLE book, as the desktop's Owing row counts it — not only the
+    /// branch on screen: money owed back is the shop's, whichever branch
+    /// took it.
     var owedBackJobs: [Order] {
-        orders.filter(inSite).filter { $0.paidAfterVoid != nil }
+        orders.filter { $0.paidAfterVoid != nil }
             .sorted { ($0.paidAfterVoidAt ?? "") > ($1.paidAfterVoidAt ?? "") }
     }
 
@@ -67,7 +70,11 @@ extension Shop {
     /// straight away, as the desktop does.
     func reinvoiceAfterVoid(_ id: Order.ID) async {
         guard let job = orders.first(where: { $0.id == id }) else { return }
-        if job.paidAfterVoid != nil { pendingReinvoice = job; return }
+        if Self.reinvoiceAsksFirst(job) { pendingReinvoice = job; return }
         await duplicateJob(id)
     }
+
+    /// Whether "New invoice" asks first: only while money is still owed back
+    /// (the desktop's `openReinvoiceAfterVoid`); once refunded, it just copies.
+    nonisolated static func reinvoiceAsksFirst(_ job: Order) -> Bool { job.paidAfterVoid != nil }
 }

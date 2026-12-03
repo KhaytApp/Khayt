@@ -103,4 +103,34 @@ struct PaidAfterVoidTests {
         #expect(try await engine.owedBackInBase(orders: rows, settings: settings, clients: []) == 500)
         #expect(try await engine.owedBackInBase(orders: [], settings: settings, clients: []) == 0)
     }
+
+    /// A job saved in a customer's currency is counted at the rate it was
+    /// converted at (`fxRate`), as the desktop's Owing row counts it.
+    @Test("a EUR job owing 100 back at its saved 4.1 adds 410 riyals")
+    func owedBackMultiCurrency() async throws {
+        let engine = try KhaytEngine()
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        guard case .object(var eur) = Self.flagged(100, currency: "EUR") else { return }
+        eur["fxRate"] = .number(4.1)
+        let total = try await engine.owedBackInBase(orders: [.object(eur), Self.flagged(300)],
+                                                    settings: settings, clients: [])
+        #expect(total == 710, "\(total)")
+    }
+
+    /// "New invoice" copies the job for the same customer and parts — and
+    /// none of its money: no paid amount, no receipts, no refunds.
+    @Test("the new invoice's seed carries no money from the voided job")
+    func reinvoiceCarriesNoMoney() async throws {
+        let engine = try KhaytEngine()
+        guard case .object(var row) = Self.flagged(300, refunded: 100) else { return }
+        row["project"] = .string("Desk organiser")
+        row["paidAt"] = .string("2026-11-20")
+        row["paymentMethod"] = .string("tabby")
+        let input = try await engine.duplicateJobInput(.object(row))
+        #expect(input["project"] == .string("Desk organiser"))
+        for money in ["paidAmount", "paidAfterVoid", "paidAt", "paymentMethod", "voidedAt", "receipts", "refunds"] {
+            #expect(input[money] == nil || input[money] == .null || input[money] == .number(0),
+                    Comment(rawValue: "\(money) carried onto the new invoice: \(String(describing: input[money]))"))
+        }
+    }
 }
