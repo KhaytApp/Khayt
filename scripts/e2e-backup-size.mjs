@@ -68,6 +68,17 @@ try {
   const after = onDisk.length ? fs.statSync(path.join(dir, onDisk[0])).size : 0;
   say(again && again.kept === true && after === size, `a second backup the same day keeps the first (${JSON.stringify(again).slice(0, 80)})`);
 
+  // A MANUAL backup the same day is never kept: it writes a new, time-stamped file with the new content.
+  const manual = await window.evaluate(async () => {
+    const book = buildStoreSnapshot();
+    book.note = 'manual-' + Date.now();
+    return window.hubAPI.writeBackup(JSON.stringify(book), { kind: 'manual' });
+  });
+  const stamped = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}T\d{4}(-\d+)?\.json$/.test(f)) : [];
+  say(typeof manual === 'string' && !(manual && manual.kept) && stamped.length === 1,
+    `a manual backup writes its own file (${stamped.join(',') || 'none'})`);
+  say(fs.statSync(path.join(dir, onDisk[0])).size === size, 'and the day\'s automatic copy is untouched');
+
   console.log(failed ? `\n${failed} check(s) failed` : '\nbackup size ok — the net covers every store that can be saved');
 } finally {
   if (electronApp) await electronApp.close();

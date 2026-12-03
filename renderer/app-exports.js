@@ -15,7 +15,7 @@ async function maybeAutoBackup() {
       // A backup that fails is worse than no backup, because the settings screen
       // goes on showing yesterday's date as though the net were still there.
       // Whatever the reason — too large, disk full, folder gone — say so.
-      const r = await window.hubAPI.writeBackup(localJson);
+      const r = await window.hubAPI.writeBackup(localJson, { kind: 'daily' });
       if (r && r.ok === false && r.error === 'disk_low') {
         // Skipped, not failed: the disk is nearly full (main.js hub:write-backup). Said once.
         if (typeof warnDiskLowOnce === 'function') warnDiskLowOnce(r.freeBytes);

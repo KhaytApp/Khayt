@@ -87,7 +87,8 @@ const hubAPI = {
   revealOrderFilesFolder: () => ipcRenderer.invoke('hub:reveal-order-files-folder'),
 
   // Backups (local)
-  writeBackup:        (json) => ipcRenderer.invoke('hub:write-backup', json),
+  // opts.kind: 'daily' (default; keeps the day's first good copy) or 'manual' (always a new file).
+  writeBackup:        (json, opts) => ipcRenderer.invoke('hub:write-backup', json, opts && typeof opts === 'object' ? { kind: String(opts.kind || 'daily') } : undefined),
   lastBackupDate:     () => ipcRenderer.invoke('hub:last-backup-date'),
   revealBackupsFolder:() => ipcRenderer.invoke('hub:reveal-backups-folder'),
   listBackups:        () => ipcRenderer.invoke('hub:list-backups'),

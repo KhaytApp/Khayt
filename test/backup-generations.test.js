@@ -94,7 +94,7 @@ test('main: the save always runs and reports a low disk; the daily backup keeps 
   const save = src.slice(src.indexOf("ipcMain.handle('hub:save-store'"), src.indexOf("ipcMain.handle('hub:save-store'") + 6000);
   assert.match(save, /const room = diskRoom\(written\);\n\s+if \(room\.low\) \{ out\.diskLow = true; out\.freeBytes = room\.free; \}\n\s+return out;/);
   const wb = src.slice(src.indexOf("ipcMain.handle('hub:write-backup'"), src.indexOf("ipcMain.handle('hub:last-backup-date'"));
-  assert.match(wb, /if \(isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/, 'today\'s GOOD copy kept, and said');
+  assert.match(wb, /if \(target\.keepIfGood && isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/, 'today\'s GOOD copy kept, and said');
   assert.match(wb, /if \(room\.low\) return \{ ok: false, error: 'disk_low', freeBytes: room\.free \};/);
   assert.match(wb, /const wrote = await writeFileAtomic\(fullPath, encrypted\);/, 'written atomically (lib/store-io.js)');
   assert.doesNotMatch(wb, /fs\.promises\.writeFile\(fullPath/, 'no direct write over the backup');
@@ -239,8 +239,57 @@ test('a 0-byte, short, truncated, non-book or oversize file never counts as a go
 test('the daily handler keeps only a GOOD copy, says kept, and writes through writeFileAtomic', () => {
   const src = read('main.js');
   const h = src.slice(src.indexOf("ipcMain.handle('hub:write-backup'"), src.indexOf('// Keep only the most recent 30 backups'));
-  assert.match(h, /if \(isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/);
+  assert.match(h, /if \(target\.keepIfGood && isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/);
   assert.match(h, /const wrote = await writeFileAtomic\(fullPath, encrypted\);\s*if \(!wrote\.ok\) return wrote;/);
   assert.doesNotMatch(h, /safeJsonParse\(fs\.readFileSync\(fullPath/, 'the old "it parses" check is gone');
   assert.ok(h.indexOf('isGoodBackupCopy(fullPath)') < h.indexOf('diskRoom('), 'a kept day needs no disk room');
+});
+
+// ── #2956 read (Dec 3): the automatic backup keeps the day's first copy; a manual one never does ──
+const safeNames = require('../lib/safe-names');
+const upgradeBackup = require('../lib/upgrade-backup');
+
+test('a manual backup in the afternoon, after the morning\'s automatic one, writes a NEW file with the new content', async () => {
+  const w = world();
+  try {
+    const taken = (n) => fs.existsSync(path.join(w.dir, n));
+    const morning = new Date(2026, 11, 3, 8, 5);
+    const afternoon = new Date(2026, 11, 3, 15, 30);
+    // 08:05, the automatic daily backup.
+    const auto = safeNames.backupFileFor('daily', morning, taken);
+    assert.deepEqual(auto, { filename: '2026-12-03.json', keepIfGood: true });
+    await w.io.writeFileAtomic(path.join(w.dir, auto.filename), w.book('MORNING'));
+    // 12:00, the automatic one again (a second window, a relaunch): it keeps the morning's.
+    const again = safeNames.backupFileFor('daily', new Date(2026, 11, 3, 12, 0), taken);
+    assert.equal(again.filename, auto.filename);
+    assert.equal(again.keepIfGood && w.io.isGoodBackupCopy(path.join(w.dir, again.filename)), true, 'kept');
+    // 15:30, a manual backup: a new file, never the morning's, never kept.
+    const manual = safeNames.backupFileFor('manual', afternoon, taken);
+    assert.deepEqual(manual, { filename: '2026-12-03T1530.json', keepIfGood: false });
+    await w.io.writeFileAtomic(path.join(w.dir, manual.filename), w.book('AFTERNOON'));
+    assert.equal(w.which(path.join(w.dir, manual.filename)), 'VAFTERNOON', 'the new content');
+    assert.equal(w.which(path.join(w.dir, auto.filename)), 'VMORNING', 'the morning copy untouched');
+    // A second manual backup in the same minute is a third file, not an overwrite.
+    const twice = safeNames.backupFileFor('before-restore', afternoon, taken);
+    assert.deepEqual(twice, { filename: '2026-12-03T1530-2.json', keepIfGood: false });
+  } finally { w.done(); }
+});
+
+test('time-stamped copies are pruned in their own pool; the dailies keep their 30; last-backup-date counts dailies only', () => {
+  const days = Array.from({ length: 35 }, (_, i) => `2026-10-${String(1 + (i % 28)).padStart(2, '0')}.json`).filter((v, i, a) => a.indexOf(v) === i);
+  const stamped = Array.from({ length: 50 }, (_, i) => `2026-11-01T${String(10 + Math.floor(i / 6)).padStart(2, '0')}${String((i % 6) * 10).padStart(2, '0')}.json`);
+  const gone = upgradeBackup.backupsToDelete(days.concat(stamped));
+  assert.equal(gone.filter((f) => f.includes('T')).length, 2, 'the newest 48 time-stamped copies stay');
+  assert.ok(gone.every((f) => !days.includes(f)), 'no daily is pushed out by manual copies');
+  const src = read('main.js');
+  assert.match(src.slice(src.indexOf("ipcMain.handle('hub:last-backup-date'")), /filter\(f => \/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\\\.json\$\/\.test\(f\)\)/);
+});
+
+test('the handler: daily keeps a good copy, any other kind always writes; the auto backup says daily', () => {
+  const src = read('main.js');
+  const h = src.slice(src.indexOf("ipcMain.handle('hub:write-backup'"), src.indexOf('// Keep only the most recent 30 backups'));
+  assert.match(h, /const target = safeNames\.backupFileFor\(kind, new Date\(\), \(n\) => fs\.existsSync\(path\.join\(backupsDir\(\), n\)\)\);/);
+  assert.match(h, /if \(target\.keepIfGood && isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/);
+  assert.match(read('renderer/app-exports.js'), /window\.hubAPI\.writeBackup\(localJson, \{ kind: 'daily' \}\)/);
+  assert.match(read('preload.js'), /writeBackup: +\(json, opts\) => ipcRenderer\.invoke\('hub:write-backup', json,/);
 });

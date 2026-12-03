@@ -1170,14 +1170,19 @@ function guardedSnapshot(parsed) {
   } catch (_) { return null; }
 }
 
-ipcMain.handle('hub:write-backup', async (event, jsonString) => {
+ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   if (!jsonString || typeof jsonString !== 'string' || jsonString.length > MAX_STORE_BYTES) {
     return { ok: false, error: 'Backup data too large or invalid' };
   }
   // The LOCAL day — the one the renderer compares against. Named by the UTC day,
   // a shop in UTC+3 rewrote yesterday's backup on every call from midnight to
   // 03:00 (lib/safe-names.js).
-  const filename = `${safeNames.localDayName()}.json`;
+  // `opts.kind`: 'daily' (the automatic backup, and the default) keeps the day's first good copy;
+  // any other kind ('manual', before a restore / import / upgrade) ALWAYS writes a new
+  // time-stamped file (lib/safe-names.js backupFileFor).
+  const kind = opts && typeof opts === 'object' && typeof opts.kind === 'string' ? opts.kind : 'daily';
+  const target = safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  const filename = target.filename;
   const fullPath = path.join(backupsDir(), filename);
   // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
   // the one taken before the day's edits, and rewriting it would carry a bad edit into the only
@@ -1185,7 +1190,7 @@ ipcMain.handle('hub:write-backup', async (event, jsonString) => {
   // GOOD means a book that reads and decrypts (lib/store-io.js isGoodBackupCopy): a 0-byte,
   // short or unreadable file is never kept, it is written over. Kept is SAID ({ kept: true }), so
   // nothing reads a kept day as "this payload was written" (#2956 e2e, Dec 3).
-  if (isGoodBackupCopy(fullPath)) return { ok: true, kept: true, path: fullPath };
+  if (target.keepIfGood && isGoodBackupCopy(fullPath)) return { ok: true, kept: true, path: fullPath };
   // A disk nearly full skips the backup (the book's own save still runs) and says why.
   const room = diskRoom(Buffer.byteLength(jsonString, 'utf8'));
   if (room.low) return { ok: false, error: 'disk_low', freeBytes: room.free };
