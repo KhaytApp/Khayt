@@ -27,7 +27,7 @@ import Foundation
 //   kept        10 minutes from the first answer; memory only (a restart
 //               forgets); 2000 at most, the oldest FINISHED one goes first
 //   money       (Dec 4, #2975 read) a write that adds money each time it
-//               runs — a job's payment, a new expense (`lib/lan-idempotency.js
+//               runs — a new job, a job's payment, a new expense (`lib/lan-idempotency.js
 //               MONEY_ACTIONS`) — is kept 48 h, in its own pool of 500: a phone
 //               that lost a payment's answer and retried after an app
 //               restart, 11 minutes on, ran it again
@@ -203,7 +203,8 @@ extension LanServer {
     /// runs — a job's payment, or a new expense. Its key is kept 48 h.
     nonisolated static func isMoneyWrite(method: String, path: String) -> Bool {
         guard ["POST", "PATCH", "PUT", "DELETE"].contains(method.uppercased()) else { return false }
-        if path == "/api/expense" { return true }
+        // A new job too (Dev Hub, Dec 4): a duplicate is money owed twice.
+        if path == "/api/expense" || path == "/api/orders" { return true }
         if let (id, rest) = restSegment(path, under: "/api/orders/"), !id.isEmpty { return rest == "payment" }
         return false
     }
