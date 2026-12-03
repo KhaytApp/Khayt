@@ -826,7 +826,27 @@ final class KhaytAPIClient: ObservableObject {
 
     /// After an edit: to the Mac if it takes it, otherwise through the cloud.
     /// Never required — the edit is safe on the phone before either is tried.
+    ///
+    /// One round at a time: an edit's own delivery, the network coming back
+    /// and a background refresh can all ask at once (`OutboxDelivery`), and
+    /// two sends of the same outbox would each wait on the other's baseline.
+    /// A caller that arrives while a round runs waits for it, then runs one
+    /// more if anything is still waiting (an edit made meanwhile).
     func deliverPending() async {
+        if let running = delivering {
+            await running.value
+            await refreshPendingCount()
+            guard pendingCount > 0, delivering == nil else { return }
+        }
+        let round = Task { await self.deliverPendingOnce() }
+        delivering = round
+        await round.value
+        if delivering == round { delivering = nil }
+    }
+
+    private var delivering: Task<Void, Never>?
+
+    private func deliverPendingOnce() async {
         await refreshPendingCount()
         guard pendingCount > 0 else { return }
         if settings.isConfigured, (try? await sendPendingChanges()) != nil {
