@@ -196,3 +196,29 @@ test('a new order logs its deposit on the day it was taken', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'lib/order-new.js'), 'utf8');
   assert.match(src, /\{ paymentLog: \[\{ at: localDateStr\(now\), amount: depositFields\(deposit, finalPrice, settings\)\.paidAmount, method: null \}\] \}/);
 });
+
+test('another device\'s copy: an older whole record wins by rev, or the phone copies only the money fields; never a wrong date', () => {
+  const c = ctx();
+  const o = { id: 'S', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 300, _rev: 3 };
+  P.recordPayment(o, { amount: 100, paidAt: '2026-01-20' }, { settings: c.settings });
+  // (1) lib/sync.js applyDeltas: a higher rev replaces the WHOLE record. A phone copy from before
+  //     the log brings its own paidAmount with it and no log: one combined line, closing on Owing.
+  const older = { id: 'S', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 300, paidAmount: 100, paidAt: '2026-01-20', notes: 'edited on the phone', _rev: 9 };
+  const L1 = SD.statementLedger('C1', [older], c, {});
+  assert.deepEqual(L1.lines.filter((l) => l.kind === 'payment').map((l) => [l.date, l.amount, !!l.combined]), [['2026-01-20', -100, true]]);
+  assert.equal(L1.closing, owing([older], c));
+  // (2) ios BookWriter.recordPayment runs the shared rule but copies back ONLY paidAmount,
+  //     paidGross, paymentMethod, paidAt and paymentStatus: the log stays as it was and no
+  //     longer adds up, so the job reads as combined on its new last day.
+  const done = JSON.parse(JSON.stringify(o));
+  P.recordPayment(done, { amount: 250, paidAt: '2026-03-01' }, { settings: c.settings });
+  const phone = JSON.parse(JSON.stringify(o));
+  for (const k of ['paidAmount', 'paidGross', 'paymentMethod', 'paidAt', 'paymentStatus']) phone[k] = done[k];
+  assert.equal(P.paymentLogFor(phone), null);
+  const L2 = SD.statementLedger('C1', [phone], c, {});
+  assert.deepEqual(L2.lines.filter((l) => l.kind === 'payment').map((l) => [l.date, l.amount, !!l.combined]), [['2026-03-01', -250, true]]);
+  assert.equal(L2.closing, owing([phone], c));
+  // Copying paymentLog too (the iPhone lane's one-word follow-up) gives both days back.
+  phone.paymentLog = done.paymentLog;
+  assert.deepEqual(SD.statementLedger('C1', [phone], c, {}).lines.filter((l) => l.kind === 'payment').map((l) => l.date), ['2026-01-20', '2026-03-01']);
+});
