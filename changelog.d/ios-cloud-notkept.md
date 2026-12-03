@@ -1,0 +1,1 @@
+- iPhone: a change made on this phone that a newer copy from Khayt Cloud replaced (the Mac or another phone changed the same record first) is now said in the same note as for the Mac, instead of disappearing without a word, including on a phone's first cloud pull.

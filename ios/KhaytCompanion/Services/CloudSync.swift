@@ -38,6 +38,10 @@ struct CloudSync {
     let book: CompanionBook
     let engine: KhaytEngine
     var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+    /// Told how many of this phone's unsent edits a pull replaced with the
+    /// cloud's copy (`BookReader.notKept`), so the phone can say so as it does
+    /// for the Mac's pull (#2914 follow-up).
+    var notKept: (Int) -> Void = { _ in }
 
     enum Pulled: Equatable {
         /// The shop has never pushed anything to the cloud.
@@ -228,7 +232,8 @@ struct CloudSync {
                 SyncDiagnostics.refused(.empty, cloudShopId: s.shopId, at: now)
                 return (s, .refused(.emptyShop))
             }
-            try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            let lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            if lost > 0 { notKept(lost) }
             let book = book
             _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
             s.seenRev = reply.rev
@@ -263,13 +268,27 @@ struct CloudSync {
         // swapped in only if nothing was written here while the engine folded.
         // See `CompanionBook.swap`.
         var folded: KhaytEngine.Folded?
+        var lost = 0
+        let before = book.baseline() ?? [:]
         for _ in 1...3 {
             let local = try book.read()
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
+            // This phone's unsent edits that the cloud's newer copy replaced in
+            // the fold. Not with no baseline: every record would look edited.
+            var replaced = 0
+            if !before.isEmpty {
+                let outbox = try await BookReader.outbox(engine, local: local, server: before)
+                if !outbox.isEmpty {
+                    replaced = BookReader.notKept(outbox, local: local, baseline: before, upstream: attempt.store)
+                }
+            }
             // A change carries the whole record, file paths and all: off again.
-            if try book.swap(from: local, to: BookScope.trimmed(attempt.store)) { folded = attempt; break }
+            if try book.swap(from: local, to: BookScope.trimmed(attempt.store)) {
+                folded = attempt; lost = replaced; break
+            }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
+        if lost > 0 { notKept(lost) }
         // …and into the baseline, so none of it reads as pending.
         if let baseline = book.baseline() {
             let seen = try await engine.foldDeltas(base: baseline, deltas: forBook)

@@ -868,7 +868,8 @@ final class KhaytAPIClient: ObservableObject {
         if session.adoptOtherShop, settings.isConfigured { session.adoptOtherShop = false }
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
-            let sync = CloudSync(book: book, engine: try await reader.sharedEngine())
+            var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
+            sync.notKept = { [weak self] lost in self?.notKeptOnMac = L10n.format("sync.mac_newer", lost) }
             var next = session
             var pushed: CloudSync.Pushed?
             if session.canWrite {
