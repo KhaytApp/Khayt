@@ -1208,6 +1208,7 @@ function renderCashFlowChart() {
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
       </div>
       ${flow.totals.undated > 0 ? `<p style="color:var(--text-muted);font-size:12px;margin:6px 0 0;">${escapeHtml(t('an.cf_undated', { amount: fmtPrice(flow.totals.undated) }))}</p>` : ''}
+      ${flow.totals.undatedOut > 0 ? `<p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${escapeHtml(t('an.cf_undated_out', { amount: fmtPrice(flow.totals.undatedOut) }))}</p>` : ''}
     </div>`;
 }
 

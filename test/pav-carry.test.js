@@ -71,3 +71,20 @@ test('the desktop: New invoice asks (default on), and the carry lands only on th
     for (const k of ['pav.reinvoice_title', 'pav.carry_label', 'pav.carry_note', 'pav.carried', 'pay.method.carried']) assert.ok(s.includes(`"${k}"`), l + ' ' + k);
   }
 });
+
+test('#2960 final read: several receipts are said as the total, how many, and the LAST day; undated refunds are shown in cash flow', () => {
+  const r = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const jp = r('renderer/job-page.js');
+  const src = jp.slice(jp.indexOf('function pavLine(o)'), jp.indexOf('function moneyHtml(o, steps)'));
+  const said = [];
+  const pavLine = new Function('t', 'money', 'day', src + '\nreturn pavLine;')((k, v) => { said.push([k, v]); return k; }, (o, n) => 'SAR ' + n, (d) => d);
+  pavLine({ paidAfterVoid: { at: '2026-11-10', amount: 400, receipts: [{ at: '2026-11-10', amount: 300 }, { at: '2026-12-02', amount: 100 }] } });
+  assert.deepEqual(said.pop(), ['jp.pav_line_many', { amount: 'SAR 400', n: 2, date: '2026-12-02' }]);
+  pavLine({ paidAfterVoid: { at: '2026-11-10', amount: 300 } });
+  assert.deepEqual(said.pop(), ['jp.pav_line', { amount: 'SAR 300', date: '2026-11-10' }], 'a record from before receipts: its one day');
+  assert.match(r('renderer/analytics.js'), /flow\.totals\.undatedOut > 0 \? `<p[^`]*an\.cf_undated_out/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const s = r(`renderer/locales/${l}.js`);
+    for (const k of ['jp.pav_line_many', 'an.cf_undated_out']) assert.ok(s.includes(`"${k}"`), l + ' ' + k);
+  }
+});

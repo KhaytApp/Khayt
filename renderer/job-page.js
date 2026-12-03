@@ -51,6 +51,19 @@
     }).join('');
   }
 
+  /**
+   * What came in after the void, said truly (#2960 final read): one receipt with its day; several
+   * as the total, how many, and the LAST day ("SAR 400 received after void (2 payments, last 2 Dec)").
+   */
+  function pavLine(o) {
+    const pav = o.paidAfterVoid || {};
+    const rc = Array.isArray(pav.receipts) && pav.receipts.length ? pav.receipts : [{ at: pav.at, amount: pav.amount }];
+    const total = money(o, +pav.amount || 0);
+    if (rc.length < 2) return t('jp.pav_line', { amount: total, date: day(rc[0] && rc[0].at) || '' });
+    const last = rc.map((r) => r && r.at).filter(Boolean).sort().pop();
+    return t('jp.pav_line_many', { amount: total, n: rc.length, date: day(last) || '' });
+  }
+
   function moneyHtml(o, steps) {
     const quote = steps.stage === 'quote';
     const paid = +o.paidAmount || 0;
@@ -72,7 +85,7 @@
     const OP = global.KhaytOrderPayment;
     const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o) : 0;
     const pav = owedBack > 0 ? `<div class="jp-pav" role="alert">
-        <b>${escapeHtml(t('jp.pav_line', { amount: money(o, +o.paidAfterVoid.amount || 0), date: day(o.paidAfterVoid.at) || '' }))}</b>
+        <b>${escapeHtml(pavLine(o))}</b>
         <span>${escapeHtml(t('jp.pav_sub'))}</span>
         <div class="jp-actions"><button type="button" class="btn small" data-jp="pav-refund">${escapeHtml(t('jp.pav_refund'))}</button>
           <button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button></div>
