@@ -2165,8 +2165,9 @@ final class KhaytAPIClient: ObservableObject {
             do {
                 if macTakesMoves {
                     let plan = try await BookWriter(book: book).planOrderStatus(orderId: orderId, to: status, engine: engine)
-                    if plan.deducts, try await moveOnMac(orderId: orderId, status: status, book: book) {
-                        return plan.notices.map(BookWriter.sentence(for:))
+                    if plan.deducts, let notices = try await moveOnMac(orderId: orderId, status: status,
+                                                                         book: book, engine: engine) {
+                        return notices.map(BookWriter.sentence(for:))
                     }
                 }
                 let notices = try await BookWriter(book: book).setOrderStatus(orderId: orderId, to: status, engine: engine)
@@ -2214,21 +2215,37 @@ final class KhaytAPIClient: ObservableObject {
     var macTakesMoves: Bool { settings.isConfigured && !settings.isSampleShop }
 
     /// H3 step A. A move that takes stock, made by the Mac: `PATCH
-    /// /api/orders/:id {status}` with an Idempotency-Key, then the Mac's book
-    /// pulled as the baseline, so the spool's new weight is the Mac's one
-    /// figure and never a second phone's delta on top of it (the two-phones,
-    /// one-spool double deduction). True when the Mac made it.
+    /// /api/orders/:id {status}`, then the Mac's book pulled as the baseline,
+    /// so the spool's new weight is the Mac's one figure and never a second
+    /// phone's delta on top of it (the two-phones, one-spool double
+    /// deduction). Returns what the move said (filament taken, a spool low),
+    /// or nil for "write it here instead", as today.
     ///
-    /// False only when the Mac could not be reached at all: the caller writes
-    /// the move into the book as today, and it is sent later. A move that went
-    /// out with no answer is NEVER also written here — that is the double
-    /// deduction itself — so the Mac is asked whether it moved; a refusal is
-    /// the Mac's sentence; a pull that fails after a move leaves the book for
-    /// the next refresh (the job moved, the screen catches up).
-    func moveOnMac(orderId: String, status: String, book: CompanionBook) async throws -> Bool {
-        // Edits waiting go first, so the Mac moves the job this phone sees.
+    /// Nil, and nothing sent, when the request never left: edits waiting could
+    /// not be delivered, or this job or a spool or consumable it takes from is
+    /// still among them (the Mac would move its older copy, or 404 a job made
+    /// offline) (#2940 read); or the Mac could not be connected to at all
+    /// (`neverSent`). Once the PATCH may have gone out, the move is NEVER also
+    /// written here — that is the double deduction itself — so a lost or odd
+    /// answer asks the Mac whether the job moved.
+    ///
+    /// The Idempotency-Key is sent for a Mac that dedupes PATCH; today's Mac
+    /// takes it on POST only, and a repeat is safe because a job moved to the
+    /// stage it is at is a no-op on the Mac (`lanStatusMove`).
+    func moveOnMac(orderId: String, status: String, book: CompanionBook,
+                   engine: KhaytEngine) async throws -> [Notice]? {
         await refreshPendingCount()
-        if pendingCount > 0 { _ = try? await sendPendingChanges() }
+        if pendingCount > 0 {
+            do { _ = try await sendPendingChanges() } catch { return nil }
+        }
+        // Worked out again on the book as the Mac now has it, so what is said
+        // is what this move takes, not what it would have before the send.
+        let plan = try await BookWriter(book: book).planOrderStatus(orderId: orderId, to: status, engine: engine)
+        guard plan.deducts else { return nil }
+        if let reader, let outbox = try await reader.pendingChanges(), !outbox.isEmpty,
+           !Self.keys(of: outbox).isDisjoint(with: plan.touches) {
+            return nil
+        }
         let encodedId = try encodeOrderIdForPath(orderId)
         let body = try Self.sortedEncoder.encode(["status": status])
         let form = "move:\(orderId)"
@@ -2236,19 +2253,19 @@ final class KhaytAPIClient: ObservableObject {
         do {
             (data, response) = try await request(path: "/api/orders/\(encodedId)", method: "PATCH", body: body,
                                                  requiresPin: true, headers: idempotency(form: form, body: body))
-        } catch where Self.mayHaveLanded(error) {
-            // The key is kept: a retry of the same move replays the Mac's answer.
+        } catch where Self.neverSent(error) {
+            forgetIdempotency(form: form)
+            return nil
+        } catch {
+            // Timed out, dropped, cancelled, a TLS failure: it may have landed.
             switch await movedOnMac(orderId: orderId, to: status) {
             case true?:
                 forgetIdempotency(form: form)
                 _ = try? await pullBook(into: book)
-                return true
+                return plan.notices
             case false?: throw MoveUnconfirmed.notMoved
             case nil: throw MoveUnconfirmed.unknown
             }
-        } catch where Self.isUnreachable(error) {
-            forgetIdempotency(form: form)
-            return false
         }
         forgetIdempotency(form: form)
         if let http = response as? HTTPURLResponse,
@@ -2256,8 +2273,33 @@ final class KhaytAPIClient: ObservableObject {
             throw refused
         }
         try ensureOK(data, response)
+        // A pull that fails leaves the book for the next refresh: the job
+        // moved, and the screen catches up.
         _ = try? await pullBook(into: book)
-        return true
+        return plan.notices
+    }
+
+    /// The request never reached the Mac: no connection was made, so nothing
+    /// it says can have been done. Every other failure may have landed.
+    nonisolated static func neverSent(_ error: Error) -> Bool {
+        let inner: Error = { if case KhaytAPIError.transport(let e) = error { return e }; return error }()
+        guard let url = inner as? URLError else { return false }
+        return [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .dnsLookupFailed,
+                .internationalRoamingOff, .dataNotAllowed].contains(url.code)
+    }
+
+    /// `collection/id` of every change in an outbox.
+    nonisolated static func keys(of outbox: KhaytEngine.Outbox) -> Set<String> {
+        var out: Set<String> = []
+        for case .object(let d) in outbox.deltas {
+            if case .string(let c)? = d["collection"], case .object(let r)? = d["record"], case .string(let id)? = r["id"] {
+                out.insert(c + "/" + id)
+            }
+        }
+        for case .object(let t) in outbox.tombstones {
+            if case .string(let c)? = t["collection"], case .string(let id)? = t["id"] { out.insert(c + "/" + id) }
+        }
+        return out
     }
 
     /// A write that went out with no answer back: timed out, or the

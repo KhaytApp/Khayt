@@ -140,6 +140,9 @@ struct BookWriter {
     struct MovePlan: Equatable {
         let notices: [Notice]
         let deducts: Bool
+        /// `collection/id` of every record the move would change: the job,
+        /// and the spools and consumables it takes from.
+        var touches: Set<String> = []
     }
 
     func planOrderStatus(orderId: String, to status: String,
@@ -159,7 +162,14 @@ struct BookWriter {
         Self.putBack(&next, "inventory", changed: move.inventory ?? [])
         Self.putBack(&next, "consumables", changed: move.consumables ?? [])
         let deducts = next["inventory"] != store["inventory"] || next["consumables"] != store["consumables"]
-        return MovePlan(notices: move.notices ?? [], deducts: deducts)
+        var touches: Set<String> = ["printLog/" + orderId]
+        for collection in ["inventory", "consumables"] {
+            let before = Self.rows(store, collection), after = Self.rows(next, collection)
+            for (old, new) in zip(before, after) where old != new {
+                if let id = Self.rowId(new) { touches.insert(collection + "/" + id) }
+            }
+        }
+        return MovePlan(notices: move.notices ?? [], deducts: deducts, touches: touches)
     }
 
     // MARK: - Quotes: revisions and follow-ups

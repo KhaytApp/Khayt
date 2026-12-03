@@ -60,12 +60,12 @@ final class StepAMoveTests: XCTestCase {
         StepMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
     }
 
-    private func client() -> KhaytAPIClient {
+    private func client(role: String? = nil, sample: Bool = false) -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
-        s.host = StepMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
-        s.pairedByCode = false; s.deviceRole = nil
+        s.host = StepMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = sample
+        s.pairedByCode = role != nil; s.deviceRole = role
         let api = KhaytAPIClient(settings: s, protocols: [StepMac.self], book: book)
         api.setCloudForTesting(nil)
         return api
@@ -112,7 +112,7 @@ final class StepAMoveTests: XCTestCase {
     /// The PATCH went out and no answer came back: the Mac is asked, and the
     /// move is NEVER also written here — that would be the double deduction.
     func testALostAnswerIsAskedAndNeverWrittenTwice() async throws {
-        StepMac.patchTimesOut = true
+        StepMac.patchFails = .timedOut
         StepMac.log = #"[{"id":"J-1","status":"completed"}]"#
         try macHolds(shop(status: "completed", spool: 600, deducted: true))
         let api = client()
@@ -123,7 +123,7 @@ final class StepAMoveTests: XCTestCase {
     }
 
     func testALostAnswerTheMacDidNotMakeSaysSo() async throws {
-        StepMac.patchTimesOut = true
+        StepMac.patchFails = .timedOut
         StepMac.queue = #"[{"id":"J-1","status":"printing"}]"#
         let api = client()
         do {
@@ -134,6 +134,112 @@ final class StepAMoveTests: XCTestCase {
         }
         XCTAssertEqual(try row("printLog", "J-1")["status"], .string("printing"), "nothing written here")
         XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(640))
+    }
+
+    /// The same move again within minutes (a second tap, Siri after the
+    /// screen): the job is already there, so nothing is taken twice and the
+    /// Mac is asked once.
+    func testARepeatSoonAfterTakesNothingTwice() async throws {
+        try macHolds(shop(status: "completed", spool: 600, deducted: true))
+        StepMac.deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertEqual(StepMac.asked.filter { $0 == "PATCH /api/orders/J-1" }.count, 1)
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    func testALostAnswerNoOneCanConfirmIsUnknownAndWritesNothing() async throws {
+        StepMac.patchFails = .timedOut
+        let api = client()
+        do {
+            _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+            XCTFail("unknown said as moved")
+        } catch {
+            XCTAssertEqual(error as? MoveUnconfirmed, .unknown)
+        }
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(640))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// #2940 read: a request that went out and was cancelled, or failed after
+    /// connecting, may have landed: asked, never written here too.
+    func testACancelledRequestIsAskedNotWrittenHere() async throws {
+        StepMac.patchFails = .cancelled
+        StepMac.log = #"[{"id":"J-1","status":"completed"}]"#
+        try macHolds(shop(status: "completed", spool: 600, deducted: true))
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertTrue(StepMac.asked.contains("GET /api/queue"), "not asked whether it moved")
+        XCTAssertFalse(StepMac.asked.contains("POST /api/store/deltas"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// #2940 read: edits waiting that cannot be delivered — here the spool's
+    /// own — mean the Mac would move a job on an older shelf: the move is
+    /// written here as today, and the PATCH never goes.
+    func testAnEditThatCouldNotBeSentKeepsTheMoveHere() async throws {
+        try book.updateRecord(collection: "inventory", id: "S-1") { $0["notes"] = .string("opened") }
+        StepMac.deltaStatus = 500
+        StepMac.deltaReply = #"{"error":"busy"}"#
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertFalse(StepMac.asked.contains("PATCH /api/orders/J-1"), "moved on the Mac over an edit it never got")
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("completed"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
+    }
+
+    /// The send failing at all keeps the move here, even when what waits is
+    /// not this job's: the Mac's book is not known to be this phone's.
+    func testAFailedSendOfAnyEditKeepsTheMoveHere() async throws {
+        try book.appendRecord(collection: "clients", record: ["id": .string("C-1"), "name": .string("Sara")])
+        StepMac.deltaStatus = 500
+        StepMac.deltaReply = #"{"error":"busy"}"#
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertFalse(StepMac.asked.contains("PATCH /api/orders/J-1"))
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("completed"))
+    }
+
+    func testTheJobOrItsSpoolStillPendingKeepsTheMoveHere() throws {
+        let outbox = KhaytEngine.Outbox(
+            deltas: [.object(["collection": .string("inventory"), "record": .object(["id": .string("S-1")])])],
+            tombstones: [.object(["collection": .string("printLog"), "id": .string("J-9")])],
+            cursor: .null, settingsDiffer: false)
+        let keys = KhaytAPIClient.keys(of: outbox)
+        XCTAssertEqual(keys, ["inventory/S-1", "printLog/J-9"])
+        XCTAssertFalse(keys.isDisjoint(with: ["printLog/J-1", "inventory/S-1"]))
+    }
+
+    func testOnlyANoConnectionIsNeverSent() {
+        for code: URLError.Code in [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .dnsLookupFailed] {
+            XCTAssertTrue(KhaytAPIClient.neverSent(KhaytAPIError.transport(URLError(code))), "\(code)")
+        }
+        for code: URLError.Code in [.timedOut, .networkConnectionLost, .cancelled, .secureConnectionFailed,
+                                    .badServerResponse] {
+            XCTAssertFalse(KhaytAPIClient.neverSent(KhaytAPIError.transport(URLError(code))), "\(code)")
+        }
+    }
+
+    /// A manager's phone writes no book: its move was the Mac's PATCH
+    /// already, and still is; the book waits for the Mac's copy.
+    func testAManagersMoveIsThePatchAsBefore() async throws {
+        let api = client(role: "manager")
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertTrue(StepMac.asked.contains("PATCH /api/orders/J-1"))
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("printing"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(640))
+    }
+
+    /// The sample shop has no Mac: the move is written into its book.
+    func testTheSampleShopNeverAsksAMac() async throws {
+        let api = client(sample: true)
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertFalse(StepMac.asked.contains("PATCH /api/orders/J-1"))
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("completed"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
     }
 
     func testTheMacsRefusalIsSaidAndNothingIsWritten() async throws {
@@ -161,13 +267,14 @@ final class StepMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var deltaReply = #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#
     nonisolated(unsafe) static var patchStatus = 200
     nonisolated(unsafe) static var patchBody = #"{"ok":true}"#
-    nonisolated(unsafe) static var patchTimesOut = false
+    nonisolated(unsafe) static var patchFails: URLError.Code?
+    nonisolated(unsafe) static var deltaStatus = 200
     nonisolated(unsafe) static var unreachable = false
 
     static func reset() {
         asked = []; keys = [:]; store = nil; queue = nil; log = nil
         deltaReply = #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#
-        patchStatus = 200; patchBody = #"{"ok":true}"#; patchTimesOut = false; unreachable = false
+        patchStatus = 200; patchBody = #"{"ok":true}"#; patchFails = nil; deltaStatus = 200; unreachable = false
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
@@ -182,11 +289,11 @@ final class StepMac: URLProtocol, @unchecked Sendable {
         switch (method, path) {
         case ("PATCH", "/api/orders/J-1"):
             Self.keys[name] = request.value(forHTTPHeaderField: "Idempotency-Key")
-            if Self.patchTimesOut { return fail(.timedOut) }
+            if let code = Self.patchFails { return fail(code) }
             status = Self.patchStatus; body = Self.patchBody
         case ("GET", "/api/store"):
             if let s = Self.store { status = 200; body = String(decoding: s, as: UTF8.self) }
-        case ("POST", "/api/store/deltas"): status = 200; body = Self.deltaReply
+        case ("POST", "/api/store/deltas"): status = Self.deltaStatus; body = Self.deltaReply
         case ("GET", "/api/queue"): if let q = Self.queue { status = 200; body = q }
         case ("GET", "/api/orders"): if let l = Self.log { status = 200; body = l }
         default: break
