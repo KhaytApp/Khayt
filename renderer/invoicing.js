@@ -1362,6 +1362,9 @@ function formatPrintDate(isoDate) {
 const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true"><rect x="497" y="130" width="30" height="60" rx="12"/><rect x="420" y="176" width="184" height="118" rx="26"/><rect x="452" y="294" width="120" height="22" rx="8"/><path d="M466 316H558L528 362H496Z"/><circle cx="512" cy="396" r="30"/><path d="M368 512C350 480 380 452 424 458C520 472 612 464 688 460C560 488 362 566 354 694C346 816 470 860 690 810" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round"/></svg>`;;
 
   const api = {
+    // Called from app-boot.js, clients.js and lan-owed-drain.js: private to this file, every one
+    // of those calls was skipped by its typeof guard and the buyer was never stamped there (CI).
+    stampIssuedInvoice,
     nextInvoiceNumber,
     ensureOrderInvoiceNumber,
     invoiceDocNumber,
