@@ -100,10 +100,30 @@
    * computer. `configHeldAt`: the settings it was last refused with.
    */
   let configHeldAt = null;
+  let configHeldMs = 0;
   let configTold = false;
-  function emailSettingsKey() {
-    try { return JSON.stringify((typeof settings !== 'undefined' && settings && settings.emailConfig) || {}); } catch (_) { return ''; }
+  /** Held for the settings: tried again after this long even unchanged (a daily quota resets). */
+  const CONFIG_RETRY_MS = 6 * 3600000;
+  /**
+   * A digest of the email settings (SHA-256 where the window has Web Crypto; else FNV-1a), so the
+   * settings themselves, password and keys included, are never kept even in memory (#2937 read).
+   */
+  async function emailSettingsKey() {
+    let raw = '';
+    try { raw = JSON.stringify((typeof settings !== 'undefined' && settings && settings.emailConfig) || {}); } catch (_) { raw = ''; }
+    const subtle = global.crypto && global.crypto.subtle;
+    if (subtle && typeof TextEncoder === 'function') {
+      try {
+        const buf = await subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+      } catch (_) { /* fall through */ }
+    }
+    let h = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return 'fnv' + h.toString(16);
   }
+  /** "Try now", and a save of the email settings: whatever is held for them is tried at the next drain. */
+  function retryConfigHeld() { configHeldAt = null; }
 
   /** Told once per hold (#2937 read): the messages wait, and will go once the settings are fixed. */
   function tellConfigHeld(outcome) {
@@ -216,7 +236,15 @@
           if (waiting && gateShut()) { gateWaiting = true; continue; }
           // Held for the email settings, and they are what it was refused with: not tried.
           const configWaiting = typeof L.isWaitingOnConfig === 'function' && L.isWaitingOnConfig(e);
-          if (configWaiting && configHeldAt !== null && configHeldAt === emailSettingsKey()) continue;
+          if (configWaiting) {
+            // Not tried while the settings are what was refused, for six hours; then once more (a
+            // daily quota at MAIL FROM resets), and at once when they change or Try now is pressed.
+            const soon = (configHeldMs || Date.now()) + CONFIG_RETRY_MS;
+            if (configHeldAt !== null && configHeldAt === await emailSettingsKey() && Date.now() < soon) {
+              if (nextDue == null || soon < nextDue) nextDue = soon;
+              continue;
+            }
+          }
           if (!waiting && typeof L.isDue === 'function' && !L.isDue(e, now)) continue;   // waiting on a clock, or given up
           let outcome = null;
           let inFlight = false;
@@ -243,7 +271,10 @@
           // Refused for the settings: held (no try used) until they change; the shop is told once.
           // Already held: nothing changed, nothing to write.
           if (outcome && outcome.kind === 'config') {
-            configHeldAt = emailSettingsKey();
+            configHeldAt = await emailSettingsKey();
+            configHeldMs = Date.now();
+            const soon = configHeldMs + CONFIG_RETRY_MS;
+            if (nextDue == null || soon < nextDue) nextDue = soon;
             tellConfigHeld(outcome);
             if (configWaiting) continue;
           }
@@ -295,5 +326,5 @@
 
   global.drainLanOwed = drainLanOwed;
   global.settleOwedFromEvent = settleOwedFromEvent;
-  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect, outcomeOfSend, settleOwedFromEvent };
+  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect, outcomeOfSend, settleOwedFromEvent, retryConfigHeld, CONFIG_RETRY_MS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

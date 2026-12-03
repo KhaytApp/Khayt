@@ -6457,6 +6457,7 @@
   "iu.owed.held_many": "{n} correos en espera: tu servidor de correo rechazó la configuración",
   "iu.owed.held_hint": "{error} — a menudo una contraseña caducada. Corrígela en Ajustes › Correo y se enviarán; no se pierde nada y no se gasta ningún intento mientras esperan.",
   "iu.owed.open_email": "Abrir ajustes de correo",
+  "iu.owed.try_now": "Intentar ahora",
   "iu.owed.given_up": "Abandonados · {n}",
   "iu.owed.given_up_hint": "Un mensaje que el servidor rechazó definitivamente, o que no tuvo respuesta en 48 horas. «Enviar de nuevo» lo intenta otra vez, ahora.",
   "iu.owed.send_again": "Enviar de nuevo",

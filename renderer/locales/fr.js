@@ -6457,6 +6457,7 @@
   "iu.owed.held_many": "{n} e-mails en attente : votre serveur de messagerie a refusé les réglages",
   "iu.owed.held_hint": "{error} — souvent un mot de passe expiré. Corrigez-le dans Réglages › E-mail et ils partiront ; rien n’est perdu, et aucun essai n’est compté pendant l’attente.",
   "iu.owed.open_email": "Ouvrir les réglages e-mail",
+  "iu.owed.try_now": "Réessayer maintenant",
   "iu.owed.given_up": "Abandonnés · {n}",
   "iu.owed.given_up_hint": "Un message refusé définitivement par le serveur, ou resté sans réponse pendant 48 heures. « Renvoyer » réessaie maintenant.",
   "iu.owed.send_again": "Renvoyer",

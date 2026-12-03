@@ -6457,6 +6457,7 @@
   "iu.owed.held_many": "{n} e-posta bekliyor: e-posta sunucunuz ayarları reddetti",
   "iu.owed.held_hint": "{error} — çoğunlukla süresi dolmuş bir parola. Ayarlar › E-posta bölümünden düzeltin, gönderilsinler; hiçbir şey kaybolmaz ve beklerken deneme harcanmaz.",
   "iu.owed.open_email": "E-posta ayarlarını aç",
+  "iu.owed.try_now": "Şimdi dene",
   "iu.owed.given_up": "Vazgeçilen · {n}",
   "iu.owed.given_up_hint": "Sunucunun kesin olarak reddettiği ya da 48 saat yanıt alamayan bir mesaj. «Yeniden gönder» şimdi bir kez daha dener.",
   "iu.owed.send_again": "Yeniden gönder",

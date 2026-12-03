@@ -366,7 +366,8 @@ function owedHtml(owed) {
     out += `<div class="card iu-owed-held" data-iu-owed-held>
       <div class="iu-label">${esc(tr(held.count === 1 ? 'iu.owed.held_one' : 'iu.owed.held_many', { n: held.count }))}</div>
       <div class="iu-sub">${esc(tr('iu.owed.held_hint', { error: ltr(held.error) }))}</div>
-      <div><button type="button" class="btn small" data-iu-owed-settings>${esc(tr('iu.owed.open_email'))}</button></div></div>`;
+      <div class="iu-g-btns"><button type="button" class="btn small" data-iu-owed-settings>${esc(tr('iu.owed.open_email'))}</button>
+      <button type="button" class="btn small ghost" data-iu-owed-retry>${esc(tr('iu.owed.try_now'))}</button></div></div>`;
   }
   const failed = owed.failed || [];
   if (failed.length) {
@@ -452,6 +453,13 @@ function wire(host) {
   const openEmail = host.querySelector('[data-iu-owed-settings]');
   if (openEmail) openEmail.addEventListener('click', () => {
     if (typeof global.openSettingsSection === 'function') global.openSettingsSection('notify');
+  });
+  const retryHeld = host.querySelector('[data-iu-owed-retry]');
+  if (retryHeld) retryHeld.addEventListener('click', async () => {
+    retryHeld.disabled = true;   // one press, one try
+    if (global.KhaytLanOwedDrain && global.KhaytLanOwedDrain.retryConfigHeld) global.KhaytLanOwedDrain.retryConfigHeld();
+    if (typeof global.drainLanOwed === 'function') await global.drainLanOwed();
+    await refresh();
   });
   host.querySelectorAll('[data-iu-owed-job]').forEach((a) => a.addEventListener('click', (ev) => {
     ev.preventDefault();

@@ -6458,6 +6458,7 @@
   "iu.owed.held_many": "{n} e-mails aguardando: seu servidor de e-mail recusou as configurações",
   "iu.owed.held_hint": "{error} — geralmente uma senha expirada. Corrija em Configurações › E-mail e eles serão enviados; nada se perde e nenhuma tentativa é gasta enquanto esperam.",
   "iu.owed.open_email": "Abrir configurações de e-mail",
+  "iu.owed.try_now": "Tentar agora",
   "iu.owed.given_up": "Desistidas · {n}",
   "iu.owed.given_up_hint": "Uma mensagem que o servidor recusou de vez, ou que ficou sem resposta por 48 horas. «Enviar de novo» tenta mais uma vez, agora.",
   "iu.owed.send_again": "Enviar de novo",

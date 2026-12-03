@@ -6457,6 +6457,7 @@
   "iu.owed.held_many": "{n} 封邮件等待中：邮件服务器拒绝了设置",
   "iu.owed.held_hint": "{error} — 通常是密码已过期。在 设置 › 邮件 中修正后即会发出；不会丢失任何内容，等待期间不消耗重试次数。",
   "iu.owed.open_email": "打开邮件设置",
+  "iu.owed.try_now": "立即重试",
   "iu.owed.given_up": "已放弃 · {n}",
   "iu.owed.given_up_hint": "服务器永久拒绝的消息，或 48 小时内没有应答的消息。“重新发送”会立即再试一次。",
   "iu.owed.send_again": "重新发送",

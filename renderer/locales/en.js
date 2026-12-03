@@ -6458,6 +6458,7 @@
   "iu.owed.held_many": "{n} emails are waiting: your email server refused the settings",
   "iu.owed.held_hint": "{error} — often a password that expired. Fix it in Settings › Email and they go; nothing is lost, and no try is used while they wait.",
   "iu.owed.open_email": "Open email settings",
+  "iu.owed.try_now": "Try now",
   "iu.owed.given_up": "Given up · {n}",
   "iu.owed.given_up_hint": "A message the server refused for good, or one that got no answer for 48 hours. Send again tries it once more, now.",
   "iu.owed.send_again": "Send again",

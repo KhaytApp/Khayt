@@ -198,17 +198,21 @@ test('#2937 read: the email server refuses the SETTINGS (535 at AUTH): held, no 
   assert.equal(eff.retry.tries, 0, 'no try used');
   assert.equal(eff.failed, undefined, 'NOT given up on the first try');
   assert.equal(told.length, 1, 'the shop is told');
-  // Three days pass with the settings unchanged: never tried again, never given up, told once.
+  // Drains within the hour, settings unchanged: not tried.
   const sends = w.counts.sends;
-  for (let i = 0; i < 3; i++) { await w.sandbox.drainLanOwed(); await w.settle(); await w.tick(24 * 3600000 / 24); }
+  for (let i = 0; i < 3; i++) { await w.sandbox.drainLanOwed(); await w.settle(); }
   assert.equal(w.counts.sends, sends, 'not tried while the settings are what was refused');
+  // Six hours on, unchanged: tried once more (a daily quota resets), refused again: still no try used.
+  await w.tick(6 * 3600000 + 60000);
+  assert.equal(w.counts.sends, sends + 1, 'tried again after six hours');
+  assert.equal(L.pending(w.book())[0].effects[0].retry.tries, 0, 'a held try is never counted');
+  assert.equal(L.pending(w.book())[0].effects[0].failed, undefined, 'never given up');
   assert.equal(told.length, 1, 'told once');
-  assert.equal(L.pending(w.book())[0].effects[0].failed, undefined);
   // The password is changed (here, or on another computer): the next drain sends it, once.
   w.sandbox.settings.emailConfig = { ...w.sandbox.settings.emailConfig, smtpPassword: 'typed-new-one' };
   fixed = true;
   await w.sandbox.drainLanOwed(); await w.settle();
-  assert.equal(w.counts.sends, sends + 1);
+  assert.equal(w.counts.sends, sends + 2);
   assert.deepEqual(w.owed(), [], 'sent: no longer owed');
 });
 
@@ -272,4 +276,32 @@ test('#2937 read: the Internet use page draws the section only when something wa
       assert.ok(loc.includes(`"${k}"`), lang + ' ' + k);
     }
   }
+});
+
+test('#2937 second read: "Try now" (and a save of the email settings) tries a held email at once, settings unchanged', async () => {
+  let fixed = false;
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => (fixed ? { ok: true } : { ok: false, error: '550 5.7.0 daily sending quota exceeded', stage: 'mail' }) });
+  w.sandbox.toast = () => {}; w.sandbox.t = (k) => k;
+  w.sandbox.settings.emailConfig = { provider: 'custom', smtpHost: 'smtp.example.invalid' };
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(L.isWaitingOnConfig(L.pending(w.book())[0].effects[0]), true, 'a quota refusal at MAIL FROM is held');
+  const sends = w.counts.sends;
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(w.counts.sends, sends, 'not tried again on its own within six hours');
+  fixed = true;
+  w.sandbox.KhaytLanOwedDrain.retryConfigHeld();
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(w.counts.sends, sends + 1, 'Try now: tried at once');
+  assert.deepEqual(w.owed(), [], 'sent');
+  const src = fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8');
+  const save = src.slice(src.indexOf("'#btnSaveEmailCfg'"), src.indexOf("'#btnSaveEmailCfg'") + 2500);
+  assert.match(save, /retryConfigHeld\(\)[\s\S]*drainLanOwed\(\)/, 'saving the email settings drains what was held for them');
+});
+
+test('#2937 second read: Send again is refused by MAIN unless the owner or a manager is at this computer', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib/lan-server.js'), 'utf8');
+  const h = src.slice(src.indexOf("'hub:lan-owed-send-again'"), src.indexOf("'hub:lan-owed-send-again'") + 800);
+  assert.match(h, /approver\(\)\.role/, "main's own reading of who is here");
+  assert.match(h, /role !== 'owner' && role !== 'manager'\) return \{ ok: false, error: 'not_permitted' \}/);
 });

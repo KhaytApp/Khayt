@@ -6457,6 +6457,7 @@
   "iu.owed.held_many": "{n} E-Mails warten: Dein E-Mail-Server hat die Einstellungen abgelehnt",
   "iu.owed.held_hint": "{error} — oft ein abgelaufenes Passwort. Korrigiere es unter Einstellungen › E-Mail, dann gehen sie raus; nichts geht verloren, und beim Warten wird kein Versuch verbraucht.",
   "iu.owed.open_email": "E-Mail-Einstellungen öffnen",
+  "iu.owed.try_now": "Jetzt versuchen",
   "iu.owed.given_up": "Aufgegeben · {n}",
   "iu.owed.given_up_hint": "Eine Nachricht, die der Server endgültig abgelehnt hat, oder eine ohne Antwort seit 48 Stunden. „Erneut senden“ versucht es jetzt noch einmal.",
   "iu.owed.send_again": "Erneut senden",
