@@ -1185,7 +1185,7 @@ ipcMain.handle('hub:write-backup', async (event, jsonString) => {
     if (st.size > 2 && safeJsonParse(fs.readFileSync(fullPath, 'utf8'))) return fullPath;
   } catch (_) { /* none yet, or unreadable: write it */ }
   // A disk nearly full skips the backup (the book's own save still runs) and says why.
-  const room = diskRoom(jsonString.length);
+  const room = diskRoom(Buffer.byteLength(jsonString, 'utf8'));
   if (room.low) return { ok: false, error: 'disk_low', freeBytes: room.free };
   let parsed;
   try { parsed = safeJsonParse(jsonString); } catch (e) { return { ok: false, error: 'Invalid JSON in backup data' }; }
@@ -3255,7 +3255,7 @@ ipcMain.handle('hub:save-store', async (event, data) => {
       await atomicWriteStoreWith(() => {
         reconcileMainOwned(merged);
         const serialized = JSON.stringify(encryptForDisk(merged));
-        written = serialized.length;
+        written = Buffer.byteLength(serialized, 'utf8');   // bytes on disk: Arabic is multi-byte
         // Write-side guard: mirror the 50 MB read-side limit from hub:load-store.
         // Prevents runaway data-URL or blob embedding from silently bloating the store.
         if (serialized.length > MAX_STORE_BYTES) { tooLarge = true; throw new Error('Store too large'); }

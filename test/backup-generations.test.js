@@ -114,3 +114,91 @@ test('window: the disk warning is said once a session; a skipped backup says ski
     assert.match(s, /"disk\.low": "[^"]*\{free\}/, l);
   }
 });
+
+test('#2956 read: good saves at 22–30, then two bad ones at 31 and 32: the last good copy (G) survives', async () => {
+  const w = world();
+  try {
+    const t0 = Date.now() / 1000 - 3 * 3600;
+    const saves = [[0, 's0'], [10, 's10'], [22, 's22'], [24, 's24'], [26, 's26'], [28, 's28'], [30, 'G'], [31, 'B1'], [32, 'B2']];
+    for (const [min, id] of saves) {
+      await w.io.atomicWriteStore(w.book(id));
+      const at = t0 + min * 60;
+      fs.utimesSync(w.fp, at, at);
+    }
+    assert.equal(w.which(w.fp), 'VB2');
+    assert.equal(w.which(w.fp + '.prev'), 'VB1');
+    assert.equal(w.which(w.fp + '.prev.1'), 'VG', 'the save before .prev is always kept');
+    const older = w.io.generationPaths(w.fp).slice(1).map(w.which);
+    assert.ok(older.every(Boolean), 'and two older copies behind it: ' + JSON.stringify(older));
+  } finally { w.done(); }
+});
+
+/** fs whose rename is refused (EBUSY, as an antivirus holding the file) when `when(from, to)` says. */
+function refusingFs(when) {
+  const promises = Object.assign(Object.create(fs.promises), {
+    rename: async (from, to) => {
+      if (when(String(from), String(to))) { const e = new Error('busy'); e.code = 'EBUSY'; throw e; }
+      return fs.promises.rename(from, to);
+    },
+  });
+  return Object.create(fs, { promises: { value: promises } });
+}
+
+test('#2956 read: a rename refused at ANY step of the rotation loses no older copy, and the book is still written', async () => {
+  const steps = [
+    ['.prev aside', (f, to) => to.endsWith('.prev.rot')],
+    ['the shift down', (f, to) => to.endsWith('.prev.3')],
+    ['.prev.1 into place', (f, to) => f.endsWith('.prev.rot') && to.endsWith('.prev.1')],
+  ];
+  for (const [name, when] of steps) {
+    let refusing = false;
+    const w = world(refusingFs((f, to) => refusing && when(f, to)));
+    try {
+      const t0 = Date.now() / 1000 - 3 * 3600;
+      for (let v = 1; v <= 5; v++) { await w.io.atomicWriteStore(w.book(v)); fs.utimesSync(w.fp, t0 + v * 660, t0 + v * 660); }
+      const everywhere = () => fs.readdirSync(w.dir).filter((f) => f.startsWith(path.basename(w.fp))).map((f) => w.which(path.join(w.dir, f))).filter(Boolean);
+      const before = new Set(everywhere());
+      refusing = true;
+      await w.io.atomicWriteStore(w.book(6));
+      assert.equal(w.which(w.fp), 'V6', name + ': the book is written');
+      const after = new Set(everywhere());
+      // When the refusal comes AFTER the shift, the oldest (V1) was pruned by count, as designed;
+      // the refusal itself loses nothing.
+      const pruned = name === '.prev.1 into place' ? 'V1' : null;
+      for (const id of before) if (id !== 'V4' && id !== pruned) assert.ok(after.has(id), `${name}: ${id} kept, got ${JSON.stringify([...after])}`);
+      if (name !== '.prev aside') assert.ok(after.has('V4'), name + ': the copy being rotated is kept too');
+    } finally { w.done(); }
+  }
+});
+
+test('#2956 read: a copy left aside by a stopped rotation is recovered like the rest', () => {
+  const w = world();
+  try {
+    fs.writeFileSync(w.fp, '{ broken');
+    fs.writeFileSync(w.fp + '.prev.rot', w.book('aside'));
+    const rec = w.io.recoverStoreRaw();
+    assert.equal(rec.source, 'older');
+    assert.equal(rec.data.printLog[0].id, 'Vaside');
+  } finally { w.done(); }
+});
+
+test('#2956 read: a failed write unlinks its temp, and the disk check counts bytes', async () => {
+  const promises = Object.assign(Object.create(fs.promises), {
+    open: async (p, flags, mode) => {
+      const fh = await fs.promises.open(p, flags, mode);
+      return {
+        writeFile: async () => { const e = new Error('no space'); e.code = 'ENOSPC'; throw e; },
+        sync: () => fh.sync(),
+        close: () => fh.close(),
+      };
+    },
+  });
+  const w = world(Object.create(fs, { promises: { value: promises } }));
+  try {
+    await assert.rejects(() => w.io.atomicWriteStore(w.book(1)), /no space/);
+    assert.deepEqual(fs.readdirSync(w.dir).filter((f) => f.includes('.tmp')), [], 'no orphan temp');
+  } finally { w.done(); }
+  const src = read('main.js');
+  assert.match(src, /written = Buffer\.byteLength\(serialized, 'utf8'\);/);
+  assert.match(src, /diskRoom\(Buffer\.byteLength\(jsonString, 'utf8'\)\)/);
+});
