@@ -165,6 +165,10 @@ public actor KhaytEngine {
         // INDX. `mf-convert` reads it off the global, so it comes first; it
         // asks for `color-mix` only when it plans, which is loaded below.
         "prusa-project",
+        // The U1's own machine G-code, limits and idle heads (bedready.io
+        // #137/#138): `mf-convert` reads it off the global, because this
+        // engine has no installed slicer to read them from.
+        "u1-identity",
         "mf-convert",
         // "Split into plates": one plate as a project of its own (`plates`),
         // then the ordinary conversion with that plate's own colours
