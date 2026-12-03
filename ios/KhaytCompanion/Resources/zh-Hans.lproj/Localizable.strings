@@ -1772,6 +1772,19 @@
 "move.unconfirmed.not_moved" = "Mac 未及时响应，作业仍在原来的阶段。请重试。";
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";
 
+/* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
+"makerrun.title" = "MakerRun";
+"makerrun.sub" = "浏览设计；此 iPhone 的关联";
+"makerrun.err.other" = "MakerRun 的响应不符合预期。请重试。";
+"makerrun.code.invalid" = "这不是 MakerRun 的连接码。";
+"makerrun.share_files" = "分享文件";
+"makerrun.save_files" = "存储到“文件”";
+"makerrun.code.open" = "打开 makerrun.com/app-link";
+"makerrun.code.field" = "连接码";
+"makerrun.linked" = "此 iPhone 已连接 MakerRun 账户。";
+"makerrun.not_linked" = "此 iPhone 未连接 MakerRun。";
+"makerrun.disconnect" = "断开连接";
+"makerrun.foot" = "浏览 MakerRun 无需账户。保存设计的文件会使用此 iPhone 自己的关联；断开只会在此 iPhone 上移除。";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "报表";
 "reports.sub" = "利润、现金与展望";

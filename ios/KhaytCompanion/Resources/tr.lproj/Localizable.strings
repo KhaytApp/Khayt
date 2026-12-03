@@ -1772,6 +1772,19 @@
 "move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
 
+/* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
+"makerrun.title" = "MakerRun";
+"makerrun.sub" = "Tasarımlara göz at; bu telefonun bağlantısı";
+"makerrun.err.other" = "MakerRun beklendiği gibi yanıt vermedi. Tekrar deneyin.";
+"makerrun.code.invalid" = "Bu bir MakerRun bağlantı kodu değil.";
+"makerrun.share_files" = "Dosyaları paylaş";
+"makerrun.save_files" = "Dosyalar'a kaydet";
+"makerrun.code.open" = "makerrun.com/app-link'i aç";
+"makerrun.code.field" = "Bağlantı kodu";
+"makerrun.linked" = "Bu telefon bir MakerRun hesabına bağlı.";
+"makerrun.not_linked" = "Bu telefon MakerRun'a bağlı değil.";
+"makerrun.disconnect" = "Bağlantıyı kes";
+"makerrun.foot" = "MakerRun'a göz atmak hesap gerektirmez. Bir tasarımın dosyalarını kaydetmek bu telefonun kendi bağlantısını kullanır; bağlantıyı kesmek onu yalnızca bu telefonda unutur.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Raporlar";
 "reports.sub" = "Kâr, nakit ve görünüm";

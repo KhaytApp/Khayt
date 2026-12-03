@@ -1772,6 +1772,19 @@
 "move.unconfirmed.not_moved" = "The Mac did not answer in time, and the job is still at its old stage. Try again.";
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
 
+/* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
+"makerrun.title" = "MakerRun";
+"makerrun.sub" = "Browse designs; this phone’s link";
+"makerrun.err.other" = "MakerRun did not answer as expected. Try again.";
+"makerrun.code.invalid" = "That is not a MakerRun connection code.";
+"makerrun.share_files" = "Share the files";
+"makerrun.save_files" = "Save files to Files";
+"makerrun.code.open" = "Open makerrun.com/app-link";
+"makerrun.code.field" = "Connection code";
+"makerrun.linked" = "This phone is connected to a MakerRun account.";
+"makerrun.not_linked" = "This phone is not connected to MakerRun.";
+"makerrun.disconnect" = "Disconnect";
+"makerrun.foot" = "Browsing MakerRun needs no account. Saving a design’s files uses this phone’s own link; disconnecting forgets it on this phone only.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Reports";
 "reports.sub" = "Profit, cash and the outlook";
