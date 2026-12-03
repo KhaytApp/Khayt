@@ -11,12 +11,13 @@ import Foundation
 /// feature review). It now calls `lib/hijri-date.js`, the desktop's formatter.
 struct InvoiceHijriTests {
 
-    static func html(useHijri: Bool, language: String = "ar") async throws -> String {
+    static func html(useHijri: Bool, language: String = "ar",
+                     arabicNumerals: Bool = false) async throws -> String {
         let engine = try KhaytEngine()
         let settings: [String: JSONValue] = [
             "bizEn": .string("Tuwaiq Additive"), "bizAr": .string("تويق أدتف"),
             "currency": .string("SAR"), "vatEnabled": .bool(false),
-            "useHijri": .bool(useHijri),
+            "useHijri": .bool(useHijri), "useArabicNumerals": .bool(arabicNumerals),
         ]
         let order: JSONValue = .object([
             "id": .string("ORD-01000"), "project": .string("Turbine bracket"),
@@ -40,6 +41,14 @@ struct InvoiceHijriTests {
     @Test func theSwitchPrintsTheHijriDate() async throws {
         let out = try await Self.html(useHijri: true)
         #expect(out.contains("1448/01/17"), "an Arabic invoice with Show Hijri date on carries no Hijri date")
+    }
+
+    /// The row's digits follow "Arabic numerals", like every other figure on
+    /// an Arabic invoice: ١٤٤٨/٠١/١٧, not 1448/01/17.
+    @Test func theHijriRowFollowsArabicNumerals() async throws {
+        let out = try await Self.html(useHijri: true, arabicNumerals: true)
+        #expect(out.contains("١٤٤٨/٠١/١٧"), "the Hijri row ignores the Arabic numerals setting")
+        #expect(!out.contains("1448/01/17"))
     }
 
     @Test func switchedOffThereIsNone() async throws {
