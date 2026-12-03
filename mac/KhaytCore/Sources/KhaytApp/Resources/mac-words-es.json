@@ -1152,6 +1152,8 @@
  "mac.dup_done": "Duplicados combinados: {n} a la Papelera.",
  "mac.dup_undo": "Deshacer",
  "mac.dup_refused": "No se cambió nada ({why}).",
+ "mac.dup_undo_until": "Puedes deshacer durante 10 minutos o hasta que cierres Khayt.",
+ "mac.dup_listing_stayed": "El anuncio de MakerRun cambió después de la fusión, así que se queda en la copia conservada.",
  "mac.dup_outside_title": "¿Quitar copias guardadas fuera de la biblioteca?",
  "mac.dup_outside_yes": "Quitar de la biblioteca",
  "mac.dup_no_vault": "Una copia en el Khayt Vault no se puede fusionar. Sácala primero del Vault.",

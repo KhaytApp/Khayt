@@ -150,13 +150,18 @@
     const keptSetups = new Set((Array.isArray(kept.setups) ? kept.setups : []).map(idOf).filter(Boolean));
     const journal = {
       keepId: p.keepId, removed: [], links: [], superseded: [], keptSuperseded: null,
-      keptSet: {}, tagsAdded: [], notesAdded: [], counters: {}, locatedHere: [],
+      keptSet: {}, tagsAdded: [], notesAdded: [], counters: {}, locatedHere: [], listingFrom: null,
     };
 
     const relinkParts = (coll, row) => {
-      (Array.isArray(row.parts) ? row.parts : []).forEach((part, index) => {
+      const all = Array.isArray(row.parts) ? row.parts : [];
+      all.forEach((part, index) => {
         if (!isObj(part) || !gone.has(String(part.printFileId))) return;
-        const entry = { coll, id: idOf(row), part: part.id == null ? null : String(part.id), index, from: String(part.printFileId) };
+        // A part with no id is found again by where it was AND what it is:
+        // its index, how many parts the row had, and every field but the
+        // link (#2952 second read). Undo skips it unless all three match.
+        const entry = { coll, id: idOf(row), part: part.id == null ? null : String(part.id), index,
+          count: all.length, sig: partSig(part), from: String(part.printFileId) };
         part.printFileId = p.keepId;
         if (part.setupId != null && !keptSetups.has(String(part.setupId))) {
           entry.setupId = part.setupId;
@@ -230,6 +235,7 @@
       // A MakerRun listing moves with the model it lists, whatever
       // bringAcross says: left on a deleted record it would point at nothing.
       if (f.makerrunListing && !kept.makerrunListing) {
+        journal.listingFrom = idOf(f);
         set('makerrunListing', f.makerrunListing);
         if (f.makerrun) set('makerrun', f.makerrun);
       }
@@ -245,6 +251,15 @@
     }
     return { ok: true, store: out, removed: journal.removed, journal, plan: p };
   }
+
+  // A part as it is apart from its link: what Undo matches an id-less part by.
+  const partSig = (part) => {
+    const o = {};
+    for (const k of Object.keys(part).sort()) if (k !== 'printFileId' && k !== 'setupId') o[k] = part[k];
+    return JSON.stringify(o);
+  };
+  // Fields that only mean something together: put back together, or not at all.
+  const PAIRS = [['printNextAt', 'printNextFor'], ['makerrunListing', 'makerrun']];
 
   const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
 
@@ -296,7 +311,9 @@
         continue;
       }
       const parts = Array.isArray(row.parts) ? row.parts : [];
-      const part = l.part != null ? parts.find((x) => isObj(x) && String(x.id) === l.part) : parts[l.index];
+      let part;
+      if (l.part != null) part = parts.find((x) => isObj(x) && String(x.id) === l.part);
+      else if (parts.length === l.count && isObj(parts[l.index]) && partSig(parts[l.index]) === l.sig) part = parts[l.index];
       if (!isObj(part) || String(part.printFileId) !== keepId) continue;
       part.printFileId = now(l.from);
       if (l.setupId != null && part.setupId == null) part.setupId = l.setupId;
@@ -310,11 +327,20 @@
     // The kept copy: each field the merge set goes back only if it still
     // holds what the merge put there.
     const kept = models.get(keepId);
+    let listingBack = true;
+    let listingStayed = false;
     if (kept) {
       if (j.keptSuperseded && kept.supersededBy == null) kept.supersededBy = now(j.keptSuperseded);
-      for (const [field, pair] of Object.entries(j.keptSet || {})) {
-        if (!same(kept[field], pair[1])) continue;
-        if (pair[0] == null) delete kept[field]; else kept[field] = copy(pair[0]);
+      const set = j.keptSet || {};
+      const groups = PAIRS.map((g) => g.filter((f) => f in set)).filter((g) => g.length);
+      const paired = new Set(PAIRS.flat());
+      for (const f of Object.keys(set)) if (!paired.has(f)) groups.push([f]);
+      for (const g of groups) {
+        // Every field of the group still as the merge left it, or none moves.
+        const untouched = g.every((f) => same(kept[f], set[f][1]));
+        if (g[0] === 'makerrunListing') listingBack = untouched;
+        if (!untouched) continue;
+        for (const f of g) { if (set[f][0] == null) delete kept[f]; else kept[f] = copy(set[f][0]); }
       }
       if (Array.isArray(kept.tags) && (j.tagsAdded || []).length) {
         const added = new Set(j.tagsAdded.map(String));
@@ -339,7 +365,15 @@
       for (const old of j.locatedHere) if (here.indexOf(now(old)) === -1) here.push(now(old));
       lib.locatedHere = here;
     }
-    return { store: out, ids: map };
+    // A MakerRun listing the shop changed since the merge (a draft
+    // published) stays on the kept copy, and the restored copy does not get
+    // the old one too: one listing on two models is what the merge refuses.
+    if (j.listingFrom && !listingBack) {
+      const restored = models.get(now(j.listingFrom));
+      if (restored) { delete restored.makerrunListing; delete restored.makerrun; }
+      listingStayed = !!(kept && kept.makerrunListing);
+    }
+    return { store: out, ids: map, listingStayed };
   }
 
   /**

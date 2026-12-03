@@ -594,6 +594,8 @@ final class Words {
         "mac.dup_done": ["en": "Duplicates merged: {n} moved to the Trash.", "ar": "دُمجت النسخ المكررة: نُقل {n} إلى سلة المهملات."],
         "mac.dup_undo": ["en": "Undo", "ar": "تراجع"],
         "mac.dup_refused": ["en": "Nothing was changed ({why}).", "ar": "لم يتغيّر شيء ({why})."],
+        "mac.dup_undo_until": ["en": "Undo lasts 10 minutes, or until you quit Khayt.", "ar": "التراجع متاح 10 دقائق، أو حتى تغلق خيط."],
+        "mac.dup_listing_stayed": ["en": "The MakerRun listing changed after the merge, so it stays on the kept copy.", "ar": "تغيّر إدراج MakerRun بعد الدمج، لذا يبقى على النسخة المحتفظ بها."],
         "mac.dup_outside_title": ["en": "Remove copies kept outside the library?", "ar": "إزالة نسخ محفوظة خارج المكتبة؟"],
         "mac.dup_outside_yes": ["en": "Remove from Library", "ar": "إزالة من المكتبة"],
         "mac.dup_no_vault": ["en": "A copy in the Khayt Vault can’t be merged away. Take it out of the Vault first.", "ar": "لا يمكن دمج نسخة موجودة في خزنة خيط. أخرجها من الخزنة أولًا."],

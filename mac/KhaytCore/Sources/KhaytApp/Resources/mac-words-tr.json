@@ -1152,6 +1152,8 @@
  "mac.dup_done": "Kopyalar birleştirildi: {n} Çöp Kutusu’na taşındı.",
  "mac.dup_undo": "Geri al",
  "mac.dup_refused": "Hiçbir şey değişmedi ({why}).",
+ "mac.dup_undo_until": "Geri Al 10 dakika boyunca ya da Khayt’tan çıkana kadar geçerli.",
+ "mac.dup_listing_stayed": "MakerRun ilanı birleştirmeden sonra değişti, bu yüzden tutulan kopyada kalıyor.",
  "mac.dup_outside_title": "Kütüphane dışındaki kopyalar kaldırılsın mı?",
  "mac.dup_outside_yes": "Kütüphaneden kaldır",
  "mac.dup_no_vault": "Khayt Vault’taki bir kopya birleştirilemez. Önce Vault’tan çıkar.",

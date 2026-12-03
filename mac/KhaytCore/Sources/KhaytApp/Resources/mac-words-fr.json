@@ -1152,6 +1152,8 @@
  "mac.dup_done": "Doublons fusionnés : {n} dans la Corbeille.",
  "mac.dup_undo": "Annuler",
  "mac.dup_refused": "Rien n’a été modifié ({why}).",
+ "mac.dup_undo_until": "Annuler reste possible 10 minutes, ou jusqu’à ce que vous quittiez Khayt.",
+ "mac.dup_listing_stayed": "L’annonce MakerRun a changé après la fusion : elle reste sur la copie conservée.",
  "mac.dup_outside_title": "Retirer des copies gardées hors de la bibliothèque ?",
  "mac.dup_outside_yes": "Retirer de la bibliothèque",
  "mac.dup_no_vault": "Une copie dans le Khayt Vault ne peut pas être fusionnée. Retirez-la d’abord du Vault.",

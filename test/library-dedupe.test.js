@@ -176,3 +176,50 @@ test('the suggestion: Same file keeps the most used (prints, then jobs, then old
   assert.deepEqual(D.suggest(book(), ids, 'looksSame', { A: { prints: 9 } }), { keepId: null, deleteIds: [] },
     'a Looks-the-same group is never preselected');
 });
+
+test('Undo never re-points the wrong part: an id-less part is matched by index, count and content (#2952 second read)', () => {
+  const b = book();
+  // J1: the B part (plate 1), then a part already on A (plate 2).
+  b.printLog[0].parts = [{ printFileId: 'B', plate: 1 }, { printFileId: 'A', plate: 2 }];
+  const applied = D.apply(b, { keepId: 'A', deleteIds: ['B'] });
+  const later = JSON.parse(JSON.stringify(applied.store));
+  later.printLog[0].parts.shift(); // the shop removed the relinked part
+  const { store: back } = D.restore(later, applied, { B: 'B2' });
+  assert.deepEqual(back.printLog[0].parts, [{ printFileId: 'A', plate: 2 }], 'a part that always named A was re-pointed');
+  // Untouched, it goes back.
+  const { store: same } = D.restore(applied.store, applied, { B: 'B2' });
+  assert.equal(same.printLog[0].parts[0].printFileId, 'B2');
+  assert.equal(same.printLog[0].parts[1].printFileId, 'A');
+});
+
+test('a listing changed since the merge stays on the kept copy, and the restored copy does not get the old one', () => {
+  const b = book();
+  b.printFiles[1].makerrun = { status: 'draft' };
+  const applied = D.apply(b, { keepId: 'A', deleteIds: ['B'] });
+  const later = JSON.parse(JSON.stringify(applied.store));
+  later.printFiles.find((f) => f.id === 'A').makerrun = { status: 'published' };
+  const r = D.restore(later, applied, { B: 'B2' });
+  const a = r.store.printFiles.find((f) => f.id === 'A');
+  const b2 = r.store.printFiles.find((f) => f.id === 'B2');
+  assert.deepEqual(a.makerrunListing, { slug: 'gear' });
+  assert.deepEqual(a.makerrun, { status: 'published' });
+  assert.equal(b2.makerrunListing, undefined, 'one listing on two models');
+  assert.equal(b2.makerrun, undefined);
+  assert.equal(r.listingStayed, true);
+  // Untouched: it goes back with its model, both fields together.
+  const u = D.restore(applied.store, applied, { B: 'B2' });
+  assert.equal(u.store.printFiles.find((f) => f.id === 'A').makerrunListing, undefined);
+  assert.deepEqual(u.store.printFiles.find((f) => f.id === 'B2').makerrun, { status: 'draft' });
+  assert.equal(u.listingStayed, false);
+});
+
+test('paired fields go back together or not at all: printNextAt with printNextFor', () => {
+  const b = book();
+  b.printFiles[1].printNextFor = 'J1';
+  const applied = D.apply(b, { keepId: 'A', deleteIds: ['B'] });
+  const later = JSON.parse(JSON.stringify(applied.store));
+  later.printFiles.find((f) => f.id === 'A').printNextFor = 'J2';
+  const a = D.restore(later, applied, { B: 'B2' }).store.printFiles.find((f) => f.id === 'A');
+  assert.equal(a.printNextAt, '2026-12-01', 'half a pair was put back');
+  assert.equal(a.printNextFor, 'J2');
+});

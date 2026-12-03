@@ -42,6 +42,8 @@ struct LibraryHealthView: View {
                                 Label(w.callIt("mac.dup_done", ["n": .number(Double(merge.deleted.count))]),
                                       systemImage: "checkmark.circle")
                                     .font(.callout)
+                                Text(w.callIt("mac.dup_undo_until"))
+                                    .font(.caption).foregroundStyle(.secondary)
                                 Spacer(minLength: 8)
                                 Button(w.callIt("mac.dup_undo")) { Task { await shop.undoLibraryMerge() } }
                                     .disabled(!shop.canWrite)
@@ -75,6 +77,8 @@ struct LibraryHealthView: View {
         // Again whenever the book changes: `files` is observed, and its
         // revision (not observed itself) tells one load from the next.
         .task(id: "\(shop.files.count)|\(shop.filesRevision)") { await shop.checkLibraryHealth() }
+        // Online deletes a merge could not finish, tried again.
+        .task { await shop.retryOwedOnlineDeletes() }
         // And when a drive, share or card comes or goes: a model on it is
         // unreachable while it is away and back where it was once it returns.
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
