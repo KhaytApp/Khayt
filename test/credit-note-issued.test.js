@@ -60,3 +60,71 @@ test('creditNoteTitleKey: Credit Note, or under ZATCA the tax kind of the invoic
   assert.equal(R.creditNoteTitleKey({}, { enableZatca: true }), 'doc.simplified_tax_credit_note');
   assert.equal(R.creditNoteTitleKey({ invoiceType: 'standard' }, { enableZatca: true }), 'doc.tax_credit_note');
 });
+
+// ── #2977 read (Dec 4): the date, the language, the shop and the original date are the issued ones ──
+require('../lib/invoice-language.js');   // the REAL language rule, so "byte-identical" means it
+
+const i18nOf = (current) => ({ current, tIn: (l, k) => '{' + l + ':' + k + '}' });
+
+function issueAt(order, settings, lang, extra) {
+  return R.creditNote(order, { amount: 100, reason: 'cracked', now: '2026-12-02T10:00:00.000Z', id: 'CN-a',
+    issued: Object.assign({ clientName: 'Sara Example', invoiceNumber: 'INV-2026-0031', jobRef: 'JOB-31', currencySymbol: 'SAR',
+      titleKey: R.creditNoteTitleKey(order, settings), project: order.project, shopName: 'Atelier Example',
+      invoiceDate: order.date, secondLang: R.creditNoteSecondLanguage(settings, lang) }, extra || {}) }).note;
+}
+
+test('HIGH: a host passing today (both do) still prints the note\'s OWN date on a reprint', () => {
+  const order = { id: 'J1', price: 680, project: 'Desk organiser', date: '2026-11-20' };
+  const settings = { enableZatca: true };
+  const note = issueAt(order, settings, 'en');
+  const atIssue = R.creditNoteHtml(order, note, { settings, i18n: i18nOf('en'), today: '2026-12-02', shopName: 'Atelier Example' }).html;
+  const reprint = R.creditNoteHtml(order, note, { settings, i18n: i18nOf('en'), today: '2027-03-15', shopName: 'Atelier Example', reprint: true }).html;
+  assert.match(reprint, /2026-12-02T10:00:00\.000Z/, 'the issue date');
+  assert.doesNotMatch(reprint, /2027-03-15/, 'never the reprint date');
+  assert.equal(reprint, atIssue, 'byte-identical, with today passed');
+});
+
+test('MED: issued bilingual under ZATCA, reprinted after ZATCA off and "single", a renamed shop and a new invoice date: the same paper', () => {
+  const order = { id: 'J1', price: 680, project: 'Desk organiser', date: '2026-11-20', invoiceType: 'simplified' };
+  const atSettings = { enableZatca: true, invoiceBilingual: 'auto' };
+  assert.equal(R.creditNoteSecondLanguage(atSettings, 'en'), 'ar', 'ZATCA: Arabic second (the real rule)');
+  const note = issueAt(order, atSettings, 'en');
+  const atIssue = R.creditNoteHtml(order, note, { settings: atSettings, i18n: i18nOf('en'), today: '2026-12-02', shopName: 'Atelier Example' }).html;
+  assert.match(atIssue, /\{ar:doc\.simplified_tax_credit_note\}/, 'the Arabic title line, through tIn');
+  // Later: ZATCA off, one language, the shop renamed, the job re-dated.
+  order.date = '2027-01-01';
+  const later = { enableZatca: false, invoiceBilingual: 'single' };
+  assert.equal(R.creditNoteSecondLanguage(later, 'en'), 'none');
+  const reprint = R.creditNoteHtml(order, note, { settings: later, i18n: i18nOf('en'), today: '2027-03-15', shopName: 'Renamed Shop', reprint: true }).html;
+  assert.equal(reprint, atIssue, 'byte-identical: the Arabic line, the shop and the original date kept');
+  assert.doesNotMatch(reprint, /Renamed Shop|2027-01-01/);
+  assert.match(reprint, /2026-11-20/, 'the invoice date it reversed');
+});
+
+test('the second-language decision is data: only a language code or none is kept or honoured', () => {
+  const order = { id: 'J1', price: 50 };
+  const bad = R.creditNote(order, { amount: 5, now: '2026-12-02', id: 'CN-b', issued: { secondLang: 'ar"><script>', clientName: 'X' } }).note;
+  assert.equal(bad.issued.secondLang, undefined);
+  const html = R.creditNoteHtml(order, { id: 'CN-c', amount: 5, issuedAt: '2026-12-02', issued: { secondLang: '../x' } }, { settings: {}, i18n: i18nOf('en') }).html;
+  assert.doesNotMatch(html, /\.\.\/x/);
+});
+
+test('LOW: an old note with no snapshot, REPRINTED, says it shows current details; the same note on issue does not', () => {
+  const order = { id: 'J1', price: 50, project: 'Cup' };
+  const old = { id: 'CN-o', amount: 5, issuedAt: '2026-11-01' };
+  const t = (k) => '[' + k + ']';
+  const reprint = R.creditNoteHtml(order, old, { settings: {}, t, clientName: 'Now Customer', reprint: true }).html;
+  assert.match(reprint, /\[cn\.reprinted_current\]/);
+  assert.match(reprint, /Now Customer/);
+  const first = R.creditNoteHtml(order, old, { settings: {}, t, clientName: 'Now Customer' }).html;
+  assert.doesNotMatch(first, /cn\.reprinted_current/, 'a first print (the Mac today) is not marked');
+  const kept = R.creditNoteHtml(order, issueAt({ id: 'J2', price: 680, project: 'Desk' }, {}, 'en'), { settings: {}, t, reprint: true }).html;
+  assert.doesNotMatch(kept, /cn\.reprinted_current/, 'a note with its snapshot is the paper issued: no mark');
+});
+
+test('the desktop freezes shop, invoice date and second language too', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer/invoicing.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function generateCreditNote('), src.indexOf('function generateDeliveryNote('));
+  assert.match(fn, /shopName: String\(shopName\(\) \|\| ''\),\s*invoiceDate: String\(order\.date \|\| ''\),\s*secondLang: R\.creditNoteSecondLanguage\(settings, i18n\.current\),/);
+  assert.match(fn, /shopName: issued\.shopName, logo: safeBizLogo\(\)/);
+});

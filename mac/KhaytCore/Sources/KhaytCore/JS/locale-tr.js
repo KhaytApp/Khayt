@@ -2890,6 +2890,7 @@
   "mach.downtime_badge": "Duruş planlandı",
   "cn.reversal_of": "Fatura İptali",
   "cn.original_date": "Orijinal tarih",
+  "cn.reprinted_current": "Güncel bilgilerle yeniden yazdırıldı: bu dekont, Khayt düzenlendiği haliyle bir kopyasını saklamadan önce düzenlendi.",
   "exp.recurring": "Yinelenen",
   "exp.recurring_monthly": "Aylık",
   "exp.recurring_quarterly": "Üç aylık",

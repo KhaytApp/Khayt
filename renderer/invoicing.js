@@ -1229,6 +1229,9 @@ function generateCreditNote(order, creditAmount, reason) {
     currencySymbol: String(orderCurrencySymbol(order) || ''),
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
+    shopName: String(shopName() || ''),
+    invoiceDate: String(order.date || ''),
+    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
   };
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
@@ -1238,7 +1241,7 @@ function generateCreditNote(order, creditAmount, reason) {
   const area = $('#invoice-print-area');
   const doc = R.creditNoteHtml(order, out.note, {
     t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
-    shopName: shopName(), logo: safeBizLogo(), BRAND_MARK_SVG,
+    shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
     currencySymbol: escapeHtml(issued.currencySymbol),
     jobRef: issued.jobRef, invoiceNumber: issued.invoiceNumber,
     clientName: issued.clientName, clientSub: issued.clientSub,
