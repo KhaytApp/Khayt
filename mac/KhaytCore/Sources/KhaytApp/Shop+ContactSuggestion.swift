@@ -42,8 +42,10 @@ extension Shop {
     @discardableResult
     func answerSuggestion(_ jobId: Order.ID, link: Bool) async -> String? {
         guard permitted("orders", "edit") else { return words.callIt("mac.lock_not_allowed") }
-        guard let build = source.build else { return words.callIt("mac.move_sample") }
+        guard let build = source.build, let engine else { return words.callIt("mac.move_sample") }
         clearLastOutcome()
+        // Kept because it was used or edited: said, with whose name.
+        var keptWhy: (key: String, name: String)?
         do {
             try await StoreWriter.updateAsync(build) { root in
                 var jobs = Self.rows(root, "printLog")
@@ -61,13 +63,28 @@ extension Shop {
                             ?? Self.plainString(c["name"]) ?? ""
                         if !name.isEmpty { job["client"] = .string(name) }
                     }
-                    // The customer the import made for this request, when the
-                    // job was still on it and nothing else names it.
+                    // The customer the import made for this request goes only
+                    // when the shared rule says nobody used or edited it
+                    // (`madeClientRemovable`: the erase plan's references and
+                    // the `madeAs` snapshot). Otherwise it stays, and is said.
                     if case .string(let made)? = s["madeClientId"], made == old {
-                        let usedElsewhere = jobs.enumerated().contains { k, row in
-                            k != i && { if case .object(let o) = row { return Self.plainString(o["clientId"]) == made }; return false }()
+                        var store: [String: JSONValue] = [:]
+                        for key in ["clients", "printLog", "waitingList", "waitingListHistory",
+                                    "giftCards", "loyaltyLedger"] {
+                            store[key] = root[key] ?? .array([])
                         }
-                        if !usedElsewhere { clients.removeAll { Self.recordId($0) == made } }
+                        // The job as it was, still holding its suggestion.
+                        let verdict = try await engine.madeClientRemovable(store: store, job: jobs[i])
+                        if verdict.ok {
+                            clients.removeAll { Self.recordId($0) == made }
+                        } else if verdict.reason != "none" && verdict.reason != "gone" {
+                            var madeName = ""
+                            if let c = clients.first(where: { Self.recordId($0) == made }), case .object(let o) = c {
+                                madeName = Self.plainString(o["nameEn"]) ?? Self.plainString(o["nameAr"]) ?? ""
+                            }
+                            keptWhy = (verdict.reason == "edited" ? "intake.looks_like_kept_edited"
+                                                                  : "intake.looks_like_kept_used", madeName)
+                        }
                     }
                 }
                 StoreWriter.stamp(&job)
@@ -82,6 +99,7 @@ extension Shop {
             return said
         }
         await load(source)
+        if let keptWhy { moveNotices.append(words.callIt(keptWhy.key, ["name": .string(keptWhy.name)])) }
         return nil
     }
 }

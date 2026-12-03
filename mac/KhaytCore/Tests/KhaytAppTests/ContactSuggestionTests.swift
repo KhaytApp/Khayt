@@ -46,11 +46,42 @@ extension QuoteFormImportTests {
         #expect(s["matched"] == .string("email"))
         #expect(s["preselect"] == .bool(false), "only email AND phone pre-select Link")
         #expect(s["madeClientId"] == job["clientId"])
+        // The made customer as written, for Link's "untouched" check: the
+        // record without what the book moves, and it reads as untouched.
+        guard case .object(let madeAs)? = s["madeAs"] else { Issue.record("no madeAs snapshot"); return }
+        #expect(madeAs["id"] == nil && madeAs["rev"] == nil && madeAs["updatedAt"] == nil)
+        let made = Shop.rows(try scratch.read(), "clients").first { Shop.recordId($0) == Shop.plainString(job["clientId"]) }
+        let engine = try KhaytEngine()
+        let untouched = try await engine.madeClientRemovable(
+            store: ["clients": .array(Shop.rows(try scratch.read(), "clients")), "printLog": .array([.object(job)])],
+            job: .object(job))
+        #expect(untouched.ok, Comment(rawValue: "a fresh import's own customer should be removable: \(untouched.reason) \(String(describing: made))"))
         let clients = Shop.rows(try scratch.read(), "clients")
         #expect(clients.count == 2, "the request should have a customer of its own")
         // Chased by nobody until it is answered.
         let ids = Set(clients.compactMap(Shop.recordId))
         #expect(Shop.suggestionPending(.object(job), clientIds: ids))
+    }
+
+    @Test("the same stranger again, while the first request waits: the customer made then, not a second one")
+    func repeatRequestReusesMadeCustomer() async throws {
+        let engine = try KhaytEngine()
+        let (scratch, first) = try await Self.importBesideSara(Self.typedRequest(email: "sara.q@example.com"))
+        defer { try? FileManager.default.removeItem(at: scratch.dir) }
+        let order = try await Shop.onlineOrder(Self.typedRequest(email: "SARA.Q@example.com"),
+                                               products: [], stock: .object([:]), engine: engine)
+        try await StoreWriter.update(storeURL: scratch.store, owns: { true }, whoHasIt: { nil }) { root in
+            _ = try await Shop.putOnlineOrder(order, input: Self.input, paid: false, into: &root,
+                                              engine: engine, now: Date())
+        }
+        let jobs = try scratch.jobs()
+        #expect(jobs.count == 2)
+        let second = try #require(jobs.first { $0["id"] != first["id"] })
+        #expect(second["clientId"] == first["clientId"], "a second customer was made for the same stranger")
+        #expect(Shop.rows(try scratch.read(), "clients").count == 2, "Sara and one made customer, no more")
+        guard case .object(let s)? = second["contactSuggestion"] else { Issue.record("the second request is not asked"); return }
+        #expect(s["madeClientId"] == first["clientId"])
+        #expect(s["madeAs"] != nil)
     }
 
     @Test("email and phone both a customer's: Link starts chosen, but it is still not linked")
@@ -77,20 +108,72 @@ extension QuoteFormImportTests {
 /// Answering the question through the real `Shop` on a store-backed book.
 extension LibraryEditPerfTests {
 
-    static func suggestionBook() -> [String: JSONValue] {
+    /// The customer the import made, as it was made (`madeAs`).
+    static let madeAs: [String: JSONValue] = [
+        "nameEn": .string("Sara A."), "email": .string("sara.q@example.com"), "source": .string("online"),
+    ]
+
+    static func suggestionBook(edit: ((inout [String: JSONValue]) -> Void)? = nil) -> [String: JSONValue] {
         var root = MoveJobTests.book()
-        root["clients"] = .array([
-            QuoteFormImportTests.sara,
-            .object(["id": .string("CLI-made"), "nameEn": .string("Sara A."), "email": .string("sara.q@example.com")]),
-        ])
+        var made = Self.madeAs
+        made["id"] = .string("CLI-made")
+        root["clients"] = .array([QuoteFormImportTests.sara, .object(made)])
         root["printLog"] = .array([.object([
             "id": .string("Q1"), "project": .string("Phone stand"), "status": .string("quote"),
             "clientId": .string("CLI-made"), "client": .string("Sara A."), "parts": .array([]),
             "contactSuggestion": .object(["clientId": .string("CLI-sara"), "name": .string("Sara Al-Qahtani"),
                                           "matched": .string("email"), "preselect": .bool(false),
-                                          "madeClientId": .string("CLI-made")]),
+                                          "madeClientId": .string("CLI-made"), "madeAs": .object(Self.madeAs)]),
         ])])
+        edit?(&root)
         return root
+    }
+
+    /// Link on `book`: the made customer, kept or not, and what the shop was told.
+    @MainActor static func linkAndRead(_ book: [String: JSONValue]) async throws -> (ids: [String], notices: [String]) {
+        var out: (ids: [String], notices: [String]) = ([], [])
+        try await withPerfBook(book) { shop, url in
+            #expect(await shop.answerSuggestion("Q1", link: true) == nil)
+            let back = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+            guard case .array(let jobs)? = back["printLog"],
+                  case .object(let q)? = jobs.first(where: { Shop.recordId($0) == "Q1" }) else { return }
+            #expect(q["clientId"] == .string("CLI-sara"), "Link did not move the job")
+            out = (Shop.rows(back, "clients").compactMap(Shop.recordId), shop.moveNotices)
+            await shop.settleLibraryWrites()
+        }
+        return out
+    }
+
+    @Test("Link keeps a made customer the shop has EDITED since, and says so (#2961 MED)")
+    @MainActor func linkKeepsEditedMadeCustomer() async throws {
+        let r = try await Self.linkAndRead(Self.suggestionBook { root in
+            guard case .array(var clients)? = root["clients"] else { return }
+            for i in clients.indices {
+                if case .object(var c) = clients[i], c["id"] == .string("CLI-made") {
+                    c["notes"] = .string("Called her — not Sara Al-Qahtani"); clients[i] = .object(c)
+                }
+            }
+            root["clients"] = .array(clients)
+        })
+        #expect(r.ids.contains("CLI-made"), "an edited customer was deleted")
+        #expect(r.notices.contains { $0.contains("Sara A.") }, Comment(rawValue: "not said: \(r.notices)"))
+    }
+
+    @Test("Link keeps a made customer something else USES — another job, a gift card — and says so (#2961 MED)")
+    @MainActor func linkKeepsUsedMadeCustomer() async throws {
+        let usedByJob = try await Self.linkAndRead(Self.suggestionBook { root in
+            guard case .array(var jobs)? = root["printLog"] else { return }
+            jobs.append(.object(["id": .string("J2"), "project": .string("Keyring"), "status": .string("pending"),
+                                 "clientId": .string("CLI-made"), "parts": .array([])]))
+            root["printLog"] = .array(jobs)
+        })
+        #expect(usedByJob.ids.contains("CLI-made"), "a customer another job names was deleted")
+        #expect(!usedByJob.notices.isEmpty)
+        let usedByCard = try await Self.linkAndRead(Self.suggestionBook { root in
+            root["giftCards"] = .array([.object(["id": .string("GC-1"), "code": .string("ABCD"),
+                                                 "issuedTo": .string("CLI-made"), "balance": .number(50)])])
+        })
+        #expect(usedByCard.ids.contains("CLI-made"), "a customer with a gift card was deleted")
     }
 
     @Test("Link moves the job onto the customer and removes the one the import made; Keep separate only drops the question")

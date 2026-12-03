@@ -134,12 +134,11 @@ extension Shop {
                 stamped = []
                 let settings = Self.settings(root)
                 var rows = Self.rows(root, "printLog")
-                let clientIds = Set(Self.rows(root, "clients").compactMap(Self.recordId))
                 for (i, row) in rows.enumerated() {
                     guard let id = Self.recordId(row), wanted.contains(id) else { continue }
-                    // A request still asking "looks like <customer>?" is chased
-                    // by nobody until the shop answers (#2961).
-                    if onlyIfDue, Self.suggestionPending(row, clientIds: clientIds) { continue }
+                    // `followUpDue` (lib/quote-followup.js isDueForFollowUp)
+                    // skips a request still asking "looks like <customer>?"
+                    // (#2961).
                     if onlyIfDue {
                         let due = try await engine.followUpDue(order: row, settings: settings, now: now)
                         if !due { continue }

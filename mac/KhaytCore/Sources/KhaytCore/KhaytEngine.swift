@@ -15577,6 +15577,34 @@ public actor KhaytEngine {
                           as: WebStoreSuggestion?.self)
     }
 
+    /// A repeat typed request from the same stranger: the customer made for
+    /// an earlier request still waiting on its question, matched by exact
+    /// email or phone (`lib/webstore-order.js madeForPending`, #2961). Asked
+    /// only when the request has a suggestion. Nil when there is none.
+    public struct MadeForPending: Decodable, Sendable, Equatable {
+        public let clientId: String
+        public let madeAs: JSONValue?
+    }
+
+    public func madeForPending(_ payload: JSONValue, clients: [JSONValue], printLog: [JSONValue]) throws -> MadeForPending? {
+        try runtime.call2("KhaytWebstoreOrder.madeForPending(ARG0, { clients: ARG1, printLog: ARG2 })",
+                          [payload, .array(clients), .array(printLog)], as: MadeForPending?.self)
+    }
+
+    /// Whether Link may delete the customer the import made for a request
+    /// (`lib/webstore-order.js madeClientRemovable`, #2961): only one nobody
+    /// has used or edited. Decides; never deletes. `reason`: '' (ok),
+    /// 'none' | 'gone' | 'unknown' | 'used' | 'edited'.
+    public struct MadeClientRemovable: Decodable, Sendable, Equatable {
+        public let ok: Bool
+        public let reason: String
+    }
+
+    public func madeClientRemovable(store: [String: JSONValue], job: JSONValue) throws -> MadeClientRemovable {
+        try runtime.call2("KhaytWebstoreOrder.madeClientRemovable(ARG0, ARG1)", [.object(store), job],
+                          as: MadeClientRemovable.self)
+    }
+
     /// One job's progress as the store is told it — the body
     /// docs/handoffs/webstore-order-status.md specifies.
     public struct WebStoreStatus: Codable, Sendable, Equatable {

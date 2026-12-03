@@ -7027,6 +7027,7 @@ final class Words {
     static let borrowed = PrintFactLines.borrowedKeys + [
         // "Looks like <customer>?" on a typed request (#2961, Figma page 32).
         "intake.looks_like_badge", "intake.looks_like_email", "intake.looks_like_phone", "intake.looks_like_both", "intake.looks_like_gave",
+        "intake.looks_like_kept_used", "intake.looks_like_kept_edited",
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",

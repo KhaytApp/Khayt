@@ -475,6 +475,9 @@ extension Shop {
         var clients = rows(root, "clients")
         var clientId: String?
         var newCustomer = false
+        /// The customer this import made, as written — `madeAs` on the job,
+        /// what Link compares to before it may delete it.
+        var madeAs: [String: JSONValue]?
         // ── A TYPED REQUEST IS NEVER PUT ON A CUSTOMER BY ITSELF (#2961) ──
         //
         // Anybody can type a customer's email into a quote form, and the
@@ -484,7 +487,16 @@ extension Shop {
         // remembers who it looks like, for the shop to Link or Keep separate
         // (`contactSuggestion`). Store orders are matched as before.
         let looksLike = try await engine.webStoreSuggestion(order.item.payload, clients: clients)
-        if let who = try await engine.webStoreCustomer(order.item.payload, clients: looksLike == nil ? clients : []) {
+        // The same stranger again, while their first request still waits on
+        // its question: the customer made then, not a second one.
+        let again = looksLike == nil ? nil
+            : try await engine.madeForPending(order.item.payload, clients: clients, printLog: orders)
+        if let again, case .object(let c)? = clients.first(where: { Self.recordId($0) == again.clientId }) {
+            clientId = again.clientId
+            if case .object(let snapshot)? = again.madeAs { madeAs = snapshot }
+            input["clientId"] = .string(again.clientId)
+            input["client"] = .string(plainString(c["nameEn"]) ?? plainString(c["nameAr"]) ?? "")
+        } else if let who = try await engine.webStoreCustomer(order.item.payload, clients: looksLike == nil ? clients : []) {
             clientId = who.clientId
             if clientId == nil, case .object(var record)? = who.create {
                 let id = uid("CLI")
@@ -494,6 +506,12 @@ extension Shop {
                 clients.append(.object(record))
                 clientId = id
                 newCustomer = true
+                // As written, without what the book itself moves (`id`, `rev`,
+                // `updatedAt`): `madeCustomerUntouched` compares the rest, and
+                // this app writes `createdAt` too.
+                var snapshot = record
+                for key in ["id", "rev", "updatedAt"] { snapshot.removeValue(forKey: key) }
+                madeAs = snapshot
             }
             if let clientId {
                 input["clientId"] = .string(clientId)
@@ -518,10 +536,12 @@ extension Shop {
         // Who it looks like, and the customer this import made for it —
         // what Link takes away again if nothing else uses it.
         if let s = looksLike, let made = clientId {
-            record["contactSuggestion"] = .object([
+            var suggestion: [String: JSONValue] = [
                 "clientId": .string(s.clientId), "name": .string(s.name), "matched": .string(s.matched),
                 "preselect": .bool(s.preselect), "madeClientId": .string(made),
-            ])
+            ]
+            if let madeAs { suggestion["madeAs"] = .object(madeAs) }
+            record["contactSuggestion"] = .object(suggestion)
         }
         if let at = order.item.createdAt { record["intakeAt"] = .string(StoreWriter.iso(at)) }
         // ── A REQUEST NOBODY HAS ANSWERED IS NOT A SENT QUOTE ───────────
