@@ -143,6 +143,35 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(waiting, 0, "nothing the cloud sent is pending")
     }
 
+    /// #2934 read: the staff time log (hours and pay) is kept only on an
+    /// OWNER's phone. A manager's sign-in opens the whole book too, but its
+    /// phone keeps none — neither from a whole pull nor folded from a change.
+    func testOnlyAnOwnersPhoneKeepsTheTimeLog() async throws {
+        var base = shop(orders: 1, finished: 0)
+        base["timeEntries"] = .array([.object(["id": .string("T-1"), "date": .string("2026-11-20"),
+                                               "hours": .number(2), "hourlyRate": .number(25), "rev": .number(1)])])
+        try cloud.setBase(base, rev: 3)
+        var manager = session!
+        manager.role = "manager"
+        let (warm, _) = try await sync().pull(manager)
+        XCTAssertNil(try book.read()["timeEntries"], "a manager's phone kept staff pay")
+        try cloud.append(["deltas": .array([.object(["collection": .string("timeEntries"),
+                                                      "record": .object(["id": .string("T-2"), "date": .string("2026-11-21"),
+                                                                         "hours": .number(1), "rev": .number(1)])])]),
+                          "tombstones": .array([])])
+        _ = try await sync().pull(warm)
+        XCTAssertNil(try book.read()["timeEntries"], "folded in from a change")
+        XCTAssertFalse(CloudSync.foldable(owner: false).contains("timeEntries"))
+        XCTAssertTrue(CloudSync.foldable(owner: true).contains("timeEntries"))
+
+        try FileManager.default.removeItem(at: dir)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        _ = try await sync().pull(session)
+        guard case .array(let kept)? = try book.read()["timeEntries"] else { return XCTFail("the owner's phone has none") }
+        XCTAssertFalse(kept.isEmpty)
+    }
+
     func testAFirstPullKeepsWhatWasChangedHereAndNotSent() async throws {
         // A phone that worked offline against the Mac, then signs in to the cloud.
         try book.replace(with: shop(orders: 2, finished: 0), scope: nil)

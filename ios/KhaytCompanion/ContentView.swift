@@ -32,21 +32,28 @@ struct ContentView: View {
         // "Open in Khayt" from WhatsApp, Mail or Files: a model to quote.
         .onOpenURL { url in
             // A widget, a Live Activity or a shared link: khayt://, the Mac's shapes.
-            if let link = OrdersNavigationState.link(url) {
-                switch link {
-                case .job(let id): ordersNav.openOrder(id: id)
-                case .tab(let tab): selectedTab = tab
-                case .orders(let stage): ordersNav.openOrders(filter: stage)
-                }
-                return
-            }
+            if let link = OrdersNavigationState.link(url) { follow(link); return }
             guard url.isFileURL, KhaytAPIClient.modelExtensions.contains(url.pathExtension.lowercased()),
                   let copy = QuotedFile.copy(url) else { return }
             selectedTab = 0
             ordersNav.quoteFileRequest = copy
         }
+        // A spool tag's universal link, tapped with the app closed. Arrives
+        // only once the app has Associated Domains for khaytapp.com.
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL, let link = OrdersNavigationState.link(url) { follow(link) }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { applyPendingTab() }
+        }
+    }
+
+    private func follow(_ link: OrdersNavigationState.Link) {
+        switch link {
+        case .job(let id): ordersNav.openOrder(id: id)
+        case .spool(let id): selectedTab = 2; ordersNav.openSpool(id: id)
+        case .tab(let tab): selectedTab = tab
+        case .orders(let stage): ordersNav.openOrders(filter: stage)
         }
     }
 

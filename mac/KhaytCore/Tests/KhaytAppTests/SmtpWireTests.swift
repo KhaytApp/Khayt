@@ -332,6 +332,36 @@ struct SmtpWireTests {
         #expect(try #require(heard.body).contains(".Thanks for your order"))
     }
 
+    /// #2937's read (Dec 3): `read` passes anything below 400, so a server
+    /// that answered the dot with a 354 was counted as an email sent.
+    @Test("only a 2xx after the dot is a sent message; a 354 there is a failure")
+    func dotNeedsTwoHundred() async throws {
+        SmtpClient.Trust.acceptAnyCertificate = true
+        SmtpClient.patience = Self.patience
+        defer {
+            SmtpClient.Trust.acceptAnyCertificate = false
+            SmtpClient.patience = SmtpClient.timeout
+        }
+        guard let fake = try await Fake.start(mode: "lazydot") else {
+            Issue.record("could not start the fake SMTP server"); return
+        }
+        var refusedCode: Int?
+        do {
+            try await SmtpClient.converse(Self.mail, relay: Self.relay(port: fake.port, secure: true))
+        } catch SmtpClient.Failure.refused(let code, _) {
+            refusedCode = code
+        }
+        _ = try? fake.finish()
+        #expect(refusedCode == 354, "a 354 after the dot was taken for a sent email")
+        // And the rule itself, without a server.
+        for code in [200, 250, 299] {
+            #expect(Smtp.replyIsComplete("\(code) ok\r\n")?.accepted == true, "\(code)")
+        }
+        for code in [101, 199, 300, 354, 421, 550] {
+            #expect(Smtp.replyIsComplete("\(code) x\r\n")?.accepted == false, "\(code)")
+        }
+    }
+
     @Test("a server that will not encrypt gets no password")
     func refusesToLeakThePassword() async throws {
         SmtpClient.Trust.acceptAnyCertificate = true

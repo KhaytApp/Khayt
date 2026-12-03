@@ -7,6 +7,8 @@ struct WriteNFCTagSheet: View {
 
     let draft: SpoolDraft
     var suggestedStandard: NFCFilamentStandard?
+    /// A spool already on the shelf: its link goes on the tag too.
+    var spoolId: String?
 
     @State private var selectedStandard: NFCFilamentStandard = .openTag3D
     @State private var encodeError: String?
@@ -169,7 +171,7 @@ struct WriteNFCTagSheet: View {
         encodeError = nil
         hasStartedWrite = true
         do {
-            let message = try NFCEncoder.encode(draft: draft, standard: selectedStandard)
+            let message = try NFCEncoder.encode(draft: draft, standard: selectedStandard, spoolId: spoolId)
             nfc.beginWrite(message: message)
         } catch {
             encodeError = error.localizedDescription

@@ -224,7 +224,11 @@ struct CloudSync {
             // The cut and the library copy go over the WHOLE book, off the
             // main actor (`OffMain`); this type is @MainActor.
             let store = whole.store
-            let taken = try await OffMain.run { BookScope.take(from: store, now: now) }
+            // The time log (staff pay, `BookScope.ownerOnly`) is kept only on an
+            // OWNER's phone (#2934 read): a manager's sign-in opens the whole
+            // book too, but its phone keeps what a manager's book holds.
+            let owner = s.role == "owner"
+            let taken = try await OffMain.run { BookScope.take(from: store, now: now, owner: owner) }
             // An empty copy over a book that holds something is data loss
             // whichever shop it is, so the same shop is refused it too.
             // "Empty" is the shop's core collections only (`core`): a new
@@ -259,7 +263,7 @@ struct CloudSync {
         // folded in grew the cut book by everything the shop touched. Only
         // the working set and what this phone writes itself go in. The
         // library copy below takes `printFiles` from the full payloads.
-        let forBook = payloads.map { Self.within(Self.foldable, $0) }
+        let forBook = payloads.map { Self.within(Self.foldable(owner: s.role == "owner"), $0) }
         // Checked before the book is touched: changes folded into the book but
         // not the baseline would read as this phone's own, and be sent back.
         if case .unreadable = book.readBaseline() { throw CompanionBook.Failure.baselineUnreadable }
@@ -350,8 +354,9 @@ struct CloudSync {
     }
 
     /// The collections a cloud change may fold into the phone's book.
-    nonisolated static let foldable: Set<String> =
-        Set(BookScope.workingSet.map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+    nonisolated static func foldable(owner: Bool) -> Set<String> {
+        Set(BookScope.collections(owner: owner).map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+    }
 
     /// A delta payload with only the changes and deletes to `collections`.
     nonisolated static func within(_ collections: Set<String>, _ payload: [String: JSONValue]) -> [String: JSONValue] {

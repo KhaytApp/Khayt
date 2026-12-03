@@ -1,0 +1,1 @@
+- iPhone: changes made on the phone while away from the shop are sent without opening the app again: when you leave the app, in a background refresh iOS runs later, and as soon as the network comes back while the app is running.

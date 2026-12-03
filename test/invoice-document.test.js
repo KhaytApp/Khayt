@@ -493,3 +493,151 @@ test('every language names the stamps', () => {
     }
   }
 });
+
+// ── feature review, Dec 3 (+ #2930 read): what the invoice is called, and the buyer's numbers ──
+
+const D = require('../lib/invoice-document');
+const titleOf = (html) => { const m = html.match(/<div class="title">([^<]*)</); return m ? m[1] : ''; };
+const titleArOf = (html) => { const m = html.match(/<div class="title-ar[^"]*">([^<]*)</); return m ? m[1] : ''; };
+const B2B = { id: 'C2', name: 'Acme Trading', phone: '+966 50 111 2222', cr: '1010123456', vat: '300000000000003' };
+const ZATCA = Object.assign({}, SHOP, { enableZatca: true });
+const billTo = (html) => html.match(/<div class="bill-to">[\s\S]*?<\/div>\s*<\/div>/)[0];
+
+test('the title is the type the ZATCA XML reports: simplified today, whoever the buyer is', () => {
+  // renderer/invoicing.js writes InvoiceTypeCode 0200000 (simplified) for every invoice; the
+  // title must never say "Tax invoice" on one reported as simplified.
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'invoicing.js'), 'utf8');
+  assert.match(src, /0200000/, 'the XML still reports simplified');
+  assert.doesNotMatch(src, /0100000/, 'if the XML ever reports standard, this test and the title rule change together');
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: ZATCA, clients: [B2B] })), 'Simplified tax invoice', 'a buyer with a VAT number too');
+  assert.equal(titleOf(render(Object.assign({}, ORDER), { settings: ZATCA, clients: [] })), 'Simplified tax invoice');
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2', invoiceType: 'standard' }), { settings: ZATCA, clients: [B2B] })), 'Tax invoice', 'only a job issued as standard (Phase 2)');
+  assert.equal(D.invoiceTitleKeyOf({}, ZATCA), 'doc.simplified_tax_invoice');
+});
+
+test('a shop without ZATCA still prints "Invoice"', () => {
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [B2B] })), 'Invoice');
+});
+
+test('Arabic and bilingual: the second title is the Arabic simplified tax invoice', () => {
+  const html = render(Object.assign({}, ORDER), { settings: ZATCA, clients: [] });
+  assert.equal(titleArOf(html), 'فاتورة ضريبية مبسطة');
+});
+
+test('the buyer\'s CR and VAT number print under their name, isolated for Arabic', () => {
+  const block = billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [B2B] }));
+  assert.match(block, /<bdi>CR 1010123456<\/bdi>/);
+  assert.match(block, /<bdi>VAT 300000000000003<\/bdi>/);
+  const none = billTo(render(Object.assign({}, ORDER, { clientId: 'C1' }), { settings: SHOP, clients: [ACME] }));
+  assert.doesNotMatch(none, /CR |VAT /, 'nothing printed for a customer without them');
+});
+
+test('a reprint after the customer\'s record changes prints what was issued (the stamp)', () => {
+  const order = Object.assign({}, ORDER, { clientId: 'C2' });
+  D.stampInvoiceParty(order, B2B, ZATCA);
+  assert.deepEqual(order.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(order.invoiceType, 'simplified');
+  const edited = Object.assign({}, B2B, { vat: '311111111111113', cr: '' });
+  const block = billTo(render(order, { settings: ZATCA, clients: [edited] }));
+  assert.match(block, /VAT 300000000000003/, 'the VAT number it was issued with');
+  assert.doesNotMatch(block, /311111111111113/);
+  D.stampInvoiceParty(order, edited, ZATCA);
+  assert.equal(order.invoiceBuyer.vat, '300000000000003', 'a stamped invoice is never re-stamped');
+  // An invoice issued before the stamp existed reads the record, as it always did.
+  assert.match(billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [edited] })), /VAT 311111111111113/);
+});
+
+test('under ZATCA a malformed VAT number is never printed (15 digits, 3…3)', () => {
+  assert.equal(D.isValidSaudiVat('300000000000003'), true);
+  for (const bad of ['30000000000003', '3000000000000033', '100000000000003', '300000000000001', '3000000000O0003', '']) assert.equal(D.isValidSaudiVat(bad), false, bad);
+  const bad = Object.assign({}, B2B, { vat: '12345' });
+  assert.doesNotMatch(billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: ZATCA, clients: [bad] })), /VAT 12345/);
+  assert.match(billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [bad] })), /VAT 12345/, 'elsewhere it prints as entered');
+  assert.deepEqual(D.buyerPartyOf(bad, ZATCA), { cr: '1010123456', vat: '' });
+});
+
+test('a ZATCA credit note mirrors the invoice it reverses: a simplified tax credit note', () => {
+  const R = require('../lib/invoice-reversal');
+  const t = (k) => ({ 'doc.credit_note': 'Credit Note', 'doc.simplified_tax_credit_note': 'Simplified tax credit note', 'doc.tax_credit_note': 'Tax credit note' }[k] || k);
+  const note = { id: 'n1', amount: 10, issuedAt: '2026-12-03T00:00:00.000Z' };
+  const zatca = R.creditNoteHtml({ id: 'J', project: 'P' }, note, { t, settings: { enableZatca: true } }).html;
+  assert.match(zatca, /<div class="title"[^>]*>Simplified tax credit note</);
+  const plain = R.creditNoteHtml({ id: 'J', project: 'P' }, note, { t, settings: {} }).html;
+  assert.match(plain, /<div class="title"[^>]*>Credit Note</);
+});
+
+test('the titles and the VAT message exist in all nine languages', () => {
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    require(`../renderer/locales/${lang}.js`);
+    const L = globalThis.KhaytLocales[lang];
+    for (const k of ['doc.tax_invoice', 'doc.simplified_tax_invoice', 'doc.tax_credit_note', 'doc.simplified_tax_credit_note', 'ce.vat_not_saudi']) {
+      assert.ok(typeof L[k] === 'string' && L[k].trim(), `${lang} ${k}`);
+    }
+  }
+  assert.equal(globalThis.KhaytLocales.ar['doc.simplified_tax_credit_note'], 'إشعار دائن ضريبي مبسط');
+});
+
+// ── #2930 second read: every way a number is given stamps, the Mac included; a GCC number saves ──
+
+const ON = require('../lib/order-new');
+
+test('ensureInvoiceNumber stamps the buyer and the kind when it gives a number (with the book\'s customers)', () => {
+  const order = { id: 'QUO-2026-0001', status: 'completed', clientId: 'C2', quoteAcceptedAt: '2026-12-01' };
+  const settings = Object.assign({}, ZATCA, { invNumNext: 3, invNumYear: 2026 });
+  const n = ON.ensureInvoiceNumber(order, settings, 2026, [], [B2B]);
+  assert.ok(n);
+  assert.deepEqual(order.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(order.invoiceType, 'simplified');
+  const bare = { id: 'QUO-2026-0002', status: 'completed', clientId: 'C2', quoteAcceptedAt: '2026-12-01' };
+  ON.ensureInvoiceNumber(bare, Object.assign({}, settings), 2026, []);
+  assert.equal(bare.invoiceBuyer, undefined, 'without the customers: the buyer is read from the record as before');
+  assert.equal(bare.invoiceType, 'simplified', 'the kind is stamped all the same');
+});
+
+test('the New Order path stamps: a new invoice carries the buyer as issued; a quote does not', () => {
+  for (const f of ['pricing', 'calculator-cost', 'working-week']) require(`../lib/${f}`);
+  const settings = Object.assign({}, ZATCA, { invNumNext: 1, invNumYear: 2026 });
+  const input = { project: 'Brackets', clientId: 'C2', parts: [{ name: 'A', printTime: 1, weightG: 10, qty: 1 }] };
+  const made = ON.newOrder(input, { settings, orders: [], clients: [B2B], now: new Date('2026-12-03T10:00:00') });
+  assert.ok(made.invoiceNum);
+  assert.deepEqual(made.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(made.invoiceType, 'simplified');
+  const quote = ON.newOrder(Object.assign({}, input, { asQuote: true }), { settings, orders: [], clients: [B2B], now: new Date('2026-12-03T10:00:00') });
+  assert.equal(quote.invoiceBuyer, undefined, 'a quote is not an invoice: nothing stamped');
+});
+
+test('a recurring order is stamped when it is made', () => {
+  require('../lib/record-duplicate');
+  const R = require('../lib/recurring-orders');
+  const template = { id: 'T1', project: 'Monthly', clientId: 'C2', status: 'completed', parts: [], price: 50 };
+  const client = Object.assign({}, B2B, { recurring: { enabled: true, interval: 'monthly', nextDue: '2026-12-01', templateOrderId: 'T1' } });
+  const orders = [template];
+  const out = R.run([client], orders, { settings: Object.assign({}, ZATCA, { invNumNext: 9, invNumYear: 2026 }), now: new Date('2026-12-03T10:00:00'), tokens: ['tok1', 'tok2'], uid: (p) => p + '1' });
+  const made = (out.created || [])[0];
+  assert.ok(made, 'a job is made: ' + JSON.stringify(Object.keys(out)));
+  assert.deepEqual(made.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(made.invoiceType, 'simplified');
+});
+
+test('a GCC VAT number (a UAE TRN) is kept and the customer saved, with a warning; it never prints on a ZATCA invoice', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'clients.js'), 'utf8');
+  const at = src.indexOf("KhaytInvoiceDocument.isValidSaudiVat(vatTyped)");
+  assert.ok(at > 0);
+  const block = src.slice(at, src.indexOf('}', at) + 1);
+  assert.match(block, /toast\(t\('ce\.vat_not_saudi'\), 'warning'/, 'a warning');
+  assert.doesNotMatch(block, /return false/, 'not a refusal: the customer is saved');
+  const uae = Object.assign({}, B2B, { vat: '100123456789003' });
+  assert.equal(D.isValidSaudiVat(uae.vat), false);
+  assert.equal(D.buyerPartyOf(uae, ZATCA).vat, '', 'kept on the record, not printed under ZATCA');
+  assert.equal(D.buyerPartyOf(uae, SHOP).vat, '100123456789003', 'printed elsewhere');
+});
+
+test('no customers, an empty list or a customer not found stamps the kind only, never an empty buyer (#2930 third read)', () => {
+  const S = () => Object.assign({}, ZATCA, { invNumNext: 5, invNumYear: 2026 });
+  for (const clients of [undefined, [], [{ id: 'someone-else', vat: '300000000000003' }]]) {
+    const order = { id: 'QUO-2026-0005', status: 'completed', clientId: 'C2', quoteAcceptedAt: '2026-12-01' };
+    assert.ok(ON.ensureInvoiceNumber(order, S(), 2026, [], clients));
+    assert.equal(order.invoiceBuyer, undefined, JSON.stringify(clients));
+    assert.equal(order.invoiceType, 'simplified');
+  }
+});

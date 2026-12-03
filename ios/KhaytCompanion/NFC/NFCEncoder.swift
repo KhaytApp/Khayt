@@ -59,7 +59,19 @@ enum NFCEncoder {
         "PVA": 20, "PEKK": 21, "PEEK": 22
     ]
 
-    static func encode(draft: SpoolDraft, standard: NFCFilamentStandard) throws -> NFCNDEFMessage {
+    /// The link a tag carries to its spool: a universal link, because iOS's
+    /// background tag reading opens no custom scheme (Apple, "Adding Support
+    /// for Background Tag Reading"). The app reads `khayt://spool/<id>` too.
+    static func spoolLink(_ id: String) -> URL? {
+        guard !id.isEmpty, let safe = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"]))
+        else { return nil }
+        return URL(string: "https://khaytapp.com/s/" + safe)
+    }
+
+    /// With `spoolId`, the spool's link goes on the tag as a SECOND record:
+    /// a printer's reader takes the filament record first, and iOS looks for
+    /// the first URI record wherever it is.
+    static func encode(draft: SpoolDraft, standard: NFCFilamentStandard, spoolId: String? = nil) throws -> NFCNDEFMessage {
         let payload: [UInt8]
         switch standard {
         case .openSpool:
@@ -81,7 +93,13 @@ enum NFCEncoder {
             identifier: Data(),
             payload: Data(payload)
         )
-        return NFCNDEFMessage(records: [record])
+        guard let spoolId, let url = spoolLink(spoolId), let link = NFCNDEFPayload.wellKnownTypeURIPayload(url: url) else {
+            return NFCNDEFMessage(records: [record])
+        }
+        guard payload.count + link.payload.count <= maxNDEFPayload else {
+            throw NFCEncodeError.payloadTooLarge(payload.count + link.payload.count)
+        }
+        return NFCNDEFMessage(records: [record, link])
     }
 
     // MARK: - OpenSpool
