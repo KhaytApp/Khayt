@@ -184,3 +184,9 @@ test('#2960 final read: several receipts are said as the total, how many, and th
   assert.deepEqual(said.pop(), ['jp.pav_line_many', { amount: 'SAR 400', n: 2, date: '2026-12-02' }]);
   assert.match(read('renderer/analytics.js'), /flow\.totals\.undatedOut > 0 \? `<p[^`]*an\.cf_undated_out/);
 });
+
+test('a duplicate of a job never copies its carry (nor any money): the copy starts unpaid', () => {
+  const D = require('../lib/record-duplicate.js');
+  const copy = D.job({ id: 'N', status: 'completed', price: 500, carriedFrom: { jobId: 'V', amount: 300, id: 'c' }, paidAmount: 100, paidAfterVoid: { amount: 5 } });
+  assert.deepEqual(Object.keys(copy).filter((k) => /carr|paid/i.test(k)), []);
+});
