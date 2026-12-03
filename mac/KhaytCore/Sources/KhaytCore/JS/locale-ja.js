@@ -1382,6 +1382,8 @@
   "queue.post": "後処理",
   "queue.qc": "品質検査",
   "queue.completed": "完了",
+  "board.drag_confirm": "「{job}」を{stage}に移動しますか？この段階で送信されるものはすぐに送られます：お客様へのメッセージ、Webhook、完了時は在庫の差し引き。",
+  "board.drag_move": "移動",
   "queue.shipped": "発送済み",
   "queue.shipped_col": "発送済み",
   "queue.mark_shipped": "発送済みにする",

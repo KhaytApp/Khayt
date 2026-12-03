@@ -1382,6 +1382,8 @@
   "queue.post": "Post-Processing",
   "queue.qc": "QC",
   "queue.completed": "Completed",
+  "board.drag_confirm": "Move “{job}” to {stage}? Anything that stage sends goes out now: the customer’s message, webhooks and, on Completed, the stock deduction.",
+  "board.drag_move": "Move",
   "queue.shipped": "Shipped",
   "queue.shipped_col": "Shipped",
   "queue.mark_shipped": "Mark shipped",
