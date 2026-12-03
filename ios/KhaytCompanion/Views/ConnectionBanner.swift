@@ -65,8 +65,6 @@ struct ConnectionBanner: View {
         } else if settings.needsPairAgain {
             pairAgainStrip
                 .sheet(isPresented: $pairingAgain) { PairAgainSheet() }
-        } else if let note = api.notKeptOnMac {
-            notKeptStrip(note)
         } else if !api.canWrite {
             // A viewer's cloud sign-in, no Mac: every screen says it reads only.
             ReadOnlyNote()
@@ -80,22 +78,27 @@ struct ConnectionBanner: View {
                   title: L10n.tr("connection.unauthorized"), line: L10n.tr("connection.banner.pin"),
                   action: true)
         } else {
-            switch (api.holdsBook, health.macInReach) {
-            case (true, true):
-                if api.pendingCount > 0 {
-                    strip(tint: api.macRefused == nil ? KhaytDesign.note : KhaytDesign.attention, loud: false,
-                          title: pending, line: api.macRefused, action: false)
+            // Below the urgent strips (the PIN, the Mac moved, pair again),
+            // and under the pending one rather than in its place (#2914 N3).
+            VStack(spacing: 0) {
+                switch (api.holdsBook, health.macInReach) {
+                case (true, true):
+                    if api.pendingCount > 0 {
+                        strip(tint: api.macRefused == nil ? KhaytDesign.note : KhaytDesign.attention, loud: false,
+                              title: pending, line: api.macRefused, action: false)
+                    }
+                case (true, false):
+                    strip(tint: KhaytDesign.note, loud: false, title: asOf,
+                          line: api.pendingCount > 0 ? pending : nil, action: true)
+                case (false, true):
+                    strip(tint: KhaytDesign.note, loud: false, title: L10n.tr("connection.live_only"),
+                          line: nil, action: false)
+                case (false, false):
+                    strip(tint: KhaytDesign.late, loud: true,
+                          title: L10n.tr("connection.unreachable"), line: L10n.tr("connection.banner.unreachable"),
+                          action: true)
                 }
-            case (true, false):
-                strip(tint: KhaytDesign.note, loud: false, title: asOf,
-                      line: api.pendingCount > 0 ? pending : nil, action: true)
-            case (false, true):
-                strip(tint: KhaytDesign.note, loud: false, title: L10n.tr("connection.live_only"),
-                      line: nil, action: false)
-            case (false, false):
-                strip(tint: KhaytDesign.late, loud: true,
-                      title: L10n.tr("connection.unreachable"), line: L10n.tr("connection.banner.unreachable"),
-                      action: true)
+                if let note = api.notKeptOnMac { notKeptStrip(note) }
             }
         }
     }

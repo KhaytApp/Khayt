@@ -200,6 +200,52 @@ function disableWebhookSubscription(subId, reason) {
 /** Deliveries held by "make no internet calls", by body id: the one minute timer each waits on. */
 const heldWebhookTimers = new Map();
 
+/**
+ * The subscription a later try goes to, AS IT IS NOW, or null when it no longer wants the event
+ * (#2921 read, Dec 3): gone or switched off, webhooks switched off for the shop, or no longer
+ * listening to this event. The legacy event webhook has its own switch and its own event names on
+ * the wire: it is listed only while that switch is on, and that is its test.
+ */
+function webhookStillWants(subId, event) {
+  return webhookDropReason(subId, event) ? null : liveWebhookSubscriptions().find((x) => x && x.id === subId);
+}
+
+/**
+ * Why a later try is no longer wanted, or null when it still is (#2936 read): 'webhooks off' (the
+ * shop's switch), 'subscription off' (gone or switched off) or 'event no longer wanted'. The legacy
+ * event webhook is derived only while its own switch is on, and has a switch per event
+ * (settings.eventWebhooks.events: created, status, paid); its bodies are named order.<switch>.
+ */
+function webhookDropReason(subId, event) {
+  const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
+  const live = liveWebhookSubscriptions().find((x) => x && x.id === subId);
+  const legacy = Bus && Bus.isEventWebhook && Bus.isEventWebhook(live || { id: subId });
+  if (!legacy && !(settings.webhooks && settings.webhooks.enabled)) return 'webhooks off';
+  if (!live || live.enabled === false) return 'subscription off';
+  if (legacy) {
+    const sw = String(event || '').replace(/^order\./, '');
+    const switches = (settings.eventWebhooks && settings.eventWebhooks.events) || {};
+    return sw && switches[sw] === false ? 'event no longer wanted' : null;
+  }
+  if (event && Array.isArray(live.events) && !live.events.includes(event)) return 'event no longer wanted';
+  return null;
+}
+
+/**
+ * A retry given up because nothing wants it any more: its last log line says so ('dropped' and the
+ * reason) rather than staying 'retrying' for ever, and it leaves the queue (#2936 read).
+ */
+function dropWebhookDelivery(entry, reason) {
+  const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
+  if (Bus) {
+    recordWebhookDelivery(Bus.deliveryRecord({
+      id: entry.id, subscriptionId: entry.subscriptionId, event: entry.event, at: new Date().toISOString(),
+      status: 'dropped', httpStatus: null, attempts: entry.attempts || 1, error: reason, payload: entry.payload || {},
+    }));
+  }
+  clearPendingWebhook(entry.id);
+}
+
 /** Deliver one body to one subscription, retrying per the bus policy. */
 /**
  * `firstAttemptAt`: when this delivery's first try failed (ISO), carried through every retry and
@@ -237,20 +283,23 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
   // memory. Re-saving it moved only its nextAttemptAt, and wrote the whole book each minute.
   // A launch re-arms it from what was saved (resumePendingWebhooks).
   if (blocked) {
+    // Already held (Resend on a log row, or a move's fixed id queued again): its one timer stands,
+    // at the attempt it was held with. Saving this call's attempt first left memory and disk
+    // disagreeing, and a restart reset the tries (#2921 read).
+    if (heldWebhookTimers.has(body.id)) return;
     const saved = typeof Bus.alreadyPending === 'function'
       && Bus.alreadyPending((settings.webhooks || {}).pending, body.id, attempt, startedAt);
     if (!saved) persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
     // ONE minute-loop per delivery (#2894 follow-up): a second call for a delivery already held
     // (Resend pressed twice while the switch is on) used to arm a second loop, and the consumer
     // got it twice once the switch went off.
-    if (heldWebhookTimers.has(body.id)) return;
     heldWebhookTimers.set(body.id, setTimeout(() => {
       heldWebhookTimers.delete(body.id);
       // The subscription as it is NOW: one switched off, deleted or edited while this waited is
       // not sent the old one (it kept the `sub` it was held with).
-      const live = liveWebhookSubscriptions().find((x) => x && x.id === sub.id);
-      if (!live || live.enabled === false) { clearPendingWebhook(body.id); return; }
-      deliverWebhook(live, body, attempt, startedAt || undefined);
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt, startedAt || undefined);
     }, 60_000));
     return;
   }
@@ -272,7 +321,12 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
     const delay = Bus.backoffDelayMs(attempt + 1);
     // Persist the retry BEFORE arming the timer, so a quit mid-backoff resumes on launch.
     persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt: attempt + 1, firstAttemptAt: firstAt }, delay);
-    setTimeout(() => { deliverWebhook(sub, body, attempt + 1, firstAt); }, delay);
+    setTimeout(() => {
+      // The subscription as it is when the retry fires, not as it was at the failure.
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt + 1, firstAt);
+    }, delay);
   } else {
     clearPendingWebhook(body.id);
     toast((t('webhook.failed') || 'Webhook failed') + `: ${body.event}`, 'warning', 4000);
@@ -311,8 +365,9 @@ function resumePendingWebhooks() {
   // survive a restart; they used to be dropped at boot for want of a match.
   const subById = new Map(liveWebhookSubscriptions().map(s => [s.id, s]));
   const fire = (p) => {
-    const sub = subById.get(p.subscriptionId);
-    if (!sub || sub.enabled === false) { clearPendingWebhook(p.id); return; }
+    const why = subById.get(p.subscriptionId) ? webhookDropReason(p.subscriptionId, p.event) : 'subscription off';
+    if (why) { dropWebhookDelivery({ id: p.id, subscriptionId: p.subscriptionId, event: p.event, attempts: p.attempt, payload: p.payload }, why); return; }
+    const sub = webhookStillWants(p.subscriptionId, p.event);
     if (Bus.isEventWebhook && Bus.isEventWebhook(sub)) { deliverWebhook(sub, p.payload || {}, p.attempt || 1, p.firstAttemptAt); return; }
     deliverWebhook(sub, { id: p.id, event: p.event, version: 1, timestamp: new Date().toISOString(), payload: p.payload || {} }, p.attempt || 1, p.firstAttemptAt);
   };
@@ -1628,6 +1683,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
   const amount = fmtMoneyIn(out.amount, code);
   if (out.outcome === 'recorded') {
     runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
+    if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
     // Undo for the one case the rule cannot see: the same deposit typed in by
     // hand more than a few days apart. The note stays, marked undone, so no
     // later check records it again.
@@ -2463,6 +2519,9 @@ function trackShipment(trackingNumber, carrier) {
     if (r && r.code === 'missing-early') return t('intake.file_missing_early');
     if (r && r.code === 'write') return t('intake.kept_not_saved');
     if (r && r.code === 'unconfirmed') return t('intake.save_unconfirmed');
+    if (r && r.code === 'claimed') return t('intake.claimed_elsewhere');
+    if (r && r.code === 'gone') return t('intake.gone_elsewhere');
+    if (r && r.code === 'claim-error') return t('intake.claim_unanswered');
     return t('intake.kept_not_saved');
   }
 
@@ -2481,7 +2540,133 @@ function trackShipment(trackingNumber, carrier) {
    * ('unconfirmed': automatic only — the quote is made, the save could not
    * confirm it reached the disk, so the request is kept).
    */
+  // This computer, as Khayt Cloud's intake claim knows it: a random id kept per
+  // computer (as the automatic import's switch is), never anything about it.
+  function intakeDevice() {
+    const KEY = 'khayt.intake.device';
+    try {
+      let d = global.localStorage.getItem(KEY);
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(d || '')) {
+        const b = crypto.getRandomValues(new Uint8Array(12));
+        d = 'pc-' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        global.localStorage.setItem(KEY, d);
+      }
+      return d;
+    } catch { return null; }
+  }
+
+  /**
+   * Import one request, held by this computer while it does: two of a shop's
+   * computers (or one's automatic import and another's button) never both make
+   * it a quote. Khayt Cloud says who holds it (POST /intake/{id}/claim); one
+   * from before claims answers `no-route`, and the import goes on as it always
+   * did. An import that made no quote (its file could not be taken) lets go at
+   * once, so another computer, or a person, need not wait out the hold.
+   */
   async function takeIntakeAsQuote(it, c, automatic) {
+    const api = window.hubAPI || {};
+    const device = typeof api.cloudIntakeClaim === 'function' ? intakeDevice() : null;
+    const ask = { url: c.url, shopId: c.shopId, token: c.token, id: it.id, device };
+    let held = false;
+    if (device) {
+      let cl;
+      try { cl = await api.cloudIntakeClaim(ask); } catch (e) { cl = { ok: false, reason: 'error', error: String((e && e.message) || e) }; }
+      const reason = cl && cl.ok ? 'held' : (cl && cl.reason) || 'error';
+      if (reason !== 'error') claimErrorSince.delete(it.id);
+      if (reason === 'held') held = true;
+      else if (reason === 'claimed') return { ok: false, code: 'claimed' };
+      else if (reason === 'gone') return { ok: false, code: 'gone' };
+      else if (reason !== 'no-route') {
+        // The cloud did not say who holds it (a 5xx, 401/403, 429, a timeout,
+        // the outbound gate). Another computer may hold it, so this one waits,
+        // as for 'claimed'. Only a claim that has failed for this request for
+        // an hour gives way, so a broken claim endpoint cannot stall the shop's
+        // requests for good. Only `no-route` (a Khayt Cloud from before claims)
+        // imports unheld at once.
+        const now = Date.now();
+        if (!claimErrorSince.has(it.id)) claimErrorSince.set(it.id, now);
+        if (now - claimErrorSince.get(it.id) < CLAIM_ERROR_GRACE_MS) {
+          return { ok: false, code: 'claim-error', error: (cl && cl.error) || 'failed' };
+        }
+        console.warn('[intake] Khayt Cloud has not answered a claim on this request for an hour; importing it unheld', it.id, cl && cl.error);
+      }
+    }
+    let r;
+    try { r = await takeIntakeAsQuoteHeld(it, c, automatic); }
+    finally {
+      // Let go only when NO quote was made (the file could not be taken).
+      if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early') && typeof api.cloudIntakeRelease === 'function') {
+        try { await api.cloudIntakeRelease(ask); } catch { /* the hold runs out by itself */ }
+      }
+    }
+    // A quote made here whose request is not yet deleted on the cloud (its save
+    // or its delete did not go through): another computer cannot see this book
+    // yet, so the hold is renewed while Khayt is open, until the delete lands.
+    const madeHere = r && ((r.ok && r.drained === false) || (!r.ok && (r.code === 'write' || r.code === 'unconfirmed')));
+    if (held && madeHere) keepHolding(it.id, ask);
+    else if (r && r.ok) stopHolding(it.id);
+    return r;
+  }
+
+  // A request whose claim the cloud did not answer, since when (takeIntakeAsQuote).
+  const CLAIM_ERROR_GRACE_MS = 60 * 60 * 1000;
+  const claimErrorSince = new Map();
+  // Requests made quotes here and not yet deleted on Khayt Cloud: their hold
+  // is renewed every few minutes, well inside its ten (claimIntake again from
+  // the same computer extends it).
+  const HOLD_RENEW_MS = 4 * 60 * 1000;
+  const heldMade = new Map(); // id -> the claim's ask
+  let holdTimer = null;
+  function keepHolding(id, ask) {
+    heldMade.set(id, ask);
+    if (!holdTimer) holdTimer = setInterval(() => { renewIntakeHolds(); }, HOLD_RENEW_MS);
+  }
+  function stopHolding(id) {
+    heldMade.delete(id);
+    if (!heldMade.size && holdTimer) { clearInterval(holdTimer); holdTimer = null; }
+  }
+  async function renewIntakeHolds() {
+    const api = window.hubAPI || {};
+    if (typeof api.cloudIntakeClaim !== 'function') return;
+    for (const [id, ask] of [...heldMade]) {
+      let cl;
+      try { cl = await api.cloudIntakeClaim(ask); } catch { cl = null; }
+      if (cl && cl.ok) continue;
+      // Deleted (by hand, or a later try here): nothing left to hold.
+      if (cl && (cl.reason === 'gone' || cl.reason === 'no-route')) stopHolding(id);
+      else if (cl && cl.reason === 'claimed') {
+        console.warn('[intake] the hold on a request made a quote here ran out and another computer took it', id);
+        stopHolding(id);
+      }
+      // An error: tried again next time.
+    }
+  }
+
+  // Requests this computer made a quote of (and saved), by id and filing time,
+  // kept per computer for 90 days. A request whose delete failed stays on
+  // Khayt Cloud; if the shop then deletes the quote, the book no longer shows
+  // it was imported, and without this the next look made it a quote again.
+  const IMPORTED_KEY = 'khayt.intake.imported';
+  const IMPORTED_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+  function importedKey(it) {
+    const Q = global.KhaytQuoteFormIntake;
+    return `${it.id}|${(Q && Q.filedAt(it)) || ''}`;
+  }
+  function importedList() {
+    try {
+      const v = JSON.parse(global.localStorage.getItem(IMPORTED_KEY) || '[]');
+      return Array.isArray(v) ? v.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) : [];
+    } catch { return []; }
+  }
+  function wasImportedHere(it) { return importedList().some((x) => x[0] === importedKey(it)); }
+  function rememberImported(it) {
+    const now = Date.now();
+    const keep = importedList().filter((x) => now - x[1] < IMPORTED_KEEP_MS && x[0] !== importedKey(it));
+    keep.push([importedKey(it), now]);
+    try { global.localStorage.setItem(IMPORTED_KEY, JSON.stringify(keep.slice(-1000))); } catch { /* storage refused: the book still knows */ }
+  }
+
+  async function takeIntakeAsQuoteHeld(it, c, automatic) {
     const Q = global.KhaytQuoteFormIntake;
     const p = it.payload || {};
     // Already in the book — an earlier import whose delete did not go through.
@@ -2489,11 +2674,15 @@ function trackShipment(trackingNumber, carrier) {
     // that is still owed its delete gets it.
     const had = Q ? Q.recorded(printLog, it) : null;
     if (had) {
+      // Deleted on a save that LANDED only (true): one that failed, or that
+      // cannot say, keeps the request.
       const saved = await intakeSavedToDisk();
-      if (saved === false) return { ok: false, code: 'write' };
-      if (automatic && saved !== true) return { ok: false, code: 'unconfirmed', jobId: had.id };
+      if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: had.id };
       return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true) };
     }
+    // Imported here before, and the quote since deleted by the shop: not made
+    // again. The request only gets the delete it is still owed.
+    if (wasImportedHere(it)) return { ok: true, already: true, jobId: null, drained: await dismissIntake(it.id, c, true) };
     const now = new Date();
     const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
     const prefix = (settings.quotePrefix || 'QUO');
@@ -2631,13 +2820,13 @@ function trackShipment(trackingNumber, carrier) {
     // save 300 ms later: a crash or a failed write in between lost the request
     // and the customer's file on the cloud with nothing in the book.
     const saved = await intakeSavedToDisk();
-    if (saved === false) return { ok: false, code: 'write' };
-    // Nobody is watching the automatic pass, so it deletes only on a save the
-    // store CONFIRMED (true). A Khayt whose save cannot say yet (undefined)
-    // keeps the request: the quote is made, and the request waits in the list,
-    // where Import finds the quote and only deletes. The button, with a person
-    // watching, deletes unless the save said it failed.
-    if (automatic && saved !== true) return { ok: false, code: 'unconfirmed', jobId: order.id };
+    // Deleted only on a save the store CONFIRMED (true), by the pass and the
+    // button alike. One that failed (false), or that cannot say (undefined: a
+    // Khayt without hubAPI.saveStore), keeps the request: the quote is made,
+    // and the request waits in the list, where Import finds the quote and only
+    // deletes.
+    if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
+    rememberImported(it);
     return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true) };
   }
 
@@ -2653,6 +2842,9 @@ function trackShipment(trackingNumber, carrier) {
     try {
       const r = await window.hubAPI.cloudIntakeDelete({ url: c.url, shopId: c.shopId, token: c.token, id });
       if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
+      // A request the automatic pass could not delete is deleted now: its warning goes.
+      if (typeof global.quoteFormAutoImportDeleted === 'function') global.quoteFormAutoImportDeleted(id);
+      stopHolding(id);
       return true;
     } catch (e) { if (!silent) toast(e.message, 'error'); return false; }
   }
@@ -2706,6 +2898,7 @@ function trackShipment(trackingNumber, carrier) {
     openOrderRequestsModal,
     importIntakeAsQuote,
     takeIntakeAsQuote,
+    renewIntakeHolds,
     intakeRefusalText,
     intakeInFlight,
     copyIntakeLink,

@@ -66,6 +66,41 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("what only the DESKTOP runs — a deduction, a webhook, any other type — survives a Mac drain, counted (#2964 read)")
+    @MainActor func desktopTypesSurviveAMacDrain() async throws {
+        var root = try await Self.movedBook()
+        // Beside the Telegram message the move owes: a type the shared outbox
+        // does not know, and two it owes that only the desktop's drain sends.
+        guard case .object(var s)? = root["settings"], case .array(var list)? = s["lanOwed"],
+              case .object(var entry)? = list.first, case .array(var effects)? = entry["effects"] else {
+            Issue.record("the moved book owes nothing"); return
+        }
+        effects.append(.object(["id": .string("owed-accounting-1"), "type": .string("accounting")]))
+        effects.append(.object(["id": .string("owed-deduct-1"), "type": .string("deduct_filament")]))
+        effects.append(.object(["id": .string("owed-webhook-1"), "type": .string("order_webhook")]))
+        entry["effects"] = .array(effects)
+        list[0] = .object(entry)
+        s["lanOwed"] = .array(list)
+        root["settings"] = .object(s)
+        try await withPerfBook(root) { shop, url in
+            var kinds: [String] = []
+            await shop.drainOwedMessages { one in
+                if case .telegram = one { kinds.append("telegram") } else { kinds.append("other") }
+                return true
+            }
+            #expect(kinds == ["telegram"], Comment(rawValue: "\(kinds)"))
+            let after = try Self.settingsOnDisk(url)
+            // Telegram went; everything else is the desktop's, untouched and counted.
+            let left = Set(Self.owed(after).compactMap { Shop.plainString($0["id"]) })
+            #expect(left == ["owed-accounting-1", "owed-deduct-1", "owed-webhook-1"],
+                    Comment(rawValue: "a Mac drain dropped what the desktop delivers: \(left)"))
+            #expect(Self.owed(after).allSatisfy { $0["retry"] == nil && $0["failed"] == nil },
+                    "a Mac drain used a try on what it never runs")
+            #expect(shop.owedForDesktop == 3)
+            await shop.settleLibraryWrites()
+        }
+    }
+
     @Test("two drains at once send it once; one after it is done sends nothing")
     @MainActor func doubleDrain() async throws {
         let root = try await Self.movedBook()
@@ -147,36 +182,56 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("a send that fails stays owed and is counted; after the limit it is given up")
+    static func telegramOwed(_ url: URL) throws -> [[String: JSONValue]] {
+        owed(try settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+    }
+
+    /// Delivery audit M4 (Dec 3): the Mac gave up after five passes, about
+    /// 25 minutes; the shared ladder (`lib/lan-owed.js recordFailure`) gives
+    /// it 48 hours, as the desktop does.
+    @Test("a failing send climbs the shared ladder and is given up 48 h after its first failure, not 25 minutes")
     @MainActor func failureStaysOwed() async throws {
         let root = try await Self.movedBook()
         try await withPerfBook(root) { shop, url in
-            var clock = Date()
+            let start = Date()
+            var clock = start
             shop.owedNow = { clock }
-            for round in 1...Shop.owedGiveUpAfter {
-                // One try per pass: each round is a pass five minutes on.
-                clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
-                await shop.drainOwedMessages { _ in false }
+            var tries = 0
+            // The first failure: one try, next in 1 minute, clock started.
+            await shop.drainOwedMessages { _ in tries += 1; return false }
+            await shop.load(shop.source)
+            var left = try Self.telegramOwed(url)
+            guard case .object(let retry)? = left.first?["retry"] else { Issue.record("no retry: \(left)"); return }
+            #expect(MoveJobTests.number(retry["tries"]) == 1 && retry["firstAt"] != nil && retry["nextAt"] != nil)
+            // A whole day of failures, each tried the moment its rung comes:
+            // far past the old five tries, and still owed, never given up.
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            while clock < start.addingTimeInterval(24 * 3600) {
                 await shop.load(shop.source)
-                let left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
-                if round < Shop.owedGiveUpAfter {
-                    #expect(left.count == 1 && MoveJobTests.number(left.first?["macTries"]) == Double(round),
-                            Comment(rawValue: "round \(round): \(left)"))
-                } else {
-                    // Given up, and kept as FAILED for the "couldn't send"
-                    // list, never dropped quietly (#2899 review).
-                    guard case .object(let failed)? = left.first?["failed"] else {
-                        Issue.record("given up without a failed state: \(left)"); continue
-                    }
-                    #expect(MoveJobTests.string(failed["reason"]) == "expired")
-                    #expect(shop.moveProblem != nil, "given up silently")
+                left = try Self.telegramOwed(url)
+                guard left.first?["failed"] == nil else {
+                    Issue.record("given up after \(tries) tries, \(Int(clock.timeIntervalSince(start) / 60)) min"); return
                 }
+                guard case .object(let r)? = left.first?["retry"], let at = MoveJobTests.string(r["nextAt"]),
+                      let next = iso.date(from: at) else { Issue.record("no next try: \(left)"); return }
+                clock = next.addingTimeInterval(1)
+                await shop.drainOwedMessages { _ in tries += 1; return false }
             }
+            #expect(tries >= 7, "only \(tries) tries in a day")
+            // Two days on: the next failed try gives it up, said and kept.
+            clock = start.addingTimeInterval(48 * 3600 + 60)
+            await shop.drainOwedMessages { _ in tries += 1; return false }
+            await shop.load(shop.source)
+            left = try Self.telegramOwed(url)
+            guard case .object(let failed)? = left.first?["failed"] else { Issue.record("not given up: \(left)"); return }
+            #expect(MoveJobTests.string(failed["reason"]) == "expired")
+            #expect(shop.moveProblem != nil, "given up silently")
             // A failed one is not tried again by later drains.
-            clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
-            var again = 0
-            await shop.drainOwedMessages { _ in again += 1; return true }
-            #expect(again == 0)
+            clock = clock.addingTimeInterval(7 * 3600)
+            let before = tries
+            await shop.drainOwedMessages { _ in tries += 1; return true }
+            #expect(tries == before)
             await shop.settleLibraryWrites()
         }
     }
@@ -216,12 +271,12 @@ extension LibraryEditPerfTests {
             gate.update(book: .settings(.object(["network": .object(["offline": .bool(true)])])))
             shop.outboundGate = gate
             var sends = 0
-            for _ in 0..<(Shop.owedGiveUpAfter + 1) {
+            for _ in 0..<6 {
                 await shop.drainOwedMessages { _ in sends += 1; return true }
             }
             #expect(sends == 0, "sent with the switch on")
             let held = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
-            #expect(held.count == 1 && held.first?["macTries"] == nil && held.first?["failed"] == nil,
+            #expect(held.count == 1 && held.first?["retry"] == nil && held.first?["failed"] == nil,
                     Comment(rawValue: "\(held)"))
             gate.update(book: .settings(.object([:])))
             await shop.drainOwedMessages { _ in sends += 1; return true }
@@ -232,9 +287,32 @@ extension LibraryEditPerfTests {
         }
     }
 
-    /// #2899 third read, 2: every move drains everything, so with the
-    /// internet down a burst of moves used up a message's tries in a minute.
-    @Test("a failed message is tried once per pass: drains in quick succession neither send nor count it again")
+    /// #2926 read, 4: the switch turned on DURING a send. The sender's refusal
+    /// is the switch's, not the provider's: held, no try used.
+    @Test("the switch flips on during a send: the message stays owed and no try is used")
+    @MainActor func gateFlipsDuringSend() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, url in
+            let gate = OutboundGate()
+            gate.update(book: .settings(.object([:])))
+            shop.outboundGate = gate
+            await shop.drainOwedMessages { _ in
+                // The shop turns "Make no internet calls" on while this goes out.
+                gate.update(book: .settings(.object(["network": .object(["offline": .bool(true)])])))
+                return false
+            }
+            let held = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            #expect(held.count == 1, "the message was dropped")
+            #expect(held.first?["retry"] == nil && held.first?["failed"] == nil,
+                    Comment(rawValue: "a try was used on the switch's refusal: \(held)"))
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2899 third read, 2: every move drains everything, so a burst of moves
+    /// must not spend a message's tries. On the ladder a failed message waits
+    /// its rung (1 minute after the first failure) whatever drains meanwhile.
+    @Test("a failed message waits its rung: drains in quick succession neither send nor count it again")
     @MainActor func oneTryPerPass() async throws {
         let root = try await Self.movedBook()
         try await withPerfBook(root) { shop, url in
@@ -242,13 +320,14 @@ extension LibraryEditPerfTests {
             shop.owedNow = { clock }
             var tries = 0
             for _ in 0..<4 { await shop.drainOwedMessages { _ in tries += 1; return false } }
-            #expect(tries == 1, "tried again inside the five minutes")
-            var left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
-            #expect(MoveJobTests.number(left.first?["macTries"]) == 1)
-            clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
+            #expect(tries == 1, "tried again before its next rung")
+            var left = try Self.telegramOwed(url)
+            if case .object(let retry)? = left.first?["retry"] { #expect(MoveJobTests.number(retry["tries"]) == 1) }
+            else { Issue.record("no retry: \(left)") }
+            clock = clock.addingTimeInterval(61)
             await shop.drainOwedMessages { _ in tries += 1; return true }
             #expect(tries == 2)
-            left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            left = try Self.telegramOwed(url)
             #expect(left.isEmpty)
             await shop.settleLibraryWrites()
         }
@@ -290,6 +369,78 @@ extension LibraryEditPerfTests {
             #expect(sent.count == 2, "a message was sent twice: \(sent)")
             let after = try Self.settingsOnDisk(url)
             #expect(Self.owed(after).isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2926 read, 3 and 5: the early rungs need a wake, ONE for a burst,
+    /// timed from the write, and a test must never arm a real one.
+    @Test("a failure arms one wake at its first rung, timed from the write; a burst arms no second")
+    @MainActor func oneWakeAtTheRung() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, _ in
+            let start = Date()
+            var clock = start
+            shop.owedNow = { clock }
+            var waits: [Double] = []
+            shop.owedWakeScheduler = { ms, _ in waits.append(ms) }
+            await shop.drainOwedMessages { _ in false }
+            #expect(waits.count == 1, "no wake for the 1-minute rung: \(waits)")
+            if let w = waits.first { #expect(w >= 60_000 && w <= 61_000, "wait \(w)") }
+            // A burst of moves draining inside that minute: no second wake.
+            for _ in 0..<3 {
+                clock = clock.addingTimeInterval(5)
+                await shop.drainOwedMessages { _ in false }
+            }
+            #expect(waits.count == 1, "a wake per drain: \(waits)")
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("one pending wake: the same or a later due time arms nothing new; an earlier one does")
+    @MainActor func wakeIsDeduplicated() async {
+        let shop = Shop()
+        var waits: [Double] = []
+        shop.owedWakeScheduler = { ms, _ in waits.append(ms) }
+        shop.wakeOwedDrain(at: 60_000, now: 0)
+        shop.wakeOwedDrain(at: 60_000, now: 1_000)
+        shop.wakeOwedDrain(at: 300_000, now: 2_000)
+        #expect(waits.count == 1, "\(waits)")
+        shop.wakeOwedDrain(at: 30_000, now: 3_000)
+        #expect(waits.count == 2, "an earlier rung must still get its wake: \(waits)")
+    }
+
+    /// #2926 read, 5: isDue must read the effect as the book holds it NOW.
+    /// Drain D is slow on p; meanwhile drain A fails i (its next rung a
+    /// minute away); D reaches i in the list it began with, where i still
+    /// looks due, and must not send it.
+    @Test("isDue reads the live effect: a message another drain just failed is not sent again at once")
+    @MainActor func isDueReadsLive() async throws {
+        var root = try await Self.movedBook()
+        guard case .object(var settings)? = root["settings"], case .array(var list)? = settings["lanOwed"],
+              case .object(let first)? = list.first else { Issue.record("nothing owed"); return }
+        var second = first
+        second["id"] = .string("J1:second")
+        second["effects"] = .array([.object(["type": .string("telegram"), "newStatus": .string("completed"),
+                                             "id": .string("owed_second_telegram")])])
+        list.append(.object(second))
+        settings["lanOwed"] = .array(list)
+        root["settings"] = .object(settings)
+        try await withPerfBook(root) { shop, _ in
+            var sends = 0
+            var other: Task<Void, Never>?
+            var slow: (@MainActor (Shop.OwedSend) async -> Bool)!
+            slow = { _ in
+                sends += 1
+                if other == nil {
+                    // Drain A fails everything it can reach (i), while D is on p.
+                    other = Task { await shop.drainOwedMessages { _ in sends += 1; return false } }
+                    await other?.value
+                }
+                return true
+            }
+            await shop.drainOwedMessages(send: slow)
+            #expect(sends == 2, "i was sent again inside its first rung: \(sends) sends")
             await shop.settleLibraryWrites()
         }
     }

@@ -42,13 +42,36 @@ const SENTRY_DSN = process.env.SENTRY_DSN
   || 'https://7b05dbab160d7a1825f5b2fceab06122@o4511599597977600.ingest.de.sentry.io/4511599624126544';
 let sentry = null;
 const SentryConsent = require('./lib/main/sentry-consent.js');
+/*
+ * THE BOOK, READ ONCE BEFORE THE WINDOW (Dec 3 review, item 9: "startup reads the book
+ * synchronously twice", main.js:46,272). Two startup questions read khayt-store.json before
+ * hub:load-store does: is crash reporting opted in, and is the shop offline. Each read the
+ * whole file (up to 50 MB) and the offline one ran TWICE (Sentry's check and the outbound
+ * gate). Now the offline answer is worked out once and reused, and both questions read through
+ * an fs whose readFileSync keeps the book's text for as long as startup needs it, then lets it go.
+ */
+const STARTUP_BOOK = path.join(app.getPath('userData'), 'khayt-store.json');
+let _startupBookText = null;
+const startupFs = Object.assign(Object.create(fs), {
+  readFileSync(p, enc) {
+    if (p === STARTUP_BOOK && enc === 'utf8') {
+      if (_startupBookText === null) _startupBookText = fs.readFileSync(p, enc);
+      return _startupBookText;
+    }
+    return fs.readFileSync(p, enc);
+  },
+});
+const STARTUP_OFFLINE = (() => {
+  try {
+    return require('./lib/main/outbound-fetch.js').offlineAtStartup(startupFs, STARTUP_BOOK,
+      path.join(app.getPath('userData'), 'network-local.json'));
+  } catch (_) { return true; }
+})();
 if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
-    && SentryConsent.crashConsentAtStartup(require('fs'), require('path').join(app.getPath('userData'), 'khayt-store.json'))
+    && SentryConsent.crashConsentAtStartup(startupFs, STARTUP_BOOK)
     // And not while the shop (or this computer) makes no internet calls (P8):
     // read from disk here too, since the book is not in memory yet.
-    && !require('./lib/main/outbound-fetch.js').offlineAtStartup(require('fs'),
-      require('path').join(app.getPath('userData'), 'khayt-store.json'),
-      require('path').join(app.getPath('userData'), 'network-local.json'))) {
+    && !STARTUP_OFFLINE) {
   try {
     // outbound: crash-reports (started only with consent and online; beforeSend asks again)
     sentry = require('@sentry/electron/main');
@@ -107,6 +130,9 @@ if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
     });
   } catch (e) { console.error('Sentry init:', e && e.message); sentry = null; }
 }
+// Both startup questions are answered: the book's text is not kept (hub:load-store reads it
+// properly, with recovery, when the window asks).
+_startupBookText = null;
 
 const crypto = require('crypto');
 const QRCode = require('qrcode');
@@ -269,7 +295,8 @@ const outboundGate = require('./lib/main/outbound-fetch.js').createOutboundGate(
   readInstallCountOff: () => readActiveCount().off === true,
   lookup: (host) => require('dns').promises.lookup(host, { all: true, verbatim: true }),
   // What the switch read as the app started, for the belt until the book loads.
-  startupOffline: (() => { try { return require('./lib/main/outbound-fetch.js').offlineAtStartup(fs, path.join(app.getPath('userData'), 'khayt-store.json'), path.join(app.getPath('userData'), 'network-local.json')); } catch (_) { return true; } })(),
+  // Worked out once at the top of this file, from the one startup read of the book.
+  startupOffline: STARTUP_OFFLINE,
 });
 // THE RUNTIME BELT (design §2.2): what the source test missed fails loudly
 // here instead of leaking. While this computer is offline, a global fetch to
@@ -358,6 +385,9 @@ const {
   atomicWriteStoreWith,
   reconcileMainOwned,
   recoverStoreRaw,
+  diskRoom,
+  isGoodBackupCopy,
+  writeFileAtomic,
   syncLanServerStoreFromDisk,
   migrateLanApiSecrets,
   ensureLanIntakeToken,
@@ -1167,21 +1197,39 @@ function guardedSnapshot(parsed) {
   } catch (_) { return null; }
 }
 
-ipcMain.handle('hub:write-backup', async (event, jsonString) => {
+ipcMain.handle('hub:write-backup', async (event, jsonString, opts) => {
   if (!jsonString || typeof jsonString !== 'string' || jsonString.length > MAX_STORE_BYTES) {
     return { ok: false, error: 'Backup data too large or invalid' };
   }
   // The LOCAL day — the one the renderer compares against. Named by the UTC day,
   // a shop in UTC+3 rewrote yesterday's backup on every call from midnight to
   // 03:00 (lib/safe-names.js).
-  const filename = `${safeNames.localDayName()}.json`;
+  // `opts.kind`: 'daily' (the automatic backup, and the default) keeps the day's first good copy;
+  // any other kind ('manual', before a restore / import / upgrade) ALWAYS writes a new
+  // time-stamped file (lib/safe-names.js backupFileFor).
+  const kind = opts && typeof opts === 'object' && typeof opts.kind === 'string' ? opts.kind : 'daily';
+  const target = safeNames.backupFileFor(kind, new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  const filename = target.filename;
   const fullPath = path.join(backupsDir(), filename);
+  // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
+  // the one taken before the day's edits, and rewriting it would carry a bad edit into the only
+  // copy of the day.
+  // GOOD means a book that reads and decrypts (lib/store-io.js isGoodBackupCopy): a 0-byte,
+  // short or unreadable file is never kept, it is written over. Kept is SAID ({ kept: true }), so
+  // nothing reads a kept day as "this payload was written" (#2956 e2e, Dec 3).
+  if (target.keepIfGood && isGoodBackupCopy(fullPath)) return { ok: true, kept: true, path: fullPath };
+  // A disk nearly full skips the backup (the book's own save still runs) and says why.
+  const room = diskRoom(Buffer.byteLength(jsonString, 'utf8'));
+  if (room.low) return { ok: false, error: 'disk_low', freeBytes: room.free };
   let parsed;
   try { parsed = safeJsonParse(jsonString); } catch (e) { return { ok: false, error: 'Invalid JSON in backup data' }; }
   parsed = guardedSnapshot(parsed);
   if (!parsed) return { ok: false, error: 'Invalid JSON in backup data' };
   const encrypted = JSON.stringify(encryptForDisk(parsed));
-  await fs.promises.writeFile(fullPath, encrypted, 'utf8');
+  // Atomic, as the book is: a temp, fsync'd, then renamed over. A full disk or a crash mid-write
+  // left a truncated backup that looked like a good one until the day it was needed.
+  const wrote = await writeFileAtomic(fullPath, encrypted);
+  if (!wrote.ok) return wrote;
   // Keep only the most recent 30 backups
   // Rotation keeps the 30 most recent DAILY backups. Pre-upgrade backups are
   // excluded from both the count and the deletion: a shop that opens the app on
@@ -2465,7 +2513,9 @@ ipcMain.handle('hub:load-store', async (event) => {
     catch (e) { console.error('hub:load-store: pre-upgrade backup failed:', e && e.message || e); }
     try { writeAppVersionBackup(rec.data); }
     catch (e) { console.error('hub:load-store: app-version backup failed:', e && e.message || e); }
-    syncLanServerStoreFromDisk();
+    // The bytes just read, not a second read of the file (board speed, Dec 3 review); a book
+    // recovered from .prev is also the one main now holds, as the window does.
+    syncLanServerStoreFromDisk(rec.data);
     // A lock older than roleKey: its translated admin becomes the owner, once,
     // on disk and in what the window gets (#2592 data review, MED-3).
     try { await migrateLegacyOwnerOnDisk(); } catch (e) { console.error('hub:load-store: owner migration failed:', e && e.message); }
@@ -3228,11 +3278,13 @@ ipcMain.handle('hub:save-store', async (event, data) => {
     // writes) is taken again from the newest book at write time, so a phone's move written
     // while this save waited is not overwritten with the older copy read above.
     let tooLarge = false;
+    let written = 0;
     try {
-      // Atomic + durable: fsync'd temp swap, with a one-generation .prev rollback.
+      // Atomic + durable: fsync'd temp swap, with .prev and older rollbacks (lib/store-io.js).
       await atomicWriteStoreWith(() => {
         reconcileMainOwned(merged);
         const serialized = JSON.stringify(encryptForDisk(merged));
+        written = Buffer.byteLength(serialized, 'utf8');   // bytes on disk: Arabic is multi-byte
         // Write-side guard: mirror the 50 MB read-side limit from hub:load-store.
         // Prevents runaway data-URL or blob embedding from silently bloating the store.
         if (serialized.length > MAX_STORE_BYTES) { tooLarge = true; throw new Error('Store too large'); }
@@ -3246,7 +3298,12 @@ ipcMain.handle('hub:save-store', async (event, data) => {
       throw e;
     }
     try { outboundGate.observe({ fromSave: true }); } catch (_) { /* the switch's last sync: see lib/main/outbound-fetch.js */ }
-    return guarded.refused && guarded.refused.length ? { ok: true, refused: guarded.refused } : { ok: true };
+    const out = guarded.refused && guarded.refused.length ? { ok: true, refused: guarded.refused } : { ok: true };
+    // The save always runs; a disk nearly full is SAID (once a session, by the window), and the
+    // daily backup skips itself (Dec 3 review, item 16).
+    const room = diskRoom(written);
+    if (room.low) { out.diskLow = true; out.freeBytes = room.free; }
+    return out;
   } catch (e) {
     console.error('hub:save-store error:', e);
     return { ok: false, error: String(e) };
@@ -5130,6 +5187,31 @@ ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
     return await mfRun('mesh', { src: safe, maxBytes: 200_000_000 });
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
+
+/* What a library file says about how it prints (lib/mf-jobs printFacts → lib/print-facts.js),
+ * for the Edit print file dialog's "How it prints". Same confinement as the mesh above. A file
+ * tiered off to cloud storage is NOT fetched for this: reading the zip would download the model
+ * just to show a few lines (the Mac's rule, Shop+Library loadPrintFacts); it says nothing. */
+ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
+  const safe = path.resolve(String(fullPath || ''));
+  if (!printLibContains(safe)) return { ok: false };
+  if (!/\.3mf$/i.test(safe)) return { ok: true, facts: null };
+  try {
+    const stat = await fs.promises.stat(safe);
+    if (stat.size > 200_000_000) return { ok: true, facts: null };
+    // Read once per version of the file (lib/main/print-facts-cache.js): reopening the dialog
+    // read up to 200 MB and built the whole mesh in the shared worker every time.
+    return await printFactsCache().get(safe, stat);
+  } catch (e) { return { ok: true, facts: null, notHere: true }; }
+});
+let _printFactsCache = null;
+function printFactsCache() {
+  if (!_printFactsCache) {
+    const { createPrintFactsCache } = require('./lib/main/print-facts-cache.js');
+    _printFactsCache = createPrintFactsCache({ run: (src) => mfRun('printFacts', { src, maxBytes: 200_000_000 }) });
+  }
+  return _printFactsCache;
+}
 
 // ── 3MF converter (multi-printer) ───────────────────────────────────────────
 // Reading is confined to the app's own folders + any source the user explicitly
@@ -8351,6 +8433,20 @@ ipcMain.handle('hub:cloud-intake-list', async (_e, { url, shopId, token } = {}) 
   try {
     token = cloudToken(token, url);
     return { ok: true, items: await cloudClient.listIntake(url, shopId, token) };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
+// One computer takes a request before importing it (lib/cloud-client.js claimIntake).
+ipcMain.handle('hub:cloud-intake-claim', async (_e, { url, shopId, token, id, device } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.claimIntake(url, shopId, token, id, device);
+  } catch (e) { return { ok: false, reason: 'error', error: String(e && e.message || e) }; }
+});
+ipcMain.handle('hub:cloud-intake-release', async (_e, { url, shopId, token, id, device } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.releaseIntakeClaim(url, shopId, token, id, device);
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 

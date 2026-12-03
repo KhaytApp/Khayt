@@ -183,3 +183,150 @@ test('inFlight, and the manual send then FAILS: the owed update is sent by the d
   assert.equal(delivered, 1, 'the customer is told, by the owed send');
   assert.equal(L.pending(w.book()).length, 0);
 });
+
+test('#2937 read: the email server refuses the SETTINGS (535 at AUTH): held, no try used, the shop told ONCE; tried again only when the settings change', async () => {
+  let fixed = false;
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => (fixed ? { ok: true } : { ok: false, error: '535 5.7.8 authentication failed', stage: 'auth' }) });
+  const told = [];
+  w.sandbox.toast = (msg) => told.push(msg);
+  w.sandbox.t = (k) => k;
+  w.sandbox.settings.emailConfig = { provider: 'custom', smtpHost: 'smtp.example.invalid', smtpUser: 'shop@example.invalid', smtpPassword: '__masked__' };
+  await w.sandbox.drainLanOwed(); await w.settle();
+  const eff = L.pending(w.book())[0].effects[0];
+  assert.equal(L.isWaitingOnConfig(eff), true, 'held for the settings');
+  assert.equal(eff.retry.tries, 0, 'no try used');
+  assert.equal(eff.failed, undefined, 'NOT given up on the first try');
+  assert.equal(told.length, 1, 'the shop is told');
+  // Drains within the hour, settings unchanged: not tried.
+  const sends = w.counts.sends;
+  for (let i = 0; i < 3; i++) { await w.sandbox.drainLanOwed(); await w.settle(); }
+  assert.equal(w.counts.sends, sends, 'not tried while the settings are what was refused');
+  // Six hours on, unchanged: tried once more (a daily quota resets), refused again: still no try used.
+  await w.tick(6 * 3600000 + 60000);
+  assert.equal(w.counts.sends, sends + 1, 'tried again after six hours');
+  assert.equal(L.pending(w.book())[0].effects[0].retry.tries, 0, 'a held try is never counted');
+  assert.equal(L.pending(w.book())[0].effects[0].failed, undefined, 'never given up');
+  assert.equal(told.length, 1, 'told once');
+  // The password is changed (here, or on another computer): the next drain sends it, once.
+  w.sandbox.settings.emailConfig = { ...w.sandbox.settings.emailConfig, smtpPassword: 'typed-new-one' };
+  fixed = true;
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(w.counts.sends, sends + 2);
+  assert.deepEqual(w.owed(), [], 'sent: no longer owed');
+});
+
+test('#2937 read: a 550 at RCPT (no such address) is THIS message: given up at once, not held', async () => {
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true, send: () => ({ ok: false, error: '550 5.1.1 no such user', stage: 'rcpt' }) });
+  await w.sandbox.drainLanOwed(); await w.settle();
+  const eff = L.pending(w.book())[0].effects[0];
+  assert.equal(eff.failed && eff.failed.reason, 'permanent');
+  assert.equal(L.isWaitingOnConfig(eff), false);
+});
+
+test('#2937 read: owedReport — held for the settings is one count with the server line; given up are rows, newest first, with why', () => {
+  const T = Date.parse('2026-12-03T10:00:00Z');
+  const order = (id) => ({ id, status: 'completed', statusHistory: [{ status: 'completed', at: '2026-12-03T09:00:00.000Z' }] });
+  let s = L.record({}, order('A'), [{ type: 'email' }]);
+  s = L.record(s, order('B'), [{ type: 'email' }]);
+  s = L.record(s, order('C'), [{ type: 'save' }]);
+  s = L.record(s, order('D'), [{ type: 'deduct_filament' }]);
+  const idOf = (oid) => L.pending(s).find((e) => e.orderId === oid).effects[0].id;
+  s = L.recordFailure(s, idOf('A'), { kind: 'config', error: '535 5.7.8 authentication failed' }, T);
+  s = L.recordFailure(s, idOf('B'), { kind: 'status', status: 400, error: '550 5.1.1 no such user' }, T + 1000);
+  s = L.recordFailure(s, idOf('C'), { kind: 'network' }, T - 49 * 3600000);
+  s = L.recordFailure(s, idOf('C'), { kind: 'network' }, T + 2000);   // past 48 h: given up
+  const r = L.owedReport(L.pending(s));
+  assert.equal(r.configHeld.count, 1);
+  assert.equal(r.configHeld.error, '535 5.7.8 authentication failed');
+  assert.deepEqual(r.failed.map((f) => [f.orderId, f.reason]), [['C', 'expired'], ['B', 'permanent']], 'newest first; held and deductions are not rows');
+  assert.equal(r.failed[1].error, '550 5.1.1 no such user', 'the server line is kept to show');
+  assert.equal(L.owedReport({}).failed.length, 0, 'an empty outbox: nothing to show');
+  // Send again: due now, no longer a row.
+  const again = L.sendAgain(s, idOf('B'));
+  assert.deepEqual(L.owedReport(L.pending(again)).failed.map((f) => f.orderId), ['C']);
+});
+
+test('#2937 read: the Internet use page draws the section only when something waits or was given up; Send again calls main then the drain', async () => {
+  const src = fs.readFileSync(path.join(ROOT, 'renderer/internet-use.js'), 'utf8');
+  assert.match(src, /api\.lanOwedList \? await api\.lanOwedList\(\)/, 'fed by the existing outbox read (no new IPC)');
+  assert.match(src, /hubAPI\.lanOwedSendAgain\(/);
+  assert.match(src, /global\.drainLanOwed === 'function'\) await global\.drainLanOwed\(\)/);
+  assert.match(src, /role === 'owner' \|\| role === 'manager'/, 'Send again: owner or manager');
+  // The real section, rendered from a seeded outbox: the server's line is isolated left-to-right,
+  // so Arabic around it cannot reorder "535 5.7.8 …" (seen in the Arabic snapshot).
+  const box = { console, Date, Intl, JSON, Math, Object, Array, String, Number, Boolean, Set, Map, setInterval() {}, setTimeout() {} };
+  box.globalThis = box; box.window = box;
+  box.document = { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+  box.t = (k, p) => k + (p && p.error ? ':' + p.error : '');
+  box.printLog = [{ id: 'B1', project: 'Desk organiser', clientId: 'C2' }];
+  box.clients = [{ id: 'C2', name: 'Example Coworking' }];
+  box.settings = { operatorLockEnabled: true, activeOperatorId: 'x' };
+  box.currentOperatorRoleKey = () => 'operator';
+  vm.createContext(box);
+  vm.runInContext(src, box);
+  const html = box.KhaytInternetUse.owedHtml({ configHeld: { count: 1, error: '535 5.7.8 authentication failed' }, failed: [{ id: 'fx', orderId: 'B1', type: 'email', reason: 'permanent', at: '2026-12-03T09:00:00Z', error: '550 5.1.1 no such user' }] });
+  assert.ok(html.includes('\u2066535 5.7.8 authentication failed\u2069'));
+  assert.ok(html.includes('\u2066550 5.1.1 no such user\u2069'));
+  assert.doesNotMatch(html, /data-iu-owed-again/, 'an operator sees the list, not Send again');
+  assert.equal(box.KhaytInternetUse.owedHtml({ configHeld: { count: 0 }, failed: [] }), '', 'nothing waiting or given up: no section');
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const loc = fs.readFileSync(path.join(ROOT, 'renderer/locales', lang + '.js'), 'utf8');
+    for (const k of ['iu.owed.section', 'iu.owed.held_many', 'iu.owed.held_hint', 'iu.owed.given_up', 'iu.owed.send_again', 'iu.owed.why_refused', 'owed.email_config_held']) {
+      assert.ok(loc.includes(`"${k}"`), lang + ' ' + k);
+    }
+  }
+});
+
+test('#2937 second read: "Try now" (and a save of the email settings) tries a held email at once, settings unchanged', async () => {
+  let fixed = false;
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => (fixed ? { ok: true } : { ok: false, error: '550 5.7.0 daily sending quota exceeded', stage: 'mail' }) });
+  w.sandbox.toast = () => {}; w.sandbox.t = (k) => k;
+  w.sandbox.settings.emailConfig = { provider: 'custom', smtpHost: 'smtp.example.invalid' };
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(L.isWaitingOnConfig(L.pending(w.book())[0].effects[0]), true, 'a quota refusal at MAIL FROM is held');
+  const sends = w.counts.sends;
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(w.counts.sends, sends, 'not tried again on its own within six hours');
+  fixed = true;
+  w.sandbox.KhaytLanOwedDrain.retryConfigHeld();
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(w.counts.sends, sends + 1, 'Try now: tried at once');
+  assert.deepEqual(w.owed(), [], 'sent');
+  const src = fs.readFileSync(path.join(ROOT, 'renderer/settings.js'), 'utf8');
+  const save = src.slice(src.indexOf("'#btnSaveEmailCfg'"), src.indexOf("'#btnSaveEmailCfg'") + 2500);
+  assert.match(save, /retryConfigHeld\(\)[\s\S]*drainLanOwed\(\)/, 'saving the email settings drains what was held for them');
+});
+
+test('#2937 second read: Send again is refused by MAIN unless the owner or a manager is at this computer', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib/lan-server.js'), 'utf8');
+  const h = src.slice(src.indexOf("'hub:lan-owed-send-again'"), src.indexOf("'hub:lan-owed-send-again'") + 800);
+  assert.match(h, /approver\(\)\.role/, "main's own reading of who is here");
+  assert.match(h, /role !== 'owner' && role !== 'manager'\) return \{ ok: false, error: 'not_permitted' \}/);
+});
+
+test('#2913 read (a): a save that failed holds the next look a minute, even with a send in flight (no 5 s loop of re-run deductions)', async () => {
+  const w = world({ effects: [{ type: 'deduct_filament' }, { type: 'save' }], flush: async () => false,
+    send: () => ({ ok: false, text: '', inFlight: true }) });
+  await w.sandbox.drainLanOwed(); await w.settle();
+  const saves = w.counts.saves;
+  await w.tick(30000);                    // the in-flight 5 s would have looked again six times
+  assert.equal(w.counts.saves, saves, 'no save in the minute after a failed one');
+  assert.equal(w.counts.deducted, 1, 'the deduction ran once');
+  await w.tick(31000);
+  assert.ok(w.counts.saves > saves, 'looked again after the minute');
+});
+
+test('#2913 read (b): a look that changed nothing (a send still in flight) redraws nothing', async () => {
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => ({ ok: false, text: '', inFlight: true }) });
+  let redraws = 0;
+  w.sandbox.renderLogs = () => { redraws++; };
+  w.sandbox.renderKanban = () => { redraws++; };
+  w.sandbox.renderInventory = () => { redraws++; };
+  await w.sandbox.drainLanOwed(); await w.settle();
+  await w.tick(16000);                    // three more 5 s looks, each still in flight
+  assert.equal(redraws, 0, 'nothing changed: nothing redrawn');
+  assert.equal(w.counts.saves, 0);
+});

@@ -147,6 +147,23 @@ struct ShellChromeTests {
         }
     }
 
+    /// ON is the OLD navy window (`ShopWindow` draws `Shell` when the key is
+    /// true). The switch said "Use the redesigned window", so a shop turning it
+    /// on to get the redesign got the opposite (Dec 3 feature review).
+    @MainActor
+    @Test("the shell switch says which window turning it on gives")
+    func shellSwitchSaysWhatItDoes() {
+        let settings = Self.read("SettingsWindow.swift")
+        #expect(settings.contains(#"Toggle(shop.words.callIt("set.classic_shell"), isOn: $classicShell)"#),
+                "the Appearance switch is no longer labelled as the classic window")
+        #expect(!settings.contains("set.new_shell"), "the old \"redesigned window\" label is back")
+        let window = Self.read("ShopWindow.swift")
+        #expect(window.contains("Shell(shop: shop"), "the switch's ON branch no longer draws the navy Shell")
+        let label = Words().callIt("set.classic_shell")
+        #expect(label.localizedCaseInsensitiveContains("classic"))
+        #expect(!label.localizedCaseInsensitiveContains("redesign"))
+    }
+
     @Test("the shell takes the window's title bar off, and the old one puts it back")
     func chromeIsSwitched() {
         let window = Self.read("ShopWindow.swift")

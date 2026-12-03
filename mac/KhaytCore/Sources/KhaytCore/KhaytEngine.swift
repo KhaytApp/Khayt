@@ -497,6 +497,10 @@ public actor KhaytEngine {
         // to "is this paid" instead of the three that had drifted apart — the
         // smallest of which was the one that WROTE the field the others read.
         "order-payment",
+        // The Hijri (Umm al-Qura) date an invoice prints beside its issue
+        // date. INVOICE_SCRIPT handed the document an empty string instead, so
+        // the "Show Hijri date" switch — on by default — printed nothing here.
+        "hijri-date",
         // A Tabby / Tamara pay-later link on a job, and finishing it: what each
         // provider's status asks of the shop (Tamara's authorise within 72 h,
         // Tabby's capture), and the requests that say so — the same body, host
@@ -8051,6 +8055,11 @@ public actor KhaytEngine {
             /// and a total that included an unplaceable figure would disagree
             /// with the chart printed above it.
             public let undated: Double
+            /// Refunds after a void with no day — money out no month holds.
+            /// Optional on the wire: a report from before #2960 (a cached
+            /// one, the JS rule's, a fixture) has no such key, and must
+            /// still decode — as nothing refunded undated.
+            public var undatedOut: Double = 0
         }
     }
 
@@ -8076,13 +8085,30 @@ public actor KhaytEngine {
           return ARG0.map(function (o) {
             var n = Number(M.orderNetRevenueBase(o, ctx));
             var g = Number(M.orderGrossRaw(o, { settings: ARG1 }));
-            return [isFinite(n) ? n : 0, isFinite(g) ? g : 0];
+            // Money received after a void, and refunds of it, each in the
+            // shop's currency — what lib/cash-flow.js's default `toBase` gives
+            // (#2960). Row: [net, gross, k, k receipts…, refunds…], in the
+            // order the record holds them (a pre-receipts record is one).
+            var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? o.paidAfterVoid : null;
+            var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
+            var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
+              : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length];
+            receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
+            (pav && Array.isArray(pav.refunds) ? pav.refunds : []).forEach(function (rf) { out.push(base(rf && rf.amount)); });
+            return out;
           });
         })()
         """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [[Double]].self)
 
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
                                                billed: money.map { $0[1] },
+                                               receiptsIn: money.map { row in
+                                                   let k = row.count > 2 ? Int(row[2]) : 0
+                                                   return Array(row.dropFirst(3).prefix(k)) },
+                                               refundsOut: money.map { row in
+                                                   let k = row.count > 2 ? Int(row[2]) : 0
+                                                   return Array(row.dropFirst(3 + k)) },
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(
@@ -8091,7 +8117,8 @@ public actor KhaytEngine {
             totals: CashFlow.Totals(collected: report.totals.collected,
                                     paidOut: report.totals.paidOut, net: report.totals.net,
                                     anyMovement: report.totals.anyMovement,
-                                    undated: report.totals.undated))
+                                    undated: report.totals.undated,
+                                    undatedOut: report.totals.undatedOut))
     }
 
     // MARK: - Cost and revenue trends
@@ -8781,7 +8808,7 @@ public actor KhaytEngine {
               // given here — inside the write, on the newest settings.
               var settings = Object.assign({}, s.settings || {});
               var given = globalThis.KhaytOrderNew.ensureInvoiceNumber(
-                r.order, settings, new Date(now).getFullYear(), data.printLog);
+                r.order, settings, new Date(now).getFullYear(), data.printLog, data.clients || []);
               return { found: true, error: null, order: r.order, printLog: data.printLog,
                        settings: given ? settings : null };
             })(ARG0, ARG1, ARG2)
@@ -8804,14 +8831,17 @@ public actor KhaytEngine {
     /// it — settings do not sync, so a number another computer issued is only
     /// known from the jobs it wrote.
     public func ensureInvoiceNumber(order: JSONValue, settings: [String: JSONValue],
-                                    year: Int, orders: [JSONValue] = []) throws -> InvoiceNumbered {
+                                    year: Int, orders: [JSONValue] = [],
+                                    clients: [JSONValue] = []) throws -> InvoiceNumbered {
+        // `clients`: the book's customers, so the invoice is stamped with its buyer's numbers as
+        // issued (lib/order-new.js stampIssued). Without them only its kind is stamped.
         try runtime.call2("""
-            (function (o, s, y, book) {
+            (function (o, s, y, book, people) {
               var order = Object.assign({}, o), settings = Object.assign({}, s);
-              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book);
+              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book, people);
               return { order: order, settings: settings, number: n };
-            })(ARG0, ARG1, ARG2, ARG3)
-            """, [order, .object(settings), .number(Double(year)), .array(orders)], as: InvoiceNumbered.self)
+            })(ARG0, ARG1, ARG2, ARG3, ARG4)
+            """, [order, .object(settings), .number(Double(year)), .array(orders), .array(clients)], as: InvoiceNumbered.self)
     }
 
     /// Documents in the book that print one number
@@ -8919,6 +8949,9 @@ public actor KhaytEngine {
     public static let lanRestWrites: Set<String> = [
         "orderCreate", "orderPatch", "orderApprove", "inventoryCreate", "inventoryPatch",
         "inventoryDelete", "waitingListPatch", "wasteCreate", "printerEvent", "printedOutside",
+        // The manager phone's routes (manager-routes-contract.md, Dec 3).
+        "orderPayment", "orderQuoteShared", "orderShip", "orderShipped", "careTask", "supplierCreate",
+        "waitingTake",
     ]
 
     /// A printer's recent ENDED prints from its own history and camera folder
@@ -11748,6 +11781,9 @@ public actor KhaytEngine {
         public let order: JSONValue
         public let effects: [String]
         public let webhookEffects: [WebhookEffect]?
+        /// The money came in on a voided or credited invoice: recorded, and
+        /// the job flagged `paidAfterVoid` for a refund or a new invoice.
+        public var paidAfterVoid: Bool? = nil
 
         /// The book changed: anything but `none` and `already`.
         public var changesTheJob: Bool { outcome != "none" && outcome != "already" }
@@ -11799,7 +11835,8 @@ public actor KhaytEngine {
               return { outcome: r.outcome, amount: r.amount || 0, key: r.key || '',
                 currency: KhaytOrderMoney.orderCurrency(order, ctx),
                 order: order, effects: (r.effects || []).map(function (e) { return e.type; }),
-                webhookEffects: webhookEffects };
+                webhookEffects: webhookEffects,
+                paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }) };
             })()
             """,
             [items, .string(pubToken), order, .string(today), .object(settings), .array(clients)],
@@ -16875,6 +16912,33 @@ public actor KhaytEngine {
                           [effect, entry, order], as: Bool.self)
     }
 
+    /// `settings` with a failed send recorded on each of `ids`, by the shared
+    /// retry ladder (`lib/lan-owed.js recordFailure`: 1 min, 5 min, 30 min,
+    /// 2 h, then every 6 h; given up 48 h after the first failed try, or at
+    /// once for a permanent refusal). `outcome` is `{kind, status?}`.
+    public func lanOwedRecordFailures(settings: JSONValue, ids: [String], outcome: JSONValue, nowMs: Double) throws -> JSONValue {
+        try runtime.call2("""
+            (function (s, ids, outcome, now) {
+              var L = KhaytLanOwed;
+              ids.forEach(function (id) { s = L.recordFailure(s, id, outcome, now); });
+              return s;
+            })(ARG0 || {}, ARG1, ARG2, ARG3)
+            """, [settings, .array(ids.map(JSONValue.string)), outcome, .number(nowMs)], as: JSONValue.self)
+    }
+
+    /// Not given up, and its next try has come (`lib/lan-owed.js isDue`).
+    public func lanOwedIsDue(effect: JSONValue, nowMs: Double) throws -> Bool {
+        try runtime.call2("KhaytLanOwed.isDue(ARG0, ARG1)", [effect, .number(nowMs)], as: Bool.self)
+    }
+
+    /// The earliest next try among those waiting, in ms, or nil (`nextDueAt`).
+    public func lanOwedNextDueAt(settings: JSONValue) throws -> Double? {
+        let n = try runtime.call2("""
+            (function (s) { var n = KhaytLanOwed.nextDueAt(s || {}); return n == null ? -1 : n; })(ARG0)
+            """, [settings], as: Double.self)
+        return n < 0 ? nil : n
+    }
+
     /// `settings` without the owed effects `ids` (`lib/lan-owed.js markDone`).
     public func lanOwedMarkDone(settings: JSONValue, ids: [String]) throws -> JSONValue {
         try runtime.call2("KhaytLanOwed.markDone(ARG0 || {}, ARG1)",
@@ -17265,10 +17329,11 @@ public actor KhaytEngine {
     /// without them a $108.25 payment on a $100 job was clamped to $100.
     public func recordPayment(order: JSONValue, amount: Double, method: String,
                               paidAt: String, today: String,
-                              settings: [String: JSONValue] = [:]) throws -> PaymentRecorded {
+                              settings: [String: JSONValue] = [:],
+                              received: Bool = false) throws -> PaymentRecorded {
         try runtime.call2(PAYMENT_SCRIPT,
                           [order, .number(amount), .string(method), .string(paidAt), .string(today),
-                           .object(settings)],
+                           .object(settings), .bool(received)],
                           as: PaymentRecorded.self)
     }
 
@@ -17763,7 +17828,11 @@ private let INVOICE_SCRIPT = """
         ? globalThis.KhaytOrderPayment.statusOf(o, { settings: settings })
         : (o.paymentStatus || 'unpaid');
     },
-    hijriDate: function () { return ''; },
+    // The desktop's own formatter (lib/hijri-date.js). This was a stub that
+    // answered '' for every date, so `useHijri` never reached a Mac invoice.
+    hijriDate: function (iso, style) {
+      return globalThis.KhaytHijriDate ? globalThis.KhaytHijriDate.format(iso, style) : '';
+    },
     toArabicNumerals: function (s) {
       return String(s).replace(/[0-9]/g, function (d) { return ARABIC_DIGITS[+d]; });
     },
@@ -17935,8 +18004,10 @@ private let QC_FAILURE_SCRIPT = """
 private let PAYMENT_SCRIPT = """
 (function () {
   var order = ARG0, amount = ARG1, method = ARG2, paidAt = ARG3, today = ARG4;
+  // `received`: money already in hand (a provider confirmed it). On a voided
+  // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
   var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
-                                          { today: today, settings: ARG5 || {} });
+                                          { today: today, settings: ARG5 || {}, received: ARG6 === true });
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -17958,6 +18029,7 @@ private let PAYMENT_SCRIPT = """
     refused: r.refused || null,
     refusedKey: said ? said.key : null,
     floor: typeof r.floor === 'number' && isFinite(r.floor) ? r.floor : null,
+    paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
   };
 })()
 """

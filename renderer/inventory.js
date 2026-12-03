@@ -1462,7 +1462,32 @@ function openReorderSuggestions() {
   });
 }
 
-function getSpoolReservedGrams(spoolId) {
+/**
+ * Grams reserved on EVERY spool, from one pass over the open jobs (board speed, Dec 3 review):
+ * → Map(spoolId → grams). The same keys `partGramsForSpool` reads — a part's colours by their
+ * filamentId, otherwise the part's spool (the chosen one, else its filament) — so the list reads
+ * one Map lookup a row instead of scanning every job once per spool.
+ */
+function spoolReservedIndex() {
+  const out = new Map();
+  const add = (id, g) => { if (id && g) out.set(id, (out.get(id) || 0) + g); };
+  for (const o of (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [])) {
+    if (!o || o.archived || !KhaytOrderStatus.isOpen(o)) continue;
+    for (const p of (o.parts || [])) {
+      if (!p) continue;
+      if (p.colours && p.colours.length) {
+        const q = +p.qty || 1;
+        for (const c of p.colours) if (c) add(c.filamentId, (+c.grams || 0) * q);
+      } else {
+        add(p.spoolId || p.filamentId, partGramsConsumed(p));
+      }
+    }
+  }
+  return out;
+}
+
+function getSpoolReservedGrams(spoolId, index) {
+  if (index instanceof Map) return index.get(spoolId) || 0;
   // Key on the same id the deduction uses: the explicitly chosen spool when set,
   // otherwise the part's filament (most parts only carry filamentId).
   return printLog
@@ -1731,6 +1756,10 @@ function renderInventory() {
     try {
       computeMaterialForecast().forEach(f => { forecastMap[f.material] = f; });
     } catch(e) { /* silent */ }
+    // Worked out ONCE for the list, not once per row (board speed, Dec 3 review).
+    const reservedIndex = spoolReservedIndex();
+    const testCountOf = new Map();
+    for (const tp of (Array.isArray(testPrints) ? testPrints : [])) if (tp && tp.spoolId) testCountOf.set(tp.spoolId, (testCountOf.get(tp.spoolId) || 0) + 1);
     // A search that finds nothing says so, with a way back (Figma 213:151 frame B).
     if (UI && !visibleInv.length) {
       tbody.innerHTML = `<tr><td colspan="6" class="empty-state">${escapeHtml(t('inv.no_match', { term: invSearchTerm.trim() }))} <button type="button" class="btn small" data-inv-clear-search style="margin-inline-start:12px;">${escapeHtml(t('inv.clear_search'))}</button></td></tr>`;
@@ -1751,7 +1780,7 @@ function renderInventory() {
           ageBadge = ` <span style="font-size:10px; color:var(--warning);" title="${escapeHtml(t('inv.spool_age_tip'))}">${_iIcoL('clock', '📅', 12)}${ageMonths}mo</span>`;
         }
       }
-      const reserved = Math.round(getSpoolReservedGrams(item.id));
+      const reserved = Math.round(getSpoolReservedGrams(item.id, reservedIndex));
       const isOvercommit = reserved > item.weight;
       const reservedBadge = reserved > 0
         ? ` <span class="spool-reserved-badge">${escapeHtml(t('inv.reserved'))}: ${reserved}${escapeHtml(t('common.grams'))}</span>`
@@ -1760,7 +1789,7 @@ function renderInventory() {
         ? ` <span style="background:var(--danger);color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;font-weight:600;">${_iIcoL('alert', '⚠', 12)}${escapeHtml(t('inv.overcommit_warn'))}</span>`
         : '';
       // Feature 7: Test prints badge
-      const spoolTestCount = testPrints.filter(tp => tp.spoolId === item.id).length;
+      const spoolTestCount = testCountOf.get(item.id) || 0;
       const testBadge = spoolTestCount > 0
         ? ` <span style="font-size:10px;color:var(--primary);">${_iIcoL('flask', '🧪', 12)}${spoolTestCount}</span>`
         : '';
@@ -5151,6 +5180,7 @@ ${blocks.join('\n')}
     todayPlusDays,
     getQueuedWeight,
     getSpoolReservedGrams,
+    spoolReservedIndex,
     renderInventory,
     openStockAdjustModal,
     openSpoolHistory,

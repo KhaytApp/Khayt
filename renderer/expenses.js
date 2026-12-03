@@ -2,6 +2,13 @@
  * Expense tracker, recurring expenses, profitability, tax CSV export.
  */
 let expRangeFilter = 'all';
+// Drawn a page at a time (Dec 3 review, item 9: every expense was a table row at once); the
+// totals below the table still count every expense in the range.
+const EXP_PAGE = 100;
+let expDisplayLimit = EXP_PAGE;
+/** "Show N more": the next page. A range change starts again from the first (resetExpensePages). */
+function showMoreExpenses() { expDisplayLimit += EXP_PAGE; renderExpenses(); }
+function resetExpensePages() { expDisplayLimit = EXP_PAGE; }
 let _expReceiptPath = null;
 const EXP_CATEGORIES = ['filament','electricity','maintenance','tools','equipment','shipping','other'];
 
@@ -412,7 +419,9 @@ function renderExpenses() {
   } else if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(t('exp.empty_filter'))}</td></tr>`;
   } else {
-    tbody.innerHTML = filtered.map(e => `
+    const page = filtered.slice(0, expDisplayLimit);
+    const more = filtered.length - page.length;
+    tbody.innerHTML = page.map(e => `
       <tr data-expense-id="${escapeHtml(e.id)}">
         <td style="font-family:var(--font-num); font-size:12px; color:var(--text-dim); white-space:nowrap;">${escapeHtml(e.date)}</td>
         <td><span class="exp-cat-badge cat-${escapeHtml(expCategory(e))}">${escapeHtml(expCatLabel(e.category))}</span></td>
@@ -425,7 +434,8 @@ function renderExpenses() {
           ${e.receiptPath ? `<button class="btn small ghost" data-act="open-receipt" data-path="${escapeHtml(e.receiptPath)}" title="${escapeHtml(t('exp.open_receipt'))}" aria-label="${escapeHtml(t('exp.open_receipt'))}"><span aria-hidden="true">📎</span></button>` : ''}
           <button class="btn danger small" data-act="del-exp" data-id="${e.id}">${escapeHtml(t('common.delete'))}</button>
         </td>
-      </tr>`).join('');
+      </tr>`).join('') + (more > 0 ? `<tr><td colspan="5" style="text-align:center;padding:12px;">
+        <button class="btn small ghost" data-act="exp-show-more">${escapeHtml(t('cl.show_more', { n: more }))}</button></td></tr>` : '');
   }
 
   // Summary
@@ -665,10 +675,16 @@ function orderToInvoiceRow(o) {
  * WHEN and WHAT are `lib/accounting-push.js`, shared with the Mac app: the
  * switch, "push when paid", paid-and-not-pushed, an address; the payload; and
  * what the order records afterwards. This is the renderer's transport only. */
+/**
+ * Push a paid order's invoice to the shop's accounting app, when it is set up and not pushed yet.
+ * Resolves what happened, for a caller that waits (the owed drain, #2946 read): undefined when there
+ * was nothing to push, { ok: true } when pushed, { ok: false, error } when it failed (recorded on the
+ * order, and told). The payment dialog does not wait, as before.
+ */
 function maybePushAccounting(order) {
   const P = (typeof KhaytAccountingPush !== 'undefined') ? KhaytAccountingPush : null;
-  if (!P || !P.wouldPush(order, settings).push) return;
-  if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return;
+  if (!P || !P.wouldPush(order, settings).push) return Promise.resolve(undefined);
+  if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return Promise.resolve(undefined);
   const cfg = settings.accountingSync;
   const payload = P.payloadFor(orderToInvoiceRow(order), order, settings);
   const record = (ok, error) => {
@@ -677,9 +693,9 @@ function maybePushAccounting(order) {
     for (const k of out.clear) delete order[k];
     saveAll();
   };
-  window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
+  return window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
     .then((r) => {
-      if (r && r.ok) { record(true); return; }
+      if (r && r.ok) { record(true); return { ok: true }; }
       // This fires on exactly one event — the unpaid→paid transition — so a failure here
       // is never retried: the order is already paid and the transition cannot recur. The
       // invoice silently never reaches the books. Record the failure so the boot-time
@@ -687,11 +703,13 @@ function maybePushAccounting(order) {
       record(false, String((r && r.error) || 'unknown error'));
       toast('⚠ ' + (t('acct.push_failed') || 'Could not send this invoice to your accounting system') +
         ' — ' + order.accountingPushError, 'error', 7000);
+      return { ok: false, error: String((r && r.error) || 'unknown error'), ...(r && typeof r.status === 'number' ? { status: r.status } : {}) };
     })
     .catch((e) => {
       console.error('accounting push:', e);
       record(false, String(e && e.message || e));
       toast('⚠ ' + (t('acct.push_failed') || 'Could not send this invoice to your accounting system'), 'error', 7000);
+      return { ok: false, error: String(e && e.message || e) };
     });
 }
 
@@ -971,6 +989,8 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
   toast(t('an.tax_exported'), 'success');
 }
   const api = {
+    showMoreExpenses,
+    resetExpensePages,
     retryFailedAccountingPushes,
     calcNextDueDate,
     checkRecurringExpenses,
