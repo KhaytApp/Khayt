@@ -249,6 +249,23 @@ test('#2937 read: the Internet use page draws the section only when something wa
   assert.match(src, /hubAPI\.lanOwedSendAgain\(/);
   assert.match(src, /global\.drainLanOwed === 'function'\) await global\.drainLanOwed\(\)/);
   assert.match(src, /role === 'owner' \|\| role === 'manager'/, 'Send again: owner or manager');
+  // The real section, rendered from a seeded outbox: the server's line is isolated left-to-right,
+  // so Arabic around it cannot reorder "535 5.7.8 …" (seen in the Arabic snapshot).
+  const box = { console, Date, Intl, JSON, Math, Object, Array, String, Number, Boolean, Set, Map, setInterval() {}, setTimeout() {} };
+  box.globalThis = box; box.window = box;
+  box.document = { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
+  box.t = (k, p) => k + (p && p.error ? ':' + p.error : '');
+  box.printLog = [{ id: 'B1', project: 'Desk organiser', clientId: 'C2' }];
+  box.clients = [{ id: 'C2', name: 'Example Coworking' }];
+  box.settings = { operatorLockEnabled: true, activeOperatorId: 'x' };
+  box.currentOperatorRoleKey = () => 'operator';
+  vm.createContext(box);
+  vm.runInContext(src, box);
+  const html = box.KhaytInternetUse.owedHtml({ configHeld: { count: 1, error: '535 5.7.8 authentication failed' }, failed: [{ id: 'fx', orderId: 'B1', type: 'email', reason: 'permanent', at: '2026-12-03T09:00:00Z', error: '550 5.1.1 no such user' }] });
+  assert.ok(html.includes('\u2066535 5.7.8 authentication failed\u2069'));
+  assert.ok(html.includes('\u2066550 5.1.1 no such user\u2069'));
+  assert.doesNotMatch(html, /data-iu-owed-again/, 'an operator sees the list, not Send again');
+  assert.equal(box.KhaytInternetUse.owedHtml({ configHeld: { count: 0 }, failed: [] }), '', 'nothing waiting or given up: no section');
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const loc = fs.readFileSync(path.join(ROOT, 'renderer/locales', lang + '.js'), 'utf8');
     for (const k of ['iu.owed.section', 'iu.owed.held_many', 'iu.owed.held_hint', 'iu.owed.given_up', 'iu.owed.send_again', 'iu.owed.why_refused', 'owed.email_config_held']) {

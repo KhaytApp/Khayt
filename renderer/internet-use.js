@@ -352,6 +352,9 @@ const OWED_CHANNEL = { email: 'iu.owed.ch_email', telegram: 'iu.owed.ch_telegram
  * "Messages that didn't go" (#2937 read; Figma 111:1041 frame I): one banner for everything held on
  * the email settings, then a row per send given up, with Send again. Absent when there is neither.
  */
+/** A server's own line, isolated left-to-right so Arabic text around it cannot reorder it. */
+const ltr = (s) => (s ? '\u2066' + String(s) + '\u2069' : '');
+
 function owedHtml(owed) {
   if (!owed || (!(owed.configHeld && owed.configHeld.count) && !(owed.failed && owed.failed.length))) return '';
   const book = typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [];
@@ -362,7 +365,7 @@ function owedHtml(owed) {
   if (held.count) {
     out += `<div class="card iu-owed-held" data-iu-owed-held>
       <div class="iu-label">${esc(tr(held.count === 1 ? 'iu.owed.held_one' : 'iu.owed.held_many', { n: held.count }))}</div>
-      <div class="iu-sub">${esc(tr('iu.owed.held_hint', { error: held.error || '' }))}</div>
+      <div class="iu-sub">${esc(tr('iu.owed.held_hint', { error: ltr(held.error) }))}</div>
       <div><button type="button" class="btn small" data-iu-owed-settings>${esc(tr('iu.owed.open_email'))}</button></div></div>`;
   }
   const failed = owed.failed || [];
@@ -375,7 +378,7 @@ function owedHtml(owed) {
       const what = [tr(OWED_CHANNEL[f.type] || 'iu.owed.ch_other'), f.status && typeof stageWord === 'function' ? stageWord(f.status) : (f.status || ''),
         f.at ? fmtDay(f.at) + ' ' + fmtTime(f.at) : ''].filter(Boolean).join(' · ');
       const why = f.reason === 'expired' ? tr('iu.owed.why_expired')
-        : f.error ? tr('iu.owed.why_refused', { error: f.error })
+        : f.error ? tr('iu.owed.why_refused', { error: ltr(f.error) })
         : tr('iu.owed.why_status', { status: f.httpStatus || '' });
       return `<div class="iu-owed-row" data-iu-owed-row="${esc(f.id)}">
         <div class="iu-what">
@@ -713,7 +716,7 @@ try {
   else boot();
 } catch (_) { /* no document */ }
 
-const api = { ORDER, STALE_DAYS, ownSwitchOff, refresh, render, renderBanner, gWaiting, open, refusalText, sayBlocked, stateOf, updatesStale, setUp, load, gCards };
+const api = { ORDER, STALE_DAYS, ownSwitchOff, refresh, render, renderBanner, gWaiting, open, refusalText, sayBlocked, stateOf, updatesStale, setUp, load, gCards, owedHtml };
 global.KhaytInternetUse = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
