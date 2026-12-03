@@ -41,6 +41,9 @@ public enum CashFlow {
         /// shows, and adding an unplaceable figure to them would make the
         /// columns disagree with the total printed under them.
         public let undated: Double
+        /// Refunds of money paid after a void recorded with no day: money out
+        /// no month can hold, counted apart as `undated` is (#2960).
+        public var undatedOut: Double = 0
     }
 
     public struct Report: Sendable, Equatable {
@@ -93,7 +96,7 @@ public enum CashFlow {
     /// and every untaxed shop.
     public static func report(orders: [JSONValue], revenues: [Double],
                               billed: [Double]? = nil,
-                              afterVoid: [Double]? = nil,
+                              receiptsIn: [[Double]]? = nil,
                               refundsOut: [[Double]]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
@@ -110,35 +113,49 @@ public enum CashFlow {
         // is the one thing that must not happen: a shop paid thirty times would
         // read "collected nothing" and believe it.
         var undated = 0.0
+        var undatedOut = 0.0
 
         // MONEY RECEIVED AFTER A VOID (`paidAfterVoid`, #2960): real cash in,
         // though owed back. The loop below skips a voided job and a credited
         // one earns nothing, so it is counted here, in the month it came in,
-        // in the shop's currency (`afterVoid`, the host's `toBase`; the
-        // amount as stored when none is given) — lib/cash-flow.js, exactly.
+        // in the shop's currency (`receiptsIn`/`refundsOut`, the host's
+        // `toBase` per entry; the amount as stored when none is given) —
+        // lib/cash-flow.js, exactly.
+        func given(_ list: [[Double]]?, _ index: Int, _ k: Int) -> Double? {
+            guard let list, index < list.count, k < list[index].count, list[index][k].isFinite else { return nil }
+            return list[index][k]
+        }
         for (index, order) in orders.enumerated() {
             guard case .object(let o) = order, case .object(let pav)? = o["paidAfterVoid"],
                   countsForBusiness(order) else { continue }
-            let amount = num(pav["amount"])
-            guard amount > 0 else { continue }
-            let base: Double = {
-                guard let afterVoid, index < afterVoid.count, afterVoid[index].isFinite else { return amount }
-                return afterVoid[index]
+            // EACH RECEIPT in its own month; a record from before receipts is
+            // its one receipt ({ at, amount }).
+            let receipts: [JSONValue] = {
+                if case .array(let list)? = pav["receipts"] { return list }
+                guard num(pav["amount"]) > 0 else { return [] }
+                return [.object(["at": pav["at"] ?? .null, "amount": pav["amount"] ?? .null])]
             }()
+            for (k, receipt) in receipts.enumerated() {
+                guard case .object(let rc) = receipt else { continue }
+                let base = given(receiptsIn, index, k) ?? num(rc["amount"])
+                guard base > 0 else { continue }
+                guard JSSemantics.truthy(rc["at"]) else { undated += base; continue }
+                let month = monthOf(rc["at"])
+                if collected[month] != nil { collected[month]! += base }
+            }
             // Each refund the shop recorded of it is money OUT, in its own
-            // month (one with no day is not placed) — lib/cash-flow.js.
+            // month; an undated one is counted apart (`undatedOut`). One
+            // CARRIED onto the job's new invoice is a transfer: neither.
             if case .array(let refunds)? = pav["refunds"] {
                 for (k, refund) in refunds.enumerated() {
-                    guard case .object(let rf) = refund, JSSemantics.truthy(rf["at"]) else { continue }
+                    guard case .object(let rf) = refund, rf["kind"] != .string("carried") else { continue }
+                    let base = given(refundsOut, index, k) ?? num(rf["amount"])
+                    guard base > 0 else { continue }
+                    guard JSSemantics.truthy(rf["at"]) else { undatedOut += base; continue }
                     let month = monthOf(rf["at"])
-                    guard paidOut[month] != nil else { continue }
-                    let given = refundsOut.flatMap { index < $0.count && k < $0[index].count ? $0[index][k] : nil }
-                    paidOut[month]! += given ?? num(rf["amount"])
+                    if paidOut[month] != nil { paidOut[month]! += base }
                 }
             }
-            guard JSSemantics.truthy(pav["at"]) else { undated += base; continue }
-            let month = monthOf(pav["at"])
-            if collected[month] != nil { collected[month]! += base }
         }
 
         for (index, order) in orders.enumerated() {
@@ -190,6 +207,6 @@ public enum CashFlow {
             paidOut: rows.reduce(0) { $0 + $1.paidOut },
             net: rows.reduce(0) { $0 + $1.net },
             anyMovement: rows.contains { $0.collected != 0 || $0.paidOut != 0 },
-            undated: undated))
+            undated: undated, undatedOut: undatedOut))
     }
 }

@@ -8051,6 +8051,8 @@ public actor KhaytEngine {
             /// and a total that included an unplaceable figure would disagree
             /// with the chart printed above it.
             public let undated: Double
+            /// Refunds after a void with no day — money out no month holds.
+            public var undatedOut: Double = 0
         }
     }
 
@@ -8076,17 +8078,17 @@ public actor KhaytEngine {
           return ARG0.map(function (o) {
             var n = Number(M.orderNetRevenueBase(o, ctx));
             var g = Number(M.orderGrossRaw(o, { settings: ARG1 }));
-            // Money received after a void, in the shop's currency — what
-            // lib/cash-flow.js's default `toBase` gives it (#2960).
-            var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? Number(o.paidAfterVoid.amount) : 0;
-            var a = pav > 0 ? Number(M.orderToBase(pav, o, { settings: ARG1 })) : 0;
-            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, isFinite(a) ? a : 0];
-            // Each refund recorded of it, in the shop's currency, in order.
-            var refunds = pav > 0 && Array.isArray(o.paidAfterVoid.refunds) ? o.paidAfterVoid.refunds : [];
-            refunds.forEach(function (rf) {
-              var b = Number(M.orderToBase(Number(rf && rf.amount) || 0, o, { settings: ARG1 }));
-              out.push(isFinite(b) ? b : 0);
-            });
+            // Money received after a void, and refunds of it, each in the
+            // shop's currency — what lib/cash-flow.js's default `toBase` gives
+            // (#2960). Row: [net, gross, k, k receipts…, refunds…], in the
+            // order the record holds them (a pre-receipts record is one).
+            var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? o.paidAfterVoid : null;
+            var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
+            var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
+              : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length];
+            receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
+            (pav && Array.isArray(pav.refunds) ? pav.refunds : []).forEach(function (rf) { out.push(base(rf && rf.amount)); });
             return out;
           });
         })()
@@ -8094,8 +8096,12 @@ public actor KhaytEngine {
 
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
                                                billed: money.map { $0[1] },
-                                               afterVoid: money.map { $0.count > 2 ? $0[2] : 0 },
-                                               refundsOut: money.map { Array($0.dropFirst(3)) },
+                                               receiptsIn: money.map { row in
+                                                   let k = row.count > 2 ? Int(row[2]) : 0
+                                                   return Array(row.dropFirst(3).prefix(k)) },
+                                               refundsOut: money.map { row in
+                                                   let k = row.count > 2 ? Int(row[2]) : 0
+                                                   return Array(row.dropFirst(3 + k)) },
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(
@@ -8104,7 +8110,8 @@ public actor KhaytEngine {
             totals: CashFlow.Totals(collected: report.totals.collected,
                                     paidOut: report.totals.paidOut, net: report.totals.net,
                                     anyMovement: report.totals.anyMovement,
-                                    undated: report.totals.undated))
+                                    undated: report.totals.undated,
+                                    undatedOut: report.totals.undatedOut))
     }
 
     // MARK: - Cost and revenue trends

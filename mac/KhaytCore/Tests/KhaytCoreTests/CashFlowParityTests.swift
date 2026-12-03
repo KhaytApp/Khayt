@@ -51,7 +51,8 @@ struct CashFlowParityTests {
             paidOut: JSSemantics.number(t["paidOut"]),
             net: JSSemantics.number(t["net"]),
             anyMovement: anyMovement,
-            undated: JSSemantics.number(t["undated"])))
+            undated: JSSemantics.number(t["undated"]),
+            undatedOut: JSSemantics.number(t["undatedOut"])))
         #expect(mine == theirs, Comment(rawValue: """
             \(what)
               swift \(mine)
@@ -175,7 +176,7 @@ struct CashFlowParityTests {
                   [], endMonth: "2026-09", "paid after void: in its month, undated apart", js)
     }
 
-    @Test("a refund recorded of it is money out in its own month; one with no day is not placed (#2960)")
+    @Test("a refund recorded of it is money out in its own month; one with no day is counted apart (#2960)")
     func refundAfterVoid() throws {
         let js = try js()
         guard case .object(var o) = order(price: 500, paid: 800, paidAt: .string("2026-08-20"), voided: true)
@@ -190,6 +191,27 @@ struct CashFlowParityTests {
         try check([.object(o), order(price: 1000, paid: 1000, paidAt: .string("2026-09-02"))],
                   [.object(["amount": .number(40), "date": .string("2026-09-10")])],
                   endMonth: "2026-09", "refunds after a void", js)
+    }
+
+    @Test("two receipts after a void, each in its own month; a carried entry is neither in nor out (#2960)")
+    func receiptsAcrossMonths() throws {
+        let js = try js()
+        guard case .object(var o) = order(price: 500, paid: 900, paidAt: .string("2026-07-20"), voided: true)
+        else { return }
+        o["paidAfterVoid"] = .object([
+            "amount": .number(425), "at": .string("2026-08-03"), "refunded": .number(180),
+            "receipts": .array([
+                .object(["at": .string("2026-08-03"), "amount": .number(100)]),
+                .object(["at": .string("2026-09-14"), "amount": .number(300)]),
+                .object(["amount": .number(25)]),
+            ]),
+            "refunds": .array([
+                .object(["amount": .number(100), "at": .string("2026-09-20")]),
+                .object(["amount": .number(50), "kind": .string("carried"), "at": .string("2026-09-21")]),
+                .object(["amount": .number(30)]),
+            ]),
+        ])
+        try check([.object(o)], [], endMonth: "2026-09", "receipts across months, carried and undated refunds", js)
     }
 
     @Test("money paid on a day nobody recorded is counted apart, never dropped")
