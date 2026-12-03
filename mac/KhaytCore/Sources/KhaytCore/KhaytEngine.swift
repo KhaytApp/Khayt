@@ -497,6 +497,10 @@ public actor KhaytEngine {
         // to "is this paid" instead of the three that had drifted apart — the
         // smallest of which was the one that WROTE the field the others read.
         "order-payment",
+        // The Hijri (Umm al-Qura) date an invoice prints beside its issue
+        // date. INVOICE_SCRIPT handed the document an empty string instead, so
+        // the "Show Hijri date" switch — on by default — printed nothing here.
+        "hijri-date",
         // A Tabby / Tamara pay-later link on a job, and finishing it: what each
         // provider's status asks of the shop (Tamara's authorise within 72 h,
         // Tabby's capture), and the requests that say so — the same body, host
@@ -17790,7 +17794,11 @@ private let INVOICE_SCRIPT = """
         ? globalThis.KhaytOrderPayment.statusOf(o, { settings: settings })
         : (o.paymentStatus || 'unpaid');
     },
-    hijriDate: function () { return ''; },
+    // The desktop's own formatter (lib/hijri-date.js). This was a stub that
+    // answered '' for every date, so `useHijri` never reached a Mac invoice.
+    hijriDate: function (iso, style) {
+      return globalThis.KhaytHijriDate ? globalThis.KhaytHijriDate.format(iso, style) : '';
+    },
     toArabicNumerals: function (s) {
       return String(s).replace(/[0-9]/g, function (d) { return ARABIC_DIGITS[+d]; });
     },
