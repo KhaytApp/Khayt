@@ -4722,10 +4722,14 @@ function renderZatcaPhase2Settings() {
   const hasPcsid = !!z2.pcsid;
 
   const stepClass = (done) => done ? 'style="color:var(--success)"' : '';
+  // Registered with ZATCA, ZATCA invoices on, reporting OFF: every invoice issued now goes
+  // unreported, so it is said where the switch is (#2958 read, D3).
+  const unreported = settings.enableZatca !== false && (hasCsid || hasPcsid) && !z2.enabled;
   el.innerHTML = `
+    ${unreported ? `<div class="z2-unreported" role="alert" style="margin-bottom:10px;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);color:var(--warning);font-size:12.5px;">${escapeHtml(t('zatca2.reporting_off'))}</div>` : ''}
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:12px;">
       <input type="checkbox" id="z2_enabled" style="width:auto;margin:0;" ${z2.enabled ? 'checked' : ''}>
-      <span data-i18n="zatca2.enable">Enable ZATCA Phase 2 (cryptographic invoices)</span>
+      <span data-i18n="zatca2.enable">Send invoices to ZATCA (Phase 2 e-invoicing)</span>
     </label>
     <div id="z2Body" style="${z2.enabled ? '' : 'display:none;'}">
       <div class="inline-pair">
@@ -4737,7 +4741,7 @@ function renderZatcaPhase2Settings() {
           </select>
         </div>
         <div>
-          <label data-i18n="zatca2.city">City (for CSR)</label>
+          <label data-i18n="zatca2.city">City</label>
           <input type="text" id="z2_city" value="${escapeHtml(z2.city || 'Riyadh')}" placeholder="Riyadh">
         </div>
       </div>
@@ -4752,16 +4756,16 @@ function renderZatcaPhase2Settings() {
         </div>
       </div>
 
-      <h4 style="margin:16px 0 10px;font-size:13px;color:var(--text-muted);" data-i18n="zatca2.steps_title">Onboarding Steps</h4>
+      <h4 style="margin:16px 0 10px;font-size:13px;color:var(--text-muted);" data-i18n="zatca2.steps_title">Connect this computer to ZATCA</h4>
 
       <!-- Step 1: Key pair -->
       <div style="margin-bottom:12px;padding:12px;background:var(--bg-elev);border-radius:var(--radius);">
         <div style="font-weight:600;font-size:13px;margin-bottom:6px;">
-          <span ${stepClass(hasKey)}>● </span><span data-i18n="zatca2.step1">Step 1 — Generate Device Key Pair</span>
+          <span ${stepClass(hasKey)}>● </span><span data-i18n="zatca2.step1">Step 1 — Create this computer’s signing key</span>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step1_hint">Creates an ECDSA secp256k1 key pair. Private key is encrypted at rest.</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step1_hint">Khayt makes the private key that signs your invoices. It stays on this computer, encrypted.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn ghost small" id="btnZ2GenKey" data-i18n="zatca2.gen_key">Generate Key Pair</button>
+          <button class="btn ghost small" id="btnZ2GenKey" data-i18n="zatca2.gen_key">Create signing key</button>
           <button class="btn ghost small" id="btnZ2ShowKey" data-i18n="zatca2.show_pubkey">Show Public Key</button>
         </div>
         <div id="z2KeyStatus" style="font-size:11px;margin-top:6px;color:var(--text-muted);"></div>
@@ -4770,33 +4774,33 @@ function renderZatcaPhase2Settings() {
       <!-- Step 2: CSR -->
       <div style="margin-bottom:12px;padding:12px;background:var(--bg-elev);border-radius:var(--radius);">
         <div style="font-weight:600;font-size:13px;margin-bottom:6px;">
-          <span data-i18n="zatca2.step2">Step 2 — Generate CSR &amp; Get CSID</span>
+          <span data-i18n="zatca2.step2">Step 2 — Register this computer with ZATCA</span>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;" data-i18n="zatca2.step2_hint">Submit the CSR to ZATCA's Fatoorah portal to get a compliance CSID (OTP required).</div>
-        <label data-i18n="zatca2.egs_cn">EGS Common Name (format: 1-{OIC}{CR}|{brand}|{serial})</label>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;" data-i18n="zatca2.step2_hint">Khayt prepares a registration request. In ZATCA’s Fatoora portal, create a one-time code, enter it below, and Khayt registers this computer as your invoicing device (for testing first).</div>
+        <label data-i18n="zatca2.egs_cn">Device name for ZATCA (EGS serial)</label>
         <input type="text" id="z2_cn" value="${escapeHtml(z2.cn || '')}" placeholder="1-123456789-1|MyShop|SN001" style="margin-bottom:8px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <button class="btn ghost small" id="btnZ2GenCsr" data-i18n="zatca2.gen_csr">Generate CSR</button>
+          <button class="btn ghost small" id="btnZ2GenCsr" data-i18n="zatca2.gen_csr">Prepare registration request</button>
         </div>
         <div id="z2CsrOut" style="display:none;margin-bottom:8px;">
-          <label data-i18n="zatca2.csr_label">CSR (copy and submit to ZATCA)</label>
+          <label data-i18n="zatca2.csr_label">Registration request (CSR), if you need to copy it</label>
           <textarea id="z2CsrText" rows="4" style="font-family:monospace;font-size:10px;width:100%;resize:vertical;" readonly></textarea>
-          <button class="btn ghost small" id="btnZ2CopyCsr" style="margin-top:4px;" data-i18n="zatca2.copy_csr">Copy CSR</button>
+          <button class="btn ghost small" id="btnZ2CopyCsr" style="margin-top:4px;" data-i18n="zatca2.copy_csr">Copy request</button>
         </div>
-        <label data-i18n="zatca2.otp_label">OTP (from ZATCA Fatoorah portal)</label>
+        <label data-i18n="zatca2.otp_label">One-time code from the Fatoora portal</label>
         <input type="text" id="z2_otp" placeholder="123456" maxlength="6" style="margin-bottom:8px;">
-        <button class="btn ghost small" id="btnZ2GetCsid" data-i18n="zatca2.get_csid">Get CSID from ZATCA</button>
+        <button class="btn ghost small" id="btnZ2GetCsid" data-i18n="zatca2.get_csid">Register this computer (testing)</button>
         <div id="z2CsidStatus" style="font-size:11px;margin-top:6px;"></div>
       </div>
 
       <!-- Step 3: Production CSID -->
       <div style="margin-bottom:12px;padding:12px;background:var(--bg-elev);border-radius:var(--radius);">
         <div style="font-weight:600;font-size:13px;margin-bottom:6px;">
-          <span ${stepClass(hasPcsid)}>● </span><span data-i18n="zatca2.step3">Step 3 — Upgrade to Production CSID</span>
+          <span ${stepClass(hasPcsid)}>● </span><span data-i18n="zatca2.step3">Step 3 — Switch to live invoicing</span>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step3_hint">Run compliance checks, then upgrade. Leave blank if staying on sandbox.</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;" data-i18n="zatca2.step3_hint">Once ZATCA’s checks pass, get the live certificate. Skip this while you are only testing.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn ghost small" id="btnZ2GetPcsid" data-i18n="zatca2.get_pcsid">Get Production CSID</button>
+          <button class="btn ghost small" id="btnZ2GetPcsid" data-i18n="zatca2.get_pcsid">Get live certificate</button>
         </div>
         <div id="z2PcsidStatus" style="font-size:11px;margin-top:6px;color:var(--text-muted);">${hasPcsid ? '✅ Production CSID stored' : hasCsid ? '🔵 Compliance CSID ready' : '—'}</div>
       </div>
@@ -4829,21 +4833,9 @@ function renderZatcaPhase2Settings() {
   });
 
   // Save
-  el.querySelector('#btnZ2Save')?.addEventListener('click', () => {
-    settings.zatcaPhase2 = {
-      ...settings.zatcaPhase2,
-      enabled:     el.querySelector('#z2_enabled').checked,
-      environment: el.querySelector('#z2_env').value,
-      cn:          el.querySelector('#z2_cn').value.trim(),
-      org:         el.querySelector('#z2_org').value.trim(),
-      city:        el.querySelector('#z2_city').value.trim(),
-      industry:    el.querySelector('#z2_industry').value.trim(),
-      autoSubmit:  el.querySelector('#z2_autoSubmit')?.checked !== false,
-      emailAfterSubmit: !!el.querySelector('#z2_emailAfterSubmit')?.checked,
-    };
-    saveAll();
-    toast(t('zatca2.saved'), 'success');
-  });
+  // The same save as the Invoices pane's own (Dec 3 review, item 10): readSettingsForm reads the
+  // Phase 2 fields, and lib/settings-edit.js applies them with everything else on the page.
+  el.querySelector('#btnZ2Save')?.addEventListener('click', () => saveSettingsFromForm());
 
   // Generate key pair
   el.querySelector('#btnZ2GenKey')?.addEventListener('click', async () => {
@@ -6303,6 +6295,9 @@ function readSettingsForm() {
       ['safetyDays', '#set_leadSafetyDays'], ['publishToCloud', '#set_leadPublish', 'tick'],
     ]),
     quoteFollowUp: group([['enabled', '#set_quoteFollowUpEnabled', 'tick'], ['windowDays', '#set_quoteFollowUpWindow']]),
+    // ZATCA Phase 2's own fields, saved by the same rule as the rest (Dec 3 review, item 10).
+    zatcaPhase2: group([['enabled', '#z2_enabled', 'tick'], ['environment', '#z2_env'], ['cn', '#z2_cn'], ['org', '#z2_org'],
+      ['city', '#z2_city'], ['industry', '#z2_industry'], ['autoSubmit', '#z2_autoSubmit', 'tick'], ['emailAfterSubmit', '#z2_emailAfterSubmit', 'tick']]),
     paymentReminder: group([['enabled', '#set_payReminderEnabled', 'tick'], ['graceDays', '#set_payReminderGrace'],
       ['channel', '#set_payReminderChannel']]),
     minOrderAmount: opt('#set_minOrderAmount'), rushFeeEnabled: tick('#set_rushFeeEnabled'),
@@ -6327,6 +6322,7 @@ function saveSettingsFromForm() {
   // moved under lanApi FIRST, because the rule preserves lanApi as it finds it.
   migrateLanApiSettings();
   const elecBefore = typeof shopRateDefaults === 'function' ? shopRateDefaults().elecRate : null;
+  const currencyBefore = settings.currency;
   settings = KhaytSettingsEdit.apply(settings, readSettingsForm(), {
     year: new Date().getFullYear(),
     themeLowStockColor: themeLowStockColor(),
@@ -6349,6 +6345,25 @@ function saveSettingsFromForm() {
   refreshCurrencyLabels();
   if (typeof renderBuild === 'function') renderBuild();
   if (typeof applyCoachTips === 'function') applyCoachTips(document);
+  toast(t('set.saved'), 'success');
+  askVatRegisteredIfNowSaudi(currencyBefore);
+}
+
+/**
+ * A shop that switches its currency to SAR later is asked what setup asks a Saudi shop (#2958
+ * read, D4c): is it VAT-registered? Yes turns on VAT (15% unless a rate is set) and ZATCA
+ * invoices together; No changes nothing. Asked only on the switch, and only while ZATCA is off.
+ */
+async function askVatRegisteredIfNowSaudi(currencyBefore) {
+  if (currencyBefore === 'SAR' || settings.currency !== 'SAR' || settings.enableZatca) return;
+  if (typeof confirmModal !== 'function') return;
+  const yes = await confirmModal(t('set.vat_registered_q'), { okText: t('set.vat_registered_yes'), cancelText: t('set.vat_registered_no') });
+  if (!yes) return;
+  settings.enableVat = true;
+  if (!(+settings.vatRate > 0)) settings.vatRate = 15;
+  settings.enableZatca = true;
+  saveAll();
+  if (typeof loadSettingsIntoForm === 'function') loadSettingsIntoForm();
   toast(t('set.saved'), 'success');
 }
 
