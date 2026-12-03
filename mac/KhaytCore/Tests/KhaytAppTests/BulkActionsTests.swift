@@ -1,0 +1,104 @@
+import Foundation
+import Testing
+import KhaytCore
+@testable import KhaytApp
+
+/// The bulk bars (Figma page 33) through the real `Shop` on a store-backed
+/// book: a bulk move is each job through the shared move rule in one write,
+/// and says which it skipped and why before anything changes; a printer goes
+/// on every chosen job; a tag on every chosen customer, spelled as the shop
+/// already spells it; and the customers list can show only those who owe.
+/// In `LibraryEditPerfTests` (`@Suite(.serialized)`): a store-backed shop sets
+/// the support folder.
+extension LibraryEditPerfTests {
+
+    static func bulkBook() -> [String: JSONValue] {
+        func s(_ v: String) -> JSONValue { .string(v) }
+        var root = MoveJobTests.book()
+        root["printLog"] = .array([
+            .object(["id": s("J1"), "project": s("Bracket"), "status": s("pending"), "price": .number(100), "parts": .array([])]),
+            .object(["id": s("J2"), "project": s("Gear"), "status": s("pending"), "price": .number(200), "parts": .array([])]),
+            .object(["id": s("J3"), "project": s("Stand"), "status": s("printing"), "price": .number(300), "parts": .array([])]),
+        ])
+        root["machines"] = .array([.object(["id": s("M1"), "name": s("Prusa CORE One")])])
+        root["clients"] = .array([
+            .object(["id": s("C1"), "nameEn": s("Nouf"), "tags": .array([s("VIP")])]),
+            .object(["id": s("C2"), "nameEn": s("Hind")]),
+        ])
+        return root
+    }
+
+    static func job(_ url: URL, _ id: String) throws -> [String: JSONValue] {
+        let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+        guard let row = Shop.rows(root, "printLog").first(where: { Shop.recordId($0) == id }),
+              case .object(let o) = row else { throw CocoaError(.fileNoSuchFile) }
+        return o
+    }
+
+    @Test("a bulk move: the preview says which move and which are skipped, and the move writes only those")
+    @MainActor func bulkMove() async throws {
+        try await withPerfBook(Self.bulkBook()) { shop, url in
+            let plan = try #require(await shop.previewMove(["J1", "J2", "J3"], to: .printing))
+            #expect(plan.moving == ["J1", "J2"])
+            #expect(plan.skipped.map(\.id) == ["J3"], "a job already printing is skipped, and said")
+            // The preview wrote nothing.
+            #expect(try Self.job(url, "J1")["status"] == .string("pending"))
+
+            await shop.moveJobs(["J1", "J2", "J3"], to: .printing)
+            #expect(try Self.job(url, "J1")["status"] == .string("printing"))
+            #expect(try Self.job(url, "J2")["status"] == .string("printing"))
+            #expect(shop.moveProblem != nil, "the skipped job was not said")
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("assign printer puts machineId and the printer's name on every chosen job; None takes them off")
+    @MainActor func bulkAssignPrinter() async throws {
+        try await withPerfBook(Self.bulkBook()) { shop, url in
+            await shop.assignPrinter(["J1", "J2"], machineId: "M1")
+            for id in ["J1", "J2"] {
+                let j = try Self.job(url, id)
+                #expect(j["machineId"] == .string("M1") && j["machine"] == .string("Prusa CORE One"))
+            }
+            #expect(try Self.job(url, "J3")["machineId"] == nil, "a job not chosen was changed")
+            await shop.assignPrinter(["J1"], machineId: nil)
+            #expect(try Self.job(url, "J1")["machineId"] == nil && Self.job(url, "J1")["machine"] == nil)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("add tag: every chosen customer, spelled as the shop spells it, never twice")
+    @MainActor func bulkTag() async throws {
+        try await withPerfBook(Self.bulkBook()) { shop, url in
+            let ids = shop.customers.map(\.id)
+            #expect(ids.count == 2)
+            await shop.addCustomerTag(ids, tag: "vip")
+            let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+            for case .object(let c) in Shop.rows(root, "clients") {
+                #expect(c["tags"] == .array([.string("VIP")]),
+                        Comment(rawValue: "\(Shop.plainString(c["id"]) ?? "?"): \(String(describing: c["tags"]))"))
+            }
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("Owes money shows only the customers with something still owed")
+    @MainActor func owesMoneyFilter() async throws {
+        var root = Self.bulkBook()
+        root["printLog"] = .array([
+            .object(["id": .string("J1"), "project": .string("Bracket"), "status": .string("completed"),
+                     "price": .number(100), "paidAmount": .number(0), "clientId": .string("C1"),
+                     "client": .string("Nouf"), "parts": .array([])]),
+            .object(["id": .string("J2"), "project": .string("Gear"), "status": .string("completed"),
+                     "price": .number(200), "paidAmount": .number(200), "clientId": .string("C2"),
+                     "client": .string("Hind"), "parts": .array([])]),
+        ])
+        try await withPerfBook(root) { shop, _ in
+            #expect(shop.shownCustomers.count == 2)
+            shop.customersOwingOnly = true
+            #expect(shop.shownCustomers.map(\.name) == ["Nouf"], Comment(rawValue: "\(shop.shownCustomers.map(\.name))"))
+            shop.customersOwingOnly = false
+            await shop.settleLibraryWrites()
+        }
+    }
+}

@@ -653,6 +653,9 @@ final class Shop {
     }
     /// Opens the way Khayt opens. See `LibrarySort`.
     var librarySort: LibrarySort = .added
+    /// The customers list shows only those who still owe money (the desktop's
+    /// "Owes money" filter, item 17 part 2).
+    var customersOwingOnly = false
     /// Typed into the search box. The chips count what the search leaves, so
     /// they follow it — the other app's catalogue does the same, and a chip
     /// saying seven over a searched list of two is the bug its note describes.
