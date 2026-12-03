@@ -125,20 +125,66 @@ final class KhaytAPIClient: ObservableObject {
         case unreachable
     }
 
-    /// "Check first" (#2975 second read): the Mac's book pulled now. The
-    /// payment landed when the Mac's paid total reaches what this phone saw
-    /// paid before it sent, plus the amount; it is then let go, so a Resend
-    /// after the Mac forgot the key can never record it twice.
+    /// "Check first" (#2975 reads): the Mac's book pulled now, and the
+    /// payment looked for exactly. The Mac writes a `paymentAudit` line for
+    /// every phone payment (#2941: the verified device, the amount added);
+    /// this one landed when the job holds a line from THIS device, for this
+    /// amount, that this phone did not know of when it sent, stamped at or
+    /// after then. Another phone's payment in between is not this one.
+    ///
+    /// No such line is not landed: a Mac that took the payment wrote it, and
+    /// one without the route (before #2941) never took it at all. Only a
+    /// phone that does not know its own device id (enrolled before ids) falls
+    /// back to the paid total: what it saw before, plus the amount.
+    ///
+    /// Landed lets it go, so a Resend after the Mac forgot the key can never
+    /// record it twice.
     func checkPayment(orderId: String) async -> PaymentCheck {
         guard let book, book.exists, (try? await pullBook(into: book)) != nil else { return .unreachable }
         let state = await paymentState(orderId: orderId)
         guard let held = pendingPayment(orderId: orderId) else { return .landed }
-        let expected = (held.paidBefore ?? 0) + (held.amount ?? 0)
-        if let state, state.paid >= expected - 0.005 {
+        let landed: Bool
+        if let device = settings.device?.deviceId {
+            landed = Self.auditHolds(Self.paymentAudit(orderId: orderId, in: try? book.read()), device: device,
+                                     held: held)
+        } else {
+            landed = (state?.paid ?? 0) >= (held.paidBefore ?? 0) + (held.amount ?? 0) - 0.005
+        }
+        if landed {
             discardPendingRoute(form: held.form)
             return .landed
         }
         return .notLanded(state)
+    }
+
+    /// A job's `paymentAudit` lines, as the book holds them.
+    nonisolated static func paymentAudit(orderId: String, in store: [String: JSONValue]?) -> [[String: JSONValue]] {
+        guard case .array(let rows)? = store?["printLog"],
+              case .object(let order)? = rows.first(where: {
+                  if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
+                  return false
+              }), case .array(let lines)? = order["paymentAudit"] else { return [] }
+        return lines.compactMap { if case .object(let l) = $0 { return l }; return nil }
+    }
+
+    /// Two minutes' allowance for the Mac's clock being behind this phone's.
+    nonisolated static let auditClockSlack: TimeInterval = 120
+
+    /// Whether the audit holds the pending payment: a line from `device` for
+    /// its amount, new since it was sent.
+    nonisolated static func auditHolds(_ audit: [[String: JSONValue]], device: String,
+                                       held: PendingRoutes.Entry) -> Bool {
+        let seen = Set(held.auditSeen ?? [])
+        let since = held.sentAt.map { $0.addingTimeInterval(-auditClockSlack) }
+        return audit.contains { line in
+            guard line["device"] == .string(device), case .number(let added)? = line["added"],
+                  abs(added - (held.amount ?? -1)) < 0.005 else { return false }
+            if case .string(let id)? = line["id"], seen.contains(id) { return false }
+            if let since, case .string(let at)? = line["at"],
+               let when = ISO8601DateFormatter.withFractions.date(from: at) ?? ISO8601DateFormatter().date(from: at),
+               when < since { return false }
+            return true
+        }
     }
 
     /// Saved on the Mac, but the pull after did not come back: said, so no
@@ -154,7 +200,8 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func managerRoute(_ path: String, body: [String: JSONValue] = [:], form: String,
                       already: String? = nil, currency: String? = nil,
-                      payment: (amount: Double, method: String, paidBefore: Double)? = nil) async throws -> Data {
+                      payment: (amount: Double, method: String, paidBefore: Double, auditSeen: [String])? = nil)
+        async throws -> Data {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
         let digest = PendingRoutes.digest(bytes)
         let shop = routeShop
@@ -166,7 +213,8 @@ final class KhaytAPIClient: ObservableObject {
         } else {
             key = UUID().uuidString
             PendingRoutes.hold(.init(shop: shop, form: form, key: key, digest: digest, amount: payment?.amount,
-                                     method: payment?.method, paidBefore: payment?.paidBefore))
+                                     method: payment?.method, paidBefore: payment?.paidBefore,
+                                     sentAt: payment == nil ? nil : Date(), auditSeen: payment?.auditSeen))
         }
         let (data, response) = try await request(path: path, method: "POST", body: bytes, requiresPin: true,
                                                  headers: [Self.idempotencyHeader: key])
@@ -2031,10 +2079,15 @@ final class KhaytAPIClient: ObservableObject {
         guard cents > 0 else { throw KhaytAPIError.server(L10n.tr("pay.positive_only")) }
         // What this phone saw paid before it sent: "Check" reads a landing by it.
         let paidBefore = await paymentState(orderId: orderId)?.paid ?? 0
+        // And the audit lines it already knows of: "Check" looks for a new one.
+        let seen = Self.paymentAudit(orderId: orderId, in: try? book?.read()).compactMap { line -> String? in
+            if case .string(let id)? = line["id"] { return id }
+            return nil
+        }
         try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/payment",
                                body: ["amount": .number(cents), "method": .string(method)],
                                form: "pay:\(orderId)", currency: currency,
-                               payment: (cents, method, paidBefore))
+                               payment: (cents, method, paidBefore, seen))
     }
 
     // MARK: - Printer cameras

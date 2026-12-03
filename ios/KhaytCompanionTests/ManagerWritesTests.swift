@@ -264,12 +264,14 @@ extension ManagerWritesTests {
     }
 
     /// The Mac's book, as `GET /api/store` answers it: J-1 at `paid`.
-    private func macBook(paid: Double) throws -> String {
+    private func macBook(paid: Double, audit: [JSONValue]? = nil) throws -> String {
+        var job: [String: JSONValue] = ["id": .string("J-1"), "status": .string("completed"), "project": .string("Arm"),
+                                        "date": .string("2026-12-01"), "price": .number(100),
+                                        "paidAmount": .number(paid), "rev": .number(4)]
+        if let audit { job["paymentAudit"] = .array(audit) }
         let store: [String: JSONValue] = [
             "settings": .object(["currency": .string("SAR")]),
-            "printLog": .array([.object(["id": .string("J-1"), "status": .string("completed"), "project": .string("Arm"),
-                                         "date": .string("2026-12-01"), "price": .number(100),
-                                         "paidAmount": .number(paid), "rev": .number(4)])]),
+            "printLog": .array([.object(job)]),
             "inventory": .array([]), "wasteLog": .array([]), "machines": .array([]),
         ]
         let taken = BookScope.take(from: store)
@@ -284,9 +286,62 @@ extension ManagerWritesTests {
         do { try await api.recordPaymentReceived(orderId: "J-1", amount: amount, method: "cash") } catch {}
     }
 
-    /// #2975 second read (HIGH): Check lets a payment go once the Mac's paid
-    /// total holds it (what the phone saw before, plus the amount), so a
-    /// Resend after the Mac forgot the key can never record it twice.
+    /// A Mac's audit line for a phone payment (#2941).
+    private func auditLine(_ id: String, device: String, added: Double, at: Date = Date()) -> JSONValue {
+        .object(["id": .string(id), "at": .string(ISO8601DateFormatter.withFractions.string(from: at)),
+                 "device": .string(device), "role": .string("manager"), "added": .number(added),
+                 "total": .number(added), "method": .string("cash")])
+    }
+
+    /// This phone, enrolled: the id the Mac's audit names it by.
+    private func enrolled(_ api: KhaytAPIClient) {
+        settings?.device = DeviceKey.Credential(deviceId: "dev-me", key: "a2V5", identityKey: settings?.macIdentityKey ?? "")
+    }
+
+    /// #2975 third read: exact. This device's line for this amount, new
+    /// since it was sent: landed, and let go.
+    func testCheckFindsThisPhonesAuditLine() async throws {
+        let api = client(role: "manager")
+        enrolled(api)
+        defer { settings?.device = nil }
+        await lostPayment(api)
+        RoleMac.answers["GET /api/store"] = (200, try macBook(paid: 50, audit: [auditLine("pay_1", device: "dev-me", added: 50)]))
+        let result = await api.checkPayment(orderId: "J-1")
+        XCTAssertEqual(result, .landed)
+        XCTAssertNil(api.pendingPayment(orderId: "J-1"))
+    }
+
+    /// #2975 third read: another phone took the same money on this job in
+    /// between. The paid total matches, but no line is THIS device's: not
+    /// landed, so the customer's payment is not lost unrecorded.
+    func testAnotherPhonesPaymentInBetweenIsNotThisOne() async throws {
+        let api = client(role: "manager")
+        enrolled(api)
+        defer { settings?.device = nil }
+        await lostPayment(api)
+        RoleMac.answers["GET /api/store"] = (200, try macBook(paid: 50, audit: [auditLine("pay_9", device: "dev-other", added: 50)]))
+        guard case .notLanded = await api.checkPayment(orderId: "J-1") else { return XCTFail("another phone's payment read as this one") }
+        XCTAssertNotNil(api.pendingPayment(orderId: "J-1"))
+        // Nor a line of this device's the phone already knew when it sent.
+        api.discardPendingRoute(form: "pay:J-1")
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR")]),
+            "printLog": .array([.object(["id": .string("J-1"), "status": .string("completed"), "project": .string("Arm"),
+                                         "date": .string("2026-12-01"), "price": .number(100), "paidAmount": .number(50),
+                                         "paymentAudit": .array([auditLine("pay_1", device: "dev-me", added: 50)]),
+                                         "rev": .number(5)])]),
+            "inventory": .array([]), "wasteLog": .array([]), "machines": .array([]),
+        ], scope: nil)
+        await lostPayment(api)
+        RoleMac.answers["GET /api/store"] = (200, try macBook(paid: 50, audit: [auditLine("pay_1", device: "dev-me", added: 50)]))
+        guard case .notLanded = await api.checkPayment(orderId: "J-1") else { return XCTFail("an earlier payment read as this one") }
+        // And no audit at all on a job: not landed (a Mac that took it wrote one).
+        RoleMac.answers["GET /api/store"] = (200, try macBook(paid: 100))
+        guard case .notLanded = await api.checkPayment(orderId: "J-1") else { return XCTFail("no audit read as landed") }
+    }
+
+    /// A phone that does not know its device id falls back to the paid
+    /// total: what it saw before, plus the amount.
     func testCheckLetsGoAPaymentThatLanded() async throws {
         let api = client(role: "manager")
         await lostPayment(api)

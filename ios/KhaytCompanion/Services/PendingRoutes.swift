@@ -23,6 +23,11 @@ enum PendingRoutes {
         var method: String?
         /// The job's paid total this phone saw when it sent the payment.
         var paidBefore: Double?
+        /// When it was sent (this phone's clock), and the job's payment
+        /// audit lines this phone already knew of: "Check" looks for a NEW
+        /// line from this device with this amount (#2975 third read).
+        var sentAt: Date?
+        var auditSeen: [String]?
     }
 
     #if DEBUG
