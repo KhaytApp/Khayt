@@ -1975,7 +1975,15 @@ function wireEvents() {
   $('#btnShoppingList')?.addEventListener('click', () => { if (typeof openShoppingList === 'function') openShoppingList(); });
   $('#btnAddClient')?.addEventListener('click', () => openClientEditor(null));
   $('#btnBlankIntakeForm')?.addEventListener('click', () => generateIntakeForm(null));
-  $('#clientSearch')?.addEventListener('input', (e) => { clientSearchTerm = e.target.value; clientDisplayLimit = 50; renderClients(); });
+  // Debounced (Dec 3 review, item 9): each keystroke re-totalled every customer; the list redraws
+  // once typing pauses for 150 ms.
+  let clientSearchTimer = null;
+  $('#clientSearch')?.addEventListener('input', (e) => {
+    clientSearchTerm = e.target.value;
+    clientDisplayLimit = 50;
+    clearTimeout(clientSearchTimer);
+    clientSearchTimer = setTimeout(() => { clientSearchTimer = null; renderClients(); }, 150);
+  });
   // Sortable client table headers (mirrors the orders-log pattern)
   $('#clientsTable thead')?.addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');

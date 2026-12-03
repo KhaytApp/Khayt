@@ -1552,6 +1552,9 @@ function getClientTier(clientId) {
 function exportClientsCsv() {
   // Build stats map (same as renderClients uses)
   const clientStatsMap = new Map();
+  // Outstanding, in the same pass and by clientOutstandingBalance's own rule (unpaid, not a quote):
+  // it used to be asked once per customer, a scan of the whole book each (Dec 3 review, item 9).
+  const owedMap = new Map();
   for (const o of printLog) {
     if (!o.clientId) continue;
     let s = clientStatsMap.get(o.clientId);
@@ -1559,6 +1562,7 @@ function exportClientsCsv() {
     s.count++;
     if (KhaytOrderStatus.isFinished(o)) s.revenue += orderNetRevenueBase(o);
     if (!s.lastDate || o.date > s.lastDate) s.lastDate = o.date;
+    if (o.status !== 'quote' && payStatus(o) !== 'paid') owedMap.set(o.clientId, (owedMap.get(o.clientId) || 0) + orderOwedBase(o));
   }
 
   const headers = [
@@ -1571,7 +1575,7 @@ function exportClientsCsv() {
     headers.map(csvEsc).join(','),
     ...clients.map(c => {
       const stats = clientStatsMap.get(c.id) || { count: 0, revenue: 0, lastDate: null };
-      const outstanding = clientOutstandingBalance(c.id);
+      const outstanding = owedMap.get(c.id) || 0;
       return [
         c.id,
         c.nameEn || '',
