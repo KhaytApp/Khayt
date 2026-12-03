@@ -641,6 +641,11 @@
 "pay.owed" = "待收 %@";
 "pay.billed" = "已开账";
 "pay.total_hint" = "此作业迄今为止已付的全部款项，而不仅是今天的。";
+"pay.received_now" = "本次收款";
+"pay.received_hint" = "你现在收取的金额，会加到这项工作已付的金额上。";
+"pay.over_balance" = "超出了应付金额。余额为 %@。";
+"pay.positive_only" = "请输入收到的金额。退款由店主记录。";
+"pay.not_payable" = "这项工作已取消或已冲销，不能记录付款。";
 "pay.save" = "存储付款";
 "pay.refused" = "记录这笔付款会发送%@，而此 iPhone 无法完成。请在 Mac 上记录。";
 "pay.reach.email" = "一封收据邮件";

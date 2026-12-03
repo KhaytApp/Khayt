@@ -641,6 +641,11 @@
 "pay.owed" = "%@ pendientes";
 "pay.billed" = "Facturado";
 "pay.total_hint" = "Todo lo pagado en este trabajo hasta ahora, no solo el dinero de hoy.";
+"pay.received_now" = "Recibido ahora";
+"pay.received_hint" = "El dinero que cobras ahora. Se suma a lo ya pagado en este trabajo.";
+"pay.over_balance" = "Es más de lo que se debe. El saldo es %@.";
+"pay.positive_only" = "Introduce el dinero recibido. Un reembolso lo registra el propietario.";
+"pay.not_payable" = "Este trabajo está cancelado o abonado, así que no admite pagos.";
 "pay.save" = "Guardar pago";
 "pay.refused" = "Registrar este pago enviaría %@, algo que este iPhone no puede hacer. Regístralo en el Mac.";
 "pay.reach.email" = "un correo con el recibo";

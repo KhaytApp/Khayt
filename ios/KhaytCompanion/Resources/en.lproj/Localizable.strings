@@ -641,6 +641,11 @@
 "pay.owed" = "%@ owed";
 "pay.billed" = "Billed";
 "pay.total_hint" = "Everything paid on this job so far, not only today's money.";
+"pay.received_now" = "Received now";
+"pay.received_hint" = "The money you're taking now. It's added to what's already been paid on this job.";
+"pay.over_balance" = "That's more than is owed. The balance is %@.";
+"pay.positive_only" = "Enter the money received. A refund is recorded by the owner.";
+"pay.not_payable" = "This job is cancelled or credited, so it takes no payment.";
 "pay.save" = "Save payment";
 "pay.refused" = "Recording this payment would send %@, which this phone cannot do. Record it on the Mac.";
 "pay.reach.email" = "a receipt email";

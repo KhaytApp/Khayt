@@ -68,41 +68,37 @@ final class ManagerWritesTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    /// A payment as a new TOTAL is the owner's book edit: a manager's phone
+    /// records the money received instead (`recordPaymentReceived`).
     func testAnEditWithNoRouteSaysItIsTheOwnersAndChangesNothing() async throws {
         let api = client(role: "manager")
         let before = try book.read()
         do {
             try await api.recordPayment(orderId: "J-1", totalPaid: 50, method: "cash")
-            XCTFail("a manager's payment has no route yet")
+            XCTFail("a manager's phone set a payment total")
         } catch {
             XCTAssertEqual(error.localizedDescription, L10n.tr("role.needs_owner_phone"))
         }
         XCTAssertEqual(try book.read(), before)
     }
 
-    /// #2914 D1 and its test gap: EVERY edit no role-checked route takes yet —
-    /// the six the audit named and the three the read found (mark shipped,
-    /// the job's edit sheet, hand to a carrier) — says it is the owner's
-    /// phone's, writes nothing and sends nothing.
+    /// #2914 D1 and its test gap: EVERY edit no role-checked route takes yet
+    /// says it is the owner's phone's, writes nothing and sends nothing. Since
+    /// #2941 the rest go by route (`testAManagersEditsGoByTheirRoutes`); these
+    /// wait for part 2 (revise, connector fields, the edit sheet), and a
+    /// payment as a total is the owner's for good.
     func testEveryEditWithNoRouteIsTheOwnersAndChangesNothing() async throws {
         let api = client(role: "manager")
         let before = try book.read()
         let waiting = try JSONDecoder().decode(WaitingListItem.self, from: Data(#"{"id":"WL-1"}"#.utf8))
         let edits: [(String, () async throws -> Void)] = [
-            ("payment", { try await api.recordPayment(orderId: "J-1", totalPaid: 50, method: "cash") }),
-            ("take from waiting list", { try await api.takeWaiting(waiting) }),
-            ("quote shared", { try await api.markQuoteShared(orderId: "J-1") }),
+            ("payment total", { try await api.recordPayment(orderId: "J-1", totalPaid: 50, method: "cash") }),
             ("quote revise", { _ = try await api.reviseQuote(orderId: "J-1", fields: ["price": .number(9)]) }),
-            ("care done", { try await api.markCareTaskDone(taskId: "T-1") }),
-            ("care deferred", { try await api.deferCareTask(taskId: "T-1") }),
-            ("supplier", { try await api.addSupplier(name: "Filaments Co", vatNumber: "") }),
             ("connector fields", {
                 try await api.setConnectorFields(ConnectorsTests.connector(granted: nil), at: .order("J-1"),
                                                  values: ["x": .string("y")])
             }),
-            ("mark shipped", { try await api.markShipped(orderId: "J-1") }),
             ("edit sheet", { _ = try await api.editOrder(orderId: "J-1", fields: ["price": .number(9)]) }),
-            ("ship", { try await api.ship(orderId: "J-1", carrier: "smsa", service: nil, tracking: "123") }),
         ]
         for (name, edit) in edits {
             do {
@@ -146,10 +142,131 @@ final class ManagerWritesTests: XCTestCase {
     }
 }
 
+// MARK: - The manager's routes (#2941, manager-routes-contract.md)
+
+extension ManagerWritesTests {
+    /// Each edit part 1 serves goes to its route with its own key and the
+    /// body the rule reads; the book is left for the Mac's copy, nothing is
+    /// sent as a delta, nothing is left pending.
+    func testAManagersEditsGoByTheirRoutes() async throws {
+        let api = client(role: "manager")
+        let before = try book.read()
+        let waiting = try JSONDecoder().decode(WaitingListItem.self, from: Data(#"{"id":"WL-1","project":"Vase"}"#.utf8))
+        let routes: [(String, [String: JSONValue], () async throws -> Void)] = [
+            ("POST /api/orders/J-1/payment", ["amount": .number(50), "method": .string("cash")],
+             { try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash") }),
+            ("POST /api/waiting-list/WL-1/take", [:], { try await api.takeWaiting(waiting) }),
+            ("POST /api/orders/J-1/shared", [:], { try await api.markQuoteShared(orderId: "J-1") }),
+            ("POST /api/machines/care/T-1/done", [:], { try await api.markCareTaskDone(taskId: "T-1") }),
+            ("POST /api/machines/care/T-1/defer", [:], { try await api.deferCareTask(taskId: "T-1") }),
+            ("POST /api/suppliers", ["name": .string("Filaments Co"), "vatNumber": .string("300")],
+             { try await api.addSupplier(name: "Filaments Co", vatNumber: "300") }),
+            ("POST /api/orders/J-1/shipped", [:], { try await api.markShipped(orderId: "J-1") }),
+            ("POST /api/orders/J-1/ship", ["carrier": .string("smsa"), "tracking": .string("123")],
+             { try await api.ship(orderId: "J-1", carrier: "smsa", service: nil, tracking: "123") }),
+        ]
+        for (route, _, _) in routes { RoleMac.answers[route] = (200, #"{"ok":true}"#) }
+        for (route, body, edit) in routes {
+            try await edit()
+            guard let sent = RoleMac.sent.last(where: { $0.name == route }) else { XCTFail("\(route) not asked"); continue }
+            XCTAssertEqual(sent.body, body, route)
+            XCTAssertNotNil(sent.key, "\(route) carried no Idempotency-Key")
+            XCTAssertEqual(try book.read(), before, "\(route): written into the book")
+        }
+        XCTAssertEqual(Set(RoleMac.sent.compactMap(\.key)).count, routes.count, "two actions shared a key")
+        XCTAssertFalse(RoleMac.asked.contains("POST /api/store/deltas"))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// #2941 D2: the money received, never a total — and never a total
+    /// worked out from this phone's copy, which a second phone's would
+    /// overwrite. Nothing to add is refused here, and nothing is asked.
+    func testAManagersPaymentIsTheMoneyReceived() async throws {
+        let api = client(role: "manager")
+        RoleMac.answers["POST /api/orders/J-1/payment"] = (200, #"{"ok":true,"paymentId":"pay_1"}"#)
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 20.004, method: "card")
+        let paid = RoleMac.sent.last { $0.name == "POST /api/orders/J-1/payment" }
+        XCTAssertEqual(paid?.body, ["amount": .number(20), "method": .string("card")])
+        XCTAssertNil(paid?.body["totalPaid"])
+        XCTAssertTrue(RoleMac.asked.contains("GET /api/store"), "the Mac's copy was not pulled after")
+        RoleMac.sent = []
+        do {
+            try await api.recordPaymentReceived(orderId: "J-1", amount: 0, method: "cash")
+            XCTFail("nothing received was sent")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("pay.positive_only"))
+        }
+        XCTAssertFalse(RoleMac.sent.contains { $0.name == "POST /api/orders/J-1/payment" })
+    }
+
+    /// The Mac's refusals, in this app's words: more than owed (with the
+    /// balance), nothing to add, a job that takes no payment, a role or an
+    /// older Mac without the route, a request already taken.
+    func testTheRoutesRefusalsAreSaid() async throws {
+        let api = client(role: "manager")
+        let path = "POST /api/orders/J-1/payment"
+        let cases: [(Int, String, String)] = [
+            (409, #"{"error":"More than is owed on this job.","code":"over_balance","balance":20}"#,
+             L10n.format("pay.over_balance", Money.text(20, nil))),
+            (400, #"{"error":"x","code":"positive_only"}"#, L10n.tr("pay.positive_only")),
+            (409, #"{"error":"x","code":"not_payable"}"#, L10n.tr("pay.not_payable")),
+            (403, #"{"error":"x","reason":"role-scope","required":"invoicing:write"}"#, L10n.tr("role.needs_owner_phone")),
+            (404, #"{"error":"Order not found"}"#, "Order not found"),
+        ]
+        for (status, body, said) in cases {
+            RoleMac.answers[path] = (status, body)
+            do {
+                try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+                XCTFail("\(status) read as saved")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, said, body)
+            }
+        }
+        RoleMac.answers["POST /api/waiting-list/WL-1/take"] = (409, #"{"error":"x","code":"already"}"#)
+        let waiting = try JSONDecoder().decode(WaitingListItem.self, from: Data(#"{"id":"WL-1","project":"Vase"}"#.utf8))
+        do {
+            try await api.takeWaiting(waiting)
+            XCTFail("a request already taken read as taken")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("intake.take.already"))
+        }
+    }
+
+    /// A lost answer: the retry carries the SAME key, so the Mac replays its
+    /// first answer rather than taking the money twice. Once answered, the
+    /// next payment is a new one, with a new key.
+    func testARetryAfterNoAnswerIsTheSamePayment() async throws {
+        let api = client(role: "manager")
+        RoleMac.answers["POST /api/orders/J-1/payment"] = (200, #"{"ok":true}"#)
+        RoleMac.dropNext = true
+        do { try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash") } catch {}
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+        let keys = RoleMac.sent.filter { $0.name == "POST /api/orders/J-1/payment" }.map(\.key)
+        XCTAssertEqual(keys.count, 3)
+        XCTAssertEqual(keys[0], keys[1], "the retry was a second payment")
+        XCTAssertNotEqual(keys[1], keys[2], "a new payment replayed the last one")
+    }
+
+    /// The owner's phone is unchanged: its edits go into the book, no route.
+    func testAnOwnersPhoneStillWritesItsBook() async throws {
+        let api = client(role: "owner")
+        XCTAssertTrue(api.mayWriteBook)
+        try? await api.markQuoteShared(orderId: "J-1")
+        XCTAssertFalse(RoleMac.asked.contains("POST /api/orders/J-1/shared"))
+    }
+}
+
 final class RoleMac: URLProtocol, @unchecked Sendable {
     static let host = "khayt-role.invalid"
     nonisolated(unsafe) static var asked: [String] = []
-    static func reset() { asked = [] }
+    /// A route's answer, by "METHOD /path": (status, body).
+    nonisolated(unsafe) static var answers: [String: (Int, String)] = [:]
+    /// What each request carried, in order: its name, JSON body, Idempotency-Key.
+    nonisolated(unsafe) static var sent: [(name: String, body: [String: JSONValue], key: String?)] = []
+    /// The next request gets no answer at all (a lost reply).
+    nonisolated(unsafe) static var dropNext = false
+    static func reset() { asked = []; answers = [:]; sent = []; dropNext = false }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -157,8 +274,24 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let path = request.url?.path ?? "", method = request.httpMethod ?? "GET"
         Self.asked.append("\(method) \(path)")
+        var payload = request.httpBody
+        if payload == nil, let stream = request.httpBodyStream {
+            stream.open(); defer { stream.close() }
+            var data = Data(); var buf = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+            payload = data
+        }
+        var fields: [String: JSONValue] = [:]
+        if let payload, case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: payload) { fields = o }
+        Self.sent.append(("\(method) \(path)", fields, request.value(forHTTPHeaderField: "Idempotency-Key")))
+        if Self.dropNext {
+            Self.dropNext = false
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
         var status = 404, body = #"{"error":"Not found"}"#
-        switch (method, path) {
+        if let answer = Self.answers["\(method) \(path)"] { (status, body) = answer }
+        else { switch (method, path) {
         case ("POST", "/api/store/deltas"):
             // As the Mac answers a phone without book:write (every manager;
             // the owner test sets it to see the refusal said).
@@ -166,7 +299,7 @@ final class RoleMac: URLProtocol, @unchecked Sendable {
         case ("POST", "/api/waste"): status = 201; body = #"{"ok":true,"id":"W-9"}"#
         case ("PATCH", "/api/orders/J-1"): status = 200; body = #"{"ok":true}"#
         default: break
-        }
+        } }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

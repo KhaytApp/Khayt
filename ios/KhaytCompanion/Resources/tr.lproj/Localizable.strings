@@ -641,6 +641,11 @@
 "pay.owed" = "%@ alacak";
 "pay.billed" = "Faturalanan";
 "pay.total_hint" = "Bu iş için şimdiye kadar ödenen her şey, yalnızca bugünün parası değil.";
+"pay.received_now" = "Şimdi alınan";
+"pay.received_hint" = "Şu an aldığınız para. Bu işte daha önce ödenene eklenir.";
+"pay.over_balance" = "Bu, borçtan fazla. Kalan bakiye %@.";
+"pay.positive_only" = "Alınan parayı girin. İadeyi işletme sahibi kaydeder.";
+"pay.not_payable" = "Bu iş iptal edildi veya alacaklandırıldı, ödeme alınamaz.";
 "pay.save" = "Ödemeyi kaydet";
 "pay.refused" = "Bu ödemeyi kaydetmek %@ gönderir; bu telefon bunu yapamaz. Mac’te kaydedin.";
 "pay.reach.email" = "bir makbuz e-postası";

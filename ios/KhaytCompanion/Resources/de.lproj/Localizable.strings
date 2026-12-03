@@ -641,6 +641,11 @@
 "pay.owed" = "%@ offen";
 "pay.billed" = "Berechnet";
 "pay.total_hint" = "Alles, was für diesen Auftrag bisher bezahlt wurde, nicht nur das heutige Geld.";
+"pay.received_now" = "Jetzt erhalten";
+"pay.received_hint" = "Das Geld, das du jetzt annimmst. Es wird zu dem addiert, was für diesen Auftrag schon bezahlt wurde.";
+"pay.over_balance" = "Das ist mehr als offen ist. Der offene Betrag ist %@.";
+"pay.positive_only" = "Gib das erhaltene Geld ein. Eine Erstattung erfasst der Inhaber.";
+"pay.not_payable" = "Dieser Auftrag ist storniert oder gutgeschrieben und nimmt keine Zahlung an.";
 "pay.save" = "Zahlung sichern";
 "pay.refused" = "Beim Erfassen dieser Zahlung würde %@ gesendet, was dieses iPhone nicht kann. Erfasse sie auf dem Mac.";
 "pay.reach.email" = "eine Beleg-E-Mail";

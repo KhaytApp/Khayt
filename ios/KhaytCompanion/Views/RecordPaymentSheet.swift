@@ -6,6 +6,11 @@ import SwiftUI
 /// The figure is the TOTAL paid on the job (the shop's rule sets `paidAmount`
 /// to it), so the field opens on what was already paid plus what is owed:
 /// "paid in full" is one tap, and a part payment is a smaller number.
+///
+/// On a manager's phone (no `book:write`) the figure is the money RECEIVED
+/// NOW instead, opening on what is owed: the Mac adds it to what its live
+/// book holds (`POST /api/orders/:id/payment {amount}`, #2941 D2), so a
+/// total worked out from this phone's copy never overwrites another's.
 struct RecordPaymentSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
@@ -21,6 +26,9 @@ struct RecordPaymentSheet: View {
     @State private var error: String?
 
     private var typed: Double? { SpoolDraft.price(amount) }
+    /// The money received now, not a new total: a manager's phone.
+    private var receivedNow: Bool { !api.mayWriteBook }
+    private var ready: Bool { guard let typed else { return false }; return !receivedNow || typed > 0.005 }
 
     var body: some View {
         NavigationStack {
@@ -32,8 +40,9 @@ struct RecordPaymentSheet: View {
                                 .font(.khayt(17, .semibold, relativeTo: .headline).monospacedDigit())
                                 .foregroundStyle(KhaytDesign.ink)
                         }
-                        V2Field(label: L10n.tr("pay.amount_paid")) {
-                            TextField(L10n.tr("pay.amount_paid"), text: $amount, prompt: Text(verbatim: "0.00"))
+                        V2Field(label: L10n.tr(receivedNow ? "pay.received_now" : "pay.amount_paid")) {
+                            TextField(L10n.tr(receivedNow ? "pay.received_now" : "pay.amount_paid"), text: $amount,
+                                      prompt: Text(verbatim: "0.00"))
                                 .keyboardType(.decimalPad)
                                 .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                         }
@@ -42,9 +51,9 @@ struct RecordPaymentSheet: View {
                                 .padding(.vertical, 4)
                         }
                     }
-                    V2Note(text: L10n.tr("pay.total_hint"))
+                    V2Note(text: L10n.tr(receivedNow ? "pay.received_hint" : "pay.total_hint"))
                     if let error { V2Note(text: error, tone: KhaytDesign.late) }
-                    V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: typed == nil) {
+                    V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
                         Task { await save() }
                     }
                     .padding(.top, 4)
@@ -63,7 +72,9 @@ struct RecordPaymentSheet: View {
             }
             .onAppear {
                 // Paid in full, as the opening figure — the commonest case at a counter.
-                amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), state.cashDue)
+                // A manager's figure is what is received now: what is still owed.
+                amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"),
+                                receivedNow ? state.owed : state.cashDue)
             }
         }
     }
@@ -74,7 +85,11 @@ struct RecordPaymentSheet: View {
         error = nil
         defer { isSaving = false }
         do {
-            try await api.recordPayment(orderId: orderId, totalPaid: total, method: method)
+            if receivedNow {
+                try await api.recordPaymentReceived(orderId: orderId, amount: total, method: method)
+            } else {
+                try await api.recordPayment(orderId: orderId, totalPaid: total, method: method)
+            }
             CompanionHaptics.success()
             await onSaved()
             dismiss()

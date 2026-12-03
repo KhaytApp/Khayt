@@ -86,6 +86,66 @@ final class KhaytAPIClient: ObservableObject {
         guard mayWriteBook else { throw KhaytAPIError.server(L10n.tr("role.needs_owner_phone")) }
     }
 
+    // ── A MANAGER'S EDITS GO BY ROUTE (manager-routes-contract.md, #2941) ──
+    //
+    // An edit a phone without `book:write` used to refuse goes to its
+    // role-checked route instead: the rule runs on the Mac against its live
+    // book (`lib/lan-rest.js`), the Mac checks the role (`lib/device-roles.js`),
+    // and this phone's copy is pulled after. Each carries an Idempotency-Key
+    // per action (`idempotency(form:body:)`): a retry after a lost answer
+    // resends the same key, and the Mac replays its first answer.
+
+    /// POST `path` as a manager's edit. Returns the Mac's answer.
+    @discardableResult
+    func managerRoute(_ path: String, body: [String: JSONValue] = [:], form: String,
+                      already: String? = nil) async throws -> Data {
+        let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
+        let (data, response) = try await request(path: path, method: "POST", body: bytes, requiresPin: true,
+                                                 headers: idempotency(form: form, body: bytes))
+        guard let http = response as? HTTPURLResponse else {
+            throw KhaytAPIError.transport(URLError(.badServerResponse))
+        }
+        // Answered: the action is over either way, and the next is a new one.
+        // Not when no answer came: a retry must carry the same key.
+        forgetIdempotency(form: form)
+        guard (200...299).contains(http.statusCode) else {
+            if let said = Self.managerRefusal(data, status: http.statusCode, already: already) { throw said }
+            throw try decodeAPIError(data, status: http.statusCode)
+        }
+        if let book, book.exists { _ = try? await pullBook(into: book) }
+        return data
+    }
+
+    /// A route's refusal in this app's words, where the code has some. Nil:
+    /// the Mac's own sentence (`decodeAPIError`).
+    /// `already`: what to say to a 409 `already` (a request taken, a supplier
+    /// on the book), which means something different on each route.
+    nonisolated static func managerRefusal(_ data: Data, status: Int, already: String? = nil) -> KhaytAPIError? {
+        // An older Mac has no such route and keeps it owner-only (403), as does
+        // a role below the route's scope: the edit is not this phone's.
+        if DeviceRole.refusedScope(status: status, body: data) != nil {
+            return .server(L10n.tr("role.needs_owner_phone"))
+        }
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .string(let code)? = o["code"] else { return nil }
+        switch code {
+        case "over_balance":
+            var balance = 0.0
+            if case .number(let n)? = o["balance"] { balance = n }
+            return .server(L10n.format("pay.over_balance", Money.text(balance, nil)))
+        case "positive_only": return .server(L10n.tr("pay.positive_only"))
+        case "not_payable": return .server(L10n.tr("pay.not_payable"))
+        case "not_shippable": return .server(L10n.tr("alert.print.not_shippable"))
+        case "already": return already.map(KhaytAPIError.server)
+        default: return nil
+        }
+    }
+
+    /// A path segment, as the routes take it.
+    nonisolated static func routeSegment(_ id: String) -> String {
+        id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id
+    }
+
     /// A Mac this phone can deliver to: an address, and a PIN or an enrolment.
     private var macPaired: Bool {
         settings.isConfigured && (settings.device != nil || !settings.pin.isEmpty)
@@ -1395,7 +1455,11 @@ final class KhaytAPIClient: ObservableObject {
     /// any other edit (see `BookWriter.addSupplier`). No desktop route takes
     /// this, so a phone that keeps no book cannot do it.
     func addSupplier(name: String, vatNumber: String) async throws {
-        try requireBookWrite()
+        if !mayWriteBook {
+            try await managerRoute("/api/suppliers", body: ["name": .string(name), "vatNumber": .string(vatNumber)],
+                                   form: "supplier")
+            return
+        }
         guard try await writeLocally({ try $0.addSupplier(name: name, vatNumber: vatNumber) }) else {
             throw BookWriter.Refusal.recordHasNoId
         }
@@ -1458,7 +1522,13 @@ final class KhaytAPIClient: ObservableObject {
     /// again and a second tap made a second job (the Mac's double "take a
     /// job", Nov 30). A request no longer waiting in the book is refused.
     func takeWaiting(_ item: WaitingListItem) async throws {
-        try requireBookWrite()
+        if !mayWriteBook {
+            // One write on the Mac: the job and the request leaving the list;
+            // a request already taken is 409 `already` (`waitingTake`).
+            try await managerRoute("/api/waiting-list/\(Self.routeSegment(item.id))/take", form: "take:\(item.id)",
+                                   already: L10n.tr("intake.take.already"))
+            return
+        }
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("intake.take.needs_book")) }
         var draft = NewOrderDraft()
         draft.project = item.displayTitle
@@ -1494,9 +1564,10 @@ final class KhaytAPIClient: ObservableObject {
     /// From the book only. No LAN route takes this, and a rule this phone
     /// cannot run is a move it does not make.
     func markShipped(orderId: String, now: Date = Date()) async throws {
-        // No role-checked route takes this yet (PATCH /api/orders is status
-        // and machine only): a manager's phone says it is the owner's (#2914 D1).
-        try requireBookWrite()
+        if !mayWriteBook {
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/shipped", form: "shipped:\(orderId)")
+            return
+        }
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -1656,7 +1727,10 @@ final class KhaytAPIClient: ObservableObject {
     /// copied): `quoteSharedAt` stamped in the book, then sent on. The shared
     /// rule then leads with Take job.
     func markQuoteShared(orderId: String, now: Date = Date()) async throws {
-        try requireBookWrite()
+        if !mayWriteBook {
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/shared", form: "shared:\(orderId)")
+            return
+        }
         guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("quote.needs_book")) }
         try await BookWriter(book: book).markQuoteShared(orderId: orderId, now: now)
         await refreshPendingCount()
@@ -1672,7 +1746,10 @@ final class KhaytAPIClient: ObservableObject {
 
     /// A care task done, in the book (`BookWriter.markCareTaskDone`), then sent on.
     func markCareTaskDone(taskId: String, now: Date = Date()) async throws {
-        try requireBookWrite()
+        if !mayWriteBook {
+            try await managerRoute("/api/machines/care/\(Self.routeSegment(taskId))/done", form: "care:\(taskId)")
+            return
+        }
         guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         try BookWriter(book: book).markCareTaskDone(taskId: taskId, now: now)
         await refreshPendingCount()
@@ -1681,7 +1758,10 @@ final class KhaytAPIClient: ObservableObject {
 
     /// A care task inspected and not needed yet (`BookWriter.deferCareTask`), then sent on.
     func deferCareTask(taskId: String, now: Date = Date()) async throws {
-        try requireBookWrite()
+        if !mayWriteBook {
+            try await managerRoute("/api/machines/care/\(Self.routeSegment(taskId))/defer", form: "care:\(taskId)")
+            return
+        }
         guard let book, book.exists else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
         try BookWriter(book: book).deferCareTask(taskId: taskId, now: now)
         await refreshPendingCount()
@@ -1710,9 +1790,12 @@ final class KhaytAPIClient: ObservableObject {
     /// receipt — `lib/shipment.js`'s `create`, as the Mac's `Shop.ship` does —
     /// so the customer's page has something to follow.
     func ship(orderId: String, carrier: String, service: String?, tracking: String, now: Date = Date()) async throws {
-        // No role-checked route takes this yet (PATCH /api/orders is status
-        // and machine only): a manager's phone says it is the owner's (#2914 D1).
-        try requireBookWrite()
+        if !mayWriteBook {
+            var body: [String: JSONValue] = ["carrier": .string(carrier), "tracking": .string(tracking)]
+            if let service, !service.isEmpty { body["service"] = .string(service) }
+            try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/ship", body: body, form: "ship:\(orderId)")
+            return
+        }
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -1835,8 +1918,10 @@ final class KhaytAPIClient: ObservableObject {
         return LibraryCopy.saleProblems(orderId: orderId, book: book, now: now)
     }
 
-    /// Record a payment — from the book only. No LAN route takes one, and the
-    /// rule it runs is the shop's (`BookWriter.recordPayment`).
+    /// Record a payment — into the book on the owner's phone, by the shop's
+    /// rule (`BookWriter.recordPayment`). `totalPaid` is the job's new total.
+    /// A manager's phone records the money RECEIVED instead
+    /// (`recordPaymentReceived`): it cannot write the book.
     func recordPayment(orderId: String, totalPaid: Double, method: String) async throws {
         try requireBookWrite()
         guard let book, book.exists, let reader else { throw KhaytAPIError.server(L10n.tr("alert.print.needs_book")) }
@@ -1845,6 +1930,18 @@ final class KhaytAPIClient: ObservableObject {
                                                        method: method, engine: engine)
         await refreshPendingCount()
         await deliverPending()
+    }
+
+    /// A manager's payment: `POST /api/orders/:id/payment {amount, method}`,
+    /// the money received NOW, added on the Mac to what its live book holds
+    /// (#2941 D2). Never a total worked out from this phone's copy: two
+    /// phones holding stale copies would each overwrite the other's.
+    func recordPaymentReceived(orderId: String, amount: Double, method: String) async throws {
+        let cents = (amount * 100).rounded() / 100
+        guard cents > 0 else { throw KhaytAPIError.server(L10n.tr("pay.positive_only")) }
+        try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/payment",
+                               body: ["amount": .number(cents), "method": .string(method)],
+                               form: "pay:\(orderId)")
     }
 
     // MARK: - Printer cameras
