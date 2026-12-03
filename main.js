@@ -42,13 +42,36 @@ const SENTRY_DSN = process.env.SENTRY_DSN
   || 'https://7b05dbab160d7a1825f5b2fceab06122@o4511599597977600.ingest.de.sentry.io/4511599624126544';
 let sentry = null;
 const SentryConsent = require('./lib/main/sentry-consent.js');
+/*
+ * THE BOOK, READ ONCE BEFORE THE WINDOW (Dec 3 review, item 9: "startup reads the book
+ * synchronously twice", main.js:46,272). Two startup questions read khayt-store.json before
+ * hub:load-store does: is crash reporting opted in, and is the shop offline. Each read the
+ * whole file (up to 50 MB) and the offline one ran TWICE (Sentry's check and the outbound
+ * gate). Now the offline answer is worked out once and reused, and both questions read through
+ * an fs whose readFileSync keeps the book's text for as long as startup needs it, then lets it go.
+ */
+const STARTUP_BOOK = path.join(app.getPath('userData'), 'khayt-store.json');
+let _startupBookText = null;
+const startupFs = Object.assign(Object.create(fs), {
+  readFileSync(p, enc) {
+    if (p === STARTUP_BOOK && enc === 'utf8') {
+      if (_startupBookText === null) _startupBookText = fs.readFileSync(p, enc);
+      return _startupBookText;
+    }
+    return fs.readFileSync(p, enc);
+  },
+});
+const STARTUP_OFFLINE = (() => {
+  try {
+    return require('./lib/main/outbound-fetch.js').offlineAtStartup(startupFs, STARTUP_BOOK,
+      path.join(app.getPath('userData'), 'network-local.json'));
+  } catch (_) { return true; }
+})();
 if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
-    && SentryConsent.crashConsentAtStartup(require('fs'), require('path').join(app.getPath('userData'), 'khayt-store.json'))
+    && SentryConsent.crashConsentAtStartup(startupFs, STARTUP_BOOK)
     // And not while the shop (or this computer) makes no internet calls (P8):
     // read from disk here too, since the book is not in memory yet.
-    && !require('./lib/main/outbound-fetch.js').offlineAtStartup(require('fs'),
-      require('path').join(app.getPath('userData'), 'khayt-store.json'),
-      require('path').join(app.getPath('userData'), 'network-local.json'))) {
+    && !STARTUP_OFFLINE) {
   try {
     // outbound: crash-reports (started only with consent and online; beforeSend asks again)
     sentry = require('@sentry/electron/main');
@@ -107,6 +130,9 @@ if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
     });
   } catch (e) { console.error('Sentry init:', e && e.message); sentry = null; }
 }
+// Both startup questions are answered: the book's text is not kept (hub:load-store reads it
+// properly, with recovery, when the window asks).
+_startupBookText = null;
 
 const crypto = require('crypto');
 const QRCode = require('qrcode');
@@ -269,7 +295,8 @@ const outboundGate = require('./lib/main/outbound-fetch.js').createOutboundGate(
   readInstallCountOff: () => readActiveCount().off === true,
   lookup: (host) => require('dns').promises.lookup(host, { all: true, verbatim: true }),
   // What the switch read as the app started, for the belt until the book loads.
-  startupOffline: (() => { try { return require('./lib/main/outbound-fetch.js').offlineAtStartup(fs, path.join(app.getPath('userData'), 'khayt-store.json'), path.join(app.getPath('userData'), 'network-local.json')); } catch (_) { return true; } })(),
+  // Worked out once at the top of this file, from the one startup read of the book.
+  startupOffline: STARTUP_OFFLINE,
 });
 // THE RUNTIME BELT (design §2.2): what the source test missed fails loudly
 // here instead of leaking. While this computer is offline, a global fetch to
