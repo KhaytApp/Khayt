@@ -192,6 +192,14 @@ test('Undo never re-points the wrong part: an id-less part is matched by index, 
   assert.equal(same.printLog[0].parts[1].printFileId, 'A');
 });
 
+test('a part given an id after the merge is still found (the Mac mints part ids in the background)', () => {
+  const applied = D.apply(book(), { keepId: 'A', deleteIds: ['B'] });
+  const later = JSON.parse(JSON.stringify(applied.store));
+  later.printLog.find((j) => j.id === 'J1').parts[0].id = 'PRT-late';
+  const { store: back } = D.restore(later, applied, { B: 'B2' });
+  assert.equal(back.printLog.find((j) => j.id === 'J1').parts[0].printFileId, 'B2');
+});
+
 test('a listing changed since the merge stays on the kept copy, and the restored copy does not get the old one', () => {
   const b = book();
   b.printFiles[1].makerrun = { status: 'draft' };

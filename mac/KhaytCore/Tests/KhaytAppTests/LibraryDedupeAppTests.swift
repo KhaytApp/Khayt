@@ -71,7 +71,7 @@ extension LibraryEditPerfTests {
                   case .array(let parts)? = j1["parts"], case .object(let p)? = parts.first else {
                 Issue.record("no job"); return
             }
-            #expect(p["printFileId"] == .string(copyBack), "Undo did not put the job's link back on the copy")
+            #expect(p["printFileId"] == .string(copyBack), Comment(rawValue: "Undo did not put the job link back: \(p) in \(j1)"))
             guard case .array(let products)? = back["products"], case .object(let p1)? = products.first,
                   case .array(let pparts)? = p1["parts"], case .object(let pp)? = pparts.first else {
                 Issue.record("no product"); return
@@ -235,6 +235,20 @@ extension LibraryEditPerfTests {
                     #expect(listed.isEmpty, "Undo left the restored copy's file on the never-adopt list")
                 }
             }
+        }
+    }
+
+    @Test("owed online deletes are cleared, not kept, when the shop has no online backup (#2952 third read)")
+    @MainActor func owedClearedWithoutBackup() async throws {
+        try await withPerfBook(Self.dedupeBook()) { shop, _ in
+            let build = try #require(shop.source.build)
+            let key = "library.dedupeOnlineOwed." + build.storeURL.path
+            defer { UserDefaults.standard.removeObject(forKey: key) }
+            let owed = [Shop.OwedOnlineDelete(id: "M-old", keys: ["bucket:print-files/M-old/x.3mf"], markerBuckets: [:])]
+            UserDefaults.standard.set(try JSONEncoder().encode(owed), forKey: key)
+            #expect(shop.owedOnlineDeletes() == owed)
+            await shop.retryOwedOnlineDeletes()
+            #expect(shop.owedOnlineDeletes().isEmpty, "the list would stick at its cap with nothing to delete from")
         }
     }
 

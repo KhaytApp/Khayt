@@ -191,10 +191,15 @@ extension Shop {
             let gone = Set(removed)
             let ids = plan.ids.filter { gone.contains($0) && !(plan.online[$0] ?? []).isEmpty }
             if !ids.isEmpty {
+                // Owed BEFORE it is tried (#2952 third read): Khayt quitting
+                // between the book and the delete leaves it owed, never an
+                // orphaned backup a later scan would take in. Cleared as each
+                // one goes.
+                oweOnlineDeletes(ids.map { OwedOnlineDelete(id: $0, keys: plan.online[$0] ?? [],
+                                                            markerBuckets: plan.markerBuckets) })
                 let failed = await deleteOnline(ids: ids, online: plan.online, markerBuckets: plan.markerBuckets)
+                forgetOwedOnlineDeletes(Set(ids).subtracting(failed))
                 if !failed.isEmpty {
-                    oweOnlineDeletes(failed.map { OwedOnlineDelete(id: $0, keys: plan.online[$0] ?? [],
-                                                                   markerBuckets: plan.markerBuckets) })
                     importProblem = words.callIt("mac.delete_online_failed", ["n": .number(Double(failed.count))])
                 }
             }
@@ -219,13 +224,20 @@ extension Shop {
         return (try? JSONDecoder().decode([OwedOnlineDelete].self, from: data)) ?? []
     }
 
-    private func oweOnlineDeletes(_ list: [OwedOnlineDelete]) {
+    private func oweOnlineDeletes(_ list: [OwedOnlineDelete], replacingWith base: [OwedOnlineDelete]? = nil) {
         // lock: system — remembers this Mac's own unfinished online deletes in its preferences; the book is untouched
         guard let key = owedOnlineKey else { return }
-        var all = owedOnlineDeletes().filter { o in !list.contains { $0.id == o.id } } + list
+        var all = (base ?? owedOnlineDeletes()).filter { o in !list.contains { $0.id == o.id } } + list
         all = Array(all.suffix(500))
         if all.isEmpty { UserDefaults.standard.removeObject(forKey: key) }
         else if let data = try? JSONEncoder().encode(all) { UserDefaults.standard.set(data, forKey: key) }
+    }
+
+    private func forgetOwedOnlineDeletes(_ ids: Set<String>) {
+        // lock: system — forgets this Mac's own finished online deletes in its preferences; the book is untouched
+        guard !ids.isEmpty else { return }
+        let rest = owedOnlineDeletes().filter { !ids.contains($0.id) }
+        oweOnlineDeletes([], replacingWith: rest)
     }
 
     /// Try the owed online deletes again: before every merge, and when Library
@@ -233,6 +245,13 @@ extension Shop {
     func retryOwedOnlineDeletes() async {
         let owed = owedOnlineDeletes()
         guard !owed.isEmpty, let key = owedOnlineKey else { return }
+        // Online backup switched off since: there is nowhere to delete from,
+        // so nothing is owed — cleared, never left to fill the list.
+        let r = await deleteRemotes()
+        if r.remote == nil, r.bucket == nil {
+            UserDefaults.standard.removeObject(forKey: key)
+            return
+        }
         var online: [String: [String]] = [:]
         var buckets: [String: String] = [:]
         for o in owed {
