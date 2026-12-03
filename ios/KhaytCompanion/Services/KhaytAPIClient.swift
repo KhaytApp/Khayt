@@ -585,6 +585,7 @@ final class KhaytAPIClient: ObservableObject {
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
+        book.writeMacHours(envelope.recentMonthlyHours)
         refreshHoldsBook()
         // The whole book carries the Mac's settings: as good as a settings read.
         noteMacSettings()
@@ -603,6 +604,9 @@ final class KhaytAPIClient: ObservableObject {
         let whole: Bool
         let scope: BookScope.Taken
         let store: [String: JSONValue]
+        /// Machine id → hours printed a month lately, from the Mac's whole
+        /// history (`CompanionBook.macHours`). Absent from an older Mac.
+        let recentMonthlyHours: [String: Double]?
     }
 
     /// Send what this phone has changed, and say how much arrived.
