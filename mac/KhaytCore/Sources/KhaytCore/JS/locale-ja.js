@@ -2904,6 +2904,7 @@
   "mach.downtime_badge": "停止予定あり",
   "cn.reversal_of": "請求書の取消",
   "cn.original_date": "原本日付",
+  "cn.reprinted_current": "現在の情報で再印刷：このクレジットノートは、Khayt が発行時の写しを保存する前に発行されました。",
   "exp.recurring": "定期",
   "exp.recurring_monthly": "毎月",
   "exp.recurring_quarterly": "四半期",

@@ -2904,6 +2904,7 @@
   "mach.downtime_badge": "已计划停机",
   "cn.reversal_of": "发票冲销",
   "cn.original_date": "原始日期",
+  "cn.reprinted_current": "按当前信息重新打印：此贷记单开具时 Khayt 尚未保存其开具时的副本。",
   "exp.recurring": "周期性",
   "exp.recurring_monthly": "每月",
   "exp.recurring_quarterly": "每季度",

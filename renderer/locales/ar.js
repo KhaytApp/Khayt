@@ -3275,6 +3275,7 @@
   "mach.api_live": "مباشر",
   "cn.reversal_of": "عكس الطلب",
   "cn.original_date": "التاريخ الأصلي",
+  "cn.reprinted_current": "أُعيدت طباعته من البيانات الحالية: صدر هذا الإشعار قبل أن يحفظ خيط نسخته كما صدرت.",
   "exp.recurring": "متكرر",
   "exp.recurring_monthly": "شهري",
   "exp.recurring_quarterly": "ربع سنوي",

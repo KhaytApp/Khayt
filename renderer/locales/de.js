@@ -2904,6 +2904,7 @@
   "mach.downtime_badge": "Ausfallzeit geplant",
   "cn.reversal_of": "Stornierung von Rechnung",
   "cn.original_date": "Ursprüngliches Datum",
+  "cn.reprinted_current": "Neu gedruckt mit den aktuellen Angaben: Diese Gutschrift wurde ausgestellt, bevor Khayt eine Kopie im Ausstellungszustand speicherte.",
   "exp.recurring": "Wiederkehrend",
   "exp.recurring_monthly": "Monatlich",
   "exp.recurring_quarterly": "Vierteljährlich",

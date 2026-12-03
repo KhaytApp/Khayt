@@ -2905,6 +2905,7 @@
   "mach.downtime_badge": "Parada programada",
   "cn.reversal_of": "Estorno da nota",
   "cn.original_date": "Data original",
+  "cn.reprinted_current": "Reimpresso com os dados atuais: esta nota foi emitida antes de o Khayt guardar uma cópia tal como foi emitida.",
   "exp.recurring": "Recorrente",
   "exp.recurring_monthly": "Mensal",
   "exp.recurring_quarterly": "Trimestral",

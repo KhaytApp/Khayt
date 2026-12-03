@@ -1216,24 +1216,38 @@ function generateCreditNote(order, creditAmount, reason) {
   // are lib/invoice-reversal.js, and so is the document, so the Mac prints
   // the same credit note.
   const R = Reversal();
-  const out = R.creditNote(order, {
-    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36),
-  });
-  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
-  saveAll();
-  const area = $('#invoice-print-area');
   const linkedClient = order.clientId ? clients.find(c => c.id === order.clientId) : null;
-  const doc = R.creditNoteHtml(order, out.note, {
-    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
-    shopName: shopName(), logo: safeBizLogo(), BRAND_MARK_SVG,
-    currencySymbol: escapeHtml(orderCurrencySymbol(order)),
-    jobRef: jobRef(order), invoiceNumber: invoiceDocNumber(order),
+  // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
+  // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
+  // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
+  const issued = {
     // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
     // the linked client's name in the shop's language, else the job's own text, else walk-in.
     // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
     clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
       || (order.project || '').trim() || t('inv.walk_in'),
     clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
+    invoiceNumber: invoiceDocNumber(order) || '',
+    jobRef: jobRef(order) || '',
+    currencySymbol: String(orderCurrencySymbol(order) || ''),
+    titleKey: R.creditNoteTitleKey(order, settings),
+    project: String(order.project || ''),
+    shopName: String(shopName() || ''),
+    invoiceDate: String(order.date || ''),
+    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+  };
+  const out = R.creditNote(order, {
+    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+  });
+  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  saveAll();
+  const area = $('#invoice-print-area');
+  const doc = R.creditNoteHtml(order, out.note, {
+    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
+    shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
+    currencySymbol: escapeHtml(issued.currencySymbol),
+    jobRef: issued.jobRef, invoiceNumber: issued.invoiceNumber,
+    clientName: issued.clientName, clientSub: issued.clientSub,
     today: localDateStr(),
   });
   area.innerHTML = doc.html;
