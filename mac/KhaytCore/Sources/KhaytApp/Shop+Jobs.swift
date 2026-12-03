@@ -12,7 +12,7 @@ extension Shop {
     /// list reaches the waste screen as a value it cannot name.
     static let failureTypes = ["bed_adhesion", "nozzle_jam", "warping", "stringing",
                                "operator_error", "design_issue", "power_failure",
-                               "material_quality", "other"]
+                               "material_quality", "layer_shift", "other"]
 
     /// Record a QC failure and send the job back to be printed again.
     ///

@@ -2263,6 +2263,7 @@
   "waste.ft.design_issue": "مشكلة في التصميم",
   "waste.ft.power_failure": "انقطاع الكهرباء",
   "waste.ft.material_quality": "جودة المادة",
+  "waste.ft.layer_shift": "انزياح الطبقات",
   "waste.ft.other": "أخرى",
   "waste.pct_revenue": "الهدر كنسبة من الإيرادات",
   "calc.rush_fee": "رسوم الاستعجال",

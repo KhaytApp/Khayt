@@ -2376,6 +2376,7 @@
   "waste.ft.design_issue": "Problema de projeto",
   "waste.ft.power_failure": "Falta de energia",
   "waste.ft.material_quality": "Qualidade do material",
+  "waste.ft.layer_shift": "Deslocamento de camada",
   "waste.ft.other": "Outro",
   "waste.pct_revenue": "Desperdício como % da receita",
   "calc.rush_fee": "Taxa de urgência",

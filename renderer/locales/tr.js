@@ -2375,6 +2375,7 @@
   "waste.ft.design_issue": "Tasarım Sorunu",
   "waste.ft.power_failure": "Elektrik Kesintisi",
   "waste.ft.material_quality": "Malzeme Kalitesi",
+  "waste.ft.layer_shift": "Katman kayması",
   "waste.ft.other": "Diğer",
   "waste.pct_revenue": "Gelirin yüzdesi olarak fire",
   "calc.rush_fee": "Acele ücreti",

@@ -2375,6 +2375,7 @@
   "waste.ft.design_issue": "设计问题",
   "waste.ft.power_failure": "停电",
   "waste.ft.material_quality": "耗材质量",
+  "waste.ft.layer_shift": "层偏移",
   "waste.ft.other": "其他",
   "waste.pct_revenue": "废料占收入百分比",
   "calc.rush_fee": "加急费",
