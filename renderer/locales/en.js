@@ -2483,6 +2483,7 @@
   "inv.void_reason": "Reason (optional)",
   "inv.void_reason_ph": "e.g. client cancelled, duplicate invoice…",
   "inv.already_voided": "This invoice has already been voided.",
+  "inv.paid_after_void": "A payment came in for an invoice that was voided or credited. It has been recorded; refund the customer or issue a new invoice.",
   "inv.voided_toast": "Invoice {id} voided.",
   "an.new_clients": "New clients",
   "an.returning_clients": "Returning clients",

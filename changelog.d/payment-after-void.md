@@ -1,0 +1,3 @@
+- **A voided or credited invoice no longer takes a payment typed in by hand.** Khayt says the invoice was already voided, and nothing changes.
+- **Money a customer has already paid is never lost, even on a voided invoice.** A payment through the customer portal, Tabby or Tamara is recorded. The job is marked as paid after it was voided, and Khayt asks you to refund the customer or issue a new invoice. Before, a portal payment on a voided job was noted but not recorded.
+- **A payment plan's instalment is no longer marked paid when its payment was refused.**

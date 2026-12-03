@@ -154,6 +154,24 @@
     const c = ctx || {};
     const billed = grossOf(order, c);
 
+    // ── NOT ON A VOIDED OR CREDITED INVOICE (Mac lane via Dev Hub, Dec 3) ─────
+    //
+    // statusOf already reads one as 'voided'; a payment typed against it was
+    // still recorded, so a reversed invoice could read as paid again. Refused,
+    // with nothing changed — EXCEPT money already RECEIVED (`ctx.received`: a
+    // portal or BNPL payment the customer has made). That is never dropped: it
+    // is recorded, and the job is flagged `paidAfterVoid` with a notice
+    // (`inv.paid_after_void`) so the shop refunds or re-invoices it.
+    const voided = !!order && statusOf(order, c) === 'voided';
+    if (voided && c.received !== true) {
+      return {
+        refused: 'voided',
+        notices: [{ type: 'refused', key: 'inv.already_voided' }],
+        effects: [{ type: 'toast_refused', key: 'inv.already_voided' }],
+      };
+    }
+    const paidBefore = numberOf(order && order.paidAmount);
+
     // ── NOT BELOW WHAT A PAYMENT PLAN RECORDED ─────────────────────────────
     //
     // A plan's rows paid by their own recorded payment (recorded, not merely
@@ -199,7 +217,15 @@
     if (order.paidAmount > 0) effects.push({ type: 'email', status: 'payment_received' });
     effects.push({ type: 'accounting' });
 
-    return { notices: [], effects };
+    const notices = [];
+    if (voided) {
+      // Received after the invoice was voided or credited: kept, and said.
+      const added = Math.round((numberOf(order.paidAmount) - paidBefore) * 100) / 100;
+      const before = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? numberOf(order.paidAfterVoid.amount) : 0;
+      order.paidAfterVoid = { at: order.paidAt || null, amount: Math.round((before + added) * 100) / 100 };
+      notices.push({ type: 'paid_after_void', key: 'inv.paid_after_void' });
+    }
+    return { notices, effects };
   }
 
   /**

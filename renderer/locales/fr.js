@@ -2482,6 +2482,7 @@
   "inv.void_reason": "Motif (optionnel)",
   "inv.void_reason_ph": "ex. client annulé, facture en doublon…",
   "inv.already_voided": "Déjà annulée",
+  "inv.paid_after_void": "Un paiement est arrivé pour une facture annulée ou créditée. Il a été enregistré ; remboursez le client ou émettez une nouvelle facture.",
   "inv.voided_toast": "Facture {id} annulée",
   "an.new_clients": "Nouveaux clients",
   "an.returning_clients": "Clients récurrents",

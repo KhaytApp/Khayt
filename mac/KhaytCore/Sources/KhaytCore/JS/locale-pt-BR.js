@@ -2483,6 +2483,7 @@
   "inv.void_reason": "Motivo (opcional)",
   "inv.void_reason_ph": "ex.: cliente cancelou, nota duplicada…",
   "inv.already_voided": "Esta nota já foi cancelada.",
+  "inv.paid_after_void": "Chegou um pagamento para uma fatura anulada ou creditada. Ele foi registrado; reembolse o cliente ou emita uma nova fatura.",
   "inv.voided_toast": "Nota {id} cancelada.",
   "an.new_clients": "Novos clientes",
   "an.returning_clients": "Clientes recorrentes",

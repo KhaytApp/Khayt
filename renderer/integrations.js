@@ -1628,6 +1628,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
   const amount = fmtMoneyIn(out.amount, code);
   if (out.outcome === 'recorded') {
     runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
+    if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
     // Undo for the one case the rule cannot see: the same deposit typed in by
     // hand more than a few days apart. The note stays, marked undone, so no
     // later check records it again.

@@ -2482,6 +2482,7 @@
   "inv.void_reason": "Motivo (opcional)",
   "inv.void_reason_ph": "p.ej. cliente canceló, factura duplicada…",
   "inv.already_voided": "Ya anulada",
+  "inv.paid_after_void": "Llegó un pago para una factura anulada o abonada. Se ha registrado; reembolsa al cliente o emite una factura nueva.",
   "inv.voided_toast": "Factura {id} anulada",
   "an.new_clients": "Clientes nuevos",
   "an.returning_clients": "Clientes recurrentes",

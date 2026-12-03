@@ -2482,6 +2482,7 @@
   "inv.void_reason": "理由（任意）",
   "inv.void_reason_ph": "例：クライアントがキャンセル、重複請求書…",
   "inv.already_voided": "この請求書はすでに無効化されています。",
+  "inv.paid_after_void": "取り消しまたは返金済みの請求書に対して入金がありました。記録済みです。お客様へ返金するか、新しい請求書を発行してください。",
   "inv.voided_toast": "請求書 {id} を無効にしました。",
   "an.new_clients": "新規クライアント",
   "an.returning_clients": "リピートクライアント",

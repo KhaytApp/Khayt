@@ -2482,6 +2482,7 @@
   "inv.void_reason": "Neden (isteğe bağlı)",
   "inv.void_reason_ph": "ör. müşteri iptal etti, mükerrer fatura…",
   "inv.already_voided": "Bu fatura zaten iptal edilmiş.",
+  "inv.paid_after_void": "İptal edilmiş veya alacak dekontu kesilmiş bir fatura için ödeme geldi. Kaydedildi; müşteriye iade yapın veya yeni fatura kesin.",
   "inv.voided_toast": "{id} numaralı fatura iptal edildi.",
   "an.new_clients": "Yeni müşteriler",
   "an.returning_clients": "Geri dönen müşteriler",

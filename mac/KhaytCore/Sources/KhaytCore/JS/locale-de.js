@@ -2482,6 +2482,7 @@
   "inv.void_reason": "Grund (optional)",
   "inv.void_reason_ph": "z.B. Kunde hat storniert, Duplikatrechnung…",
   "inv.already_voided": "Bereits storniert",
+  "inv.paid_after_void": "Für eine stornierte oder gutgeschriebene Rechnung ist eine Zahlung eingegangen. Sie wurde erfasst; erstatte dem Kunden den Betrag oder stelle eine neue Rechnung aus.",
   "inv.voided_toast": "Rechnung {id} storniert",
   "an.new_clients": "Neukunden",
   "an.returning_clients": "Stammkunden",
