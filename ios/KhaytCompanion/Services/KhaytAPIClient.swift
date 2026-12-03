@@ -726,9 +726,9 @@ final class KhaytAPIClient: ObservableObject {
         // The Mac may have changed this phone's role since: ask before deciding
         // whether there is a book to keep (a code-paired phone only).
         if settings.pairedByCode { await refreshDeviceRole() }
-        if settings.isConfigured, (try? await sendPendingChanges()) != nil {
-            lastSync = SyncMark(route: .mac, at: Date())
-        }
+        // Through the one sender, so a refresh and an edit's delivery never
+        // send the same outbox twice at once (#2942 read, D3).
+        if settings.isConfigured { await deliverPending(throughCloud: false) }
         // A phone moved to the floor kept its book only for unsent edits: once
         // they are sent, it goes now rather than at the next round (M2).
         followRole()
@@ -827,33 +827,47 @@ final class KhaytAPIClient: ObservableObject {
     /// After an edit: to the Mac if it takes it, otherwise through the cloud.
     /// Never required — the edit is safe on the phone before either is tried.
     ///
-    /// One round at a time: an edit's own delivery, the network coming back
-    /// and a background refresh can all ask at once (`OutboxDelivery`), and
-    /// two sends of the same outbox would each wait on the other's baseline.
-    /// A caller that arrives while a round runs waits for it, then runs one
-    /// more if anything is still waiting (an edit made meanwhile).
-    func deliverPending() async {
-        if let running = delivering {
-            await running.value
-            await refreshPendingCount()
-            guard pendingCount > 0, delivering == nil else { return }
+    /// One round at a time: an edit's own delivery, the network coming back,
+    /// a background refresh and a screen's refresh can all ask at once
+    /// (`OutboxDelivery`, `refreshEverywhere`), and two sends of the same
+    /// outbox would each move the baseline the other measured. A caller waits
+    /// for any round in flight, then runs a round of its own, which starts
+    /// after it arrived and so covers an edit it made meanwhile; one that
+    /// finds nothing waiting is a count and nothing more (#2942 read, D5).
+    ///
+    /// Cancelling the caller (iOS ending the background time) cancels the
+    /// round's requests, so it ends at once instead of being killed (D2).
+    /// `throughCloud: false` is the Mac only: `refreshEverywhere` runs its
+    /// own cloud round after (D3).
+    func deliverPending(throughCloud: Bool = true) async {
+        while let running = delivering { await running.value }
+        let token = UUID()
+        deliveringToken = token
+        let round = Task {
+            await self.deliverPendingOnce(throughCloud: throughCloud)
+            // Cleared by the round itself, before any waiter resumes.
+            if self.deliveringToken == token { self.delivering = nil }
         }
-        let round = Task { await self.deliverPendingOnce() }
         delivering = round
-        await round.value
-        if delivering == round { delivering = nil }
+        await withTaskCancellationHandler { await round.value } onCancel: { round.cancel() }
     }
 
     private var delivering: Task<Void, Never>?
+    private var deliveringToken: UUID?
 
-    private func deliverPendingOnce() async {
+    private func deliverPendingOnce(throughCloud: Bool) async {
         await refreshPendingCount()
-        guard pendingCount > 0 else { return }
+        guard pendingCount > 0, !Task.isCancelled else { return }
         if settings.isConfigured, (try? await sendPendingChanges()) != nil {
             lastSync = SyncMark(route: .mac, at: Date())
         }
-        if pendingCount > 0, cloud != nil { await syncThroughCloud() }
+        if throughCloud, pendingCount > 0, cloud != nil, !Task.isCancelled { await syncThroughCloud() }
     }
+
+    /// Edits waiting that this phone can deliver at all. A floor phone or a
+    /// manager's (no `book:write`) can send none of its stranded ones, and a
+    /// background refresh asked for them would come back forever (D6).
+    var sendablePending: Int { mayWriteBook ? pendingCount : 0 }
 
     /// One round through Khayt Cloud: pull what changed, send what is pending.
     /// A viewer's sign-in only pulls. See `CloudSync` for what is never done.

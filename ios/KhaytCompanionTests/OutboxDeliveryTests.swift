@@ -10,10 +10,12 @@ final class OutboxDeliveryTests: XCTestCase {
     private var sent = 0
     private var left = 0
     private var asked: [Date] = []
+    private var defaults: UserDefaults!
 
     override func setUp() {
         sent = 0; left = 0; asked = []
         OutboxDelivery.settle = .milliseconds(50)
+        defaults = UserDefaults(suiteName: "outbox-\(UUID().uuidString)")
     }
 
     override func tearDown() { OutboxDelivery.settle = .seconds(2) }
@@ -23,6 +25,8 @@ final class OutboxDeliveryTests: XCTestCase {
         d.deliver = { [weak self] in self?.sent += 1 }
         d.waiting = { [weak self] in self?.left ?? 0 }
         d.submit = { [weak self] in self?.asked.append($0) }
+        d.cancel = {}
+        d.defaults = defaults
         return d
     }
 
@@ -64,16 +68,96 @@ final class OutboxDeliveryTests: XCTestCase {
         XCTAssertEqual(sent, 0)
     }
 
-    func testABackgroundRefreshAsksAgainOnlyWhileEditsWait() async {
+    /// #2942 read, D1: the refresh is asked for BEFORE the send, so a round
+    /// iOS suspends half-way has one already.
+    func testTheRefreshIsAskedForBeforeTheSend() async {
         let d = delivery()
         let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var askedFirst = false
+        d.deliver = { [weak self] in askedFirst = !(self?.asked.isEmpty ?? true); self?.sent += 1 }
         left = 1
         await d.backgroundRefresh(now: now)
-        XCTAssertEqual(sent, 1)
-        XCTAssertEqual(asked, [now.addingTimeInterval(OutboxDelivery.refreshAfter)])
-        left = 0
+        XCTAssertTrue(askedFirst, "asked only after the send returned")
+    }
+
+    /// Drained: the ask already made is withdrawn, and the backoff resets.
+    func testADrainedOutboxWithdrawsTheRefresh() async {
+        let d = delivery()
+        var withdrawn = 0
+        d.cancel = { withdrawn += 1 }
+        d.deliver = { [weak self] in self?.left = 0 }
+        left = 1
+        await d.backgroundRefresh(now: Date())
+        XCTAssertEqual(withdrawn, 1)
+        XCTAssertEqual(defaults.integer(forKey: OutboxDelivery.stepKey), 0)
+    }
+
+    /// D6: edits that will not go are asked about further apart each time.
+    func testEditsThatDoNotGoWaitLongerEachTime() async {
+        let d = delivery()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        left = 2
+        for _ in 0..<5 { await d.backgroundRefresh(now: now) }
+        let gaps = asked.map { $0.timeIntervalSince(now) }
+        // Each refresh asks before (the step it is on) and after (the next).
+        let expected: [TimeInterval] = [300, 1_800, 1_800, 7_200]
+        XCTAssertEqual(gaps.last, 21_600)
+        XCTAssertEqual(Array(gaps.prefix(4)), expected)
+        // Some went: back to the first step.
+        d.deliver = { [weak self] in self?.left = 1 }
         await d.backgroundRefresh(now: now)
-        XCTAssertEqual(asked.count, 1, "asked again with nothing to send")
+        XCTAssertEqual(asked.last?.timeIntervalSince(now), 300)
+    }
+
+    /// Leaving the app: asked for first, sent inside the background time, and
+    /// that time handed back when the send ends.
+    func testLeavingTheAppAsksSendsAndEnds() async throws {
+        let d = delivery()
+        var ended: [UIBackgroundTaskIdentifier] = []
+        var askedFirst = false
+        d.beginBackgroundTime = { _ in UIBackgroundTaskIdentifier(rawValue: 7) }
+        d.endBackgroundTime = { ended.append($0) }
+        d.deliver = { [weak self] in askedFirst = !(self?.asked.isEmpty ?? true); self?.left = 0 }
+        left = 1
+        d.enteredBackground()
+        try await settle()
+        XCTAssertTrue(askedFirst)
+        XCTAssertEqual(ended, [UIBackgroundTaskIdentifier(rawValue: 7)])
+    }
+
+    /// D2: the time running out cancels the round at once.
+    func testTheTimeRunningOutCancelsTheRound() async throws {
+        let d = delivery()
+        var expire: (@MainActor () -> Void)?
+        var ended = 0
+        var cancelled = false
+        d.beginBackgroundTime = { handler in expire = handler; return UIBackgroundTaskIdentifier(rawValue: 9) }
+        d.endBackgroundTime = { _ in ended += 1 }
+        d.deliver = {
+            try? await Task.sleep(for: .seconds(30))
+            cancelled = Task.isCancelled
+        }
+        left = 1
+        d.enteredBackground()
+        try await Task.sleep(for: .milliseconds(50))
+        expire?()
+        try await settle()
+        XCTAssertTrue(cancelled, "the round ran on after iOS's time")
+        XCTAssertEqual(ended, 1, "the background time ended twice, or never")
+    }
+
+    /// D4: arriving at the shop, cellular → Wi-Fi never stops being
+    /// "satisfied"; joining Wi-Fi is a return too.
+    func testJoiningWifiAfterCellularSends() async throws {
+        let d = delivery()
+        left = 1
+        d.pathChanged(.satisfied, wifi: false)
+        d.pathChanged(.satisfied, wifi: true)
+        try await settle()
+        XCTAssertEqual(sent, 1)
+        d.pathChanged(.satisfied, wifi: true)
+        try await settle()
+        XCTAssertEqual(sent, 1, "staying on Wi-Fi is not a return")
     }
 
     func testTheRefreshIsPermittedByTheApp() throws {
@@ -97,7 +181,7 @@ final class DeliverOnceTests: XCTestCase {
             .appending(path: "deliver-once-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
-        OnceMac.sends = 0
+        OnceMac.reset()
     }
 
     override func tearDownWithError() throws {
@@ -107,10 +191,9 @@ final class DeliverOnceTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    func testThreeAtOnceSendTheOutboxOnce() async throws {
+    private func client(oneEdit: Bool = true) throws -> KhaytAPIClient {
         try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "wasteLog": .array([])], scope: nil)
-        try book.appendRecord(collection: "wasteLog",
-                              record: ["id": .string("W-1"), "grams": .number(12), "date": .string("2026-12-01")])
+        if oneEdit { try edit("W-1") }
         let s = ConnectionSettings()
         settings = s
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
@@ -118,6 +201,16 @@ final class DeliverOnceTests: XCTestCase {
         s.pairedByCode = false; s.deviceRole = nil
         let api = KhaytAPIClient(settings: s, protocols: [OnceMac.self], book: book)
         api.setCloudForTesting(nil)
+        return api
+    }
+
+    private func edit(_ id: String) throws {
+        try book.appendRecord(collection: "wasteLog",
+                              record: ["id": .string(id), "grams": .number(12), "date": .string("2026-12-01")])
+    }
+
+    func testThreeAtOnceSendTheOutboxOnce() async throws {
+        let api = try client()
         async let a: Void = api.deliverPending()
         async let b: Void = api.deliverPending()
         async let c: Void = api.deliverPending()
@@ -125,27 +218,85 @@ final class DeliverOnceTests: XCTestCase {
         XCTAssertEqual(OnceMac.sends, 1)
         XCTAssertEqual(api.pendingCount, 0)
     }
+
+    /// #2942 read: an edit made while a round is sending goes in the round
+    /// the next caller runs — it waits for the one in flight, then its own.
+    func testAnEditMadeMidRoundGoesInTheNextRound() async throws {
+        let api = try client()
+        let first = Task { await api.deliverPending() }
+        try await Task.sleep(for: .milliseconds(60))
+        try edit("W-2")
+        await api.deliverPending()
+        await first.value
+        XCTAssertEqual(OnceMac.sends, 2)
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    func testAFailedRoundIsRunAgainByTheNextCaller() async throws {
+        let api = try client()
+        OnceMac.failNext = 1
+        await api.deliverPending()
+        XCTAssertEqual(api.pendingCount, 1, "a failed send marked delivered")
+        await api.deliverPending()
+        XCTAssertEqual(OnceMac.failNext, 0, "the first round was not tried")
+        XCTAssertEqual(OnceMac.sends, 1, "the rerun delivered it")
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// #2942 read, D3: a screen's refresh sends through the same sender.
+    func testARefreshAndADeliveryAtOnceSendOnce() async throws {
+        let api = try client()
+        async let a: Void = api.refreshEverywhere(book)
+        async let b: Void = api.deliverPending()
+        _ = await (a, b)
+        XCTAssertEqual(OnceMac.sends, 1)
+    }
+
+    /// D2: cancelling the caller cancels the request and ends the round.
+    func testCancellingTheCallerEndsTheRoundAtOnce() async throws {
+        let api = try client()
+        OnceMac.delay = 10
+        let started = Date()
+        let t = Task { await api.deliverPending() }
+        try await Task.sleep(for: .milliseconds(100))
+        t.cancel()
+        await t.value
+        XCTAssertLessThan(Date().timeIntervalSince(started), 3, "the round ran on")
+        XCTAssertEqual(api.pendingCount, 1, "not delivered")
+    }
 }
 
-/// Takes every delta send, slowly enough for the three to overlap.
+/// Takes every delta send, slowly enough for callers to overlap.
 final class OnceMac: URLProtocol, @unchecked Sendable {
     static let host = "khayt-once.invalid"
     nonisolated(unsafe) static var sends = 0
+    nonisolated(unsafe) static var failNext = 0
+    nonisolated(unsafe) static var delay: TimeInterval = 0.2
+    static func reset() { sends = 0; failNext = 0; delay = 0.2 }
+    private var work: DispatchWorkItem?
+
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override func stopLoading() { work?.cancel() }
     override func startLoading() {
         var status = 404, body = #"{"error":"Not found"}"#
         if request.httpMethod == "POST", request.url?.path == "/api/store/deltas" {
-            Self.sends += 1
-            status = 200; body = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
+            if Self.failNext > 0 {
+                Self.failNext -= 1
+                status = 500; body = #"{"error":"busy"}"#
+            } else {
+                Self.sends += 1
+                status = 200; body = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
+            }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { [self] in
+        let item = DispatchWorkItem { [self] in
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                            headerFields: ["Content-Type": "application/json"])!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(body.utf8))
             client?.urlProtocolDidFinishLoading(self)
         }
+        work = item
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.delay, execute: item)
     }
 }

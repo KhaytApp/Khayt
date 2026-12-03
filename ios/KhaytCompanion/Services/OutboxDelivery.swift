@@ -12,32 +12,44 @@ import UIKit
 ///
 /// - **Leaving the app** with edits waiting: sent at once, in the half-minute
 ///   iOS gives an app going to the background.
-/// - **A background refresh** (`com.khaytapp.companion.outbox`), asked for
-///   whenever edits are still waiting after that, and again after each run
-///   that did not send them all. iOS decides when it runs; it has the network.
-/// - **The network coming back** while the app is alive: sent a moment
-///   after the path is satisfied again, not on every wobble.
+/// - **A background refresh** (`com.khaytapp.companion.outbox`). It is asked
+///   for BEFORE each send, not after (#2942 read, D1): a send to a Mac that is
+///   not there outlasts the time iOS gives, the app is suspended mid-round,
+///   and a request made after it would never be made. It is cancelled when
+///   the outbox drains. Edits that do not go wait longer each time (5 min,
+///   30 min, 2 h, 6 h), back to 5 min once any go (D6).
+/// - **The network coming back** while the app is alive — or Wi-Fi joined
+///   after cellular, which never stops being "satisfied" (D4) — sent once it
+///   has held for a moment, not on every wobble.
 ///
-/// Nothing here decides WHERE an edit goes (the Mac, else the cloud), or
-/// changes what is sent: that is `deliverPending`'s, as when the app is open.
+/// iOS ending the background time cancels the round, and its requests with
+/// it, so the app ends on time instead of being killed (D2).
+///
+/// Nothing here decides WHERE an edit goes (the Mac, else the cloud), or what
+/// is sent: that is `deliverPending`'s, as when the app is open. Only edits
+/// this phone can deliver count (`sendablePending`): a floor phone's
+/// stranded ones would ask for a refresh forever.
 @MainActor
 final class OutboxDelivery {
     static let shared = OutboxDelivery()
     /// The background refresh's identifier (Info.plist `BGTaskSchedulerPermittedIdentifiers`).
     static let refreshTask = "com.khaytapp.companion.outbox"
-    /// The soonest a background refresh is asked for after leaving the app.
-    static let refreshAfter: TimeInterval = 5 * 60
+    /// How long after each send that left edits waiting the next refresh is
+    /// asked for: further apart each time, back to the first once any go.
+    static let backoff: [TimeInterval] = [5 * 60, 30 * 60, 2 * 3600, 6 * 3600]
+    static var refreshAfter: TimeInterval { backoff[0] }
     /// How long the network must have been back before the edits go.
     nonisolated(unsafe) static var settle: Duration = .seconds(2)
+    /// Where the backoff step is kept: a refresh can start a fresh process.
+    static let stepKey = "khayt.outbox.backoffStep"
 
-    private weak var api: KhaytAPIClient?
     private var monitor: NWPathMonitor?
-    private var lastPath: NWPath.Status?
+    private var last: (status: NWPath.Status, wifi: Bool)?
     private var debounce: Task<Void, Never>?
 
     /// The sender. Tests replace it.
     var deliver: () async -> Void = {}
-    /// Edits still waiting, as the sender left them. Tests replace it.
+    /// Edits waiting that this phone can deliver. Tests replace it.
     var waiting: () -> Int = { 0 }
     /// Asks iOS for the background refresh. Tests replace it.
     var submit: (Date) -> Void = { earliest in
@@ -45,30 +57,38 @@ final class OutboxDelivery {
         request.earliestBeginDate = earliest
         try? BGTaskScheduler.shared.submit(request)
     }
+    /// Withdraws it: nothing is left to send. Tests replace it.
+    var cancel: () -> Void = { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: OutboxDelivery.refreshTask) }
+    /// The background time iOS gives an app leaving the screen. Tests replace both.
+    var beginBackgroundTime: (@escaping @MainActor () -> Void) -> UIBackgroundTaskIdentifier = { expired in
+        UIApplication.shared.beginBackgroundTask(withName: "Khayt outbox") { MainActor.assumeIsolated { expired() } }
+    }
+    var endBackgroundTime: (UIBackgroundTaskIdentifier) -> Void = { UIApplication.shared.endBackgroundTask($0) }
+    var defaults: UserDefaults = .standard
 
     func start(api: KhaytAPIClient) {
-        self.api = api
         deliver = { [weak api] in await api?.deliverPending() }
-        waiting = { [weak api] in api?.pendingCount ?? 0 }
+        waiting = { [weak api] in api?.sendablePending ?? 0 }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
-            let status = path.status
-            Task { @MainActor in self?.pathChanged(status) }
+            let status = path.status, wifi = path.usesInterfaceType(.wifi)
+            Task { @MainActor in self?.pathChanged(status, wifi: wifi) }
         }
         monitor.start(queue: DispatchQueue(label: "khayt.outbox.path"))
         self.monitor = monitor
     }
 
     /// The network's state changed. Back to `satisfied` from anything else,
-    /// and edits waiting: sent once it has held for `settle`.
-    func pathChanged(_ status: NWPath.Status) {
-        let before = lastPath
-        lastPath = status
-        guard status == .satisfied, before != nil, before != .satisfied else {
-            if status != .satisfied { debounce?.cancel() }
-            return
-        }
-        guard waiting() > 0 else { return }
+    /// or onto Wi-Fi from cellular, with edits waiting: sent once it has held
+    /// for `settle`. The first reading is the app opening, not a return.
+    func pathChanged(_ status: NWPath.Status, wifi: Bool = false) {
+        let before = last
+        last = (status, wifi)
+        guard status == .satisfied else { debounce?.cancel(); return }
+        guard let before else { return }
+        let back = before.status != .satisfied
+        let joinedWifi = wifi && !before.wifi
+        guard back || joinedWifi, waiting() > 0 else { return }
         debounce?.cancel()
         debounce = Task { [weak self] in
             try? await Task.sleep(for: Self.settle)
@@ -77,32 +97,55 @@ final class OutboxDelivery {
         }
     }
 
-    /// The app is going to the background: send now, inside the time iOS
-    /// gives for it, and ask for a refresh if anything is still waiting.
+    /// The app is going to the background: the refresh asked for first, then
+    /// the edits sent inside the time iOS gives; the round is cancelled when
+    /// that time runs out.
     func enteredBackground(now: Date = Date()) {
         guard waiting() > 0 else { return }
+        askForRefresh(now: now)
         var assertion = UIBackgroundTaskIdentifier.invalid
-        assertion = UIApplication.shared.beginBackgroundTask(withName: "Khayt outbox") {
-            UIApplication.shared.endBackgroundTask(assertion)
-            assertion = .invalid
+        var round: Task<Void, Never>?
+        assertion = beginBackgroundTime { [weak self] in
+            round?.cancel()
+            if assertion != .invalid { self?.endBackgroundTime(assertion); assertion = .invalid }
         }
-        Task { [weak self] in
+        round = Task { [weak self] in
             guard let self else { return }
-            await self.deliver()
-            self.scheduleIfWaiting(now: now)
-            if assertion != .invalid { UIApplication.shared.endBackgroundTask(assertion) }
+            await self.sendAndSettle(now: now)
+            if assertion != .invalid { self.endBackgroundTime(assertion); assertion = .invalid }
         }
     }
 
-    /// Asks for a background refresh while edits are waiting; none otherwise.
-    func scheduleIfWaiting(now: Date = Date()) {
-        guard waiting() > 0 else { return }
-        submit(now.addingTimeInterval(Self.refreshAfter))
+    /// The background refresh. SwiftUI cancels it when iOS's time runs out,
+    /// and the cancellation reaches the round's requests (`deliverPending`).
+    func backgroundRefresh(now: Date = Date()) async {
+        guard waiting() > 0 else { cancel(); return }
+        askForRefresh(now: now)
+        await sendAndSettle(now: now)
     }
 
-    /// The background refresh: send what waits, then ask again if any is left.
-    func backgroundRefresh(now: Date = Date()) async {
+    /// Sends, then settles the backoff: edits that went bring the next ask
+    /// back to the first step; none at all moves it on; none left withdraws
+    /// the ask already made.
+    private func sendAndSettle(now: Date) async {
+        let before = waiting()
         await deliver()
-        scheduleIfWaiting(now: now)
+        let after = waiting()
+        if after == 0 {
+            defaults.set(0, forKey: Self.stepKey)
+            cancel()
+            return
+        }
+        let step = defaults.integer(forKey: Self.stepKey)
+        defaults.set(after < before ? 0 : min(step + 1, Self.backoff.count - 1), forKey: Self.stepKey)
+        // A round cut short by iOS has already asked; this replaces it with
+        // the next step's time.
+        if !Task.isCancelled { askForRefresh(now: now) }
+    }
+
+    /// Asked for at the current step's distance.
+    private func askForRefresh(now: Date) {
+        let step = min(max(defaults.integer(forKey: Self.stepKey), 0), Self.backoff.count - 1)
+        submit(now.addingTimeInterval(Self.backoff[step]))
     }
 }
