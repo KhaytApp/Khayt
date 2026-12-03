@@ -8076,13 +8076,18 @@ public actor KhaytEngine {
           return ARG0.map(function (o) {
             var n = Number(M.orderNetRevenueBase(o, ctx));
             var g = Number(M.orderGrossRaw(o, { settings: ARG1 }));
-            return [isFinite(n) ? n : 0, isFinite(g) ? g : 0];
+            // Money received after a void, in the shop's currency — what
+            // lib/cash-flow.js's default `toBase` gives it (#2960).
+            var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? Number(o.paidAfterVoid.amount) : 0;
+            var a = pav > 0 ? Number(M.orderToBase(pav, o, { settings: ARG1 })) : 0;
+            return [isFinite(n) ? n : 0, isFinite(g) ? g : 0, isFinite(a) ? a : 0];
           });
         })()
         """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [[Double]].self)
 
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
                                                billed: money.map { $0[1] },
+                                               afterVoid: money.map { $0.count > 2 ? $0[2] : 0 },
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(

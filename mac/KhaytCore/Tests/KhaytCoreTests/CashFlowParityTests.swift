@@ -158,6 +158,23 @@ struct CashFlowParityTests {
                   [], endMonth: "2026-09", "excluded", js)
     }
 
+    @Test("money received after a void is cash in its month, the same on both sides (#2960)")
+    func paidAfterVoid() throws {
+        let js = try js()
+        func afterVoid(_ amount: Double, at: JSONValue) -> JSONValue {
+            guard case .object(var o) = order(price: 500, paid: 500 + amount, paidAt: .string("2026-09-20"), voided: true)
+            else { return .null }
+            var flag: [String: JSONValue] = ["amount": .number(amount)]
+            if case .null = at {} else { flag["at"] = at }
+            o["paidAfterVoid"] = .object(flag)
+            return .object(o)
+        }
+        try check([afterVoid(300, at: .string("2026-09-20")),
+                   afterVoid(50, at: .null),
+                   order(price: 1000, paid: 1000, paidAt: .string("2026-08-02"))],
+                  [], endMonth: "2026-09", "paid after void: in its month, undated apart", js)
+    }
+
     @Test("money paid on a day nobody recorded is counted apart, never dropped")
     func undatedIsSeparate() throws {
         let js = try js()

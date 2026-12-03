@@ -93,6 +93,7 @@ public enum CashFlow {
     /// and every untaxed shop.
     public static func report(orders: [JSONValue], revenues: [Double],
                               billed: [Double]? = nil,
+                              afterVoid: [Double]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
                               countsForBusiness: (JSONValue) -> Bool = {
@@ -108,6 +109,25 @@ public enum CashFlow {
         // is the one thing that must not happen: a shop paid thirty times would
         // read "collected nothing" and believe it.
         var undated = 0.0
+
+        // MONEY RECEIVED AFTER A VOID (`paidAfterVoid`, #2960): real cash in,
+        // though owed back. The loop below skips a voided job and a credited
+        // one earns nothing, so it is counted here, in the month it came in,
+        // in the shop's currency (`afterVoid`, the host's `toBase`; the
+        // amount as stored when none is given) — lib/cash-flow.js, exactly.
+        for (index, order) in orders.enumerated() {
+            guard case .object(let o) = order, case .object(let pav)? = o["paidAfterVoid"],
+                  countsForBusiness(order) else { continue }
+            let amount = num(pav["amount"])
+            guard amount > 0 else { continue }
+            let base: Double = {
+                guard let afterVoid, index < afterVoid.count, afterVoid[index].isFinite else { return amount }
+                return afterVoid[index]
+            }()
+            guard JSSemantics.truthy(pav["at"]) else { undated += base; continue }
+            let month = monthOf(pav["at"])
+            if collected[month] != nil { collected[month]! += base }
+        }
 
         for (index, order) in orders.enumerated() {
             guard JSSemantics.truthy(order), case .object(let o) = order,
