@@ -6445,3 +6445,13 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .qfe-pick { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .qfe-warn { color: var(--warn) !important; font-weight: 500; }
 .qfe-problem { color: var(--danger) !important; }
+
+/* Inventory: search count, Sort, checkboxes and the bulk bar (renderer/inventory-list-ui.js; Figma 213:151) */
+#inventoryTable .inv-check { width: 28px; text-align: center; }
+#inventoryTable tr.is-selected { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.inv-search-count { font-size: 12px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inv-bulk { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 10px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--accent); }
+.inv-bulk[hidden] { display: none; }
+.inv-bulk .inv-bulk-count { font-weight: 600; font-size: 13px; margin-inline-end: auto; }
+.inv-del-kept { color: var(--text-muted); }
+.inv-del-also { display: flex; gap: 8px; align-items: center; font-size: 13px; margin-top: 8px; }
