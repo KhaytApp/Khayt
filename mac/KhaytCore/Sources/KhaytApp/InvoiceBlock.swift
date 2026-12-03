@@ -47,7 +47,7 @@ struct InvoiceBlock: View {
                     HStack(spacing: 8) {
                         Text(noteLine(note, number: i + 1)).font(.caption.monospaced())
                         Spacer(minLength: 6)
-                        Button(w.callIt("mac.inv_print_again")) { Task { await shop.showCreditNote(job.id, note: note) } }
+                        Button(w.callIt("mac.inv_print_again")) { Task { await shop.showCreditNote(job.id, note: note, reprint: true) } }
                             .buttonStyle(.link)
                             .font(.caption)
                     }

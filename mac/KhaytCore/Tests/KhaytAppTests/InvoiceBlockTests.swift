@@ -31,7 +31,9 @@ struct InvoiceBlockTests {
         #expect(block.contains("if job.status != \"quote\", Shop.hasInvoice(job) {"), "a block on a quote")
         // The note the book holds, not one rebuilt from the job today.
         #expect(block.contains("row[\"creditNotes\"]"))
-        #expect(block.contains("shop.showCreditNote(job.id, note: note)"))
+        // …marked a reprint, so a note issued before snapshots says it is
+        // printed from current details (#2977).
+        #expect(block.contains("shop.showCreditNote(job.id, note: note, reprint: true)"))
         // Email only with an address, and never for a voided invoice.
         #expect(block.contains("if !job.voided, shop.customerEmail(of: job) != nil {"))
     }

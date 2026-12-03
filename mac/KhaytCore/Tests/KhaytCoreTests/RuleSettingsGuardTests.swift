@@ -52,7 +52,7 @@ struct RuleSettingsGuardTests {
     ///                        previewTotal reads; it returns no settings)
     static let trimmed: Set<String> = [
         "aiFeatures", "applyJobEdit", "billedAndPaidByOrder", "cashFlow", "catalogue", "chaseSwitches",
-        "contentLanguages", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
+        "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderFigures", "orderNextSteps", "overhead",
         "owedByOrder", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",

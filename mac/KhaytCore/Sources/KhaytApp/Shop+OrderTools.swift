@@ -176,6 +176,10 @@ extension Shop {
         let gone = words.callIt("mac.move_gone")
         var undo: [ChangedRecord] = []
         var issued: JSONValue?
+        // What this paper says about whom and what, frozen onto the note as
+        // it is issued (#2977): the values it is printed with below.
+        let snapshot = await creditNoteContext(id)?.snapshot ?? [:]
+        let language = words.language
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -184,7 +188,8 @@ extension Shop {
             ) { root in
                 let out = try await Self.applyCredit(&root, id: id, amount: amount, reason: reason,
                                                      engine: engine, now: Date(), noteId: Self.creditNoteId(),
-                                                     nothing: nothing, gone: gone)
+                                                     nothing: nothing, gone: gone,
+                                                     issued: snapshot, language: language)
                 undo = out.undo
                 issued = out.note
             }
@@ -208,12 +213,17 @@ extension Shop {
     /// The credit note's write, on a book in memory.
     static func applyCredit(_ root: inout [String: JSONValue], id: String, amount: Double, reason: String,
                             engine: KhaytEngine, now: Date, noteId: String,
-                            nothing: String, gone: String) async throws -> (undo: [ChangedRecord], note: JSONValue?) {
+                            nothing: String, gone: String,
+                            issued: [String: String]? = nil, language: String = "en")
+        async throws -> (undo: [ChangedRecord], note: JSONValue?) {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == id }) else {
             throw MoveRefused(sentence: gone)
         }
-        let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId)
+        // The settings ON DISK, as the write sees them: the title and the
+        // second language are decided from what the book says now.
+        let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
+                                              issued: issued, settings: settings(root), language: language)
         guard out.ok else { throw MoveRefused(sentence: nothing) }
         var undo: [ChangedRecord] = []
         write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
@@ -234,9 +244,25 @@ extension Shop {
         return String(at.prefix(10))
     }
 
-    /// Build the credit note's document and open it.
-    func showCreditNote(_ id: Order.ID, note: JSONValue) async {
-        guard let engine, let row = orderRow(id), let job = orders.first(where: { $0.id == id }) else { return }
+    /// What a credit note says about whom and what, from the book as loaded:
+    /// what it is printed with, and — on the day it is issued — what is
+    /// frozen onto it (`snapshot`, `note.issued`).
+    struct CreditNoteContext {
+        var symbol: String, invoiceNumber: String, jobRef: String
+        var clientName: String, clientSub: String, project: String, shopName: String
+
+        /// `note.issued` as the desktop writes it, less what the shared rule
+        /// adds itself (title, second language, invoice date). The symbol
+        /// PLAIN: the rule escapes a snapshot's when it prints it.
+        var snapshot: [String: String] {
+            ["clientName": clientName, "clientSub": clientSub, "invoiceNumber": invoiceNumber,
+             "jobRef": jobRef, "currencySymbol": symbol, "project": project, "shopName": shopName]
+                .filter { !$0.value.isEmpty }
+        }
+    }
+
+    func creditNoteContext(_ id: Order.ID) async -> CreditNoteContext? {
+        guard let row = orderRow(id), let job = orders.first(where: { $0.id == id }) else { return nil }
         let code = job.currency.isEmpty ? currency : job.currency
         var symbol = code
         if case .object(let entry)? = Invoice.currencyTable(self)[code], case .string(let s)? = entry["symbol"] {
@@ -248,11 +274,21 @@ extension Shop {
         let sub = [client?.phone ?? "", client?.email ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         let name = Self.creditNoteClientName(nameEn: client?.nameEn, nameAr: client?.nameAr, project: job.project,
                                              language: words.language, walkIn: words.callIt("inv.walk_in"))
+        return CreditNoteContext(symbol: symbol, invoiceNumber: invoiceNumber, jobRef: job.reference,
+                                 clientName: name, clientSub: sub, project: job.project, shopName: shopName)
+    }
+
+    /// Build the credit note's document and open it. `reprint`: "Print
+    /// again", so a note issued before snapshots says it is printed from
+    /// current details (#2977). A note WITH one prints what it said then.
+    func showCreditNote(_ id: Order.ID, note: JSONValue, reprint: Bool = false) async {
+        guard let engine, let row = orderRow(id), let job = orders.first(where: { $0.id == id }),
+              let c = await creditNoteContext(id) else { return }
         guard let doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: settingsDict, language: words.language,
-            shopName: shopName, currencySymbol: symbol, invoiceNumber: invoiceNumber,
-            jobRef: job.reference, clientName: name,
-            clientSub: sub, today: Self.creditNoteDay(note) ?? Self.localDay()) else {
+            shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber,
+            jobRef: c.jobRef, clientName: c.clientName,
+            clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint) else {
             moveProblem = words.callIt("mac.no_document"); return
         }
         creditPaper = CreditPaperRequest(document: doc, number: "CN-" + job.id, project: job.project)
