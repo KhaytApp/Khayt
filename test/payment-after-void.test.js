@@ -84,3 +84,41 @@ test('the desktop hosts: Tabby/Tamara and the portal pass received, and say the 
   assert.match(r('lib/portal-owner.js'), /settings: c\.settings, received: true \}/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) assert.ok(r(`renderer/locales/${l}.js`).includes('"inv.paid_after_void"'), l);
 });
+
+test('#2960 read HIGH 2: money received on a voided invoice is never capped — from partly paid and from fully paid', () => {
+  const part = job({ voidedAt: '2026-12-01T00:00:00Z', paidAmount: 400, paymentStatus: 'partial' });
+  P.recordPayment(part, { amount: 700, method: 'other', paidAt: '2026-12-02' }, Object.assign({ received: true }, ctx));
+  assert.equal(part.paidAmount, 700, '400 + 300 received, not capped at 500');
+  assert.deepEqual(part.paidAfterVoid, { at: '2026-12-02', amount: 300 }, 'all 300 owed back');
+  const full = job({ voidedAt: '2026-12-01T00:00:00Z', paidAmount: 500, paymentStatus: 'paid' });
+  P.recordPayment(full, { amount: 700, method: 'other', paidAt: '2026-12-02' }, Object.assign({ received: true }, ctx));
+  assert.equal(full.paidAmount, 700);
+  assert.equal(full.paidAfterVoid.amount, 200, 'not 0');
+  // The portal, from fully paid: the customer's 250 is recorded in full.
+  const p2 = job({ voidedAt: '2026-12-01T00:00:00Z', paidAmount: 500, paymentStatus: 'paid' });
+  const out = PO.recordPortalPayment([{ token: 'T', payment: { status: 'paid', amount: '250', at: '2026-12-02T09:00:00Z' } }], 'T', p2, ctx);
+  assert.equal(out.outcome, 'recorded');
+  assert.equal(p2.paidAmount, 750);
+  assert.equal(p2.paidAfterVoid.amount, 250);
+  // A live invoice is still capped at what it billed (unchanged).
+  const live = job({});
+  P.recordPayment(live, { amount: 900 }, Object.assign({ received: true }, ctx));
+  assert.equal(live.paidAmount, 500);
+});
+
+test('#2960 read MED 4: cash flow counts money received after a void, in the month it came in', () => {
+  const CF = require('../lib/cash-flow.js');
+  const orders = [
+    job({ id: 'V', voidedAt: '2026-11-20T00:00:00Z', paidAmount: 300, paidAt: '2026-12-02', paidAfterVoid: { at: '2026-12-02', amount: 300 } }),
+    job({ id: 'L', paidAmount: 100, paidAt: '2026-12-05' }),
+  ];
+  const flow = CF.cashFlow({ orders, expenses: [], endMonth: '2026-12', months: 2, settings: {} }, { revenueOf: (o) => +o.price || 0, countsForBusiness: () => true });
+  const dec = flow.rows.find((r) => r.month === '2026-12');
+  assert.equal(Math.round(dec.collected * 100) / 100, 400, '300 after the void + 100 on the live job');
+});
+
+test('#2960 read LOW 5: the plan dialog names plan_recorded', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer/payment-plan-dialog.js'), 'utf8');
+  assert.match(src, /'no_base', 'plan_recorded'\]/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) assert.ok(fs.readFileSync(path.join(__dirname, '..', `renderer/locales/${l}.js`), 'utf8').includes('"ppd.refused.plan_recorded"'), l);
+});

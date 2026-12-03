@@ -5844,6 +5844,7 @@
   "ppd.refused.already_paid": "Bu ödeme zaten ödendi.",
   "ppd.refused.quote": "Teklifin henüz ödemesi olmaz: önce işi alın.",
   "ppd.refused.voided": "Bu işin faturası mağazadan çıktı; planı değişemez.",
+  "ppd.refused.plan_recorded": "Bu işin ödeme planı bundan fazlasını ödendi olarak kaydediyor. Önce planın ödemelerini düzeltin.",
   "ppd.refused.nothing_owed": "Bu işin borcu yok, bu yüzden ödeme kaydedilemez.",
   "ppd.refused.cancelled": "Bu işin faturası mağazadan çıktı; planı değişemez.",
   "jp.actual_start": "Baskı gerçekte başladı",

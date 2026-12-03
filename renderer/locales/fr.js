@@ -5844,6 +5844,7 @@
   "ppd.refused.already_paid": "Ce paiement est déjà payé.",
   "ppd.refused.quote": "Un devis n’a pas encore de paiements : acceptez d’abord le travail.",
   "ppd.refused.voided": "La facture de ce travail a quitté la boutique : son échéancier ne peut pas changer.",
+  "ppd.refused.plan_recorded": "L’échéancier de ce travail enregistre plus que cela comme payé. Corrigez d’abord ses paiements.",
   "ppd.refused.nothing_owed": "Ce travail ne doit rien : aucun paiement ne peut y être enregistré.",
   "ppd.refused.cancelled": "La facture de ce travail a quitté la boutique : son échéancier ne peut pas changer.",
   "jp.actual_start": "Impression réellement commencée",

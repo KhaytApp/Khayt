@@ -5845,6 +5845,7 @@
   "ppd.refused.already_paid": "Esse pagamento já está pago.",
   "ppd.refused.quote": "Um orçamento ainda não tem pagamentos: aceite o trabalho primeiro.",
   "ppd.refused.voided": "A fatura deste trabalho já saiu da loja; o plano não pode mudar.",
+  "ppd.refused.plan_recorded": "O plano de pagamento deste trabalho registra mais do que isso como pago. Corrija primeiro os pagamentos do plano.",
   "ppd.refused.nothing_owed": "Este trabalho não deve nada, então nenhum pagamento pode ser registrado.",
   "ppd.refused.cancelled": "A fatura deste trabalho já saiu da loja; o plano não pode mudar.",
   "jp.actual_start": "Impressão realmente iniciada",

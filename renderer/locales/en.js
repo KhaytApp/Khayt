@@ -5845,6 +5845,7 @@
   "ppd.refused.already_paid": "That payment is already paid.",
   "ppd.refused.quote": "A quote has no payments yet: take the job first.",
   "ppd.refused.voided": "This job’s invoice has left the shop, so its plan can’t change.",
+  "ppd.refused.plan_recorded": "This job’s payment plan records more than that as paid. Correct the plan’s payments first.",
   "ppd.refused.nothing_owed": "This job owes nothing, so no payment can be recorded on it.",
   "ppd.refused.cancelled": "This job’s invoice has left the shop, so its plan can’t change.",
   "jp.actual_start": "Printing actually started",

@@ -5844,6 +5844,7 @@
   "ppd.refused.already_paid": "その支払いは既に支払済です。",
   "ppd.refused.quote": "見積もりにはまだ支払いがありません。先に案件を受注してください。",
   "ppd.refused.voided": "この案件の請求書は店舗から出ているため、計画は変更できません。",
+  "ppd.refused.plan_recorded": "この案件の支払い計画では、それ以上が支払済として記録されています。先に計画の支払いを訂正してください。",
   "ppd.refused.nothing_owed": "この案件に未収はないため、支払いを記録できません。",
   "ppd.refused.cancelled": "この案件の請求書は店舗から出ているため、計画は変更できません。",
   "jp.actual_start": "実際の印刷開始",

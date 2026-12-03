@@ -5844,6 +5844,7 @@
   "ppd.refused.already_paid": "这笔付款已经付过了。",
   "ppd.refused.quote": "报价还没有付款：请先接下这个工作。",
   "ppd.refused.voided": "此工作的发票已离开店铺，计划不能更改。",
+  "ppd.refused.plan_recorded": "此工作的付款计划记录的已付金额多于这个数。请先更正计划中的付款。",
   "ppd.refused.nothing_owed": "此工作没有欠款，因此不能记录付款。",
   "ppd.refused.cancelled": "此工作的发票已离开店铺，计划不能更改。",
   "jp.actual_start": "实际开始打印",

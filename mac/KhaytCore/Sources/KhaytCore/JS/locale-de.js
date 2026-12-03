@@ -5844,6 +5844,7 @@
   "ppd.refused.already_paid": "Diese Zahlung ist schon bezahlt.",
   "ppd.refused.quote": "Ein Angebot hat noch keine Zahlungen: zuerst den Auftrag annehmen.",
   "ppd.refused.voided": "Die Rechnung dieses Auftrags hat den Shop verlassen; sein Plan kann sich nicht ändern.",
+  "ppd.refused.plan_recorded": "Der Zahlungsplan dieses Auftrags verbucht mehr als das als bezahlt. Zuerst die Planzahlungen korrigieren.",
   "ppd.refused.nothing_owed": "Dieser Auftrag schuldet nichts, also lässt sich keine Zahlung erfassen.",
   "ppd.refused.cancelled": "Die Rechnung dieses Auftrags hat den Shop verlassen; sein Plan kann sich nicht ändern.",
   "jp.actual_start": "Druck tatsächlich gestartet",
