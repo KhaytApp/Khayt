@@ -1,1 +1,0 @@
-- **A cloud sync that brings nothing new no longer stalls a large shop.** Merging a pull went through each collection once per record; on a 16,000-model library a pull that changed nothing took about a second on the window's thread, and now takes about a tenth of that. What a merge keeps, replaces or deletes is unchanged. The Mac uses the same merge.

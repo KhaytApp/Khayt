@@ -290,5 +290,77 @@
 			<string>لم يُحظر</string>
 		</dict>
 	</dict>
+	<key>reports.jobs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d طلبات</string>
+			<key>many</key>
+			<string>%d طلبًا</string>
+			<key>one</key>
+			<string>طلب واحد</string>
+			<key>other</key>
+			<string>%d طلب</string>
+			<key>two</key>
+			<string>طلبان</string>
+			<key>zero</key>
+			<string>لا طلبات</string>
+		</dict>
+	</dict>
+	<key>reports.cash.total</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d أشهر</string>
+			<key>many</key>
+			<string>%d شهرًا</string>
+			<key>one</key>
+			<string>شهر واحد</string>
+			<key>other</key>
+			<string>%d شهر</string>
+			<key>two</key>
+			<string>شهران</string>
+			<key>zero</key>
+			<string>لا أشهر</string>
+		</dict>
+	</dict>
+	<key>success.cancelled</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d طلبات ملغاة غير محسوبة</string>
+			<key>many</key>
+			<string>%d طلبًا ملغى غير محسوب</string>
+			<key>one</key>
+			<string>طلب ملغى واحد غير محسوب</string>
+			<key>other</key>
+			<string>%d طلب ملغى غير محسوب</string>
+			<key>two</key>
+			<string>طلبان ملغيان غير محسوبين</string>
+			<key>zero</key>
+			<string>لا طلبات ملغاة</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

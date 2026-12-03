@@ -1,1 +1,0 @@
-- **Mac: a phone that resends a new job, stock change, waste entry or expense after a timeout no longer makes it twice.** The LAN server honours an `Idempotency-Key` header, as the desktop does.

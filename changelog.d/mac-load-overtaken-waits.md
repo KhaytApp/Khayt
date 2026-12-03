@@ -1,1 +1,0 @@
-- **Mac: a save followed by its reload now always shows what was just saved.** When a background reload overlapped one you had just triggered, the app could briefly show the book from before your change; a reload now finishes only once the newest copy of the book is on screen.

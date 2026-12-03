@@ -1,1 +1,0 @@
-- **CI (Mac): five tests that measure time run in the un-niced perf shard,** where their budgets hold, and a passing shard prints only its last lines (about 80 MB of log per run down to a few KB).

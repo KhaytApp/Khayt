@@ -92,6 +92,28 @@ struct LanKeepAliveTests {
         #expect(LanServer.idleToClose([], who: "a", addressOnly: false) == nil)
     }
 
+    /// Pre-release review M4 (Dec 2): with the server full, a host already at
+    /// its own 16 took the phones' idle slots one by one.
+    @Test("a host at its own cap never takes another address's slot, even when the server is full")
+    func addressCapHoldsWhenFull() {
+        func entry(_ who: String) -> LanServer.IdleConnection {
+            LanServer.IdleConnection(id: ObjectIdentifier(NSObject()), who: who,
+                                     connection: .init(host: "127.0.0.1", port: 1, using: .tcp))
+        }
+        let full = LanServer.maxConnections, mine = LanServer.maxConnectionsPerAddress
+        let phones = [entry("phone-1"), entry("phone-2")]
+        #expect(LanServer.makeRoom(phones, who: "host", open: full, openByWho: mine) == .refuse,
+                "the bypass: full server, host at its cap, only phones idle")
+        #expect(LanServer.makeRoom(phones + [entry("host")], who: "host", open: full, openByWho: mine) == .close(2),
+                "its own idle one may give way")
+        #expect(LanServer.makeRoom(phones, who: "host", open: full - 1, openByWho: mine) == .refuse,
+                "at its own cap with room on the server")
+        #expect(LanServer.makeRoom(phones, who: "new", open: full, openByWho: 0) == .close(0),
+                "a new address at the total cap still gets the oldest idle slot")
+        #expect(LanServer.makeRoom(phones, who: "new", open: 3, openByWho: 0) == .free)
+        #expect(LanServer.makeRoom([], who: "new", open: full, openByWho: 0) == .refuse)
+    }
+
     /// Open `count` connections, one GET each, answered and left open.
     nonisolated static func idleSockets(port: UInt16, count: Int) -> [Int32] {
         var out: [Int32] = []

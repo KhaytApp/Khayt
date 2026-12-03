@@ -1,1 +1,0 @@
-- **Mac: a password-protected RAR or 7-Zip in a linked folder shows as locked, not broken.** Khayt reads the lock from the archive's own headers.

@@ -150,3 +150,49 @@ test('the real Khayt entry point is clean', () => {
     [],
   );
 });
+
+// ── plain function globals (Dec 2: Bed Ready's Send to printer threw a ReferenceError) ──
+const { auditPlain, findPlainDefinitions } = require('../scripts/check-globals-loaded.js');
+
+test('a plain function another script exports, called on a page that never loads it, is reported', () => {
+  // #2785 exactly: machines.js called sendToPrinterChecked (send-checks-dialog.js); bedready.html
+  // loaded machines.js and not the dialog, so Send to printer threw and sent nothing.
+  withTree({
+    'renderer/dialog.js': '(function (global) {\nasync function sendIt() {}\nglobal.sendIt = sendIt;\n})(globalThis);',
+    'renderer/machines.js': 'async function onSend() { await sendIt({}); }',
+    'renderer/index.html': page('dialog.js', 'machines.js'),
+    'renderer/other.html': page('machines.js'),
+  }, () => {
+    const defs = findPlainDefinitions(['lib', 'renderer']);
+    assert.deepEqual(auditPlain('renderer/index.html', defs).violations, []);
+    assert.deepEqual(auditPlain('renderer/other.html', defs).violations,
+      [{ global: 'sendIt', owner: 'renderer/dialog.js', user: 'renderer/machines.js' }]);
+  });
+});
+
+test('plain globals: a guarded call, a method of the same name, the caller\'s own, and one another loaded file defines are fine', () => {
+  withTree({
+    'renderer/dialog.js': 'window.sendIt = function () {};\nwindow.saveIt = function () {};',
+    'renderer/a.js': 'if (typeof sendIt === "function") sendIt();',
+    'renderer/b.js': 'obj.sendIt(); api.saveIt();',
+    'renderer/c.js': 'function sendIt() {}\nsendIt();',
+    'renderer/d.js': 'function saveIt() {}',
+    'renderer/e.js': 'saveIt();',
+    'renderer/other.html': page('a.js', 'b.js', 'c.js', 'd.js', 'e.js'),
+  }, () => {
+    const defs = findPlainDefinitions(['lib', 'renderer']);
+    assert.deepEqual(auditPlain('renderer/other.html', defs).violations, []);
+  });
+});
+
+test('the real Bed Ready entry point has no unloaded plain function global (sendToPrinterChecked included)', () => {
+  const defs = findPlainDefinitions(['lib', 'renderer']);
+  for (const entry of ['renderer/index.html', 'renderer/bedready.html']) {
+    assert.deepEqual(auditPlain(entry, defs).violations.map((v) => `${v.global} (${v.owner}) used by ${v.user}`), [], entry);
+  }
+  const html = fs.readFileSync('renderer/bedready.html', 'utf8');
+  const at = (s) => html.indexOf(`<script src="${s}"></script>`);
+  assert.ok(at('send-checks-dialog.js') > 0, 'the dialog is loaded');
+  assert.ok(at('../lib/send-checks.js') > 0 && at('../lib/send-checks.js') < at('send-checks-dialog.js'), 'its findings before it');
+  assert.ok(at('send-checks-dialog.js') < at('machines.js') && at('send-checks-dialog.js') < at('kanban.js'), 'before its callers');
+});

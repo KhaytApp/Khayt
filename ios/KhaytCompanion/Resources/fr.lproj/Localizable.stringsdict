@@ -194,5 +194,53 @@
 			<string>Bloqué %d fois</string>
 		</dict>
 	</dict>
+	<key>reports.jobs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d commande</string>
+			<key>other</key>
+			<string>%d commandes</string>
+		</dict>
+	</dict>
+	<key>reports.cash.total</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d mois</string>
+			<key>other</key>
+			<string>%d mois</string>
+		</dict>
+	</dict>
+	<key>success.cancelled</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d annulée non comptée</string>
+			<key>other</key>
+			<string>%d annulées non comptées</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

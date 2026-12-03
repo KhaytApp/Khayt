@@ -1,1 +1,0 @@
-- **Mac: on a busy Mac, a program Khayt runs (an archive reader, a slicer) no longer loses what it said just before it finished.** A locked zip could be misread when its "incorrect passphrase" message arrived late; that message is now always kept.

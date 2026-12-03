@@ -197,15 +197,16 @@ struct SecretsTests {
 
     @Test("the send path opens the token before it sends it")
     func theSendPathIsWired() async throws {
-        // A source guard, and named as one — `tell` is private, takes no
-        // injectable session and awaits a real request. What it is worth is
+        // A source guard, and named as one — `tell` takes no injectable
+        // session and awaits a real request (it is internal since Nov 30, so
+        // the owed-message drain can send through it). What it is worth is
         // catching the exact regression: somebody passing `message.botToken`
         // straight to `send` again, which is what the code did until now.
         let shop = try ShopSources.read(URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
             .appending(path: "Sources/KhaytApp/Shop.swift"))
-        guard let at = shop.range(of: "private func tell(_ message: TelegramMessage)") else {
+        guard let at = shop.range(of: "func tell(_ message: TelegramMessage)") else {
             Issue.record("tell has been renamed"); return
         }
         let body = String(shop[at.lowerBound...].prefix(1400))

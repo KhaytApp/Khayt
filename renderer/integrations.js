@@ -74,14 +74,20 @@ async function autoSendEmailNotification(order, newStatus) {
       toast(t('notify.email_sent'), 'success', 2000);
     } else if (result?.fallback && result?.mailtoUrl) {
       // mailto fallback — no toast
+    } else if (result?.error === 'outbound.blocked') {
+      // Held by the shop's own "make no internet calls": not a failure to announce (the Internet
+      // use page says what waits). An owed one waits on the gate (lan-owed-drain.js).
     } else {
       const msg = result?.error || t('notify.email_failed') || 'Email notification failed';
       console.warn('autoSendEmailNotification:', msg);
       toast(msg, 'warning', 4000);
     }
+    // Returned: an owed message's drain reads the answer to retry a failed send (renderer/lan-owed-drain.js).
+    return result || { ok: false, error: 'no answer' };
   } catch (e) {
     console.warn('autoSendEmailNotification:', e);
     toast(t('notify.email_failed') || 'Email notification failed', 'warning', 4000);
+    return { ok: false, error: String(e) };
   }
 }
 
@@ -224,8 +230,13 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
   // Refused by the shop's own "make no internet calls" switch: it WAITS (correctness review,
   // Dec 1). No try is used and the 48 h clock does not start; it is looked at again in a
   // minute, at the same attempt, as the Mac's queue holds it while the gate is shut.
+  // SAVED ONCE (release review Dec 2, MED-2): every minute after, it is looked at again from
+  // memory. Re-saving it moved only its nextAttemptAt, and wrote the whole book each minute.
+  // A launch re-arms it from what was saved (resumePendingWebhooks).
   if (blocked) {
-    persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
+    const saved = typeof Bus.alreadyPending === 'function'
+      && Bus.alreadyPending((settings.webhooks || {}).pending, body.id, attempt, startedAt);
+    if (!saved) persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
     setTimeout(() => { deliverWebhook(sub, body, attempt, startedAt || undefined); }, 60_000);
     return;
   }
@@ -1727,8 +1738,11 @@ function sendTelegramForOrder(order, newStatus) {
   if (!TG) return;
   const out = TG.forStatus(order, newStatus, { settings, fmtPrice });
   if (!out) return;
-  window.hubAPI?.sendTelegram?.(out)
-    .catch(e => console.warn('Telegram notify failed:', e));
+  // Returned: an owed message's drain reads the answer to retry a failed send (renderer/lan-owed-drain.js).
+  const p = window.hubAPI?.sendTelegram?.(out);
+  if (!p) return;
+  return p.then((r) => { if (r && r.ok === false) console.warn('Telegram notify failed:', r.error || r.status); return r; })
+    .catch((e) => { console.warn('Telegram notify failed:', e); return { ok: false, error: String(e) }; });
 }
 
 /* ── Printer alerting ───────────────────────────────────────────

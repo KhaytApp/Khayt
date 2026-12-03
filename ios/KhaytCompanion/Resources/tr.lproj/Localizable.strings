@@ -464,7 +464,7 @@
 "pair.manual.title" = "Mac’in adresi";
 "pair.manual.body" = "Khayt her ikisini de masaüstünde Ayarlar → LAN API altında gösterir.";
 "pair.manual.port" = "Bağlantı noktası";
-"pair.signed_out" = "Mac bu telefonun oturumunu kapattı. Sahip PIN’iyle yeniden eşleyin.";
+"pair.signed_out" = "Mac bu telefonun oturumunu kapattı. Yeniden eşleyin: Mac’te “Telefon Eşleştir”e tıklayın ve numarayı kontrol edin.";
 "pair.pin.title" = "Sahip PIN’i";
 "pair.pin.body" = "Mac veya PC’de Ayarlar → Çevrimiçi bölümündeki, 8 veya daha fazla karakterli sahip PIN’i. Talep PIN’i burada çalışmaz.";
 "pair.pin.foot" = "Yalnızca eşlemek için bu Mac’e gönderilir, sonra telefondan silinir. Telefon eşleyemeyen bir bilgisayarda iPhone Anahtar Zinciri’nde saklanır.";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@ (bu telefon)";
 "owner.phones.unnamed" = "Bir telefon";
 "owner.phones.by_pin" = "PIN ile eşleştirildi";
-"owner.phones.by_code" = "Numarayla eşleştirildi";
+"owner.phones.by_code" = "Kodla eşleştirildi";
 "owner.phones.seen" = "son görülme %@";
 "owner.phones.now" = "şimdi";
 "owner.phones.yesterday" = "dün";
-"owner.phones.foot" = "Roller ve telefon kaldırma Mac’inizde ayarlanır (Ayarlar › Telefonlar ve Wi-Fi). Yalnızca sahibine, atölyenin Wi-Fi’ında gösterilir.";
+"owner.phones.foot" = "Roller ve telefon kaldırma Mac’inizde ayarlanır (Ayarlar ▸ Çevrimiçi ▸ Eşleşmiş telefonlar). Yalnızca sahibine, atölyenin Wi-Fi’ında gösterilir.";
 "owner.role.owner" = "Sahip";
 "owner.role.manager" = "Yönetici";
 "owner.role.operator" = "Operatör";
@@ -1672,7 +1672,6 @@
 "success.title" = "Başarı oranı";
 "success.window" = "%@ · son 30 gün";
 "success.counts" = "%1$d tamamlandı, %2$d başarısız";
-"success.cancelled" = "%d iptal sayılmadı";
 "success.not_enough" = "Henüz yeterli baskı yok: gereken %2$d baskıdan %1$d";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · hızlandırılmış video";
@@ -1723,6 +1722,7 @@
 "tray.why.read-only" = "Mac örnek atölyeyi gösteriyor; değiştirilemez.";
 "tray.why.not-saved" = "Mac şu anda kaydedemedi. Yeniden deneyin.";
 "tray.why.busy" = "Mac’teki uygulama başlatılıyor. Birazdan yeniden deneyin.";
+"tray.why.in-flight" = "Mac hâlâ ekliyor. Birazdan yeniden deneyin.";
 "tray.why.role-scope" = "Bu telefonun rolü buna izin vermiyor. Sahibine sorun.";
 "tray.why.device-key-required" = "Bu telefonun önce Mac ile yeniden eşleşmesi gerekiyor.";
 "tray.why.no-trays" = "Bu yazıcıda şu anda orada okunacak etiket yok.";
@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "%1$@ geçmişi okunamadı: %2$@";
 "outside.not_served" = "Mac’iniz veya bilgisayarınız henüz iPhone için bir yazıcının geçmişini okuyamıyor. Oradaki Khayt’ı güncelleyin ya da Mac’te “Khayt dışında yazdırıldı” özelliğini kullanın.";
 "outside.unreachable" = "Mac’e ulaşılamadı. Hiçbir şey değişmedi; bunun için atölyenin Wi-Fi ağı gerekir.";
+"outside.why.no_machine" = "Bu yazıcı artık atölyede değil.";
+"outside.why.no_job" = "Bu sipariş artık atölyenin defterinde değil.";
+"outside.why.no_history" = "Bu yazıcı Khayt'ın okuyabileceği bir geçmiş tutmuyor. Klipper yazıcılar (Moonraker) tutar.";
+"outside.why.not_for_job" = "Bir teklife ya da iptal edilmiş, kargolanmış veya teslim edilmiş bir siparişe baskı bağlanamaz.";
+"outside.why.not_in_history" = "Bu baskı artık yazıcının son geçmişinde değil.";
+"outside.why.other" = "Mac bunu şu anda yapamadı. Hiçbir şey değişmedi.";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
@@ -1776,11 +1782,9 @@
 "reports.by_quarter" = "Çeyrekler";
 "reports.by_month" = "Aylar";
 "reports.quarter" = "%2$@ Ç%1$@";
-"reports.jobs" = "%d iş";
 "reports.share" = "PDF olarak paylaş";
 "reports.profit.foot" = "Mac ile aynı kurallarla hesaplanır. Süren bir dönem sabit giderlerden payını alır.";
 "reports.cash.line" = "tahsil %1$@ · ödenen %2$@";
-"reports.cash.total" = "%d ay";
 "reports.cash.undated" = "Kaydedilmemiş bir günde tahsil edildi";
 "reports.cash.undated.sub" = "Tarihsiz eski ödemeler; hiçbir ayda değil";
 "reports.cash.foot" = "Gerçekten giren ve çıkan para, ay ay — faturalanan değil.";
