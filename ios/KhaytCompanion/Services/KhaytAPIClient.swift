@@ -154,6 +154,14 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static let notKeptKey = "khayt.notKeptCount"
     var notKeptOnMac: String? { notKeptCount > 0 ? L10n.format("sync.mac_newer", notKeptCount) : nil }
     func noteNotKept(_ lost: Int) { if lost > 0 { notKeptCount = min(notKeptCount + lost, Self.notKeptCeiling) } }
+    /// The records (`collection/id`) whose loss was said, by pull or cloud
+    /// round, since the stale-on-Mac branch last started listening: that
+    /// branch then says only the records not said already (#2933 follow-up).
+    private var saidNotKept: Set<String>?
+    func noteNotKept(_ keys: Set<String>) {
+        saidNotKept?.formUnion(keys)
+        noteNotKept(keys.count)
+    }
     /// A count is a sentence on screen, not a ledger: past this it says this
     /// much (#2933 D3), and a corrupt stored value cannot overflow the sum.
     nonisolated static let notKeptCeiling = 9_999
@@ -580,8 +588,7 @@ final class KhaytAPIClient: ObservableObject {
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
-            let lost = try await reader.adopt(store, scope: envelope.scope)
-            noteNotKept(lost)
+            noteNotKept(try await reader.adopt(store, scope: envelope.scope))
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -682,23 +689,26 @@ final class KhaytAPIClient: ObservableObject {
         // cloud did. When the round SENT the edits they are no longer pending,
         // so the pull's own count cannot see them: they are measured against
         // the Mac's copy here, from the outbox and baseline the send used —
-        // unless the round already said a loss (its fold found the Mac's copy
-        // in the cloud), which would count the same edits twice.
+        // all but the records the round or the pull already said (their fold
+        // found the Mac's copy), which would be counted twice. Per record: a
+        // loss said for one edit does not hide another's (#2933 follow-up).
         if Self.staleOnMac(data) > 0 {
             let before = notKeptCount
             let baselineSent = book.baseline() ?? [:]
+            saidNotKept = []
+            defer { saidNotKept = nil }
             var round: CloudSync.Pushed?
             if cloud != nil { round = await syncThroughCloud() }
-            let cloudSaid = notKeptCount > before
             var macStore: [String: JSONValue] = [:]
             do { _ = try await pullBook(into: book, store: { macStore = $0 }) } catch {
                 await refreshPendingCount()
                 throw error
             }
-            if case .sent? = round, !cloudSaid {
+            if case .sent? = round {
                 let only = BookReader.countable(baseline: baselineSent, held: baseRevs)
-                noteNotKept(only?.isEmpty == true ? 0
-                    : BookReader.notKept(outbox, baseline: baselineSent, result: macStore, only: only))
+                let lost: Set<String> = only?.isEmpty == true ? []
+                    : BookReader.notKeptKeys(outbox, baseline: baselineSent, result: macStore, only: only)
+                noteNotKept(lost.subtracting(saidNotKept ?? []))
             }
             await refreshPendingCount()
             if notKeptCount > before {
@@ -984,7 +994,7 @@ final class KhaytAPIClient: ObservableObject {
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
-            sync.notKept = { [weak self] lost in self?.noteNotKept(lost) }
+            sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
             sync.switchedShop = { [weak self] in self?.notKeptCount = 0 }
             var saves = true
             #if DEBUG
