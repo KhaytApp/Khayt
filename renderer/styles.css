@@ -6445,3 +6445,17 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .qfe-pick { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .qfe-warn { color: var(--warn) !important; font-weight: 500; }
 .qfe-problem { color: var(--danger) !important; }
+
+/* Materials on your quote form (renderer/quote-form-materials.js; Figma 160:151 frame F) */
+#quoteFormMaterialsSection .qfm-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#quoteFormMaterialsSection .qfm-count { font-size: 12px; color: var(--text-muted); }
+.qfm-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; padding: 12px 0; border-top: 1px solid var(--border-soft); }
+.qfm-row.is-off .qfm-name, .qfm-row.is-off .qfm-chips { opacity: .55; }
+.qfm-check { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 13px; }
+.qfm-sub { font-size: 12px; color: var(--text-muted); align-self: center; }
+.qfm-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-inline-start: 26px; }
+.qfm-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface, #fff); font: inherit; font-size: 12px; cursor: pointer; color: var(--text); }
+.qfm-chip.is-on { border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.qfm-chip:disabled { opacity: .5; cursor: not-allowed; }
+.qfm-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qfm-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--border); flex: none; }

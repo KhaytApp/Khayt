@@ -2288,9 +2288,20 @@ function trackShipment(trackingNumber, carrier) {
         modal.querySelectorAll('[data-intake-dismiss]').forEach(btn =>
           btn.addEventListener('click', async () => {
             const it = byId(btn.dataset.intakeDismiss);
-            const f = it && it.payload && it.payload.file;
-            if (f && !intakeFileExpired(f) && !(await confirmModal(t('intake.dismiss_file_q', { name: f.name || '' }), { danger: true }))) return;
-            await dismissIntake(btn.dataset.intakeDismiss, c);
+            const p = (it && it.payload) || {};
+            const files = (Array.isArray(p.files) && p.files.length ? p.files : [p.file]).filter((f) => f && !intakeFileExpired(f));
+            // Several files (khayt-cloud #237): the confirm names every one and says they are deleted
+            // from Khayt Cloud; only then is the delete sent at level 4 — the shop deliberately
+            // deleting its own request (Dev Hub, Dec 3). Enter never confirms; Cancel is first.
+            if (files.length > 1) {
+              const names = files.map((f) => '• ' + (f.name || 'model')).join('\n');
+              if (!(await confirmModal(t('intake.dismiss_files_q', { n: files.length, names }), { danger: true }))) return;
+              await dismissIntake(btn.dataset.intakeDismiss, c, false, 4);
+            } else {
+              const f = files[0];
+              if (f && !(await confirmModal(t('intake.dismiss_file_q', { name: f.name || '' }), { danger: true }))) return;
+              await dismissIntake(btn.dataset.intakeDismiss, c);
+            }
             modal.querySelector(`[data-intake="${CSS.escape(btn.dataset.intakeDismiss)}"]`)?.remove();
           }));
       },
