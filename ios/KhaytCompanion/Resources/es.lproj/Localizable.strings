@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "Acerca el iPhone a la etiqueta de la bobina de filamento.";
 "nfc.read.success" = "Etiqueta leída correctamente.";
 "nfc.write.title" = "Escribir en etiqueta NFC";
+"spool.add.nfc_after" = "Escribe la etiqueta NFC desde la página de la bobina cuando esté guardada, y al tocarla se abrirá la bobina.";
 "nfc.write.intro" = "Codifica los datos de esta bobina en una pegatina NTAG213+ en blanco. Elige el formato que espera tu impresora.";
 "nfc.write.standard" = "Estándar de etiqueta";
 "nfc.write.preview" = "Datos que escribir";
