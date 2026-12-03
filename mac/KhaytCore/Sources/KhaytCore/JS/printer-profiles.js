@@ -127,7 +127,9 @@ const PROFILES = [
   {
     id: 'bambu-h2d', name: 'Bambu Lab H2D', vendor: 'Bambu Lab', flavour: 'bambu',
     maxColors: 4, bed: { x: 350, y: 320, z: 325 }, nozzle: 0.4,
-    printerModel: 'Bambu Lab H2D', gcodeFlavour: 'marlin', system: 'AMS 2 Pro',
+    // Bambu's own preset (Bambu Studio 2.09.02.62 machine/"Bambu Lab H2D 0.4 nozzle.json"), as bedready.io's
+    // bambu-h2d target; Bambu Studio maps each filament to one of the two nozzles itself.
+    printerModel: 'Bambu Lab H2D', printerSettingsId: 'Bambu Lab H2D 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS 2 Pro',
   },
   {
     id: 'bambu-x1e', name: 'Bambu Lab X1E', vendor: 'Bambu Lab', flavour: 'bambu',
