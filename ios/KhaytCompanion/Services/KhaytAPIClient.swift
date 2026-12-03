@@ -897,8 +897,8 @@ final class KhaytAPIClient: ObservableObject {
         }
         if let running = delivering {
             followUpCloud = throughCloud
-            let next = Task {
-                await running.value
+            let next = SharedRound {
+                await running.task.value
                 self.followUp = nil
                 await self.runRound(throughCloud: self.followUpCloud)
             }
@@ -911,10 +911,10 @@ final class KhaytAPIClient: ObservableObject {
 
     /// One round, started once none is in flight; awaited, cancellably.
     private func runRound(throughCloud: Bool) async {
-        while let running = delivering { await running.value }
+        while let running = delivering { await running.task.value }
         let token = UUID()
         deliveringToken = token
-        let round = Task {
+        let round = SharedRound {
             await self.deliverPendingOnce(throughCloud: throughCloud)
             // Cleared by the round itself, before any waiter resumes.
             if self.deliveringToken == token { self.delivering = nil }
@@ -923,13 +923,11 @@ final class KhaytAPIClient: ObservableObject {
         await Self.wait(round)
     }
 
-    private static func wait(_ task: Task<Void, Never>) async {
-        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
-    }
+    private static func wait(_ shared: SharedRound<Void>) async { await shared.join() }
 
-    private var delivering: Task<Void, Never>?
+    private var delivering: SharedRound<Void>?
     private var deliveringToken: UUID?
-    private var followUp: Task<Void, Never>?
+    private var followUp: SharedRound<Void>?
     private var followUpCloud = false
 
     private func deliverPendingOnce(throughCloud: Bool) async {
@@ -963,18 +961,16 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.mayHoldBook else { return nil }
         // The caller's cancellation (iOS ending the background time) reaches
         // the round's requests (#2942 read, N3).
-        if let running = cloudRound {
-            return await withTaskCancellationHandler { await running.value } onCancel: { running.cancel() }
-        }
-        let round = Task { await self.oneCloudRound() }
+        if let running = cloudRound { return await running.join() }
+        let round = SharedRound { await self.oneCloudRound() }
         cloudRound = round
-        let result = await withTaskCancellationHandler { await round.value } onCancel: { round.cancel() }
-        if cloudRound == round { cloudRound = nil }
+        let result = await round.join()
+        if cloudRound === round { cloudRound = nil }
         return result
     }
 
     /// The round `syncThroughCloud` callers share while it runs.
-    private var cloudRound: Task<CloudSync.Pushed?, Never>?
+    private var cloudRound: SharedRound<CloudSync.Pushed?>?
 
     private func oneCloudRound() async -> CloudSync.Pushed? {
         guard var session = cloud, let book, let reader else { return nil }
@@ -1284,7 +1280,10 @@ final class KhaytAPIClient: ObservableObject {
     /// How many edits are waiting to reach the Mac, for a screen that says so.
     func refreshPendingCount() async {
         guard let reader else { return }
-        let outbox = try? await reader.pendingChanges()
+        // A failed read is not an empty outbox: the last count stands, so a
+        // background refresh is not withdrawn over it (#2942 read, N4).
+        let outbox: KhaytEngine.Outbox?
+        do { outbox = try await reader.pendingChanges() } catch { return }
         pendingCount = outbox?.count ?? 0
         // Nothing left that the refusal was about (#2914 D3).
         if pendingCount == 0 { macRefused = nil }
