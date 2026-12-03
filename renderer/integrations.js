@@ -207,13 +207,43 @@ const heldWebhookTimers = new Map();
  * the wire: it is listed only while that switch is on, and that is its test.
  */
 function webhookStillWants(subId, event) {
+  return webhookDropReason(subId, event) ? null : liveWebhookSubscriptions().find((x) => x && x.id === subId);
+}
+
+/**
+ * Why a later try is no longer wanted, or null when it still is (#2936 read): 'webhooks off' (the
+ * shop's switch), 'subscription off' (gone or switched off) or 'event no longer wanted'. The legacy
+ * event webhook is derived only while its own switch is on, and has a switch per event
+ * (settings.eventWebhooks.events: created, status, paid); its bodies are named order.<switch>.
+ */
+function webhookDropReason(subId, event) {
   const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
   const live = liveWebhookSubscriptions().find((x) => x && x.id === subId);
-  if (!live || live.enabled === false) return null;
-  if (Bus && Bus.isEventWebhook && Bus.isEventWebhook(live)) return live;
-  if (!(settings.webhooks && settings.webhooks.enabled)) return null;
-  if (event && Array.isArray(live.events) && !live.events.includes(event)) return null;
-  return live;
+  const legacy = Bus && Bus.isEventWebhook && Bus.isEventWebhook(live || { id: subId });
+  if (!legacy && !(settings.webhooks && settings.webhooks.enabled)) return 'webhooks off';
+  if (!live || live.enabled === false) return 'subscription off';
+  if (legacy) {
+    const sw = String(event || '').replace(/^order\./, '');
+    const switches = (settings.eventWebhooks && settings.eventWebhooks.events) || {};
+    return sw && switches[sw] === false ? 'event no longer wanted' : null;
+  }
+  if (event && Array.isArray(live.events) && !live.events.includes(event)) return 'event no longer wanted';
+  return null;
+}
+
+/**
+ * A retry given up because nothing wants it any more: its last log line says so ('dropped' and the
+ * reason) rather than staying 'retrying' for ever, and it leaves the queue (#2936 read).
+ */
+function dropWebhookDelivery(entry, reason) {
+  const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
+  if (Bus) {
+    recordWebhookDelivery(Bus.deliveryRecord({
+      id: entry.id, subscriptionId: entry.subscriptionId, event: entry.event, at: new Date().toISOString(),
+      status: 'dropped', httpStatus: null, attempts: entry.attempts || 1, error: reason, payload: entry.payload || {},
+    }));
+  }
+  clearPendingWebhook(entry.id);
 }
 
 /** Deliver one body to one subscription, retrying per the bus policy. */
@@ -267,9 +297,9 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
       heldWebhookTimers.delete(body.id);
       // The subscription as it is NOW: one switched off, deleted or edited while this waited is
       // not sent the old one (it kept the `sub` it was held with).
-      const live = webhookStillWants(sub.id, body.event);
-      if (!live) { clearPendingWebhook(body.id); return; }
-      deliverWebhook(live, body, attempt, startedAt || undefined);
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt, startedAt || undefined);
     }, 60_000));
     return;
   }
@@ -293,9 +323,9 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
     persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt: attempt + 1, firstAttemptAt: firstAt }, delay);
     setTimeout(() => {
       // The subscription as it is when the retry fires, not as it was at the failure.
-      const live = webhookStillWants(sub.id, body.event);
-      if (!live) { clearPendingWebhook(body.id); return; }
-      deliverWebhook(live, body, attempt + 1, firstAt);
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt + 1, firstAt);
     }, delay);
   } else {
     clearPendingWebhook(body.id);
@@ -335,8 +365,9 @@ function resumePendingWebhooks() {
   // survive a restart; they used to be dropped at boot for want of a match.
   const subById = new Map(liveWebhookSubscriptions().map(s => [s.id, s]));
   const fire = (p) => {
-    const sub = subById.get(p.subscriptionId) && webhookStillWants(p.subscriptionId, p.event);
-    if (!sub) { clearPendingWebhook(p.id); return; }
+    const why = subById.get(p.subscriptionId) ? webhookDropReason(p.subscriptionId, p.event) : 'subscription off';
+    if (why) { dropWebhookDelivery({ id: p.id, subscriptionId: p.subscriptionId, event: p.event, attempts: p.attempt, payload: p.payload }, why); return; }
+    const sub = webhookStillWants(p.subscriptionId, p.event);
     if (Bus.isEventWebhook && Bus.isEventWebhook(sub)) { deliverWebhook(sub, p.payload || {}, p.attempt || 1, p.firstAttemptAt); return; }
     deliverWebhook(sub, { id: p.id, event: p.event, version: 1, timestamp: new Date().toISOString(), payload: p.payload || {} }, p.attempt || 1, p.firstAttemptAt);
   };

@@ -175,3 +175,64 @@ test('(3) webhooks switched off for the shop, or the subscription no longer list
   assert.equal(r.calls.fired, 0, 'a launch does not send for a shop that switched webhooks off');
   assert.equal(r.sandbox.settings.webhooks.pending.length, 0);
 });
+
+// ── #2936 read: a drop is logged; the legacy event webhook's per-event switch is checked on retry ──
+
+const lastRow = (w) => { const d = w.sandbox.settings.webhooks.deliveries; return d[d.length - 1]; };
+
+test('a dropped retry writes its own log line ("dropped" + why), so the last line is not "retrying" for ever', async () => {
+  const cases = [
+    [(s) => { s.webhooks.subscriptions = [{ ...SUB, enabled: false }]; }, 'subscription off'],
+    [(s) => { s.webhooks.enabled = false; }, 'webhooks off'],
+    [(s) => { s.webhooks.subscriptions = [{ ...SUB, events: ['order_created'] }]; }, 'event no longer wanted'],
+  ];
+  for (const [change, why] of cases) {
+    // Held by the switch, then dropped.
+    const w = windowWorld(() => ({ ok: false, error: 'outbound.blocked' }));
+    await w.sandbox.deliverWebhook(SUB, BODY, 1);
+    change(w.sandbox.settings);
+    await w.timers.shift().fn();
+    assert.equal(lastRow(w).status, 'dropped', why);
+    assert.equal(lastRow(w).error, why);
+    assert.equal(lastRow(w).id, BODY.id);
+    // A failure's retry, then dropped: its 'retrying' line is followed by the drop.
+    const r = windowWorld(() => ({ ok: false, status: 503, error: 'HTTP 503' }));
+    await r.sandbox.deliverWebhook(SUB, BODY, 1);
+    assert.equal(lastRow(r).status, 'retrying');
+    change(r.sandbox.settings);
+    await r.timers.shift().fn();
+    assert.equal(lastRow(r).status, 'dropped', 'retry: ' + why);
+    assert.equal(lastRow(r).error, why);
+    assert.equal(r.sandbox.settings.webhooks.pending.length, 0);
+  }
+  // Resumed at launch for a subscription that is gone.
+  const g = windowWorld(() => ({ ok: true, status: 200 }));
+  g.sandbox.settings.webhooks.subscriptions = [];
+  g.sandbox.settings.webhooks.pending = [{ id: 'p1', subscriptionId: SUB.id, event: 'status_changed', payload: {}, attempt: 2, nextAttemptAt: new Date(Date.now() - 1000).toISOString() }];
+  g.sandbox.resumePendingWebhooks();
+  await new Promise((res) => setImmediate(res));
+  assert.equal(lastRow(g).status, 'dropped');
+  assert.equal(lastRow(g).error, 'subscription off');
+});
+
+test('the legacy event webhook: an event switched off while its retry waited is dropped, not sent; one still on is sent', async () => {
+  const LEGACY_BODY = { id: 'ev-1', event: 'order.status', version: 1, timestamp: '2026-12-02T00:00:00.000Z', data: {} };
+  for (const [off, sent] of [[{ status: false }, false], [{ paid: false }, true]]) {
+    let fail = true;
+    const w = windowWorld(() => (fail ? { ok: false, status: 503, error: 'HTTP 503' } : { ok: true, status: 200 }));
+    w.sandbox.settings.eventWebhooks = { enabled: true, url: 'https://hooks.example.invalid/legacy', events: {} };
+    const sub = w.sandbox.liveWebhookSubscriptions().find((s) => s.id === Bus.EVENT_WEBHOOK_ID);
+    assert.ok(sub, 'the event webhook is derived');
+    await w.sandbox.deliverWebhook(sub, LEGACY_BODY, 1);
+    w.sandbox.settings.eventWebhooks.events = off;
+    fail = false;
+    const before = w.calls.fired;
+    await w.timers.shift().fn();
+    await new Promise((res) => setImmediate(res));
+    assert.equal(w.calls.fired - before, sent ? 1 : 0, JSON.stringify(off));
+    if (!sent) {
+      assert.equal(lastRow(w).status, 'dropped');
+      assert.equal(lastRow(w).error, 'event no longer wanted');
+    }
+  }
+});
