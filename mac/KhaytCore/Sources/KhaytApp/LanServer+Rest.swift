@@ -130,6 +130,25 @@ extension LanServer {
             if rest.isEmpty && m == "PATCH" {
                 return await restWrite(request, "orderPatch") { [.string(id), $0, self.restContext()] }
             }
+            // ── THE MANAGER PHONE'S ROUTES (manager-routes-contract.md) ──
+            // Gated by `lib/device-roles.js` in `pinGate`, decided by
+            // `lib/lan-rest.js`. The actor is the verified device, for the
+            // payment's audit line; never anything the body says.
+            if m == "POST" {
+                switch rest {
+                case "payment":
+                    let actor = await restActor(request)
+                    return await restWrite(request, "orderPayment") { [.string(id), $0, self.restContext(actor: actor)] }
+                case "shared":
+                    return await restWrite(request, "orderQuoteShared") { _ in [.string(id), self.restContext()] }
+                case "ship":
+                    return await restWrite(request, "orderShip") { [.string(id), $0, self.restContext()] }
+                case "shipped":
+                    return await restWrite(request, "orderShipped") { _ in [.string(id), self.restContext()] }
+                default:
+                    break
+                }
+            }
             if rest == "quote-url" && isGet {
                 let base = "http://" + (request.headers["host"] ?? "localhost")
                 return await restRead(request, "orderQuoteUrl", [.string(id), .string(base), restContext()])
@@ -144,6 +163,18 @@ extension LanServer {
         }
         if let (id, rest) = Self.restSegment(path, under: "/api/waiting-list/"), rest.isEmpty, m == "PATCH" {
             return await restWrite(request, "waitingListPatch") { [.string(id), $0, self.restContext()] }
+        }
+        if let (id, rest) = Self.restSegment(path, under: "/api/waiting-list/"), rest == "take", m == "POST" {
+            // The job and the request leaving the list, in one write; a
+            // request already taken is 409, so two phones make one job.
+            return await restWrite(request, "waitingTake") { _ in [.string(id), self.restContext(withTokens: true)] }
+        }
+        if let (taskId, action) = Self.restSegment(path, under: "/api/machines/care/"), m == "POST",
+           action == "done" || action == "defer" {
+            return await restWrite(request, "careTask") { _ in [.string(taskId), .string(action), self.restContext()] }
+        }
+        if path == "/api/suppliers" && m == "POST" {
+            return await restWrite(request, "supplierCreate") { [$0, self.restContext()] }
         }
         if let (id, _) = Self.restSegment(path, under: "/api/webhook/printer/"), m == "POST" {
             return await printerHook(request, machineId: id)
@@ -160,7 +191,7 @@ extension LanServer {
     /// tracking link, 16 for the quote approval and 4 for the id tag. With
     /// `tokens.id` present, `orderCreate` tags the id from those bytes rather
     /// than from `rand`, as it does on the desktop.
-    func restContext(withTokens: Bool = false) -> JSONValue {
+    func restContext(withTokens: Bool = false, actor: JSONValue? = nil) -> JSONValue {
         let now = host.now()
         var ctx: [String: JSONValue] = [
             "nowMs": .number((now.timeIntervalSince1970 * 1000).rounded()),
@@ -172,8 +203,35 @@ extension LanServer {
             let bytes = { (n: Int) in JSONValue.array(self.host.randomBytes(n).map { .number(Double($0)) }) }
             ctx["tokens"] = .object(["tracking": bytes(16), "quoteApproval": bytes(16), "id": bytes(4)])
         }
+        if let actor { ctx["actor"] = actor }
         return .object(ctx)
     }
+
+    /// Who made this request, as the gate verified it: a signed phone's
+    /// device id and its role from this Mac's own device record, the owner
+    /// for the PIN, a token for an API token. Read only after `pinGate`
+    /// passed (the route's closure runs after it). Never from the body.
+    func restActor(_ request: Request) async -> JSONValue {
+        if let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) {
+            let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
+                                                  rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+            let role = (try? await host.engine.deviceRole(device)) ?? "viewer"
+            return .object(["device": .string(id), "role": .string(role)])
+        }
+        if request.tokenScoped { return .object(["device": .string("api-token"), "role": .string("token")]) }
+        return .object(["device": .string("pin"), "role": .string("owner")])
+    }
+}
+
+extension JSONValue {
+    /// For `restActor`'s answer: true when the verified requester is the owner.
+    var ownerRole: Bool? {
+        guard case .object(let o) = self, case .string(let role)? = o["role"] else { return nil }
+        return role == "owner"
+    }
+}
+
+extension LanServer {
 
     private var restBookNow: JSONValue { .object(host.restBook?() ?? host.store()) }
 
@@ -344,7 +402,9 @@ extension Shop {
     /// The collections the REST rules read and write: the phone's book plus
     /// the clients, the shelf, the waste log and the declined requests.
     nonisolated static let lanRestKeys = ["printLog", "waitingList", "waitingListHistory", "settings",
-                                          "machines", "clients", "inventory", "wasteLog"]
+                                          "machines", "clients", "inventory", "wasteLog",
+                                          // The manager phone's routes (Dec 3): printer care and suppliers.
+                                          "machMaintTasks", "machMaintLog", "suppliers"]
 
     nonisolated static func lanRestBook(from root: [String: JSONValue]) -> [String: JSONValue] {
         var out: [String: JSONValue] = [:]
