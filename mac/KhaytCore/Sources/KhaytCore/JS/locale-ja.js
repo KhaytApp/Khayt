@@ -1465,6 +1465,7 @@
   "exp.added_on": "{date} 追加",
   "exp.edited_on": "最終編集 {date}",
   "exp.edit_filed": "この経費は申告済みのVAT申告（{period}）に含まれます：日付・金額・VAT・カテゴリは変更できません。メモ・領収書・紐付けた仕事・繰り返しは変更できます。",
+  "exp.delete_filed": "この経費は申告済みのVAT申告（{period}）に含まれるため、削除できません。メモと領収書は引き続き編集できます。",
   "exp.edit_recurring": "この経費は繰り返します。変更はこの経費と今後のコピー（次回：{next}）に適用され、記録済みのコピーは変わりません。",
   "exp.receipt_named": "領収書：{name}",
   "exp.receipt_replace": "差し替え…",

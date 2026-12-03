@@ -380,17 +380,6 @@ function populateExpOrderDatalist() {
 }
 
 /**
- * The VAT return period a day falls in, when that return is marked FILED (lib/vat-periods.js), else
- * null: an expense there keeps its date, amount, VAT and category (ExpenseBook.editExpense).
- */
-function expenseFiledPeriodOf(day) {
-  const VP = (typeof KhaytVatPeriods !== 'undefined') ? KhaytVatPeriods : null;
-  if (!VP || typeof settings === 'undefined') return null;
-  const key = VP.periodKeyOf(day, VP.frequencyOf(settings));
-  return key && VP.isFiled(settings, key) ? key : null;
-}
-
-/**
  * Edit an expense (Dec 3 review; Figma 215:151, signed off by Dev Hub): the Add form's own fields,
  * filled in. The rule is lib/expense-book.js editExpense, so the Mac edits alike: the amount must be
  * more than 0, a receipt filed on another expense is refused, a changed repeat moves the next date,
@@ -404,10 +393,15 @@ function openExpenseEditor(id) {
   const opts = (sel, value) => {
     const src = document.querySelector(sel);
     if (!src) return '';
-    return Array.from(src.options).map((o) => `<option value="${escapeHtml(o.value)}"${o.value === (value || '') ? ' selected' : ''}>${escapeHtml(o.textContent)}</option>`).join('');
+    const list = Array.from(src.options).map((o) => ({ value: o.value, label: o.textContent }));
+    // A value the form does not list (an old or imported category, `marketing`) is offered as
+    // itself and selected, so a note-only edit does not refile it (#2951 read).
+    if (value && !list.some((o) => o.value === value)) list.push({ value, label: (typeof expCatLabel === 'function' && expCatLabel(value)) || value });
+    return list.map((o) => `<option value="${escapeHtml(o.value)}"${o.value === (value || '') ? ' selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
   };
   const reclaims = receiptReclaimsTax();
-  const filed = expenseFiledPeriodOf(expense.date);
+  const filedMark = KhaytVatPeriods.coveringMark(settings, expense.date);
+  const filed = filedMark ? filedMark.period : null;
   const fmtDay = (iso) => { try { return iso ? new Date(iso).toLocaleDateString() : ''; } catch (_) { return ''; } };
   const receiptHtml = () => receiptPath
     ? `📎 ${escapeHtml(t('exp.receipt_named', { name: String(receiptPath).split(/[\\/]/).pop() }))}
@@ -423,7 +417,7 @@ function openExpenseEditor(id) {
       ${expense.recurring ? `<p class="exp-edit-recurring" role="note">${escapeHtml(t('exp.edit_recurring', { next: expense.nextDue || '' }))}</p>` : ''}
       <div class="exp-edit-grid">
         <label>${escapeHtml(t('exp.date'))}<input type="date" id="eeDate" value="${escapeHtml(expense.date || '')}"${filed ? ' disabled' : ''}></label>
-        <label>${escapeHtml(t('exp.category'))}<select id="eeCategory"${filed ? ' disabled' : ''}>${opts('#expCategory', ExpenseBook.categoryOf(expense))}</select></label>
+        <label>${escapeHtml(t('exp.category'))}<select id="eeCategory"${filed ? ' disabled' : ''}>${opts('#expCategory', expense.category && !ExpenseBook.CATEGORIES.includes(ExpenseBook.categoryOf(expense)) ? expense.category : ExpenseBook.categoryOf(expense))}</select></label>
         <label>${escapeHtml(t('exp.amount'))}<input type="number" id="eeAmount" min="0" step="0.01" value="${escapeHtml(String(expense.amount ?? ''))}"${filed ? ' disabled' : ''}></label>
         ${reclaims ? `<label>${escapeHtml(t('exp.vat_paid'))}<input type="number" id="eeVat" min="0" step="0.01" value="${escapeHtml(String(expense.vatAmount ?? ''))}"${filed ? ' disabled' : ''}></label>` : ''}
       </div>
@@ -456,7 +450,7 @@ function openExpenseEditor(id) {
         amount: v('#eeAmount'), vatAmount: reclaims ? v('#eeVat') : expense.vatAmount, date: v('#eeDate'),
         category: v('#eeCategory'), note: v('#eeNote'), orderId: v('#eeOrder'), recurring: v('#eeRecurring'),
         receiptPath, receiptRef, locationId: v('#eeLocation') !== undefined ? v('#eeLocation') : expense.locationId,
-      }, { now: new Date().toISOString(), expenses, filedPeriodOf: expenseFiledPeriodOf });
+      }, { now: new Date().toISOString(), expenses, settings });
       if (out.refused === 'amount_required') { toast(t('exp.amount_required'), 'error'); return false; }
       if (out.refused === 'receipt_duplicate') { toast(t('exp.receipt_duplicate'), 'error'); return false; }
       if (out.refused === 'filed_period') { toast(t('exp.edit_filed', { period: out.period }), 'error', 7000); return false; }
@@ -478,6 +472,9 @@ async function deleteExpense(id) {
   const msg = expense
     ? `${t('common.delete')} "${escapeHtml(label)}" — ${fmtPrice(expense.amount)}?`
     : t('common.delete') + '?';
+  // A filed VAT return's expense stays: deleting and re-adding it would get round the edit guard.
+  const held = expense ? ExpenseBook.deleteRefusal(expense, { settings }) : null;
+  if (held) { toast(t('exp.delete_filed', { period: held.period }), 'error', 7000); return; }
   const ok = await confirmModal(msg, { danger: true });
   if (!ok) return;
   expenses = expenses.filter(e => e.id !== id);

@@ -1465,6 +1465,7 @@
   "exp.added_on": "Added {date}",
   "exp.edited_on": "last edited {date}",
   "exp.edit_filed": "This expense is in a filed VAT return ({period}): its date, amount, VAT and category can’t change. The note, receipt, linked job and repeat still can.",
+  "exp.delete_filed": "This expense is in a filed VAT return ({period}), so it can’t be deleted. Its note and receipt can still be edited.",
   "exp.edit_recurring": "This expense repeats. Your change applies to it and to the copies still to come (next: {next}); copies already filed are not changed.",
   "exp.receipt_named": "Receipt: {name}",
   "exp.receipt_replace": "Replace…",

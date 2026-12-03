@@ -1465,6 +1465,7 @@
   "exp.added_on": "{date} eklendi",
   "exp.edited_on": "son düzenleme {date}",
   "exp.edit_filed": "Bu gider verilmiş bir KDV beyannamesinde ({period}): tarihi, tutarı, KDV'si ve kategorisi değişemez. Not, makbuz, bağlı iş ve tekrar değişebilir.",
+  "exp.delete_filed": "Bu gider verilmiş bir KDV beyannamesinde ({period}), bu yüzden silinemez. Notu ve makbuzu yine düzenlenebilir.",
   "exp.edit_recurring": "Bu gider tekrarlanır. Değişikliğiniz bu gidere ve gelecek kopyalara uygulanır (sonraki: {next}); kaydedilmiş kopyalar değişmez.",
   "exp.receipt_named": "Makbuz: {name}",
   "exp.receipt_replace": "Değiştir…",

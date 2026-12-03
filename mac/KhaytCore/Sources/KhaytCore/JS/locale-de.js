@@ -1465,6 +1465,7 @@
   "exp.added_on": "Hinzugefügt {date}",
   "exp.edited_on": "zuletzt bearbeitet {date}",
   "exp.edit_filed": "Diese Ausgabe gehört zu einer eingereichten USt-Erklärung ({period}): Datum, Betrag, USt und Kategorie können nicht geändert werden. Notiz, Beleg, verknüpfter Auftrag und Wiederholung schon.",
+  "exp.delete_filed": "Diese Ausgabe gehört zu einer eingereichten USt-Erklärung ({period}) und kann nicht gelöscht werden. Notiz und Beleg lassen sich weiter bearbeiten.",
   "exp.edit_recurring": "Diese Ausgabe wiederholt sich. Deine Änderung gilt für sie und die kommenden Kopien (nächste: {next}); bereits erfasste Kopien bleiben unverändert.",
   "exp.receipt_named": "Beleg: {name}",
   "exp.receipt_replace": "Ersetzen…",
