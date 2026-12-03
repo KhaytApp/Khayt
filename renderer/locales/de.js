@@ -2365,6 +2365,7 @@
   "waste.ft.design_issue": "Designproblem",
   "waste.ft.power_failure": "Stromausfall",
   "waste.ft.material_quality": "Materialqualität",
+  "waste.ft.layer_shift": "Schichtversatz",
   "waste.ft.other": "Sonstiges",
   "waste.pct_revenue": "Ausschuss in % vom Umsatz",
   "calc.rush_fee": "Eilzuschlag",

@@ -2365,6 +2365,7 @@
   "waste.ft.design_issue": "Problema de diseño",
   "waste.ft.power_failure": "Corte de luz",
   "waste.ft.material_quality": "Calidad del material",
+  "waste.ft.layer_shift": "Desplazamiento de capa",
   "waste.ft.other": "Otro",
   "waste.pct_revenue": "Desperdicio como % de los ingresos",
   "calc.rush_fee": "Recargo urgente",

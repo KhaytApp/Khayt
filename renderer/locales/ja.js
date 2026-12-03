@@ -2365,6 +2365,7 @@
   "waste.ft.design_issue": "デザイン問題",
   "waste.ft.power_failure": "停電",
   "waste.ft.material_quality": "素材品質",
+  "waste.ft.layer_shift": "レイヤーずれ",
   "waste.ft.other": "その他",
   "waste.pct_revenue": "収益に対する廃棄割合",
   "calc.rush_fee": "急ぎ料金",

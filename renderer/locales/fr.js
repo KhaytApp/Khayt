@@ -2365,6 +2365,7 @@
   "waste.ft.design_issue": "Problème de conception",
   "waste.ft.power_failure": "Coupure de courant",
   "waste.ft.material_quality": "Qualité du matériau",
+  "waste.ft.layer_shift": "Décalage de couche",
   "waste.ft.other": "Autre",
   "waste.pct_revenue": "Déchets en % du chiffre d'affaires",
   "calc.rush_fee": "Supplément urgence",

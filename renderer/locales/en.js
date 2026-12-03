@@ -2366,6 +2366,7 @@
   "waste.ft.design_issue": "Design Issue",
   "waste.ft.power_failure": "Power Failure",
   "waste.ft.material_quality": "Material Quality",
+  "waste.ft.layer_shift": "Layer Shift",
   "waste.ft.other": "Other",
   "waste.pct_revenue": "Waste as % of revenue",
   "calc.rush_fee": "Rush fee",
