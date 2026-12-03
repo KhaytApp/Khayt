@@ -147,10 +147,15 @@ actor BookReader {
     /// rev, so a newer upstream copy still wins and a deleted record stays
     /// deleted, but nothing only this phone holds is thrown away. The cost is
     /// re-sending records upstream already has, which it skips.
-    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws {
+    ///
+    /// Returns how many of this phone's unsent edits upstream's copy outranked
+    /// and does not carry (`notKept`): the fold keeps upstream's copy, so those
+    /// edits are gone from the phone, and the caller says so.
+    @discardableResult
+    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Int {
         guard book.exists else {
             try book.replace(with: upstream, scope: scope)
-            return
+            return 0
         }
         let baseline: [String: JSONValue]
         switch book.readBaseline() {
@@ -171,14 +176,54 @@ actor BookReader {
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
             let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
+            // With no baseline every record looks edited, so what was really
+            // changed here cannot be told: nothing is reported then.
+            let lost = baseline.isEmpty ? 0
+                : Self.notKept(outbox, local: local, baseline: baseline, upstream: upstream)
             if try book.swap(from: local, to: merged) {
                 book.writeBaseRevs(revs)
                 book.writeScope(scope)
                 try book.replaceBaseline(with: upstream)
-                return
+                return lost
             }
         }
         throw CompanionBook.Failure.busy
+    }
+
+    /// Edits in `outbox` that upstream's copy outranks (a rev at or above the
+    /// phone's, so the fold keeps upstream's) AND does not already carry.
+    ///
+    /// The rev alone cannot tell (audit Dec 2, #2914 D2): the Mac skips a
+    /// record it holds at an EQUAL rev, which is also what a resend looks like
+    /// after a lost reply, or the absent-baseline resend, or the next send
+    /// after a partial skip — the edit is there. So only the fields this
+    /// phone changed (against the baseline; every field for a record the
+    /// baseline lacks) are compared, `rev` and `updatedAt` aside: if upstream
+    /// holds them all, the edit landed; if not, it was made on the Mac first
+    /// and is not kept.
+    nonisolated static func notKept(_ outbox: KhaytEngine.Outbox, local: [String: JSONValue],
+                                    baseline: [String: JSONValue], upstream: [String: JSONValue]) -> Int {
+        func row(_ store: [String: JSONValue], _ collection: String, _ id: String) -> [String: JSONValue]? {
+            guard case .array(let rows)? = store[collection] else { return nil }
+            for case .object(let o) in rows where o["id"] == .string(id) { return o }
+            return nil
+        }
+        func rev(_ o: [String: JSONValue]) -> Double {
+            if case .number(let n)? = o["rev"], n.isFinite { return n }
+            return 0
+        }
+        let stamps: Set<String> = ["rev", "updatedAt"]
+        var lost = 0
+        for case .object(let d) in outbox.deltas {
+            guard case .string(let collection)? = d["collection"], case .object(let sent)? = d["record"],
+                  case .string(let id)? = sent["id"],
+                  let theirs = row(upstream, collection, id), rev(theirs) >= rev(sent) else { continue }
+            let before = row(baseline, collection, id) ?? [:]
+            let changed = sent.keys.filter { !stamps.contains($0) && sent[$0] != before[$0] }
+                + before.keys.filter { !stamps.contains($0) && sent[$0] == nil }
+            if changed.contains(where: { sent[$0] != theirs[$0] }) { lost += 1 }
+        }
+        return lost
     }
 
     /// The jobs behind Home's Owed figure, most owed first: the same jobs

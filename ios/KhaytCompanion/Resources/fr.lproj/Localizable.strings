@@ -19,6 +19,7 @@
 "connection.banner.pin" = "Code PIN LAN refusé. Mettez-le à jour dans les réglages pour qu’il corresponde à l’ordinateur.";
 "sync.pending" = "%d modification(s) sur cet iPhone en attente du Mac.";
 "sync.mac_refused" = "Le Mac n’en a pas accepté %d. Elles restent sur cet iPhone et seront renvoyées.";
+"sync.mac_newer" = "Modifié d’abord sur le Mac, donc les modifications de cet iPhone n’ont pas été conservées (%d). La version du Mac est affichée.";
 "connection.error.reach_status" = "Impossible de joindre %@. Même Wi‑Fi ? Ordinateur → Réglages → API LAN : activée, écoute sur toutes les interfaces, notez l’IP et le port.";
 "settings.host_required" = "Saisissez l’adresse IP de votre ordinateur.";
 "settings.host_invalid" = "Adresse non valide. Utilisez par ex. 192.168.1.42 (pas une URL complète avec http://).";
@@ -1815,3 +1816,6 @@
 "reports.paper.title" = "Compte de résultat";
 "reports.paper.failed" = "Le relevé n’a pas pu être créé.";
 "reports.paper.partial" = "Ce téléphone ne détient que le travail récent : les périodes plus anciennes manquent à ce relevé. Partagez le relevé complet depuis le Mac.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "Seul le téléphone du propriétaire peut faire cela : le Mac ne l’accepte que de lui, ou faites-le sur le Mac. Rien n’a été modifié.";

@@ -65,6 +65,8 @@ struct ConnectionBanner: View {
         } else if settings.needsPairAgain {
             pairAgainStrip
                 .sheet(isPresented: $pairingAgain) { PairAgainSheet() }
+        } else if let note = api.notKeptOnMac {
+            notKeptStrip(note)
         } else if !api.canWrite {
             // A viewer's cloud sign-in, no Mac: every screen says it reads only.
             ReadOnlyNote()
@@ -123,6 +125,32 @@ struct ConnectionBanner: View {
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
                 .background(KhaytDesign.attention, in: RoundedRectangle(cornerRadius: 8))
+                .tapTarget()
+        }
+        .padding(.horizontal, KhaytDesign.pad)
+        .padding(.vertical, 7)
+        .background(KhaytDesign.attention.opacity(0.14))
+        .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+    }
+
+    /// Edits the Mac's copy outranked (#2914 D3): the pull already showed the
+    /// Mac's version, so this stays until it is read and dismissed rather than
+    /// vanishing with the pending count on the same refresh.
+    private func notKeptStrip(_ note: String) -> some View {
+        HStack(spacing: 10) {
+            Circle().fill(KhaytDesign.attention).frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(note)
+                .font(.khayt(11.5, relativeTo: .caption))
+                .foregroundStyle(KhaytDesign.textDim)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(L10n.tr("common.done")) { api.dismissNotKept() }
+                .font(.khayt(12, .semibold, relativeTo: .caption))
+                .foregroundStyle(KhaytDesign.brand)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
                 .tapTarget()
         }
         .padding(.horizontal, KhaytDesign.pad)

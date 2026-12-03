@@ -19,6 +19,7 @@
 "connection.banner.pin" = "LAN PIN rejected. Update PIN in Settings to match desktop.";
 "sync.pending" = "%d change(s) on this phone, waiting for the Mac.";
 "sync.mac_refused" = "The Mac did not take %d of them. They stay on this phone and are sent again.";
+"sync.mac_newer" = "Changed on the Mac first, so this phone's changes there were not kept (%d). The Mac's version is shown now.";
 "connection.error.reach_status" = "Cannot reach %@. Same Wi‑Fi? Desktop → Settings → LAN API: enabled, listen on all interfaces, note the IP and port.";
 "settings.host_required" = "Enter your computer's IP address.";
 "settings.host_invalid" = "Invalid address. Use e.g. 192.168.1.42 (not a full URL with http://).";
@@ -1815,3 +1816,6 @@
 "reports.paper.title" = "Profit and loss";
 "reports.paper.failed" = "The statement could not be made.";
 "reports.paper.partial" = "This phone holds the newest work only: periods before it are not on this statement. Share the full statement from the Mac.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "Only the owner’s phone can do this: the Mac takes it from the owner’s phone, or do it on the Mac. Nothing was changed.";

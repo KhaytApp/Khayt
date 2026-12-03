@@ -19,6 +19,7 @@
 "connection.banner.pin" = "LAN PINが拒否されました。設定でデスクトップ版と同じPINに更新してください。";
 "sync.pending" = "このiPhoneにある%d件の変更がMacへの送信待ちです。";
 "sync.mac_refused" = "Macは%d件を受け取りませんでした。このiPhoneに残り、再送信されます。";
+"sync.mac_newer" = "先に Mac で変更されたため、この iPhone の変更は保持されませんでした（%d）。Mac の内容を表示しています。";
 "connection.error.reach_status" = "%@ に接続できません。同じWi‑Fiですか？デスクトップ版の「設定」→「LAN API」で、有効にし、すべてのインターフェースで待ち受けるよう設定して、IPアドレスとポートを確認してください。";
 "settings.host_required" = "コンピュータのIPアドレスを入力してください。";
 "settings.host_invalid" = "アドレスが正しくありません。192.168.1.42 のように入力してください(http:// 付きのURLは不可)。";
@@ -1815,3 +1816,6 @@
 "reports.paper.title" = "損益計算書";
 "reports.paper.failed" = "計算書を作成できませんでした。";
 "reports.paper.partial" = "この iPhone には最新の作業だけがあり、それ以前の期間はこの計算書に含まれません。完全な計算書は Mac から共有してください。";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "これはオーナーの電話だけが行えます。Mac はオーナーの電話からのみ受け付けます。Mac で行ってください。何も変更されていません。";

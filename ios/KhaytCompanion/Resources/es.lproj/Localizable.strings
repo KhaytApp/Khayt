@@ -19,6 +19,7 @@
 "connection.banner.pin" = "PIN de red local rechazado. Actualiza el PIN en Ajustes para que coincida con el del ordenador.";
 "sync.pending" = "%d cambio(s) en este iPhone en espera del Mac.";
 "sync.mac_refused" = "El Mac no aceptó %d de ellos. Se quedan en este iPhone y se vuelven a enviar.";
+"sync.mac_newer" = "Se cambió antes en el Mac, así que no se conservaron los cambios de este iPhone (%d). Ahora se muestra la versión del Mac.";
 "connection.error.reach_status" = "No se puede acceder a %@. ¿Misma red Wi‑Fi? Ordenador → Ajustes → API de red local: activada, escuchando en todas las interfaces; anota la IP y el puerto.";
 "settings.host_required" = "Introduce la dirección IP de tu ordenador.";
 "settings.host_invalid" = "Dirección no válida. Usa, por ejemplo, 192.168.1.42 (no una URL completa con http://).";
@@ -1815,3 +1816,6 @@
 "reports.paper.title" = "Pérdidas y ganancias";
 "reports.paper.failed" = "No se pudo generar el estado.";
 "reports.paper.partial" = "Este teléfono solo tiene el trabajo más reciente: los periodos anteriores no están en este estado. Comparte el completo desde el Mac.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "Solo el teléfono del propietario puede hacer esto: el Mac solo lo acepta de ese teléfono, o hazlo en el Mac. No se cambió nada.";

@@ -832,7 +832,9 @@ extension KhaytAPIClient {
         }
         let lines = Self.replyLines(mapped, connector: c)
         var saved = lines.isEmpty
-        if let book, book.exists {
+        // Into the book only where this phone writes it (sync H1); the reply
+        // is still shown.
+        if let book = writableBook, book.exists {
             saved = await Self.saveReply(mapped, connector: c, at: place, book: book, engine: engine)
         }
         if saved, !lines.isEmpty {
@@ -912,6 +914,7 @@ extension KhaytAPIClient {
         guard ConnectorRules.canEditFields(c, canWrite: canWrite) else {
             throw KhaytAPIError.server(ConnectorRules.disabledReason(c) ?? L10n.tr("connectors.error.build"))
         }
+        try requireBookWrite()
         guard let book, book.exists, let reader else { throw BookWriter.Refusal.noSuchRecord }
         let engine = try await reader.sharedEngine()
         let changed = try await BookWriter(book: book).setConnectorValues(values, connector: c, attach: place.placement,
