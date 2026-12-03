@@ -127,19 +127,19 @@ test('#2960 read LOW 5: the plan dialog names plan_recorded', () => {
 test('Figma 220:151: owed back is what came in after the void less recorded refunds; recording a refund only records it', () => {
   const order = job({ voidedAt: '2026-12-01T00:00:00Z', paidAmount: 700, paidAfterVoid: { at: '2026-12-02', amount: 300 } });
   const before = { price: order.price, paidAmount: order.paidAmount, voidedAt: order.voidedAt };
-  assert.equal(P.owedBackOf(order), 300);
-  assert.equal(P.recordRefundAfterVoid(order, { amount: 400, at: '2026-12-04' }).refused, 'bad_amount', 'not more than owed back');
-  assert.equal(P.recordRefundAfterVoid(order, { amount: 0 }).refused, 'bad_amount');
-  const out = P.recordRefundAfterVoid(order, { amount: 120, at: '2026-12-04', method: 'transfer' });
+  assert.equal(P.owedBackOf(order, []), 300);
+  assert.equal(P.recordRefundAfterVoid(order, { amount: 400, at: '2026-12-04' }, []).refused, 'bad_amount', 'not more than owed back');
+  assert.equal(P.recordRefundAfterVoid(order, { amount: 0 }, []).refused, 'bad_amount');
+  const out = P.recordRefundAfterVoid(order, { amount: 120, at: '2026-12-04', method: 'transfer' }, []);
   assert.equal(out.refused, undefined);
-  assert.equal(P.owedBackOf(order), 180);
-  P.recordRefundAfterVoid(order, { amount: 180, at: '2026-12-05', method: 'cash' });
-  assert.equal(P.owedBackOf(order), 0);
+  assert.equal(P.owedBackOf(order, []), 180);
+  P.recordRefundAfterVoid(order, { amount: 180, at: '2026-12-05', method: 'cash' }, []);
+  assert.equal(P.owedBackOf(order, []), 0);
   assert.equal(order.paidAfterVoid.refunded, 300);
   assert.equal(order.paidAfterVoid.refunds.length, 2);
-  assert.equal(P.recordRefundAfterVoid(order, { amount: 1 }).refused, 'nothing_owed_back');
+  assert.equal(P.recordRefundAfterVoid(order, { amount: 1 }, []).refused, 'nothing_owed_back');
   assert.deepEqual({ price: order.price, paidAmount: order.paidAmount, voidedAt: order.voidedAt }, before, 'the voided invoice is not touched');
-  assert.equal(P.owedBackOf(job({})), 0);
+  assert.equal(P.owedBackOf(job({}), []), 0);
 });
 
 test('cash flow: a recorded refund is money out in its own month', () => {
@@ -157,13 +157,13 @@ test('the desktop screens (Figma 220:151): job page line and actions, Orders fla
   assert.match(jp, /data-jp="pav-refund">\$\{escapeHtml\(t\('jp\.pav_refund'\)\)\}/);
   assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ openReinvoiceAfterVoid\(openId\); return; \}/);
   assert.match(jp, /global\.duplicateOrder\(id\);/, 'New invoice: a fresh job from the same customer and parts');
-  assert.match(jp, /OP\.recordRefundAfterVoid\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}\)/);
+  assert.match(jp, /OP\.recordRefundAfterVoid\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}, global\.printLog \|\| \[\], \{ settings: global\.settings \}\)/);
   assert.doesNotMatch(jp.slice(jp.indexOf('function openRefundAfterVoid'), jp.indexOf("document.addEventListener('click'", jp.indexOf('function openRefundAfterVoid'))), /hubAPI|fetch\(|refundPayment|bnpl/i, 'records only: no provider, no money moved');
   const logs = r('renderer/logs.js');
-  assert.match(logs, /if \(logPayFilter === 'after_void'\) \{ if \(!\(globalThis\.KhaytOrderPayment && KhaytOrderPayment\.owedBackOf\(log\) > 0\)\) return false; \}/);
+  assert.match(logs, /if \(logPayFilter === 'after_void'\) \{ if \(!\(globalThis\.KhaytOrderPayment && KhaytOrderPayment\.owedBackOf\(log, printLog\) > 0\)\) return false; \}/);
   assert.match(logs, /class="pav-pill">\$\{escapeHtml\(t\('log\.paid_after_void'\)\)\}/);
   assert.match(r('renderer/index.html'), /<option value="after_void" data-i18n="log\.paid_after_void">/);
-  assert.match(r('renderer/analytics.js'), /const backRows = OP && OP\.owedBackOf \? printLog\.filter\(\(o\) => o && OP\.owedBackOf\(o\) > 0\) : \[\];/);
+  assert.match(r('renderer/analytics.js'), /const backRows = OP && OP\.owedBackOf \? printLog\.filter\(\(o\) => o && \(OP\.owedBackOf\(o, printLog\) > 0 \|\| OP\.carryExcessOf\(o, printLog\) > 0\)\) : \[\];/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const s = r(`renderer/locales/${l}.js`);
     for (const k of ['jp.pav_line', 'jp.pav_refund', 'jp.pav_new_invoice', 'jp.owed_back', 'log.paid_after_void', 'an.owed_back', 'pav.refund_note', 'pav.bad_amount']) assert.ok(s.includes(`"${k}"`), l + ' ' + k);
@@ -173,10 +173,10 @@ test('the desktop screens (Figma 220:151): job page line and actions, Orders fla
 test('#2960 second read HIGH: money received AFTER a refund is owed back on its own; refunds and the first date are kept', () => {
   const order = job({ voidedAt: '2026-11-01T00:00:00Z' });
   P.recordPayment(order, { amount: 300, method: 'other', paidAt: '2026-11-10' }, Object.assign({ received: true }, ctx));
-  P.recordRefundAfterVoid(order, { amount: 300, at: '2026-11-20', method: 'transfer' });
-  assert.equal(P.owedBackOf(order), 0);
+  P.recordRefundAfterVoid(order, { amount: 300, at: '2026-11-20', method: 'transfer' }, []);
+  assert.equal(P.owedBackOf(order, []), 0);
   P.recordPayment(order, { amount: 400, method: 'other', paidAt: '2026-12-05' }, Object.assign({ received: true }, ctx));
-  assert.equal(P.owedBackOf(order), 100, 'only the new 100, not 400');
+  assert.equal(P.owedBackOf(order, []), 100, 'only the new 100, not 400');
   assert.equal(order.paidAfterVoid.refunded, 300, 'the refund is kept');
   assert.equal(order.paidAfterVoid.at, '2026-11-10');
   assert.deepEqual(order.paidAfterVoid.receipts, [{ at: '2026-11-10', amount: 300 }, { at: '2026-12-05', amount: 100 }]);

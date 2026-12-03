@@ -12,16 +12,6 @@
 // Pending linkage stamped onto the NEXT order created via logPrint (set by
 // createLinkedReprint, consumed + cleared in logPrint via applyReprintMeta).
 let pendingReprintMeta = null;
-/**
- * Money received after a void, to carry onto the NEW invoice the calculator is about to log
- * (job page "New invoice", lib/order-payment.js carryAfterVoid). Applied only to the next job
- * logged for the same customer within the hour; anything else drops it, so a calculator left
- * open can never move the money onto an unrelated job.
- */
-let pendingCarryMeta = null;
-const CARRY_WINDOW_MS = 60 * 60 * 1000;
-function setPendingCarry(meta) { pendingCarryMeta = meta ? Object.assign({ at: Date.now() }, meta) : null; }
-
 // Explicit qcStatus, derived on read when the field is absent (back-compat with
 // pre-QC orders that only carry qcPassedAt/qcFailedAt).
 function qcStatusOf(order) {
@@ -157,17 +147,10 @@ function logPrint(asQuote = false) {
   });
   const reprint = pendingReprintMeta;
   pendingReprintMeta = null;
-  const carry = pendingCarryMeta;
-  pendingCarryMeta = null;
-  const carryOk = carry && !asQuote && (carry.clientId || null) === (entry.clientId || null) && Date.now() - carry.at < CARRY_WINDOW_MS;
   recordNewJob(entry, asQuote, {
     // Linked reprint: stamp reprintOf/reason/cost/chain onto this new order and
     // back-reference the original (never re-deducts the original's material).
-    // A carry: the money received after the void moves onto this new invoice, in this same save.
-    afterInsert: (reprint && !asQuote) || carryOk ? (job) => {
-      if (reprint && !asQuote) applyReprintMeta(job, reprint, printLog);
-      if (carryOk) applyCarry(job, carry);
-    } : null,
+    afterInsert: (reprint && !asQuote) ? (job) => { applyReprintMeta(job, reprint, printLog); } : null,
   });
 
   currentBuild = [];
@@ -2698,21 +2681,9 @@ function openOrderTimeline(orderId) {
 /* ============================================================
    Duplicate an order — clone into the build cart
    ============================================================ */
-/** The carry, on the job just logged (both jobs change in the save that follows). */
-function applyCarry(job, carry) {
-  const from = printLog.find((o) => o && o.id === carry.fromId);
-  const P = PaymentRules();
-  if (!from || !P || typeof P.carryAfterVoid !== 'function') return;
-  const out = P.carryAfterVoid(from, job, { id: carry.id, amount: carry.amount, at: localDateStr(), invoice: carry.invoice },
-    { today: localDateStr(), settings });
-  if (out.refused) { toast(t(out.refused === 'bad_amount' ? 'pav.bad_amount' : 'pav.nothing_owed', { amount: fmtMoney(carry.amount) }), 'error'); return; }
-  if (out.carried > 0) toast(t('pav.carried', { amount: fmtMoney(out.carried) }), 'success', 6000);
-}
-
 function duplicateOrder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
-  pendingCarryMeta = null;   // a plain duplicate carries nothing; "New invoice" sets it after
   // A job billed in another currency carries its figures in that currency;
   // the calculator reads the shop's (lib/order-new.js inShopCurrency).
   const shop = NewOrderRules() ? NewOrderRules().inShopCurrency(order, settings)
@@ -3549,7 +3520,6 @@ async function captureFailurePhoto(orderId) {
     openBatchPlannerModal,
     openOrderTimeline,
     duplicateOrder,
-    setPendingCarry,
     reprintOrder,
     generateOrderLabel,
     generatePackingSlip,

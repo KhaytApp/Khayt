@@ -83,15 +83,28 @@
     // Paid after the invoice was voided or credited (lib/order-payment.js; Figma 220:151): said at
     // the top of the card until the refund is recorded.
     const OP = global.KhaytOrderPayment;
-    const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o) : 0;
-    const pav = owedBack > 0 ? `<div class="jp-pav" role="alert">
+    const book = global.printLog || [];
+    // What is still owed back NETS the carries live jobs point at (#2981: owedBackOf needs the book).
+    const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book) : 0;
+    const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book) : 0;
+    const pav = owedBack > 0 || excess > 0 ? `<div class="jp-pav" role="alert">
         <b>${escapeHtml(pavLine(o))}</b>
-        <span>${escapeHtml(t('jp.pav_sub'))}</span>
-        <div class="jp-actions"><button type="button" class="btn small" data-jp="pav-refund">${escapeHtml(t('jp.pav_refund'))}</button>
-          <button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button></div>
+        ${owedBack > 0 ? `<span>${escapeHtml(t('jp.pav_sub'))}</span>` : ''}
+        ${excess > 0 ? `<span class="jp-pav-excess">${escapeHtml(t('pav.carry_excess', { amount: money(o, excess) }))}</span>` : ''}
+        <div class="jp-actions">
+          ${owedBack > 0 ? `<button type="button" class="btn small" data-jp="pav-refund">${escapeHtml(t('jp.pav_refund'))}</button>
+          <button type="button" class="btn small" data-jp="pav-carry">${escapeHtml(t('pav.carry_btn'))}</button>
+          <button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}
+          ${excess > 0 ? `<button type="button" class="btn small" data-jp="pav-fix">${escapeHtml(t('pav.carry_fix'))}</button>` : ''}</div>
       </div>` : '';
+    // On the job money was carried ONTO: said, with its way back.
+    const cf = o.carriedFrom && OP && OP.carriedInOf && OP.carriedInOf(o) > 0 ? o.carriedFrom : null;
+    const fromJob = cf ? book.find((x) => x && x.id === cf.jobId) : null;
+    const carryRow = cf ? `<div class="jp-row is-muted"><span>${escapeHtml(t('pav.carried_from', { ref: fromJob ? jobRef(fromJob) : String(cf.jobId || '') }))}</span>
+        <span class="jp-num">${escapeHtml(money(o, +cf.amount || 0))} <button type="button" class="btn ghost small" data-jp="pav-uncarry">${escapeHtml(t('pav.carry_remove'))}</button></span></div>` : '';
     return pav + row(t('jp.price'), money(o, +o.price || 0))
       + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
+      + carryRow
       + row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : ''))
       + (owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : '')
       + (quote ? `<p class="jp-note">${escapeHtml(t('jp.quote_money_note'))}</p>` : '')
@@ -330,7 +343,8 @@
     const o = (global.printLog || []).find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
-    const owed = OP.owedBackOf(o);
+    if (!mayEditInvoicing()) return;
+    const owed = OP.owedBackOf(o, global.printLog || []);
     if (!(owed > 0)) return;
     // The shop's own day, never UTC's (toISOString is yesterday before 3 am in Riyadh).
     const now = new Date();
@@ -346,7 +360,7 @@
         <label>${escapeHtml(t('pav.refund_method'))}<select id="pavMethod">${methods.map((m) => `<option value="${m}">${escapeHtml(t('pay.method.' + m))}</option>`).join('')}</select></label>`,
       onSave(modal) {
         const v = (s) => modal.querySelector(s) && modal.querySelector(s).value;
-        const out = OP.recordRefundAfterVoid(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') });
+        const out = OP.recordRefundAfterVoid(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings });
         if (out.refused) { global.toast(t(out.refused === 'bad_amount' ? 'pav.bad_amount' : 'pav.nothing_owed', { amount: money(o, owed) }), 'error'); return false; }
         if (typeof global.saveAll === 'function') global.saveAll();
         global.toast(t('pav.refund_saved'), 'success');
@@ -356,32 +370,92 @@
     });
   }
 
+  /** Money moves only for a profile that may edit invoicing (as a payment is gated). */
+  function mayEditInvoicing() {
+    if (typeof global.operatorCan === 'function' && !global.operatorCan('invoicing', 'edit')) {
+      global.toast(t('pav.no_permission'), 'error');
+      return false;
+    }
+    return true;
+  }
+
   /**
-   * "New invoice" (Figma 220:151; Dev Hub): a fresh invoice for the same customer and parts, the
-   * voided one untouched, offering to carry the money received onto it (default on). The carry is
-   * one internal transfer made when the new job is logged (renderer/order-flows.js applyCarry).
+   * "New invoice" (Figma 220:151): a fresh job and invoice for the same customer and parts; the
+   * voided one is untouched. Moving the money onto it is its own step, "Carry to a job…", once the
+   * new job is in the book (#2981 redesign: never guessed from the customer and a time window).
    */
   function openReinvoiceAfterVoid(id) {
-    const o = (global.printLog || []).find((x) => x && x.id === id);
+    if (typeof global.duplicateOrder !== 'function') return;
+    global.duplicateOrder(id);
+    global.toast(t('pav.reinvoice_then_carry'), 'info', 7000);
+  }
+
+  /**
+   * "Carry to a job…" (#2981 redesign): the shop PICKS the job. Offered: jobs in the same currency
+   * that are open (not voided, credited, a quote or cancelled) and carry nothing yet; this
+   * customer's first. One fact is written, on the picked job (lib/order-payment.js carryAfterVoid).
+   */
+  function openCarryPicker(id) {
+    const book = global.printLog || [];
+    const o = book.find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
-    if (!o || typeof global.duplicateOrder !== 'function') return;
-    const owed = OP && OP.owedBackOf ? OP.owedBackOf(o) : 0;
-    const go = (carry) => {
-      global.duplicateOrder(id);
-      if (carry && typeof global.setPendingCarry === 'function') {
-        const tag = (global.crypto && global.crypto.getRandomValues) ? Array.from(global.crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join('') : String(Date.now());
-        global.setPendingCarry({ id: 'carry-' + tag, fromId: id, amount: owed, clientId: o.clientId || null, invoice: o.invoiceNum || '' });
-      }
-    };
-    if (!(owed > 0) || typeof global.openFormModal !== 'function') { go(false); return; }
+    if (!o || !OP || typeof global.openFormModal !== 'function') return;
+    if (!mayEditInvoicing()) return;
+    const owed = OP.owedBackOf(o, book);
+    if (!(owed > 0)) return;
+    const cur = (j) => (global.KhaytOrderMoney && global.KhaytOrderMoney.orderCurrency ? global.KhaytOrderMoney.orderCurrency(j, { settings: global.settings, clients: global.clients }) : j.currency) || '';
+    const mine = cur(o);
+    const open = book.filter((j) => j && j.id !== o.id && !j.voidedAt && !j.creditedAt && j.status !== 'quote' && j.status !== 'cancelled'
+      && !j.carriedFrom && cur(j) === mine)
+      .sort((a, b) => ((b.clientId === o.clientId) - (a.clientId === o.clientId)) || String(b.date || '').localeCompare(String(a.date || '')))
+      .slice(0, 200);
+    if (!open.length) { global.toast(t('pav.carry_none'), 'info', 6000); return; }
+    const label = (j) => `${jobRef(j)} · ${j.project || ''} · ${money(j, +j.price || 0)}`;
     global.openFormModal({
-      title: t('pav.reinvoice_title'),
-      saveLabel: t('jp.pav_new_invoice'),
-      bodyHtml: `<label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="pavCarry" checked style="width:auto;margin:3px 0 0;">
-        <span>${escapeHtml(t('pav.carry_label', { amount: money(o, owed) }))}</span></label>
-        <p class="jp-note">${escapeHtml(t('pav.carry_note'))}</p>`,
-      onSave(modal) { go(!!(modal.querySelector('#pavCarry') && modal.querySelector('#pavCarry').checked)); return true; },
+      title: t('pav.carry_title'),
+      saveLabel: t('pav.carry_btn'),
+      sizeLg: false,
+      bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.carry_note', { amount: money(o, owed) }))}</p>
+        <label>${escapeHtml(t('pav.carry_to'))}<select id="pavCarryTo">${open.map((j) => `<option value="${escapeHtml(j.id)}">${escapeHtml(label(j))}</option>`).join('')}</select></label>
+        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavCarryAmount" min="0" step="0.01" value="${escapeHtml(String(owed))}"></label>`,
+      onSave(modal) {
+        const to = book.find((j) => j && j.id === modal.querySelector('#pavCarryTo').value);
+        const tag = Array.from(global.crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join('');
+        const out = OP.carryAfterVoid(o, to, { id: 'carry-' + tag, amount: modal.querySelector('#pavCarryAmount').value, at: global.localDateStr() },
+          { orders: book, settings: global.settings, clients: global.clients });
+        if (out.refused) {
+          global.toast(t(out.notices && out.notices[0] ? out.notices[0].key : 'pav.carry_bad', { amount: money(o, owed), from: out.from || '', to: out.to || '' }), 'error');
+          return false;
+        }
+        if (typeof global.runPaymentEffects === 'function') global.runPaymentEffects(to, out.effects);
+        else if (typeof global.saveAll === 'function') global.saveAll();
+        global.toast(t('pav.carried', { amount: money(o, out.carried || 0) }), 'success', 6000);
+        render();
+        return true;
+      },
     });
+  }
+
+  /** Take a carry off the job it was carried onto: the money is owed back again. With an undo. */
+  function uncarry(job, msgKey) {
+    const OP = global.KhaytOrderPayment;
+    const out = OP.removeCarry(job, { settings: global.settings });
+    if (!out.removed) return;
+    if (typeof global.saveAll === 'function') global.saveAll();
+    const removed = out.removed;
+    global.toast(t(msgKey || 'pav.carry_removed'), 'success', 8000, {
+      undo: () => { job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings }); if (typeof global.saveAll === 'function') global.saveAll(); render(); },
+    });
+    render();
+  }
+
+  /** Fix a job carried beyond what it owed back: the NEWEST carries come off until within. */
+  function fixCarryExcess(id) {
+    const book = global.printLog || [];
+    const o = book.find((x) => x && x.id === id);
+    const OP = global.KhaytOrderPayment;
+    if (!o || !OP || !mayEditInvoicing()) return;
+    for (const job of OP.carriesToUndo(o, book)) uncarry(job, 'pav.carry_fixed');
   }
 
   document.addEventListener('click', (e) => {
@@ -397,6 +471,9 @@
     if (b.dataset.jp === 'pav-refund') { openRefundAfterVoid(openId); return; }
     // A fresh job and invoice for the same customer and parts; the voided one is not touched.
     if (b.dataset.jp === 'pav-reinvoice') { openReinvoiceAfterVoid(openId); return; }
+    if (b.dataset.jp === 'pav-carry') { openCarryPicker(openId); return; }
+    if (b.dataset.jp === 'pav-fix') { fixCarryExcess(openId); return; }
+    if (b.dataset.jp === 'pav-uncarry') { const j = byId(openId); if (j && mayEditInvoicing()) uncarry(j); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
     if (b.dataset.jp === 'outside') { b.closest('details')?.removeAttribute('open'); global.openPrintedOutside(openId); return; }
     if (b.dataset.jp === 'status-save' || b.dataset.jp === 'status-open') {

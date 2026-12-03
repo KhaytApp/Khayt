@@ -265,7 +265,7 @@ test('gift-card redemption is a tender, NOT a reduction of revenue', () => {
   // both defer to it now, which is the point: they used to disagree, and one of
   // them WROTE the field the other read.
   const payment = read('lib/order-payment.js');
-  assert.match(payment, /const paid = numberOf\(order\.paidAmount\) \+ numberOf\(order\.giftCardDiscount\);/,
+  assert.match(payment, /const paid = numberOf\(order\.paidAmount\) \+ numberOf\(order\.giftCardDiscount\)( \+ carriedInOf\(order, ctx\))?;/,
     'a gift card is cash paid, not a discount');
   // What is due is what was BILLED less credit notes — the price, or on an
   // exclusive-tax shop the price plus the tax, unless the order was settled
