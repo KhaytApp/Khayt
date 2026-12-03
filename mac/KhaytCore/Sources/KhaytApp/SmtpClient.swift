@@ -204,12 +204,15 @@ enum SmtpClient {
         _ = try await wire.command("MAIL FROM:<\(Smtp.sanitizeHeader(relay.from))>")
         _ = try await wire.command("RCPT TO:<\(Smtp.sanitizeHeader(mail.to))>")
         _ = try await wire.command("DATA")
-        _ = try await wire.command(Smtp.buildMessage(
+        let taken = try await wire.command(Smtp.buildMessage(
             from: relay.from, fromName: relay.fromName, to: mail.to,
             subject: mail.subject, html: mail.html))
+        // Only a 2xx after the dot is the message accepted; anything else that
+        // `read` let through (a 1xx or 3xx) is a send that did not happen.
+        guard taken.accepted else { throw Failure.refused(taken.code, taken.reason) }
         // QUIT is courtesy. A server that closes the socket instead of
-        // answering has still accepted the message — the 250 for DATA above is
-        // the acceptance — so a failure here is not one the shop is told about.
+        // answering has still accepted the message — the 2xx for the dot above
+        // is the acceptance — so a failure here is not one the shop is told about.
         try? await wire.write("QUIT")
     }
 

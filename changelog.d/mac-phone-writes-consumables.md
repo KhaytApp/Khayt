@@ -1,0 +1,1 @@
+- **Mac: a job finished on a phone takes its consumables off the shelf on the Mac too.** The Mac dropped that change while answering OK, so the phone kept it queued for ever.

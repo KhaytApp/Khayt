@@ -27,6 +27,16 @@ function nextInvoiceNumber() {
    menu or the batch bar, kept no number and its invoice printed the quote's id.
    A number already there (either spelling) is kept, so calling it again never
    uses up a second one. Returns true when it took a new number. */
+/**
+ * The moment an invoice is issued (its number given): stamp what it says about the buyer and its
+ * kind on the job (lib/invoice-document.js stampInvoiceParty), so a reprint prints what was issued.
+ */
+function stampIssuedInvoice(order) {
+  if (!order || typeof KhaytInvoiceDocument === 'undefined' || !KhaytInvoiceDocument.stampInvoiceParty) return;
+  const client = order.clientId && typeof clients !== 'undefined' ? clients.find((c) => c && c.id === order.clientId) : null;
+  KhaytInvoiceDocument.stampInvoiceParty(order, client, typeof settings !== 'undefined' ? settings : {});
+}
+
 function ensureOrderInvoiceNumber(order, newStatus) {
   if (!order || order.status !== 'quote' || newStatus === 'quote' || newStatus === 'cancelled') return false;
   const had = order.invoiceNum || order.invoiceNumber;
@@ -37,6 +47,7 @@ function ensureOrderInvoiceNumber(order, newStatus) {
   }
   order.invoiceNum = nextInvoiceNumber();
   order.invoiceNumber = order.invoiceNum;
+  stampIssuedInvoice(order);
   return true;
 }
 /* Separate quote sequence so two quotes never collide on id (Bug A).
@@ -128,6 +139,7 @@ function approveQuote(orderId) {
   if (!order.invoiceNum) {
     order.invoiceNum = nextInvoiceNumber();
     order.invoiceNumber = order.invoiceNum;
+    stampIssuedInvoice(order);
   }
   if (!order.statusHistory) order.statusHistory = [];
   order.statusHistory.push({ status: 'pending', at: new Date().toISOString() });
@@ -1201,24 +1213,38 @@ function generateCreditNote(order, creditAmount, reason) {
   // are lib/invoice-reversal.js, and so is the document, so the Mac prints
   // the same credit note.
   const R = Reversal();
-  const out = R.creditNote(order, {
-    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36),
-  });
-  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
-  saveAll();
-  const area = $('#invoice-print-area');
   const linkedClient = order.clientId ? clients.find(c => c.id === order.clientId) : null;
-  const doc = R.creditNoteHtml(order, out.note, {
-    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
-    shopName: shopName(), logo: safeBizLogo(), BRAND_MARK_SVG,
-    currencySymbol: escapeHtml(orderCurrencySymbol(order)),
-    jobRef: jobRef(order), invoiceNumber: invoiceDocNumber(order),
+  // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
+  // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
+  // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
+  const issued = {
     // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
     // the linked client's name in the shop's language, else the job's own text, else walk-in.
     // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
     clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
       || (order.project || '').trim() || t('inv.walk_in'),
     clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
+    invoiceNumber: invoiceDocNumber(order) || '',
+    jobRef: jobRef(order) || '',
+    currencySymbol: String(orderCurrencySymbol(order) || ''),
+    titleKey: R.creditNoteTitleKey(order, settings),
+    project: String(order.project || ''),
+    shopName: String(shopName() || ''),
+    invoiceDate: String(order.date || ''),
+    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+  };
+  const out = R.creditNote(order, {
+    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+  });
+  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  saveAll();
+  const area = $('#invoice-print-area');
+  const doc = R.creditNoteHtml(order, out.note, {
+    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
+    shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
+    currencySymbol: escapeHtml(issued.currencySymbol),
+    jobRef: issued.jobRef, invoiceNumber: issued.invoiceNumber,
+    clientName: issued.clientName, clientSub: issued.clientSub,
     today: localDateStr(),
   });
   area.innerHTML = doc.html;
@@ -1350,6 +1376,9 @@ function formatPrintDate(isoDate) {
 const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true"><rect x="497" y="130" width="30" height="60" rx="12"/><rect x="420" y="176" width="184" height="118" rx="26"/><rect x="452" y="294" width="120" height="22" rx="8"/><path d="M466 316H558L528 362H496Z"/><circle cx="512" cy="396" r="30"/><path d="M368 512C350 480 380 452 424 458C520 472 612 464 688 460C560 488 362 566 354 694C346 816 470 860 690 810" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round"/></svg>`;;
 
   const api = {
+    // Called from app-boot.js, clients.js and lan-owed-drain.js: private to this file, every one
+    // of those calls was skipped by its typeof guard and the buyer was never stamped there (CI).
+    stampIssuedInvoice,
     nextInvoiceNumber,
     ensureOrderInvoiceNumber,
     invoiceDocNumber,

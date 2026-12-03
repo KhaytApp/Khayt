@@ -1,0 +1,1 @@
+- **Mac: a customer message that cannot be sent is retried for 48 hours, as on the desktop.** It is tried again after 1 minute, 5 minutes, 30 minutes, 2 hours and then every 6 hours, and is given up (and said) only 48 hours after its first failure. It used to give up after about 25 minutes.

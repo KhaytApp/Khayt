@@ -1,0 +1,1 @@
+- iPhone: the "Scan a spool" control opens the label scanner; a khayt://spool link opens that spool rather than just the Inventory tab; a floor phone can follow a scanned label; an NFC tag written from a spool's page also carries a link to that spool (a tap will open it once the app has its web link on khaytapp.com).

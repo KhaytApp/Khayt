@@ -48,22 +48,18 @@ struct ReportsData: Equatable {
 
     static func == (a: ReportsData, b: ReportsData) -> Bool {
         a.periods == b.periods && a.cash == b.cash && a.outlook == b.outlook && a.partial == b.partial
-            && a.currency == b.currency && a.anything == b.anything
+            && a.currency == b.currency && a.anything == b.anything && a.profit == b.profit
             && a.cashTotals?.net == b.cashTotals?.net && a.cashTotals?.undated == b.cashTotals?.undated
     }
 
     func word(_ key: String) -> String { words[key] ?? key }
 
-    /// Profit is held back from the phone until it holds what the Mac takes
-    /// off net (release review Dec 2, H1). The phone's book carries no
-    /// `timeEntries`, only the waste logged on this phone, and no
-    /// `recentMonthlyHours`, so its net read higher than the Mac's for the
-    /// same quarter and, its completeness check asking only about jobs and
-    /// expenses, as whole. Cash and the outlook read none of those and stay.
-    /// The code stays too: turn this on once `BookScope.workingSet` carries
-    /// both collections, `reaches` asks about them, the Mac's hours travel
-    /// with the book, and the page draws a labour line.
-    static let profitShipped = false
+    /// Whether Profit is shown. It needs what the Mac takes off net: waste
+    /// and labour (both in the working set since Dec 2026) and each machine's
+    /// recent hours, which only the Mac can work out (`CompanionBook.macHours`).
+    /// A phone paired with a Mac that does not send them keeps Profit on the
+    /// Mac (release review Dec 2, H1); Cash and the outlook need none of it.
+    let profit: Bool
 }
 
 extension BookReader {
@@ -107,7 +103,22 @@ extension BookReader {
         return calendar.date(from: DateComponents(year: year, month: month, day: 1))
     }
 
-    func reports(byMonth: Bool, language: String, now: Date = Date(), calendar callers: Calendar = .current) async throws -> ReportsData {
+    /// Whether the book holds the time log at all, whole or cut. Only an
+    /// owner phone is sent it (staff hours and pay); a book with no scope is
+    /// a whole one (the sample shop's).
+    nonisolated static func holdsLabour(_ scope: BookScope.Taken?) -> Bool {
+        guard let scope else { return true }
+        return scope.collections["timeEntries"] != nil
+    }
+
+    /// The collections a P&L period reads, each of which must reach back to
+    /// its first day for the period to be reported (waste and labour are
+    /// charged on their own days, not the job's).
+    nonisolated static let profitCollections = ["printLog", "expenses", "wasteLog", "timeEntries"]
+
+    /// `macHours`: the Mac's recent hours per machine; nil keeps Profit off.
+    func reports(byMonth: Bool, language: String, now: Date = Date(), calendar callers: Calendar = .current,
+                 macHours: [String: Double]? = nil) async throws -> ReportsData {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = callers.timeZone
         let store = try wholeBook()
@@ -121,14 +132,19 @@ extension BookReader {
         let orders = rows("printLog"), expenses = rows("expenses"), clients = rows("clients")
         let input = PnlInputs(orders: orders, expenses: expenses, settings: settings, clients: clients,
                               currencies: currencies, now: now, granularity: byMonth ? "month" : "quarter",
-                              wasteLog: rows("wasteLog"), inventory: rows("inventory"), machines: rows("machines"))
+                              wasteLog: rows("wasteLog"), inventory: rows("inventory"), machines: rows("machines"),
+                              recentMonthlyHours: macHours ?? [:], timeEntries: rows("timeEntries"))
         let statement = try await engine.pnlStatement(input)
+        // The Mac's hours, and the time log at all (an owner phone's: a
+        // manager's book is sent none), or Profit stays on the Mac.
+        let profit = macHours != nil && Self.holdsLabour(scope())
         let both = ["printLog", "expenses"]
         var partial = false
         let periods: [ReportsData.Period] = statement.rows.sorted { $0.period > $1.period }.map { row in
-            let whole = Self.periodStart(row.period, calendar: calendar).map { reaches($0, collections: both, calendar: calendar) } ?? false
+            let whole = Self.periodStart(row.period, calendar: calendar)
+                .map { reaches($0, collections: Self.profitCollections, calendar: calendar) } ?? false
             // A Profit the phone does not show is not what makes the page partial.
-            if !whole, ReportsData.profitShipped { partial = true }
+            if !whole, profit { partial = true }
             return ReportsData.Period(key: row.period, row: whole ? row : nil)
         }
 
@@ -175,12 +191,13 @@ extension BookReader {
         for (_, key) in Self.statementKeys { words[key] = catalogue[key] ?? english[key] ?? key }
         return ReportsData(periods: periods, cash: cash,
                            cashTotals: cashTotals.map { (collected: $0.0, paidOut: $0.1, net: $0.2, undated: $0.3) },
-                           outlook: outlook, partial: partial, currency: currency, anything: anything, words: words)
+                           outlook: outlook, partial: partial, currency: currency, anything: anything, words: words,
+                           profit: profit)
     }
 
     /// The statement the Mac exports (`periodsToHtml`), for Share as PDF.
     func profitPaper(byMonth: Bool, language: String, rightToLeft: Bool, periodLabel: String,
-                     now: Date = Date()) async throws -> InvoiceDocument? {
+                     now: Date = Date(), macHours: [String: Double] = [:]) async throws -> InvoiceDocument? {
         let store = try wholeBook()
         func rows(_ k: String) -> [JSONValue] { if case .array(let r)? = store[k] { return r }; return [] }
         var settings: [String: JSONValue] = [:]
@@ -191,7 +208,8 @@ extension BookReader {
         }
         let input = PnlInputs(orders: rows("printLog"), expenses: rows("expenses"), settings: settings, clients: rows("clients"),
                               currencies: currencies, now: now, granularity: byMonth ? "month" : "quarter",
-                              wasteLog: rows("wasteLog"), inventory: rows("inventory"), machines: rows("machines"))
+                              wasteLog: rows("wasteLog"), inventory: rows("inventory"), machines: rows("machines"),
+                              recentMonthlyHours: macHours, timeEntries: rows("timeEntries"))
         let catalogue = (try? await engine.translations(language: language)) ?? [:]
         var labels = Self.statementKeys.mapValues { catalogue[$0] ?? $0 }
         // The title is a Mac word (`Words.swift`), not in the shared catalogue.
@@ -208,21 +226,34 @@ extension BookReader {
 extension KhaytAPIClient {
     func reports(byMonth: Bool) async -> ReportsData? {
         guard let reader, holdsBookOnDisk else { return nil }
-        return try? await reader.reports(byMonth: byMonth, language: L10n.engineLanguage)
+        return try? await reader.reports(byMonth: byMonth, language: L10n.engineLanguage, macHours: profitHours)
     }
 
     func profitPaper(byMonth: Bool, periodLabel: String) async -> PaperPage.Loaded {
         guard let reader, holdsBookOnDisk,
+              let hours = profitHours,
               let doc = try? await reader.profitPaper(byMonth: byMonth, language: L10n.contentLanguage,
-                                                      rightToLeft: L10n.usesArabicLayout, periodLabel: periodLabel)
+                                                      rightToLeft: L10n.usesArabicLayout, periodLabel: periodLabel,
+                                                      macHours: hours)
         else { return .refused(L10n.tr("reports.paper.failed")) }
         let partialWarning: String? = holdsAllForReports ? nil : L10n.tr("reports.paper.partial")
         return .paper(doc, filename: "P&L.pdf", wholePage: true, warning: partialWarning)
     }
 
-    /// The whole P&L is on the phone: the jobs and the expenses held whole.
+    /// The whole P&L is on the phone: every collection it reads held whole.
     var holdsAllForReports: Bool {
         guard let scope = book?.scope() else { return isSampleShop }
-        return scope.isWhole("printLog") && scope.isWhole("expenses")
+        return BookReader.profitCollections.allSatisfy { scope.isWhole($0) }
     }
+
+    /// The Mac's recent hours per machine, or nil when this phone has none
+    /// (an older Mac): Profit is then not shown. The sample shop's machines
+    /// have typed hours, so it needs none.
+    var profitHours: [String: Double]? {
+        if isSampleShop { return [:] }
+        return book?.macHours()
+    }
+
+    /// Whether Reports shows Profit (`ReportsData.profit`), before it loads.
+    var reportsShowProfit: Bool { profitHours != nil && BookReader.holdsLabour(book?.scope()) }
 }

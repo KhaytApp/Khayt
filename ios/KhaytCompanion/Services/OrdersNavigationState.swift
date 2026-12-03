@@ -35,6 +35,9 @@ final class OrdersNavigationState: ObservableObject {
     @Published var intakeAsked = false
 
     func openOrder(id: String) { orderToOpen = id }
+    /// One spool, opened on the Inventory tab — a tag tapped, a link followed.
+    @Published var spoolToOpen: String?
+    func openSpool(id: String) { spoolToOpen = id }
     func openIntake() { intakeAsked = true }
     /// The Orders tab on its Late chip, as Home's late figure opens it.
     func openOverdue() {
@@ -75,16 +78,22 @@ final class OrdersNavigationState: ObservableObject {
     /// A `khayt://` link, in the Mac's shapes (`mac/.../DeepLink.swift`):
     /// `job/<id>`, `machine/<id>`, `screen/<name>`. Navigate only; anything
     /// else is nothing. Returns the tab to show, if the link names one.
-    enum Link: Equatable { case job(String), tab(Int), orders(OrderStatus?) }
+    enum Link: Equatable { case job(String), spool(String), tab(Int), orders(OrderStatus?) }
 
     nonisolated static func link(_ url: URL) -> Link? {
+        // A spool tag's universal link (`NFCEncoder.spoolLink`).
+        if url.scheme?.lowercased() == "https", url.host()?.lowercased() == "khaytapp.com" {
+            let parts = url.path().split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
+            guard parts.count == 2, parts[0] == "s", !parts[1].isEmpty else { return nil }
+            return .spool(parts[1])
+        }
         guard url.scheme?.lowercased() == "khayt", let host = url.host()?.lowercased() else { return nil }
         let rest = url.path().split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }
         guard let first = rest.first, !first.isEmpty else { return nil }
         switch host {
         case "job": return .job(first)
         case "machine": return .tab(3)
-        case "spool": return .tab(2)
+        case "spool": return .spool(first)
         case "screen":
             let parts = first.split(separator: ":", maxSplits: 1).map(String.init)
             switch parts[0] {

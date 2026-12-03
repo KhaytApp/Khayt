@@ -98,7 +98,33 @@ public enum BookScope {
         // maintenance tasks (`lib/maintenance.js`), so the phone can say what
         // is due and tick it off. A shop has a dozen per printer, not thousands.
         ("machMaintTasks", .whole(cap: 2_000)),
+        // The phone's Profit (Dec 2026): the P&L charges waste on the day a
+        // print failed and labour on the day the hours were worked
+        // (`lib/pnl-report.js`), so a quarter is whole on the phone only when
+        // these reach back to its first day too (`BookReader.reaches`). The
+        // newest by day: what is cut off is history, and a period before the
+        // cut says "On the Mac", as one before the jobs' cut already does.
+        // A small row (a failure): about 0.3 MB at this cap.
+        ("wasteLog", .newest(1_000)),
     ]
+
+    /// What only an OWNER's book carries, on top of `workingSet`.
+    ///
+    /// The time log is staff hours and pay. `take` leaves it out unless the
+    /// caller says the reader is the owner (`owner: true`), so a cut made
+    /// without asking who reads it, such as the Mac's `/api/store` today,
+    /// sends a manager's phone none. Profit then stays on the Mac there
+    /// (`ReportsData.profit`). The cloud's cut passes `true`: a phone signed in
+    /// to Khayt Cloud opened the whole book with the shop's own key already.
+    /// About 0.4 MB at this cap.
+    public static let ownerOnly: [(collection: String, slice: Slice)] = [
+        ("timeEntries", .newest(2_000)),
+    ]
+
+    /// The collections a cut for this reader holds.
+    public static func collections(owner: Bool) -> [(collection: String, slice: Slice)] {
+        owner ? workingSet + ownerOnly : workingSet
+    }
 
     /// What a pull actually contained.
     ///
@@ -204,19 +230,33 @@ public enum BookScope {
     /// tax profile first — is computed from it. A book without it is a book the
     /// engine cannot price anything from.
     public static func take(from store: [String: JSONValue],
-                            now: Date = Date()) -> (store: [String: JSONValue], taken: Taken) {
+                            now: Date = Date(),
+                            owner: Bool = false) -> (store: [String: JSONValue], taken: Taken) {
         var out: [String: JSONValue] = [:]
         var held: [String: Taken.Held] = [:]
 
         if let settings = store["settings"] { out["settings"] = settings }
 
-        for (collection, slice) in workingSet {
-            guard case .array(let rows)? = store[collection] else {
+        for (collection, slice) in collections(owner: owner) {
+            guard case .array(var rows)? = store[collection] else {
                 // Absent on the Mac is not the same as withheld. Recording it as
                 // whole-and-empty is the truth: the phone has everything there is.
                 held[collection] = .init(whole: true, sent: 0, available: 0)
                 out[collection] = .array([])
                 continue
+            }
+            // Labour for a job the P&L does not count (voided, or not the
+            // business's) never counts (`lib/pnl-report.js` labourCounts). Left
+            // out here, before the slice, because the slice may leave the JOB
+            // out too, and labour with no job in the book counts (#2934 read).
+            if collection == "timeEntries" {
+                let out = jobsWithoutLabour(store)
+                if !out.isEmpty {
+                    rows = rows.filter { row in
+                        guard case .object(let e) = row, let job = idText(e["orderId"]), !job.isEmpty else { return true }
+                        return !out.contains(job)
+                    }
+                }
             }
             let kept: [JSONValue]
             var keptAfter: String?
@@ -244,7 +284,12 @@ public enum BookScope {
                 keptAfter = leftNewest.max()
                 kept = open + owing.prefix(owingCap) + closed.prefix(n)
             case .newest(let n):
-                kept = Array(rows.sorted { recency($0) > recency($1) }.prefix(n))
+                // The newest left behind says where the cut is (#2934 read):
+                // without it a phone cannot tell a period the slice reaches
+                // from one it does not, and every period said "On the Mac".
+                let sorted = rows.sorted { recency($0) > recency($1) }
+                kept = Array(sorted.prefix(n))
+                if sorted.count > n { keptAfter = recency(sorted[n]) }
             }
             held[collection] = .init(whole: kept.count == rows.count,
                                      sent: kept.count,
@@ -269,6 +314,40 @@ public enum BookScope {
 
         return (out, Taken(collections: held, omitted: omitted, takenAt: StoreWriter.iso(now),
                            meters: meters, metersHeld: metersHeld))
+    }
+
+    /// `lib/pnl-report.js` labourCounts, for the time log's cut: the ids of
+    /// the jobs whose labour does not count — voided, or not the business's
+    /// (`lib/business-scope.js` countsForBusiness). A stretch of work with no
+    /// job, or whose job is not in the book, counts.
+    static func jobsWithoutLabour(_ store: [String: JSONValue]) -> Set<String> {
+        guard case .array(let jobs)? = store["printLog"] else { return [] }
+        var out: Set<String> = []
+        for case .object(let o) in jobs {
+            guard let id = idText(o["id"]) else { continue }
+            if truthy(o["voidedAt"]) || o["nonBusiness"] == .bool(true) { out.insert(id) }
+        }
+        return out
+    }
+
+    /// `String(id)` as the JS does for a string or a whole number.
+    static func idText(_ v: JSONValue?) -> String? {
+        switch v {
+        case .string(let s)?: return s
+        case .number(let n)?: return n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n)
+        default: return nil
+        }
+    }
+
+    /// JavaScript truthiness, for a field the JS tests with `if (x)`.
+    static func truthy(_ v: JSONValue?) -> Bool {
+        switch v {
+        case nil, .null?: return false
+        case .bool(let b)?: return b
+        case .number(let n)?: return n != 0 && !n.isNaN
+        case .string(let s)?: return !s.isEmpty
+        default: return true
+        }
     }
 
     /// `KhaytMaintenance.hoursMeter` for every machine at once: the print time

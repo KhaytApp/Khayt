@@ -102,6 +102,15 @@
    * `{ ok: false, error: 'nothing_to_credit' }` when the job is credited in
    * full already (or was never priced).
    */
+  /** What a credit note keeps of how it was issued (see creditNote). */
+  const CN_TITLES = ['doc.credit_note', 'doc.tax_credit_note', 'doc.simplified_tax_credit_note'];
+  // #2977 read: + shopName, the original invoice's date, and the second-language DECISION
+  // ('none' or a language code), so a reprint is the paper issued even when the settings changed.
+  // The logo stays live: it is a data URL, far over the 300-character cap; the name is kept.
+  const ISSUED_KEYS = ['clientName', 'clientSub', 'invoiceNumber', 'jobRef', 'currencySymbol', 'titleKey', 'project',
+    'shopName', 'invoiceDate', 'secondLang'];
+  const LANG_RE = /^(none|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
+
   function creditNote(order, opts) {
     const o = opts || {};
     if (!order) return { ok: false, error: 'gone' };
@@ -111,6 +120,15 @@
     const amount = Math.round(Math.min(Math.max(0.01, typed || room), room) * 100) / 100;
     if (!Array.isArray(order.creditNotes)) order.creditNotes = [];
     const note = { id: o.id, amount, reason: String(o.reason == null ? '' : o.reason).trim(), issuedAt: o.now };
+    // AS ISSUED (Dev Hub, Dec 3): what the paper said about whom and what, so "Print again" reprints
+    // this note and not one re-derived from the job and the customer as they are later
+    // (creditNoteHtml prefers it). Strings only; anything else is left out.
+    if (o.issued && typeof o.issued === 'object') {
+      const kept = {};
+      for (const k of ISSUED_KEYS) if (typeof o.issued[k] === 'string' && o.issued[k]) kept[k] = o.issued[k].slice(0, 300);
+      if (kept.secondLang && !LANG_RE.test(kept.secondLang)) delete kept.secondLang;
+      if (Object.keys(kept).length) note.issued = kept;
+    }
     order.creditNotes.push(note);
     // Credited in full reads as voided for reporting (order-payment statusOf).
     if (credited(order) >= num(order.price)) order.creditedAt = o.now;
@@ -130,6 +148,31 @@
    * currencySymbol, jobRef, invoiceNumber, clientName, clientSub, today }`.
    * Returns `{ html, arabicNumerals, selector }`, the shape the invoice has.
    */
+  /**
+   * The credit note's title: under ZATCA the tax kind of the invoice it reverses (#2930 read; today
+   * every ZATCA invoice is simplified), elsewhere a Credit Note. Shared so both apps freeze the same
+   * title into a note's `issued` snapshot.
+   */
+  function creditNoteTitleKey(order, settings) {
+    const s = settings || {};
+    if (!s.enableZatca) return 'doc.credit_note';
+    return (order && order.invoiceType === 'standard') ? 'doc.tax_credit_note' : 'doc.simplified_tax_credit_note';
+  }
+
+  /**
+   * The credit note's second language as decided now: a language code, or 'none' when it is printed
+   * in one language (lib/invoice-language.js resolveDocumentLanguage: under ZATCA always Arabic).
+   * Kept in the snapshot (`secondLang`) so a reprint does not follow later settings.
+   */
+  function creditNoteSecondLanguage(settings, lang) {
+    const s = settings || {};
+    const Lg = global.KhaytInvoiceLanguage;
+    if (!Lg || typeof Lg.resolveDocumentLanguage !== 'function') return 'none';
+    const dl = Lg.resolveDocumentLanguage({ mode: s.invoiceBilingual, lang: lang || 'en',
+      secondary: s.invoiceSecondLang, enableZatca: s.enableZatca });
+    return dl && dl.bilingual && dl.secondary ? String(dl.secondary) : 'none';
+  }
+
   function creditNoteHtml(order, note, ctx) {
     const c = ctx || {};
     const t = c.t || ((k) => k);
@@ -147,14 +190,29 @@
       ? L.resolveDocumentLanguage({ mode: settings.invoiceBilingual, lang,
           secondary: settings.invoiceSecondLang, enableZatca: settings.enableZatca })
       : { bilingual: false, secondary: null };
-    const second = dl.bilingual && typeof i18n.tIn === 'function' ? i18n.tIn(dl.secondary, 'doc.credit_note') : '';
+    // Under ZATCA a credit note is the tax kind of the invoice it reverses (#2930 read): today every
+    // ZATCA invoice is simplified, so it is a simplified tax credit note; elsewhere a Credit Note.
+    const cnTitleKey = creditNoteTitleKey(order, settings);
     const o = order || {};
     const n = note || {};
-    const ref = c.jobRef || o.jobNumber || o.id || '';
-    const sym = c.currencySymbol || '';
+    // A note issued with its snapshot (creditNote `issued`) prints what it said then; an older one
+    // falls back to the host's values (the job and customer as they are now).
+    const was = n.issued && typeof n.issued === 'object' ? n.issued : {};
+    // Only a credit note's own titles: the snapshot is data (it syncs), never a free key.
+    const titleKey = CN_TITLES.includes(was.titleKey) ? was.titleKey : cnTitleKey;
+    // The second language decided AT ISSUE when the note kept it; the live settings otherwise.
+    const keptLang = typeof was.secondLang === 'string' && LANG_RE.test(was.secondLang) ? was.secondLang : null;
+    const secondLang = keptLang != null ? (keptLang === 'none' ? null : keptLang) : (dl.bilingual ? dl.secondary : null);
+    const second = secondLang && typeof i18n.tIn === 'function' ? i18n.tIn(secondLang, titleKey) : '';
+    const ref = was.jobRef || c.jobRef || o.jobNumber || o.id || '';
+    // The host passes its symbol escaped; the snapshot's is plain data, escaped here.
+    const sym = was.currencySymbol ? esc(was.currencySymbol) : (c.currencySymbol || '');
     const amount = money(n.amount);
     const logo = c.logo || '';
-    const clientName = c.clientName || String(o.project || '').trim() || t('inv.walk_in');
+    const project = was.project || o.project;
+    const clientName = was.clientName || c.clientName || String(project || '').trim() || t('inv.walk_in');
+    const clientSub = was.clientName ? (was.clientSub || '') : (c.clientSub || '');
+    const invoiceNumber = was.invoiceNumber || c.invoiceNumber;
     const html = `
     <div class="inv-wrap">
     <div class="inv-top-bar" style="background:#b91c1c;"></div>
@@ -163,30 +221,31 @@
         <div class="biz">
           <div class="mark">${logo ? `<img src="${esc(logo)}" style="max-height:60px; max-width:120px; object-fit:contain;" alt="logo">` : (c.BRAND_MARK_SVG || '')}</div>
           <div class="biz-name">
-            <h1>${esc(c.shopName || 'Khayt')}</h1>
+            <h1>${esc(was.shopName || c.shopName || 'Khayt')}</h1>
           </div>
         </div>
         <div class="doc">
-          <div class="title" style="color:#dc2626;">${esc(t('doc.credit_note'))}</div>
+          <div class="title" style="color:#dc2626;">${esc(t(titleKey))}</div>
           ${second ? `<div class="title-ar ${isAr ? 'ltr' : 'ar'}">${esc(second)}</div>` : ''}
           <div class="meta">
             <div class="meta-row"><span class="k">${esc(t('doc.no'))}</span><span class="v">${esc(creditNoteNumber(o))}</span></div>
-            <div class="meta-row"><span class="k">${esc(t('doc.date'))}</span><span class="v">${esc(date(c.today || n.issuedAt))}</span></div>
+            <div class="meta-row"><span class="k">${esc(t('doc.date'))}</span><span class="v">${esc(date(n.issuedAt || c.today))}</span></div>
             <div class="meta-row"><span class="k">${esc(t('doc.ref'))}</span><span class="v">${esc(ref)}</span></div>
           </div>
         </div>
       </div>
 
       <div class="cn-ref-line">
-        ${esc(t('cn.reversal_of'))}: <strong>#${esc(c.invoiceNumber || ref)}</strong>
-        ${o.date ? ` &mdash; ${esc(t('cn.original_date'))}: ${esc(date(o.date))}` : ''}
+        ${esc(t('cn.reversal_of'))}: <strong>#${esc(invoiceNumber || ref)}</strong>
+        ${(was.invoiceDate || o.date) ? ` &mdash; ${esc(t('cn.original_date'))}: ${esc(date(was.invoiceDate || o.date))}` : ''}
       </div>
+      ${c.reprint === true && !n.issued ? `<div class="cn-reprint-note" style="font-size:11px;color:#6b7280;margin-top:4px;">${esc(t('cn.reprinted_current'))}</div>` : ''}
 
       <div class="bill-to">
         <div class="label"><span>${esc(t('doc.issued_to'))}</span></div>
         <div>
           <div class="name">${esc(clientName)}</div>
-          ${c.clientSub ? `<div class="name-sub">${esc(c.clientSub)}</div>` : ''}
+          ${clientSub ? `<div class="name-sub">${esc(clientSub)}</div>` : ''}
         </div>
       </div>
 
@@ -201,7 +260,7 @@
         <tbody>
           <tr>
             <td>
-              <div class="desc-en">${esc(t('doc.credit_note'))} — ${esc(o.project || ref)}</div>
+              <div class="desc-en">${esc(t('doc.credit_note'))} — ${esc(project || ref)}</div>
               ${n.reason ? `<div class="meta">${esc(n.reason)}</div>` : ''}
             </td>
             <td class="center">1</td>
@@ -227,7 +286,7 @@
     return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals), selector: '.v, .amount, .meta-row' };
   }
 
-  const api = { HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, creditNoteHtml };
+  const api = { creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, creditNoteHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytInvoiceReversal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

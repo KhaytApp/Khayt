@@ -712,6 +712,32 @@ struct LanServerTests {
         #expect(LanServer.advertisedName(["settings": .object(["shopName": .string(long)])]).count == 63)
     }
 
+    /// iPhone sync audit H2 (Dec 2): a job the phone finishes takes its
+    /// consumables off the shelf. The Mac used to drop that row while still
+    /// answering 200, so the phone marked it synced and never sent it again:
+    /// the deduction was lost for good, not merely late.
+    @Test("a finished job's consumables from the phone are folded in, not dropped")
+    func foldsConsumables() async throws {
+        let bench = try await Bench(foldsDeltas: true)
+        defer { bench.stop() }
+        // `stock`: the count a consumable holds (lib/consumable-edit.js), what the
+        // phone's finish takes down — not `qty`, which no consumable has.
+        bench.book.value["consumables"] = .array([
+            .object(["id": .string("CON-1"), "name": .string("Box S"), "stock": .number(40), "rev": .number(1)]),
+        ])
+        let outbox = #"""
+        {"deltas":[{"collection":"consumables","record":{"id":"CON-1","name":"Box S","stock":39,"rev":2}}],
+         "tombstones":[],"cursor":null}
+        """#
+        let reply = try await bench.post("/api/store/deltas", json: outbox, headers: ["x-khayt-pin": "24682468"])
+        #expect(reply.status == 200 && reply.text.contains("\"applied\":1") && reply.text.contains("\"dropped\":0"),
+                Comment(rawValue: reply.text))
+        guard case .array(let rows)? = bench.book.value["consumables"], case .object(let row)? = rows.first else {
+            Issue.record("consumables went missing"); return
+        }
+        #expect(row["stock"] == .number(39), "the phone's deduction did not land")
+    }
+
     @Test("a phone's changes are folded into the book, and a stale one cannot undo desk work")
     func foldFromPhone() async throws {
         let bench = try await Bench(foldsDeltas: true)

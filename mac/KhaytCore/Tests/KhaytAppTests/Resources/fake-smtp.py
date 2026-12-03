@@ -92,7 +92,7 @@ class Conversation:
         self.write("250 8BITMIME")
 
     def serve(self):
-        if self.mode == "implicit":
+        if self.mode in ("implicit", "lazydot"):
             self.wrap()
         self.greeting()
         while True:
@@ -103,7 +103,7 @@ class Conversation:
             upper = line.upper()
 
             if upper.startswith("EHLO") or upper.startswith("HELO"):
-                self.capabilities(self.upgraded or self.mode == "implicit")
+                self.capabilities(self.upgraded or self.mode in ("implicit", "lazydot"))
             elif upper == "STARTTLS":
                 if self.mode != "starttls":
                     self.write("502 Command not implemented")
@@ -132,7 +132,13 @@ class Conversation:
             elif upper == "DATA":
                 self.write("354 End data with <CR><LF>.<CR><LF>")
                 self.collect()
-                self.write("250 2.0.0 Message accepted")
+                # `lazydot`: a server that answers the dot with something
+                # short of an error and short of acceptance. Only a 2xx there
+                # means the message was taken (#2937's read).
+                if self.mode == "lazydot":
+                    self.write("354 Still listening")
+                else:
+                    self.write("250 2.0.0 Message accepted")
             elif upper == "QUIT":
                 self.write("221 2.0.0 Bye")
                 return
@@ -162,7 +168,7 @@ class Conversation:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", required=True,
-                        choices=["starttls", "implicit", "nostarttls"])
+                        choices=["starttls", "implicit", "nostarttls", "lazydot"])
     parser.add_argument("--transcript", required=True)
     args = parser.parse_args()
 
