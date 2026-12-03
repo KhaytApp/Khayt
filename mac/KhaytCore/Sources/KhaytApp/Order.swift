@@ -322,9 +322,14 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         nonBusiness = (try? c.decodeIfPresent(Bool.self, forKey: .nonBusiness)) ?? nil
         voided = Self.truthy(c, .voidedAt)
         credited = Self.truthy(c, .creditedAt)
+        // What is still OWED BACK (`owedBackOf`: amount − refunded): a refund
+        // the shop recorded takes it down, and at nothing the line goes.
         if let flag = try? c.decodeIfPresent([String: JSONValue].self, forKey: .paidAfterVoid),
-           case .number(let amount)? = flag["amount"], amount > 0 {
-            paidAfterVoid = amount
+           case .number(let amount)? = flag["amount"] {
+            var refunded = 0.0
+            if case .number(let r)? = flag["refunded"] { refunded = r }
+            let owed = (amount - refunded) * 100
+            if owed.rounded() / 100 > 0.004 { paidAfterVoid = owed.rounded() / 100 }
         }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0

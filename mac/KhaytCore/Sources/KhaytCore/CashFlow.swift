@@ -94,6 +94,7 @@ public enum CashFlow {
     public static func report(orders: [JSONValue], revenues: [Double],
                               billed: [Double]? = nil,
                               afterVoid: [Double]? = nil,
+                              refundsOut: [[Double]]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
                               countsForBusiness: (JSONValue) -> Bool = {
@@ -124,6 +125,17 @@ public enum CashFlow {
                 guard let afterVoid, index < afterVoid.count, afterVoid[index].isFinite else { return amount }
                 return afterVoid[index]
             }()
+            // Each refund the shop recorded of it is money OUT, in its own
+            // month (one with no day is not placed) — lib/cash-flow.js.
+            if case .array(let refunds)? = pav["refunds"] {
+                for (k, refund) in refunds.enumerated() {
+                    guard case .object(let rf) = refund, JSSemantics.truthy(rf["at"]) else { continue }
+                    let month = monthOf(rf["at"])
+                    guard paidOut[month] != nil else { continue }
+                    let given = refundsOut.flatMap { index < $0.count && k < $0[index].count ? $0[index][k] : nil }
+                    paidOut[month]! += given ?? num(rf["amount"])
+                }
+            }
             guard JSSemantics.truthy(pav["at"]) else { undated += base; continue }
             let month = monthOf(pav["at"])
             if collected[month] != nil { collected[month]! += base }

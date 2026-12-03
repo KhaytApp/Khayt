@@ -175,6 +175,23 @@ struct CashFlowParityTests {
                   [], endMonth: "2026-09", "paid after void: in its month, undated apart", js)
     }
 
+    @Test("a refund recorded of it is money out in its own month; one with no day is not placed (#2960)")
+    func refundAfterVoid() throws {
+        let js = try js()
+        guard case .object(var o) = order(price: 500, paid: 800, paidAt: .string("2026-08-20"), voided: true)
+        else { return }
+        o["paidAfterVoid"] = .object([
+            "amount": .number(300), "at": .string("2026-08-20"), "refunded": .number(250),
+            "refunds": .array([
+                .object(["amount": .number(200), "at": .string("2026-09-05")]),
+                .object(["amount": .number(50)]),
+            ]),
+        ])
+        try check([.object(o), order(price: 1000, paid: 1000, paidAt: .string("2026-09-02"))],
+                  [.object(["amount": .number(40), "date": .string("2026-09-10")])],
+                  endMonth: "2026-09", "refunds after a void", js)
+    }
+
     @Test("money paid on a day nobody recorded is counted apart, never dropped")
     func undatedIsSeparate() throws {
         let js = try js()

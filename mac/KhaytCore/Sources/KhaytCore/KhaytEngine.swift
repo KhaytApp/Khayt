@@ -8080,7 +8080,14 @@ public actor KhaytEngine {
             // lib/cash-flow.js's default `toBase` gives it (#2960).
             var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? Number(o.paidAfterVoid.amount) : 0;
             var a = pav > 0 ? Number(M.orderToBase(pav, o, { settings: ARG1 })) : 0;
-            return [isFinite(n) ? n : 0, isFinite(g) ? g : 0, isFinite(a) ? a : 0];
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, isFinite(a) ? a : 0];
+            // Each refund recorded of it, in the shop's currency, in order.
+            var refunds = pav > 0 && Array.isArray(o.paidAfterVoid.refunds) ? o.paidAfterVoid.refunds : [];
+            refunds.forEach(function (rf) {
+              var b = Number(M.orderToBase(Number(rf && rf.amount) || 0, o, { settings: ARG1 }));
+              out.push(isFinite(b) ? b : 0);
+            });
+            return out;
           });
         })()
         """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [[Double]].self)
@@ -8088,6 +8095,7 @@ public actor KhaytEngine {
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
                                                billed: money.map { $0[1] },
                                                afterVoid: money.map { $0.count > 2 ? $0[2] : 0 },
+                                               refundsOut: money.map { Array($0.dropFirst(3)) },
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(
