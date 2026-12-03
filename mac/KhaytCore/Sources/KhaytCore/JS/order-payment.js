@@ -315,7 +315,40 @@
     return out;
   }
 
-  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor };
+  /**
+   * What is owed back to the customer for money received after a void (`paidAfterVoid`), less the
+   * refunds the shop has recorded. 0 when nothing is (#2960, Figma 220:151).
+   */
+  function owedBackOf(order) {
+    const pav = order && order.paidAfterVoid;
+    if (!pav || typeof pav !== 'object') return 0;
+    return Math.max(0, Math.round((numberOf(pav.amount) - numberOf(pav.refunded)) * 100) / 100);
+  }
+
+  /**
+   * RECORD a refund the shop has ALREADY made of money paid after a void (Dev Hub, Dec 3: it only
+   * records; it never moves money or calls a payment provider). `refund`: `{ amount, at, method }`.
+   * Refused (nothing changed) when nothing is owed back, or the amount is not a positive figure
+   * no larger than what is. The voided invoice itself is never touched.
+   */
+  function recordRefundAfterVoid(order, refund) {
+    const r = refund || {};
+    const owed = owedBackOf(order);
+    const amount = Math.round(numberOf(r.amount) * 100) / 100;
+    if (!(owed > 0)) return { refused: 'nothing_owed_back', notices: [{ type: 'refused', key: 'pav.nothing_owed' }], effects: [] };
+    if (!(amount > 0) || amount > owed + 0.005) {
+      return { refused: 'bad_amount', owed, notices: [{ type: 'refused', key: 'pav.bad_amount' }], effects: [] };
+    }
+    const pav = order.paidAfterVoid;
+    const refunds = (Array.isArray(pav.refunds) ? pav.refunds : []).concat([{ amount, at: r.at || null, method: r.method || null }]);
+    order.paidAfterVoid = Object.assign({}, pav, {
+      refunds,
+      refunded: Math.round(refunds.reduce((s, x) => s + numberOf(x && x.amount), 0) * 100) / 100,
+    });
+    return { notices: [], effects: [{ type: 'save' }, { type: 'render' }] };
+  }
+
+  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, recordRefundAfterVoid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

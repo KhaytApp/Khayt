@@ -6445,3 +6445,9 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .qfe-pick { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .qfe-warn { color: var(--warn) !important; font-weight: 500; }
 .qfe-problem { color: var(--danger) !important; }
+
+/* Paid after void (lib/order-payment.js paidAfterVoid; Figma 220:151) */
+.jp-pav { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 12.5px; }
+.jp-pav b { font-size: 13px; font-weight: 600; }
+.jp-pav .jp-actions { margin-top: 6px; }
+.pav-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 10.5px; font-weight: 600; }

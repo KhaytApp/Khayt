@@ -122,3 +122,48 @@ test('#2960 read LOW 5: the plan dialog names plan_recorded', () => {
   assert.match(src, /'no_base', 'plan_recorded'\]/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) assert.ok(fs.readFileSync(path.join(__dirname, '..', `renderer/locales/${l}.js`), 'utf8').includes('"ppd.refused.plan_recorded"'), l);
 });
+
+test('Figma 220:151: owed back is what came in after the void less recorded refunds; recording a refund only records it', () => {
+  const order = job({ voidedAt: '2026-12-01T00:00:00Z', paidAmount: 700, paidAfterVoid: { at: '2026-12-02', amount: 300 } });
+  const before = { price: order.price, paidAmount: order.paidAmount, voidedAt: order.voidedAt };
+  assert.equal(P.owedBackOf(order), 300);
+  assert.equal(P.recordRefundAfterVoid(order, { amount: 400, at: '2026-12-04' }).refused, 'bad_amount', 'not more than owed back');
+  assert.equal(P.recordRefundAfterVoid(order, { amount: 0 }).refused, 'bad_amount');
+  const out = P.recordRefundAfterVoid(order, { amount: 120, at: '2026-12-04', method: 'transfer' });
+  assert.equal(out.refused, undefined);
+  assert.equal(P.owedBackOf(order), 180);
+  P.recordRefundAfterVoid(order, { amount: 180, at: '2026-12-05', method: 'cash' });
+  assert.equal(P.owedBackOf(order), 0);
+  assert.equal(order.paidAfterVoid.refunded, 300);
+  assert.equal(order.paidAfterVoid.refunds.length, 2);
+  assert.equal(P.recordRefundAfterVoid(order, { amount: 1 }).refused, 'nothing_owed_back');
+  assert.deepEqual({ price: order.price, paidAmount: order.paidAmount, voidedAt: order.voidedAt }, before, 'the voided invoice is not touched');
+  assert.equal(P.owedBackOf(job({})), 0);
+});
+
+test('cash flow: a recorded refund is money out in its own month', () => {
+  const CF = require('../lib/cash-flow.js');
+  const orders = [job({ id: 'V', voidedAt: '2026-11-20T00:00:00Z', paidAmount: 300,
+    paidAfterVoid: { at: '2026-11-25', amount: 300, refunded: 300, refunds: [{ amount: 300, at: '2026-12-03' }] } })];
+  const flow = CF.cashFlow({ orders, expenses: [], endMonth: '2026-12', months: 2, settings: {} }, { revenueOf: () => 0, countsForBusiness: () => true });
+  assert.equal(flow.rows.find((r) => r.month === '2026-11').collected, 300);
+  assert.equal(flow.rows.find((r) => r.month === '2026-12').paidOut, 300);
+});
+
+test('the desktop screens (Figma 220:151): job page line and actions, Orders flag and filter, Owing report', () => {
+  const r = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const jp = r('renderer/job-page.js');
+  assert.match(jp, /data-jp="pav-refund">\$\{escapeHtml\(t\('jp\.pav_refund'\)\)\}/);
+  assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ if \(typeof global\.duplicateOrder === 'function'\) global\.duplicateOrder\(openId\); return; \}/);
+  assert.match(jp, /OP\.recordRefundAfterVoid\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}\)/);
+  assert.doesNotMatch(jp.slice(jp.indexOf('function openRefundAfterVoid'), jp.indexOf("document.addEventListener('click'", jp.indexOf('function openRefundAfterVoid'))), /hubAPI|fetch\(|refundPayment|bnpl/i, 'records only: no provider, no money moved');
+  const logs = r('renderer/logs.js');
+  assert.match(logs, /if \(logPayFilter === 'after_void'\) \{ if \(!\(globalThis\.KhaytOrderPayment && KhaytOrderPayment\.owedBackOf\(log\) > 0\)\) return false; \}/);
+  assert.match(logs, /class="pav-pill">\$\{escapeHtml\(t\('log\.paid_after_void'\)\)\}/);
+  assert.match(r('renderer/index.html'), /<option value="after_void" data-i18n="log\.paid_after_void">/);
+  assert.match(r('renderer/analytics.js'), /const backRows = OP && OP\.owedBackOf \? printLog\.filter\(\(o\) => o && OP\.owedBackOf\(o\) > 0\) : \[\];/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const s = r(`renderer/locales/${l}.js`);
+    for (const k of ['jp.pav_line', 'jp.pav_refund', 'jp.pav_new_invoice', 'jp.owed_back', 'log.paid_after_void', 'an.owed_back', 'pav.refund_note', 'pav.bad_amount']) assert.ok(s.includes(`"${k}"`), l + ' ' + k);
+  }
+});

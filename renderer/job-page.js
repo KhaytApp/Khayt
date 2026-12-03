@@ -67,9 +67,20 @@
     const once = KhaytOrderMoney.jobFixedCost(o, { components: false, overhead: false });
     const margin = ED() && ED().marginOf ? ED().marginOf(o) : null;
     const row = (label, value, cls) => `<div class="jp-row ${cls || ''}"><span>${escapeHtml(label)}</span><span class="jp-num">${escapeHtml(value)}</span></div>`;
-    return row(t('jp.price'), money(o, +o.price || 0))
+    // Paid after the invoice was voided or credited (lib/order-payment.js; Figma 220:151): said at
+    // the top of the card until the refund is recorded.
+    const OP = global.KhaytOrderPayment;
+    const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o) : 0;
+    const pav = owedBack > 0 ? `<div class="jp-pav" role="alert">
+        <b>${escapeHtml(t('jp.pav_line', { amount: money(o, +o.paidAfterVoid.amount || 0), date: day(o.paidAfterVoid.at) || '' }))}</b>
+        <span>${escapeHtml(t('jp.pav_sub'))}</span>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="pav-refund">${escapeHtml(t('jp.pav_refund'))}</button>
+          <button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button></div>
+      </div>` : '';
+    return pav + row(t('jp.price'), money(o, +o.price || 0))
       + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
       + row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : ''))
+      + (owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : '')
       + (quote ? `<p class="jp-note">${escapeHtml(t('jp.quote_money_note'))}</p>` : '')
       + row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted')
       // A product's labour and packaging, charged once at the order level.
@@ -297,6 +308,38 @@
     render();
   }
 
+  /**
+   * "Record a refund you made…" (Figma 220:151, Dev Hub): RECORDS a refund the shop has already
+   * made of money paid after a void. It never moves money or calls a payment provider; the rule is
+   * lib/order-payment.js recordRefundAfterVoid, and the voided invoice is not touched.
+   */
+  function openRefundAfterVoid(id) {
+    const o = (global.printLog || []).find((x) => x && x.id === id);
+    const OP = global.KhaytOrderPayment;
+    if (!o || !OP || typeof global.openFormModal !== 'function') return;
+    const owed = OP.owedBackOf(o);
+    if (!(owed > 0)) return;
+    const today = typeof global.localDateStr === 'function' ? global.localDateStr() : new Date().toISOString().slice(0, 10);
+    const methods = ['transfer', 'cash', 'mada', 'stcpay', 'visa', 'other'];
+    global.openFormModal({
+      title: t('pav.refund_title'),
+      saveLabel: t('pav.refund_save'),
+      bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.refund_note'))}</p>
+        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="0.01" value="${escapeHtml(String(owed))}"></label>
+        <label>${escapeHtml(t('pav.refund_date'))}<input type="date" id="pavDate" value="${escapeHtml(today)}"></label>
+        <label>${escapeHtml(t('pav.refund_method'))}<select id="pavMethod">${methods.map((m) => `<option value="${m}">${escapeHtml(t('pay.method.' + m))}</option>`).join('')}</select></label>`,
+      onSave(modal) {
+        const v = (s) => modal.querySelector(s) && modal.querySelector(s).value;
+        const out = OP.recordRefundAfterVoid(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') });
+        if (out.refused) { global.toast(t(out.refused === 'bad_amount' ? 'pav.bad_amount' : 'pav.nothing_owed', { amount: money(o, owed) }), 'error'); return false; }
+        if (typeof global.saveAll === 'function') global.saveAll();
+        global.toast(t('pav.refund_saved'), 'success');
+        render();
+        return true;
+      },
+    });
+  }
+
   document.addEventListener('click', (e) => {
     const open = e.target.closest('[data-act="job-page"]');
     if (open) { openJobPage(open.dataset.id); return; }
@@ -307,6 +350,9 @@
     if (b.dataset.jp === 'edit') { openJobSheet(openId); return; }
     if (b.dataset.jp === 'ms-refresh') { refreshMilestones(); return; }
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
+    if (b.dataset.jp === 'pav-refund') { openRefundAfterVoid(openId); return; }
+    // A fresh job and invoice for the same customer and parts; the voided one is not touched.
+    if (b.dataset.jp === 'pav-reinvoice') { if (typeof global.duplicateOrder === 'function') global.duplicateOrder(openId); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
     if (b.dataset.jp === 'outside') { b.closest('details')?.removeAttribute('open'); global.openPrintedOutside(openId); return; }
     if (b.dataset.jp === 'status-save' || b.dataset.jp === 'status-open') {
