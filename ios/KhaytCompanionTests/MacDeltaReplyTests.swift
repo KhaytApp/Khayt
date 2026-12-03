@@ -18,6 +18,7 @@ final class MacDeltaReplyTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         DeltaMac.reply = #"{"applied":1,"skipped":0,"removed":0}"#
+        DeltaMac.store = nil
     }
 
     override func tearDownWithError() throws {
@@ -33,18 +34,21 @@ final class MacDeltaReplyTests: XCTestCase {
     }
 
     private var settings: ConnectionSettings?
-    private var saved: (String, Int, String, Bool, Bool)?
+    private var saved: (String, Int, String, Bool, Bool, Bool, String?)?
 
     private func client() -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
-        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop)
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
         s.host = "khayt-deltas.invalid"; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.pairedByCode = false; s.deviceRole = nil
         return KhaytAPIClient(settings: s, protocols: [DeltaMac.self], book: book)
     }
 
     private func restore() {
-        if let saved, let s = settings { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = saved }
+        if let saved, let s = settings {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
+        }
     }
 
     private func bookWithOneEdit() throws {
@@ -72,21 +76,97 @@ final class MacDeltaReplyTests: XCTestCase {
         XCTAssertTrue(rows.isEmpty, "the baseline moved past an edit the Mac never took")
     }
 
-    /// Audit Dec 2, sync H3: a reply naming `dropped: 0` with `skipped: 1`
-    /// (a record the Mac's newer copy outranked) is not "all of it landed".
-    /// Part of a job's completion may have been applied without the job:
-    /// kept pending, and said, so it is not marked delivered in silence.
-    func testASkipBesideAZeroDropIsNotDelivered() async throws {
-        try bookWithOneEdit()
+    /// Audit Dec 2, sync H3 and #2914 D2. A record the Mac's copy holds at an
+    /// equal or newer rev is skipped, and the reply cannot say which: the
+    /// phone pulls the Mac's book there and then and compares what it changed.
+    private func bookWithOneClientEdit() throws -> [String: JSONValue] {
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR")]),
+            "clients": .array([.object(["id": .string("C-1"), "name": .string("Sara"), "notes": .string("blue"),
+                                        "rev": .number(1)])]),
+        ], scope: nil)
+        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("red") }
+        guard case .array(let rows)? = try book.read()["clients"], case .object(let mine)? = rows.first else {
+            throw XCTSkip("no record")
+        }
+        return mine
+    }
+
+    private func macHolds(_ record: [String: JSONValue]) throws {
+        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
+                                          "clients": .array([.object(record)])]
+        let taken = BookScope.take(from: store)
+        DeltaMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+    }
+
+    /// A resend after a lost reply: the Mac already has the edit, at the same
+    /// rev, and skips it. Not "made on the Mac first": it landed.
+    func testAnEqualRevResendTheMacAlreadyHoldsIsDelivered() async throws {
+        let mine = try bookWithOneClientEdit()
+        try macHolds(mine)
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = client()
+        defer { restore() }
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertNil(api.notKeptOnMac, "a resend the Mac already holds is not a change made there first")
+        XCTAssertNil(api.macRefused)
+    }
+
+    /// The Mac changed the same record first (same rev, other notes): the
+    /// pull keeps the Mac's, and that is said, and stays said after the
+    /// pending count drops to nothing (#2914 D3).
+    func testAnEditTheMacOutrankedIsSaidAndStaysSaid() async throws {
+        var theirs = try bookWithOneClientEdit()
+        theirs["notes"] = .string("green")
+        try macHolds(theirs)
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = client()
         defer { restore() }
         do {
             try await api.sendPendingChanges()
-            XCTFail("a skipped change read as delivered")
+            XCTFail("an edit the Mac outranked read as delivered")
+        } catch {}
+        XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer", 1))
+        XCTAssertEqual(api.pendingCount, 0, "the Mac's copy is the book now")
+        await api.refreshPendingCount()
+        XCTAssertNotNil(api.notKeptOnMac, "not gone on the same refresh")
+        api.dismissNotKept()
+        XCTAssertNil(api.notKeptOnMac)
+    }
+
+    /// The pull that would tell them apart fails: nothing is marked
+    /// delivered and nothing is claimed.
+    func testAStaleSkipWithNoPullStaysPending() async throws {
+        _ = try bookWithOneClientEdit()
+        DeltaMac.store = nil
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = client()
+        defer { restore() }
+        do {
+            try await api.sendPendingChanges()
+            XCTFail("delivered without knowing")
         } catch {}
         XCTAssertEqual(api.pendingCount, 1)
-        XCTAssertEqual(api.macRefused, L10n.format("sync.mac_newer", 1), "changed on the Mac first: said as such")
+        XCTAssertNil(api.notKeptOnMac)
+    }
+
+    /// #2914 D4 and the reply shapes: an older Mac (no `dropped`), a reply
+    /// whose `dropped` exceeds `skipped`, and absurd numbers.
+    func testOddRepliesAreReadSafely() {
+        XCTAssertEqual(KhaytAPIClient.staleOnMac(Data(#"{"applied":0,"skipped":2,"removed":0}"#.utf8)), 0,
+                       "an older Mac: skipped is already read as refused")
+        XCTAssertEqual(KhaytAPIClient.refusedByMac(Data(#"{"applied":0,"skipped":2,"removed":0}"#.utf8)), 2)
+        XCTAssertEqual(KhaytAPIClient.staleOnMac(Data(#"{"skipped":1,"dropped":3}"#.utf8)), 0)
+        XCTAssertEqual(KhaytAPIClient.staleOnMac(Data(#"{"skipped":1e300,"dropped":0}"#.utf8)), 1_000_000_000)
+        XCTAssertEqual(KhaytAPIClient.refusedByMac(Data(#"{"skipped":1e300}"#.utf8)), 1_000_000_000)
+        XCTAssertEqual(KhaytAPIClient.refusedByMac(Data(#"{"dropped":-1e300}"#.utf8)), 0)
+    }
+
+    private struct Pull: Encodable {
+        let whole: Bool
+        let scope: BookScope.Taken
+        let store: [String: JSONValue]
     }
 
     func testChangesTheMacTookAreMarkedSynced() async throws {
@@ -102,14 +182,20 @@ final class MacDeltaReplyTests: XCTestCase {
 
 final class DeltaMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var reply = ""
+    /// `GET /api/store`'s envelope; nil answers 404.
+    nonisolated(unsafe) static var store: Data?
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-deltas.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
-        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+        var status = 200, body = Data(Self.reply.utf8)
+        if request.url?.path == "/api/store" {
+            if let store = Self.store { body = store } else { status = 404; body = Data(#"{"error":"Not found"}"#.utf8) }
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.reply.utf8))
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
 }

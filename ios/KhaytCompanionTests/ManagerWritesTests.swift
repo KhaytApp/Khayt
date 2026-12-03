@@ -80,6 +80,55 @@ final class ManagerWritesTests: XCTestCase {
         XCTAssertEqual(try book.read(), before)
     }
 
+    /// #2914 D1 and its test gap: EVERY edit no role-checked route takes yet —
+    /// the six the audit named and the three the read found (mark shipped,
+    /// the job's edit sheet, hand to a carrier) — says it is the owner's
+    /// phone's, writes nothing and sends nothing.
+    func testEveryEditWithNoRouteIsTheOwnersAndChangesNothing() async throws {
+        let api = client(role: "manager")
+        let before = try book.read()
+        let waiting = try JSONDecoder().decode(WaitingListItem.self, from: Data(#"{"id":"WL-1"}"#.utf8))
+        let edits: [(String, () async throws -> Void)] = [
+            ("payment", { try await api.recordPayment(orderId: "J-1", totalPaid: 50, method: "cash") }),
+            ("take from waiting list", { try await api.takeWaiting(waiting) }),
+            ("quote shared", { try await api.markQuoteShared(orderId: "J-1") }),
+            ("quote revise", { _ = try await api.reviseQuote(orderId: "J-1", fields: ["price": .number(9)]) }),
+            ("care done", { try await api.markCareTaskDone(taskId: "T-1") }),
+            ("care deferred", { try await api.deferCareTask(taskId: "T-1") }),
+            ("supplier", { try await api.addSupplier(name: "Filaments Co", vatNumber: "") }),
+            ("connector fields", {
+                try await api.setConnectorFields(ConnectorsTests.connector(granted: nil), at: .order("J-1"),
+                                                 values: ["x": .string("y")])
+            }),
+            ("mark shipped", { try await api.markShipped(orderId: "J-1") }),
+            ("edit sheet", { _ = try await api.editOrder(orderId: "J-1", fields: ["price": .number(9)]) }),
+            ("ship", { try await api.ship(orderId: "J-1", carrier: "smsa", service: nil, tracking: "123") }),
+        ]
+        for (name, edit) in edits {
+            do {
+                try await edit()
+                XCTFail("\(name): a manager's phone wrote it")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, L10n.tr("role.needs_owner_phone"), name)
+            }
+            XCTAssertEqual(try book.read(), before, "\(name): the book was changed")
+        }
+        XCTAssertFalse(RoleMac.asked.contains("POST /api/store/deltas"))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// #2914 test gap: a MANAGER's edit stranded from before a demotion is
+    /// still sent; the Mac's role refusal is said in the role's own words,
+    /// and the edit is kept, not dropped.
+    func testAManagersStrandedEditIsRefusedInTheRolesWords() async throws {
+        let api = client(role: "manager")
+        try book.appendRecord(collection: "wasteLog", record: ["id": .string("W-1"), "date": .string("2026-12-01")])
+        await api.deliverPending()
+        XCTAssertTrue(RoleMac.asked.contains("POST /api/store/deltas"))
+        XCTAssertEqual(api.macRefused, L10n.tr("role.needs_owner_phone"))
+        XCTAssertEqual(api.pendingCount, 1, "kept on the phone, not dropped")
+    }
+
     func testAnOwnersEditStillGoesIntoTheBook() async throws {
         let api = client(role: "owner")
         XCTAssertTrue(api.mayWriteBook)

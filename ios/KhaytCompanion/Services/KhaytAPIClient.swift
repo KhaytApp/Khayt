@@ -142,6 +142,11 @@ final class KhaytAPIClient: ObservableObject {
     /// The Mac answered a send but did not take some of the changes in it,
     /// in a sentence, or nil. Those changes stay pending (`sendPendingChanges`).
     @Published private(set) var macRefused: String?
+    /// Edits this phone made that the Mac's copy outranked: the pull kept the
+    /// Mac's, so they are gone from the phone too. Said until the person
+    /// dismisses it, not only while something is pending (#2914 D3).
+    @Published private(set) var notKeptOnMac: String?
+    func dismissNotKept() { notKeptOnMac = nil }
 
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
@@ -553,7 +558,8 @@ final class KhaytAPIClient: ObservableObject {
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
-            try await reader.adopt(store, scope: envelope.scope)
+            let lost = try await reader.adopt(store, scope: envelope.scope)
+            if lost > 0 { notKeptOnMac = L10n.format("sync.mac_newer", lost) }
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -630,11 +636,27 @@ final class KhaytAPIClient: ObservableObject {
         // spools) may then have landed without the rest (audit Dec 2, sync
         // H3): not marked delivered in silence. Kept pending, said, and the
         // next pull brings the Mac's copy to redo it on.
-        let stale = Self.staleOnMac(data)
-        guard stale == 0 else {
-            macRefused = L10n.format("sync.mac_newer", stale)
+        //
+        // The reply cannot say whether the Mac's copy was NEWER or the same
+        // (it skips at an equal rev too: a resend after a lost reply), so the
+        // phone does not guess (#2914 D2). Not marked delivered; the Mac's book
+        // is pulled now, and `BookReader.notKept` compares what this phone
+        // changed with what the Mac holds: an edit already there just stops
+        // being pending, one the Mac outranked is said (`notKeptOnMac`).
+        if Self.staleOnMac(data) > 0 {
+            let before = notKeptOnMac
+            notKeptOnMac = nil
+            do { _ = try await pullBook(into: book) } catch {
+                await refreshPendingCount()
+                notKeptOnMac = before
+                throw error
+            }
             await refreshPendingCount()
-            throw KhaytAPIError.server(L10n.format("sync.mac_newer", stale))
+            if let lost = notKeptOnMac { throw KhaytAPIError.server(lost) }
+            notKeptOnMac = before
+            if pendingCount > 0 { return nil }
+            macRefused = nil
+            return outbox.count
         }
         macRefused = nil
         // The Mac has it. Only now do the two agree — up to what was sent.
@@ -654,17 +676,22 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static func staleOnMac(_ reply: Data) -> Int {
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return 0 }
         func count(_ key: String) -> Int {
-            if case .number(let n)? = o[key], n.isFinite { return max(0, Int(n)) }
+            if case .number(let n)? = o[key], n.isFinite { return Self.count(n) }
             return 0
         }
         guard o["dropped"] != nil else { return 0 }   // an older Mac: `skipped` is already read as refused
         return max(0, count("skipped") - count("dropped"))
     }
 
+    /// A count from a reply, clamped first: `Int(1e300)` traps (#2914 D4).
+    nonisolated static func count(_ n: Double) -> Int {
+        Int(min(max(n, 0), 1_000_000_000).rounded(.down))
+    }
+
     nonisolated static func refusedByMac(_ reply: Data) -> Int {
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return 0 }
         func count(_ key: String) -> Int? {
-            if case .number(let n)? = o[key], n.isFinite { return max(0, Int(n)) }
+            if case .number(let n)? = o[key], n.isFinite { return Self.count(n) }
             return nil
         }
         return count("dropped") ?? count("skipped") ?? 0
@@ -1133,6 +1160,8 @@ final class KhaytAPIClient: ObservableObject {
         guard let reader else { return }
         let outbox = try? await reader.pendingChanges()
         pendingCount = outbox?.count ?? 0
+        // Nothing left that the refusal was about (#2914 D3).
+        if pendingCount == 0 { macRefused = nil }
     }
 
     /// Do a write locally when this phone keeps a book, and send it on.
@@ -1335,6 +1364,9 @@ final class KhaytAPIClient: ObservableObject {
     /// From the book only. No LAN route takes this, and a rule this phone
     /// cannot run is a move it does not make.
     func markShipped(orderId: String, now: Date = Date()) async throws {
+        // No role-checked route takes this yet (PATCH /api/orders is status
+        // and machine only): a manager's phone says it is the owner's (#2914 D1).
+        try requireBookWrite()
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -1390,6 +1422,9 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func editOrder(orderId: String, fields: [String: JSONValue], priceSeenOk: Bool = false,
                    now: Date = Date()) async throws -> Bool {
+        // No role-checked route takes this yet (PATCH /api/orders is status
+        // and machine only): a manager's phone says it is the owner's (#2914 D1).
+        try requireBookWrite()
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
@@ -1545,6 +1580,9 @@ final class KhaytAPIClient: ObservableObject {
     /// receipt — `lib/shipment.js`'s `create`, as the Mac's `Shop.ship` does —
     /// so the customer's page has something to follow.
     func ship(orderId: String, carrier: String, service: String?, tracking: String, now: Date = Date()) async throws {
+        // No role-checked route takes this yet (PATCH /api/orders is status
+        // and machine only): a manager's phone says it is the owner's (#2914 D1).
+        try requireBookWrite()
         guard let book, book.exists, let reader else {
             throw KhaytAPIError.server(L10n.tr("alert.print.needs_book"))
         }
