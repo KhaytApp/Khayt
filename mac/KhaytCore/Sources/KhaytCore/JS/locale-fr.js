@@ -1382,6 +1382,8 @@
   "queue.post": "Post-traitement",
   "queue.qc": "Contrôle qualité",
   "queue.completed": "Terminé",
+  "board.drag_confirm": "Déplacer « {job} » vers {stage} ? Ce que cette étape envoie part maintenant : le message au client, les webhooks et, à Terminé, la sortie de stock.",
+  "board.drag_move": "Déplacer",
   "queue.shipped": "Expédié",
   "queue.shipped_col": "Expédié",
   "queue.mark_shipped": "Marquer comme expédié",

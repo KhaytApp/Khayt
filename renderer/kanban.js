@@ -98,6 +98,24 @@ function sortColumnOrders(items, status) {
   });
 }
 
+/**
+ * A drop is far easier to make by accident than a menu pick, and a move sends what that stage owes
+ * AT ONCE: the customer's message, Telegram, the webhooks, and on Completed the filament and
+ * packaging deduction. Undo puts the job and the stock back but cannot call a message back. So a
+ * drag asks first, naming the job and the stage (#2928 review, Dec 3). Resolves true to move.
+ * Where the app's own dialog is not loaded, the move goes ahead (Bed Ready sends no messages).
+ */
+function kanbanConfirmDragMove(id, status, container) {
+  if (typeof confirmModal !== 'function') return Promise.resolve(true);
+  const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && x.id === id);
+  const head = container && typeof container.closest === 'function' ? container.closest('.kanban-col') : null;
+  const label = head && head.querySelector ? head.querySelector('h3 [data-i18n]') : null;
+  const stage = (label && label.textContent && label.textContent.trim()) || status;
+  const job = (o && (o.project || o.id)) || id;
+  return Promise.resolve(confirmModal(t('board.drag_confirm', { job, stage }), { okText: t('board.drag_move') }))
+    .then((ok) => !!ok, () => false);
+}
+
 /** Is the card being dragged a job from a column other than `status`? */
 function kanbanDragFromOtherColumn(status) {
   if (!_kanbanDraggingId) return false;
@@ -169,7 +187,9 @@ function setupKanbanDrag() {
       if (kanbanDragFromOtherColumn(status)) {
         const id = _kanbanDraggingId;
         _kanbanDraggingId = null;
-        if (typeof updateStatus === 'function') updateStatus(id, status);
+        kanbanConfirmDragMove(id, status, container).then((ok) => {
+          if (ok && typeof updateStatus === 'function') updateStatus(id, status);
+        });
         return;
       }
       const target = e.target.closest('.kanban-card[draggable="true"]');

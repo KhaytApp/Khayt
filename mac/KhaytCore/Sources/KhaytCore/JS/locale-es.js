@@ -1382,6 +1382,8 @@
   "queue.post": "Post-proceso",
   "queue.qc": "Control de calidad",
   "queue.completed": "Completado",
+  "board.drag_confirm": "¿Mover «{job}» a {stage}? Lo que envía esa etapa sale ahora: el mensaje al cliente, los webhooks y, en Completado, el descuento de stock.",
+  "board.drag_move": "Mover",
   "queue.shipped": "Enviado",
   "queue.shipped_col": "Enviado",
   "queue.mark_shipped": "Marcar como enviado",

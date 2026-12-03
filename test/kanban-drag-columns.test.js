@@ -56,12 +56,13 @@ function board(printLog) {
   return { box, containers, cards, moves, dragEvent };
 }
 
-test('a job dropped on another column moves to that stage, through updateStatus', () => {
+test('a job dropped on another column moves to that stage, through updateStatus (no confirm dialog loaded: moves)', async () => {
   const b = board([{ id: 'J1', status: 'pending' }, { id: 'J2', status: 'printing' }]);
   b.cards.J1.fire('dragstart', b.dragEvent());
   b.containers.printing.fire('dragover', b.dragEvent());
   assert.ok(b.containers.printing.classes.has('kanban-col-drop'), 'the column says it will take it');
   b.containers.printing.fire('drop', b.dragEvent());
+  await new Promise((r) => setImmediate(r));
   assert.deepEqual(b.moves, [['J1', 'printing']]);
   assert.equal(b.containers.printing.classes.has('kanban-col-drop'), false, 'and the outline goes');
 });
@@ -73,4 +74,37 @@ test('a drop inside its own column does not move the job (it only reorders, as b
   assert.equal(b.containers.pending.classes.has('kanban-col-drop'), false);
   b.containers.pending.fire('drop', b.dragEvent());
   assert.deepEqual(b.moves, []);
+});
+
+test('#2928 review: a drop on another column ASKS first; declined, nothing moves (nothing is sent)', async () => {
+  const b = board([{ id: 'J1', status: 'printing', project: 'Lamp' }]);
+  const asked = [];
+  b.box.t = (k, v) => k + (v ? ' ' + JSON.stringify(v) : '');
+  b.box.confirmModal = (msg) => { asked.push(msg); return Promise.resolve(false); };
+  b.cards.J1.fire('dragstart', b.dragEvent());
+  b.containers.completed.fire('drop', b.dragEvent());
+  await new Promise((r) => setImmediate(r));
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /board\.drag_confirm .*"job":"Lamp".*"stage":"completed"/);
+  assert.deepEqual(b.moves, [], 'declined: no move, so no message, webhook or deduction');
+});
+
+test('#2928 review: confirmed, the job moves through updateStatus', async () => {
+  const b = board([{ id: 'J1', status: 'printing', project: 'Lamp' }]);
+  b.box.t = (k) => k;
+  b.box.confirmModal = () => Promise.resolve(true);
+  b.cards.J1.fire('dragstart', b.dragEvent());
+  b.containers.completed.fire('drop', b.dragEvent());
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(b.moves, [['J1', 'completed']]);
+});
+
+test('the confirm words are in all nine languages', () => {
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    require(`../renderer/locales/${lang}.js`);
+    const L = globalThis.KhaytLocales[lang];
+    for (const k of ['board.drag_confirm', 'board.drag_move']) assert.ok(String(L[k] || '').trim(), `${lang} ${k}`);
+    assert.match(L['board.drag_confirm'], /\{job\}/);
+    assert.match(L['board.drag_confirm'], /\{stage\}/);
+  }
 });

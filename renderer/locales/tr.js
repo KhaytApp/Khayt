@@ -1382,6 +1382,8 @@
   "queue.post": "Son İşlem",
   "queue.qc": "Kalite Kontrol",
   "queue.completed": "Tamamlandı",
+  "board.drag_confirm": "“{job}” {stage} aşamasına taşınsın mı? Bu aşamanın gönderdikleri hemen gider: müşteri mesajı, webhook’lar ve Tamamlandı’da stok düşümü.",
+  "board.drag_move": "Taşı",
   "queue.shipped": "Gönderildi",
   "queue.shipped_col": "Gönderildi",
   "queue.mark_shipped": "Gönderildi olarak işaretle",
