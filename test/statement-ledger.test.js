@@ -138,3 +138,61 @@ test('a job in another currency is converted at its saved rate on every line', (
   assert.deepEqual(L.lines.map((l) => l.amount), [375, -150]);
   assert.equal(L.closing, owing(orders, c));
 });
+
+// ── THE PAYMENT LOG (Dev Hub, Dec 3): a ranged statement dates each payment ──
+const P = require('../lib/order-payment.js');
+
+test('paid in parts: 100 in January and 100 in March each land in their own month', () => {
+  const c = ctx();
+  const o = { id: 'J', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 300 };
+  P.recordPayment(o, { amount: 100, paidAt: '2026-01-20' }, { settings: c.settings });
+  P.recordPayment(o, { amount: 200, paidAt: '2026-03-10' }, { settings: c.settings });
+  assert.deepEqual(o.paymentLog, [{ at: '2026-01-20', amount: 100, method: null }, { at: '2026-03-10', amount: 100, method: null }]);
+  const jan = SD.statementLedger('C1', [o], c, { from: '2026-01-01', to: '2026-01-31' });
+  assert.deepEqual(jan.lines.map((l) => [l.kind, l.amount, l.date]), [['invoice', 300, '2026-01-05'], ['payment', -100, '2026-01-20']]);
+  assert.equal(jan.closing, 200, 'January closes on 200 owed, not 300');
+  const mar = SD.statementLedger('C1', [o], c, { from: '2026-02-01', to: '2026-03-31' });
+  assert.equal(mar.broughtForward, 200);
+  assert.deepEqual(mar.lines.map((l) => [l.kind, l.amount, !!l.combined]), [['payment', -100, false]]);
+  assert.equal(mar.closing, owing([o], c));
+});
+
+test('money held before the log is ONE combined entry; a log that does not add up is not trusted', () => {
+  const c = ctx();
+  const o = { id: 'K', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 300, paidAmount: 50, paidAt: '2026-01-06' };
+  P.recordPayment(o, { amount: 150, paidAt: '2026-02-01' }, { settings: c.settings });
+  assert.deepEqual(o.paymentLog, [{ at: '2026-01-06', amount: 50, method: null, combined: true }, { at: '2026-02-01', amount: 100, method: null }]);
+  const L = SD.statementLedger('C1', [o], c, {});
+  assert.deepEqual(L.lines.filter((l) => l.kind === 'payment').map((l) => [l.date, l.amount, !!l.combined]),
+    [['2026-01-06', -50, true], ['2026-02-01', -100, false]]);
+  const html = SD.clientStatementHtml(c.clients[0], [o], c);
+  assert.match(html, /\[cl\.stmt_line_payment_combined\]/);
+  // A path that sets paidAmount without logging (a split, an edit, a portal undo): the log no
+  // longer adds up, so the job reads as one combined payment on its last day. Never a wrong date.
+  o.paidAmount = 120;
+  assert.equal(P.paymentLogFor(o), null);
+  const M2 = SD.statementLedger('C1', [o], c, {});
+  assert.deepEqual(M2.lines.filter((l) => l.kind === 'payment').map((l) => [l.date, l.amount, !!l.combined]), [['2026-02-01', -120, true]]);
+  assert.equal(M2.closing, owing([o], c));
+});
+
+test('clearing a payment empties the log; a correction down nets on its day; after-void money is not logged', () => {
+  const c = ctx();
+  const o = { id: 'L', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 300 };
+  P.recordPayment(o, { amount: 200, paidAt: '2026-01-10' }, { settings: c.settings });
+  P.recordPayment(o, { amount: 150, paidAt: '2026-01-12' }, { settings: c.settings });
+  assert.deepEqual(o.paymentLog.map((e) => e.amount), [200, -50]);
+  assert.equal(SD.statementLedger('C1', [o], c, {}).closing, 150);
+  P.clearPayment(o, { settings: c.settings });
+  assert.deepEqual(o.paymentLog, []);
+  assert.equal(SD.statementLedger('C1', [o], c, {}).closing, 300);
+  const v = { id: 'V', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 100, voidedAt: '2026-01-06' };
+  P.recordPayment(v, { amount: 100, paidAt: '2026-01-07' }, { settings: c.settings, received: true });
+  assert.equal(v.paymentLog, undefined, 'after-void money is paidAfterVoid, not a payment on the invoice');
+  assert.equal(SD.statementLedger('C1', [v], c, {}).owedBack, 100);
+});
+
+test('a new order logs its deposit on the day it was taken', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'lib/order-new.js'), 'utf8');
+  assert.match(src, /\{ paymentLog: \[\{ at: localDateStr\(now\), amount: depositFields\(deposit, finalPrice, settings\)\.paidAmount, method: null \}\] \}/);
+});
