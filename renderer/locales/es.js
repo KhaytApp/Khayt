@@ -1802,6 +1802,8 @@
   "cl.stmt_line_payment_combined": "Pago (pagos combinados)",
   "cl.stmt_line_void": "Factura anulada",
   "cl.stmt_line_credited": "Abonado en su totalidad",
+  "cl.stmt_line_over": "Pagado o abonado por encima de la factura (no se arrastra)",
+  "cl.stmt_line_adjust": "Ajuste",
   "cl.stmt_brought_forward": "Saldo anterior",
   "cl.stmt_period": "Periodo",
   "cl.stmt_col_credits": "Pagos y abonos",

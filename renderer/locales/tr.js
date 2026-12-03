@@ -1802,6 +1802,8 @@
   "cl.stmt_line_payment_combined": "Ödeme (ödemeler birleştirildi)",
   "cl.stmt_line_void": "Fatura iptal edildi",
   "cl.stmt_line_credited": "Tamamı alacaklandırıldı",
+  "cl.stmt_line_over": "Fatura tutarını aşan ödeme veya alacak (devredilmez)",
+  "cl.stmt_line_adjust": "Düzeltme",
   "cl.stmt_brought_forward": "Devreden bakiye",
   "cl.stmt_period": "Dönem",
   "cl.stmt_col_credits": "Ödemeler ve alacaklar",

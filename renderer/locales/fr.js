@@ -1802,6 +1802,8 @@
   "cl.stmt_line_payment_combined": "Paiement (paiements regroupés)",
   "cl.stmt_line_void": "Facture annulée",
   "cl.stmt_line_credited": "Crédité en totalité",
+  "cl.stmt_line_over": "Payé ou crédité au-delà de la facture (non reporté)",
+  "cl.stmt_line_adjust": "Ajustement",
   "cl.stmt_brought_forward": "Solde reporté",
   "cl.stmt_period": "Période",
   "cl.stmt_col_credits": "Paiements et avoirs",

@@ -1802,6 +1802,8 @@
   "cl.stmt_line_payment_combined": "支払い（複数の支払いを合算）",
   "cl.stmt_line_void": "請求書の取り消し",
   "cl.stmt_line_credited": "全額クレジット",
+  "cl.stmt_line_over": "請求額を超える支払い・クレジット（繰り越しなし）",
+  "cl.stmt_line_adjust": "調整",
   "cl.stmt_brought_forward": "前期繰越残高",
   "cl.stmt_period": "期間",
   "cl.stmt_col_credits": "支払い・クレジット",

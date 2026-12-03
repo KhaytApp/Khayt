@@ -1802,6 +1802,8 @@
   "cl.stmt_line_payment_combined": "Zahlung (Zahlungen zusammengefasst)",
   "cl.stmt_line_void": "Rechnung storniert",
   "cl.stmt_line_credited": "Vollständig gutgeschrieben",
+  "cl.stmt_line_over": "Über den Rechnungsbetrag hinaus bezahlt oder gutgeschrieben (nicht übertragen)",
+  "cl.stmt_line_adjust": "Korrektur",
   "cl.stmt_brought_forward": "Übertrag",
   "cl.stmt_period": "Zeitraum",
   "cl.stmt_col_credits": "Zahlungen & Gutschriften",

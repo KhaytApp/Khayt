@@ -1802,6 +1802,8 @@
   "cl.stmt_line_payment_combined": "Payment (payments combined)",
   "cl.stmt_line_void": "Invoice voided",
   "cl.stmt_line_credited": "Credited in full",
+  "cl.stmt_line_over": "Paid or credited beyond the bill (not carried)",
+  "cl.stmt_line_adjust": "Adjustment",
   "cl.stmt_brought_forward": "Balance brought forward",
   "cl.stmt_period": "Period",
   "cl.stmt_col_credits": "Payments & credits",

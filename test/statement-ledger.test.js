@@ -111,13 +111,14 @@ test('#2960: a voided job owes 0; what came in after the void is owed back besid
   assert.match(html, /\[cl\.stmt_brought_forward\]/);
 });
 
-test('a gift card pays down on the job date; an overpayment is applied only up to the bill', () => {
+test('a gift card pays down on the job date; an overpayment is shown in full, the excess as its own line', () => {
   const c = ctx();
   const L = SD.statementLedger('C1', book(), c, { from: '2026-11-15' });
   const E = L.lines.filter((l) => l.order.id === 'E');
   assert.deepEqual(E.map((l) => [l.kind, l.amount, l.date]), [['invoice', 100, '2026-11-15'], ['gift', -30, '2026-11-15']]);
   const F = L.lines.filter((l) => l.order.id === 'F');
-  assert.deepEqual(F.map((l) => [l.kind, l.amount]), [['invoice', 150], ['payment', -150]]);
+  // #2980 read: a payment is never shrunk; what is beyond the bill is its own line, the same day.
+  assert.deepEqual(F.map((l) => [l.kind, l.amount, l.date]), [['invoice', 150, '2026-11-20'], ['payment', -160, '2026-11-21'], ['over', 10, '2026-11-21']]);
 });
 
 test('a tax-on-top shop: the invoice is the gross, credit notes grossed up the same way, still closing on Owing', () => {
@@ -221,4 +222,60 @@ test('another device\'s copy: an older whole record wins by rev, or the phone co
   // Copying paymentLog too (the iPhone lane's one-word follow-up) gives both days back.
   phone.paymentLog = done.paymentLog;
   assert.deepEqual(SD.statementLedger('C1', [phone], c, {}).lines.filter((l) => l.kind === 'payment').map((l) => l.date), ['2026-01-20', '2026-03-01']);
+});
+
+// ── #2980 read (Dec 4) ──────────────────────────────────────────────────────────────────────────
+test('MED: paid in full in January, a credit note in May: January closes on 0, May shows the credit and what it took beyond the bill', () => {
+  const c = ctx();
+  const o = { id: 'JM', clientId: 'C1', status: 'completed', date: '2026-01-05', price: 100 };
+  P.recordPayment(o, { amount: 100, paidAt: '2026-01-06' }, { settings: c.settings });
+  o.creditNotes = [{ id: 'CN1', amount: 30, issuedAt: '2026-05-02' }];
+  const jan = SD.statementLedger('C1', [o], c, { from: '2026-01-01', to: '2026-01-31' });
+  assert.deepEqual(jan.lines.map((l) => [l.kind, l.amount]), [['invoice', 100], ['payment', -100]], 'the January payment in full');
+  assert.equal(jan.closing, 0, 'January owed nothing');
+  const may = SD.statementLedger('C1', [o], c, { from: '2026-05-01', to: '2026-05-31' });
+  assert.equal(may.broughtForward, 0);
+  assert.deepEqual(may.lines.map((l) => [l.kind, l.amount, l.date]), [['credit', -30, '2026-05-02'], ['over', 30, '2026-05-02']]);
+  assert.equal(may.closing, owing([o], c));
+});
+
+test('MED: a void, a credit note and a payment saved with a time land on the SHOP\'s day (TZ=Asia/Riyadh)', () => {
+  // A child process, so the time zone is really Riyadh's (UTC+3) for every Date the lib makes.
+  const { execFileSync } = require('node:child_process');
+  const script = `
+    require(${JSON.stringify(require.resolve('../lib/order-money.js'))});
+    require(${JSON.stringify(require.resolve('../lib/order-payment.js'))});
+    const SD = require(${JSON.stringify(require.resolve('../lib/shop-documents.js'))});
+    const M = globalThis.KhaytOrderMoney; const mctx = { settings: { currency: 'SAR' }, clients: [] };
+    const c = { settings: mctx.settings, orderToBase: (n, o) => M.orderToBase(n, o, mctx), orderOwedBase: (o) => M.orderOwedBase(o, mctx) };
+    const o = { id: 'R', clientId: 'C1', status: 'completed', date: '2026-02-20', price: 300, paidAmount: 100, paidAt: '2026-02-27T21:15:00.000Z',
+      creditNotes: [{ amount: 50, issuedAt: '2026-02-28T22:10:00.000Z' }], voidedAt: '2026-03-01T22:30:00.000Z' };
+    process.stdout.write(JSON.stringify(SD.jobLedgerLines(o, c).map((l) => [l.kind, l.date])));`;
+  const out = JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: 'Asia/Riyadh' } }).toString());
+  assert.deepEqual(out, [['invoice', '2026-02-20'], ['credit', '2026-03-01'], ['payment', '2026-02-28'], ['void', '2026-03-02']],
+    '22:30 UTC on 1 March is 01:30 on 2 March in Riyadh; likewise the credit and the payment');
+});
+
+test('LOW: a voided job with no log dates its pre-void payment no later than the void, even when paidAt moved to a later receipt', () => {
+  const c = ctx();
+  const o = { id: 'VB', clientId: 'C1', status: 'completed', date: '2026-03-01', price: 200, paidAmount: 50, paidAt: '2026-03-02', voidedAt: '2026-03-05' };
+  P.recordPayment(o, { amount: 120, paidAt: '2026-03-20' }, { settings: c.settings, received: true });   // 70 after the void
+  delete o.paymentLog;
+  const pay = SD.jobLedgerLines(o, c).filter((l) => l.kind === 'payment');
+  assert.deepEqual(pay.map((l) => [l.date, l.amount]), [['2026-03-05', -50]], 'the 50 before the void, by the void day; the 70 after is owed back, not here');
+});
+
+test('LOW: a voided job paid beyond its bill: the void never turns into a charge; the excess is its own line', () => {
+  const c = ctx();
+  const o = { id: 'VO', clientId: 'C1', status: 'completed', date: '2026-03-01', price: 100 };
+  P.recordPayment(o, { amount: 100, paidAt: '2026-03-02' }, { settings: c.settings });
+  o.paymentLog.push({ at: '2026-03-03', amount: 20, method: null });   // a log over the bill
+  o.paidAmount = 120;
+  o.voidedAt = '2026-03-04';
+  const lines = SD.jobLedgerLines(o, c);
+  assert.ok(!lines.some((l) => (l.kind === 'void' || l.kind === 'credited') && l.amount > 0), 'no void as a charge');
+  assert.deepEqual(lines.filter((l) => l.kind === 'over').map((l) => l.amount), [20]);
+  const L = SD.statementLedger('C1', [o], c, {});
+  assert.ok(L.totals.voids >= 0, 'the Voided card is never negative');
+  assert.equal(L.closing, owing([o], c));
 });

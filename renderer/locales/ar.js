@@ -2837,6 +2837,8 @@
   "cl.stmt_line_payment_combined": "دفعة (دفعات مجمّعة)",
   "cl.stmt_line_void": "إلغاء الفاتورة",
   "cl.stmt_line_credited": "إشعار دائن بكامل المبلغ",
+  "cl.stmt_line_over": "مدفوع أو مُسترد بما يزيد على الفاتورة (غير مُرحّل)",
+  "cl.stmt_line_adjust": "تسوية",
   "cl.stmt_brought_forward": "الرصيد المرحّل",
   "cl.stmt_period": "الفترة",
   "cl.stmt_col_credits": "المدفوعات والإشعارات الدائنة",

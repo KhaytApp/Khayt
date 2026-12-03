@@ -1803,6 +1803,8 @@
   "cl.stmt_line_payment_combined": "Pagamento (pagamentos combinados)",
   "cl.stmt_line_void": "Fatura anulada",
   "cl.stmt_line_credited": "Creditado integralmente",
+  "cl.stmt_line_over": "Pago ou creditado além da fatura (não transportado)",
+  "cl.stmt_line_adjust": "Ajuste",
   "cl.stmt_brought_forward": "Saldo anterior",
   "cl.stmt_period": "Período",
   "cl.stmt_col_credits": "Pagamentos e créditos",

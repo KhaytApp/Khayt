@@ -484,7 +484,18 @@
   //
   // Lines dated before `from` make the balance brought forward; after `to`, nothing.
 
-  const dayOf = (v) => (v == null ? '' : String(v).slice(0, 10));
+  // The shop's own day (#2980 read, MED): a void, a credit note or a payment saved with a time is
+  // an ISO moment in UTC, and its first ten characters are UTC's day — a void at 01:30 in Riyadh
+  // on 2 March read as 1 March. A plain YYYY-MM-DD is already a local day and is kept as it is.
+  const dayOf = (v) => {
+    if (v == null || v === '') return '';
+    const s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s.slice(0, 10);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
   const round2 = (n) => Math.round((+n || 0) * 100) / 100;
 
   function owedBackOf(o) {
@@ -519,36 +530,43 @@
     const lines = [{ date, kind: 'invoice', order: o, amount: due }];
     if (gift > 0) lines.push({ date, kind: 'gift', order: o, amount: -gift });
     for (const c of credits) lines.push({ date: c.date, kind: 'credit', order: o, amount: -c.amount });
-    let paid = base(paidRaw);
-    if (!reversed) paid = round2(due - gift - credited - owedNow);   // what was applied
-    // Each payment on its own day, from the job's payment log when it adds up (paymentLogFor);
-    // otherwise one line on the last payment day, said as "payments combined".
+    const reversedDay = reversed ? (dayOf(o.voidedAt || o.creditedAt) || date) : '';
+    // Each payment IN FULL on its own day (#2980 read, MED: capping payments oldest-first against
+    // a total that already took off LATER credits showed a January payment smaller than it was).
+    // From the job's payment log when it adds up (paymentLogFor); otherwise one line, said as
+    // "payments combined", on the last payment day — and on a voided job never after the void
+    // (the paid date moves to a receipt after it; that money is paidAfterVoid, not this).
     const P = global.KhaytOrderPayment;
     const log = P && typeof P.paymentLogFor === 'function' ? P.paymentLogFor(o) : null;
     if (log) {
-      // Oldest first, applied until the job's applied figure is reached: an overpayment beyond
-      // the bill is not carried, and a correction down (an entry below 0) nets where it fell.
-      const entries = log.map((e, k) => ({ e, k })).sort((a, b) => (a.e.at || '').localeCompare(b.e.at || '') || a.k - b.k);
-      let left = paid;
-      for (const { e } of entries) {
-        let amt = base(e.amount);
-        if (amt > 0) amt = Math.min(amt, Math.max(0, round2(left)));
+      for (const e of log) {
+        const amt = base(e.amount);
         if (Math.abs(amt) < 0.005) continue;
-        left = round2(left - amt);
-        lines.push({ date: e.at || dayOf(o.paidAt) || date, kind: 'payment', order: o, amount: -amt, combined: e.combined });
+        lines.push({ date: dayOf(e.at) || dayOf(o.paidAt) || date, kind: 'payment', order: o, amount: -amt, combined: e.combined });
       }
-      if (Math.abs(left) >= 0.005) lines.push({ date: dayOf(o.paidAt) || date, kind: 'payment', order: o, amount: -left, combined: true });
-    } else if (Math.abs(paid) >= 0.005) {
-      lines.push({ date: dayOf(o.paidAt) || date, kind: 'payment', order: o, amount: -paid, combined: true });
+    } else if (paidRaw > 0.005) {
+      let d = dayOf(o.paidAt) || date;
+      if (reversedDay && d > reversedDay) d = reversedDay;
+      lines.push({ date: d, kind: 'payment', order: o, amount: -base(paidRaw), combined: true });
     }
+    const sum = () => round2(lines.reduce((s, l) => s + l.amount, 0));
+    // The void (or full credit) takes off what was still OWED, never more: it is never a charge.
     if (reversed) {
-      const off = round2(due - gift - credited - paid - owedNow);
-      if (Math.abs(off) >= 0.005) lines.push({ date: dayOf(o.voidedAt || o.creditedAt) || date, kind: o.voidedAt ? 'void' : 'credited', order: o, amount: -off });
+      const off = round2(Math.max(0, sum() - owedNow));
+      if (off >= 0.005) lines.push({ date: reversedDay, kind: o.voidedAt ? 'void' : 'credited', order: o, amount: -off });
+    }
+    // What is left between the lines and the Owing figure is SAID, on the job's latest day, never
+    // folded into an earlier line: paid or credited beyond the bill ('over', which the Owing rule
+    // does not carry: owed is never below 0), or a rounding / tax-rule adjustment ('adjust').
+    const rest = round2(owedNow - sum());
+    if (Math.abs(rest) >= 0.005) {
+      const last = lines.reduce((m, l) => ((l.date || '') > m ? l.date : m), date || '');
+      lines.push({ date: last, kind: rest > 0 && sum() < 0 ? 'over' : 'adjust', order: o, amount: rest });
     }
     return lines;
   }
 
-  const KIND_ORDER = { invoice: 0, gift: 1, credit: 2, payment: 3, void: 4, credited: 4 };
+  const KIND_ORDER = { invoice: 0, gift: 1, credit: 2, payment: 3, void: 4, credited: 4, over: 5, adjust: 5 };
 
   /**
    * The statement for `range` ({ from, to }: 'YYYY-MM-DD', inclusive, either left out for open).
@@ -571,7 +589,7 @@
     }
     broughtForward = round2(broughtForward);
     let run = broughtForward;
-    const totals = { charges: 0, payments: 0, credits: 0, gifts: 0, voids: 0 };
+    const totals = { charges: 0, payments: 0, credits: 0, gifts: 0, voids: 0, adjustments: 0, plus: 0, minus: 0 };
     for (const l of lines) {
       run = round2(run + l.amount);
       l.balance = run;
@@ -579,7 +597,9 @@
       else if (l.kind === 'payment') totals.payments -= l.amount;
       else if (l.kind === 'credit') totals.credits -= l.amount;
       else if (l.kind === 'gift') totals.gifts -= l.amount;
-      else totals.voids -= l.amount;
+      else if (l.kind === 'void' || l.kind === 'credited') totals.voids -= l.amount;
+      else totals.adjustments += l.amount;
+      if (l.amount > 0) totals.plus += l.amount; else totals.minus -= l.amount;
     }
     for (const k of Object.keys(totals)) totals[k] = round2(totals[k]);
     const owedBack = round2(jobs.reduce((s, o) => s + ctx.orderToBase(owedBackOf(o), o), 0));
@@ -681,8 +701,8 @@
         <tfoot>
           <tr style="border-top:2px solid #333; font-weight:700;">
             <td colspan="3" style="padding:8px 8px;">${escapeHtml(t('cl.stmt_closing'))}</td>
-            <td style="padding:8px 8px; text-align:end;">${fmtPrice(totalCharges)}</td>
-            <td style="padding:8px 8px; text-align:end; color:#2a9d8f;">${fmtPrice(round2(totalPaid + totalGift + totalCredit + totalVoid))}</td>
+            <td style="padding:8px 8px; text-align:end;">${fmtPrice(L.totals.plus)}</td>
+            <td style="padding:8px 8px; text-align:end; color:#2a9d8f;">${fmtPrice(L.totals.minus)}</td>
             <td style="padding:8px 8px; text-align:end; color:${outstanding > 0 ? '#e63946' : '#2a9d8f'};">${fmtPrice(outstanding)}</td>
           </tr>
         </tfoot>

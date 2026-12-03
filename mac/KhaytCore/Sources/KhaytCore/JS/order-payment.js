@@ -343,7 +343,16 @@
   // the log only while it ADDS UP to `paidAmount` (`paymentLogFor`); otherwise it reads the job
   // as one combined payment, as before. A wrong date is never printed; at worst a combined one.
 
-  const dayOnly = (v) => (v == null || v === '' ? null : String(v).slice(0, 10));
+  // The shop's own day: a value with a time is converted, not cut at UTC's (#2980 read).
+  const dayOnly = (v) => {
+    if (v == null || v === '') return null;
+    const s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s.slice(0, 10);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
 
   function logPaymentChange(order, before, after, at, method, beforeAt) {
     if (!order || typeof order !== 'object') return;

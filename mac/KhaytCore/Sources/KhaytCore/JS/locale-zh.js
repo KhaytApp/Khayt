@@ -1802,6 +1802,8 @@
   "cl.stmt_line_payment_combined": "付款（多笔合并）",
   "cl.stmt_line_void": "发票已作废",
   "cl.stmt_line_credited": "已全额贷记",
+  "cl.stmt_line_over": "超出账单的付款或贷记（不结转）",
+  "cl.stmt_line_adjust": "调整",
   "cl.stmt_brought_forward": "上期结转余额",
   "cl.stmt_period": "期间",
   "cl.stmt_col_credits": "付款与贷记",
