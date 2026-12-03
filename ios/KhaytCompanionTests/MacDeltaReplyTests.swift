@@ -19,6 +19,7 @@ final class MacDeltaReplyTests: XCTestCase {
         book = CompanionBook(directory: dir)
         DeltaMac.reply = #"{"applied":1,"skipped":0,"removed":0}"#
         DeltaMac.store = nil
+        DeltaMac.asked = []
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
     }
 
@@ -44,7 +45,11 @@ final class MacDeltaReplyTests: XCTestCase {
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
         s.host = "khayt-deltas.invalid"; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
         s.pairedByCode = false; s.deviceRole = nil
-        return KhaytAPIClient(settings: s, protocols: [DeltaMac.self], book: book)
+        let api = KhaytAPIClient(settings: s, protocols: [DeltaMac.self], book: book)
+        // Never the simulator's own cloud sign-in: a stale skip would go to
+        // the cloud (#2914 N2) and these tests would test something else.
+        api.setCloudForTesting(nil)
+        return api
     }
 
     private func restore() {
@@ -109,7 +114,6 @@ final class MacDeltaReplyTests: XCTestCase {
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = client()
         defer { restore() }
-        guard api.cloud == nil else { throw XCTSkip("this simulator holds a cloud sign-in") }
         _ = try await api.sendPendingChanges()
         XCTAssertEqual(api.pendingCount, 0)
         XCTAssertNil(api.notKeptOnMac, "a resend the Mac already holds is not a change made there first")
@@ -129,7 +133,6 @@ final class MacDeltaReplyTests: XCTestCase {
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = client()
         defer { restore() }
-        guard api.cloud == nil else { throw XCTSkip("this simulator holds a cloud sign-in") }
         do {
             try await api.sendPendingChanges()
             XCTFail("an edit the Mac outranked read as delivered")
@@ -146,6 +149,50 @@ final class MacDeltaReplyTests: XCTestCase {
         relaunched.dismissNotKept()
         XCTAssertNil(relaunched.notKeptOnMac)
         XCTAssertEqual(UserDefaults.standard.integer(forKey: KhaytAPIClient.notKeptKey), 0)
+    }
+
+    // MARK: Signed in to the cloud (#2914 N2)
+
+    /// A client signed in to a fake cloud holding `clients` as its book.
+    private func cloudClient(holding record: [String: JSONValue]) throws -> KhaytAPIClient {
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        let fake = CloudSyncTests.FakeCloud(dek: key)
+        try fake.setBase(["settings": .object(["currency": .string("SAR")]), "clients": .array([.object(record)])], rev: 1)
+        let api = client()
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: "owner", seenRev: nil))
+        api.cloudFetchForTesting = { try fake.answer($0) }
+        return api
+    }
+
+    /// The Mac skips the edit; the cloud already has it. Settled from the
+    /// cloud — where this phone refreshes from — and the Mac's book is not
+    /// asked for (it 404s here, so asking would fail the send).
+    func testSignedInAStaleSkipIsSettledFromTheCloud() async throws {
+        let mine = try bookWithOneClientEdit()
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = try cloudClient(holding: mine)
+        defer { api.setCloudForTesting(nil); restore() }
+        _ = try await api.sendPendingChanges()
+        XCTAssertFalse(DeltaMac.asked.contains("GET /api/store"), "the Mac's book was pulled over the cloud's")
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertNil(api.notKeptOnMac)
+    }
+
+    /// The cloud's copy is newer: said, from the cloud round.
+    func testSignedInAnEditTheCloudsCopyOutrankedIsSaid() async throws {
+        var theirs = try bookWithOneClientEdit()
+        theirs["notes"] = .string("green"); theirs["rev"] = .number(9)
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = try cloudClient(holding: theirs)
+        defer { api.setCloudForTesting(nil); restore() }
+        do {
+            try await api.sendPendingChanges()
+            XCTFail("an edit the cloud's copy outranked read as delivered")
+        } catch {}
+        XCTAssertFalse(DeltaMac.asked.contains("GET /api/store"))
+        XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer", 1))
     }
 
     // MARK: What the fold did not keep (#2914 N1)
@@ -205,7 +252,6 @@ final class MacDeltaReplyTests: XCTestCase {
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = client()
         defer { restore() }
-        guard api.cloud == nil else { throw XCTSkip("this simulator holds a cloud sign-in") }
         do {
             try await api.sendPendingChanges()
             XCTFail("delivered without knowing")
@@ -247,10 +293,12 @@ final class DeltaMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var reply = ""
     /// `GET /api/store`'s envelope; nil answers 404.
     nonisolated(unsafe) static var store: Data?
+    nonisolated(unsafe) static var asked: [String] = []
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-deltas.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
+        Self.asked.append("\(request.httpMethod ?? "GET") \(request.url?.path ?? "")")
         var status = 200, body = Data(Self.reply.utf8)
         if request.url?.path == "/api/store" {
             if let store = Self.store { body = store } else { status = 404; body = Data(#"{"error":"Not found"}"#.utf8) }

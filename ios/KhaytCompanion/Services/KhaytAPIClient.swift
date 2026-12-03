@@ -888,6 +888,10 @@ final class KhaytAPIClient: ObservableObject {
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             sync.notKept = { [weak self] lost in self?.noteNotKept(lost) }
+            var saves = true
+            #if DEBUG
+            if let fake = cloudFetchForTesting { sync.fetch = fake; saves = false }
+            #endif
             var next = session
             var pushed: CloudSync.Pushed?
             if session.canWrite {
@@ -898,7 +902,7 @@ final class KhaytAPIClient: ObservableObject {
                 next = result.0
                 if case .refused(let why) = result.1 { pushed = .refused(why) } else { pushed = .readOnly }
             }
-            next.save()
+            if saves { next.save() }
             cloud = next
             // A whole pull can be this phone's first book.
             refreshHoldsBook()
@@ -1024,6 +1028,10 @@ final class KhaytAPIClient: ObservableObject {
     #if DEBUG
     /// Tests: sign in without the network.
     func setCloudForTesting(_ session: CloudSession?) { cloud = session }
+    /// Tests: a cloud round answered by a fake instead of the network. While
+    /// set, the round's session is NOT saved, so a test never writes over the
+    /// simulator's own sign-in (Keychain and shared defaults).
+    var cloudFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
     #endif
 
     /// Stop the shop's alerts reaching this phone — before signing out, while
