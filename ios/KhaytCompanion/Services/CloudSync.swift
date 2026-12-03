@@ -42,6 +42,8 @@ struct CloudSync {
     /// cloud's copy (`BookReader.notKept`), so the phone can say so as it does
     /// for the Mac's pull (#2914 follow-up).
     var notKept: (Int) -> Void = { _ in }
+    /// Called when a whole pull adopted ANOTHER shop over the book.
+    var switchedShop: () -> Void = {}
 
     enum Pulled: Equatable {
         /// The shop has never pushed anything to the cloud.
@@ -233,7 +235,10 @@ struct CloudSync {
                 return (s, .refused(.emptyShop))
             }
             let lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
-            if lost > 0 { notKept(lost) }
+            // "Use this shop instead": the book is another shop's now. Edits
+            // the old shop did not keep are not this shop's to report, and
+            // the count so far goes with it (#2933 D3).
+            if override { switchedShop() } else if lost > 0 { notKept(lost) }
             let book = book
             _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
             s.seenRev = reply.rev

@@ -154,36 +154,39 @@ final class MacDeltaReplyTests: XCTestCase {
     // MARK: Signed in to the cloud (#2914 N2)
 
     /// A client signed in to a fake cloud holding `clients` as its book.
-    private func cloudClient(holding record: [String: JSONValue]) throws -> KhaytAPIClient {
+    private func cloudClient(holding record: [String: JSONValue], role: String = "owner") throws -> KhaytAPIClient {
         var key = Data(count: 32)
         _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
         let fake = CloudSyncTests.FakeCloud(dek: key)
         try fake.setBase(["settings": .object(["currency": .string("SAR")]), "clients": .array([.object(record)])], rev: 1)
         let api = client()
         api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
-                                            dek: key, role: "owner", seenRev: nil))
+                                            dek: key, role: role, seenRev: nil))
         api.cloudFetchForTesting = { try fake.answer($0) }
         return api
     }
 
-    /// The Mac skips the edit; the cloud already has it. Settled from the
-    /// cloud — where this phone refreshes from — and the Mac's book is not
-    /// asked for (it 404s here, so asking would fail the send).
-    func testSignedInAStaleSkipIsSettledFromTheCloud() async throws {
+    /// The Mac skips the edit; the cloud and the Mac already have it. The
+    /// cloud round runs first, then the Mac's book is pulled too (#2933 D1):
+    /// nothing is said, nothing stays pending.
+    func testSignedInAStaleSkipTheMacHoldsIsDelivered() async throws {
         let mine = try bookWithOneClientEdit()
+        try macHolds(mine)
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = try cloudClient(holding: mine)
         defer { api.setCloudForTesting(nil); restore() }
         _ = try await api.sendPendingChanges()
-        XCTAssertFalse(DeltaMac.asked.contains("GET /api/store"), "the Mac's book was pulled over the cloud's")
+        XCTAssertTrue(DeltaMac.asked.contains("GET /api/store"), "the skip was settled without the Mac's copy")
         XCTAssertEqual(api.pendingCount, 0)
         XCTAssertNil(api.notKeptOnMac)
     }
 
-    /// The cloud's copy is newer: said, from the cloud round.
-    func testSignedInAnEditTheCloudsCopyOutrankedIsSaid() async throws {
+    /// The cloud's copy is newer: said by the cloud round, ONCE — the Mac's
+    /// pull after it does not count the same edit again.
+    func testSignedInAnEditTheCloudsCopyOutrankedIsSaidOnce() async throws {
         var theirs = try bookWithOneClientEdit()
         theirs["notes"] = .string("green"); theirs["rev"] = .number(9)
+        try macHolds(theirs)
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = try cloudClient(holding: theirs)
         defer { api.setCloudForTesting(nil); restore() }
@@ -191,8 +194,73 @@ final class MacDeltaReplyTests: XCTestCase {
             try await api.sendPendingChanges()
             XCTFail("an edit the cloud's copy outranked read as delivered")
         } catch {}
-        XCTAssertFalse(DeltaMac.asked.contains("GET /api/store"))
+        XCTAssertEqual(api.notKeptCount, 1, "counted twice, or not at all")
         XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer", 1))
+    }
+
+    /// #2933 D1: the Mac's newer copy has not reached the cloud yet (the Mac
+    /// merges about every 15 minutes). The cloud round takes the edit and
+    /// marks it delivered; the Mac's pull then shows it was outranked: said,
+    /// and the book shows the Mac's copy.
+    func testSignedInTheCloudBehindTheMacStillSaysTheLoss() async throws {
+        var theirs = try bookWithOneClientEdit()
+        var base = theirs; base["notes"] = .string("blue"); base["rev"] = .number(1)
+        theirs["notes"] = .string("green")
+        theirs["updatedAt"] = .string("2099-01-01T00:00:00.000Z")
+        try macHolds(theirs)
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = try cloudClient(holding: base)
+        defer { api.setCloudForTesting(nil); restore() }
+        do {
+            try await api.sendPendingChanges()
+            XCTFail("an edit the Mac outranked read as delivered because the cloud took it")
+        } catch {}
+        XCTAssertTrue(DeltaMac.asked.contains("GET /api/store"))
+        XCTAssertEqual(api.notKeptCount, 1)
+        XCTAssertEqual(api.pendingCount, 0)
+        guard case .array(let rows)? = try book.read()["clients"], case .object(let shown)? = rows.first else {
+            return XCTFail("no client")
+        }
+        XCTAssertEqual(shown["notes"], .string("green"), "the Mac's copy is the one shown")
+    }
+
+    /// #2933 D1: a round that sends nothing (a viewer's sign-in reads only)
+    /// does not settle the skip: the Mac's book is pulled, the loss said,
+    /// and the edit does not skip again at every send.
+    func testSignedInAReadOnlyRoundStillPullsTheMac() async throws {
+        var theirs = try bookWithOneClientEdit()
+        var base = theirs; base["notes"] = .string("blue"); base["rev"] = .number(1)
+        theirs["notes"] = .string("green")
+        theirs["updatedAt"] = .string("2099-01-01T00:00:00.000Z")
+        try macHolds(theirs)
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = try cloudClient(holding: base, role: "viewer")
+        defer { api.setCloudForTesting(nil); restore() }
+        do {
+            try await api.sendPendingChanges()
+            XCTFail("an edit the Mac outranked read as delivered")
+        } catch {}
+        XCTAssertTrue(DeltaMac.asked.contains("GET /api/store"))
+        XCTAssertEqual(api.notKeptCount, 1)
+        XCTAssertEqual(api.pendingCount, 0, "left to skip again at the next send")
+    }
+
+    // MARK: The count belongs to one book (#2933 D3)
+
+    func testTheCountIsClampedAndGoesWithTheBook() throws {
+        UserDefaults.standard.set(-5, forKey: KhaytAPIClient.notKeptKey)
+        XCTAssertEqual(KhaytAPIClient.storedNotKept(), 0)
+        UserDefaults.standard.set(Int.max, forKey: KhaytAPIClient.notKeptKey)
+        XCTAssertEqual(KhaytAPIClient.storedNotKept(), KhaytAPIClient.notKeptCeiling)
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
+        let api = client()
+        let label = settings?.shopLabel, service = settings?.serviceName
+        defer { restore(); settings?.shopLabel = label ?? ""; settings?.serviceName = service ?? "" }
+        api.noteNotKept(KhaytAPIClient.notKeptCeiling)
+        api.noteNotKept(5)
+        XCTAssertEqual(api.notKeptCount, KhaytAPIClient.notKeptCeiling, "no overflow past the ceiling")
+        try api.openSampleShop()
+        XCTAssertEqual(api.notKeptCount, 0, "the sample shop inherited another book's losses")
     }
 
     // MARK: What the fold did not keep (#2914 N1)
