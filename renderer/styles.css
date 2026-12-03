@@ -6455,5 +6455,11 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .qfe-warn { color: var(--warn) !important; font-weight: 500; }
 .qfe-problem { color: var(--danger) !important; }
 
+/* Paid after void (lib/order-payment.js paidAfterVoid; Figma 220:151) */
+.jp-pav { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 12.5px; }
+.jp-pav b { font-size: 13px; font-weight: 600; }
+.jp-pav .jp-actions { margin-top: 6px; }
+.pav-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 10.5px; font-weight: 600; }
+
 /* Board: a column a job from another column is dragged over (renderer/kanban.js setupKanbanDrag). */
 .kanban-col-drop { outline: 2px dashed var(--kh-thread, var(--accent)); outline-offset: -4px; border-radius: 8px; background: color-mix(in srgb, var(--kh-thread, var(--accent)) 6%, transparent); }
