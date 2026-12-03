@@ -425,6 +425,16 @@ final class ConnectionSettings: ObservableObject {
         // And the connectors' keys and this phone's confirmations: a key is a
         // way into the shop's own services, and lives only on this phone.
         ConnectorTraces.forget()
+        // And where the shop was and what it was called: its address on the
+        // network, its name, and this phone's name in its list (privacy audit
+        // Dec 2: these outlived Sign out until the app was deleted).
+        host = ""
+        port = 3219
+        shopLabel = ""
+        phoneName = ""
+        for key in [Keys.host, Keys.port, Keys.shopLabel, Keys.phoneName] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 }
 
