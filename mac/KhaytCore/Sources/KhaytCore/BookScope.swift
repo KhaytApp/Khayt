@@ -238,12 +238,25 @@ public enum BookScope {
         if let settings = store["settings"] { out["settings"] = settings }
 
         for (collection, slice) in collections(owner: owner) {
-            guard case .array(let rows)? = store[collection] else {
+            guard case .array(var rows)? = store[collection] else {
                 // Absent on the Mac is not the same as withheld. Recording it as
                 // whole-and-empty is the truth: the phone has everything there is.
                 held[collection] = .init(whole: true, sent: 0, available: 0)
                 out[collection] = .array([])
                 continue
+            }
+            // Labour for a job the P&L does not count (voided, or not the
+            // business's) never counts (`lib/pnl-report.js` labourCounts). Left
+            // out here, before the slice, because the slice may leave the JOB
+            // out too, and labour with no job in the book counts (#2934 read).
+            if collection == "timeEntries" {
+                let out = jobsWithoutLabour(store)
+                if !out.isEmpty {
+                    rows = rows.filter { row in
+                        guard case .object(let e) = row, let job = idText(e["orderId"]), !job.isEmpty else { return true }
+                        return !out.contains(job)
+                    }
+                }
             }
             let kept: [JSONValue]
             var keptAfter: String?
@@ -271,7 +284,12 @@ public enum BookScope {
                 keptAfter = leftNewest.max()
                 kept = open + owing.prefix(owingCap) + closed.prefix(n)
             case .newest(let n):
-                kept = Array(rows.sorted { recency($0) > recency($1) }.prefix(n))
+                // The newest left behind says where the cut is (#2934 read):
+                // without it a phone cannot tell a period the slice reaches
+                // from one it does not, and every period said "On the Mac".
+                let sorted = rows.sorted { recency($0) > recency($1) }
+                kept = Array(sorted.prefix(n))
+                if sorted.count > n { keptAfter = recency(sorted[n]) }
             }
             held[collection] = .init(whole: kept.count == rows.count,
                                      sent: kept.count,
@@ -296,6 +314,40 @@ public enum BookScope {
 
         return (out, Taken(collections: held, omitted: omitted, takenAt: StoreWriter.iso(now),
                            meters: meters, metersHeld: metersHeld))
+    }
+
+    /// `lib/pnl-report.js` labourCounts, for the time log's cut: the ids of
+    /// the jobs whose labour does not count — voided, or not the business's
+    /// (`lib/business-scope.js` countsForBusiness). A stretch of work with no
+    /// job, or whose job is not in the book, counts.
+    static func jobsWithoutLabour(_ store: [String: JSONValue]) -> Set<String> {
+        guard case .array(let jobs)? = store["printLog"] else { return [] }
+        var out: Set<String> = []
+        for case .object(let o) in jobs {
+            guard let id = idText(o["id"]) else { continue }
+            if truthy(o["voidedAt"]) || o["nonBusiness"] == .bool(true) { out.insert(id) }
+        }
+        return out
+    }
+
+    /// `String(id)` as the JS does for a string or a whole number.
+    static func idText(_ v: JSONValue?) -> String? {
+        switch v {
+        case .string(let s)?: return s
+        case .number(let n)?: return n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n)
+        default: return nil
+        }
+    }
+
+    /// JavaScript truthiness, for a field the JS tests with `if (x)`.
+    static func truthy(_ v: JSONValue?) -> Bool {
+        switch v {
+        case nil, .null?: return false
+        case .bool(let b)?: return b
+        case .number(let n)?: return n != 0 && !n.isNaN
+        case .string(let s)?: return !s.isEmpty
+        default: return true
+        }
     }
 
     /// `KhaytMaintenance.hoursMeter` for every machine at once: the print time

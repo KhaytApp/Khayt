@@ -103,6 +103,65 @@ final class ReportsTests: XCTestCase {
         XCTAssertFalse(data.word("pnl.labour").isEmpty)
     }
 
+    /// #2934 read (5): the phone's figures for every period it reports are the
+    /// shared P&L's over the WHOLE book — cut by the real `BookScope.take`, not a
+    /// faked scope. The book is big enough to be cut (more than 200 finished
+    /// jobs), and holds labour logged late against an old VOIDED job the cut
+    /// leaves out, which the Mac does not count and the phone must not either.
+    func testThePhonesPeriodsAreTheWholeBooksPnl() async throws {
+        let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd"
+        let start = ISO8601DateFormatter().date(from: "2025-01-01T12:00:00Z")!
+        func day(_ i: Int) -> String { f.string(from: start.addingTimeInterval(Double(i) * 2.75 * 86_400)) }
+        var orders: [JSONValue] = (0..<260).map { job("J-\($0)", day($0), Double(80 + ($0 % 7) * 15)) }
+        guard case .object(var voided) = job("J-void", "2025-02-03", 400) else { return XCTFail() }
+        voided["voidedAt"] = .string("2025-02-10T09:00:00.000Z")
+        orders.append(.object(voided))
+        let full: [String: JSONValue] = [
+            "settings": .object(["currency": .string("SAR")]),
+            "printLog": .array(orders),
+            "expenses": .array((0..<12).map { m in
+                .object(["id": .string("E-\(m)"), "date": .string(String(format: "2026-%02d-03", m + 1)),
+                         "amount": .number(40), "category": .string("rent"), "rev": .number(1)])
+            }),
+            "wasteLog": .array((0..<40).map { i in
+                .object(["id": .string("W-\(i)"), "date": .string(day(i * 6)), "material": .string("PLA"),
+                         "weight": .number(20), "cost": .number(3), "rev": .number(1)])
+            }),
+            "timeEntries": .array([
+                .object(["id": .string("T-1"), "orderId": .string("J-255"), "date": .string("2026-11-20"),
+                         "hours": .number(2), "hourlyRate": .number(25), "rev": .number(1)]),
+                .object(["id": .string("T-2"), "date": .string("2026-11-21"), "hours": .number(1),
+                         "hourlyRate": .number(30), "rev": .number(1)]),
+                // Logged late against the voided job: the Mac's P&L leaves it out.
+                .object(["id": .string("T-void"), "orderId": .string("J-void"), "date": .string("2026-11-22"),
+                         "hours": .number(10), "hourlyRate": .number(25), "rev": .number(1)]),
+            ]),
+        ]
+        let cut = BookScope.take(from: full, now: now, owner: true)
+        XCTAssertEqual(cut.taken.collections["printLog"]?.whole, false, "the fixture must be cut to test the cut")
+        try book.replace(with: cut.store, scope: cut.taken)
+
+        let data = try await reader.reports(byMonth: true, language: "en", now: now,
+                                            calendar: Calendar(identifier: .gregorian), macHours: [:])
+        func rows(_ k: String) -> [JSONValue] { if case .array(let r)? = full[k] { return r }; return [] }
+        let engine = try await reader.sharedEngine()
+        let whole = try await engine.pnlStatement(PnlInputs(
+            orders: rows("printLog"), expenses: rows("expenses"), settings: ["currency": .string("SAR")],
+            clients: [], currencies: [:], now: now, granularity: "month", wasteLog: rows("wasteLog"),
+            inventory: [], machines: [], recentMonthlyHours: [:], timeEntries: rows("timeEntries")))
+        let reported = data.periods.compactMap { p in p.row.map { (p.key, $0) } }
+        XCTAssertTrue(reported.contains { $0.0 == "2026-11" }, "the cut reaches November, so it is reported")
+        for (key, row) in reported {
+            let expected = try XCTUnwrap(whole.rows.first { $0.period == key }, key)
+            XCTAssertEqual(row.revenue, expected.revenue, accuracy: 0.001, key)
+            XCTAssertEqual(row.labour ?? 0, expected.labour ?? 0, accuracy: 0.001, "\(key): labour")
+            XCTAssertEqual(row, expected, key)
+        }
+        let nov = try XCTUnwrap(reported.first { $0.0 == "2026-11" }?.1)
+        XCTAssertEqual(nov.labour ?? 0, 80, accuracy: 0.001, "2h × 25 + 1h × 30, and not the voided job's 10h")
+    }
+
     /// The time log is staff hours and pay: the Mac sends it to an owner
     /// phone only. A manager's book, without it, keeps Profit on the Mac.
     func testAManagersBookWithoutTheTimeLogKeepsProfitOnTheMac() async throws {

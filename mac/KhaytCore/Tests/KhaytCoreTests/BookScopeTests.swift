@@ -148,6 +148,21 @@ import KhaytCore
         }
     }
 
+    /// #2934 read: a `.newest` slice that cuts says where, so the phone can
+    /// tell a period the slice reaches from one it does not.
+    @Test("a newest slice that cuts says the newest day it left behind")
+    func newestSaysWhereItCut() {
+        let rows: [JSONValue] = (0..<1_003).map { i in
+            let day = String(format: "2026-%02d-%02d", 1 + (i / 28) % 12, 1 + i % 28)
+            return .object(["id": .string("w\(i)"), "date": .string(i < 3 ? "2020-01-0\(i + 1)" : day)])
+        }
+        let cut = BookScope.take(from: ["wasteLog": .array(rows)])
+        #expect(cut.taken.collections["wasteLog"]?.whole == false)
+        #expect(cut.taken.collections["wasteLog"]?.keptAfter == "2020-01-03", "the newest row left behind")
+        let small = BookScope.take(from: ["wasteLog": .array(Array(rows.prefix(10)))])
+        #expect(small.taken.collections["wasteLog"]?.keptAfter == nil, "a whole slice has no cut")
+    }
+
     @Test("expenses: the newest by day, wherever a row sits in the list")
     func newestExpensesByDayNotPosition() {
         // 1,200 expenses newest-first, then a recent one folded in at the END —
@@ -171,7 +186,13 @@ import KhaytCore
         #expect(kept.count == 1_000)
         #expect(ids.contains("LATE-FOLD"))
         #expect(!ids.contains("E1199"))
-        #expect(cut.taken.collections["expenses"] == .init(whole: false, sent: 1_000, available: 1_201))
+        // The newest row left behind is E999 (LATE-FOLD and E0…E998 travel),
+        // and the slice says so, so a period after it is known to be whole.
+        guard case .object(let left) = rows[999], case .string(let leftDay)? = left["date"] else {
+            Issue.record("no E999"); return
+        }
+        #expect(cut.taken.collections["expenses"] == .init(whole: false, sent: 1_000, available: 1_201,
+                                                           keptAfter: leftDay))
     }
 
     @Test("a product travels with its small pictures but without the Mac's file paths")
