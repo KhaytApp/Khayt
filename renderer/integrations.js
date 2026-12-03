@@ -2311,33 +2311,14 @@ function trackShipment(trackingNumber, carrier) {
     if (who.clientId) return { clientId: who.clientId, suggestion: null };
     // The same requester again while their first request still waits for the
     // shop's answer: the customer made for that one, not one more duplicate.
-    const again = looksLike ? madeForPending(p, W) : null;
-    if (again) return { clientId: again.madeClientId, suggestion: { ...looksLike, madeClientId: again.madeClientId, madeAs: again.madeAs } };
+    // lib/webstore-order.js madeForPending, the Mac's rule too.
+    const again = looksLike ? W.madeForPending(p, { clients, printLog }) : null;
+    if (again) return { clientId: again.clientId, suggestion: { ...looksLike, madeClientId: again.clientId, madeAs: again.madeAs } };
     const created = { id: uid('CLI'), ...who.create, source: 'online' };
     // What it was made as, for madeCustomerUntouched when the shop Links.
     const { id: _madeId, ...madeAs } = created;
     clients.push(created);
     return { clientId: created.id, suggestion: looksLike ? { ...looksLike, madeClientId: created.id, madeAs } : null };
-  }
-
-  /**
-   * A customer an earlier import made for a request whose "looks like" is still
-   * unanswered, with this request's exact email or phone (the country kept,
-   * `phoneKey`). Null when there is none.
-   */
-  function madeForPending(p, W) {
-    const { email, phone } = W.contactOf(p);
-    const key = W.phoneKey(phone);
-    for (const o of printLog) {
-      const s = pendingSuggestion(o);
-      if (!s || !s.madeClientId || o.clientId !== s.madeClientId) continue;
-      const made = clients.find((c) => c && c.id === s.madeClientId);
-      if (!made) continue;
-      const sameEmail = email && String(made.email || '').trim().toLowerCase() === email;
-      const samePhone = key && W.phoneKey(made.phone) === key;
-      if (sameEmail || samePhone) return { madeClientId: made.id, madeAs: s.madeAs };
-    }
-    return null;
   }
 
   /** lib/webstore-order.js, however this file was loaded. */

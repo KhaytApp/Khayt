@@ -332,3 +332,17 @@ test('quote follow-ups skip a job whose "looks like" is unanswered (lib/quote-fo
   assert.equal(F.selectQuotesDueForFollowUp([{ ...quote, contactSuggestion: sug }], settings, now, [SARA]).length, 0);
   assert.equal(F.selectQuotesDueForFollowUp([{ ...quote, contactSuggestion: sug }], settings, now).length, 0, 'the Mac\'s three-argument call skips it too');
 });
+
+test('madeForPending (shared): exact email or country-kept phone, only while the first is unanswered', () => {
+  const made = { id: 'CLI-m', ...MADE_AS, phone: '0501234567' };
+  const job = { id: 'Q1', clientId: 'CLI-m', contactSuggestion: { clientId: 'CLI-sara', madeClientId: 'CLI-m', madeAs: { ...MADE_AS, phone: '0501234567' } } };
+  const store = { clients: [{ ...SARA }, made], printLog: [job] };
+  assert.deepEqual(W.madeForPending(qf({ email: 'SARA@example.com' }), store), { clientId: 'CLI-m', madeAs: { ...MADE_AS, phone: '0501234567' } });
+  assert.equal(W.madeForPending(qf({ phone: '+966 50 123 4567' }), store).clientId, 'CLI-m');
+  assert.equal(W.madeForPending(qf({ phone: '+971 50 123 4567' }), store), null, 'another country');
+  assert.equal(W.madeForPending(qf({ name: 'A stranger' }), store), null, 'a name alone');
+  assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), { ...store, printLog: [{ ...job, clientId: 'CLI-sara' }] }), null, 'linked: not pending');
+  assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), { ...store, printLog: [{ ...job, contactSuggestion: undefined }] }), null, 'answered');
+  assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), { clients: [made], printLog: [job] }), null, 'the customer it looked like is gone');
+  assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), {}), null);
+});

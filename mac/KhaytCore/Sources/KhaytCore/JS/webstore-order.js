@@ -275,6 +275,47 @@
     return keys.every((k) => same(made[k], madeAs[k]));
   }
 
+  /** `lib/quote-followup.js`, however this file was loaded. */
+  function followUpApi() {
+    if (global.KhaytQuoteFollowUp) return global.KhaytQuoteFollowUp;
+    try { return require('./quote-followup.js'); } catch (e) { return null; }
+  }
+
+  /**
+   * The customer an earlier import made for the SAME requester, while that
+   * request's "looks like" is still unanswered: a repeat request reuses it
+   * instead of making one more duplicate. One rule for the desktop and the Mac.
+   *
+   * `store` is `{ clients, printLog }`. A match is the payload's exact email
+   * (any case) or its phone as `phoneKey` reads it (the country kept), against
+   * a customer that a job is still on (`job.clientId ===
+   * contactSuggestion.madeClientId`) and whose suggestion is pending
+   * (lib/quote-followup.js contactSuggestionPending). A name alone never
+   * matches.
+   *
+   * Returns `{ clientId, madeAs }` (madeAs copied from that job's suggestion,
+   * for madeCustomerUntouched later), or null.
+   */
+  function madeForPending(payload, store) {
+    const st = store || {};
+    const { email, phone } = contactOf(payload);
+    const key = phoneKey(phone);
+    if (!email && !key) return null;
+    const clients = Array.isArray(st.clients) ? st.clients : [];
+    const F = followUpApi();
+    for (const o of Array.isArray(st.printLog) ? st.printLog : []) {
+      const s = o && o.contactSuggestion;
+      if (!s || !str(s.madeClientId) || str(o.clientId) !== str(s.madeClientId)) continue;
+      if (!F || !F.contactSuggestionPending(o, clients)) continue;
+      const made = clients.find((c) => c && str(c.id) === str(s.madeClientId));
+      if (!made) continue;
+      if ((email && lower(made.email) === email) || (key && phoneKey(made.phone) === key)) {
+        return { clientId: str(made.id), madeAs: s.madeAs && typeof s.madeAs === 'object' ? { ...s.madeAs } : null };
+      }
+    }
+    return null;
+  }
+
   /** `lib/privacy.js`, however this file was loaded. */
   function privacyApi() {
     if (global.KhaytPrivacy) return global.KhaytPrivacy;
@@ -584,7 +625,7 @@
 
   const api = {
     PLATFORMS, PAID_WHEN_PLACED,
-    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf, madeCustomerUntouched, madeClientRemovable,
+    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf, madeCustomerUntouched, madeClientRemovable, madeForPending,
     storeStatusOf, scopedRef, statusFor, fingerprint, pending,
     linePrices, paidTotal,
   };
