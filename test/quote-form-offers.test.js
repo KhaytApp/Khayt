@@ -84,8 +84,8 @@ test('the picker: groups Inventory by material, and saves the ticked colours of 
 
 test('Dismiss on a several-file request: a confirm naming every file, then level 4; one file stays at 3', () => {
   const src = fs.readFileSync(path.join(ROOT, 'renderer/integrations.js'), 'utf8');
-  const d = src.slice(src.indexOf("querySelectorAll('[data-intake-dismiss]')"), src.indexOf("querySelectorAll('[data-intake-dismiss]')") + 1600);
-  assert.match(d, /files\.length > 1[\s\S]*confirmModal\(t\('intake\.dismiss_files_q'[\s\S]*dismissIntake\(btn\.dataset\.intakeDismiss, c, false, 4\)/);
+  const d = src.slice(src.indexOf("querySelectorAll('[data-intake-dismiss]')"), src.indexOf("querySelectorAll('[data-intake-dismiss]')") + 2200);
+  assert.match(d, /listed\.length > 1[\s\S]*confirmModal\(t\('intake\.dismiss_files_q'[\s\S]*dismissIntake\(btn\.dataset\.intakeDismiss, c, false, 4\)/);
   assert.match(d, /else \{[\s\S]*dismissIntake\(btn\.dataset\.intakeDismiss, c\);/);
   const en = fs.readFileSync(path.join(ROOT, 'renderer/locales/en.js'), 'utf8');
   assert.match(en, /"intake\.dismiss_files_q": "Dismiss this request\? This also deletes the customer's \{n\} model files from Khayt Cloud:\\n\{names\}"/);

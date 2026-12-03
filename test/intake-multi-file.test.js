@@ -51,6 +51,7 @@ function stubApp(takeFile) {
   global.window.hubAPI = {
     cloudIntakeTakeFile: async (o) => { calls.push(['take', o.file.id || '']); return takeFile(o); },
     cloudIntakeDelete: async (o) => { calls.push(['delete', o.fileLevel || 3]); return { ok: true }; },
+    deleteOrderFile: async (f) => { calls.push(['discard', f]); return true; },
   };
   Object.assign(global, {
     printLog: [], clients: [], saveAll() {}, toast() {}, switchTab() {},
@@ -60,11 +61,16 @@ function stubApp(takeFile) {
   require('../lib/quote-form-intake.js');
   require('../renderer/currency.js');
   require('../lib/print-rates.js'); require('../lib/calculator-cost.js'); require('../lib/pricing.js');
+  require('../lib/quote-sheet.js'); require('../lib/colour-name.js');
   Object.assign(global, {
+    // Real colour data (#2948 read): `color` is the HEX, `colourVariant` the name. An EMPTY spool,
+    // dearer than any, must never be the one a job is costed with.
     inventory: [
-      { id: 'P-RED', material: 'PETG', color: 'Red', cost: 120, spoolWeight: 1000 },
-      { id: 'P-BLK', material: 'PETG', color: 'Black', cost: 90, spoolWeight: 1000 },
-      { id: 'PLA', material: 'PLA', color: 'White', cost: 60, spoolWeight: 1000 },
+      { id: 'P-RED', material: 'PETG', colourVariant: 'Red', color: '#C8283C', cost: 120, spoolWeight: 1000, weight: 600 },
+      { id: 'P-BLK', material: 'PETG', colourVariant: 'Black', color: '#1A1A1A', cost: 90, spoolWeight: 1000, weight: 800 },
+      { id: 'P-EMPTY', material: 'PETG', colourVariant: 'Gold', color: '#D4AF37', cost: 400, spoolWeight: 1000, weight: 0 },
+      { id: 'P-GRN', material: 'PETG', color: '#2F6B3A', cost: 70, spoolWeight: 1000, weight: 500 },
+      { id: 'PLA', material: 'PLA', colourVariant: 'White', color: '#F4F4F4', cost: 60, spoolWeight: 1000, weight: 900 },
     ],
     printers: [{ id: 'PR1', wearRate: 1, powerDraw: 0, elecRate: 0, prepTime: 0, postTime: 0, laborRate: 0, failureRate: 0 }],
     settings: { lanApi: { intakeQuote: { filamentId: 'PLA', presetId: 'PR1' } } },
@@ -104,7 +110,7 @@ test('the chosen material without a colour match costs at the dearest per kg of 
   const req = { ...THREE, id: 'IN4', payload: { ...THREE.payload, choice: { material: { id: 'o1', name: 'petg' }, color: 'Glow green', colorOther: true }, files: [THREE.payload.files[0]] } };
   assert.equal(await importIntakeAsQuote(req, CLOUD), true);
   const o = global.printLog[0];
-  assert.equal(o.parts[0].filamentId, 'P-RED', 'the dearest PETG (120/kg over 90/kg)');
+  assert.equal(o.parts[0].filamentId, 'P-RED', 'the dearest PETG WITH FILAMENT LEFT (120/kg; the empty 400/kg spool is skipped)');
   assert.match(o.notes, /intake\.other_colour\{"text":"Glow green"\}/);
   const other = { ...THREE, id: 'IN5', payload: { ...THREE.payload, choice: { material: null, other: true, otherMaterial: 'Wood fill' }, files: [THREE.payload.files[0]] } };
   assert.equal(await importIntakeAsQuote(other, CLOUD), true);
@@ -116,7 +122,7 @@ test('one of three files fails its check: nothing is created and nothing is dele
   const calls = stubApp((o) => (o.file.id === 'f2' ? { ok: false, error: 'The model file does not match what the customer sent' } : attach(o)));
   const { importIntakeAsQuote } = require('../renderer/integrations.js');
   assert.equal(await importIntakeAsQuote({ ...THREE, id: 'IN6' }, CLOUD), false);
-  assert.deepEqual(calls, [['take', 'f1'], ['take', 'f2']], 'stops at the failure; no delete');
+  assert.deepEqual(calls, [['take', 'f1'], ['take', 'f2'], ['discard', 'f-f1.stl']], 'stops at the failure; the file already saved is removed; no delete');
   assert.equal(global.printLog.length, 0);
 });
 
@@ -126,4 +132,31 @@ test('a single-file request is as before: the first file, no id, deleted at leve
   const one = { id: 'IN7', payload: { source: 'quote-form', title: 'Bracket', file: { name: 'bracket.stl', sha256: 'aa' } } };
   assert.equal(await importIntakeAsQuote(one, CLOUD), true);
   assert.deepEqual(calls, [['take', ''], ['delete', 3]]);
+});
+
+test('#2948 read: the customer\'s colour is matched by NAME (colourOf), on a spool with filament left', async () => {
+  stubApp(attach);
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  const pick = (color, id) => ({ ...THREE, id, payload: { ...THREE.payload, choice: { material: { id: 'o1', name: 'PETG' }, color }, files: [THREE.payload.files[0]] } });
+  assert.equal(await importIntakeAsQuote(pick('Black', 'IN8'), CLOUD), true);
+  assert.equal(global.printLog[0].parts[0].filamentId, 'P-BLK', 'Black by its colourVariant, not the dearest');
+  assert.equal(await importIntakeAsQuote(pick('Dark green', 'IN9'), CLOUD), true);   // lib/colour-name.js's name for #2F6B3A
+  assert.equal(global.printLog[0].parts[0].filamentId, 'P-GRN', 'a spool with no name: named from its hex, as the form offered it');
+  assert.equal(await importIntakeAsQuote(pick('Gold', 'IN10'), CLOUD), true);
+  assert.equal(global.printLog[0].parts[0].filamentId, 'P-RED', 'Gold is empty: the dearest WITH filament');
+});
+
+test('#2948 read: a retried several-file import (the quote already made) deletes at level 4', async () => {
+  const calls = stubApp(attach);
+  const { importIntakeAsQuote } = require('../renderer/integrations.js');
+  global.printLog = [{ id: 'QUO-X', intakeId: 'IN11' }];
+  assert.equal(await importIntakeAsQuote({ ...THREE, id: 'IN11' }, CLOUD), true);
+  assert.deepEqual(calls, [['delete', 4]], 'no download again, and level 4 (it was 3: 409 needs 4, stuck for ever)');
+});
+
+test('#2948 read: Dismiss counts EVERY listed file for the level, an expired one included', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'integrations.js'), 'utf8');
+  const d = src.slice(src.indexOf("querySelectorAll('[data-intake-dismiss]')"), src.indexOf("querySelectorAll('[data-intake-dismiss]')") + 2000);
+  assert.match(d, /const listed = [^\n]*\.filter\(Boolean\)/);
+  assert.match(d, /if \(listed\.length > 1\)/);
 });

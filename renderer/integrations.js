@@ -2289,11 +2289,14 @@ function trackShipment(trackingNumber, carrier) {
           btn.addEventListener('click', async () => {
             const it = byId(btn.dataset.intakeDismiss);
             const p = (it && it.payload) || {};
-            const files = (Array.isArray(p.files) && p.files.length ? p.files : [p.file]).filter((f) => f && !intakeFileExpired(f));
-            // Several files (khayt-cloud #237): the confirm names every one and says they are deleted
-            // from Khayt Cloud; only then is the delete sent at level 4 — the shop deliberately
-            // deleting its own request (Dev Hub, Dec 3). Enter never confirms; Cancel is first.
-            if (files.length > 1) {
+            // EVERY listed file counts for the level, expired or not (#2948 read): the cloud counts its
+            // own list, so one expired file made this send 3 and get a 409.
+            const listed = (Array.isArray(p.files) && p.files.length ? p.files : [p.file]).filter(Boolean);
+            const files = listed.filter((f) => !intakeFileExpired(f));
+            // Several files (khayt-cloud #237): the confirm names every one still kept and says they
+            // are deleted from Khayt Cloud; only then is the delete sent at level 4 — the shop
+            // deliberately deleting its own request (Dev Hub, Dec 3). Enter never confirms; Cancel is first.
+            if (listed.length > 1) {
               const names = files.map((f) => '• ' + (f.name || 'model')).join('\n');
               if (!(await confirmModal(t('intake.dismiss_files_q', { n: files.length, names }), { danger: true }))) return;
               await dismissIntake(btn.dataset.intakeDismiss, c, false, 4);
@@ -2366,8 +2369,14 @@ function trackShipment(trackingNumber, carrier) {
     const low = (s) => String(s || '').trim().toLowerCase();
     let item = null;
     if (choice && choice.material) {
-      const same = inv.filter((i) => i && low(i.material) === low(choice.material) && costOf(i) > 0);
-      item = (choice.color && !choice.colorOther && same.find((i) => low(i.color) === low(choice.color)))
+      // Only spools with filament left, and a spool's colour read as the form offered it
+      // (lib/quote-sheet.js colourOf: its name, else a name for its hex): `i.color` is a HEX, and
+      // compared with the customer's colour NAME it never matched (#2948 read).
+      const QS = global.KhaytQuoteSheet, CN = global.KhaytColourName;
+      const lang = (global.i18n && global.i18n.current) || 'en';
+      const colourOf = (i) => (QS && QS.colourOf ? QS.colourOf(i, { colourName: (hex) => (CN ? CN.colourName(hex, lang) : null) }) : String(i.colourVariant || ''));
+      const same = inv.filter((i) => i && low(i.material) === low(choice.material) && costOf(i) > 0 && +i.weight > 0);
+      item = (choice.color && !choice.colorOther && same.find((i) => low(colourOf(i)) === low(choice.color)))
         || same.slice().sort((a, b) => costOf(b) / weightOf(b) - costOf(a) / weightOf(a))[0] || null;
     }
     if (!item && cfg.filamentId) item = inv.find((i) => i && i.id === cfg.filamentId) || null;
@@ -2547,7 +2556,10 @@ function trackShipment(trackingNumber, carrier) {
       const saved = await intakeSavedToDisk();
       if (saved === false) return { ok: false, code: 'write' };
       if (automatic && saved !== true) return { ok: false, code: 'unconfirmed', jobId: had.id };
-      return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true) };
+      // Several files: level 4 here too (#2948 read). A retried import (the quote made, its delete
+      // refused or unconfirmed) sent 3, the cloud answered 409 needs 4, and the request stayed for ever.
+      const several = Q && Q.fileMetas ? Q.fileMetas(p).length > 1 : false;
+      return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
     }
     const now = new Date();
     const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
@@ -2578,11 +2590,11 @@ function trackShipment(trackingNumber, carrier) {
         url: c.url, shopId: c.shopId, token: c.token, id: it.id, orderId,
         file: { name: meta.name, bytes: meta.bytes >= 0 ? meta.bytes : undefined, sha256: meta.sha256, ...(meta.id ? { id: meta.id } : {}) },
       });
-      if (!r || !r.ok) return { ok: false, code: 'file', error: (r && r.error) || 'failed' };
+      if (!r || !r.ok) { await discardTaken(attachedFiles); return { ok: false, code: 'file', error: (r && r.error) || 'failed' }; }
       if (r.gone) {
         // Gone well before the date the cloud gave for it: a storage fault,
         // and the file may still turn up. Left for a person to decide.
-        if (automatic && Q && Q.goneEarly(meta, now.getTime())) return { ok: false, code: 'missing-early' };
+        if (automatic && Q && Q.goneEarly(meta, now.getTime())) { await discardTaken(attachedFiles); return { ok: false, code: 'missing-early' }; }
         fileGone = true;
         goneNames.push(meta.name);
       } else {
@@ -2707,6 +2719,16 @@ function trackShipment(trackingNumber, carrier) {
     // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
     // several-file request at level 4, which only this path sends (khayt-cloud #237).
     return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
+  }
+
+  /**
+   * The files an import already saved, removed when a later one fails (#2948 read): nothing is
+   * created, so nothing refers to them, and each retry would otherwise leave another copy behind.
+   */
+  async function discardTaken(attached) {
+    for (const f of attached || []) {
+      try { if (f && f.filename && window.hubAPI && window.hubAPI.deleteOrderFile) await window.hubAPI.deleteOrderFile(f.filename); } catch (_) { /* best effort */ }
+    }
   }
 
   /** The pending save, written now: true (confirmed), false (failed) or undefined (this Khayt's save cannot say). */
