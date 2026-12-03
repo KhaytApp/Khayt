@@ -15115,6 +15115,11 @@ public actor KhaytEngine {
         public let keepGiftCardIds: [String]
         /// Whether a full erase blanks `clientId` on the loyalty-ledger rows.
         public let unlinkLoyaltyLedger: Bool
+        /// Jobs whose "looks like <customer>?" question names this customer —
+        /// as the one made for the request or the one it looked like (#2961).
+        /// The question goes, in both modes: it holds the requester's own
+        /// name, email and phone (`madeAs`). Nil from a lib before it.
+        public let clearSuggestionOrderIds: [String]?
         public let counts: Counts
     }
 

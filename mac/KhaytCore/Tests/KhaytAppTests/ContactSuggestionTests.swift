@@ -202,3 +202,53 @@ extension LibraryEditPerfTests {
         }
     }
 }
+
+/// Erasing a customer also takes off a "looks like <customer>?" question
+/// that names them — it holds the requester's own name, email and phone
+/// (`lib/privacy.js planClientErasure clearSuggestionOrderIds`, #2961). In
+/// both modes, as the customer it looked like or the one made for it; Undo
+/// puts it back.
+extension CustomerPrivacyTests {
+
+    static func bookWithAsk() -> [String: JSONValue] {
+        var root = Self.book()
+        guard case .array(var jobs)? = root["printLog"] else { return root }
+        // A request filed on Hind's record (made for it) that looked like Nouf.
+        jobs.append(.object([
+            "id": .string("J-ASK"), "status": .string("quote"), "client": .string("N."),
+            "clientId": .string("C2"), "project": .string("Bracket"),
+            "contactSuggestion": .object([
+                "clientId": .string("C1"), "name": .string("Nouf"), "matched": .string("email"),
+                "preselect": .bool(false), "madeClientId": .string("C2"),
+                "madeAs": .object(["nameEn": .string("Hind"), "email": .string("hind@example.com")]),
+            ]),
+        ]))
+        root["printLog"] = .array(jobs)
+        return root
+    }
+
+    @Test("erasing the customer a request LOOKED LIKE takes the question off, in both modes; Undo puts it back")
+    func eraseClearsTheQuestion() async throws {
+        for full in [false, true] {
+            let url = try DeleteJobsAndCustomersTests.scratch(Self.bookWithAsk())
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            let erased = try #require(try await Self.erase("C1", full: full, at: url))
+            #expect(erased.suggestions["J-ASK"] != nil)
+            #expect(try Self.job(try DeleteJobsAndCustomersTests.onDisk(url), "J-ASK")["contactSuggestion"] == nil,
+                    "the requester's details stayed on the job after the erase (full: \(full))")
+            try await StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+                Shop.applyCustomerUnerase(to: &root, erased)
+            }
+            #expect(try Self.job(try DeleteJobsAndCustomersTests.onDisk(url), "J-ASK")["contactSuggestion"] != nil,
+                    "Undo did not put the question back")
+        }
+    }
+
+    @Test("erasing the customer MADE for a request takes its question off too")
+    func eraseMadeCustomerClearsTheQuestion() async throws {
+        let url = try DeleteJobsAndCustomersTests.scratch(Self.bookWithAsk())
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        _ = try #require(try await Self.erase("C2", full: false, at: url))
+        #expect(try Self.job(try DeleteJobsAndCustomersTests.onDisk(url), "J-ASK")["contactSuggestion"] == nil)
+    }
+}
