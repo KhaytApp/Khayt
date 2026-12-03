@@ -197,6 +197,10 @@ struct RuleSettingsGuardTests {
             }
         }
         // `print-library-tier` only says the word in a comment.
-        #expect(naming == ["print-library-tier", "settings-edit", "store", "store-secret-paths"])
+        // `library-dedupe` reads and writes `settings.printLibrary.locatedHere`
+        // (which models live on this computer). It is reached only through
+        // `libraryDedupeApply` / `Restore`, which hand it the WHOLE settings
+        // from inside the write — never a `trimmed` rule's copy.
+        #expect(naming == ["library-dedupe", "print-library-tier", "settings-edit", "store", "store-secret-paths"])
     }
 }

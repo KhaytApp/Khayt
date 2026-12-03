@@ -12,12 +12,17 @@ import KhaytCore
 /// Back to Library returns to the grid as it was. Reached from View ▸ Library
 /// Health and from the bottom of the Show menu.
 ///
-/// Nothing is changed by looking. Nothing is ever merged.
+/// Nothing is changed by looking. Duplicates are merged only from their
+/// side-by-side compare (`DuplicateCompareView`), by the shop's own Keep /
+/// Delete checks and an Apply that says what it will do; deleted files go to
+/// the Trash, and Undo puts them and every link back.
 struct LibraryHealthView: View {
     @Bindable var shop: Shop
     @State private var askMeasureOnline = false
     /// A group's model list opened past its first few.
     @State private var opened: Set<LibraryHealth.Kind> = []
+    /// The duplicate group open side by side (`DuplicateCompareView`).
+    @State private var comparing: DuplicateCompare?
 
     static let shown = 5
 
@@ -27,6 +32,19 @@ struct LibraryHealthView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                // The last merge, and its Undo: the files back from the Trash
+                // and every link put back (`Shop.undoLibraryMerge`).
+                if let merge = shop.lastLibraryMerge {
+                    HStack(spacing: 10) {
+                        Label(w.callIt("mac.dup_done", ["n": .number(Double(merge.deleted.count))]),
+                              systemImage: "checkmark.circle")
+                            .font(.callout)
+                        Spacer(minLength: 8)
+                        Button(w.callIt("mac.dup_undo")) { Task { await shop.undoLibraryMerge() } }
+                            .disabled(!shop.canWrite)
+                    }
+                    .card(rail: Khayt.done)
+                }
                 if let note = shop.libraryHealthNote {
                     Label(note, systemImage: "info.circle")
                         .font(.callout).foregroundStyle(.secondary)
@@ -59,6 +77,9 @@ struct LibraryHealthView: View {
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
             Task { await shop.checkLibraryHealth() }
+        }
+        .sheet(item: $comparing) { compare in
+            DuplicateCompareView(shop: shop, compare: compare) { comparing = nil }
         }
         .confirmationDialog(w.callIt("mac.measure_online_q"), isPresented: $askMeasureOnline) {
             Button(w.callIt("mac.measure_online")) { Task { await shop.measureOnlineFromHealth() } }
@@ -152,9 +173,18 @@ struct LibraryHealthView: View {
             let sets = all ? group.clusters : Array(group.clusters.prefix(Self.shown))
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
-                    Text(set.map { titles[$0] ?? $0 }.joined(separator: "  \u{2194}  "))
-                        .font(.callout).lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 8) {
+                        Text(set.map { titles[$0] ?? $0 }.joined(separator: "  \u{2194}  "))
+                            .font(.callout).lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        // Each copy in its own column, with a Keep / Delete check.
+                        Button(w.callIt("mac.lh_side_by_side")) {
+                            comparing = DuplicateCompare(ids: set, kind: group.kind)
+                        }
+                        .controlSize(.small)
+                        .disabled(!shop.canWrite)
+                    }
                 }
             }
             more(group, total: group.clusters.count)
