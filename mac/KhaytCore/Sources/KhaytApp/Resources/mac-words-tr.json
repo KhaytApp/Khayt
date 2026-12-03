@@ -2708,6 +2708,7 @@
  "mac.sample": "Örnek veri",
  "mac.sample_read_only": "Bu, göz atmak için örnek dükkân. Eklemek için kendi defterinizi açın.",
  "mac.save_pdf": "PDF Kaydet",
+ "mac.owed_for_desktop": "{n} güncelleme Windows uygulamasını bekliyor: yalnızca onun gönderdiği webhook’lar, filament düşümleri ve durum sayfaları. Saklanır ve bu dükkânı bir sonraki açışında gönderilir.",
  "mac.save_quote": "Teklif olarak kaydet",
  "mac.save_zero_do": "0 Olarak Kaydet",
  "mac.save_zero_new": "Bu ürün bedavaya satılır ve bedavaya teklif edilir.",

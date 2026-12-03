@@ -222,6 +222,7 @@ extension Shop {
     nonisolated static let owedTypesSent: Set<String> = ["telegram", "email", "republish_portal", "customer_update"]
 
     func drainOwedMessages(send: ((OwedSend) async -> Bool)? = nil) async {
+        if case .array(let l)? = settingsDict["lanOwed"], !l.isEmpty {} else { owedForDesktop = 0 }
         guard let engine, let build = source.build, StoreLock.weOwnIt(build),
               case .array(let list)? = settingsDict["lanOwed"], !list.isEmpty else { return }
         let deliver: (OwedSend) async -> Bool = send ?? { [weak self] one in
@@ -270,6 +271,10 @@ extension Shop {
         }
         let nowDate = owedNow()
         let nowMs = nowDate.timeIntervalSince1970 * 1000
+        // Owed effects only the desktop runs, still in the list (said in
+        // Settings ▸ Integrations; never dropped).
+        var waitingForDesktop = 0
+        defer { owedForDesktop = waitingForDesktop }
         for case .object(let entry) in list {
             guard let orderId = Self.plainString(entry["orderId"]), case .array(let effects)? = entry["effects"] else { continue }
             let job = orderRows.first { Self.recordId($0) == orderId }.flatMap(Self.asObject)
@@ -281,15 +286,15 @@ extension Shop {
             for case .object(let e) in ordered {
                 guard let id = Self.plainString(e["id"]), let type = Self.plainString(e["type"]),
                       e["failed"] == nil, !owedInFlight.contains(id) else { continue }
-                // A TYPE THIS APP DOES NOT SEND (an `accounting` push, a kind
-                // added since): skipped, it sat in `lanOwed` for ever, counted
-                // against the list's cap, and pushed real messages out of it
-                // (#2926 read, #63). It is done here, with a line saying which
-                // — nothing this drain could ever do would send it.
+                // A TYPE THIS DRAIN DOES NOT RUN — a webhook, a filament or
+                // packaging deduction (exactly once), a status-page export, an
+                // approval — is the DESKTOP's to deliver: it shares this book
+                // and drains the same list whenever it holds it. Never marked
+                // done here, never dropped (#2964 read, HIGH): doing so lost
+                // deductions and webhooks. It is left owed, and COUNTED, so
+                // the shop sees what waits for the other app.
                 guard Self.owedTypesSent.contains(type) else {
-                    claim(id)
-                    Self.owedLog.notice("owed \(type, privacy: .public) for \(orderId, privacy: .public) is not sent from this Mac; marked done")
-                    done.append(id)
+                    waitingForDesktop += 1
                     continue
                 }
                 // Claimed at once, before any await: two drains must never

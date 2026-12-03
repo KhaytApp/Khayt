@@ -2708,6 +2708,7 @@
  "mac.sample": "Données d’exemple",
  "mac.sample_read_only": "Ceci est l’atelier d’exemple, pour découvrir. Ouvrez votre propre livre pour y ajouter des éléments.",
  "mac.save_pdf": "Enregistrer le PDF",
+ "mac.owed_for_desktop": "{n} mises à jour attendent l’app Windows : webhooks, déductions de filament et pages d’état qu’elle seule envoie. Elles sont conservées et partent la prochaine fois qu’elle ouvre cette boutique.",
  "mac.save_quote": "Enregistrer comme devis",
  "mac.save_zero_do": "Enregistrer à 0",
  "mac.save_zero_new": "Ce produit serait vendu et devisé pour rien.",

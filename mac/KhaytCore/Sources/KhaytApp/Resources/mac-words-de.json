@@ -2708,6 +2708,7 @@
  "mac.sample": "Beispieldaten",
  "mac.sample_read_only": "Dies ist der Beispiel-Shop zum Umsehen. Öffnen Sie Ihr eigenes Geschäftsbuch, um etwas hinzuzufügen.",
  "mac.save_pdf": "PDF speichern",
+ "mac.owed_for_desktop": "{n} Aktualisierungen warten auf die Windows-App: Webhooks, Filamentabbuchungen und Statusseiten, die nur sie sendet. Sie bleiben erhalten und gehen raus, wenn sie diesen Shop das nächste Mal öffnet.",
  "mac.save_quote": "Als Angebot speichern",
  "mac.save_zero_do": "Mit 0 speichern",
  "mac.save_zero_new": "Dieses Produkt würde umsonst verkauft und angeboten.",

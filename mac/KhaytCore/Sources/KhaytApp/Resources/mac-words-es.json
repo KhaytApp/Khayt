@@ -2708,6 +2708,7 @@
  "mac.sample": "Datos de ejemplo",
  "mac.sample_read_only": "Este es el taller de ejemplo, para echar un vistazo. Abre tu propio libro para añadirle cosas.",
  "mac.save_pdf": "Guardar PDF",
+ "mac.owed_for_desktop": "{n} actualizaciones esperan a la app de Windows: webhooks, descuentos de filamento y páginas de estado que solo ella envía. Se conservan y salen la próxima vez que abra esta tienda.",
  "mac.save_quote": "Guardar como presupuesto",
  "mac.save_zero_do": "Guardar a 0",
  "mac.save_zero_new": "Este producto se vendería y presupuestaría por nada.",

@@ -66,15 +66,18 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("an owed type this Mac does not send (accounting) is marked done, never held in the list for ever (#63)")
-    @MainActor func unknownTypeIsDone() async throws {
+    @Test("what only the DESKTOP runs — a deduction, a webhook, any other type — survives a Mac drain, counted (#2964 read)")
+    @MainActor func desktopTypesSurviveAMacDrain() async throws {
         var root = try await Self.movedBook()
-        // Beside the Telegram message the move owes, a kind this app never sends.
+        // Beside the Telegram message the move owes: a type the shared outbox
+        // does not know, and two it owes that only the desktop's drain sends.
         guard case .object(var s)? = root["settings"], case .array(var list)? = s["lanOwed"],
               case .object(var entry)? = list.first, case .array(var effects)? = entry["effects"] else {
             Issue.record("the moved book owes nothing"); return
         }
         effects.append(.object(["id": .string("owed-accounting-1"), "type": .string("accounting")]))
+        effects.append(.object(["id": .string("owed-deduct-1"), "type": .string("deduct_filament")]))
+        effects.append(.object(["id": .string("owed-webhook-1"), "type": .string("order_webhook")]))
         entry["effects"] = .array(effects)
         list[0] = .object(entry)
         s["lanOwed"] = .array(list)
@@ -87,9 +90,13 @@ extension LibraryEditPerfTests {
             }
             #expect(kinds == ["telegram"], Comment(rawValue: "\(kinds)"))
             let after = try Self.settingsOnDisk(url)
-            #expect(!Self.owed(after).contains { $0["id"] == .string("owed-accounting-1") },
-                    "an owed type this Mac cannot send is still held")
-            #expect(Self.owed(after).isEmpty)
+            // Telegram went; everything else is the desktop's, untouched and counted.
+            let left = Set(Self.owed(after).compactMap { Shop.plainString($0["id"]) })
+            #expect(left == ["owed-accounting-1", "owed-deduct-1", "owed-webhook-1"],
+                    Comment(rawValue: "a Mac drain dropped what the desktop delivers: \(left)"))
+            #expect(Self.owed(after).allSatisfy { $0["retry"] == nil && $0["failed"] == nil },
+                    "a Mac drain used a try on what it never runs")
+            #expect(shop.owedForDesktop == 3)
             await shop.settleLibraryWrites()
         }
     }
@@ -276,6 +283,28 @@ extension LibraryEditPerfTests {
             #expect(sends == 1)
             let left = try Self.settingsOnDisk(url)
             #expect(Self.owed(left).isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    /// #2926 read, 4: the switch turned on DURING a send. The sender's refusal
+    /// is the switch's, not the provider's: held, no try used.
+    @Test("the switch flips on during a send: the message stays owed and no try is used")
+    @MainActor func gateFlipsDuringSend() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, url in
+            let gate = OutboundGate()
+            gate.update(book: .settings(.object([:])))
+            shop.outboundGate = gate
+            await shop.drainOwedMessages { _ in
+                // The shop turns "Make no internet calls" on while this goes out.
+                gate.update(book: .settings(.object(["network": .object(["offline": .bool(true)])])))
+                return false
+            }
+            let held = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            #expect(held.count == 1, "the message was dropped")
+            #expect(held.first?["retry"] == nil && held.first?["failed"] == nil,
+                    Comment(rawValue: "a try was used on the switch's refusal: \(held)"))
             await shop.settleLibraryWrites()
         }
     }

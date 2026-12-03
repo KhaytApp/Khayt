@@ -2640,6 +2640,10 @@ final class Shop {
     /// Owed customer messages being sent right now (`drainOwedMessages`), so
     /// two drains never send one twice.
     @ObservationIgnored var owedInFlight: Set<String> = []
+    /// Owed effects in `lanOwed` that only the desktop app runs (webhooks,
+    /// deductions, status-page exports, approvals), counted at the last drain.
+    /// Left for it, never dropped; said in Settings ▸ Integrations (#2964).
+    var owedForDesktop = 0
     /// The owed-message drain's clock (the shared retry ladder); tests move it.
     @ObservationIgnored var owedNow: () -> Date = { Date() }
     /// When the one pending owed-drain wake is due (ms), or nil.
