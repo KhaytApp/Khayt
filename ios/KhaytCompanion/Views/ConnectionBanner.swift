@@ -18,6 +18,7 @@ struct ConnectionBanner: View {
     @EnvironmentObject private var health: ConnectionHealth
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var settings: ConnectionSettings
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if settings.isSampleShop {
@@ -26,20 +27,28 @@ struct ConnectionBanner: View {
             // One line (review W9): it sits on every screen, so it gives back
             // the room the two-line version took. The explanation is still
             // read out by VoiceOver, with the words.
-            HStack(spacing: 8) {
-                Circle().fill(KhaytDesign.attention).frame(width: 7, height: 7)
-                    .accessibilityHidden(true)
-                Text(L10n.tr("sample.banner"))
-                    .font(.khayt(12.5, .semibold, relativeTo: .caption))
-                    .foregroundStyle(KhaytDesign.attention)
-                    .lineLimit(1)
-                    .accessibilityLabel(L10n.tr("sample.banner") + ". " + L10n.tr("sample.banner.line"))
-                Spacer(minLength: 0)
+            // At the accessibility text sizes the two cannot share a line
+            // ("Sample… / Pair wit…"), so they stack, each whole.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                HStack(spacing: 8) {
+                    Circle().fill(KhaytDesign.attention).frame(width: 7, height: 7)
+                        .accessibilityHidden(true)
+                    Text(L10n.tr("sample.banner"))
+                        .font(.khayt(12.5, .semibold, relativeTo: .caption))
+                        .foregroundStyle(KhaytDesign.attention)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                        .accessibilityLabel(L10n.tr("sample.banner") + ". " + L10n.tr("sample.banner.line"))
+                }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Button { api.unpair() } label: {
+                    // Ink on the tint, not brand on it: brand text on its own
+                    // 14% wash over the amber strip measured 3.4:1 (a11y audit).
                     Text(L10n.tr("sample.pair"))
                         .font(.khayt(12, .semibold, relativeTo: .caption))
-                        .foregroundStyle(KhaytDesign.brand)
-                        .lineLimit(1)
+                        .foregroundStyle(KhaytDesign.ink)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
                         .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
