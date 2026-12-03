@@ -156,7 +156,7 @@ test('the desktop screens (Figma 220:151): job page line and actions, Orders fla
   const jp = r('renderer/job-page.js');
   assert.match(jp, /data-jp="pav-refund">\$\{escapeHtml\(t\('jp\.pav_refund'\)\)\}/);
   assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ openReinvoiceAfterVoid\(openId\); return; \}/);
-  assert.match(jp, /bodyHtml: `<p class="jp-note">\$\{escapeHtml\(t\('pav\.reinvoice_stays', \{ amount: money\(o, owed\) \}\)\)\}<\/p>`/, 'says the money stays owed back here');
+  assert.match(jp, /global\.duplicateOrder\(id\);/, 'New invoice: a fresh job from the same customer and parts');
   assert.match(jp, /OP\.recordRefundAfterVoid\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}\)/);
   assert.doesNotMatch(jp.slice(jp.indexOf('function openRefundAfterVoid'), jp.indexOf("document.addEventListener('click'", jp.indexOf('function openRefundAfterVoid'))), /hubAPI|fetch\(|refundPayment|bnpl/i, 'records only: no provider, no money moved');
   const logs = r('renderer/logs.js');

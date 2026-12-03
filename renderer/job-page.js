@@ -344,21 +344,30 @@
   }
 
   /**
-   * "New invoice" (Figma 220:151): a fresh invoice for the same customer and parts, the voided one
-   * untouched. Until the money received can be carried onto it, it SAYS the money stays owed back
-   * here (#2960 second read), so nobody records it twice.
+   * "New invoice" (Figma 220:151; Dev Hub): a fresh invoice for the same customer and parts, the
+   * voided one untouched, offering to carry the money received onto it (default on). The carry is
+   * one internal transfer made when the new job is logged (renderer/order-flows.js applyCarry).
    */
   function openReinvoiceAfterVoid(id) {
     const o = (global.printLog || []).find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
     if (!o || typeof global.duplicateOrder !== 'function') return;
     const owed = OP && OP.owedBackOf ? OP.owedBackOf(o) : 0;
-    if (!(owed > 0) || typeof global.openFormModal !== 'function') { global.duplicateOrder(id); return; }
+    const go = (carry) => {
+      global.duplicateOrder(id);
+      if (carry && typeof global.setPendingCarry === 'function') {
+        const tag = (global.crypto && global.crypto.getRandomValues) ? Array.from(global.crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join('') : String(Date.now());
+        global.setPendingCarry({ id: 'carry-' + tag, fromId: id, amount: owed, clientId: o.clientId || null, invoice: o.invoiceNum || '' });
+      }
+    };
+    if (!(owed > 0) || typeof global.openFormModal !== 'function') { go(false); return; }
     global.openFormModal({
-      title: t('jp.pav_new_invoice'),
+      title: t('pav.reinvoice_title'),
       saveLabel: t('jp.pav_new_invoice'),
-      bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.reinvoice_stays', { amount: money(o, owed) }))}</p>`,
-      onSave() { global.duplicateOrder(id); return true; },
+      bodyHtml: `<label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="pavCarry" checked style="width:auto;margin:3px 0 0;">
+        <span>${escapeHtml(t('pav.carry_label', { amount: money(o, owed) }))}</span></label>
+        <p class="jp-note">${escapeHtml(t('pav.carry_note'))}</p>`,
+      onSave(modal) { go(!!(modal.querySelector('#pavCarry') && modal.querySelector('#pavCarry').checked)); return true; },
     });
   }
 

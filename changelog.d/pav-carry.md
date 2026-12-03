@@ -1,0 +1,1 @@
+- **"New invoice" can carry money already received onto the new invoice.** On a job paid after its invoice was voided, "New invoice" asks "Apply the SAR X received to the new invoice" (ticked by default). The money moves onto the new invoice as it is logged, and is no longer owed back. It counts once in cash flow, and the voided invoice stays as it is.
