@@ -1298,7 +1298,8 @@ struct GeneralPane: View {
     /// The same key AND the same default as `ShopWindow` — both from
     /// `ShellChoice`, because declaring the default twice is how this switch
     /// came to read OFF in a window that was drawing the new shell.
-    @AppStorage(ShellChoice.key) private var newShell = ShellChoice.byDefault
+    /// ON draws the older navy window (`ShopWindow`), OFF the redesign.
+    @AppStorage(ShellChoice.key) private var classicShell = ShellChoice.byDefault
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1312,16 +1313,14 @@ struct GeneralPane: View {
                         }.labelsHidden()
                     }
                 }
-                // ── THE REDESIGNED WINDOW ─────────────────────────────────
+                // ── THE CLASSIC NAVY WINDOW ───────────────────────────────
                 //
-                // Off by default while the rest of the app is migrated screen
-                // by screen. Here rather than hidden behind a `defaults write`
-                // because a switch nobody can reach is a feature nobody can
-                // judge — and the whole point of shipping it early is to live
-                // with it before the other fifteen screens follow.
+                // The redesign is the default; this switch brings the older
+                // navy window back. It was labelled "Use the redesigned
+                // window" — the opposite of what turning it on did.
                 Section(shop.words.callIt("set.appearance")) {
-                    Toggle(shop.words.callIt("set.new_shell"), isOn: $newShell)
-                    Text(shop.words.callIt("set.new_shell_why"))
+                    Toggle(shop.words.callIt("set.classic_shell"), isOn: $classicShell)
+                    Text(shop.words.callIt("set.classic_shell_why"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

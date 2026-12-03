@@ -91,6 +91,7 @@ struct KhaytCompanionApp: App {
         }
         PushTokenDelegate.api = apiClient
         ShopBadge.shared.start(api: apiClient)
+        OutboxDelivery.shared.start(api: apiClient)
         KhaytType.applyNavigationBarAppearance()
         #if DEBUG
         Self.openForScreenshots(apiClient, settings: s)
@@ -200,7 +201,11 @@ struct KhaytCompanionApp: App {
                 // Nothing is polled for a screen nobody can see.
                 .onChange(of: scenePhase) { _, phase in
                     // Jobs turn late at midnight with the app closed.
-                    if phase == .background { ShopBadge.scheduleRefresh() }
+                    if phase == .background {
+                        ShopBadge.scheduleRefresh()
+                        // Edits waiting go now, and later without the app.
+                        OutboxDelivery.shared.enteredBackground()
+                    }
                     live.setActive(phase == .active)
                     channel.setActive(phase == .active)
                     // A token registration is fire-and-forget: one lost to a
@@ -233,6 +238,10 @@ struct KhaytCompanionApp: App {
         // The badge's midnight refresh: Home's count from the book, no network.
         .backgroundTask(.appRefresh(ShopBadge.refreshTask)) {
             await ShopBadge.shared.backgroundRefresh()
+        }
+        // Edits made here that are still waiting: sent without the app open.
+        .backgroundTask(.appRefresh(OutboxDelivery.refreshTask)) {
+            await OutboxDelivery.shared.backgroundRefresh()
         }
     }
 }

@@ -1027,6 +1027,7 @@ function wireEvents() {
   }
   $('#expRangeFilter')?.addEventListener('change', (e) => {
     expRangeFilter = e.target.value;
+    resetExpensePages();   // a new range starts from its first page
     const cr = $('#expCustomRange');
     if (cr) cr.style.display = expRangeFilter === 'custom' ? 'inline-flex' : 'none';
     renderExpenses();
@@ -1036,6 +1037,7 @@ function wireEvents() {
   $('#expenseTable')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-act="del-exp"]');
     if (btn) { deleteExpense(btn.dataset.id); return; }
+    if (e.target.closest('[data-act="exp-show-more"]')) { showMoreExpenses(); return; }
     const receiptBtn = e.target.closest('[data-act="open-receipt"]');
     if (receiptBtn && window.hubAPI?.openFile) {
       const p = receiptBtn.dataset.path;
@@ -1977,7 +1979,15 @@ function wireEvents() {
   $('#btnShoppingList')?.addEventListener('click', () => { if (typeof openShoppingList === 'function') openShoppingList(); });
   $('#btnAddClient')?.addEventListener('click', () => openClientEditor(null));
   $('#btnBlankIntakeForm')?.addEventListener('click', () => generateIntakeForm(null));
-  $('#clientSearch')?.addEventListener('input', (e) => { clientSearchTerm = e.target.value; clientDisplayLimit = 50; renderClients(); });
+  // Debounced (Dec 3 review, item 9): each keystroke re-totalled every customer; the list redraws
+  // once typing pauses for 150 ms.
+  let clientSearchTimer = null;
+  $('#clientSearch')?.addEventListener('input', (e) => {
+    clientSearchTerm = e.target.value;
+    clientDisplayLimit = 50;
+    clearTimeout(clientSearchTimer);
+    clientSearchTimer = setTimeout(() => { clientSearchTimer = null; renderClients(); }, 150);
+  });
   // Sortable client table headers (mirrors the orders-log pattern)
   $('#clientsTable thead')?.addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');

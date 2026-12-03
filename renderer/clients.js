@@ -161,6 +161,7 @@ function renderClients() {
        </td></tr>`
     : '';
 
+  const ordersOf = clientOrdersIndex();   // once for the list, not a scan of the book per row
   tbody.innerHTML = page.map(c => {
     const stats = clientStatsMap.get(c.id) || { count: 0, completedCount: 0, revenue: 0, lastDate: null };
     const displayName = localName(c);
@@ -172,7 +173,7 @@ function renderClients() {
     // Feature 8 (new 8-pack): Loyalty tier badge
     const tier = clientTierMap.get(c.id) || null;
     const tierHtml = tier ? `<span class="loyalty-tier-badge tier-${escapeHtml(tier.name.toLowerCase().replace(/\s+/g,''))}">${escapeHtml(tier.name)}</span>` : '';
-    const loyaltyPts = clientLoyaltyAvailable(c.id);
+    const loyaltyPts = clientLoyaltyAvailable(c.id, ordersOf);
     const loyaltyHtml = loyaltyPts > 0 ? `<span class="loyalty-tier-badge" title="${escapeHtml(t('loyalty.points') || 'Loyalty points')}">⭐ ${loyaltyPts}</span>` : '';
     // Survey rating from completed orders (pre-computed above)
     const sv = clientSurveyMap.get(c.id);
@@ -1128,6 +1129,16 @@ function openClientEditor(clientId = null) {
         toast(t('ce.need_name'), 'error');
         return false;
       }
+      // Under ZATCA a customer's VAT number prints on their invoices only when it is a Saudi one
+      // (15 digits, the first and the last a 3: lib/invoice-document.js isValidSaudiVat). Any other
+      // (a UAE TRN, a GCC number, an old typo) is KEPT on the record and the customer saved, with a
+      // warning that it will not print: refusing it blocked every edit to that customer (#2930 read).
+      const vatTyped = String(draft.vat || '').trim();
+      draft.vat = vatTyped;
+      if (settings.enableZatca && vatTyped && typeof KhaytInvoiceDocument !== 'undefined'
+          && KhaytInvoiceDocument.isValidSaudiVat && !KhaytInvoiceDocument.isValidSaudiVat(vatTyped)) {
+        toast(t('ce.vat_not_saudi'), 'warning', 7000);
+      }
       draft.defaultDiscount = Math.min(100, Math.max(0, num(draft.defaultDiscount, 0)));
       draft.recurring = {
         enabled:  modal.querySelector('#recEnabled').checked,
@@ -1394,6 +1405,7 @@ function openSubscriptionsModal() {
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
       s.status = s.status === 'active' ? 'paused' : 'active'; saveAll(); render(modal);
     }));
+        if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(printLog[0]);   // issued: stamped
     modal.querySelectorAll('.subEnd').forEach(b => b.addEventListener('click', async () => {
       if (!(await confirmModal(t('subs.end_q') || 'End this subscription? It will stop billing.', { danger: true }))) return;
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
@@ -1469,11 +1481,26 @@ function hideClientSuggestions() {
  * app can show a customer's points at all: this window was the only place they
  * existed, while the programme was accruing them for both.
  */
-function clientLoyaltyPoints(clientId) {
+/**
+ * Each customer's own jobs, from one pass over the book (board speed, Dec 3 review): → Map(clientId
+ * → jobs). The loyalty rules read only a customer's own jobs, so handing them this list gives the
+ * same answer as the whole book, without scanning every job once per row.
+ */
+function clientOrdersIndex() {
+  const out = new Map();
+  for (const o of (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [])) {
+    if (!o || !o.clientId) continue;
+    if (!out.has(o.clientId)) out.set(o.clientId, []);
+    out.get(o.clientId).push(o);
+  }
+  return out;
+}
+
+function clientLoyaltyPoints(clientId, index) {
   if (typeof KhaytLoyalty === 'undefined') return 0;
-  const tier = getClientTier(clientId);
+  const tier = getClientTier(clientId, index);
   return KhaytLoyalty.earnedBy({
-    orders: printLog,
+    orders: index instanceof Map ? (index.get(clientId) || []) : printLog,
     clientId,
     settings,
     // Guarded: the money rule reads it only for a customer's own currency, and
@@ -1505,8 +1532,8 @@ function clientsOverRedeemed() {
 }
 
 /** Spendable points = earned − already-redeemed (never negative). */
-function clientLoyaltyAvailable(clientId) {
-  return Math.max(0, clientLoyaltyPoints(clientId) - clientLoyaltyRedeemed(clientId));
+function clientLoyaltyAvailable(clientId, index) {
+  return Math.max(0, clientLoyaltyPoints(clientId, index) - clientLoyaltyRedeemed(clientId));
 }
 
 /**
@@ -1547,10 +1574,10 @@ function redeemLoyaltyPoints(clientId) {
  * customer has earned, so an app that could not work out the tier would
  * under-count every balance rather than fail.
  */
-function getClientTier(clientId) {
+function getClientTier(clientId, index) {
   if (typeof KhaytLoyalty === 'undefined') return null;
   return KhaytLoyalty.tierFor({
-    orders: printLog,
+    orders: index instanceof Map ? (index.get(clientId) || []) : printLog,
     clientId,
     settings,
     clients: (typeof clients !== 'undefined' && Array.isArray(clients)) ? clients : [],
@@ -1560,6 +1587,9 @@ function getClientTier(clientId) {
 function exportClientsCsv() {
   // Build stats map (same as renderClients uses)
   const clientStatsMap = new Map();
+  // Outstanding, in the same pass and by clientOutstandingBalance's own rule (unpaid, not a quote):
+  // it used to be asked once per customer, a scan of the whole book each (Dec 3 review, item 9).
+  const owedMap = new Map();
   for (const o of printLog) {
     if (!o.clientId) continue;
     let s = clientStatsMap.get(o.clientId);
@@ -1567,6 +1597,7 @@ function exportClientsCsv() {
     s.count++;
     if (KhaytOrderStatus.isFinished(o)) s.revenue += orderNetRevenueBase(o);
     if (!s.lastDate || o.date > s.lastDate) s.lastDate = o.date;
+    if (o.status !== 'quote' && payStatus(o) !== 'paid') owedMap.set(o.clientId, (owedMap.get(o.clientId) || 0) + orderOwedBase(o));
   }
 
   const headers = [
@@ -1579,7 +1610,7 @@ function exportClientsCsv() {
     headers.map(csvEsc).join(','),
     ...clients.map(c => {
       const stats = clientStatsMap.get(c.id) || { count: 0, revenue: 0, lastDate: null };
-      const outstanding = clientOutstandingBalance(c.id);
+      const outstanding = owedMap.get(c.id) || 0;
       return [
         c.id,
         c.nameEn || '',
@@ -1907,6 +1938,7 @@ function openCampaignModal() {
     clientLoyaltyRedeemed,
     clientsOverRedeemed,
     clientLoyaltyAvailable,
+    clientOrdersIndex,
     redeemLoyaltyPoints,
     exportClientsCsv,
     exportClientPortal,

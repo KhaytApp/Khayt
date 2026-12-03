@@ -2539,7 +2539,8 @@ final class LanServer {
         // operator with no PIN and the `owner` role, promote one, strip a PIN
         // by sending the record without it, or tombstone a staff member: on a
         // desktop with the operator lock on, owner rights from a phone. The
-        // companion writes these seven and nothing else (BookWriter.swift), so
+        // companion writes the collections in `phoneWritable` and nothing else
+        // (BookWriter.swift; PhoneWritableContractTests keeps the two equal), so
         // anything else is dropped and counted as skipped — and, since Nov
         // 2026, as `dropped` on its own, so a phone can tell "refused, will
         // never land" from "the Mac had a newer copy". Dropped, not

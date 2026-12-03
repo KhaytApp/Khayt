@@ -1772,6 +1772,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac 未及时响应，作业仍在原来的阶段。请重试。";
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";
+"move.already_on_mac" = "Mac 已移动过此任务，因此没有再从库存中扣除。";
 
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";

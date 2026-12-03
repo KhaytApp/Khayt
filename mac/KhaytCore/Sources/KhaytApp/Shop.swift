@@ -2643,8 +2643,22 @@ final class Shop {
     /// Owed customer messages being sent right now (`drainOwedMessages`), so
     /// two drains never send one twice.
     @ObservationIgnored var owedInFlight: Set<String> = []
+    /// Owed effects in `lanOwed` that only the desktop app runs (webhooks,
+    /// deductions, status-page exports, approvals), counted at the last drain.
+    /// Left for it, never dropped; said in Settings ▸ Integrations (#2964).
+    var owedForDesktop = 0
     /// The owed-message drain's clock (the shared retry ladder); tests move it.
     @ObservationIgnored var owedNow: () -> Date = { Date() }
+    /// When the one pending owed-drain wake is due (ms), or nil.
+    @ObservationIgnored var owedWakeAt: Double?
+    /// How a wake is armed: after `ms`, run the drain. Tests record it
+    /// instead, so a test never arms a real wake that calls the real senders.
+    @ObservationIgnored var owedWakeScheduler: (Double, @escaping @MainActor () async -> Void) -> Void = { ms, run in
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(ms)))
+            await run()
+        }
+    }
 
     /// The shop's fixed costs per print hour, and where the figure comes from
     /// (`lib/overhead-rate.js`). Nil until a book is open or when the engine
