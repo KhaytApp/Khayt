@@ -1,0 +1,191 @@
+{
+  "_about": "Shared by test/library-saved-searches.test.js (desktop) and mac/KhaytCore/Tests/KhaytCoreTests/LibrarySavedSearchFixtureTests.swift (Mac). settings.librarySavedSearches as the Mac writes it, then the same five edits made by each app. Both must produce desktopWritten exactly.",
+  "macWritten": [
+    {
+      "id": "LSS-a1b2c3d4",
+      "name": "Ready for the market",
+      "query": {
+        "readyAnywhere": true,
+        "colours": [
+          "red",
+          "multi"
+        ],
+        "creator": "Printables",
+        "ranges": {
+          "minutes": {
+            "max": 120
+          }
+        }
+      },
+      "createdAt": "2026-11-20T08:15:00.123Z"
+    },
+    {
+      "id": "LSS-0f9e8d7c",
+      "name": "Under 2 hours",
+      "query": {
+        "text": "dragon",
+        "fileTypes": [
+          "3mf",
+          "stl"
+        ],
+        "sort": "printTime",
+        "ranges": {
+          "minutes": {
+            "max": 120
+          },
+          "added": {
+            "lastDays": 30
+          }
+        }
+      },
+      "createdAt": "2026-11-21T12:00:00.000Z"
+    },
+    {
+      "id": "LSS-11223344",
+      "name": "Busts",
+      "query": {
+        "category": "Busts",
+        "tag": "relief",
+        "fitsOn": "M-1",
+        "unfiled": true,
+        "archived": true,
+        "neverPrinted": true
+      },
+      "createdAt": "2026-11-22T18:30:45.500Z"
+    }
+  ],
+  "edits": [
+    "replacing LSS-a1b2c3d4 with the desktop bar {readyAnywhere, ranges grams<=80} over its own query (colours and creator kept)",
+    "renaming LSS-0f9e8d7c to \"  Quick   prints \"",
+    "saving \"Never printed busts\" {category Busts, neverPrinted, text \"bust\"} id LSS-deadbeef at 2026-12-01T10:00:00.000Z",
+    "duplicating LSS-11223344 as \"{name} {n}\" id LSS-cafef00d at 2026-12-01T10:01:00.000Z",
+    "saving \"busts 2\" {text \"bust\", fitsOn M-2} (replaces \"Busts 2\" in place, case folded)"
+  ],
+  "desktopWritten": [
+    {
+      "id": "LSS-a1b2c3d4",
+      "name": "Ready for the market",
+      "query": {
+        "colours": [
+          "red",
+          "multi"
+        ],
+        "creator": "Printables",
+        "readyAnywhere": true,
+        "ranges": {
+          "grams": {
+            "max": 80
+          }
+        }
+      },
+      "createdAt": "2026-11-20T08:15:00.123Z"
+    },
+    {
+      "id": "LSS-0f9e8d7c",
+      "name": "Quick prints",
+      "query": {
+        "text": "dragon",
+        "fileTypes": [
+          "3mf",
+          "stl"
+        ],
+        "sort": "printTime",
+        "ranges": {
+          "minutes": {
+            "max": 120
+          },
+          "added": {
+            "lastDays": 30
+          }
+        }
+      },
+      "createdAt": "2026-11-21T12:00:00.000Z"
+    },
+    {
+      "id": "LSS-11223344",
+      "name": "Busts",
+      "query": {
+        "category": "Busts",
+        "tag": "relief",
+        "fitsOn": "M-1",
+        "unfiled": true,
+        "archived": true,
+        "neverPrinted": true
+      },
+      "createdAt": "2026-11-22T18:30:45.500Z"
+    },
+    {
+      "id": "LSS-cafef00d",
+      "name": "busts 2",
+      "query": {
+        "text": "bust",
+        "fitsOn": "M-2"
+      },
+      "createdAt": "2026-12-01T10:01:00.000Z"
+    },
+    {
+      "id": "LSS-deadbeef",
+      "name": "Never printed busts",
+      "query": {
+        "text": "bust",
+        "category": "Busts",
+        "neverPrinted": true
+      },
+      "createdAt": "2026-12-01T10:00:00.000Z"
+    }
+  ],
+  "fold": [
+    [
+      "أحمد",
+      "احمد"
+    ],
+    [
+      "إبراهيم",
+      "ابراهيم"
+    ],
+    [
+      "آمنة",
+      "امنه"
+    ],
+    [
+      "ٱلله",
+      "الله"
+    ],
+    [
+      "أَحْمَد",
+      "احمد"
+    ],
+    [
+      "مكتبة",
+      "مكتبه"
+    ],
+    [
+      "مستشفى",
+      "مستشفي"
+    ],
+    [
+      "كتـــاب",
+      "كتاب"
+    ],
+    [
+      "١٠٠٢",
+      "1002"
+    ],
+    [
+      "۱۲۳",
+      "123"
+    ],
+    [
+      "ＰＬＡ",
+      "pla"
+    ],
+    [
+      "Café Crème",
+      "cafe creme"
+    ],
+    [
+      "DRAGON",
+      "dragon"
+    ]
+  ]
+}
