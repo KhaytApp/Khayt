@@ -89,6 +89,32 @@ struct MacReviewFixesTests {
         #expect(Self.counter(root) == .number(2))
     }
 
+    @Test("approving on the board stamps the buyer and the kind; undoing keeps them (#2930 third read)")
+    func boardApprovalStampsTheBuyer() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        var root = Self.quoteBook(extra: ["clientId": .string("C2")])
+        root["clients"] = .array([.object(["id": .string("C2"), "name": .string("Acme Trading"),
+                                           "cr": .string("1010123456"), "vat": .string("300000000000003")])])
+        if case .object(var s)? = root["settings"] {
+            s["enableZatca"] = .bool(true)
+            root["settings"] = .object(s)
+        }
+        let buyer = JSONValue.object(["cr": .string("1010123456"), "vat": .string("300000000000003")])
+        let out = try await Shop.applyMove(to: &root, id: "QUO-2026-0007", stage: .pending,
+                                           engine: engine, words: words)
+        let moved = try #require(Self.job(root))
+        #expect(moved["invoiceBuyer"] == buyer)
+        #expect(moved["invoiceType"] == .string("simplified"))
+
+        _ = Shop.undoing(out.undo, in: &root)
+        let undone = try #require(Self.job(root))
+        #expect(undone["status"] == .string("quote"))
+        #expect(undone["invoiceBuyer"] == buyer, "the undo keeps what was issued with the number")
+        #expect(undone["invoiceType"] == .string("simplified"))
+    }
+
     @Test("a quote cancelled is not given a number")
     func cancelledQuoteIsNotNumbered() async throws {
         let engine = try KhaytEngine()

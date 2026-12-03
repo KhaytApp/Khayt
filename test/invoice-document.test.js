@@ -631,3 +631,13 @@ test('a GCC VAT number (a UAE TRN) is kept and the customer saved, with a warnin
   assert.equal(D.buyerPartyOf(uae, ZATCA).vat, '', 'kept on the record, not printed under ZATCA');
   assert.equal(D.buyerPartyOf(uae, SHOP).vat, '100123456789003', 'printed elsewhere');
 });
+
+test('no customers, an empty list or a customer not found stamps the kind only, never an empty buyer (#2930 third read)', () => {
+  const S = () => Object.assign({}, ZATCA, { invNumNext: 5, invNumYear: 2026 });
+  for (const clients of [undefined, [], [{ id: 'someone-else', vat: '300000000000003' }]]) {
+    const order = { id: 'QUO-2026-0005', status: 'completed', clientId: 'C2', quoteAcceptedAt: '2026-12-01' };
+    assert.ok(ON.ensureInvoiceNumber(order, S(), 2026, [], clients));
+    assert.equal(order.invoiceBuyer, undefined, JSON.stringify(clients));
+    assert.equal(order.invoiceType, 'simplified');
+  }
+});
