@@ -4603,6 +4603,7 @@ function renderLanApiSettings() {
       <div id="lanPairedPhones" style="font-size:13px;"></div>
       <div id="lanPairedPhonesFoot"></div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('lan.phones_hint'))}</div>
+      ${global.KhaytConnectHelp ? `<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
     </div>
     <div id="lanWebhookSection" style="display:${lan.enabled && lan.webhookToken ? 'block' : 'none'};margin:10px 0;">
       <label data-i18n="lan.printer_webhook">Printer Webhook URL</label>

@@ -921,7 +921,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Round 12: Start LAN API server if enabled
   if (settings.lanApi?.enabled) {
-    startLanServer().then(async () => {
+    startLanServer({ boot: true }).then(async () => {
       await reconcileLanServerStatus?.();
       if (settings.lanApi?.tunnelEnabled) {
         await startTunnelFromSettings?.({ confirm: false });

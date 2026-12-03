@@ -416,6 +416,9 @@ const hubAPI = {
   startLanServer: (config) => ipcRenderer.invoke('hub:start-lan-server', config),
   stopLanServer:  ()       => ipcRenderer.invoke('hub:stop-lan-server'),
   getLanUrl:      ()       => ipcRenderer.invoke('hub:get-lan-url'),
+  // Phone can't connect? (renderer/connect-help.js): which OS this is, and Windows' own firewall panel.
+  platform: process.platform,
+  openFirewallSettings: () => ipcRenderer.invoke('hub:open-firewall-settings'),
   listLanDevices: ()       => ipcRenderer.invoke('hub:lan-devices-list'),
   removeLanDevice: (id)    => ipcRenderer.invoke('hub:lan-device-remove', id),
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). No
