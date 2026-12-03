@@ -66,3 +66,24 @@ test('main.js adds the picture to a slice for a send, scaled by Electron', () =>
   assert.match(h, /require\('\.\/lib\/main\/gcode-picture\.js'\)\.addPicture\(r\.gcodePath, r\.project, \{ scale: scalePng \}\)/);
   assert.match(main, /nativeImage\.createFromBuffer\(png\)/);
 });
+
+// ── security review (Dec 2): the count and the pixels are capped ────────
+
+test('sizes: at most 4 distinct pictures, however many the setting asks for', () => {
+  const many = Array.from({ length: 60000 }, (_, i) => `${(i % 1000) + 1}x${Math.floor(i / 1000) + 1}`).join(',');
+  const started = Date.now();
+  const out = Thumb.sizes(many);
+  assert.equal(out.length, Thumb.MAX_SIZES);
+  assert.equal(Thumb.MAX_SIZES, 4);
+  assert.ok(Date.now() - started < 1000, 'and it stops reading once it has them');
+});
+
+test('sizes: the slicers\' usual 1-3 are kept as they were; duplicates still count once', () => {
+  assert.deepEqual(Thumb.sizes('48x48/PNG, 300x300/PNG'), [{ w: 48, h: 48 }, { w: 300, h: 300 }]);
+  assert.deepEqual(Thumb.sizes('32x32,32x32,400x300,32x32'), [{ w: 32, h: 32 }, { w: 400, h: 300 }]);
+});
+
+test('sizes: no more than 2 megapixels between them (two 1024 x 1024 fit, a third is left out)', () => {
+  assert.deepEqual(Thumb.sizes('1024x1024,1000x1000,900x900,64x64'), [{ w: 1024, h: 1024 }, { w: 1000, h: 1000 }, { w: 64, h: 64 }], 'the third would pass 2 MP: left out; a small one still fits');
+  assert.ok(Thumb.MAX_TOTAL_PIXELS >= 2 * 1024 * 1024);
+});
