@@ -1,0 +1,107 @@
+import Foundation
+import Testing
+@testable import KhaytCore
+
+/// Money after a void — owed back, refunds and carries (#2981) — read from the
+/// shared vectors (`test/fixtures/pav-carry-vectors.json`), which the desktop's
+/// `test/pav-carry.test.js` reads too. Each case goes through the ONE pass the
+/// Mac makes at load (`carryFacts`, the whole book) and through Fix's
+/// `carriesToUndo`, so the two apps cannot drift on what is owed back.
+struct PavCarryVectorTests {
+    struct Case: Decodable {
+        let name: String
+        let jobs: [JSONValue]
+        let expect: Expect
+    }
+    struct Expect: Decodable {
+        let owedBack: [String: Double]?
+        let excess: [String: Double]?
+        let carriedIn: [String: Double]?
+        let undo: [String: [String]]?
+    }
+    struct File: Decodable { let cases: [Case] }
+
+    static func cases() throws -> [Case] {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "test/fixtures/pav-carry-vectors.json")
+        return try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).cases
+    }
+
+    @Test("every shared case: owed back, excess, carried in and Fix's undo agree with the desktop")
+    func sharedVectors() async throws {
+        let engine = try KhaytEngine()
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        let all = try Self.cases()
+        #expect(all.count >= 8, "the shared vectors went missing")
+        for c in all {
+            let facts = try await engine.carryFacts(c.jobs, settings: settings, clients: [])
+            for (id, want) in c.expect.owedBack ?? [:] {
+                #expect(abs((facts[id]?.owedBack ?? 0) - want) < 0.005, Comment(rawValue: "\(c.name): owedBack \(id)"))
+            }
+            for (id, want) in c.expect.excess ?? [:] {
+                #expect(abs((facts[id]?.excess ?? 0) - want) < 0.005, Comment(rawValue: "\(c.name): excess \(id)"))
+            }
+            for (id, want) in c.expect.carriedIn ?? [:] {
+                #expect(abs((facts[id]?.carriedIn ?? 0) - want) < 0.005, Comment(rawValue: "\(c.name): carriedIn \(id)"))
+            }
+            for (id, want) in c.expect.undo ?? [:] {
+                guard let row = c.jobs.first(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }) else {
+                    Issue.record("\(c.name): no job \(id)"); continue
+                }
+                let undo = try await engine.carriesToUndo(row, orders: c.jobs)
+                #expect(undo == want, Comment(rawValue: "\(c.name): undo \(id) \(undo)"))
+            }
+        }
+    }
+
+    @Test("a carry writes only the job carried onto; a second onto the same job is refused")
+    func carryWritesOneFact() async throws {
+        let engine = try KhaytEngine()
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        let voided: JSONValue = .object(["id": .string("V"), "status": .string("completed"), "price": .number(300),
+                                         "currency": .string("SAR"), "voidedAt": .string("2026-11-02"),
+                                         "paidAmount": .number(300),
+                                         "paidAfterVoid": .object(["amount": .number(300), "refunded": .number(0)])])
+        let fresh: JSONValue = .object(["id": .string("N"), "status": .string("pending"), "price": .number(500),
+                                        "currency": .string("SAR"), "paidAmount": .number(0)])
+        let book = [voided, fresh]
+        let done = try await engine.carryAfterVoid(from: voided, to: fresh, id: "carry-1", amount: 300, at: "2026-11-05",
+                                                   orders: book, settings: settings, clients: [])
+        #expect(done.refused == nil)
+        #expect(done.carried == 300)
+        guard case .object(let n) = done.order, case .object(let cf)? = n["carriedFrom"] else {
+            Issue.record("no carriedFrom on the new job"); return
+        }
+        #expect(cf["jobId"] == .string("V") && cf["amount"] == .number(300))
+        #expect(n["paidAmount"] == .number(0), "a carry is not cash: paidAmount moved")
+        // Nothing owed back once the new job holds it.
+        let after = try await engine.carryFacts([voided, done.order], settings: settings, clients: [])
+        #expect(after["V"]?.owedBack == 0)
+        #expect(after["N"]?.carriedIn == 300 && after["N"]?.carriedFrom == "V")
+        // The same job twice: refused, with the rule's own key.
+        let again = try await engine.carryAfterVoid(from: voided, to: done.order, id: "carry-2", amount: 10,
+                                                    at: "2026-11-06", orders: [voided, done.order],
+                                                    settings: settings, clients: [])
+        #expect(again.refused == "already_carries" && again.refusedKey == "pav.carry_already")
+        // Removing it returns the money to owed back.
+        let removed = try await engine.removeCarry(done.order, settings: settings)
+        #expect(removed.removed != nil)
+        let back = try await engine.carryFacts([voided, removed.order], settings: settings, clients: [])
+        #expect(back["V"]?.owedBack == 300)
+    }
+
+    @Test("a carry onto a job in another currency is refused and names both")
+    func carryCurrency() async throws {
+        let engine = try KhaytEngine()
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        let voided: JSONValue = .object(["id": .string("V"), "status": .string("completed"), "price": .number(100),
+                                         "currency": .string("USD"), "voidedAt": .string("2026-11-02"),
+                                         "paidAfterVoid": .object(["amount": .number(100)])])
+        let sar: JSONValue = .object(["id": .string("N"), "status": .string("pending"), "price": .number(500),
+                                      "currency": .string("SAR")])
+        let done = try await engine.carryAfterVoid(from: voided, to: sar, id: "c", amount: 100, at: "2026-11-05",
+                                                   orders: [voided, sar], settings: settings, clients: [])
+        #expect(done.refused == "currency" && done.from == "USD" && done.to == "SAR")
+    }
+}

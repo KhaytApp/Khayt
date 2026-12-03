@@ -70,7 +70,7 @@ struct PaidAfterVoidTests {
     func refundRecorded() async throws {
         let engine = try KhaytEngine()
         let done = try await engine.recordRefundAfterVoid(order: Self.flagged(300), amount: 100,
-                                                          at: "2026-12-04", method: "transfer")
+                                                          at: "2026-12-04", method: "transfer", orders: [Self.flagged(300)])
         #expect(done.refused == nil)
         guard case .object(let o) = done.order, case .object(let flag)? = o["paidAfterVoid"],
               case .array(let refunds)? = flag["refunds"] else { Issue.record("no refund on the job"); return }
@@ -84,14 +84,14 @@ struct PaidAfterVoidTests {
     func refundRefused() async throws {
         let engine = try KhaytEngine()
         let over = try await engine.recordRefundAfterVoid(order: Self.flagged(300, refunded: 200), amount: 150,
-                                                          at: "2026-12-04", method: "cash")
+                                                          at: "2026-12-04", method: "cash", orders: [])
         #expect(over.refused == "bad_amount")
         #expect(over.owed == 100)
         let none = try await engine.recordRefundAfterVoid(order: Self.voided(), amount: 10,
-                                                          at: "2026-12-04", method: "cash")
+                                                          at: "2026-12-04", method: "cash", orders: [])
         #expect(none.refused == "nothing_owed_back")
         let zero = try await engine.recordRefundAfterVoid(order: Self.flagged(300), amount: 0,
-                                                          at: "2026-12-04", method: "cash")
+                                                          at: "2026-12-04", method: "cash", orders: [])
         #expect(zero.refused == "bad_amount")
     }
 
@@ -126,9 +126,10 @@ struct PaidAfterVoidTests {
         row["project"] = .string("Desk organiser")
         row["paidAt"] = .string("2026-11-20")
         row["paymentMethod"] = .string("tabby")
+        row["carriedFrom"] = .object(["jobId": .string("V0"), "amount": .number(50), "id": .string("c0")])
         let input = try await engine.duplicateJobInput(.object(row))
         #expect(input["project"] == .string("Desk organiser"))
-        for money in ["paidAmount", "paidAfterVoid", "paidAt", "paymentMethod", "voidedAt", "receipts", "refunds"] {
+        for money in ["paidAmount", "paidAfterVoid", "paidAt", "paymentMethod", "voidedAt", "receipts", "refunds", "carriedFrom"] {
             #expect(input[money] == nil || input[money] == .null || input[money] == .number(0),
                     Comment(rawValue: "\(money) carried onto the new invoice: \(String(describing: input[money]))"))
         }

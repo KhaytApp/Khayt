@@ -1948,11 +1948,40 @@ final class Shop {
         if let figures {
             patchOrders { $0.figures = figures[$0.id] }
         }
+        await resolveCarries(rows, settings: Self.settings(root), clients: clients, ticket: ticket)
         let jobs: [JSONValue]
         if case .array(let rows)? = root["printLog"] { jobs = rows } else { jobs = [] }
         let fleet: [JSONValue]
         if case .array(let m)? = root["machines"] { fleet = m } else { fleet = [] }
         await resolveLate(jobs, machines: fleet, settings: Self.settings(root), now: Date())
+    }
+
+    /// Money paid after a void, NET of the carries live jobs point at (#2981):
+    /// what each voided job still owes back, what was carried beyond it, and
+    /// on a job carried ONTO, how much and from which. One crossing for the
+    /// whole book — `owedBackOf` needs every job, and a row read alone would
+    /// count carried money as still owed back.
+    private func resolveCarries(_ rows: [JSONValue], settings: [String: JSONValue],
+                                clients: [JSONValue], ticket: Int) async {
+        guard let engine, rows.contains(where: Self.holdsAfterVoidMoney) else { return }
+        guard let facts = try? await engine.carryFacts(rows, settings: settings, clients: clients),
+              ticket == loadGeneration else { return }
+        patchOrders { job in
+            guard let f = facts[job.id] else { return }
+            job.paidAfterVoid = f.owedBack > 0.004 ? f.owedBack : nil
+            job.carryExcess = f.excess
+            job.carriedIn = f.carriedIn
+            job.carriedFromJob = f.carriedFrom
+        }
+    }
+
+    /// Whether a job holds money paid after a void or a carry at all — so a
+    /// book with neither (most) never crosses into the engine for this.
+    nonisolated static func holdsAfterVoidMoney(_ row: JSONValue) -> Bool {
+        guard case .object(let o) = row else { return false }
+        if case .object? = o["paidAfterVoid"] { return true }
+        if case .object? = o["carriedFrom"] { return true }
+        return false
     }
 
     /// Ask the attention engine which jobs are late, and put it on the rows.
@@ -2729,9 +2758,9 @@ final class Shop {
     /// A job whose money paid after a void is having a refund RECORDED
     /// ("Record a refund you made…", Shop+PaidAfterVoid.swift).
     var pendingRefundAfterVoid: PendingHold?
-    /// A voided job about to be invoiced afresh — asked first, because the
-    /// money received stays owed back on the old one.
-    var pendingReinvoice: Order?
+    /// A voided job whose money paid after the void is being carried onto
+    /// another job ("Carry to a job…", #2981).
+    var pendingCarry: PendingHold?
     /// The jobs list shows only jobs with money paid after a void still owed
     /// back (the desktop's log filter "Paid after void").
     var paidAfterVoidOnly = false

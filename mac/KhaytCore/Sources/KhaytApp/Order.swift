@@ -65,6 +65,16 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// refunds), and the day it first did — the job page's line.
     var paidAfterVoidReceived: Double? = nil
     var paidAfterVoidAt: String? = nil
+    /// How many payments came in after the void (the line says "2 payments").
+    var paidAfterVoidReceipts = 1
+    /// Carried out of this voided job beyond what it owed back (two computers,
+    /// or a carry and a refund) — `carryExcessOf`, from the load's pass over
+    /// the whole book (#2981). 0 when within.
+    var carryExcess: Double = 0
+    /// On a job money was carried ONTO: how much counts towards what is paid
+    /// (`carriedInOf`), and the job it came from. 0 / nil otherwise.
+    var carriedIn: Double = 0
+    var carriedFromJob: String? = nil
     let paidAmount: Double
     let costBasis: Double
     /// What the product's components (a box, magnets) cost when the job was
@@ -332,13 +342,23 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
            case .number(let amount)? = flag["amount"] {
             var refunded = 0.0
             if case .number(let r)? = flag["refunded"] { refunded = r }
+            // Before carries (`owedBackBeforeCarries`); the load's pass over
+            // the whole book nets the live carries (#2981, `Shop.resolveCarries`).
             let owed = (amount - refunded) * 100
-            if owed.rounded() / 100 > 0.004 {
-                paidAfterVoid = owed.rounded() / 100
-                // What came in, and when — what the job page's line says, as
-                // the desktop's (`jp.pav_line`: the amount received, its day).
+            if owed.rounded() / 100 > 0.004 { paidAfterVoid = owed.rounded() / 100 }
+            // What came in, and when — the job page's line, as the desktop's
+            // `pavLine`: one receipt with its day, several with how many and
+            // the LAST day. Kept whatever is owed back: a job carried beyond
+            // what it owed back still shows its line.
+            if amount > 0.004 {
                 paidAfterVoidReceived = amount
-                if case .string(let at)? = flag["at"] { paidAfterVoidAt = at }
+                var days: [String] = []
+                if case .array(let receipts)? = flag["receipts"] {
+                    for case .object(let r) in receipts { if case .string(let at)? = r["at"] { days.append(at) } }
+                    paidAfterVoidReceipts = max(1, receipts.count)
+                }
+                if case .string(let at)? = flag["at"], days.isEmpty { days.append(at) }
+                paidAfterVoidAt = days.sorted().last
             }
         }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0

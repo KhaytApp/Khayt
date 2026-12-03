@@ -17359,24 +17359,121 @@ public actor KhaytEngine {
     /// RECORD a refund the shop has already made of money paid after a void —
     /// `KhaytOrderPayment.recordRefundAfterVoid`, the desktop's own rule. It
     /// never moves money; the voided invoice is not touched.
+    /// `orders`: the whole book — what is owed back nets the carries live
+    /// jobs point at (#2981), and the rule refuses to answer without it.
     public func recordRefundAfterVoid(order: JSONValue, amount: Double, at: String,
-                                      method: String) throws -> RefundAfterVoid {
+                                      method: String, orders: [JSONValue]) throws -> RefundAfterVoid {
         try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefundAfterVoid(o,"
-                        + " {amount: ARG1, at: ARG2, method: ARG3});"
+                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4);"
                         + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
-                          [order, .number(amount), .string(at), .string(method)], as: RefundAfterVoid.self)
+                          [order, .number(amount), .string(at), .string(method), .array(orders)], as: RefundAfterVoid.self)
+    }
+
+    // MARK: - Carrying money paid after a void onto another job (#2981)
+
+    /// What the after-void rules say about one job, from the whole book:
+    /// still owed back (net of live carries), carried beyond what was owed
+    /// back, and — on a job money was carried ONTO — how much, from which.
+    public struct CarryFacts: Decodable, Sendable, Equatable {
+        public let owedBack: Double
+        public let excess: Double
+        public let carriedIn: Double
+        public let carriedFrom: String?
+    }
+
+    /// Every job that holds money paid after a void or a carry, in ONE
+    /// crossing (`owedBackOf`, `carryExcessOf`, `carriedInOf`), keyed by id.
+    public func carryFacts(_ orders: [JSONValue], settings: [String: JSONValue],
+                           clients: [JSONValue]) throws -> [String: CarryFacts] {
+        try runtime.call2(#"""
+            (function (rows, ctx) {
+              var P = globalThis.KhaytOrderPayment, out = {};
+              rows.forEach(function (o) {
+                if (!o || o.id == null) return;
+                var pav = o.paidAfterVoid && typeof o.paidAfterVoid === 'object';
+                var cf = o.carriedFrom && typeof o.carriedFrom === 'object';
+                if (!pav && !cf) return;
+                var inn = P.carriedInOf(o, ctx);
+                out[String(o.id)] = {
+                  owedBack: pav ? P.owedBackOf(o, rows, ctx) : 0,
+                  excess: pav ? P.carryExcessOf(o, rows, ctx) : 0,
+                  carriedIn: inn,
+                  carriedFrom: inn > 0 ? String(o.carriedFrom.jobId) : null
+                };
+              });
+              return out;
+            })(ARG0, {settings: ARG1, clients: ARG2})
+            """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [String: CarryFacts].self)
+    }
+
+    /// What a carry did: the job carried ONTO as written, or why not (the
+    /// rule's notice key, and the two currencies for a mismatch).
+    public struct CarryDone: Decodable, Sendable {
+        public let order: JSONValue
+        public let refused: String?
+        public let refusedKey: String?
+        public let carried: Double?
+        public let owed: Double?
+        public let from: String?
+        public let to: String?
+        /// Its effects by type (save, render, order_webhook, accounting).
+        public let effects: [String]
+        /// The webhook a job made paid by the carry owes (`event: 'paid'`).
+        public let webhookEffects: [WebhookEffect]?
+    }
+
+    /// CARRY money received after a void onto another job the shop picked —
+    /// `KhaytOrderPayment.carryAfterVoid`. Writes ONLY the job carried onto.
+    public func carryAfterVoid(from: JSONValue, to: JSONValue, id: String, amount: Double, at: String,
+                               orders: [JSONValue], settings: [String: JSONValue],
+                               clients: [JSONValue]) throws -> CarryDone {
+        try runtime.call2(#"""
+            (function (from, to, opts, ctx) {
+              var r = KhaytOrderPayment.carryAfterVoid(from, to, opts, ctx);
+              var notice = (r.notices || [])[0];
+              return { order: to, refused: r.refused || null, refusedKey: notice ? notice.key : null,
+                       carried: r.carried == null ? null : r.carried, owed: r.owed == null ? null : r.owed,
+                       from: r.from || null, to: r.to || null,
+                       effects: (r.effects || []).map(function (e) { return e.type; }),
+                       webhookEffects: (r.effects || []).filter(function (e) { return e.type === 'order_webhook'; })
+                         .map(function (e) { return { kind: e.type, event: e.event, newStatus: null }; }) };
+            })(ARG0, ARG1, {id: ARG2, amount: ARG3, at: ARG4}, {orders: ARG5, settings: ARG6, clients: ARG7})
+            """#, [from, to, .string(id), .number(amount), .string(at), .array(orders),
+                   .object(ruleSettings(settings)), .array(clients)], as: CarryDone.self)
+    }
+
+    /// Take a carry off the job it was carried onto (`removeCarry`): the
+    /// money is owed back on the voided job again. Nil `removed`: none was.
+    public struct CarryRemoved: Decodable, Sendable {
+        public let order: JSONValue
+        public let removed: JSONValue?
+    }
+
+    public func removeCarry(_ job: JSONValue, settings: [String: JSONValue]) throws -> CarryRemoved {
+        try runtime.call2("(function (j, s) { var r = KhaytOrderPayment.removeCarry(j, {settings: s});"
+                        + " return { order: j, removed: r.removed || null }; })(ARG0, ARG1)",
+                          [job, .object(ruleSettings(settings))], as: CarryRemoved.self)
+    }
+
+    /// The jobs whose carries Fix takes off, newest first — `carriesToUndo`.
+    public func carriesToUndo(_ order: JSONValue, orders: [JSONValue]) throws -> [String] {
+        try runtime.call2("KhaytOrderPayment.carriesToUndo(ARG0, ARG1).map(function (j) { return String(j.id); })",
+                          [order, .array(orders)], as: [String].self)
     }
 
     /// What every job owes back, each in the SHOP's currency and summed: the
     /// desktop's Owing row (`renderer/analytics.js`, `owedBackOf` through
-    /// `orderToBase`, at the job's own saved rate).
+    /// `orderToBase`, at the job's own saved rate). `orders` is the WHOLE
+    /// book: what each job owes back nets the carries live jobs point at
+    /// (#2981), so a subset would count carried money as still owed.
     public func owedBackInBase(orders: [JSONValue], settings: [String: JSONValue],
                                clients: [JSONValue]) throws -> Double {
         try runtime.call2(#"""
             (function (rows, ctx) {
               var M = globalThis.KhaytOrderMoney, P = globalThis.KhaytOrderPayment, sum = 0;
               rows.forEach(function (o) {
-                var back = P.owedBackOf(o);
+                if (!o || !o.paidAfterVoid) return;
+                var back = P.owedBackOf(o, rows, ctx);
                 if (!(back > 0)) return;
                 var b = Number(M.orderToBase(back, o, ctx));
                 if (isFinite(b)) sum += b;

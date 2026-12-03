@@ -7035,7 +7035,13 @@ final class Words {
         "inv.paid_after_void", "jp.pav_line", "jp.pav_sub", "jp.pav_refund", "jp.pav_new_invoice",
         "log.paid_after_void", "an.owed_back", "pav.refund_title", "pav.refund_save", "pav.refund_note",
         "pav.refund_amount", "pav.refund_date", "pav.refund_method", "pav.refund_saved", "pav.bad_amount",
-        "pav.nothing_owed", "pav.reinvoice_stays", "jp.owed_back",
+        "pav.nothing_owed", "jp.owed_back",
+        // …and the carry (#2981): the picker, its refusals, the excess and Fix,
+        // the carried-in row, and New invoice's pointer to it.
+        "jp.pav_line_many", "pav.carry_btn", "pav.carry_title", "pav.carry_note", "pav.carry_to",
+        "pav.carry_none", "pav.carry_bad", "pav.carry_already", "pav.carry_not_open", "pav.carry_currency",
+        "pav.carried", "pav.carry_excess", "pav.carry_fix", "pav.carry_fixed", "pav.carried_from",
+        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form
