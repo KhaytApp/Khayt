@@ -45,3 +45,18 @@ test('the snapshot is data: its currency symbol is escaped, and only a credit no
   const old = R.creditNoteHtml(order, { id: 'CN-o', amount: 5, issuedAt: '2026-11-01' }, { clientName: 'Now Customer', currencySymbol: 'SAR' }).html;
   assert.match(old, /Now Customer/);
 });
+
+test('the desktop writes the snapshot when it issues a note, and prints from it', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer/invoicing.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function generateCreditNote('), src.indexOf('function generateDeliveryNote('));
+  assert.match(fn, /const issued = \{[\s\S]*clientName:[\s\S]*clientSub:[\s\S]*invoiceNumber:[\s\S]*jobRef:[\s\S]*currencySymbol: String\(orderCurrencySymbol\(order\) \|\| ''\),[\s\S]*titleKey: R\.creditNoteTitleKey\(order, settings\),[\s\S]*project:/);
+  assert.match(fn, /R\.creditNote\(order, \{[^}]*issued,\s*\}\)/, 'the snapshot goes onto the note');
+  assert.match(fn, /currencySymbol: escapeHtml\(issued\.currencySymbol\)/, 'the first print reads the same snapshot, escaped once');
+});
+
+test('creditNoteTitleKey: Credit Note, or under ZATCA the tax kind of the invoice it reverses', () => {
+  const R = require('../lib/invoice-reversal.js');
+  assert.equal(R.creditNoteTitleKey({}, {}), 'doc.credit_note');
+  assert.equal(R.creditNoteTitleKey({}, { enableZatca: true }), 'doc.simplified_tax_credit_note');
+  assert.equal(R.creditNoteTitleKey({ invoiceType: 'standard' }, { enableZatca: true }), 'doc.tax_credit_note');
+});

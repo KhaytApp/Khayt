@@ -1,0 +1,1 @@
+- **A credit note keeps what it said when it was issued.** Each credit note now records the customer, the invoice and job numbers, the currency and its title, exactly as printed. A reprint shows that same note, even if the customer's details or the job change later.
