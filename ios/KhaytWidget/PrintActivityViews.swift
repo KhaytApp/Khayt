@@ -20,7 +20,7 @@ import UIKit
 /// printing is `live` green (the 2026 redesign), paused `attention`, done `done`, failed `late` — the
 /// app's stage colours, so a glance means the same thing in both places.
 enum PrintActivityLook {
-    static let brand = dynamic(light: 0x216DCA, dark: 0x4C97F0)
+    static let brand = dynamic(light: 0x216DCA, dark: 0x6FB0FF)   // the app's brand (KhaytDesign.brandV2)
     static let live = dynamic(light: 0x13803F, dark: 0x34D27A)
     /// Done and paid are green on every app (Turki, Nov 11); the light value
     /// is the readable green, not the Mac's graphic #1BB55C (2.9:1 as text).

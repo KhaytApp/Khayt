@@ -1,1 +1,0 @@
-- **Mac: sorting the library by name no longer freezes the window after each change.** On a 16,000-model library the re-sort after an edit fell from about 0.3 s to under 0.05 s.

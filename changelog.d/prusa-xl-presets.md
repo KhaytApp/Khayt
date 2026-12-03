@@ -1,1 +1,0 @@
-- **Converter: Prusa XL files are PrusaSlicer projects, and the XL 2T is a target.** Converting a Bambu or Orca file for a Prusa XL now writes a PrusaSlicer project with Prusa's own Input Shaper preset ("Original Prusa XL - 5T Input Shaper 0.4 nozzle", or the 2T one), each colour on its own tool, as bedready.io does. The XL 2T joins the printer list.

@@ -1,1 +1,0 @@
-- **Mac: browsing the library from a paired phone no longer freezes the Mac's window.** Each page the phone asks for is now worked out in the background; on a 16,000-model library the window's longest freeze per page fell from up to 0.7 s to a few milliseconds.

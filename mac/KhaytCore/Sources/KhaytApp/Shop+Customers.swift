@@ -901,6 +901,11 @@ extension Shop {
         clearLastOutcome()
         pendingLibraryDelete = nil
         pendingLibraryDeletes = []
+        // Another computer's linked models are never deleted from here: the
+        // record would sync away and that computer's next scan would add the
+        // file back under a NEW id, losing its jobs, products and quotes
+        // (Dec 1; the desktop refuses the same, #2859). Kept, and said.
+        let files = ownModels(files)
         guard !files.isEmpty else { return }
         guard let build = source.build else {
             importProblem = words.callIt("mac.move_sample"); return

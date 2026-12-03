@@ -1,1 +1,0 @@
-- **A double click does one thing.** Save in a form is switched off while it saves, so a second click can't save twice. A confirmation now takes the keyboard focus, so pressing Enter again can't open a second one behind it. On the quotes list, a quick second click on Approve or Reject is ignored, so it can no longer approve the next quote when the list moves up.

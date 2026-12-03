@@ -159,7 +159,7 @@ final class PrintedOutsideTests: XCTestCase {
         let bundle = Bundle(for: KhaytAPIClient.self)
         let en = try table("en", bundle)
         let keys = en.keys.filter { $0.hasPrefix("outside.") }
-        XCTAssertEqual(keys.count, 20)
+        XCTAssertEqual(keys.count, 26, "20, and six refusals said in the phone's language")
         for lang in ["ar", "de", "fr", "es", "pt-BR", "ja", "zh-Hans", "tr"] {
             let t = try table(lang, bundle)
             for k in keys {
@@ -309,4 +309,42 @@ final class OutsideMac: URLProtocol, @unchecked Sendable {
         while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
         return data
     }
+
+    /// The server's words are English and for the log: each known refusal is
+    /// said in the phone's language, anything else is one plain line, never
+    /// "HTTP 500" or "?" in red (Dec 1 review).
+    func testARefusalIsSaidInThePhonesLanguageNeverAsTheServerWroteIt() {
+        XCTAssertEqual(PrintedOutside.words("Machine not found"), L10n.tr("outside.why.no_machine"))
+        XCTAssertEqual(PrintedOutside.words("Order not found"), L10n.tr("outside.why.no_job"))
+        XCTAssertEqual(PrintedOutside.words("A quote, or a cancelled, shipped or delivered job, cannot be given a print."),
+                       L10n.tr("outside.why.not_for_job"))
+        XCTAssertEqual(PrintedOutside.words("That print is not in the printer's recent history any more."),
+                       L10n.tr("outside.why.not_in_history"))
+        XCTAssertEqual(PrintedOutside.words("This printer does not keep a history Khayt can read. Klipper printers (Moonraker) do, while in service."),
+                       L10n.tr("outside.why.no_history"))
+        for raw in ["HTTP 500", "?", "timed out"] { XCTAssertEqual(PrintedOutside.words(raw), L10n.tr("outside.why.other"), raw) }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let sheet = try? String(contentsOf: root.appending(path: "KhaytCompanion/Views/PrintedOutsideSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet?.contains("problem = PrintedOutside.words(why)") == true)
+        XCTAssertTrue(sheet?.contains("PrintedOutside.isolated(PrintedOutside.words(why))") == true)
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
+            let table = NSDictionary(contentsOf: url) as? [String: String] ?? [:]
+            for k in ["no_machine", "no_job", "no_history", "not_for_job", "not_in_history", "other"] {
+                XCTAssertFalse((table["outside.why.\(k)"] ?? "").isEmpty, "\(lang) outside.why.\(k)")
+            }
+        }
+    }
+
+    /// A Saudi phone runs Umm al-Qura; a print's end is the book's Gregorian
+    /// date, as everywhere else ("Finished Jmd. I 27, 1448 AH" before).
+    func testAPrintsEndIsWrittenInTheBooksCalendar() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let src = try String(contentsOf: root.appending(path: "KhaytCompanion/Services/PrintedOutside.swift"), encoding: .utf8)
+        XCTAssertTrue(src.contains("calendar: OwnerViews.bookCalendar"))
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: OwnerViews.bookCalendar).locale(Locale(identifier: "en_SA"))
+        let day = ISO8601DateFormatter().date(from: "2026-11-28T12:00:00Z")!
+        XCTAssertTrue(day.formatted(style).contains("2026"), day.formatted(style))
+    }
+
 }

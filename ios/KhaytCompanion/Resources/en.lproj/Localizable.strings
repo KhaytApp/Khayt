@@ -464,7 +464,7 @@
 "pair.manual.title" = "The Mac’s address";
 "pair.manual.body" = "Khayt prints both on the desktop, under Settings → LAN API.";
 "pair.manual.port" = "Port";
-"pair.signed_out" = "The Mac signed this phone out. Pair it again with the owner PIN.";
+"pair.signed_out" = "The Mac signed this phone out. Pair it again: on the Mac, click Pair a phone and check the number.";
 "pair.pin.title" = "The owner PIN";
 "pair.pin.body" = "The owner PIN from Settings → Online on the Mac or PC, 8 characters or more. The intake PIN will not work here.";
 "pair.pin.foot" = "Sent only to this Mac, to pair, then deleted from the phone. A computer that cannot pair a phone keeps it in the iPhone Keychain.";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@ (this phone)";
 "owner.phones.unnamed" = "A phone";
 "owner.phones.by_pin" = "Paired with the PIN";
-"owner.phones.by_code" = "Paired by number";
+"owner.phones.by_code" = "Paired by code";
 "owner.phones.seen" = "last seen %@";
 "owner.phones.now" = "now";
 "owner.phones.yesterday" = "yesterday";
-"owner.phones.foot" = "Roles and removing a phone are set on your Mac (Settings › Phones & Wi-Fi). Shown to the owner only, on the shop's Wi-Fi.";
+"owner.phones.foot" = "Roles and removing a phone are set on your Mac (Settings ▸ Online ▸ Paired phones). Shown to the owner only, on the shop's Wi-Fi.";
 "owner.role.owner" = "Owner";
 "owner.role.manager" = "Manager";
 "owner.role.operator" = "Operator";
@@ -1672,7 +1672,6 @@
 "success.title" = "Success rate";
 "success.window" = "%@ · last 30 days";
 "success.counts" = "%1$d finished, %2$d failed";
-"success.cancelled" = "%d cancelled not counted";
 "success.not_enough" = "Not enough prints yet: %1$d of %2$d needed";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · time-lapse";
@@ -1723,6 +1722,7 @@
 "tray.why.read-only" = "The Mac is showing the sample shop, which cannot be changed.";
 "tray.why.not-saved" = "The Mac could not save it just now. Try again.";
 "tray.why.busy" = "The app on the Mac is starting. Try again in a moment.";
+"tray.why.in-flight" = "The Mac is still adding it. Try again in a moment.";
 "tray.why.role-scope" = "This phone's role cannot do that. Ask the owner.";
 "tray.why.device-key-required" = "This phone needs to pair with the Mac again first.";
 "tray.why.no-trays" = "This printer has no tag to read there now.";
@@ -1762,10 +1762,29 @@
 "outside.unreadable" = "Could not read %1$@’s history: %2$@";
 "outside.not_served" = "Your Mac or computer cannot read a printer’s history for the iPhone yet. Update Khayt there, or use “Printed outside Khayt” on the Mac.";
 "outside.unreachable" = "Couldn’t reach the Mac. Nothing was changed; this needs the shop’s Wi-Fi.";
+"outside.why.no_machine" = "That printer is no longer in the shop.";
+"outside.why.no_job" = "That job is no longer in the shop's book.";
+"outside.why.no_history" = "This printer does not keep a history Khayt can read. Klipper printers (Moonraker) do.";
+"outside.why.not_for_job" = "A quote, or a cancelled, shipped or delivered job, cannot be given a print.";
+"outside.why.not_in_history" = "That print is no longer in the printer's recent history.";
+"outside.why.other" = "The Mac could not do this just now. Nothing was changed.";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "The Mac did not answer in time, and the job is still at its old stage. Try again.";
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
 
+/* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
+"makerrun.title" = "MakerRun";
+"makerrun.sub" = "Browse designs; this phone’s link";
+"makerrun.err.other" = "MakerRun did not answer as expected. Try again.";
+"makerrun.code.invalid" = "That is not a MakerRun connection code.";
+"makerrun.share_files" = "Share the files";
+"makerrun.save_files" = "Save files to Files";
+"makerrun.code.open" = "Open makerrun.com/app-link";
+"makerrun.code.field" = "Connection code";
+"makerrun.linked" = "This phone is connected to a MakerRun account.";
+"makerrun.not_linked" = "This phone is not connected to MakerRun.";
+"makerrun.disconnect" = "Disconnect";
+"makerrun.foot" = "Browsing MakerRun needs no account. Saving a design’s files uses this phone’s own link; disconnecting forgets it on this phone only.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Reports";
 "reports.sub" = "Profit, cash and the outlook";
@@ -1776,11 +1795,9 @@
 "reports.by_quarter" = "Quarters";
 "reports.by_month" = "Months";
 "reports.quarter" = "Q%1$@ %2$@";
-"reports.jobs" = "%d jobs";
 "reports.share" = "Share as PDF";
 "reports.profit.foot" = "Worked out by the same rules as the Mac. A period in progress is charged its share of the overhead.";
 "reports.cash.line" = "collected %1$@ · paid out %2$@";
-"reports.cash.total" = "%d months";
 "reports.cash.undated" = "Collected on a day nobody recorded";
 "reports.cash.undated.sub" = "Older payments with no date; in no month";
 "reports.cash.foot" = "Money actually paid in and out, month by month — not what was billed.";

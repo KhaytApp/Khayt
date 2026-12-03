@@ -2637,6 +2637,11 @@ final class Shop {
     private(set) var lanRestBook: [String: JSONValue] = [:]
     /// The messages the last LAN write owes, being sent (`sendLanOutward`).
     @ObservationIgnored var lanOutward: Task<Void, Never>?
+    /// Owed customer messages being sent right now (`drainOwedMessages`), so
+    /// two drains never send one twice.
+    @ObservationIgnored var owedInFlight: Set<String> = []
+    /// The owed-message drain's clock (`owedRetryAfter`); tests move it.
+    @ObservationIgnored var owedNow: () -> Date = { Date() }
 
     /// The shop's fixed costs per print hour, and where the figure comes from
     /// (`lib/overhead-rate.js`). Nil until a book is open or when the engine

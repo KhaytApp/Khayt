@@ -106,6 +106,9 @@
     out.push(`<div class="qfe-row"><span class="settings-field-hint qfe-grow">${escapeHtml(t('qfe.where', { place: t('intake.requests') }))}</span>
       <button type="button" class="btn small" data-qfe="open-requests">${escapeHtml(t('qfe.open_requests'))}</button>
       ${links.page ? `<button type="button" class="btn small" data-qfe="preview">${escapeHtml(t('qfe.preview'))}</button>` : ''}</div>`);
+    // In by themselves, as quotes: this computer's own switch, where the Mac
+    // has it (renderer/quote-form-auto-import.js).
+    if (typeof global.quoteFormAutoImportHtml === 'function') out.push(global.quoteFormAutoImportHtml());
     if (ui.footerOffered && Q().footerOffered(state)) {
       out.push(switchRow('qfe_footer', ui.hideFooter, t('qfe.hide_footer'), !may || ui.footerBusy));
       out.push(hint(t('qfe.hide_footer_hint')));
@@ -278,5 +281,5 @@
     render();
   }
 
-  Object.assign(global, { renderQuoteFormEmbedSettings, __quoteFormEmbedUi: ui });
+  Object.assign(global, { renderQuoteFormEmbedSettings, redrawQuoteFormEmbed: render, __quoteFormEmbedUi: ui });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -72,6 +72,36 @@ struct OwedWebhookTests {
         #expect(again.deliveryId == id)
     }
 
+    @Test("a customer's quote approval: its webhook is owed in the approval's write, with its stable id")
+    func approvalOwed() async throws {
+        let engine = try KhaytEngine()
+        var settings = Self.subscribed
+        settings["webhooks"] = .object([
+            "enabled": .bool(true),
+            "subscriptions": .array([.object([
+                "id": .string("W1"), "url": .string("https://example.test/hook"),
+                "events": .array([.string("quote_approved")]), "enabled": .bool(true),
+            ])]),
+        ])
+        var root = MoveJobTests.book(settings: settings)
+        // The job as a quote the customer can approve.
+        root["printLog"] = .array(Shop.rows(root, "printLog").map { row in
+            guard case .object(var o) = row, MoveJobTests.string(o["id"]) == "J1" else { return row }
+            o["status"] = .string("quote")
+            return .object(o)
+        })
+        let approved = try await LanServerHost.approve(&root, engine: engine)
+        guard case .object(let job)? = approved else { Issue.record("the rule refused the approval"); return }
+        let expected = try await engine.owedEffectId(order: .object(job), type: "quote_approved", event: nil) + "_W1"
+        #expect(expected.hasPrefix("owed_J1_pending@") && expected.hasSuffix("_quote_approved_W1"), Comment(rawValue: expected))
+        guard case .object(let s)? = root["settings"], case .object(let wh)? = s["webhooks"],
+              case .array(let pending)? = wh["pending"] else { Issue.record("nothing owed on the queue"); return }
+        #expect(pending.contains { if case .object(let p) = $0 { return MoveJobTests.string(p["id"]) == expected }; return false })
+        // What `afterLanApproval` sends is that same delivery.
+        let sent = await Shop.approvalWebhooks(job: job, settings: s, clients: Shop.rows(root, "clients"), engine: engine)
+        #expect(sent.map(\.deliveryId) == [expected])
+    }
+
     @Test("sent in this session: the attempt clears it from the queue")
     func sentClears() async throws {
         let engine = try KhaytEngine()
@@ -85,5 +115,12 @@ struct OwedWebhookTests {
         guard case .object(let wh) = after.webhooks else { Issue.record("shape"); return }
         let left: [JSONValue] = { if case .array(let a)? = wh["pending"] { return a }; return [] }()
         #expect(left.isEmpty, "a delivered webhook is still owed and would be sent again")
+    }
+}
+
+/// The approval write, as both LAN routes make it.
+enum LanServerHost {
+    @MainActor static func approve(_ root: inout [String: JSONValue], engine: KhaytEngine) async throws -> JSONValue? {
+        try await Shop.applyQuoteApproval(into: &root, engine: engine, jobId: "J1", nowIso: "2026-11-30T10:00:00.000Z")
     }
 }

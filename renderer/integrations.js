@@ -74,14 +74,20 @@ async function autoSendEmailNotification(order, newStatus) {
       toast(t('notify.email_sent'), 'success', 2000);
     } else if (result?.fallback && result?.mailtoUrl) {
       // mailto fallback — no toast
+    } else if (result?.error === 'outbound.blocked') {
+      // Held by the shop's own "make no internet calls": not a failure to announce (the Internet
+      // use page says what waits). An owed one waits on the gate (lan-owed-drain.js).
     } else {
       const msg = result?.error || t('notify.email_failed') || 'Email notification failed';
       console.warn('autoSendEmailNotification:', msg);
       toast(msg, 'warning', 4000);
     }
+    // Returned: an owed message's drain reads the answer to retry a failed send (renderer/lan-owed-drain.js).
+    return result || { ok: false, error: 'no answer' };
   } catch (e) {
     console.warn('autoSendEmailNotification:', e);
     toast(t('notify.email_failed') || 'Email notification failed', 'warning', 4000);
+    return { ok: false, error: String(e) };
   }
 }
 
@@ -1732,8 +1738,11 @@ function sendTelegramForOrder(order, newStatus) {
   if (!TG) return;
   const out = TG.forStatus(order, newStatus, { settings, fmtPrice });
   if (!out) return;
-  window.hubAPI?.sendTelegram?.(out)
-    .catch(e => console.warn('Telegram notify failed:', e));
+  // Returned: an owed message's drain reads the answer to retry a failed send (renderer/lan-owed-drain.js).
+  const p = window.hubAPI?.sendTelegram?.(out);
+  if (!p) return;
+  return p.then((r) => { if (r && r.ok === false) console.warn('Telegram notify failed:', r.error || r.status); return r; })
+    .catch((e) => { console.warn('Telegram notify failed:', e); return { ok: false, error: String(e) }; });
 }
 
 /* ── Printer alerting ───────────────────────────────────────────
@@ -2416,8 +2425,61 @@ function trackShipment(trackingNumber, carrier) {
     return Object.assign(job, { reading });
   }
 
+  // Requests being imported right now, by the button or the automatic pass
+  // (renderer/quote-form-auto-import.js): one import of a request at a time.
+  const intakeInFlight = new Set();
+
+  /** The Import button: the quote, then a toast and the Orders tab. */
   async function importIntakeAsQuote(it, c) {
+    if (!it || intakeInFlight.has(it.id)) return false;
+    intakeInFlight.add(it.id);
+    try {
+      const r = await takeIntakeAsQuote(it, c, false);
+      if (!r.ok) { toast(intakeRefusalText(r), 'error', 8000); return false; }
+      if (r.already) toast(t('intake.already_recorded'), 'info');
+      else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
+      if (typeof switchTab === 'function') switchTab('logs-tab');
+      return true;
+    } finally { intakeInFlight.delete(it.id); }
+  }
+
+  /** Why a request stayed in Order requests, in the shop's words. */
+  function intakeRefusalText(r) {
+    if (r && r.code === 'file') return t('intake.file_failed', { error: r.error || '' });
+    if (r && r.code === 'missing-early') return t('intake.file_missing_early');
+    if (r && r.code === 'write') return t('intake.kept_not_saved');
+    if (r && r.code === 'unconfirmed') return t('intake.save_unconfirmed');
+    return t('intake.kept_not_saved');
+  }
+
+  /**
+   * A request off Khayt Cloud and into the book as a quote. The ORDER is the
+   * design (lib/quote-form-intake.js): the file downloaded and checked, the
+   * quote written AND ON DISK, and only then the request deleted — which
+   * deletes the customer's file on the cloud. Anything that fails first leaves
+   * the request, and its file, in the queue.
+   *
+   * `automatic` is the pass the shop switched on: it also leaves for a person a
+   * request whose file the cloud lost before its own expiry date.
+   *
+   * `{ ok: true, jobId, already?, soldFromShelf?, fileGone?, drained }` or
+   * `{ ok: false, code: 'file' | 'missing-early' | 'write' | 'unconfirmed', error? }`
+   * ('unconfirmed': automatic only — the quote is made, the save could not
+   * confirm it reached the disk, so the request is kept).
+   */
+  async function takeIntakeAsQuote(it, c, automatic) {
+    const Q = global.KhaytQuoteFormIntake;
     const p = it.payload || {};
+    // Already in the book — an earlier import whose delete did not go through.
+    // The quote is not made twice; it is made sure of on disk, and the request
+    // that is still owed its delete gets it.
+    const had = Q ? Q.recorded(printLog, it) : null;
+    if (had) {
+      const saved = await intakeSavedToDisk();
+      if (saved === false) return { ok: false, code: 'write' };
+      if (automatic && saved !== true) return { ok: false, code: 'unconfirmed', jobId: had.id };
+      return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true) };
+    }
     const now = new Date();
     const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
     const prefix = (settings.quotePrefix || 'QUO');
@@ -2434,13 +2496,25 @@ function trackShipment(trackingNumber, carrier) {
     let fileGone = false;
     // Asked even past `expiresAt`: the server, not this computer's clock, says
     // whether the file is gone.
-    if (p.file && p.file.name) {
+    // A file object with no name is still a file: skipping it would delete it
+    // with the request (lib/quote-form-intake.js `fileMeta`).
+    const meta = Q ? Q.fileMeta(p) : ((p.file && p.file.name) ? { name: p.file.name, bytes: p.file.bytes, sha256: p.file.sha256 } : null);
+    if (meta) {
       const r = await window.hubAPI.cloudIntakeTakeFile({
         url: c.url, shopId: c.shopId, token: c.token, id: it.id, orderId,
-        file: { name: p.file.name, bytes: p.file.bytes, sha256: p.file.sha256 },
+        file: { name: meta.name, bytes: meta.bytes >= 0 ? meta.bytes : undefined, sha256: meta.sha256 },
       });
-      if (!r || !r.ok) { toast(t('intake.file_failed', { error: (r && r.error) || 'failed' }), 'error', 8000); return false; }
-      if (r.gone) fileGone = true; else attachedFiles.push(r.attached);
+      if (!r || !r.ok) return { ok: false, code: 'file', error: (r && r.error) || 'failed' };
+      if (r.gone) {
+        // Gone well before the date the cloud gave for it: a storage fault,
+        // and the file may still turn up. Left for a person to decide.
+        if (automatic && Q && Q.goneEarly(meta, now.getTime())) return { ok: false, code: 'missing-early' };
+        fileGone = true;
+      } else {
+        // A stranger's file: Slice & print never offers it if it is a machine
+        // file (lib/quote-form-intake.js `offeredToPrinter`).
+        attachedFiles.push({ ...r.attached, fromVisitor: true });
+      }
     }
     const clientId = clientFromIntake(p);
     const notes = [
@@ -2449,7 +2523,7 @@ function trackShipment(trackingNumber, carrier) {
       p.material ? `Material: ${p.material}` : '',
       p.link ? `Model: ${p.link}` : '',
       p.contact ? `Contact: ${p.contact}` : '',
-      fileGone ? t('intake.file_gone_note', { name: p.file.name }) : '',
+      fileGone ? t('intake.file_gone_note', { name: meta.name }) : '',
       intakeQuoteNote(p.quote),
     ].filter(Boolean).join('\n');
     const quotedPart = intakeQuotePart(p);
@@ -2474,7 +2548,12 @@ function trackShipment(trackingNumber, carrier) {
       paymentStatus: 'unpaid',
       paidAmount: 0,
       notes: notes,
-      internalNotes: `↳ ${t('intake.requests')}`,
+      internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      // Which request this came from (and when the cloud filed it), as the Mac
+      // stamps it: a second pass finds it instead of making it again, and the
+      // customer's quote page links back to their request (portal-refresh).
+      intakeId: it.id,
+      ...((Q && Q.filedAt(it)) ? { intakeAt: Q.filedAt(it) } : {}),
       attachedFiles,
       parts: quotedPart ? [quotedPart] : [],
       tags: ['portal'],
@@ -2534,18 +2613,34 @@ function trackShipment(trackingNumber, carrier) {
     // says so: unstamped, a customer who bills in EUR read it as EUR.
     stampJobCurrency(order);
     printLog.unshift(order);
-    await dismissIntake(it.id, c, true); // remove from the cloud inbox (best-effort)
-    saveAll();
-    toast(soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
-    if (typeof switchTab === 'function') switchTab('logs-tab');
-    return true;
+    // ON DISK before the request is deleted. This used to delete first and
+    // save 300 ms later: a crash or a failed write in between lost the request
+    // and the customer's file on the cloud with nothing in the book.
+    const saved = await intakeSavedToDisk();
+    if (saved === false) return { ok: false, code: 'write' };
+    // Nobody is watching the automatic pass, so it deletes only on a save the
+    // store CONFIRMED (true). A Khayt whose save cannot say yet (undefined)
+    // keeps the request: the quote is made, and the request waits in the list,
+    // where Import finds the quote and only deletes. The button, with a person
+    // watching, deletes unless the save said it failed.
+    if (automatic && saved !== true) return { ok: false, code: 'unconfirmed', jobId: order.id };
+    return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true) };
   }
 
+  /** The pending save, written now: true (confirmed), false (failed) or undefined (this Khayt's save cannot say). */
+  async function intakeSavedToDisk() {
+    if (typeof flushSave === 'function') return flushSave();
+    if (typeof saveAll === 'function') saveAll();
+    return undefined;
+  }
+
+  /** True when Khayt Cloud deleted the request. */
   async function dismissIntake(id, c, silent) {
     try {
       const r = await window.hubAPI.cloudIntakeDelete({ url: c.url, shopId: c.shopId, token: c.token, id });
       if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
-    } catch (e) { if (!silent) toast(e.message, 'error'); }
+      return true;
+    } catch (e) { if (!silent) toast(e.message, 'error'); return false; }
   }
 
   /* A store order line nothing in the catalogue matched (lib/store-order-job.js
@@ -2596,6 +2691,9 @@ function trackShipment(trackingNumber, carrier) {
     openStoreLinesModal,
     openOrderRequestsModal,
     importIntakeAsQuote,
+    takeIntakeAsQuote,
+    intakeRefusalText,
+    intakeInFlight,
     copyIntakeLink,
     autoSendEmailNotification,
     checkAndSendDigest,

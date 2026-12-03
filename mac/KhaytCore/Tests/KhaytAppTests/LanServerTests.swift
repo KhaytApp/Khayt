@@ -77,7 +77,7 @@ struct LanServerTests {
              slicerRoot: URL? = nil, slicerMaxBytes: Int = LanServer.maxInflate,
              connectorsEnabled: Bool = true, slicersAccepting: Bool = true,
              connectorPrices: Bool = false, priceContext: JSONValue? = nil,
-             phoneCodePairing: Bool = false) async throws {
+             phoneCodePairing: Bool = false, keepAliveIdle: TimeInterval = LanServer.keepAliveIdle) async throws {
             let shop = Shop()
             await shop.load(.sample)
             let engine = try #require(shop.engine)
@@ -140,6 +140,7 @@ struct LanServerTests {
             // shared static put one test's restore in the middle of another
             // test's wait.
             host.readTimeout = readTimeout
+            host.keepAliveIdle = keepAliveIdle
             host.mintId = { "intake-fixed" }
             // The reader is Swift and file-backed; the bench stands in for it
             // so these tests are about the ROUTE, not about mesh arithmetic.

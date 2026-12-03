@@ -216,8 +216,16 @@ final class LocalizationCompletenessTests: XCTestCase {
         // The digits are the locale's too, so the word is what is checked.
         XCTAssertTrue(add(5).hasSuffix(" بكرات"), add(5))
         XCTAssertTrue(add(11).hasSuffix(" بكرة"), add(11))
+        // The review of Dec 2 (M10): counts on Reports and Success rate.
+        XCTAssertEqual(L10n.count("reports.jobs", 1), "طلب واحد")
+        XCTAssertEqual(L10n.count("reports.jobs", 2), "طلبان")
+        XCTAssertTrue(L10n.count("reports.cash.total", 6).hasSuffix(" أشهر"))
+        XCTAssertEqual(L10n.count("success.cancelled", 2), "طلبان ملغيان غير محسوبين")
         L10n.setLanguage(.en)
         XCTAssertEqual(L10n.count("spool.add.n", 1), "Add 1 spool")
+        XCTAssertEqual(L10n.count("reports.jobs", 1), "1 job")
+        XCTAssertEqual(L10n.count("reports.cash.total", 1), "1 month")
+        XCTAssertEqual(L10n.count("reports.cash.total", 6), "6 months")
         XCTAssertEqual(L10n.count("spool.add.n", 3), "Add 3 spools")
     }
 
