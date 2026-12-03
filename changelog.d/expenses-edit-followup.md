@@ -1,0 +1,2 @@
+- **A monthly expense on the 31st stays on the month's last day.** It used to spill into the next month (31 January came round on 3 March) and then drift. Now it comes round on 28 February (29 in a leap year) and goes back to 31 March. Quarterly and yearly expenses do the same. This applies to the Mac app too.
+- **Editing a repeating expense just after midnight no longer moves a payment due that day.** The edit now uses the shop's own date rather than the UTC one.

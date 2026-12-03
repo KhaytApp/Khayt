@@ -1476,6 +1476,7 @@
   "exp.added_on": "Adicionada {date}",
   "exp.edited_on": "última edição {date}",
   "exp.edit_filed": "Esta despesa está em uma declaração de IVA entregue ({period}): data, valor, IVA e categoria não podem mudar. A nota, o recibo, o trabalho vinculado e a repetição podem.",
+  "exp.no_settings": "Não foi possível ler as configurações da loja, então esta alteração não pode ser salva com segurança. Tente de novo em instantes.",
   "exp.delete_filed": "Esta despesa está em uma declaração de IVA entregue ({period}), então não pode ser excluída. A nota e o recibo ainda podem ser editados.",
   "exp.edit_recurring": "Esta despesa se repete. Sua alteração vale para ela e para as cópias futuras (próxima: {next}); cópias já lançadas não mudam.",
   "exp.receipt_named": "Recibo: {name}",

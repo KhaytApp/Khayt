@@ -458,10 +458,11 @@ function openExpenseEditor(id) {
         amount: v('#eeAmount'), vatAmount: reclaims ? v('#eeVat') : expense.vatAmount, date: v('#eeDate'),
         category: v('#eeCategory'), note: v('#eeNote'), orderId: v('#eeOrder'), recurring: v('#eeRecurring'),
         receiptPath, receiptRef, locationId: v('#eeLocation') !== undefined ? v('#eeLocation') : expense.locationId,
-      }, { now: new Date().toISOString(), expenses, settings });
+      }, { now: new Date().toISOString(), today: localDateStr(), expenses, settings });
       if (out.refused === 'amount_required') { toast(t('exp.amount_required'), 'error'); return false; }
       if (out.refused === 'receipt_duplicate') { toast(t('exp.receipt_duplicate'), 'error'); return false; }
       if (out.refused === 'filed_period') { toast(t('exp.edit_filed', { period: out.period }), 'error', 7000); return false; }
+      if (out.refused === 'no_settings') { toast(t('exp.no_settings'), 'error'); return false; }
       if (out.refused) return false;
       const at = expenses.findIndex((e) => e && e.id === id);
       if (at < 0) return true;   // deleted meanwhile (a sync): nothing to save over
@@ -482,7 +483,7 @@ async function deleteExpense(id) {
     : t('common.delete') + '?';
   // A filed VAT return's expense stays: deleting and re-adding it would get round the edit guard.
   const held = expense ? ExpenseBook.deleteRefusal(expense, { settings }) : null;
-  if (held) { toast(t('exp.delete_filed', { period: held.period }), 'error', 7000); return; }
+  if (held) { toast(held.period ? t('exp.delete_filed', { period: held.period }) : t('exp.no_settings'), 'error', 7000); return; }
   const ok = await confirmModal(msg, { danger: true });
   if (!ok) return;
   expenses = expenses.filter(e => e.id !== id);

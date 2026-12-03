@@ -1475,6 +1475,7 @@
   "exp.added_on": "Añadido {date}",
   "exp.edited_on": "última edición {date}",
   "exp.edit_filed": "Este gasto está en una declaración de IVA presentada ({period}): su fecha, importe, IVA y categoría no pueden cambiar. La nota, el recibo, el trabajo vinculado y la repetición sí.",
+  "exp.no_settings": "No se pudo leer la configuración de la tienda, así que este cambio no se puede guardar con seguridad. Inténtalo de nuevo en un momento.",
   "exp.delete_filed": "Este gasto está en una declaración de IVA presentada ({period}), así que no se puede eliminar. Su nota y su recibo se pueden seguir editando.",
   "exp.edit_recurring": "Este gasto se repite. Tu cambio se aplica a él y a las copias por venir (siguiente: {next}); las copias ya registradas no cambian.",
   "exp.receipt_named": "Recibo: {name}",

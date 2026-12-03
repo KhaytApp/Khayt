@@ -1475,6 +1475,7 @@
   "exp.added_on": "Ajoutée le {date}",
   "exp.edited_on": "dernière modification le {date}",
   "exp.edit_filed": "Cette dépense fait partie d’une déclaration de TVA déposée ({period}) : sa date, son montant, sa TVA et sa catégorie ne peuvent pas changer. La note, le reçu, le travail lié et la récurrence le peuvent.",
+  "exp.no_settings": "Les réglages de la boutique n’ont pas pu être lus : cette modification ne peut pas être enregistrée sans risque. Réessayez dans un instant.",
   "exp.delete_filed": "Cette dépense fait partie d’une déclaration de TVA déposée ({period}) : elle ne peut pas être supprimée. Sa note et son reçu restent modifiables.",
   "exp.edit_recurring": "Cette dépense se répète. Votre modification s’applique à elle et aux copies à venir (prochaine : {next}) ; les copies déjà enregistrées ne changent pas.",
   "exp.receipt_named": "Reçu : {name}",
