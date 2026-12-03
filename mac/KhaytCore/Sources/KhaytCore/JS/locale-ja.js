@@ -1017,7 +1017,7 @@
   "doc.simplified_tax_invoice": "簡易税務請求書",
   "doc.tax_credit_note": "税務クレジットノート",
   "doc.simplified_tax_credit_note": "簡易税務クレジットノート",
-  "ce.vat_invalid": "サウジのVAT番号は15桁で、3で始まり3で終わります。",
+  "ce.vat_not_saudi": "保存しました。このVAT番号はサウジのもの（15桁、3で始まり3で終わる）ではないため、顧客には保存されますがZATCA請求書には印字されません。",
   "doc.credit_note": "クレジットノート",
   "doc.delivery_note": "納品書",
   "doc.no": "番号",

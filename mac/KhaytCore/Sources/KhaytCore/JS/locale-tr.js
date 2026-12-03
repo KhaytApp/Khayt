@@ -1017,7 +1017,7 @@
   "doc.simplified_tax_invoice": "Basitleştirilmiş vergi faturası",
   "doc.tax_credit_note": "Vergi alacak dekontu",
   "doc.simplified_tax_credit_note": "Basitleştirilmiş vergi alacak dekontu",
-  "ce.vat_invalid": "Suudi KDV numarası 15 hanelidir; 3 ile başlar ve 3 ile biter.",
+  "ce.vat_not_saudi": "Kaydedildi. Bu KDV numarası Suudi değil (15 hane, 3 ile başlar ve biter); müşteride saklanır ama ZATCA faturalarına basılmaz.",
   "doc.credit_note": "İade dekontu",
   "doc.delivery_note": "İrsaliye",
   "doc.no": "No",

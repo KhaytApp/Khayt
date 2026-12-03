@@ -1017,7 +1017,7 @@
   "doc.simplified_tax_invoice": "Facture fiscale simplifiée",
   "doc.tax_credit_note": "Avoir fiscal",
   "doc.simplified_tax_credit_note": "Avoir fiscal simplifié",
-  "ce.vat_invalid": "Un numéro de TVA saoudien compte 15 chiffres et commence et finit par 3.",
+  "ce.vat_not_saudi": "Enregistré. Ce numéro de TVA n’est pas saoudien (15 chiffres, commence et finit par 3) : il est conservé sur le client mais n’est pas imprimé sur les factures ZATCA.",
   "doc.credit_note": "Avoir",
   "doc.delivery_note": "Bon de livraison",
   "doc.no": "N°",

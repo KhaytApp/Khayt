@@ -1017,7 +1017,7 @@
   "doc.simplified_tax_invoice": "简化税务发票",
   "doc.tax_credit_note": "税务贷记单",
   "doc.simplified_tax_credit_note": "简化税务贷记单",
-  "ce.vat_invalid": "沙特增值税号为15位数字，以3开头并以3结尾。",
+  "ce.vat_not_saudi": "已保存。该增值税号不是沙特税号（15位，以3开头并以3结尾），会保留在客户资料中，但不会印在ZATCA发票上。",
   "doc.credit_note": "贷记单",
   "doc.delivery_note": "送货单",
   "doc.no": "编号",

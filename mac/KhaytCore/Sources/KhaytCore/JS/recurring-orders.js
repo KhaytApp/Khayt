@@ -282,6 +282,8 @@
       recurringCycle: cycle,
     }, tokens.tracking ? { trackingToken: hex(tokens.tracking) } : {});
     if (PI && typeof PI.assignOrder === 'function') PI.assignOrder(made);
+    // Issued here: stamp the buyer and the kind (lib/order-new.js stampIssued, #2930 read).
+    if (typeof N.stampIssued === 'function') N.stampIssued(made, settings, c.clients);
     return made;
   }
 

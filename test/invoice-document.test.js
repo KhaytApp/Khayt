@@ -570,9 +570,64 @@ test('the titles and the VAT message exist in all nine languages', () => {
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     require(`../renderer/locales/${lang}.js`);
     const L = globalThis.KhaytLocales[lang];
-    for (const k of ['doc.tax_invoice', 'doc.simplified_tax_invoice', 'doc.tax_credit_note', 'doc.simplified_tax_credit_note', 'ce.vat_invalid']) {
+    for (const k of ['doc.tax_invoice', 'doc.simplified_tax_invoice', 'doc.tax_credit_note', 'doc.simplified_tax_credit_note', 'ce.vat_not_saudi']) {
       assert.ok(typeof L[k] === 'string' && L[k].trim(), `${lang} ${k}`);
     }
   }
   assert.equal(globalThis.KhaytLocales.ar['doc.simplified_tax_credit_note'], 'إشعار دائن ضريبي مبسط');
+});
+
+// ── #2930 second read: every way a number is given stamps, the Mac included; a GCC number saves ──
+
+const ON = require('../lib/order-new');
+
+test('ensureInvoiceNumber stamps the buyer and the kind when it gives a number (with the book\'s customers)', () => {
+  const order = { id: 'QUO-2026-0001', status: 'completed', clientId: 'C2', quoteAcceptedAt: '2026-12-01' };
+  const settings = Object.assign({}, ZATCA, { invNumNext: 3, invNumYear: 2026 });
+  const n = ON.ensureInvoiceNumber(order, settings, 2026, [], [B2B]);
+  assert.ok(n);
+  assert.deepEqual(order.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(order.invoiceType, 'simplified');
+  const bare = { id: 'QUO-2026-0002', status: 'completed', clientId: 'C2', quoteAcceptedAt: '2026-12-01' };
+  ON.ensureInvoiceNumber(bare, Object.assign({}, settings), 2026, []);
+  assert.equal(bare.invoiceBuyer, undefined, 'without the customers: the buyer is read from the record as before');
+  assert.equal(bare.invoiceType, 'simplified', 'the kind is stamped all the same');
+});
+
+test('the New Order path stamps: a new invoice carries the buyer as issued; a quote does not', () => {
+  for (const f of ['pricing', 'calculator-cost', 'working-week']) require(`../lib/${f}`);
+  const settings = Object.assign({}, ZATCA, { invNumNext: 1, invNumYear: 2026 });
+  const input = { project: 'Brackets', clientId: 'C2', parts: [{ name: 'A', printTime: 1, weightG: 10, qty: 1 }] };
+  const made = ON.newOrder(input, { settings, orders: [], clients: [B2B], now: new Date('2026-12-03T10:00:00') });
+  assert.ok(made.invoiceNum);
+  assert.deepEqual(made.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(made.invoiceType, 'simplified');
+  const quote = ON.newOrder(Object.assign({}, input, { asQuote: true }), { settings, orders: [], clients: [B2B], now: new Date('2026-12-03T10:00:00') });
+  assert.equal(quote.invoiceBuyer, undefined, 'a quote is not an invoice: nothing stamped');
+});
+
+test('a recurring order is stamped when it is made', () => {
+  require('../lib/record-duplicate');
+  const R = require('../lib/recurring-orders');
+  const template = { id: 'T1', project: 'Monthly', clientId: 'C2', status: 'completed', parts: [], price: 50 };
+  const client = Object.assign({}, B2B, { recurring: { enabled: true, interval: 'monthly', nextDue: '2026-12-01', templateOrderId: 'T1' } });
+  const orders = [template];
+  const out = R.run([client], orders, { settings: Object.assign({}, ZATCA, { invNumNext: 9, invNumYear: 2026 }), now: new Date('2026-12-03T10:00:00'), tokens: ['tok1', 'tok2'], uid: (p) => p + '1' });
+  const made = (out.created || [])[0];
+  assert.ok(made, 'a job is made: ' + JSON.stringify(Object.keys(out)));
+  assert.deepEqual(made.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(made.invoiceType, 'simplified');
+});
+
+test('a GCC VAT number (a UAE TRN) is kept and the customer saved, with a warning; it never prints on a ZATCA invoice', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'clients.js'), 'utf8');
+  const at = src.indexOf("KhaytInvoiceDocument.isValidSaudiVat(vatTyped)");
+  assert.ok(at > 0);
+  const block = src.slice(at, src.indexOf('}', at) + 1);
+  assert.match(block, /toast\(t\('ce\.vat_not_saudi'\), 'warning'/, 'a warning');
+  assert.doesNotMatch(block, /return false/, 'not a refusal: the customer is saved');
+  const uae = Object.assign({}, B2B, { vat: '100123456789003' });
+  assert.equal(D.isValidSaudiVat(uae.vat), false);
+  assert.equal(D.buyerPartyOf(uae, ZATCA).vat, '', 'kept on the record, not printed under ZATCA');
+  assert.equal(D.buyerPartyOf(uae, SHOP).vat, '100123456789003', 'printed elsewhere');
 });

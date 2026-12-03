@@ -1017,7 +1017,7 @@
   "doc.simplified_tax_invoice": "Simplified tax invoice",
   "doc.tax_credit_note": "Tax credit note",
   "doc.simplified_tax_credit_note": "Simplified tax credit note",
-  "ce.vat_invalid": "A Saudi VAT number is 15 digits, starting and ending with 3.",
+  "ce.vat_not_saudi": "Saved. This VAT number is not a Saudi one (15 digits, starting and ending with 3), so it is kept on the customer but not printed on ZATCA invoices.",
   "doc.credit_note": "Credit Note",
   "doc.delivery_note": "Delivery Note",
   "doc.no": "No.",

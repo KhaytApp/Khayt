@@ -8777,7 +8777,7 @@ public actor KhaytEngine {
               // given here — inside the write, on the newest settings.
               var settings = Object.assign({}, s.settings || {});
               var given = globalThis.KhaytOrderNew.ensureInvoiceNumber(
-                r.order, settings, new Date(now).getFullYear(), data.printLog);
+                r.order, settings, new Date(now).getFullYear(), data.printLog, data.clients || []);
               return { found: true, error: null, order: r.order, printLog: data.printLog,
                        settings: given ? settings : null };
             })(ARG0, ARG1, ARG2)
@@ -8800,14 +8800,17 @@ public actor KhaytEngine {
     /// it — settings do not sync, so a number another computer issued is only
     /// known from the jobs it wrote.
     public func ensureInvoiceNumber(order: JSONValue, settings: [String: JSONValue],
-                                    year: Int, orders: [JSONValue] = []) throws -> InvoiceNumbered {
+                                    year: Int, orders: [JSONValue] = [],
+                                    clients: [JSONValue] = []) throws -> InvoiceNumbered {
+        // `clients`: the book's customers, so the invoice is stamped with its buyer's numbers as
+        // issued (lib/order-new.js stampIssued). Without them only its kind is stamped.
         try runtime.call2("""
-            (function (o, s, y, book) {
+            (function (o, s, y, book, people) {
               var order = Object.assign({}, o), settings = Object.assign({}, s);
-              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book);
+              var n = KhaytOrderNew.ensureInvoiceNumber(order, settings, y, book, people);
               return { order: order, settings: settings, number: n };
-            })(ARG0, ARG1, ARG2, ARG3)
-            """, [order, .object(settings), .number(Double(year)), .array(orders)], as: InvoiceNumbered.self)
+            })(ARG0, ARG1, ARG2, ARG3, ARG4)
+            """, [order, .object(settings), .number(Double(year)), .array(orders), .array(clients)], as: InvoiceNumbered.self)
     }
 
     /// Documents in the book that print one number

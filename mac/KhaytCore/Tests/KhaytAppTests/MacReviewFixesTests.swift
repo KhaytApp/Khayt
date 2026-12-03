@@ -170,6 +170,23 @@ struct MacReviewFixesTests {
         #expect(again.number == nil, "a second issue spends no second number")
     }
 
+    @Test("an invoice the Mac issues carries the buyer's numbers and its kind, as issued (#2930 read)")
+    func macIssuedInvoiceIsStamped() async throws {
+        let engine = try KhaytEngine()
+        let job = JSONValue.object([
+            "id": .string("QUO-2026-0009"), "status": .string("completed"), "clientId": .string("C2"),
+            "quoteAcceptedAt": .string("2026-12-02"), "clientApprovedAt": .string("2026-12-02T10:00:00.000Z"),
+        ])
+        let buyer = JSONValue.object(["id": .string("C2"), "name": .string("Acme Trading"),
+                                      "cr": .string("1010123456"), "vat": .string("300000000000003")])
+        let settings: [String: JSONValue] = ["invNumNext": .number(7), "invNumYear": .number(2026), "enableZatca": .bool(true)]
+        let issued = try await engine.ensureInvoiceNumber(order: job, settings: settings, year: 2026, clients: [buyer])
+        #expect(issued.number == "INV-2026-0007")
+        guard case .object(let o) = issued.order else { Issue.record("no order"); return }
+        #expect(o["invoiceType"] == .string("simplified"))
+        #expect(o["invoiceBuyer"] == .object(["cr": .string("1010123456"), "vat": .string("300000000000003")]))
+    }
+
     @Test("the sheet's number is the document's: invoice number for an accepted quote, id for a quote")
     func sheetNumberFollowsTheDocument() async throws {
         let shop = Shop()

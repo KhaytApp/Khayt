@@ -1017,7 +1017,7 @@
   "doc.simplified_tax_invoice": "Vereinfachte Steuerrechnung",
   "doc.tax_credit_note": "Steuergutschrift",
   "doc.simplified_tax_credit_note": "Vereinfachte Steuergutschrift",
-  "ce.vat_invalid": "Eine saudische USt-Nummer hat 15 Ziffern und beginnt und endet mit 3.",
+  "ce.vat_not_saudi": "Gespeichert. Diese USt-Nummer ist keine saudische (15 Ziffern, beginnt und endet mit 3); sie bleibt beim Kunden, erscheint aber nicht auf ZATCA-Rechnungen.",
   "doc.credit_note": "Gutschrift",
   "doc.delivery_note": "Lieferschein",
   "doc.no": "Nr.",

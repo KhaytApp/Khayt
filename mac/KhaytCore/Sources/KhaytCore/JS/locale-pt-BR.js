@@ -1018,7 +1018,7 @@
   "doc.simplified_tax_invoice": "Fatura fiscal simplificada",
   "doc.tax_credit_note": "Nota de crédito fiscal",
   "doc.simplified_tax_credit_note": "Nota de crédito fiscal simplificada",
-  "ce.vat_invalid": "Um número de IVA saudita tem 15 dígitos e começa e termina com 3.",
+  "ce.vat_not_saudi": "Salvo. Este número de IVA não é saudita (15 dígitos, começa e termina com 3): fica no cliente, mas não é impresso nas faturas ZATCA.",
   "doc.credit_note": "Nota de crédito",
   "doc.delivery_note": "Nota de entrega",
   "doc.no": "N.º",

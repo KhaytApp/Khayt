@@ -1017,7 +1017,7 @@
   "doc.simplified_tax_invoice": "Factura fiscal simplificada",
   "doc.tax_credit_note": "Nota de crédito fiscal",
   "doc.simplified_tax_credit_note": "Nota de crédito fiscal simplificada",
-  "ce.vat_invalid": "Un número de IVA saudí tiene 15 dígitos y empieza y termina en 3.",
+  "ce.vat_not_saudi": "Guardado. Este número de IVA no es saudí (15 dígitos, empieza y termina en 3): se guarda en el cliente pero no se imprime en las facturas ZATCA.",
   "doc.credit_note": "Nota de crédito",
   "doc.delivery_note": "Albarán",
   "doc.no": "N.º",

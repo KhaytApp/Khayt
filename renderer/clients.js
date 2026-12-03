@@ -1120,17 +1120,15 @@ function openClientEditor(clientId = null) {
         toast(t('ce.need_name'), 'error');
         return false;
       }
-      // Under ZATCA the customer's VAT number is printed on their invoices: a Saudi one is 15
-      // digits, the first and the last a 3 (lib/invoice-document.js isValidSaudiVat). A malformed
-      // one is said here, at the field, rather than silently left off the invoice (#2930 read).
+      // Under ZATCA a customer's VAT number prints on their invoices only when it is a Saudi one
+      // (15 digits, the first and the last a 3: lib/invoice-document.js isValidSaudiVat). Any other
+      // (a UAE TRN, a GCC number, an old typo) is KEPT on the record and the customer saved, with a
+      // warning that it will not print: refusing it blocked every edit to that customer (#2930 read).
       const vatTyped = String(draft.vat || '').trim();
       draft.vat = vatTyped;
       if (settings.enableZatca && vatTyped && typeof KhaytInvoiceDocument !== 'undefined'
           && KhaytInvoiceDocument.isValidSaudiVat && !KhaytInvoiceDocument.isValidSaudiVat(vatTyped)) {
-        const field = modal.querySelector('[data-f="vat"]');
-        if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
-        toast(t('ce.vat_invalid'), 'error');
-        return false;
+        toast(t('ce.vat_not_saudi'), 'warning', 7000);
       }
       draft.defaultDiscount = Math.min(100, Math.max(0, num(draft.defaultDiscount, 0)));
       draft.recurring = {
@@ -1398,6 +1396,7 @@ function openSubscriptionsModal() {
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
       s.status = s.status === 'active' ? 'paused' : 'active'; saveAll(); render(modal);
     }));
+        if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(printLog[0]);   // issued: stamped
     modal.querySelectorAll('.subEnd').forEach(b => b.addEventListener('click', async () => {
       if (!(await confirmModal(t('subs.end_q') || 'End this subscription? It will stop billing.', { danger: true }))) return;
       const s = subscriptions.find(x => x.id === b.dataset.id); if (!s) return;
