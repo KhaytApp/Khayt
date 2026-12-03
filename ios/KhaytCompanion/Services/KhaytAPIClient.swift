@@ -145,8 +145,23 @@ final class KhaytAPIClient: ObservableObject {
     /// Edits this phone made that the Mac's copy outranked: the pull kept the
     /// Mac's, so they are gone from the phone too. Said until the person
     /// dismisses it, not only while something is pending (#2914 D3).
-    @Published private(set) var notKeptOnMac: String?
-    func dismissNotKept() { notKeptOnMac = nil }
+    ///
+    /// A count, kept on disk and added to (#2914 N4): a relaunch does not
+    /// lose it and a second loss does not overwrite the first.
+    @Published private(set) var notKeptCount: Int = KhaytAPIClient.storedNotKept() {
+        didSet { UserDefaults.standard.set(notKeptCount, forKey: Self.notKeptKey) }
+    }
+    nonisolated static let notKeptKey = "khayt.notKeptCount"
+    var notKeptOnMac: String? { notKeptCount > 0 ? L10n.format("sync.mac_newer", notKeptCount) : nil }
+    func noteNotKept(_ lost: Int) { if lost > 0 { notKeptCount = min(notKeptCount + lost, Self.notKeptCeiling) } }
+    /// A count is a sentence on screen, not a ledger: past this it says this
+    /// much (#2933 D3), and a corrupt stored value cannot overflow the sum.
+    nonisolated static let notKeptCeiling = 9_999
+    /// Read back clamped: what was stored by an older build, or by hand.
+    nonisolated static func storedNotKept(_ defaults: UserDefaults = .standard) -> Int {
+        min(max(defaults.integer(forKey: notKeptKey), 0), notKeptCeiling)
+    }
+    func dismissNotKept() { notKeptCount = 0 }
 
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
@@ -424,6 +439,8 @@ final class KhaytAPIClient: ObservableObject {
         guard let book else { throw KhaytAPIError.notConfigured }
         let store = SampleShop.book(now: now, mode: SampleShop.debugMode())
         try book.replace(with: store, scope: SampleShop.scope(now: now))
+        // Another book: what the last one did not keep is not this one's (#2933 D3).
+        notKeptCount = 0
         try book.replaceBaseline(with: store)
         try book.replaceLibrary(SampleShop.library())
         settings.host = ""
@@ -514,8 +531,12 @@ final class KhaytAPIClient: ObservableObject {
     ///
     /// Returns how many records arrived, so the screen that asked can say
     /// something true rather than "done".
+    ///
+    /// `store`, when given, is handed the Mac's working set once it is known
+    /// to be a book (a stale skip measures edits the cloud took against it).
     @discardableResult
-    func pullBook(into book: CompanionBook) async throws -> Int {
+    func pullBook(into book: CompanionBook,
+                  store seen: (([String: JSONValue]) -> Void)? = nil) async throws -> Int {
         // A floor phone (operator or viewer, D-P6 a) keeps no book and does
         // not ask for one: the Mac would answer 403 role-scope anyway.
         guard settings.mayHoldBook else {
@@ -554,12 +575,13 @@ final class KhaytAPIClient: ObservableObject {
         guard !store.isEmpty else {
             throw KhaytAPIError.server(L10n.tr("error.empty_book"))
         }
+        seen?(store)
 
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
             let lost = try await reader.adopt(store, scope: envelope.scope)
-            if lost > 0 { notKeptOnMac = L10n.format("sync.mac_newer", lost) }
+            noteNotKept(lost)
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -643,17 +665,41 @@ final class KhaytAPIClient: ObservableObject {
         // is pulled now, and `BookReader.notKept` compares what this phone
         // changed with what the Mac holds: an edit already there just stops
         // being pending, one the Mac outranked is said (`notKeptOnMac`).
+        //
+        // Signed in to the cloud, the cloud round runs first (#2914 N2): the
+        // edits pending go there, and what the cloud already holds is folded.
+        // But a cloud round does not settle THIS skip (#2933 D1). The Mac
+        // merges with the cloud about every 15 minutes, so the cloud may not
+        // hold the Mac's newer copy yet: the round sends the outranked edit,
+        // marks it delivered, and the loss was never said. And a round that
+        // sent nothing (`.needsTheMac`, `.readOnly`) left the edit to skip
+        // again, silently, at every send. The skip proves the Mac answers and
+        // holds a copy at least as new, so its book is pulled whatever the
+        // cloud did. When the round SENT the edits they are no longer pending,
+        // so the pull's own count cannot see them: they are measured against
+        // the Mac's copy here, from the outbox and baseline the send used —
+        // unless the round already said a loss (its fold found the Mac's copy
+        // in the cloud), which would count the same edits twice.
         if Self.staleOnMac(data) > 0 {
-            let before = notKeptOnMac
-            notKeptOnMac = nil
-            do { _ = try await pullBook(into: book) } catch {
+            let before = notKeptCount
+            let baselineSent = book.baseline() ?? [:]
+            var round: CloudSync.Pushed?
+            if cloud != nil { round = await syncThroughCloud() }
+            let cloudSaid = notKeptCount > before
+            var macStore: [String: JSONValue] = [:]
+            do { _ = try await pullBook(into: book, store: { macStore = $0 }) } catch {
                 await refreshPendingCount()
-                notKeptOnMac = before
                 throw error
             }
+            if case .sent? = round, !cloudSaid {
+                let only = BookReader.countable(baseline: baselineSent, held: baseRevs)
+                noteNotKept(only?.isEmpty == true ? 0
+                    : BookReader.notKept(outbox, baseline: baselineSent, result: macStore, only: only))
+            }
             await refreshPendingCount()
-            if let lost = notKeptOnMac { throw KhaytAPIError.server(lost) }
-            notKeptOnMac = before
+            if notKeptCount > before {
+                throw KhaytAPIError.server(L10n.format("sync.mac_newer", notKeptCount - before))
+            }
             if pendingCount > 0 { return nil }
             macRefused = nil
             return outbox.count
@@ -868,7 +914,13 @@ final class KhaytAPIClient: ObservableObject {
         if session.adoptOtherShop, settings.isConfigured { session.adoptOtherShop = false }
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
-            let sync = CloudSync(book: book, engine: try await reader.sharedEngine())
+            var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
+            sync.notKept = { [weak self] lost in self?.noteNotKept(lost) }
+            sync.switchedShop = { [weak self] in self?.notKeptCount = 0 }
+            var saves = true
+            #if DEBUG
+            if let fake = cloudFetchForTesting { sync.fetch = fake; saves = false }
+            #endif
             var next = session
             var pushed: CloudSync.Pushed?
             if session.canWrite {
@@ -879,7 +931,7 @@ final class KhaytAPIClient: ObservableObject {
                 next = result.0
                 if case .refused(let why) = result.1 { pushed = .refused(why) } else { pushed = .readOnly }
             }
-            next.save()
+            if saves { next.save() }
             cloud = next
             // A whole pull can be this phone's first book.
             refreshHoldsBook()
@@ -1005,6 +1057,10 @@ final class KhaytAPIClient: ObservableObject {
     #if DEBUG
     /// Tests: sign in without the network.
     func setCloudForTesting(_ session: CloudSession?) { cloud = session }
+    /// Tests: a cloud round answered by a fake instead of the network. While
+    /// set, the round's session is NOT saved, so a test never writes over the
+    /// simulator's own sign-in (Keychain and shared defaults).
+    var cloudFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
     #endif
 
     /// Stop the shop's alerts reaching this phone — before signing out, while
@@ -1139,6 +1195,7 @@ final class KhaytAPIClient: ObservableObject {
     /// the one that registered them — so the phone is unpaired at once and
     /// the network catches up behind it.
     func unpair() {
+        notKeptCount = 0
         let session = cloud
         let push = liveActivityPush
         signOutOfCloud()
