@@ -147,3 +147,47 @@ test('the deadline passes before the socket exists (a slow gate): answered as a 
     assert.equal(srv.got.messages, 0);
   } finally { OutboundHook.setOutboundGate(null); net.connect = realNet; srv.close(); }
 });
+
+// ── #2922 second read, LOWs (Dec 3) ─────────────────────────────────────
+
+test('the relay refuses the message (5xx after the dot): not sent, and its own line is what the shop is shown', async () => {
+  const srv = await relay({ onDot: (c) => c.write('550 5.7.1 message refused\r\n') });
+  try {
+    const r = await sendSecure(srv.port, { deadlineMs: 2000 });
+    assert.equal(r.ok, false);
+    assert.match(r.error, /^550 /);
+  } finally { srv.close(); }
+});
+
+test('a stray 3xx after the dot is NOT "accepted": only a 2xx takes the message', async () => {
+  const srv = await relay({ onDot: (c) => c.write('354 go on\r\n'), onQuit: () => { /* never */ } });
+  try {
+    const r = await sendSecure(srv.port, { deadlineMs: 400 });
+    assert.equal(r.ok, false, 'not reported as sent');
+  } finally { srv.close(); }
+});
+
+test('never answered: it waited the reply\'s own allowance before saying so', async () => {
+  const srv = await relay({ onDot: () => { /* never */ } });
+  try {
+    const t0 = Date.now();
+    const r = await sendSecure(srv.port, { deadlineMs: 200, dataReplyMs: 500, replyTimeoutMs: 5000 });
+    assert.deepEqual(r, { ok: false, error: 'SMTP timeout' });
+    assert.ok(Date.now() - t0 >= 480, `waited ${Date.now() - t0} ms, at least the 500 ms allowance`);
+  } finally { srv.close(); }
+});
+
+test('the owed drain: an email server\'s 5xx is permanent (not retried for 48 h); its 4xx is a try-again', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const box = { console, globalThis: null };
+  box.globalThis = box;
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'lan-owed-drain.js'), 'utf8'), box);
+  const outcome = (x) => JSON.parse(JSON.stringify(box.KhaytLanOwedDrain.outcomeOfSend(x)));   // out of the vm's realm
+  assert.deepEqual(outcome({ ok: false, error: '550 5.1.1 no such user' }), { kind: 'status', status: 400 });
+  assert.deepEqual(outcome({ ok: false, error: '535 5.7.8 authentication failed' }), { kind: 'status', status: 400 });
+  assert.deepEqual(outcome({ ok: false, error: '421 4.7.0 try again later' }), { kind: 'network' });
+  assert.deepEqual(outcome({ ok: false, error: 'SMTP timeout' }), { kind: 'network' });
+});

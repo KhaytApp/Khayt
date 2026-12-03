@@ -68,6 +68,7 @@
    *   { ok:false, status }                               the provider's answer → status
    *   WhatsApp { ok:false, res:{ retryable } }           false → permanent (400), true → network
    *   { ok:false, error:'Missing …'|'Invalid …'|'Host is blocked' }   the shop's settings → permanent
+   *   { ok:false, error:'5xx …' }                        an email server's refusal for good → permanent
    *   any other failure                                  → network
    */
   function outcomeOfSend(res) {
@@ -78,6 +79,10 @@
     if (typeof r.status === 'number' && r.status > 0) return { kind: 'status', status: r.status };
     if (r.retryable === false) return { kind: 'status', status: 400 };
     if (typeof r.error === 'string' && /^(Missing|Invalid|Host is blocked)/.test(r.error)) return { kind: 'status', status: 400 };
+    // An email server's 5xx is a refusal for good (an unknown address, a wrong password: SMTP
+    // 550, 535); retried for 48 h it was never going to go. Its 4xx is a try-again, as a network
+    // failure is (#2922 read, LOW 2). lib/custom-smtp.js carries the server's own line as `error`.
+    if (typeof r.error === 'string' && /^5\d\d[ -]/.test(r.error.trim())) return { kind: 'status', status: 400 };
     return { kind: 'network' };
   }
 
