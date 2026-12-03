@@ -28,7 +28,7 @@ function windowWorld(answer) {
   const calls = { saves: 0, fired: 0 };
   const sandbox = {
     console, Date, JSON, Math, Promise, Object, Array, String, Number, Boolean, Error, Map, Set, URL, encodeURIComponent,
-    settings: { webhooks: { subscriptions: [SUB], pending: [], deliveries: [] } },
+    settings: { webhooks: { enabled: true, subscriptions: [SUB], pending: [], deliveries: [] } },
     saveAll: () => { calls.saves++; },
     toast: () => {}, t: (k) => k,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
@@ -119,4 +119,59 @@ test('held, then the subscription is deleted, or its address changed: gone → d
   await moved.timers.shift().fn();
   await new Promise((r) => setImmediate(r));
   assert.equal(urls[urls.length - 1], 'https://hooks.example.invalid/new');
+});
+
+// ── #2921 read notes (Dec 3) ────────────────────────────────────────────
+
+test('(1) a delivery already held, asked again at another attempt: nothing is saved, the held attempt stands', async () => {
+  const w = windowWorld(() => ({ ok: false, error: 'outbound.blocked' }));
+  await w.sandbox.deliverWebhook(SUB, BODY, 2);
+  const saves = w.calls.saves;
+  await w.sandbox.deliverWebhook(SUB, BODY, 1);          // Resend on its log row: attempt 1
+  assert.equal(w.calls.saves, saves, 'no second save');
+  assert.equal(w.sandbox.settings.webhooks.pending[0].attempt, 2, 'memory and disk agree on the held attempt');
+  assert.equal(w.timers.length, 1);
+});
+
+test('(2) a retry after a failure goes to the subscription as it is when it fires: off → dropped, edited → the new address', async () => {
+  let n = 0;
+  const urls = [];
+  const w = windowWorld(() => { n++; return n === 1 ? { ok: false, status: 503 } : { ok: true, status: 200 }; });
+  const fire = w.sandbox.window.hubAPI.fireWebhook;
+  w.sandbox.window.hubAPI.fireWebhook = async (url, ...rest) => { urls.push(url); return fire(url, ...rest); };
+  await w.sandbox.deliverWebhook(SUB, BODY, 1);           // fails: a retry timer is armed
+  w.sandbox.settings.webhooks.subscriptions = [{ ...SUB, url: 'https://hooks.example.invalid/moved' }];
+  await w.timers.shift().fn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(urls[urls.length - 1], 'https://hooks.example.invalid/moved');
+
+  const off = windowWorld(() => ({ ok: false, status: 503 }));
+  await off.sandbox.deliverWebhook(SUB, BODY, 1);
+  off.sandbox.settings.webhooks.subscriptions = [{ ...SUB, enabled: false }];
+  const before = off.calls.fired;
+  await off.timers.shift().fn();
+  assert.equal(off.calls.fired, before, 'not sent to a switched-off subscription');
+  assert.equal(off.sandbox.settings.webhooks.pending.length, 0, 'and dropped from the queue');
+});
+
+test('(3) webhooks switched off for the shop, or the subscription no longer listening to the event: the held one is dropped, and so is one resumed at launch', async () => {
+  for (const change of [
+    (s) => { s.webhooks.enabled = false; },
+    (s) => { s.webhooks.subscriptions = [{ ...SUB, events: ['order_created'] }]; },
+  ]) {
+    const w = windowWorld(() => ({ ok: false, error: 'outbound.blocked' }));
+    await w.sandbox.deliverWebhook(SUB, BODY, 1);
+    change(w.sandbox.settings);
+    const before = w.calls.fired;
+    await w.timers.shift().fn();
+    assert.equal(w.calls.fired, before, 'nothing sent');
+    assert.equal(w.sandbox.settings.webhooks.pending.length, 0, 'dropped');
+  }
+  const r = windowWorld(() => ({ ok: true, status: 200 }));
+  r.sandbox.settings.webhooks.enabled = false;
+  r.sandbox.settings.webhooks.pending = [{ id: 'p1', subscriptionId: SUB.id, event: 'status_changed', payload: {}, attempt: 2, nextAttemptAt: new Date(Date.now() - 1000).toISOString() }];
+  r.sandbox.resumePendingWebhooks();
+  await new Promise((res) => setImmediate(res));
+  assert.equal(r.calls.fired, 0, 'a launch does not send for a shop that switched webhooks off');
+  assert.equal(r.sandbox.settings.webhooks.pending.length, 0);
 });
