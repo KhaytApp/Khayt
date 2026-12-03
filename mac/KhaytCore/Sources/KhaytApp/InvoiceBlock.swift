@@ -43,9 +43,9 @@ struct InvoiceBlock: View {
                 }
                 .buttonStyle(.link)
                 .font(.callout)
-                ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
+                ForEach(Array(notes.enumerated()), id: \.offset) { i, note in
                     HStack(spacing: 8) {
-                        Text(noteLine(note)).font(.caption.monospaced())
+                        Text(noteLine(note, number: i + 1)).font(.caption.monospaced())
                         Spacer(minLength: 6)
                         Button(w.callIt("mac.inv_print_again")) { Task { await shop.showCreditNote(job.id, note: note) } }
                             .buttonStyle(.link)
@@ -81,8 +81,8 @@ struct InvoiceBlock: View {
         let number = job.invoiceNumber ?? job.reference
         let label = w.callIt("doc.invoice").uppercased()
         if job.voided { return "\(label)  \(number) · \(w.callIt("mac.inv_void_stamp"))" }
-        guard !job.invoiceDay.isEmpty else { return "\(label)  \(number)" }
-        return "\(label)  \(number) · " + w.callIt("mac.inv_issued", ["day": .string(String(job.invoiceDay.prefix(10)))])
+        guard let day = JobPage.dayText(job.invoiceDay, words: w) else { return "\(label)  \(number)" }
+        return "\(label)  \(number) · " + w.callIt("mac.inv_issued", ["day": .string(day)])
     }
 
     /// The credit notes the book holds on this job, as issued.
@@ -91,13 +91,17 @@ struct InvoiceBlock: View {
         return list
     }
 
-    private func noteLine(_ note: JSONValue) -> String {
-        guard case .object(let n) = note else { return "" }
-        var day = ""
-        if case .string(let at)? = n["issuedAt"] { day = String(at.prefix(10)) }
+    /// One issued note: CN-<job> #n · its day · −amount. Every note on a job
+    /// prints as CN-<job> until Turki decides the numbering; the #n tells
+    /// them apart here.
+    private func noteLine(_ note: JSONValue, number n: Int) -> String {
+        guard case .object(let o) = note else { return "" }
+        var issued: String?
+        if case .string(let at)? = o["issuedAt"] { issued = at }
+        let day = JobPage.dayText(issued, words: w) ?? ""
         var amount = 0.0
-        if case .number(let a)? = n["amount"] { amount = a }
-        let number = "CN-" + job.id
+        if case .number(let a)? = o["amount"] { amount = a }
+        let number = "CN-" + job.id + " #" + w.numeral(n)
         let minus = "\u{2212}" + Money.text(amount, job.currency)
         return [number, day, minus].filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -110,6 +114,23 @@ struct InvoiceBlock: View {
 }
 
 extension Shop {
+    /// A stored order whose invoice is voided, or credited in full — `!!voidedAt
+    /// || !!creditedAt`, as `Order.voided` and `lib/order-payment.js statusOf`
+    /// read it.
+    nonisolated static func invoiceVoided(_ order: JSONValue) -> Bool {
+        guard case .object(let o) = order else { return false }
+        func truthy(_ v: JSONValue?) -> Bool {
+            switch v {
+            case .none, .some(.null): return false
+            case .some(.bool(let b)): return b
+            case .some(.number(let n)): return n != 0 && !n.isNaN
+            case .some(.string(let s)): return !s.isEmpty
+            default: return true
+            }
+        }
+        return truthy(o["voidedAt"]) || truthy(o["creditedAt"])
+    }
+
     /// What is left to credit on a job (`lib/invoice-reversal.js creditRoom`).
     func creditRoom(of id: Order.ID) async -> Double? {
         guard let engine, let row = orderRow(id) else { return nil }
@@ -131,6 +152,8 @@ extension Shop {
         panel.nameFieldStringValue = url.lastPathComponent
         panel.allowedContentTypes = [.pdf]
         guard panel.runModal() == .OK, let target = panel.url else { return }
+        // The temporary copy goes once it is saved (or not).
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         do {
             if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
             try FileManager.default.copyItem(at: url, to: target)
@@ -145,7 +168,14 @@ extension Shop {
     func emailInvoice(_ id: Order.ID) async {
         guard let job = orders.first(where: { $0.id == id }), let to = customerEmail(of: job),
               let url = await invoicePdfForSharing(id) else { return }
-        guard let mail = NSSharingService(named: .composeEmail) else { return }
+        // No mail app set up: said, not a silent nothing.
+        guard let mail = NSSharingService(named: .composeEmail), mail.canPerform(withItems: [url]) else {
+            moveProblem = words.callIt("mac.inv_no_mail")
+            return
+        }
+        // The attachment is the temporary PDF, which Mail reads when it
+        // composes; the system's temporary folder clears it later. Removing it
+        // here could take it away before Mail has it.
         mail.recipients = [to]
         mail.subject = words.callIt("doc.invoice") + " " + (job.invoiceNumber ?? job.reference)
         mail.perform(withItems: [url])

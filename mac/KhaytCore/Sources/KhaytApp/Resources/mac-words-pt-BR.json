@@ -2708,6 +2708,7 @@
  "mac.sample": "Dados de exemplo",
  "mac.sample_read_only": "Esta é a loja de exemplo, para dar uma olhada. Abra o seu próprio livro para acrescentar algo.",
  "mac.save_pdf": "Salvar PDF",
+ "mac.inv_no_mail": "Não há app de e-mail configurado neste Mac. Salve o PDF e anexe-o você mesmo.",
  "mac.inv_issued": "emitida em {day}",
  "mac.inv_void_stamp": "CANCELADA",
  "mac.inv_email": "E-mail",

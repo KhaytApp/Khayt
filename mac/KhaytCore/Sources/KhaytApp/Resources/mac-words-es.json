@@ -2708,6 +2708,7 @@
  "mac.sample": "Datos de ejemplo",
  "mac.sample_read_only": "Este es el taller de ejemplo, para echar un vistazo. Abre tu propio libro para añadirle cosas.",
  "mac.save_pdf": "Guardar PDF",
+ "mac.inv_no_mail": "No hay ninguna app de correo configurada en este Mac. Guarda el PDF y adjúntalo tú.",
  "mac.inv_issued": "emitida el {day}",
  "mac.inv_void_stamp": "ANULADA",
  "mac.inv_email": "Correo",

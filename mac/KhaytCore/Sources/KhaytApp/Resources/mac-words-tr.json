@@ -2708,6 +2708,7 @@
  "mac.sample": "Örnek veri",
  "mac.sample_read_only": "Bu, göz atmak için örnek dükkân. Eklemek için kendi defterinizi açın.",
  "mac.save_pdf": "PDF Kaydet",
+ "mac.inv_no_mail": "Bu Mac’te ayarlı bir e-posta uygulaması yok. PDF’i kaydedip kendin ekle.",
  "mac.inv_issued": "{day} tarihinde düzenlendi",
  "mac.inv_void_stamp": "İPTAL",
  "mac.inv_email": "E-posta",

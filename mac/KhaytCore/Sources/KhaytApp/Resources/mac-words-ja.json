@@ -2708,6 +2708,7 @@
  "mac.sample": "サンプルデータ",
  "mac.sample_read_only": "これは見学用のサンプルショップです。追加するには、ご自身の帳簿を開いてください。",
  "mac.save_pdf": "PDFを保存",
+ "mac.inv_no_mail": "この Mac にはメールアプリが設定されていません。PDF を保存して添付してください。",
  "mac.inv_issued": "{day} 発行",
  "mac.inv_void_stamp": "無効",
  "mac.inv_email": "メール",

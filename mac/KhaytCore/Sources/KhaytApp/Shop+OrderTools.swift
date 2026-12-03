@@ -220,6 +220,20 @@ extension Shop {
         return (undo, out.note)
     }
 
+    /// The day a stored credit note was ISSUED (`issuedAt`, YYYY-MM-DD): what
+    /// its paper is dated, on the day it is issued and on every reprint. The
+    /// lib prefers `today` over the note's own day, and the Mac passed the day
+    /// it was reprinted (#2954 read). Nil for a note without one.
+    static func creditNoteDay(_ note: JSONValue) -> String? {
+        guard case .object(let n) = note, case .string(let at)? = n["issuedAt"], at.count >= 10 else { return nil }
+        // A timestamp is the shop's local day it was issued on, not UTC's.
+        if let date = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(at))
+            ?? (try? Date.ISO8601FormatStyle().parse(at)) {
+            return localDay(date)
+        }
+        return String(at.prefix(10))
+    }
+
     /// Build the credit note's document and open it.
     func showCreditNote(_ id: Order.ID, note: JSONValue) async {
         guard let engine, let row = orderRow(id), let job = orders.first(where: { $0.id == id }) else { return }
@@ -238,7 +252,7 @@ extension Shop {
             order: row, note: note, settings: settingsDict, language: words.language,
             shopName: shopName, currencySymbol: symbol, invoiceNumber: invoiceNumber,
             jobRef: job.reference, clientName: name,
-            clientSub: sub, today: Self.localDay()) else {
+            clientSub: sub, today: Self.creditNoteDay(note) ?? Self.localDay()) else {
             moveProblem = words.callIt("mac.no_document"); return
         }
         creditPaper = CreditPaperRequest(document: doc, number: "CN-" + job.id, project: job.project)

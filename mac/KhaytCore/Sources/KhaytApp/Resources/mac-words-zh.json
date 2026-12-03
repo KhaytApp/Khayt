@@ -2708,6 +2708,7 @@
  "mac.sample": "示例数据",
  "mac.sample_read_only": "这是示例店铺，供你随意看看。请打开你自己的账本再添加内容。",
  "mac.save_pdf": "保存 PDF",
+ "mac.inv_no_mail": "这台 Mac 上没有设置邮件应用。请保存 PDF 后自行附加。",
  "mac.inv_issued": "{day} 开具",
  "mac.inv_void_stamp": "作废",
  "mac.inv_email": "电子邮件",

@@ -6449,6 +6449,7 @@ final class Words {
                                  "ar": "تُطبع الفواتير وعروض الأسعار بدونه."],
         // The document a customer is handed
         "mac.save_pdf":      ["en": "Save PDF",     "ar": "حفظ PDF"],
+        "mac.inv_no_mail": ["en": "No mail app is set up on this Mac to write the email. Save the PDF and attach it instead.", "ar": "لا يوجد تطبيق بريد مُعدّ على هذا الماك لكتابة الرسالة. احفظ ملف PDF وأرفقه بدلًا من ذلك."],
         "mac.inv_issued": ["en": "issued {day}", "ar": "صدرت {day}"],
         "mac.inv_void_stamp": ["en": "VOID", "ar": "ملغاة"],
         "mac.inv_email": ["en": "Email", "ar": "بريد إلكتروني"],

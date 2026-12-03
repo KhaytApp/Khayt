@@ -529,7 +529,7 @@ struct JobActions: View {
         Button(shop.words.callIt("pay.modal_title")) {
             shop.pendingPayment = Shop.PendingHold(id: job.id, project: job.project)
         }
-        .disabled(!shop.canMoveJobs)
+        .disabled(!shop.canMoveJobs || job.voided)
         // A test, a gift, something for the shop itself. A toggle, because the
         // same menu is how a shop takes it back.
         Toggle(shop.words.callIt("mac.not_business"), isOn: Binding(
