@@ -274,12 +274,13 @@ struct CloudSync {
             let local = try book.read()
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
             // This phone's unsent edits that the cloud's newer copy replaced in
-            // the fold. Not with no baseline: every record would look edited.
+            // the fold. With no baseline, only those noted as edited (N1).
             var replaced = 0
-            if !before.isEmpty {
+            let only = BookReader.countable(baseline: before, held: book.baseRevs())
+            if only?.isEmpty != true {
                 let outbox = try await BookReader.outbox(engine, local: local, server: before)
                 if !outbox.isEmpty {
-                    replaced = BookReader.notKept(outbox, local: local, baseline: before, upstream: attempt.store)
+                    replaced = BookReader.notKept(outbox, baseline: before, result: attempt.store, only: only)
                 }
             }
             // A change carries the whole record, file paths and all: off again.

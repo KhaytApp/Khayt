@@ -145,8 +145,16 @@ final class KhaytAPIClient: ObservableObject {
     /// Edits this phone made that the Mac's copy outranked: the pull kept the
     /// Mac's, so they are gone from the phone too. Said until the person
     /// dismisses it, not only while something is pending (#2914 D3).
-    @Published private(set) var notKeptOnMac: String?
-    func dismissNotKept() { notKeptOnMac = nil }
+    ///
+    /// A count, kept on disk and added to (#2914 N4): a relaunch does not
+    /// lose it and a second loss does not overwrite the first.
+    @Published private(set) var notKeptCount: Int = UserDefaults.standard.integer(forKey: KhaytAPIClient.notKeptKey) {
+        didSet { UserDefaults.standard.set(notKeptCount, forKey: Self.notKeptKey) }
+    }
+    nonisolated static let notKeptKey = "khayt.notKeptCount"
+    var notKeptOnMac: String? { notKeptCount > 0 ? L10n.format("sync.mac_newer", notKeptCount) : nil }
+    func noteNotKept(_ lost: Int) { if lost > 0 { notKeptCount += lost } }
+    func dismissNotKept() { notKeptCount = 0 }
 
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
@@ -559,7 +567,7 @@ final class KhaytAPIClient: ObservableObject {
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
             let lost = try await reader.adopt(store, scope: envelope.scope)
-            if lost > 0 { notKeptOnMac = L10n.format("sync.mac_newer", lost) }
+            noteNotKept(lost)
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -643,17 +651,27 @@ final class KhaytAPIClient: ObservableObject {
         // is pulled now, and `BookReader.notKept` compares what this phone
         // changed with what the Mac holds: an edit already there just stops
         // being pending, one the Mac outranked is said (`notKeptOnMac`).
+        //
+        // Signed in to the cloud, the cloud is where the book is refreshed
+        // from (`refreshEverywhere`): the Mac's copy could undo an edit that
+        // reached the cloud and not the Mac yet (#2914 N2). The Mac's book is
+        // pulled only when the cloud round did not happen.
         if Self.staleOnMac(data) > 0 {
-            let before = notKeptOnMac
-            notKeptOnMac = nil
-            do { _ = try await pullBook(into: book) } catch {
-                await refreshPendingCount()
-                notKeptOnMac = before
-                throw error
+            let before = notKeptCount
+            var settled = false
+            if cloud != nil, let round = await syncThroughCloud() {
+                if case .refused = round {} else { settled = true }
+            }
+            if !settled {
+                do { _ = try await pullBook(into: book) } catch {
+                    await refreshPendingCount()
+                    throw error
+                }
             }
             await refreshPendingCount()
-            if let lost = notKeptOnMac { throw KhaytAPIError.server(lost) }
-            notKeptOnMac = before
+            if notKeptCount > before {
+                throw KhaytAPIError.server(L10n.format("sync.mac_newer", notKeptCount - before))
+            }
             if pendingCount > 0 { return nil }
             macRefused = nil
             return outbox.count
@@ -869,7 +887,7 @@ final class KhaytAPIClient: ObservableObject {
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
-            sync.notKept = { [weak self] lost in self?.notKeptOnMac = L10n.format("sync.mac_newer", lost) }
+            sync.notKept = { [weak self] lost in self?.noteNotKept(lost) }
             var next = session
             var pushed: CloudSync.Pushed?
             if session.canWrite {
@@ -1140,6 +1158,7 @@ final class KhaytAPIClient: ObservableObject {
     /// the one that registered them — so the phone is unpaired at once and
     /// the network catches up behind it.
     func unpair() {
+        notKeptCount = 0
         let session = cloud
         let push = liveActivityPush
         signOutOfCloud()

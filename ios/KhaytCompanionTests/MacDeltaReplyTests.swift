@@ -19,9 +19,11 @@ final class MacDeltaReplyTests: XCTestCase {
         book = CompanionBook(directory: dir)
         DeltaMac.reply = #"{"applied":1,"skipped":0,"removed":0}"#
         DeltaMac.store = nil
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
     }
 
     override func tearDownWithError() throws {
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
         try? FileManager.default.removeItem(at: dir)
     }
 
@@ -107,6 +109,7 @@ final class MacDeltaReplyTests: XCTestCase {
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = client()
         defer { restore() }
+        guard api.cloud == nil else { throw XCTSkip("this simulator holds a cloud sign-in") }
         _ = try await api.sendPendingChanges()
         XCTAssertEqual(api.pendingCount, 0)
         XCTAssertNil(api.notKeptOnMac, "a resend the Mac already holds is not a change made there first")
@@ -119,10 +122,14 @@ final class MacDeltaReplyTests: XCTestCase {
     func testAnEditTheMacOutrankedIsSaidAndStaysSaid() async throws {
         var theirs = try bookWithOneClientEdit()
         theirs["notes"] = .string("green")
+        // Edited on the Mac later: the shared rule (lib/sync.js, a tie on rev
+        // goes to the later updatedAt) keeps the Mac's on both sides.
+        theirs["updatedAt"] = .string("2099-01-01T00:00:00.000Z")
         try macHolds(theirs)
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = client()
         defer { restore() }
+        guard api.cloud == nil else { throw XCTSkip("this simulator holds a cloud sign-in") }
         do {
             try await api.sendPendingChanges()
             XCTFail("an edit the Mac outranked read as delivered")
@@ -131,8 +138,63 @@ final class MacDeltaReplyTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0, "the Mac's copy is the book now")
         await api.refreshPendingCount()
         XCTAssertNotNil(api.notKeptOnMac, "not gone on the same refresh")
-        api.dismissNotKept()
-        XCTAssertNil(api.notKeptOnMac)
+        // Kept across a relaunch, and a later loss adds to it (#2914 N4).
+        let relaunched = client()
+        XCTAssertEqual(relaunched.notKeptCount, 1)
+        relaunched.noteNotKept(2)
+        XCTAssertEqual(relaunched.notKeptOnMac, L10n.format("sync.mac_newer", 3))
+        relaunched.dismissNotKept()
+        XCTAssertNil(relaunched.notKeptOnMac)
+        XCTAssertEqual(UserDefaults.standard.integer(forKey: KhaytAPIClient.notKeptKey), 0)
+    }
+
+    // MARK: What the fold did not keep (#2914 N1)
+
+    private func clientRow(_ notes: String, rev: Double) -> JSONValue {
+        .object(["id": .string("C-1"), "name": .string("Sara"), "notes": .string(notes), "rev": .number(rev)])
+    }
+    private func outbox(deltas: [JSONValue] = [], tombstones: [JSONValue] = []) -> KhaytEngine.Outbox {
+        KhaytEngine.Outbox(deltas: deltas, tombstones: tombstones, cursor: .null, settingsDiffer: false)
+    }
+    private func delta(_ record: JSONValue) -> JSONValue { .object(["collection": .string("clients"), "record": record]) }
+
+    func testAnEditToARecordDeletedUpstreamIsNotKept() {
+        let base: [String: JSONValue] = ["clients": .array([clientRow("blue", rev: 1)])]
+        let lost = BookReader.notKept(outbox(deltas: [delta(clientRow("red", rev: 2))]), baseline: base,
+                                      result: ["clients": .array([])])
+        XCTAssertEqual(lost, 1)
+    }
+
+    func testADeleteHereThatCameBackIsNotKept() {
+        let base: [String: JSONValue] = ["clients": .array([clientRow("blue", rev: 1)])]
+        let stone: JSONValue = .object(["collection": .string("clients"), "id": .string("C-1"), "rev": .number(2)])
+        XCTAssertEqual(BookReader.notKept(outbox(tombstones: [stone]), baseline: base,
+                                          result: ["clients": .array([clientRow("green", rev: 5)])]), 1)
+        XCTAssertEqual(BookReader.notKept(outbox(tombstones: [stone]), baseline: base,
+                                          result: ["clients": .array([])]), 0, "the delete held")
+    }
+
+    func testAnEditThatWonOrLandedIsKept() {
+        let base: [String: JSONValue] = ["clients": .array([clientRow("blue", rev: 1)])]
+        let sent = clientRow("red", rev: 2)
+        XCTAssertEqual(BookReader.notKept(outbox(deltas: [delta(sent)]), baseline: base,
+                                          result: ["clients": .array([sent])]), 0)
+        XCTAssertEqual(BookReader.notKept(outbox(deltas: [delta(sent)]), baseline: base,
+                                          result: ["clients": .array([clientRow("red", rev: 7)])]), 0,
+                       "the same fields at another rev: it landed")
+    }
+
+    /// With no baseline only records noted as edited count, so a stale copy
+    /// that was never edited here is not reported.
+    func testWithNoBaselineOnlyNotedEditsCount() {
+        let sent = clientRow("red", rev: 2)
+        let result: [String: JSONValue] = ["clients": .array([clientRow("green", rev: 5)])]
+        XCTAssertEqual(BookReader.countable(baseline: [:], held: [:]), [])
+        XCTAssertNil(BookReader.countable(baseline: ["clients": .array([])], held: [:]))
+        XCTAssertEqual(BookReader.notKept(outbox(deltas: [delta(sent)]), baseline: [:], result: result,
+                                          only: ["clients/C-1"]), 1)
+        XCTAssertEqual(BookReader.notKept(outbox(deltas: [delta(sent)]), baseline: [:], result: result,
+                                          only: ["clients/C-2"]), 0)
     }
 
     /// The pull that would tell them apart fails: nothing is marked
@@ -143,6 +205,7 @@ final class MacDeltaReplyTests: XCTestCase {
         DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
         let api = client()
         defer { restore() }
+        guard api.cloud == nil else { throw XCTSkip("this simulator holds a cloud sign-in") }
         do {
             try await api.sendPendingChanges()
             XCTFail("delivered without knowing")
