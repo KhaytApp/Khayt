@@ -8052,6 +8052,9 @@ public actor KhaytEngine {
             /// with the chart printed above it.
             public let undated: Double
             /// Refunds after a void with no day — money out no month holds.
+            /// Optional on the wire: a report from before #2960 (a cached
+            /// one, the JS rule's, a fixture) has no such key, and must
+            /// still decode — as nothing refunded undated.
             public var undatedOut: Double = 0
         }
     }

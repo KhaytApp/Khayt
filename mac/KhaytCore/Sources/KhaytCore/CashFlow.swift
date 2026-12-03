@@ -210,3 +210,24 @@ public enum CashFlow {
             undated: undated, undatedOut: undatedOut))
     }
 }
+
+/// `undatedOut` arrived with #2960, so a report written before it (a cached
+/// one, the JS rule's, a test's fixture) has no such key. The synthesized
+/// decoder requires every stored property even when it has a default, so
+/// this one reads it if present and otherwise takes 0 — an older payload
+/// never fails to decode. In an extension, so the memberwise init stays.
+extension KhaytEngine.CashFlow.Totals {
+    private enum CodingKeys: String, CodingKey {
+        case collected, paidOut, net, anyMovement, undated, undatedOut
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(collected: try c.decode(Double.self, forKey: .collected),
+                  paidOut: try c.decode(Double.self, forKey: .paidOut),
+                  net: try c.decode(Double.self, forKey: .net),
+                  anyMovement: try c.decode(Bool.self, forKey: .anyMovement),
+                  undated: try c.decode(Double.self, forKey: .undated),
+                  undatedOut: try c.decodeIfPresent(Double.self, forKey: .undatedOut) ?? 0)
+    }
+}
