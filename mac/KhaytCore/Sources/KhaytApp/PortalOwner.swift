@@ -385,6 +385,10 @@ extension Shop {
         }
         let said = portalDepositSentence(done)
         moveNotices = (quiet ? keptNotices : []) + [said]
+        // Paid after the invoice was voided or credited: recorded, and said —
+        // the shop owes a refund or a new invoice (#2960). The job page keeps
+        // saying so (`Order.paidAfterVoid`).
+        if done.paidAfterVoid == true { moveNotices.append(words.callIt("inv.paid_after_void")) }
         // Undo for the one case the rule cannot see: the same deposit typed in
         // by hand further apart than its matching window.
         if done.outcome == "recorded" { portalDepositUndo = PortalDepositUndo(id: id, key: done.key, notice: said) }

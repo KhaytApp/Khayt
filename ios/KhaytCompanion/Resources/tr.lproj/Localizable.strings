@@ -19,6 +19,7 @@
 "connection.banner.pin" = "LAN PIN’i reddedildi. Ayarlar’da PIN’i masaüstündekiyle eşleşecek şekilde güncelleyin.";
 "sync.pending" = "Bu iPhone’da Mac’i bekleyen %d değişiklik var.";
 "sync.mac_refused" = "Mac bunlardan %d tanesini almadı. Bu iPhone’da kalır ve yeniden gönderilir.";
+"sync.mac_newer" = "Önce Mac’te değiştirildi, bu yüzden bu iPhone’daki değişiklikler korunmadı (%d). Şimdi Mac’teki sürüm gösteriliyor.";
 "connection.error.reach_status" = "%@ adresine ulaşılamıyor. Aynı Wi‑Fi’de misiniz? Masaüstünde Ayarlar → LAN API: etkin olsun, tüm arayüzlerde dinlesin; IP’yi ve bağlantı noktasını not edin.";
 "settings.host_required" = "Bilgisayarınızın IP adresini girin.";
 "settings.host_invalid" = "Geçersiz adres. Örneğin 192.168.1.42 biçimini kullanın (http:// ile tam URL olmasın).";
@@ -1771,7 +1772,68 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac zamanında yanıt vermedi ve iş hâlâ eski aşamasında. Tekrar deneyin.";
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
+"move.already_on_mac" = "Mac bu işi zaten taşımıştı, bu yüzden stoktan başka bir şey düşülmedi.";
 
+/* Khayt Vault (iPhone parity phase 7a). */
+"vault.title" = "Khayt Vault";
+"vault.signed_out" = "Atölyenin Vault'unu görmek için Khayt Cloud'da oturum açın.";
+"vault.off" = "Bu atölye için Khayt Vault açık değil. Mac'teki Khayt'ta açın (Ayarlar › Çevrimiçi depolama).";
+"vault.empty" = "Vault'ta henüz bir şey yok. Mac kütüphanenin dosyalarını buraya koyar.";
+"vault.no_match" = "“%@” ile eşleşen dosya yok.";
+"vault.search" = "Dosya ve klasörlerde ara";
+"vault.links.title" = "Bağlantılar";
+"vault.sealed" = "Mac'ten çıkmadan önce atölyenizin anahtarıyla mühürlenir";
+"vault.usage" = "%2$@ içinde %1$@ · %3$d dosya";
+"vault.versions.one" = "%d sürüm";
+"vault.versions" = "%d sürüm";
+"vault.versions.title" = "Sürümler";
+"vault.version" = "Sürüm %d";
+"vault.current" = "Güncel";
+"vault.share_file" = "Dosyayı paylaş";
+"vault.save" = "Dosyalar'a kaydet";
+"vault.share_link" = "Paylaşım bağlantısı…";
+"vault.sample" = "Bu, örnek atölyenin Vault'u: burada hiçbir şey indirilmez, bağlantı oluşturulmaz.";
+"vault.link.title" = "Paylaşım bağlantısı";
+"vault.link.ready" = "Bağlantı hazır";
+"vault.link.expires" = "Bitiş";
+"vault.link.days1" = "1 gün";
+"vault.link.days7" = "7 gün";
+"vault.link.days30" = "30 gün";
+"vault.link.never" = "Hiç";
+"vault.link.downloads" = "İndirmeler";
+"vault.link.any" = "Sınırsız";
+"vault.link.password" = "Parola";
+"vault.link.password.hint" = "Parola iste";
+"vault.link.create" = "Bağlantı oluştur";
+"vault.link.ready.note" = "Bağlantı bu telefonda saklanır, sonra yeniden kopyalayabilirsiniz. Bağlantıya sahip olan herkes, süresi dolana ya da hakkı bitene kadar dosyayı indirebilir.";
+"vault.link.copy" = "Bağlantıyı kopyala";
+"vault.link.copied" = "Kopyalandı";
+"vault.link.whatsapp" = "WhatsApp ile gönder";
+"vault.links.none" = "Henüz bağlantı yok.";
+"vault.links.ended" = "Bitti";
+"vault.links.copy" = "Kopyala";
+"vault.links.turn_off" = "Kapat";
+"vault.links.used_of" = "%2$d indirmenin %1$d'i";
+"vault.links.used" = "%d indirme";
+"vault.links.used_up" = "tükendi";
+"vault.links.expired" = "süresi doldu";
+"vault.links.off" = "kapatıldı";
+"vault.links.expires" = "%@ tarihinde bitiyor";
+"vault.links.made_here" = "burada oluşturuldu";
+"vault.links.made_elsewhere" = "başka bir cihazda oluşturuldu — orada kopyalayın";
+"vault.err.off" = "Khayt Vault bu atölyenin planında yok.";
+"vault.err.read_only" = "Bu planda Vault salt okunur: dosyalar indirilebilir ama paylaşılamaz.";
+"vault.err.over" = "Vault bu planın izin verdiğinden fazlasını tutuyor: küçültülene kadar yeni bağlantılar durduruldu.";
+"vault.err.weak_password" = "Daha uzun bir parola seçin: en az %d karakter.";
+"vault.err.other_device" = "Bu bağlantı başka bir cihazda oluşturuldu. Orada kopyalayın.";
+"vault.err.other" = "Khayt Cloud beklendiği gibi yanıt vermedi. Tekrar deneyin.";
+"vault.download.failed" = "Dosya indirilemedi.";
+"vault.link.failed" = "Bağlantı oluşturulamadı.";
+"vault.links.turn_off.title" = "Bu bağlantı kapatılsın mı?";
+"vault.links.turn_off.explain" = "Artık kimse onu açamaz veya ondan indiremez. Süren bir indirme 15 dakika içinde tamamlanabilir. Bu geri alınamaz.";
+"vault.links.half_made" = "yarım kaldı: kapatın";
+"vault.err.incomplete" = "Dosyaların hepsi eklenemedi, bu yüzden bağlantı iptal edildi. Hiçbir şey paylaşılmadı. Yeniden deneyin.";
+"vault.err.incomplete_live" = "Dosyaların hepsi eklenemedi ve yarım kalan bağlantı iptal edilemedi. Bağlantılar'ı açıp kapatın.";
 /* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
 "makerrun.title" = "MakerRun";
 "makerrun.sub" = "Tasarımlara göz at; bu telefonun bağlantısı";
@@ -1815,3 +1877,6 @@
 "reports.paper.title" = "Kâr ve zarar";
 "reports.paper.failed" = "Tablo oluşturulamadı.";
 "reports.paper.partial" = "Bu telefonda yalnızca en yeni işler var: daha eski dönemler bu tabloda yok. Tam tabloyu Mac'ten paylaşın.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "Bunu yalnızca sahibin telefonu yapabilir: Mac bunu yalnızca oradan alır ya da Mac’te yapın. Hiçbir şey değişmedi.";

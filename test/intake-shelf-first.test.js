@@ -22,6 +22,7 @@ function stub(stockQty) {
     settings: { storefront: { stockQty: { ...stockQty }, stockCountedAt: { P1: '2026-11-01T00:00:00.000Z' } } },
     saveAll() {}, toast() {}, switchTab() {},
     t: (k, v) => k + (v ? JSON.stringify(v) : ''), uid: (p) => `${p}-1`, localDateStr: () => '2026-11-05', nextQuoteSeq: () => '0001',
+    flushSave: async () => true,   // a save that landed: the request is deleted only then
   });
   require('../renderer/currency.js'); // stampJobCurrency, as index.html loads it
 }

@@ -1,0 +1,1 @@
+- **Expenses opens quickly with a long history.** The table shows 100 expenses at a time, with "Show N more" below. The totals still count every expense in the date range.

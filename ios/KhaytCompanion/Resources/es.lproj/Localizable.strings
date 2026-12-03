@@ -19,6 +19,7 @@
 "connection.banner.pin" = "PIN de red local rechazado. Actualiza el PIN en Ajustes para que coincida con el del ordenador.";
 "sync.pending" = "%d cambio(s) en este iPhone en espera del Mac.";
 "sync.mac_refused" = "El Mac no aceptó %d de ellos. Se quedan en este iPhone y se vuelven a enviar.";
+"sync.mac_newer" = "Se cambió antes en el Mac, así que no se conservaron los cambios de este iPhone (%d). Ahora se muestra la versión del Mac.";
 "connection.error.reach_status" = "No se puede acceder a %@. ¿Misma red Wi‑Fi? Ordenador → Ajustes → API de red local: activada, escuchando en todas las interfaces; anota la IP y el puerto.";
 "settings.host_required" = "Introduce la dirección IP de tu ordenador.";
 "settings.host_invalid" = "Dirección no válida. Usa, por ejemplo, 192.168.1.42 (no una URL completa con http://).";
@@ -1771,7 +1772,68 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "El Mac no respondió a tiempo y el trabajo sigue en su etapa anterior. Inténtalo de nuevo.";
 "move.unconfirmed.unknown" = "El Mac no respondió a tiempo. Puede que el cambio se haya guardado; desliza hacia abajo para comprobarlo.";
+"move.already_on_mac" = "El Mac ya había movido este trabajo, así que no se descontó nada más del inventario.";
 
+/* Khayt Vault (iPhone parity phase 7a). */
+"vault.title" = "Khayt Vault";
+"vault.signed_out" = "Inicia sesión en Khayt Cloud para ver el Vault del taller.";
+"vault.off" = "Khayt Vault no está activado para este taller. Actívalo en Khayt en el Mac (Ajustes › Almacenamiento en línea).";
+"vault.empty" = "Aún no hay nada en el Vault. El Mac pone aquí los archivos de la biblioteca.";
+"vault.no_match" = "No hay archivos que coincidan con «%@».";
+"vault.search" = "Buscar archivos y carpetas";
+"vault.links.title" = "Enlaces";
+"vault.sealed" = "Sellado con la clave de tu taller antes de salir del Mac";
+"vault.usage" = "%1$@ de %2$@ · %3$d archivos";
+"vault.versions.one" = "%d versión";
+"vault.versions" = "%d versiones";
+"vault.versions.title" = "Versiones";
+"vault.version" = "Versión %d";
+"vault.current" = "Actual";
+"vault.share_file" = "Compartir el archivo";
+"vault.save" = "Guardar en Archivos";
+"vault.share_link" = "Compartir enlace…";
+"vault.sample" = "Este es el Vault del taller de ejemplo: aquí nada se descarga ni crea un enlace.";
+"vault.link.title" = "Compartir enlace";
+"vault.link.ready" = "Enlace listo";
+"vault.link.expires" = "Caduca";
+"vault.link.days1" = "1 día";
+"vault.link.days7" = "7 días";
+"vault.link.days30" = "30 días";
+"vault.link.never" = "Nunca";
+"vault.link.downloads" = "Descargas";
+"vault.link.any" = "Cualquiera";
+"vault.link.password" = "Contraseña";
+"vault.link.password.hint" = "Pedir una contraseña";
+"vault.link.create" = "Crear enlace";
+"vault.link.ready.note" = "El enlace se guarda en este teléfono para copiarlo más tarde. Quien lo tenga puede descargar el archivo hasta que caduque o se agote.";
+"vault.link.copy" = "Copiar enlace";
+"vault.link.copied" = "Copiado";
+"vault.link.whatsapp" = "Enviar por WhatsApp";
+"vault.links.none" = "Aún no hay enlaces.";
+"vault.links.ended" = "Terminado";
+"vault.links.copy" = "Copiar";
+"vault.links.turn_off" = "Desactivar";
+"vault.links.used_of" = "%1$d de %2$d descargas";
+"vault.links.used" = "%d descargas";
+"vault.links.used_up" = "agotado";
+"vault.links.expired" = "caducado";
+"vault.links.off" = "desactivado";
+"vault.links.expires" = "caduca %@";
+"vault.links.made_here" = "creado aquí";
+"vault.links.made_elsewhere" = "creado en otro dispositivo — cópialo allí";
+"vault.err.off" = "Khayt Vault no está disponible en el plan de este taller.";
+"vault.err.read_only" = "El Vault es de solo lectura en este plan: los archivos se pueden descargar, no compartir.";
+"vault.err.over" = "El Vault tiene más de lo que permite este plan: los enlaces nuevos se pausan hasta reducirlo.";
+"vault.err.weak_password" = "Elige una contraseña más larga: al menos %d caracteres.";
+"vault.err.other_device" = "Este enlace se creó en otro dispositivo. Cópialo allí.";
+"vault.err.other" = "Khayt Cloud no respondió como se esperaba. Inténtalo de nuevo.";
+"vault.download.failed" = "No se pudo descargar el archivo.";
+"vault.link.failed" = "No se pudo crear el enlace.";
+"vault.links.turn_off.title" = "¿Desactivar este enlace?";
+"vault.links.turn_off.explain" = "Nadie podrá abrirlo ni descargar desde él. Una descarga ya en curso puede terminar en 15 minutos. No se puede deshacer.";
+"vault.links.half_made" = "a medio crear: desactívalo";
+"vault.err.incomplete" = "No se pudieron añadir todos los archivos, así que el enlace se canceló. No se compartió nada. Inténtalo de nuevo.";
+"vault.err.incomplete_live" = "No se pudieron añadir todos los archivos, y el enlace a medio crear no se pudo cancelar. Abre Enlaces y desactívalo.";
 /* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
 "makerrun.title" = "MakerRun";
 "makerrun.sub" = "Explorar diseños; el enlace de este teléfono";
@@ -1815,3 +1877,6 @@
 "reports.paper.title" = "Pérdidas y ganancias";
 "reports.paper.failed" = "No se pudo generar el estado.";
 "reports.paper.partial" = "Este teléfono solo tiene el trabajo más reciente: los periodos anteriores no están en este estado. Comparte el completo desde el Mac.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "Solo el teléfono del propietario puede hacer esto: el Mac solo lo acepta de ese teléfono, o hazlo en el Mac. No se cambió nada.";

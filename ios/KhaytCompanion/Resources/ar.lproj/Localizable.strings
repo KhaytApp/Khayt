@@ -19,6 +19,7 @@
 "connection.banner.pin" = "رمز LAN مرفوض. حدّث PIN في الإعدادات ليطابق سطح المكتب.";
 "sync.pending" = "%d تغيير على هذا الهاتف، بانتظار الماك.";
 "sync.mac_refused" = "لم يقبل الماك %d منها. تبقى على هذا الهاتف وتُرسل مرة أخرى.";
+"sync.mac_newer" = "تغيّر على الماك أولًا، فلم تُحفظ تغييرات هذا الهاتف عليه (%d). تظهر الآن نسخة الماك.";
 "connection.error.reach_status" = "تعذر الوصول إلى %@. نفس شبكة الواي فاي؟ سطح المكتب → الإعدادات → LAN API: مفعّل، الاستماع على كل الواجهات، وتأكد من IP والمنفذ.";
 "settings.host_required" = "أدخل عنوان IP للكمبيوتر.";
 "settings.host_invalid" = "عنوان غير صالح. استخدم مثلاً 192.168.1.42 (بدون http://).";
@@ -1771,7 +1772,68 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "لم يردّ الماك في الوقت المحدد، وما زال الطلب في مرحلته السابقة. حاول مرة أخرى.";
 "move.unconfirmed.unknown" = "لم يردّ الماك في الوقت المحدد. ربما حُفظ النقل؛ اسحب للتحديث للتأكد.";
+"move.already_on_mac" = "كان الماك قد نقل هذا الطلب من قبل، فلم يُخصم شيء آخر من المخزون.";
 
+/* Khayt Vault (iPhone parity phase 7a). */
+"vault.title" = "خزنة خيط";
+"vault.signed_out" = "سجّل الدخول إلى سحابة خيط لرؤية خزنة الورشة.";
+"vault.off" = "خزنة خيط غير مفعّلة لهذه الورشة. فعّلها في خيط على الماك (الإعدادات › التخزين عبر الإنترنت).";
+"vault.empty" = "لا شيء في الخزنة بعد. يضع الماك ملفات المكتبة هنا.";
+"vault.no_match" = "لا ملفات تطابق «%@».";
+"vault.search" = "ابحث في الملفات والمجلدات";
+"vault.links.title" = "الروابط";
+"vault.sealed" = "مشفّرة بمفتاح ورشتك قبل أن تغادر الماك";
+"vault.usage" = "%1$@ من %2$@ · %3$d ملفات";
+"vault.versions.one" = "%d إصدار";
+"vault.versions" = "%d إصدارات";
+"vault.versions.title" = "الإصدارات";
+"vault.version" = "الإصدار %d";
+"vault.current" = "الحالي";
+"vault.share_file" = "مشاركة الملف";
+"vault.save" = "حفظ في الملفات";
+"vault.share_link" = "رابط مشاركة…";
+"vault.sample" = "هذه خزنة الورشة التجريبية: لا شيء هنا يُنزَّل أو يصنع رابطًا.";
+"vault.link.title" = "رابط مشاركة";
+"vault.link.ready" = "الرابط جاهز";
+"vault.link.expires" = "ينتهي";
+"vault.link.days1" = "يوم واحد";
+"vault.link.days7" = "7 أيام";
+"vault.link.days30" = "30 يومًا";
+"vault.link.never" = "أبدًا";
+"vault.link.downloads" = "التنزيلات";
+"vault.link.any" = "أي عدد";
+"vault.link.password" = "كلمة المرور";
+"vault.link.password.hint" = "طلب كلمة مرور";
+"vault.link.create" = "إنشاء الرابط";
+"vault.link.ready.note" = "يُحفظ الرابط على هذا الهاتف لتنسخه لاحقًا. يستطيع أي شخص لديه الرابط تنزيل الملف حتى ينتهي أو تنفد مرات التنزيل.";
+"vault.link.copy" = "نسخ الرابط";
+"vault.link.copied" = "تم النسخ";
+"vault.link.whatsapp" = "إرسال عبر واتساب";
+"vault.links.none" = "لا روابط بعد.";
+"vault.links.ended" = "انتهى";
+"vault.links.copy" = "نسخ";
+"vault.links.turn_off" = "إيقاف";
+"vault.links.used_of" = "%1$d من %2$d تنزيلات";
+"vault.links.used" = "%d تنزيلات";
+"vault.links.used_up" = "استُنفد";
+"vault.links.expired" = "انتهت صلاحيته";
+"vault.links.off" = "موقوف";
+"vault.links.expires" = "ينتهي %@";
+"vault.links.made_here" = "أُنشئ هنا";
+"vault.links.made_elsewhere" = "أُنشئ على جهاز آخر — انسخه هناك";
+"vault.err.off" = "خزنة خيط غير متاحة في خطة هذه الورشة.";
+"vault.err.read_only" = "الخزنة للقراءة فقط في هذه الخطة: يمكن تنزيل الملفات لا مشاركتها.";
+"vault.err.over" = "الخزنة تحوي أكثر مما تسمح به هذه الخطة: الروابط الجديدة متوقفة حتى يُخفَّف حجمها.";
+"vault.err.weak_password" = "اختر كلمة مرور أطول: %d أحرف على الأقل.";
+"vault.err.other_device" = "أُنشئ هذا الرابط على جهاز آخر. انسخه هناك.";
+"vault.err.other" = "لم تُجب سحابة خيط كما هو متوقع. حاول مرة أخرى.";
+"vault.download.failed" = "تعذّر تنزيل الملف.";
+"vault.link.failed" = "تعذّر إنشاء الرابط.";
+"vault.links.turn_off.title" = "إيقاف هذا الرابط؟";
+"vault.links.turn_off.explain" = "لن يستطيع أحد فتحه أو التنزيل منه بعد الآن. قد يكتمل تنزيل جارٍ خلال 15 دقيقة. لا يمكن التراجع عن هذا.";
+"vault.links.half_made" = "ناقص: أوقفه";
+"vault.err.incomplete" = "تعذّرت إضافة كل الملفات، فأُلغي الرابط ولم يُشارَك شيء. حاول مرة أخرى.";
+"vault.err.incomplete_live" = "تعذّرت إضافة كل الملفات، وتعذّر إلغاء الرابط الناقص. افتح «الروابط» وأوقفه.";
 /* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
 "makerrun.title" = "MakerRun";
 "makerrun.sub" = "تصفّح التصاميم؛ ربط هذا الهاتف";
@@ -1815,3 +1877,6 @@
 "reports.paper.title" = "الأرباح والخسائر";
 "reports.paper.failed" = "تعذّر إنشاء الكشف.";
 "reports.paper.partial" = "يحمل هذا الهاتف أحدث العمل فقط: الفترات الأقدم ليست في هذا الكشف. شارك الكشف الكامل من الماك.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "لا يقوم بهذا إلا جوال المالك: يقبله الماك من جوال المالك، أو قم به على الماك. لم يتغيّر شيء.";

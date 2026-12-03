@@ -23,6 +23,14 @@ struct InventoryView: View {
     /// only when this phone holds one.
     @State private var showShopping = false
 
+    /// A spool a link or a tag asked for (`OrdersNavigationState.openSpool`):
+    /// opened once the shelf is loaded; one this phone does not hold, not.
+    private func takeSpoolRequest() {
+        guard let id = ordersNav.spoolToOpen, let spool = spools.first(where: { $0.id == id }) else { return }
+        ordersNav.spoolToOpen = nil
+        openSpool = spool
+    }
+
     private func takeLowStockRequest() {
         guard ordersNav.pendingLowStock else { return }
         ordersNav.pendingLowStock = false
@@ -116,6 +124,7 @@ struct InventoryView: View {
         .task { await load() }
         .onAppear { takeLowStockRequest() }
         .onChange(of: ordersNav.lowStockRequest) { _, _ in takeLowStockRequest() }
+        .onChange(of: ordersNav.spoolToOpen) { _, _ in takeSpoolRequest() }
     }
 
     // MARK: - Parts
@@ -244,6 +253,7 @@ struct InventoryView: View {
             // A spool removed from its own page: in the split view `dismiss()`
             // has no stack to pop, so the page is closed by forgetting it here.
             if let open = openSpool, !spools.contains(where: { $0.id == open.id }) { openSpool = nil }
+            takeSpoolRequest()
             #if DEBUG
             if let id = KhaytCompanionApp.ScreenshotOpen.take("spool:") { openSpool = spools.first { $0.id == id } }
             if KhaytCompanionApp.ScreenshotOpen.take("shopping") != nil { showShopping = true }
