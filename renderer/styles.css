@@ -6445,3 +6445,17 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .qfe-pick { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .qfe-warn { color: var(--warn) !important; font-weight: 500; }
 .qfe-problem { color: var(--danger) !important; }
+
+/* Payment reminders due (Dec 3 review, item 17; Figma 221:151). */
+.reminders-due { margin-bottom: 14px; padding: 16px 18px; }
+.reminders-due-head { margin: 0 0 10px; font-size: 15px; }
+.reminders-due-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 6px; }
+.reminders-due-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.reminders-due-text span { color: var(--text-muted); font-size: 12px; }
+/* Bulk WhatsApp, one chat at a time (Figma 221:151). */
+.wa-step-list { list-style: none; margin: 0 0 10px; padding: 0; font-size: 12.5px; }
+.wa-step-list li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
+.wa-step-list li.is-now { font-weight: 600; }
+.wa-step-list small { color: var(--text-muted); font-weight: 400; }
+.wa-step-msg { padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-dim); white-space: pre-wrap; max-height: 160px; overflow-y: auto; }
+.wa-step-nophone { color: var(--warning, #8c5405); font-size: 12px; margin: 8px 0 0; }

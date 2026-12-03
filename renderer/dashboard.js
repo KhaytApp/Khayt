@@ -190,6 +190,8 @@ function buildAttentionBar(attn, machineCount) {
 function renderDashboard() {
   const el = $('#dashboardContent');
   if (!el) return;
+  // The payment reminders card sits above every theme's dashboard (Figma 221:151).
+  if (typeof renderRemindersDue === 'function') { try { renderRemindersDue(); } catch (e) { console.error('[reminders card]', e); } }
   if (document.body.classList.contains('khayt-workbench')
     && typeof KhaytWorkbench?.renderDashboard === 'function'
     && KhaytWorkbench.renderDashboard(el)) {
