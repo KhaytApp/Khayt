@@ -1003,7 +1003,10 @@ function addInventoryItem() {
 async function deleteInventoryItem(id) {
   const item = inventory.find(i => i.id === id);
   const label = item ? `${item.material || ''} ${item.color || ''}`.trim() : id;
-  const ok = await confirmModal(`${t('common.delete')} "${label}"?`, { danger: true });
+  // Who holds it (open jobs that name it, a printer head it is loaded on: lib/inventory-list.js
+  // holdersOf), said in the confirm. One spool's Delete still deletes it, as it always has (#2950 read).
+  const held = window.KhaytInventoryListUI ? window.KhaytInventoryListUI.heldBy(id) : [];
+  const ok = await confirmModal(`${t('common.delete')} "${label}"?` + (held.length ? '\n\n' + t('inv.delete_held_note', { list: held.join(', ') }) : ''), { danger: true });
   if (!ok) return;
   const idx = inventory.findIndex(i => i.id === id);
   const removed = idx >= 0 ? inventory[idx] : null;

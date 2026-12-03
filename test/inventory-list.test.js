@@ -53,7 +53,9 @@ test('bulk delete leaves a spool a job holds OUT unless asked, and says which jo
 function ui(extra) {
   const box = { console, Date, JSON, Math, Object, Array, String, Number, Boolean, Set, Map };
   box.globalThis = box; box.window = box;
-  box.document = { addEventListener() {}, getElementById: () => null, querySelector: () => null };
+  const listeners = {};
+  box.document = { addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, getElementById: () => null, querySelector: () => null };
+  box._fire = (type, target) => { for (const fn of listeners[type] || []) fn({ target, key: target && target.key }); };
   box.t = (k, p) => k + (p ? JSON.stringify(p) : '');
   box.escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   box.localStorage = { _: {}, getItem(k) { return this._[k] || null; }, setItem(k, v) { this._[k] = v; } };
@@ -79,21 +81,6 @@ test('the window: the rows shown are searched then sorted, and remembered as wha
   assert.match(w.KhaytInventoryListUI.checkCell(SPOOLS[0]), /checked/);
 });
 
-test('the window: a spool is held by an open, unarchived job with a part drawn from it', () => {
-  const w = ui({
-    KhaytOrderStatus: { isOpen: (o) => o.status !== 'completed' },
-    printLog: [
-      { id: 'J1', status: 'printing', parts: [{ filamentId: 'D' }] },
-      { id: 'J2', status: 'completed', parts: [{ filamentId: 'D' }] },
-      { id: 'J3', status: 'pending', archived: true, parts: [{ filamentId: 'D' }] },
-    ],
-    partGramsForSpool: (p, id) => (p.filamentId === id ? 20 : 0),
-    jobRef: (o) => 'REF-' + o.id,
-  });
-  assert.deepEqual(Array.from(w.KhaytInventoryListUI.heldBy('D')), ['REF-J1']);
-  assert.deepEqual(Array.from(w.KhaytInventoryListUI.heldBy('A')), []);
-});
-
 test('wiring: the toolbar, select-all, bulk bar and scripts are on the page; labels print as ONE document', () => {
   const html = fs.readFileSync(path.join(ROOT, 'renderer/index.html'), 'utf8');
   for (const id of ['invSearchCount', 'invSort', 'invBulkBar', 'invSelectAll']) assert.ok(html.includes(`id="${id}"`), id);
@@ -103,5 +90,84 @@ test('wiring: the toolbar, select-all, bulk bar and scripts are on the page; lab
   assert.match(inv, /\$\{blocks\.join\('\\n'\)\}/, 'every label in one page');
   const uiSrc = fs.readFileSync(path.join(ROOT, 'renderer/inventory-list-ui.js'), 'utf8');
   assert.match(uiSrc, /KhaytSpoolEdit\.transferStock\(item, \{ dest, qty: Math\.round\(\+item\.weight \|\| 0\) \}/, 'move: the Transfer rule, the whole spool');
-  assert.match(uiSrc, /undo: \(\) => \{/, 'one Undo for the batch');
+});
+
+test('#2950 read: holders are open jobs that NAME the spool (even unsliced, 0 g) and printer heads it is loaded on', () => {
+  const held = L.holdersOf('D', {
+    orders: [
+      { id: 'J1', status: 'printing', parts: [{ filamentId: 'D', printWeight: 0 }] },
+      { id: 'J2', status: 'completed', parts: [{ filamentId: 'D' }] },
+      { id: 'J3', status: 'pending', archived: true, parts: [{ spoolId: 'D' }] },
+      { id: 'J4', status: 'pending', parts: [{ colours: [{ filamentId: 'D', grams: 5 }] }] },
+    ],
+    machines: [{ id: 'M1', name: 'U1', headSpools: { 0: 'A', 2: 'D' } }],
+    isOpen: (o) => o.status !== 'completed',
+    jobRef: (o) => 'REF-' + o.id,
+  });
+  assert.deepEqual(held, ['REF-J1', 'REF-J4', 'U1 · head 3']);
+});
+
+test('#2950 read: Arabic letter forms fold in the search', () => {
+  const ar = [{ id: 'X', material: 'خامة مادة', colourVariant: 'أحمر' }];
+  assert.equal(L.search(ar, 'ماده', {}).length, 1, 'ة as ه');
+  assert.equal(L.search(ar, 'احمر', {}).length, 1, 'أ as ا');
+  assert.equal(L.search(ar, 'خَامة', {}).length, 1, 'no tashkeel');
+});
+
+function bulkWorld() {
+  const opened = [];
+  const toasts = [];
+  const inv = SPOOLS.map((x) => Object.assign({}, x));
+  const w = ui({
+    inventory: inv,
+    openFormModal: (cfg) => opened.push(cfg),
+    toast: (msg, kind, ms, opts) => toasts.push({ msg, opts }),
+    saveAll: () => {}, renderInventory: () => {},
+    printLog: [{ id: 'J1', status: 'printing', parts: [{ filamentId: 'D' }] }],
+    machines: [],
+    KhaytOrderStatus: { isOpen: (o) => o.status !== 'completed' },
+    jobRef: (o) => o.id, uid: (p) => p + Math.random().toString(36).slice(2, 6),
+    KhaytSpoolEdit: { transferStock: (item, o) => (+item.weight > 0 ? { spools: [Object.assign({}, item, { locationId: o.dest })] } : { refused: 'qty_invalid' }) },
+  });
+  const tick = (id) => w._fire('change', { checked: true, closest: (sel) => (sel === '[data-inv-check]' ? { checked: true, getAttribute: () => id } : null) });
+  const press = (act) => w._fire('click', { closest: (sel) => (sel === '#invBulkBar [data-inv-bulk]' ? { getAttribute: () => act } : null) });
+  return { w, opened, toasts, tick, press };
+}
+
+test('#2950 read: a spool ticked and then HIDDEN by a search is unticked; bulk acts only on ticked rows shown', () => {
+  const { w, tick } = bulkWorld();
+  const U = w.KhaytInventoryListUI;
+  U.visible(w.inventory, '');
+  tick('A'); tick('B'); tick('D');            // three PLA
+  U.visible(w.inventory, 'petg');              // the search hides them
+  tick('C');                                   // one PETG ticked
+  assert.deepEqual(Array.from(U.selected).sort(), ['C'], 'the hidden three are no longer ticked');
+});
+
+test('#2950 read: bulk Delete keeps the held spool, deletes the rest, and ONE Undo puts the batch back where it was', () => {
+  const { w, opened, toasts, tick, press } = bulkWorld();
+  const U = w.KhaytInventoryListUI;
+  U.visible(w.inventory, '');
+  tick('A'); tick('D'); tick('E');
+  press('delete');
+  const dlg = opened.pop();
+  assert.match(dlg.bodyHtml, /inv\.bulk_delete_kept/, 'D is held by J1: said, and kept');
+  dlg.onSave({ querySelector: () => ({ checked: false }) });
+  assert.deepEqual(w.inventory.map((i) => i.id), ['B', 'C', 'D'], 'A and E deleted; D kept');
+  const undo = toasts.pop().opts.undo;
+  undo();
+  assert.deepEqual(w.inventory.map((i) => i.id), ['A', 'B', 'C', 'D', 'E'], 'back, in their places');
+});
+
+test('#2950 read: Move plans every spool first, skips an empty one and says so', () => {
+  const { w, opened, toasts, tick, press } = bulkWorld();
+  w.locations = [{ id: 'L9', name: 'Back room' }];
+  w.inventory.find((i) => i.id === 'B').weight = 0;
+  w.KhaytInventoryListUI.visible(w.inventory, '');
+  tick('A'); tick('B');
+  press('move');
+  opened.pop().onSave({ querySelector: () => ({ value: 'L9' }) });
+  assert.equal(w.inventory.find((i) => i.id === 'A').locationId, 'L9');
+  assert.equal(w.inventory.find((i) => i.id === 'B').locationId, 'L1', 'the empty one is not moved');
+  assert.match(toasts.pop().msg, /inv\.bulk_moved_skipped\{"n":1,"skipped":1\}/);
 });

@@ -15,18 +15,22 @@
   const SORT_KEY = 'khayt.inventory.sort';
   const selected = new Set();
   let lastShown = [];
+  let lastTerm = null;
 
   function sortKey() {
     try { const k = global.localStorage && global.localStorage.getItem(SORT_KEY); return LIST() && LIST().SORTS.indexOf(k) !== -1 ? k : 'material'; } catch (_) { return 'material'; }
   }
   function setSortKey(k) { try { global.localStorage && global.localStorage.setItem(SORT_KEY, k); } catch (_) { /* this computer only */ } }
 
-  /** The jobs that have reserved a spool or are using it: open, not archived, a part drawn from it. */
+  /** Who holds a spool: open jobs that name it (even unsliced) and printer heads it is loaded on (lib/inventory-list.js holdersOf). */
   function heldBy(spoolId) {
-    const log = typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [];
-    return log.filter((o) => o && global.KhaytOrderStatus && global.KhaytOrderStatus.isOpen(o) && !o.archived
-      && (o.parts || []).some((p) => typeof partGramsForSpool === 'function' && partGramsForSpool(p, spoolId) > 0))
-      .map((o) => (typeof jobRef === 'function' ? jobRef(o) : o.id));
+    return LIST() ? LIST().holdersOf(spoolId, {
+      orders: typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [],
+      machines: typeof machines !== 'undefined' && Array.isArray(machines) ? machines : [],
+      isOpen: (o) => !!(global.KhaytOrderStatus && global.KhaytOrderStatus.isOpen(o)),
+      jobRef: (o) => (typeof jobRef === 'function' ? jobRef(o) : o.id),
+      headLabel: (h) => tr('inv.held_head', { n: Number(h) + 1 }),
+    }) : [];
   }
 
   /**
@@ -40,7 +44,11 @@
     const found = L.search(scoped, term, { locations: locs });
     const shown = L.sort(found, sortKey(), { isLow: typeof isLowStock === 'function' ? isLowStock : null });
     lastShown = shown.map((i) => i.id);
-    // A ticked spool the search now hides stays ticked (the bar says how many), as the design reads.
+    // A spool the search now hides is UNTICKED (#2950 read): with three PLA ticked and a search for
+    // "petg", a bulk Delete must not reach the three no one can see.
+    const t = String(term || '');
+    if (lastTerm !== null && t !== lastTerm) { const seen = new Set(lastShown); for (const id of Array.from(selected)) if (!seen.has(id)) selected.delete(id); }
+    lastTerm = t;
     return shown;
   }
 
@@ -86,7 +94,11 @@
 
   function redraw() { if (typeof renderInventory === 'function') renderInventory(); }
 
-  function ids() { return Array.from(selected).filter((id) => (typeof inventory !== 'undefined' ? inventory : []).some((i) => i && i.id === id)); }
+  /** What a bulk action acts on: ticked AND shown (and still in the book). */
+  function ids() {
+    const shown = new Set(lastShown);
+    return Array.from(selected).filter((id) => shown.has(id) && (typeof inventory !== 'undefined' ? inventory : []).some((i) => i && i.id === id));
+  }
 
   /** Move every ticked spool, whole, to one location (the rule the row's Transfer uses). */
   function bulkMove() {
@@ -100,19 +112,25 @@
         <select id="invBulkDest">${locs.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select>`,
       onSave(modal) {
         const dest = modal.querySelector('#invBulkDest').value || undefined;
-        let moved = 0;
+        // Every spool decided FIRST (the rule is pure), then applied together, so a refusal or a
+        // throw part-way leaves nothing half-moved (#2950 read). Skipped ones are said, with why.
+        const plans = [];
+        let skipped = 0;
         for (const id of ids()) {
           const item = inventory.find((i) => i.id === id);
-          if (!item || item.locationId === dest) continue;
+          if (!item) continue;
+          if ((item.locationId || undefined) === dest) continue;   // already there: nothing to move
           const out = global.KhaytSpoolEdit.transferStock(item, { dest, qty: Math.round(+item.weight || 0) }, { newId: uid('INV') });
-          if (out.refused) continue;
-          for (const k of Object.keys(item)) if (!(k in out.spools[0])) delete item[k];
-          Object.assign(item, out.spools[0]);
-          moved++;
+          if (out.refused) { skipped++; continue; }
+          plans.push({ item, next: out.spools[0] });
         }
-        if (typeof saveAll === 'function') saveAll();
+        for (const { item, next } of plans) {
+          for (const k of Object.keys(item)) if (!(k in next)) delete item[k];
+          Object.assign(item, next);
+        }
+        if (plans.length && typeof saveAll === 'function') saveAll();
         redraw();
-        toast(tr('inv.bulk_moved', { n: moved }), 'success');
+        toast(skipped ? tr('inv.bulk_moved_skipped', { n: plans.length, skipped }) : tr('inv.bulk_moved', { n: plans.length }), skipped ? 'warning' : 'success', 5000);
         return true;
       },
     });
