@@ -319,7 +319,10 @@
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
     const owed = OP.owedBackOf(o);
     if (!(owed > 0)) return;
-    const today = typeof global.localDateStr === 'function' ? global.localDateStr() : new Date().toISOString().slice(0, 10);
+    // The shop's own day, never UTC's (toISOString is yesterday before 3 am in Riyadh).
+    const now = new Date();
+    const today = typeof global.localDateStr === 'function' ? global.localDateStr()
+      : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const methods = ['transfer', 'cash', 'mada', 'stcpay', 'visa', 'other'];
     global.openFormModal({
       title: t('pav.refund_title'),
