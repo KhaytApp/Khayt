@@ -1772,6 +1772,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "O Mac não respondeu a tempo, e o trabalho continua na etapa anterior. Tente de novo.";
 "move.unconfirmed.unknown" = "O Mac não respondeu a tempo. A mudança pode ter sido salva; puxe para atualizar e conferir.";
+"move.already_on_mac" = "O Mac já tinha movido este trabalho, então nada mais foi retirado do estoque.";
 
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
