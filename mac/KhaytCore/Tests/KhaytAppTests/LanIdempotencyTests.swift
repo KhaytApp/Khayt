@@ -111,6 +111,57 @@ struct LanIdempotencyTests {
         #expect(store.entries.values.filter { !$0.money }.count <= LanIdempotencyStore.cap)
     }
 
+    /// Dev Hub, Dec 4: a payment whose answer the phone lost, then a Mac
+    /// restart, then the retry — the money pool is on disk, so it replays.
+    @Test("the money pool outlives a restart; past 48 h and ordinary keys do not")
+    func moneySurvivesRestart() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "khayt-idem-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }   // scratch
+        let file = folder.appending(path: "khayt-mac-idempotency.json")
+        let t0 = Date(timeIntervalSince1970: 1_796_000_000)
+        let pay = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A1/payment", "pay-1")
+        let old = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A2/payment", "pay-0")
+        let job = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders", "job-1")
+
+        let before = LanIdempotencyStore()
+        before.file = file
+        _ = before.begin(old, fingerprint: "f", now: t0)
+        before.finish(old, .json(200, #"{"paid":10}"#), now: t0)
+        let paidAt = t0.addingTimeInterval(47 * 3600)
+        for id in [pay, job] {
+            _ = before.begin(id, fingerprint: "f", now: paidAt)
+            before.finish(id, .json(200, #"{"paid":70}"#), now: paidAt)
+        }
+        // A payment still in flight is not an answer, and is not written.
+        let running = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A3/payment", "pay-2")
+        _ = before.begin(running, fingerprint: "f", now: paidAt)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+
+        // The Mac restarts 49 h after t0, 2 h after the payment.
+        let after = LanIdempotencyStore()
+        after.file = file
+        after.load(now: t0.addingTimeInterval(49 * 3600))
+        guard case .replay(let answer) = after.begin(pay, fingerprint: "f", now: t0.addingTimeInterval(49 * 3600)) else {
+            Issue.record("a payment retried after a restart would run again"); return
+        }
+        #expect(answer.status == 200 && answer.body == Data(#"{"paid":70}"#.utf8))
+        #expect(after.entries[old] == nil, "a key past 48 h came back")
+        #expect(after.entries[job] == nil, "an ordinary key was written to disk")
+        #expect(after.entries[running] == nil, "an answer that never finished was written")
+        // Another body under the same key is still refused after the restart.
+        guard case .reused = after.begin(pay, fingerprint: "other", now: t0.addingTimeInterval(49 * 3600)) else {
+            Issue.record("the fingerprint did not survive"); return
+        }
+        // A missing or broken file is no file: memory only, nothing thrown.
+        try Data("not json".utf8).write(to: file)
+        let broken = LanIdempotencyStore()
+        broken.file = file
+        broken.load(now: t0)
+        #expect(broken.entries.isEmpty)
+    }
+
     // MARK: - On the wire
 
     static let pin = ["x-khayt-pin": "24682468"]

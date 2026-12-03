@@ -52,6 +52,58 @@ final class LanIdempotencyStore {
     private(set) var entries: [String: Entry] = [:]
     private var order: [String] = []
 
+    // ── THE MONEY POOL OUTLIVES A RESTART ─────────────────────────────────
+    //
+    // 48 h in memory held only while the Mac stayed open: a payment whose
+    // answer the phone lost, then a Mac restart, then the phone's retry, ran
+    // the payment again (Dev Hub, Dec 4). So the FINISHED money entries — at
+    // most `moneyCap`, small — are written to this Mac's own file beside the
+    // book after each change, atomically, and read back at launch with what
+    // is past 48 h dropped. The ordinary pool stays in memory: a create
+    // repeated after a restart is a duplicate to tidy, not money twice.
+    // Never in the book: what one machine has answered is not something to
+    // sync. Nil (tests, no book) keeps everything in memory.
+    var file: URL?
+
+    private struct Kept: Codable {
+        let id: String
+        let fingerprint: String
+        let status: Int
+        let body: Data
+        let at: Double
+    }
+
+    /// Read the money pool back, dropping what is past `moneyKeep`. What is
+    /// already in memory wins: nothing a running server answered is replaced.
+    func load(now: Date) {
+        guard let file, let data = try? Data(contentsOf: file),
+              let rows = try? JSONDecoder().decode([Kept].self, from: data) else { return }
+        var loaded: [String] = []
+        for row in rows.sorted(by: { $0.at < $1.at }) where entries[row.id] == nil {
+            let at = Date(timeIntervalSince1970: row.at)
+            guard now.timeIntervalSince(at) <= Self.moneyKeep, Self.isMoneyId(row.id) else { continue }
+            let answer = LanServer.Response(status: row.status, headers: ["Content-Type": "application/json"], body: row.body)
+            entries[row.id] = Entry(fingerprint: row.fingerprint, answer: answer, finishedAt: at, money: true)
+            loaded.append(row.id)
+        }
+        // Oldest first, ahead of anything this run has seen: the cap drops them first.
+        order = Array(loaded.suffix(Self.moneyCap)) + order
+        for id in loaded.dropLast(Self.moneyCap) { entries[id] = nil }
+    }
+
+    /// Write the finished money entries. Not fatal: a Mac that cannot write
+    /// here still replays in memory, as it did before.
+    func save() {
+        guard let file else { return }
+        let rows: [Kept] = order.compactMap { id in
+            guard let e = entries[id], e.money, let answer = e.answer, let at = e.finishedAt else { return nil }
+            return Kept(id: id, fingerprint: e.fingerprint, status: answer.status, body: answer.body,
+                        at: at.timeIntervalSince1970)
+        }
+        guard let data = try? JSONEncoder().encode(rows) else { return }
+        try? data.write(to: file, options: .atomic)
+    }
+
     /// Whether an id (`scope|METHOD path key`) is a money write's.
     static func isMoneyId(_ id: String) -> Bool {
         let tail = id.split(separator: "|", maxSplits: 1).last.map(String.init) ?? id
@@ -62,12 +114,15 @@ final class LanIdempotencyStore {
 
     /// Forget what has outlived its keep: 48 h for money, 10 minutes else.
     func sweep(now: Date) {
+        var moneyGone = false
         for (id, e) in entries {
             if let done = e.finishedAt, now.timeIntervalSince(done) > (e.money ? Self.moneyKeep : Self.keep) {
                 entries[id] = nil
                 order.removeAll { $0 == id }
+                moneyGone = moneyGone || e.money
             }
         }
+        if moneyGone { save() }
     }
 
     enum Begin { case run, replay(LanServer.Response), reused, inFlight }
@@ -84,6 +139,7 @@ final class LanIdempotencyStore {
         order.append(id)
         // Each pool over its cap: the oldest FINISHED entries of THAT pool go,
         // never one in flight — so ordinary traffic cannot push a payment out.
+        var evictedMoney = false
         for (pool, cap) in [(false, Self.cap), (true, Self.moneyCap)] {
             var count = entries.values.filter { $0.money == pool }.count
             var i = 0
@@ -93,17 +149,20 @@ final class LanIdempotencyStore {
                     entries[old] = nil
                     order.remove(at: i)
                     count -= 1
+                    if pool { evictedMoney = true }
                 } else {
                     i += 1
                 }
             }
         }
+        if evictedMoney { save() }
         return .run
     }
 
     func finish(_ id: String, _ answer: LanServer.Response, now: Date) {
         entries[id]?.answer = answer
         entries[id]?.finishedAt = now
+        if entries[id]?.money == true { save() }
     }
 
     /// Kept nothing: a 5xx, or a run that never answered. A retry runs again.

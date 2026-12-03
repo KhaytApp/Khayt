@@ -197,6 +197,11 @@ final class LanServer {
         /// (tests). This Mac's own file beside the book, never in the book:
         /// what one machine has received is not something to sync.
         var replayFile: URL?
+        /// Where a money write's `Idempotency-Key` answers are kept, so a
+        /// phone's retry after a Mac restart still replays (LanServer+
+        /// Idempotency). This Mac's own file beside the book; nil (tests)
+        /// keeps them in memory only.
+        var idempotencyFile: URL?
         /// What a customer's upload is priced from — `Shop.pricingBook`:
         /// settings, presets, the shelf and the log. Separate from `store`,
         /// which is the phone's book and has no presets or shelf in it.
@@ -530,7 +535,11 @@ final class LanServer {
     /// Per-server, it is not shared and there is nothing to restore.
     var readTimeout: TimeInterval { host.readTimeout }
 
-    init(host: Host) { self.host = host }
+    init(host: Host) {
+        self.host = host
+        idempotency.file = host.idempotencyFile
+        idempotency.load(now: host.now())
+    }
 
     /// What a phone sees in the list.
     ///
@@ -3811,6 +3820,8 @@ extension Shop {
         host.carrierSecrets = carrierSecrets
         host.replayFile = source.build?.storeURL.deletingLastPathComponent()
             .appending(path: "khayt-mac-webhook-seen.json")
+        host.idempotencyFile = source.build?.storeURL.deletingLastPathComponent()
+            .appending(path: "khayt-mac-idempotency.json")
         host.carrierEvent = { [weak self] event, at in
             guard let self else { throw CocoaError(.fileWriteUnknown) }
             return try await self.recordCarrierEvent(event, at: at)
