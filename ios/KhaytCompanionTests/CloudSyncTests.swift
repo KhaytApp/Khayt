@@ -176,6 +176,76 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(waiting, 0, "what came from the cloud is not an edit made here")
     }
 
+    // MARK: Edits the cloud's copy replaced (#2914 follow-up)
+
+    private final class Lost { var counts: [Int] = [] }
+
+    private func sync(_ lost: Lost) -> CloudSync {
+        var s = sync()
+        s.notKept = { lost.counts.append($0) }
+        return s
+    }
+
+    private func change(_ record: [String: JSONValue]) throws {
+        try cloud.append(["deltas": .array([.object(["collection": .string("printLog"), "record": .object(record)])]),
+                          "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
+    }
+
+    /// The Mac moved the same job first, through the cloud, at a newer rev:
+    /// the fold keeps the cloud's, and the phone is told one edit is gone.
+    func testAWarmPullSaysAnEditTheCloudsCopyReplaced() async throws {
+        try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
+        try change(["id": .string("O-0"), "status": .string("qc"), "rev": .number(9)])
+        let lost = Lost()
+        (s, _) = try await sync(lost).pull(s)
+        XCTAssertEqual(try order("O-0")?["status"], .string("qc"))
+        XCTAssertEqual(lost.counts, [1])
+    }
+
+    /// The cloud hands back this phone's own edit (it went up another way):
+    /// the same content is not "replaced", and nothing is said.
+    func testAWarmPullOfThePhonesOwnEditSaysNothing() async throws {
+        try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
+        try change(try XCTUnwrap(order("O-0")))
+        let lost = Lost()
+        (s, _) = try await sync(lost).pull(s)
+        XCTAssertEqual(lost.counts, [])
+        let waiting = try await pending()
+        XCTAssertEqual(waiting, 0)
+    }
+
+    /// A change to another job leaves this phone's edit alone: nothing said.
+    func testAWarmPullOfAnotherRecordSaysNothing() async throws {
+        try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
+        var (s, _) = try await sync().pull(session)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
+        try change(["id": .string("O-1"), "status": .string("qc"), "rev": .number(9)])
+        let lost = Lost()
+        (s, _) = try await sync(lost).pull(s)
+        XCTAssertEqual(lost.counts, [])
+        XCTAssertEqual(try order("O-0")?["status"], .string("post"))
+    }
+
+    /// A cold phone's first cloud pull adopts the cloud's book: an offline
+    /// edit the cloud's newer copy outranks is counted, not discarded.
+    func testAFirstPullSaysAnEditTheCloudsCopyReplaced() async throws {
+        try book.replace(with: shop(orders: 2, finished: 0), scope: nil)
+        try await BookWriter(book: book).setOrderStatus(orderId: "O-1", to: "qc", engine: engine)
+        var newer = shop(orders: 2, finished: 0)
+        if case .array(var rows)? = newer["printLog"], case .object(var o) = rows[1] {
+            o["status"] = .string("post"); o["rev"] = .number(9); rows[1] = .object(o); newer["printLog"] = .array(rows)
+        }
+        try cloud.setBase(newer, rev: 3)
+        let lost = Lost()
+        _ = try await sync(lost).pull(session)
+        XCTAssertEqual(try order("O-1")?["status"], .string("post"))
+        XCTAssertEqual(lost.counts, [1])
+    }
+
     /// The phone holds a working set. A change to anything else — an audit
     /// line, a staff record — grew the cut book by whatever the shop touched;
     /// a change to a log the phone writes itself still comes in.

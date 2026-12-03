@@ -123,7 +123,8 @@
    * has not drained it, a write lost it: the owed effects run here from the move's own
    * payload, as 4.12 did, so the message, webhooks and deduction are not silently dropped.
    * (Main's write now keeps the outbox at write time, so this is the backstop, not the path.)
-   * Resolves 'drained', 'ran-from-payload', or 'skipped' (no API, or the list could not be read).
+   * Resolves 'drained', 'ran-from-payload', 'settled' (main says another window settled it), or
+   * 'skipped' (no API, or the list could not be read).
    */
   async function settleOwedFromEvent(owedId, order, owedEffects, runEffects) {
     const api = global.window && global.window.hubAPI;
@@ -133,6 +134,14 @@
     // Unreadable: the drain (now, and at the next launch) is the only safe path.
     if (!r || !Array.isArray(r.pending)) { drainLanOwed(); return 'skipped'; }
     if (r.pending.some((e) => e && e.id === owedId) || handled.has(owedId)) { drainLanOwed(); return 'drained'; }
+    // Main decides, once for every window (#2893 follow-up): an entry another window drained, or
+    // ran from its payload, is 'settled' and runs nothing here. An answer that cannot be read
+    // runs nothing either: the move's entry may yet be in the outbox, and the drain sends it.
+    if (api.lanOwedClaim) {
+      let c = null;
+      try { c = await api.lanOwedClaim(owedId); } catch (_) { c = null; }
+      if (!c || c.state !== 'claimed') { handled.add(owedId); drainLanOwed(); return c && c.state === 'settled' ? 'settled' : 'drained'; }
+    }
     handled.add(owedId);
     if (typeof runEffects === 'function' && Array.isArray(owedEffects) && owedEffects.length) {
       try { await runEffects(order, owedEffects); } catch (e) { console.warn('[lan-owed] from payload:', e && e.message); }
@@ -151,6 +160,13 @@
       const list = (r && Array.isArray(r.pending)) ? r.pending : [];
       let nextDue = r && typeof r.nextDueAt === 'number' ? r.nextDueAt : null;
       let gateWaiting = false;
+      // Anything this pass did to the book or the outbox: only then are the screens redrawn
+      // (#2913 read, Dec 3: a 5 s in-flight re-check that changed nothing redrew them every time).
+      let touched = false;
+      // A save that failed holds every retry back a minute; nothing in this pass may bring the
+      // next look sooner (#2913 read: the in-flight 5 s overrode it, so unmarked deductions re-ran
+      // and saveAll fired every 5 s).
+      let holdUntil = 0;
       for (const entry of list) {
         if (entry && entry.id) handled.add(entry.id);
         const effects = Array.isArray(entry.effects) ? entry.effects : [];
@@ -159,7 +175,7 @@
         const hasCurrent = Object.prototype.hasOwnProperty.call(entry, 'current');
         const current = hasCurrent ? entry.current : undefined;
         // A job that is gone (deleted, or a restore without it) owes nothing: gone from BOTH.
-        if (!order && (!hasCurrent || current == null)) { await api.lanOwedDone(effects.map((e) => e.id)); continue; }
+        if (!order && (!hasCurrent || current == null)) { await api.lanOwedDone(effects.map((e) => e.id)); touched = true; continue; }
         // The window's copy LAGS main's (a move main has written, not reached here yet): this
         // entry waits for the next drain rather than send with the stale job, or judge it
         // superseded by it (correctness review, Dec 1: that dropped the NEWER move's message).
@@ -170,7 +186,7 @@
         }
         const before = (typeof KhaytCustomerUpdates !== 'undefined' && KhaytCustomerUpdates.beforeOf) ? KhaytCustomerUpdates.beforeOf(order) : null;
         const first = effects.filter((e) => L.markBeforeSend(e));
-        if (first.length) await api.lanOwedDone(first.map((e) => e.id));
+        if (first.length) { await api.lanOwedDone(first.map((e) => e.id)); touched = true; }
         const after = [];
         const failed = [];
         const now = Date.now();
@@ -211,6 +227,7 @@
         }
         // Nothing ran (all waiting on a clock or the gate): no save, no IPC.
         if (!ranAny && !after.length) continue;
+        touched = true;
         if (typeof saveAll === 'function') saveAll();
         // Only a DEDUCTION needs the book on disk before it is marked done: it and its flag go
         // together, so a save that failed leaves it owed and the next drain runs it again, the
@@ -229,14 +246,14 @@
           if (fr && typeof fr.nextDueAt === 'number' && (nextDue == null || fr.nextDueAt < nextDue)) nextDue = fr.nextDueAt;
         }
         if (saved === false) {
-          const soon = Date.now() + 60000;
-          if (nextDue == null || soon < nextDue) nextDue = soon;
+          holdUntil = Date.now() + 60000;
           break;
         }
       }
+      if (holdUntil && (nextDue == null || nextDue < holdUntil)) nextDue = holdUntil;
       armRetry(nextDue);
       if (gateWaiting) armGateCheck();
-      if (list.length) {
+      if (touched) {
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
         if (typeof renderInventory === 'function') renderInventory();
