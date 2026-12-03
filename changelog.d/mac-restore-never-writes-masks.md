@@ -1,1 +1,0 @@
-- **Mac: restoring a backup over a damaged book no longer writes placeholder text in place of your passwords and keys.** The restore now takes them from the previous copy of the book; if even that cannot be read, they are left empty to set again, never filled with the backup's masked placeholders.

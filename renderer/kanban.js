@@ -36,6 +36,8 @@ function _kStateClass(s) {
 
 function updateKanbanLiveStatus() {
   if (typeof renderNextUp === 'function' && document.getElementById('queue-tab')?.classList.contains('active')) renderNextUp();
+  // The band reads the same poll: a print's time left moves its block every refresh.
+  if (typeof renderMachineBand === 'function' && document.getElementById('queue-tab')?.classList.contains('active')) renderMachineBand();
   const cards = document.querySelectorAll('.printer-live-status[data-machine-id]');
   cards.forEach(el => {
     const mid = el.dataset.machineId;
@@ -455,6 +457,17 @@ function syncSimpleBoard(quoteCount) {
   return on;
 }
 
+// An attached model or G-code Slice & print may send — but never a machine
+// file a stranger sent through the quote form (G-code, a sliced .gcode.3mf):
+// it is kept with the quote for the shop to look at, not run on a printer
+// (lib/quote-form-intake.js `offeredToPrinter`; the Mac holds these out of
+// the library for the same reason).
+function kanbanPrintable(f) {
+  if (!f || !/\.(stl|3mf|obj|step|stp|gcode|gco|g|nc)$/i.test(f.filename || f.originalName || '')) return false;
+  const Q = (typeof window !== 'undefined' && window.KhaytQuoteFormIntake) || null;
+  return Q ? Q.offeredToPrinter(f) : !f.fromVisitor;
+}
+
 function renderKanban() {
   // Auto-assign mode: silently place queued jobs before drawing the board.
   // The guard prevents re-entrancy (applyAutoSchedule → saveAll never re-renders).
@@ -707,7 +720,7 @@ function renderKanban() {
       const asmBtn = isAsm ? `<button class="btn small ghost" data-act="assembly" data-id="${log.id}" title="${escapeHtml(t('asm.title') || 'Assembly')}" aria-label="${escapeHtml(t('asm.title') || 'Assembly')}"><span aria-hidden="true">🧩</span></button>` : '';
       // Slice & print: order on a machine with a printer API + an attached model/G-code.
       const printMachine = log.machineId ? machines.find(m => m.id === log.machineId) : null;
-      const hasPrintFile = (log.attachedFiles || []).some(f => /\.(stl|3mf|obj|step|stp|gcode|gco|g|nc)$/i.test(f.filename || f.originalName || ''));
+      const hasPrintFile = (log.attachedFiles || []).some(kanbanPrintable);
       const sliceBtn = (printMachine && printMachine.printerApi && printMachine.printerApi.type && printMachine.printerApi.type !== 'none' && hasPrintFile)
         ? `<button class="btn small ghost" data-act="kanban-slice-print" data-id="${log.id}" title="${escapeHtml(t('slicer.send_title') || 'Slice & print')}">${_kIco('printer', '🖨')}</button>`
         : '';
@@ -1107,6 +1120,7 @@ function renderNextUp() {
 
 function renderMachineQueues() {
   renderNextUp();
+  if (typeof renderMachineBand === 'function') renderMachineBand();
   const container = document.getElementById('machineQueuesContainer');
   if (!container) return;
   if (machines.length === 0) { container.innerHTML = `<div class="empty-state" style="padding:24px;">${escapeHtml(t('mach.empty'))}</div>`; return; }
@@ -1324,7 +1338,7 @@ function renderMachineQueues() {
     if (!order) return;
     const machine = order.machineId ? machines.find(m => m.id === order.machineId) : null;
     if (!machine || !(machine.printerApi && machine.printerApi.type && machine.printerApi.type !== 'none')) { toast(t('slicer.no_printer') || 'Assign this order to a machine with a printer API first.', 'error'); return; }
-    const file = (order.attachedFiles || []).find(f => /\.(stl|3mf|obj|step|stp|gcode|gco|g|nc)$/i.test(f.filename || f.originalName || ''));
+    const file = (order.attachedFiles || []).find(kanbanPrintable);
     if (!file) return;
     // Sent as it is when it is already sliced and this printer runs it (a
     // .gcode.3mf to a Bambu); otherwise sliced first (lib/printer-upload.js).

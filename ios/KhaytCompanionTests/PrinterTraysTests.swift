@@ -220,7 +220,7 @@ final class PrinterTraysTests: XCTestCase {
         L10n.setLanguage(.en)
         defer { L10n.setLanguage(.system) }
         for reason in ["no-spool", "tag-unusable", "printer-unreachable", "read-only", "not-saved", "busy", "role-scope",
-                       "device-key-required", "no-head", "no-trays", "not-found", "not-offered", "bad-body", "something-new"] {
+                       "device-key-required", "no-head", "no-trays", "not-found", "not-offered", "in-flight", "bad-body", "something-new"] {
             let words = PrinterTrays.words(reason)
             XCTAssertFalse(words.isEmpty || words.hasPrefix("tray.") || words.contains(reason), reason)
         }
@@ -242,7 +242,7 @@ final class PrinterTraysTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
         let keys = en.keys.filter { $0.hasPrefix("tray.") || $0.hasPrefix("loaded.") }
-        XCTAssertEqual(keys.count, 36)
+        XCTAssertEqual(keys.count, 37)
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)

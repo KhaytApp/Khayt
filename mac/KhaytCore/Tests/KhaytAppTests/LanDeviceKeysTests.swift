@@ -107,6 +107,29 @@ struct LanDeviceKeysTests {
         })
     }
 
+    /// Whole-server audit HIGH-1 (Dec 2): `abs(time - now)` on Int.min
+    /// trapped, and the large-upload head reaches it without a MAC.
+    @Test("an implausible x-khayt-time is refused, never trapped: Int.min, Int.max, negative, zero, past 2100")
+    func timeCannotCrash() throws {
+        let (store, sign) = try Self.enrolled()
+        let n = String(repeating: "d4", count: 16)
+        var headers = sign("GET", "/api/store", Data(), n, 1_792_396_800)
+        for bad in [Int.min, Int.max, -1, 0, 4_102_444_800, Int.min + 1] {
+            headers["x-khayt-time"] = String(bad)
+            for headOnly in [false, true] {
+                #expect(store.verify(headers: headers, method: "GET", target: "/api/store", body: Data(), pin: Self.pin,
+                                     now: Self.at, headOnly: headOnly) == .refused("device-auth", now: nil),
+                        Comment(rawValue: "\(bad) headOnly \(headOnly)"))
+            }
+            #expect(store.revokedReplyKey(headers: headers, method: "GET", target: "/api/store", body: Data(),
+                                          now: Self.at) == nil)
+        }
+        // The skew check itself cannot trap either.
+        #expect(!LanDevices.withinSkew(Int.min, 1_792_396_800))
+        #expect(!LanDevices.withinSkew(Int.max, -1))
+        #expect(LanDevices.withinSkew(1_792_396_800, 1_792_396_800 + 120))
+    }
+
     @Test("refusals: replay, clock, a changed body or target, malformed headers, an unknown device")
     func refusals() throws {
         let (store, sign) = try Self.enrolled()

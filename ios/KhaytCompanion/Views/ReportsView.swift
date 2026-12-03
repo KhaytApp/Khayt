@@ -102,7 +102,7 @@ struct ReportsView: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Self.periodName(period.key)).font(.khayt(15, .medium, relativeTo: .body)).foregroundStyle(KhaytDesign.ink)
-                        Text(period.row.map { L10n.format("reports.jobs", $0.orders) } ?? L10n.tr("pulse.on_the_mac"))
+                        Text(period.row.map { L10n.count("reports.jobs", $0.orders) } ?? L10n.tr("pulse.on_the_mac"))
                             .font(.khayt(12, relativeTo: .caption)).foregroundStyle(KhaytDesign.note)
                     }
                     Spacer(minLength: 8)
@@ -155,7 +155,7 @@ struct ReportsView: View {
                          sub: L10n.format("reports.cash.line", money(m.collected, data), money(m.paidOut, data)))
                 }
                 Divider().overlay(KhaytDesign.hairline)
-                line(L10n.format("reports.cash.total", months.count), signed(totals.net, data), bold: true,
+                line(L10n.count("reports.cash.total", months.count), signed(totals.net, data), bold: true,
                      sub: L10n.format("reports.cash.line", money(totals.collected, data), money(totals.paidOut, data)))
                 if totals.undated > 0.005 {
                     Divider().overlay(KhaytDesign.hairline)

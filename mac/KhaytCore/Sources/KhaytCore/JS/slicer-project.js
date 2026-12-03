@@ -209,7 +209,71 @@
     return seen.length ? seen : ['1'];
   }
 
-  const api = { plan, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
+  /*
+   * ── WHAT A SLICER WOULD RUN, TAKEN OUT BEFORE ANY COMMAND-LINE SLICE ──────
+   *
+   * A project's own settings can carry `post_process`: commands the slicer RUNS
+   * when it exports G-code (the CVE-2023-47268 class). The slicer's window asks
+   * before it runs a downloaded project's; its command line, run by Khayt, would
+   * ask no one. So the settings a FILE brings (never the ones Khayt writes from
+   * the shop's own presets) have every key in EXECUTED_KEYS blanked before any
+   * slice: 'as-is' is "as-is minus what would be run" (security review, Dec 2;
+   * the Mac's estimate path already drops the whole config, SlicerRun
+   * keepOnlyTheModel). Two members carry settings a slicer reads: Orca and
+   * Bambu Studio's JSON `project_settings.config`, PrusaSlicer's INI
+   * `Slic3r_PE.config` ("; key = value"). A member that cannot be read is
+   * refused, not passed on: the slicer might read what Khayt could not.
+   */
+  const EXECUTED_KEYS = ['post_process'];
+  const SETTINGS_MEMBERS = [
+    { name: CONFIG_MEMBER, kind: 'json' },
+    { name: 'Metadata/Slic3r_PE.config', kind: 'ini' },
+  ];
+
+  function hasValue(v) {
+    if (Array.isArray(v)) return v.some((x) => String(x == null ? '' : x).trim() !== '');
+    return v != null && String(v).trim() !== '';
+  }
+
+  /** The settings member this name is, whatever its case, or null. */
+  function settingsMember(name) {
+    const n = String(name || '').toLowerCase();
+    return SETTINGS_MEMBERS.find((m) => m.name.toLowerCase() === n) || null;
+  }
+
+  /**
+   * One settings member's text with every executed key blanked.
+   * `{ text, stripped: [keys] }`: `stripped` empty means nothing was run, and
+   * `text` is the member unchanged. `{ refused: true }`: not readable as its kind.
+   */
+  function withoutExecuted(name, text) {
+    const m = settingsMember(name);
+    const raw = String(text == null ? '' : text);
+    if (!m) return { text: raw, stripped: [] };
+    if (m.kind === 'json') {
+      let j;
+      try { j = JSON.parse(raw.replace(/^﻿/, '')); } catch (_) { return { refused: true }; }
+      if (!j || typeof j !== 'object' || Array.isArray(j)) return { refused: true };
+      const stripped = [];
+      for (const k of Object.keys(j)) {
+        if (EXECUTED_KEYS.indexOf(k.toLowerCase()) < 0 || !hasValue(j[k])) continue;
+        j[k] = Array.isArray(j[k]) ? [] : '';
+        stripped.push(k);
+      }
+      return { text: stripped.length ? JSON.stringify(j, null, 4) + '\n' : raw, stripped };
+    }
+    // INI, PrusaSlicer's: "; key = value" (or "key = value"), one per line.
+    const stripped = [];
+    const out = raw.split(/(\r?\n)/).map((line) => {
+      const hit = /^(\s*;?\s*)([A-Za-z0-9_]+)(\s*=\s*)(.*)$/.exec(line);
+      if (!hit || EXECUTED_KEYS.indexOf(hit[2].toLowerCase()) < 0 || !hasValue(hit[4])) return line;
+      stripped.push(hit[2]);
+      return hit[1] + hit[2] + hit[3];
+    }).join('');
+    return { text: stripped.length ? out : raw, stripped };
+  }
+
+  const api = { plan, withoutExecuted, settingsMember, EXECUTED_KEYS, SETTINGS_MEMBERS, bedCentre, offsetFor, meshWriter, modelXml, num, configMember, stlProjectMembers, modelSettingsXml, buildObjectIds, CONFIG_MEMBER, MODEL_MEMBER, MODEL_SETTINGS_MEMBER, MODEL_HEAD, MODEL_TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytSlicerProject = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

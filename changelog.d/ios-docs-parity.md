@@ -1,1 +1,0 @@
-- Docs: docs/IOS_COMPANION.md describes the iPhone app as it is (full parity is the goal, the routes each computer serves, today's features, and what the phone still lacks); LAN_API.md's stale "out of scope for companion v1" list is replaced.

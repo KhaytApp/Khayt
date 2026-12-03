@@ -284,6 +284,11 @@ struct MachineCard: View {
     let live: MachineLiveStatus
     let fallbackStatus: String?
     var offline = false
+    /// The accessibility text sizes: no icon tile, the state pill under the
+    /// name, the time left under the figure and the two temperatures one
+    /// under the other ("Bam… Printi/ng", "Noz/zle"; a11y audit, Dec 1).
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var ax: Bool { typeSize.isAccessibilitySize }
 
     /// The card's looks, from the shared state set (C2) as the signed-off
     /// frames draw them (iPhone Figma "Printer states · iPhone (Nov 21)",
@@ -368,27 +373,29 @@ struct MachineCard: View {
     /// trouble — and a printer in trouble sits on that red's wash.
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
+            (ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))) {
+                if !ax {
                 Image(systemName: mode == .error || mode == .needsYou || mode == .refused ? "exclamationmark.triangle" : "printer")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(mode == .idle || mode == .offline ? KhaytDesign.ink : tone)
                     .frame(width: 42, height: 42)
                     .background(KhaytDesign.sunk, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(live.displayName)
                         .font(.khayt(17, .semibold, relativeTo: .body))
                         .foregroundStyle(KhaytDesign.ink)
-                        .lineLimit(1)
+                        .lineLimit(ax ? nil : 1)
                     if let sub {
                         Text(sub)
                             .font(.khayt(13, relativeTo: .footnote))
                             .foregroundStyle(mode == .error ? KhaytDesign.late : KhaytDesign.note)
-                            .lineLimit(mode == .error ? 2 : 1)
+                            .lineLimit(ax ? nil : (mode == .error ? 2 : 1))
                             .truncationMode(.middle)
                     }
                 }
-                Spacer(minLength: 0)
+                if !ax { Spacer(minLength: 0) }
                 HStack(spacing: 5) {
                     Circle().fill(tone).frame(width: 6, height: 6)
                     Text(statusLabel)
@@ -411,13 +418,13 @@ struct MachineCard: View {
                 .padding(.top, 12)
             }
             if mode == .printing || mode == .paused, let progress = live.progress {
-                HStack(alignment: .lastTextBaseline, spacing: 8) {
+                (ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 8))) {
                     Text(progress.formatted(.number.locale(L10n.locale)) + "%")
                         .font(.khaytDisplay(42, .bold, relativeTo: .largeTitle).monospacedDigit())
                         .tracking(-1.2)
                         .foregroundStyle(mode == .paused ? KhaytDesign.note : KhaytDesign.ink)
                         .environment(\.layoutDirection, .leftToRight)
-                    Spacer(minLength: 0)
+                    if !ax { Spacer(minLength: 0) }
                     if mode == .paused {
                         Text(L10n.tr("machines.state.paused"))
                             .font(.khayt(15, .semibold, relativeTo: .subheadline))
@@ -429,8 +436,8 @@ struct MachineCard: View {
                                     done.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
                             .font(.khaytMono(12, .medium))
                             .foregroundStyle(KhaytDesign.note)
-                            .multilineTextAlignment(.trailing)
-                            .lineLimit(2)
+                            .multilineTextAlignment(ax ? .leading : .trailing)
+                            .lineLimit(ax ? nil : 2)
                     }
                 }
                 .padding(.top, 12)
@@ -441,10 +448,10 @@ struct MachineCard: View {
             }
             if mode == .printing || mode == .paused || mode == .needsYou || mode == .reconnecting || mode == .refused,
                live.tempNozzle != nil || live.tempBed != nil {
-                HStack(spacing: 16) {
+                (ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 16))) {
                     temp(L10n.tr("machines.nozzle"), live.tempNozzle)
                     temp(L10n.tr("machines.bed"), live.tempBed)
-                    Spacer(minLength: 0)
+                    if !ax { Spacer(minLength: 0) }
                 }
                 .padding(.top, 12)
             }

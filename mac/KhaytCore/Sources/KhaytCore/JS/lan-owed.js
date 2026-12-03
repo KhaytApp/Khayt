@@ -42,6 +42,38 @@
  *     own message (or the window sent it). Its webhooks still go: they are
  *     history, deduped by id. Its deduction still runs, exactly once by its flag.
  *
+ * A SEND THAT FAILS IS RETRIED, NOT MARKED DONE (Turki, Dec 1). The app that
+ * ran it reports the outcome; the rule here decides, the same on both apps:
+ *
+ *   outcome  {kind:'status', status:<HTTP code>}  the provider answered
+ *            {kind:'network'}                      no answer (offline, timeout, DNS)
+ *            {kind:'blocked'}                      the outbound gate ("make no internet calls") refused it
+ *   outcomeClass(outcome)   'blocked' | 'permanent' | 'retry'
+ *     - blocked: WAITS ON THE GATE. No try used, no clock started, and NO due time
+ *       (retry.waitingOnGate; an earlier nextAt is dropped): nextDueAt skips it, so no
+ *       timer is armed for it, and the app runs it again only once its gate is open
+ *       (review of #2895, Dec 2: an old nextAt in the past made a 1 s loop of tries,
+ *       saves and writes while the switch was on).
+ *     - permanent: a 4xx other than 408/425/429 (a bad number, a revoked
+ *       token). Given up at once, no retry, surfaced.
+ *     - retry: network, 408/425/429, 5xx, anything else.
+ *   recordFailure(settings, effectId, outcome, nowMs) -> settings (pure)
+ *     a retry: tries+1, next try after 1 min, 5 min, 30 min, 2 h, then every
+ *     6 h; given up 48 h after the first failed try.
+ *   isDue(effect, nowMs)    not given up, and its next try has come
+ *   nextDueAt(settings)     the earliest next try (ms) among those waiting, or null
+ *   failedList(settings)    what was given up, for "couldn't send" and the attention list
+ *   sendAgain(settings, effectId) -> settings   the shop's "Send again": a fresh start, due now
+ *
+ * STORED ON THE EFFECT (settings.lanOwed[].effects[], one shape for both apps):
+ *   retry:  { tries, firstAt, nextAt, last }   while it is being retried
+ *           (firstAt and nextAt ISO strings; last = { kind, status?, at })
+ *   failed: { at, reason, last }               GAVE UP: reason 'permanent' | 'expired'.
+ *           THIS is the field that means "couldn't send". A failed effect stays
+ *           owed until the shop sends it again (sendAgain) or its move is
+ *           superseded (then it is dropped and marked done like any other).
+ * A deduction is never retried by this: it runs once, guarded by its flag.
+ *
  * Pure, no require(): loaded as is in the Mac's JavaScriptCore context
  * (global.KhaytLanOwed).
  */
@@ -133,8 +165,29 @@
     var entryId = clean(order.id) + ':' + t;
     for (var m = 0; m < list.length; m++) if (list[m] && list[m].id === entryId) return out;   // already owed
     list.push({ id: entryId, orderId: String(order.id), transition: t, effects: owed, at: new Date().toISOString() });
-    if (list.length > CAP) list = list.slice(list.length - CAP);
+    if (list.length > CAP) list = capKeepingDeductions(list, CAP);
     out.lanOwed = list;
+    return out;
+  }
+
+  /**
+   * The list cut to `cap` entries, the OLDEST going first, but never one that owes a deduction
+   * (correctness review, Dec 1): evicting it took the filament or packaging out of the book
+   * never, with nothing to say so. Messages and webhooks of a shop that never opens its window
+   * are what make room; if deductions alone are over the cap, they are all kept.
+   */
+  function capKeepingDeductions(list, cap) {
+    var owesDeduction = function (en) {
+      if (!en || !Array.isArray(en.effects)) return false;
+      for (var i = 0; i < en.effects.length; i++) if (en.effects[i] && DEDUCT[en.effects[i].type]) return true;
+      return false;
+    };
+    var over = list.length - cap;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (over > 0 && !owesDeduction(list[i])) { over--; continue; }
+      out.push(list[i]);
+    }
     return out;
   }
 
@@ -178,17 +231,163 @@
    * from the book, as record read it) is no longer the entry's. A job with no
    * transition to compare is not superseded: a message is never dropped on a guess.
    */
-  function isSuperseded(entry, order) {
-    if (!entry || typeof entry.transition !== 'string' || !entry.transition || !order) return false;
+  function isSuperseded(entry, order, current) {
+    if (!entry || typeof entry.transition !== 'string' || !entry.transition) return false;
+    // `current`: the job's transition as MAIN's book has it now (hub:lan-owed-list sends it).
+    // It decides when given: the window's copy can lag a move main has already written, and
+    // judged by it, the NEWER move's own message was dropped (correctness review, Dec 1).
+    if (typeof current === 'string' && current) return current !== entry.transition;
+    if (!order) return false;
     return transitionOf(order) !== entry.transition;
   }
 
   /** A customer message owed by a move the job has since moved on from: marked done, never sent. */
-  function dropAsSuperseded(effect, entry, order) {
-    return !!(effect && MESSAGE[effect.type]) && isSuperseded(entry, order);
+  function dropAsSuperseded(effect, entry, order, current) {
+    return !!(effect && MESSAGE[effect.type]) && isSuperseded(entry, order, current);
+  }
+
+  // ── retrying a send that failed ─────────────────────────────────────────
+  // ONE ladder for every send the shop makes (lib/send-retry.js, the webhooks' since #2832):
+  // 1 min, 5 min, 30 min, 2 h, then every 6 h, none past 48 h; a 4xx but 408/425/429 is
+  // permanent. Loaded before this file everywhere (index.html, bedready.html, KhaytEngine).
+  // The same lookup as lib/webhook-bus.js (which the Mac's bundle already runs).
+  var SendRetry = (typeof require === 'function') ? require('./send-retry.js') : globalThis.KhaytSendRetry;
+  var RETRY_DELAYS_MS = SendRetry.RETRY_DELAYS_MS;
+  var RETRY_EVERY_MS = SendRetry.RETRY_EVERY_MS;
+  var GIVE_UP_MS = SendRetry.GIVE_UP_MS;
+
+  function isSend(type) { return !!(MESSAGE[type] || WEBHOOK[type]); }
+
+  function outcomeClass(outcome) {
+    var o = outcome || {};
+    if (o.kind === 'blocked') return 'blocked';
+    if (o.kind === 'status' && SendRetry.isPermanentStatus(Number(o.status))) return 'permanent';
+    return 'retry';
+  }
+
+  /** The wait after the n-th failed try (n from 1). */
+  function retryDelayMs(tries) {
+    return SendRetry.retryDelayMs(Math.max(1, Math.floor(Number(tries) || 1)));
+  }
+
+  function iso(ms) { return new Date(ms).toISOString(); }
+  function msOf(s) { var t = typeof s === 'string' ? Date.parse(s) : NaN; return isFinite(t) ? t : null; }
+
+  function lastOf(outcome, nowMs) {
+    var o = outcome || {};
+    var last = { kind: o.kind === 'status' || o.kind === 'network' || o.kind === 'blocked' ? o.kind : 'network', at: iso(nowMs) };
+    if (last.kind === 'status' && isFinite(Number(o.status))) last.status = Number(o.status);
+    return last;
+  }
+
+  function copyObj(o) { var out = {}; for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) out[k] = o[k]; return out; }
+
+  /** `settings` with the effect `id` changed by `fn(effect) -> effect` (pure). */
+  function mapEffect(settings, id, fn) {
+    var out = copySettings(settings);
+    var list = Array.isArray(out.lanOwed) ? out.lanOwed : [];
+    out.lanOwed = list.map(function (en) {
+      if (!en || !Array.isArray(en.effects)) return en;
+      var hit = false;
+      var effects = en.effects.map(function (e) {
+        if (!e || e.id !== id) return e;
+        hit = true;
+        return fn(copyObj(e));
+      });
+      if (!hit) return en;
+      var c = copyObj(en); c.effects = effects; return c;
+    });
+    return out;
+  }
+
+  /** Record a failed send of effect `id` (see the header). Not a send, or unknown: unchanged. */
+  function recordFailure(settings, id, outcome, nowMs) {
+    var now = isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    return mapEffect(settings, id, function (e) {
+      if (!isSend(e.type) || e.failed) return e;
+      var last = lastOf(outcome, now);
+      var cls = outcomeClass(outcome);
+      var r = e.retry && typeof e.retry === 'object' ? copyObj(e.retry) : { tries: 0 };
+      if (cls === 'blocked') {
+        // Waits on the gate: no try used, no clock started, no due time.
+        r.last = last;
+        r.waitingOnGate = true;
+        delete r.nextAt;
+        e.retry = r;
+        return e;
+      }
+      delete r.waitingOnGate;
+      if (cls === 'permanent') {
+        e.failed = { at: iso(now), reason: 'permanent', last: last };
+        delete e.retry;
+        return e;
+      }
+      r.tries = (Number(r.tries) || 0) + 1;
+      if (!r.firstAt) r.firstAt = iso(now);
+      r.last = last;
+      if (now - msOf(r.firstAt) >= GIVE_UP_MS) {
+        e.failed = { at: iso(now), reason: 'expired', last: last };
+        delete e.retry;
+        return e;
+      }
+      r.nextAt = iso(now + retryDelayMs(r.tries));
+      e.retry = r;
+      return e;
+    });
+  }
+
+  /** Held by "make no internet calls": run again only once the gate is open. */
+  function isWaitingOnGate(effect) {
+    return !!(effect && !effect.failed && effect.retry && effect.retry.waitingOnGate);
+  }
+
+  /** A send (a customer message or a webhook): what must never be sent twice. */
+  function isSendEffect(effect) {
+    return !!(effect && isSend(effect.type));
+  }
+
+  /** Not given up, and its next try (if any) has come. */
+  function isDue(effect, nowMs) {
+    if (!effect || effect.failed) return false;
+    var next = effect.retry && msOf(effect.retry.nextAt);
+    if (next == null) return true;
+    return (isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()) >= next;
+  }
+
+  /** The earliest next try (ms) among effects waiting on one, or null. */
+  function nextDueAt(settings) {
+    var best = null;
+    pending(settings).forEach(function (en) {
+      en.effects.forEach(function (e) {
+        if (!e || e.failed || !e.retry || e.retry.waitingOnGate) return;   // the gate, not a clock
+        var t = msOf(e.retry.nextAt);
+        if (t != null && (best == null || t < best)) best = t;
+      });
+    });
+    return best;
+  }
+
+  /** What was given up: [{ entryId, orderId, transition, effect }]. */
+  function failedList(settings) {
+    var out = [];
+    pending(settings).forEach(function (en) {
+      en.effects.forEach(function (e) {
+        if (e && e.failed) out.push({ entryId: en.id, orderId: en.orderId, transition: en.transition, effect: e });
+      });
+    });
+    return out;
+  }
+
+  /** The shop's "Send again": the failure and the retry state cleared, so it is due now. */
+  function sendAgain(settings, id) {
+    return mapEffect(settings, id, function (e) { delete e.failed; delete e.retry; return e; });
   }
 
   var api = {
+    RETRY_DELAYS_MS: RETRY_DELAYS_MS, RETRY_EVERY_MS: RETRY_EVERY_MS, GIVE_UP_MS: GIVE_UP_MS,
+    outcomeClass: outcomeClass, retryDelayMs: retryDelayMs, recordFailure: recordFailure,
+    isDue: isDue, nextDueAt: nextDueAt, failedList: failedList, sendAgain: sendAgain,
+    isWaitingOnGate: isWaitingOnGate, isSendEffect: isSendEffect,
     MESSAGES_AT_LEAST_ONCE: MESSAGES_AT_LEAST_ONCE, CAP: CAP,
     isOwed: isOwed, transitionOf: transitionOf, kindOf: kindOf, effectId: effectId,
     record: record, markDone: markDone, pending: pending, markBeforeSend: markBeforeSend,

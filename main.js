@@ -1629,9 +1629,16 @@ function bareModelPresetsUnsafe(slicerPath, args, modelPath, outDir, jobPrinter,
  * that needed none is sliced as it is.
  */
 function sliceTarget(bare, modelPath, outDir) {
-  if (!bare || !bare.flat) return { ok: true, path: modelPath };
   const SlicerProject = require('./lib/slicer-project.js');
   const OrcaProject = require('./lib/main/orca-project.js');
+  // FIRST, for every 3MF: what its own settings would RUN (post_process) taken out, so no
+  // command-line slice runs a downloaded project's commands (security review, Dec 2;
+  // lib/slicer-project.js withoutExecuted). Khayt's own settings, from the shop's presets, are
+  // written after this and kept.
+  const safe = OrcaProject.withoutExecutedKeys({ modelPath, outPath: path.join(outDir, 'khayt-model.3mf') });
+  if (!safe.ok) return safe;
+  modelPath = safe.path;
+  if (!bare || !bare.flat) return { ok: true, path: modelPath };
   // 'replace-config': a foreign project (bare.foreign) has its own settings
   // swapped for the slicer's presets for its printer; 'add-config': a 3MF with
   // none gets them. Both through addProjectConfig, which writes exactly one.

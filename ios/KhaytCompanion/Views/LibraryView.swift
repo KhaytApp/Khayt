@@ -7,14 +7,21 @@ import SwiftUI
 struct LibraryView: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
+    @State private var showMakerRun = false
 
     var body: some View {
         NavigationStack {
             LibraryFolderPage(folder: "", filter: $filter, openMenu: $openMenu)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.close")) { dismiss() } }
+                    // MakerRun (signed frame 294:3 · A): the public catalogue.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showMakerRun = true } label: { Image(systemName: "globe") }
+                            .accessibilityLabel(L10n.tr("makerrun.title"))
+                    }
                 }
                 .navigationDestination(item: $opened) { LibraryItemPage(item: $0) }
+                .navigationDestination(isPresented: $showMakerRun) { MakerRunView() }
         }
         #if DEBUG
         .onAppear {
@@ -25,6 +32,8 @@ struct LibraryView: View {
             // `-KhaytLibraryFilter "colour=blue,black;type=3mf"` picks rows, and
             // `-KhaytLibraryMenu colour|type` opens a menu — for screenshots.
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryFilter") { filter = LibraryFilter(launchFlag: v) }
+            // `-KhaytMakerRun YES`: the catalogue, for screenshots.
+            if UserDefaults.standard.bool(forKey: "KhaytMakerRun") { showMakerRun = true }
             if let v = UserDefaults.standard.string(forKey: "KhaytLibraryMenu"), let m = LibraryFilterMenu(rawValue: v) {
                 Task { try? await Task.sleep(for: .seconds(1.5)); openMenu = m }
             }

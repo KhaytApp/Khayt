@@ -1,1 +1,0 @@
-- **Slice & print works on a 3MF saved by a newer BambuStudio for a Snapmaker U1.** Snapmaker Orca refused such a file ("File Version … not supported", then "process not compatible with printer"). Khayt now tells the slicer to accept the newer file, and when the project's print settings were made for a different printer, slices it with the slicer's own settings for your printer.

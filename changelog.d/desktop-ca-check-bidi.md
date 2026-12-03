@@ -1,1 +1,0 @@
-- **The "Accept files from slicers" line no longer says where the Pair button is.** It said to pair OrcaSlicer "above", which was wrong where the button sits below the switch. It now just says to pair OrcaSlicer, in all nine languages.

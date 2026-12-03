@@ -461,6 +461,8 @@ const hubAPI = {
   // What LAN moves still owe (lib/lan-owed.js): the window drains them.
   lanOwedList: () => ipcRenderer.invoke('hub:lan-owed-list'),
   lanOwedDone: (ids) => ipcRenderer.invoke('hub:lan-owed-done', { ids }),
+  lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
+  lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),
   onLanOrderUpdated:    (() => { let _cb=null; ipcRenderer.on('lan-order-updated',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
   onLanOrderCreated:    (() => { let _cb=null; ipcRenderer.on('lan-order-created',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
   onLanWaitingUpdated:  (() => { let _cb=null; ipcRenderer.on('lan-waiting-updated',  (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),

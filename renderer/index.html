@@ -668,6 +668,8 @@
       <!-- Next up: the dispatcher's proposals (lib/auto-dispatch.js) -->
       <div id="nextUpPanel" class="card next-up" hidden></div>
       <!-- Machine Queues -->
+      <!-- The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) -->
+      <div id="machineBand" class="card machine-band" hidden></div>
       <details id="machineQueuesWrap" class="queue-machines">
         <summary class="queue-machines-summary"><span data-i18n="queue.machines_toggle">Machines</span></summary>
         <div id="machineQueuesContainer" class="mb-6"></div>
@@ -3094,6 +3096,8 @@
 <script src="../lib/inventory-units.js"></script>
 <script src="../lib/material-cost.js"></script>
 <script src="../lib/order-deduction.js"></script>
+<script src="../lib/machine-band.js"></script>
+<script src="machine-band-view.js"></script>
 <script src="../lib/lan-auth.js"></script>
 <!-- Which jobs a filament lot went into (spool history, Lot recall). -->
 <script src="../lib/lot-trace.js"></script>
@@ -3235,6 +3239,9 @@
 <!-- Library Ranges and printer-fit chips: ports of the Mac rules (LibraryQuery.Ranges, ModelReadiness, LibraryFitChips). -->
 <script src="../lib/library-ranges.js"></script>
 <script src="../lib/library-fit-chips.js"></script>
+<script src="../lib/print-history.js"></script>
+<script src="../lib/search-text.js"></script>
+<script src="../lib/library-saved-searches.js"></script>
 <!-- Send to printer, checked first (Figma 129, S1): the findings, the file-type rule they use, and the dialog. -->
 <script src="../lib/printer-upload.js"></script>
 <script src="../lib/send-checks.js"></script>
@@ -3286,7 +3293,9 @@
 <script src="quote-pay-link.js"></script>
 <!-- Quote form for your store + customer records (after webstore-order.js and order-money.js, which customer-records.js reads as it loads). -->
 <script src="../lib/quote-form-embed.js"></script>
+<script src="../lib/quote-form-intake.js"></script>
 <script src="quote-form-embed.js"></script>
+<script src="quote-form-auto-import.js"></script>
 <script src="../lib/customer-records.js"></script>
 <script src="../lib/customer-records-send.js"></script>
 <script src="customer-records.js"></script>

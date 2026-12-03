@@ -841,18 +841,23 @@ function _doSave(snapshot) {
       if (res && res.ok === false) throw new Error(res.error || 'save failed');
       _saveRefusedBanner(false);   // a save landed: the book is being written again
       if (res && Array.isArray(res.refused) && res.refused.length) _saveRefused(res.refused);
+      return true;
     })
     .catch((e) => {
       console.error('Save failed:', e);
       // The banner says it, with the way out; a toast under it saying "check
       // disk space" pointed the shop at the wrong thing (seen in the app).
-      if (e && e.message === 'store_unreadable') { _saveRefusedBanner(true); return; }
+      if (e && e.message === 'store_unreadable') { _saveRefusedBanner(true); return false; }
       const detail = e && e.message ? ` — ${explainRefusal(e.message)}` : '';
       toast('⚠ ' + (t('common.save_failed') || 'Save failed — check disk space') + detail, 'error', 10000);
+      return false;
     });
   // Stage C: when Khayt Cloud is connected + unlocked, push changes in the
   // background (debounced + conflict-merging). No-op when cloud is off.
   try { if (window.KhaytCloudSync && KhaytCloudSync.isOn()) KhaytCloudSync.scheduleSync(); } catch (e) { console.error('cloud scheduleSync failed:', e); }
+  // Resolves true when THIS save landed, false when it failed (never rejects): a caller that
+  // must not go on unless the book is on disk (the LAN owed drain marking a deduction done)
+  // reads it. Correctness review, Dec 1.
   return _saveChain;
 }
 

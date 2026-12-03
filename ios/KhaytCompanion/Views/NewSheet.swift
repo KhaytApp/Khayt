@@ -8,6 +8,7 @@ import SwiftUI
 /// the choice from `onDismiss`, because SwiftUI drops a second sheet asked for
 /// while the first is still on screen.
 struct NewSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     enum Choice: Hashable {
         case job, quoteFile, spool, expense, waste, calculator
         case scanLabel, library, catalogue, endOfDay
@@ -57,7 +58,10 @@ struct NewSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+// At the accessibility text sizes one column: two split words mid-way
+                    // ("Custom/er", "Calcul/ator"; a11y audit, Dec 1 2026).
+                    LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible())]
+                                  : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         ForEach(tiles) { tile in
                             Button { pick(tile.choice) } label: { tileView(tile) }
                                 .buttonStyle(.plain)
