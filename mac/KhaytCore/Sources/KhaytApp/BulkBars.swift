@@ -252,7 +252,7 @@ struct CustomersBulkBar: View {
         BulkBarFrame(count: w.callIt("mac.bulk_customers_selected", ["n": .number(Double(ids.count))])) {
             BarButton(title: w.callIt("mac.bulk_add_tag") + "\u{2026}") { tagging = true }
                 .disabled(!shop.canMoveJobs)
-                .popover(isPresented: $tagging) {
+                .shopPopover(isPresented: $tagging) {
                     HStack {
                         TextField(w.callIt("mac.bulk_tag_prompt"), text: $tag)
                             .frame(width: 200)
