@@ -1027,6 +1027,7 @@ function wireEvents() {
   }
   $('#expRangeFilter')?.addEventListener('change', (e) => {
     expRangeFilter = e.target.value;
+    resetExpensePages();   // a new range starts from its first page
     const cr = $('#expCustomRange');
     if (cr) cr.style.display = expRangeFilter === 'custom' ? 'inline-flex' : 'none';
     renderExpenses();
@@ -1036,6 +1037,7 @@ function wireEvents() {
   $('#expenseTable')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-act="del-exp"]');
     if (btn) { deleteExpense(btn.dataset.id); return; }
+    if (e.target.closest('[data-act="exp-show-more"]')) { showMoreExpenses(); return; }
     const receiptBtn = e.target.closest('[data-act="open-receipt"]');
     if (receiptBtn && window.hubAPI?.openFile) {
       const p = receiptBtn.dataset.path;
