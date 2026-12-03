@@ -74,7 +74,7 @@ struct PrintedOutsideSheet: View {
             problem = L10n.tr("outside.not_served")
             CompanionHaptics.warning()
         case .refused(let why):
-            problem = why
+            problem = PrintedOutside.words(why)
             CompanionHaptics.warning()
         case .unreachable:
             problem = L10n.tr("outside.unreachable")
@@ -175,7 +175,7 @@ struct PrintedOutsideContent: View {
             case .notServed:
                 line(L10n.tr("outside.not_served"), tone: KhaytDesign.attention)
             case .unreadable(let why):
-                line(L10n.format("outside.unreadable", machineName, PrintedOutside.isolated(why)), tone: KhaytDesign.late)
+                line(L10n.format("outside.unreadable", machineName, PrintedOutside.isolated(PrintedOutside.words(why))), tone: KhaytDesign.late)
             case .unreachable:
                 line(L10n.tr("outside.unreachable"), tone: KhaytDesign.late)
             }
