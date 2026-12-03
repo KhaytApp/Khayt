@@ -64,17 +64,35 @@ struct LanKeepAliveTests {
     /// Idle keep-alive connections at the caps give way to a new request.
     @Test("a full house of idle connections from one address still lets the next request in")
     @MainActor func idleGivesWay() async throws {
-        let bench = try await LanServerTests.Bench()
+        // Idle for minutes on THIS server: with the app's five seconds, a slow
+        // runner let the first sockets go before the last was open (#2824's
+        // CI: 11 of 16), and the 17th then walked in without anything giving
+        // way — a pass that tested nothing.
+        let bench = try await LanServerTests.Bench(keepAliveIdle: 300)
         defer { bench.stop() }
         let port = bench.port
         let cap = LanServer.maxConnectionsPerAddress
         // `cap` sockets, each asks once and then sits idle, kept alive.
-        let held = await offPool { Self.idleSockets(port: port, count: cap) }
+        let (held, why) = await offPool { Self.idleSockets(port: port, count: cap) }
         defer { for fd in held { close(fd) } }
-        #expect(held.count == cap, "every one was answered and kept")
+        #expect(held.count == cap, Comment(rawValue: "every one was answered and kept; stopped at \(held.count + 1): \(why)"))
         // The one more: served, by closing an idle one, not refused.
         let next = await offPool { Self.exchange(port: port) }
         #expect(next.first?.status == 200, Comment(rawValue: "\(next)"))
+        // And it was served BECAUSE one gave way: the oldest is closed.
+        let gaveWay = await offPool { held.first.map { Self.closedByServer($0) } ?? false }
+        #expect(gaveWay, "the oldest idle connection was closed for the new one")
+        let stillOpen = await offPool { held.dropFirst().filter { !Self.closedByServer($0, wait: 0) }.count }
+        #expect(stillOpen == cap - 1, "only the one")
+    }
+
+    /// Whether the server has hung up on `fd`: a read sees end-of-file
+    /// (or a reset) within `wait` seconds, rather than nothing to read.
+    nonisolated static func closedByServer(_ fd: Int32, wait: Int = 30) -> Bool {
+        var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        guard poll(&p, 1, Int32(wait * 1000)) > 0 else { return false }
+        var byte: UInt8 = 0
+        return recv(fd, &byte, 1, Int32(MSG_PEEK)) <= 0
     }
 
     @Test("which idle connection gives way")
@@ -115,11 +133,17 @@ struct LanKeepAliveTests {
     }
 
     /// Open `count` connections, one GET each, answered and left open.
-    nonisolated static func idleSockets(port: UInt16, count: Int) -> [Int32] {
+    /// With why it stopped short, if it did: a failed run said only "11".
+    nonisolated static func idleSockets(port: UInt16, count: Int) -> ([Int32], String) {
         var out: [Int32] = []
+        let began = Date()
         for _ in 0..<count {
+            let at = Date()
+            func stop(_ why: String) -> ([Int32], String) {
+                (out, "\(why) after \(Int(Date().timeIntervalSince(at) * 1000)) ms (\(Int(Date().timeIntervalSince(began) * 1000)) ms in all), errno \(errno)")
+            }
             let fd = socket(AF_INET, SOCK_STREAM, 0)
-            guard fd >= 0 else { break }
+            guard fd >= 0 else { return stop("no socket") }
             var addr = sockaddr_in()
             addr.sin_family = sa_family_t(AF_INET)
             addr.sin_port = port.bigEndian
@@ -127,7 +151,7 @@ struct LanKeepAliveTests {
             let ok = withUnsafePointer(to: &addr) {
                 $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
             }
-            guard ok == 0 else { close(fd); break }
+            guard ok == 0 else { close(fd); return stop("connect failed") }
             var tv = timeval(tv_sec: Int(Self.patience), tv_usec: 0)
             setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
             let text = Data("GET /manifest.json HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".utf8)
@@ -144,13 +168,19 @@ struct LanKeepAliveTests {
                     if got.count >= end.upperBound - got.startIndex + length { break }
                 }
                 let n = read(fd, &buf, buf.count)
-                guard n > 0 else { break }
+                guard n > 0 else {
+                    close(fd)
+                    return stop(n == 0 ? "closed by the server, \(got.count) bytes read" : "read failed, \(got.count) bytes read")
+                }
                 got.append(contentsOf: buf[0..<n])
             }
-            guard String(decoding: got, as: UTF8.self).lowercased().contains("connection: keep-alive") else { close(fd); break }
+            let answer = String(decoding: got, as: UTF8.self)
+            guard answer.lowercased().contains("connection: keep-alive") else {
+                close(fd); return stop("answered without keep-alive: \(answer.prefix(200))")
+            }
             out.append(fd)
         }
-        return out
+        return (out, "")
     }
 
     struct Answer: Sendable { let status: Int; let connection: String; let closedAfter: Bool }
