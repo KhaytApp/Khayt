@@ -192,6 +192,11 @@ try {
     ok(await window.evaluate(() => { const o = printLog.find((x) => x.intakeId === 'q2'); return !!(o && o.contactSuggestion && o.contactSuggestion.clientId === 'c2' && resolveContactSuggestion(o.id, true) && o.clientId === 'c2'); }), 'Sam\'s request, linked to Sam');
   }
 
+  // Back to the store settings the customer-records switch is in: the
+  // suggestion block above left the app on the Orders tab.
+  await window.evaluate(() => openSettingsSection('store'));
+  await window.waitForSelector('#cr_enable', { state: 'visible' });
+
   // ── B: customer records ──
   ok(await window.evaluate(() => document.getElementById('cr_enable').getAttribute('aria-checked') === 'false'), 'customer records start off');
   await window.click('#cr_enable');
