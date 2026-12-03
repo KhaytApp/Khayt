@@ -359,6 +359,8 @@ const {
   reconcileMainOwned,
   recoverStoreRaw,
   diskRoom,
+  isGoodBackupCopy,
+  writeFileAtomic,
   syncLanServerStoreFromDisk,
   migrateLanApiSecrets,
   ensureLanIntakeToken,
@@ -1180,10 +1182,10 @@ ipcMain.handle('hub:write-backup', async (event, jsonString) => {
   // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
   // the one taken before the day's edits, and rewriting it would carry a bad edit into the only
   // copy of the day.
-  try {
-    const st = fs.statSync(fullPath);
-    if (st.size > 2 && safeJsonParse(fs.readFileSync(fullPath, 'utf8'))) return fullPath;
-  } catch (_) { /* none yet, or unreadable: write it */ }
+  // GOOD means a book that reads and decrypts (lib/store-io.js isGoodBackupCopy): a 0-byte,
+  // short or unreadable file is never kept, it is written over. Kept is SAID ({ kept: true }), so
+  // nothing reads a kept day as "this payload was written" (#2956 e2e, Dec 3).
+  if (isGoodBackupCopy(fullPath)) return { ok: true, kept: true, path: fullPath };
   // A disk nearly full skips the backup (the book's own save still runs) and says why.
   const room = diskRoom(Buffer.byteLength(jsonString, 'utf8'));
   if (room.low) return { ok: false, error: 'disk_low', freeBytes: room.free };
@@ -1194,15 +1196,8 @@ ipcMain.handle('hub:write-backup', async (event, jsonString) => {
   const encrypted = JSON.stringify(encryptForDisk(parsed));
   // Atomic, as the book is: a temp, fsync'd, then renamed over. A full disk or a crash mid-write
   // left a truncated backup that looked like a good one until the day it was needed.
-  const tmp = `${fullPath}.tmp.${process.pid}`;
-  try {
-    const fh = await fs.promises.open(tmp, 'w', 0o600);
-    try { await fh.writeFile(encrypted, 'utf8'); await fh.sync(); } finally { await fh.close(); }
-    await fs.promises.rename(tmp, fullPath);
-  } catch (e) {
-    try { await fs.promises.unlink(tmp); } catch (_) { /* never made */ }
-    return { ok: false, error: e && e.code === 'ENOSPC' ? 'disk_low' : String((e && e.message) || e) };
-  }
+  const wrote = await writeFileAtomic(fullPath, encrypted);
+  if (!wrote.ok) return wrote;
   // Keep only the most recent 30 backups
   // Rotation keeps the 30 most recent DAILY backups. Pre-upgrade backups are
   // excluded from both the count and the deletion: a shop that opens the app on

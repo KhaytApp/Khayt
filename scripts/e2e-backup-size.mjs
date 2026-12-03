@@ -31,6 +31,16 @@ try {
   // there IS a book on disk. The old `{ schemaVersion, note }` passed only while the app had
   // not saved yet, so it failed when the first save won the race (CI, Nov 30: "Invalid JSON
   // in backup data"). The book is flushed first, so the guard always runs, as for a shop.
+  // The app takes the day's first backup when it opens (renderer/app-exports.js maybeAutoBackup),
+  // and a good copy already written today is KEPT (main.js hub:write-backup, Dec 3 review item 16).
+  // So the day's copy is removed first: this checks the first backup of a day, at 30 MB.
+  const backupsDir = path.join(userData, 'backups');
+  const clearToday = () => {
+    if (!fs.existsSync(backupsDir)) return;
+    for (const f of fs.readdirSync(backupsDir)) if (/^\d{4}-\d{2}-\d{2}\.json$/.test(f)) fs.unlinkSync(path.join(backupsDir, f));
+  };
+  await window.evaluate(async () => { if (typeof flushSave === 'function') await flushSave(); });
+  clearToday();
   const r = await window.evaluate(async () => {
     if (typeof flushSave === 'function') await flushSave();
     const big = buildStoreSnapshot();
@@ -51,6 +61,12 @@ try {
   const size = onDisk.length ? fs.statSync(path.join(dir, onDisk[0])).size : 0;
   say(onDisk.length > 0, `a backup file was written (${onDisk.join(',') || 'none'})`);
   say(size > 20e6, `the file holds the whole store (${(size / 1e6).toFixed(1)} MB)`);
+  say(!(r.res && r.res.kept), 'it was written, not kept over');
+
+  // A second backup the same day keeps the first, and SAYS so; the file is unchanged.
+  const again = await window.evaluate(async () => window.hubAPI.writeBackup(JSON.stringify(buildStoreSnapshot())));
+  const after = onDisk.length ? fs.statSync(path.join(dir, onDisk[0])).size : 0;
+  say(again && again.kept === true && after === size, `a second backup the same day keeps the first (${JSON.stringify(again).slice(0, 80)})`);
 
   console.log(failed ? `\n${failed} check(s) failed` : '\nbackup size ok — the net covers every store that can be saved');
 } finally {

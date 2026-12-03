@@ -94,11 +94,11 @@ test('main: the save always runs and reports a low disk; the daily backup keeps 
   const save = src.slice(src.indexOf("ipcMain.handle('hub:save-store'"), src.indexOf("ipcMain.handle('hub:save-store'") + 6000);
   assert.match(save, /const room = diskRoom\(written\);\n\s+if \(room\.low\) \{ out\.diskLow = true; out\.freeBytes = room\.free; \}\n\s+return out;/);
   const wb = src.slice(src.indexOf("ipcMain.handle('hub:write-backup'"), src.indexOf("ipcMain.handle('hub:last-backup-date'"));
-  assert.match(wb, /if \(st\.size > 2 && safeJsonParse\(fs\.readFileSync\(fullPath, 'utf8'\)\)\) return fullPath;/, 'today\'s good copy kept');
+  assert.match(wb, /if \(isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/, 'today\'s GOOD copy kept, and said');
   assert.match(wb, /if \(room\.low\) return \{ ok: false, error: 'disk_low', freeBytes: room\.free \};/);
-  assert.match(wb, /await fh\.sync\(\); \} finally \{ await fh\.close\(\); \}\n\s+await fs\.promises\.rename\(tmp, fullPath\);/);
+  assert.match(wb, /const wrote = await writeFileAtomic\(fullPath, encrypted\);/, 'written atomically (lib/store-io.js)');
   assert.doesNotMatch(wb, /fs\.promises\.writeFile\(fullPath/, 'no direct write over the backup');
-  assert.ok(wb.indexOf('return fullPath;') < wb.indexOf('diskRoom('), 'a kept copy never trips the disk check');
+  assert.ok(wb.indexOf('isGoodBackupCopy(fullPath)') < wb.indexOf('diskRoom('), 'a kept copy never trips the disk check');
 });
 
 test('window: the disk warning is said once a session; a skipped backup says skipped, not failed; an older recovery is an error', () => {
@@ -201,4 +201,46 @@ test('#2956 read: a failed write unlinks its temp, and the disk check counts byt
   const src = read('main.js');
   assert.match(src, /written = Buffer\.byteLength\(serialized, 'utf8'\);/);
   assert.match(src, /diskRoom\(Buffer\.byteLength\(jsonString, 'utf8'\)\)/);
+});
+
+// ── #2956 e2e (Dec 3): the daily backup's write and the "keep today's good copy" rule ─────────
+test('a 30 MB backup round-trips byte for byte through writeFileAtomic, and no temp is left', async () => {
+  const w = world();
+  try {
+    const fp = path.join(w.dir, '2026-12-03.json');
+    const text = JSON.stringify({ settings: { biz: 'متجر' }, note: 'x'.repeat(30 * 1000 * 1000) + 'ع' });
+    const r = await w.io.writeFileAtomic(fp, text);
+    assert.equal(r.ok, true);
+    assert.equal(r.bytes, Buffer.byteLength(text, 'utf8'));
+    const back = fs.readFileSync(fp);
+    assert.equal(back.length, Buffer.byteLength(text, 'utf8'));
+    assert.ok(back.equals(Buffer.from(text, 'utf8')), 'every byte, Arabic included');
+    assert.deepEqual(fs.readdirSync(w.dir).filter((f) => f.includes('.tmp.')), []);
+    assert.equal(w.io.isGoodBackupCopy(fp), true);
+  } finally { w.done(); }
+});
+
+test('a 0-byte, short, truncated, non-book or oversize file never counts as a good copy', async () => {
+  const w = world();
+  try {
+    const put = (name, body) => { const p = path.join(w.dir, name); fs.writeFileSync(p, body); return p; };
+    const good = JSON.stringify({ settings: {}, printLog: [{ id: 'A' }] });
+    assert.equal(w.io.isGoodBackupCopy(put('good.json', good)), true);
+    assert.equal(w.io.isGoodBackupCopy(put('empty.json', '')), false, '0 bytes');
+    assert.equal(w.io.isGoodBackupCopy(put('tiny.json', '{}')), false, 'short');
+    assert.equal(w.io.isGoodBackupCopy(put('cut.json', good.slice(0, good.length - 5))), false, 'truncated');
+    assert.equal(w.io.isGoodBackupCopy(put('notbook.json', JSON.stringify({ schemaVersion: 3, note: 'not a book at all' }))), false, 'JSON, not a book');
+    assert.equal(w.io.isGoodBackupCopy(put('arr.json', JSON.stringify([{ settings: {} }, 1, 2, 3]))), false, 'an array');
+    assert.equal(w.io.isGoodBackupCopy(path.join(w.dir, 'missing.json')), false, 'no file');
+    assert.equal(w.io.isGoodBackupCopy(w.dir), false, 'a folder');
+  } finally { w.done(); }
+});
+
+test('the daily handler keeps only a GOOD copy, says kept, and writes through writeFileAtomic', () => {
+  const src = read('main.js');
+  const h = src.slice(src.indexOf("ipcMain.handle('hub:write-backup'"), src.indexOf('// Keep only the most recent 30 backups'));
+  assert.match(h, /if \(isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/);
+  assert.match(h, /const wrote = await writeFileAtomic\(fullPath, encrypted\);\s*if \(!wrote\.ok\) return wrote;/);
+  assert.doesNotMatch(h, /safeJsonParse\(fs\.readFileSync\(fullPath/, 'the old "it parses" check is gone');
+  assert.ok(h.indexOf('isGoodBackupCopy(fullPath)') < h.indexOf('diskRoom('), 'a kept day needs no disk room');
 });
