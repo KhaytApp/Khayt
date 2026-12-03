@@ -82,6 +82,14 @@ public enum Smtp {
         /// 4xx is a try-again and 5xx a refusal; both end the send.
         public var ok: Bool { code < 400 }
 
+        /// The reply to the message's terminating dot: ONLY a 2xx means the
+        /// server took the message (RFC 5321 §4.2.5, `250`). `ok` let a 1xx or
+        /// 3xx through, so a server that answered the dot with anything short
+        /// of an error was counted as a sent email — the order said "emailed"
+        /// and the customer got nothing. As the desktop's sender now checks
+        /// (#2937's read, Dec 3).
+        public var accepted: Bool { (200..<300).contains(code) }
+
         /// The last line, which is the one that carries the reason.
         public var reason: String {
             text.components(separatedBy: "\r\n").last ?? text
