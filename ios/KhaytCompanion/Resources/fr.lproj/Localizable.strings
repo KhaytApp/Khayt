@@ -651,9 +651,14 @@
 "route.mac_update" = "Mettez à jour Khayt sur le Mac pour faire ceci depuis le téléphone d'un responsable.";
 "route.saved_not_shown" = "Enregistré sur le Mac. Tirez pour actualiser et le voir ici.";
 "pay.pending_note" = "Un paiement de %@ est peut-être déjà enregistré sur le Mac. Vérifiez d'abord.";
-"pay.checked" = "Le Mac indique %@ payé sur ce travail.";
 "pay.check" = "Vérifier";
 "pay.resend_same" = "Renvoyer le même paiement";
+"pay.not_landed" = "Le Mac ne l'affiche pas encore : %@ payé sur ce travail. Vous pouvez renvoyer le même paiement.";
+"pay.check_unreachable" = "Mac injoignable. Si vous renvoyez et qu'il était déjà enregistré, il sera compté deux fois.";
+"pay.discard_saved" = "C'est enregistré — ignorer";
+"pay.already_saved" = "Déjà enregistré sur le Mac ✓";
+"route.discard" = "C'est enregistré — ignorer mon dernier essai";
+"route.pending_note" = "Votre dernier essai est peut-être déjà enregistré sur le Mac. Renvoyez exactement le même, ou ignorez-le si vous le voyez là-bas.";
 "pay.save" = "Enregistrer le paiement";
 "pay.refused" = "Enregistrer ce paiement enverrait %@, ce que cet iPhone ne peut pas faire. Enregistrez-le sur le Mac.";
 "pay.reach.email" = "un e-mail de reçu";

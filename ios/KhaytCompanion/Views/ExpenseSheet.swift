@@ -92,6 +92,7 @@ struct ExpenseSheet: View {
                     receiptCard
                     if let error {
                         V2Note(text: error, tone: KhaytDesign.late)
+                        supplierDiscard
                     }
                     V2PrimaryButton(title: L10n.tr("exp.save"), busy: isSaving, disabled: !canSave) {
                         Task { await save() }
@@ -230,6 +231,21 @@ struct ExpenseSheet: View {
             receiptSays = L10n.tr("exp.qr.duplicate")
         } else if !quietIfNone {
             receiptSays = L10n.tr("exp.qr.reason.\(reason ?? "not_base64")")
+        }
+    }
+
+    /// A manager's supplier sent and never answered (#2975 second read): it
+    /// may already be on the Mac, so only the same one goes again, unless the
+    /// person discards it once they see it there.
+    @ViewBuilder private var supplierDiscard: some View {
+        if !api.mayWriteBook, api.pendingRoute(form: "supplier") != nil {
+            Button(L10n.tr("route.discard")) {
+                api.discardPendingRoute(form: "supplier")
+                error = nil
+            }
+            .font(.khayt(14, .semibold, relativeTo: .subheadline))
+            .foregroundStyle(KhaytDesign.brand)
+            .tapTarget()
         }
     }
 

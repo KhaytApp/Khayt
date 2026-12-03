@@ -20,7 +20,8 @@ final class ManagerWritesTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         RoleMac.reset()
-        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.pendingRoutesKey)
+        PendingRoutes.directoryForTesting = dir
+        PendingRoutes.clearAll()
         try book.replace(with: [
             "settings": .object(["currency": .string("SAR")]),
             "printLog": .array([.object(["id": .string("J-1"), "status": .string("printing"), "project": .string("Arm"),
@@ -34,7 +35,8 @@ final class ManagerWritesTests: XCTestCase {
             (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) = saved
         }
         try? FileManager.default.removeItem(at: dir)
-        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.pendingRoutesKey)
+        PendingRoutes.clearAll()
+        PendingRoutes.directoryForTesting = nil
     }
 
     private func client(role: String) -> KhaytAPIClient {
@@ -253,6 +255,118 @@ extension ManagerWritesTests {
         XCTAssertEqual(keys.count, 3)
         XCTAssertEqual(keys[0], keys[1], "the retry was a second payment")
         XCTAssertNotEqual(keys[1], keys[2], "a new payment replayed the last one")
+    }
+
+    private struct Pull: Encodable {
+        let whole: Bool
+        let scope: BookScope.Taken
+        let store: [String: JSONValue]
+    }
+
+    /// The Mac's book, as `GET /api/store` answers it: J-1 at `paid`.
+    private func macBook(paid: Double) throws -> String {
+        let store: [String: JSONValue] = [
+            "settings": .object(["currency": .string("SAR")]),
+            "printLog": .array([.object(["id": .string("J-1"), "status": .string("completed"), "project": .string("Arm"),
+                                         "date": .string("2026-12-01"), "price": .number(100),
+                                         "paidAmount": .number(paid), "rev": .number(4)])]),
+            "inventory": .array([]), "wasteLog": .array([]), "machines": .array([]),
+        ]
+        let taken = BookScope.take(from: store)
+        let data = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// A payment whose answer was lost.
+    private func lostPayment(_ api: KhaytAPIClient, amount: Double = 50) async {
+        RoleMac.answers["POST /api/orders/J-1/payment"] = (200, #"{"ok":true}"#)
+        RoleMac.dropNext = true
+        do { try await api.recordPaymentReceived(orderId: "J-1", amount: amount, method: "cash") } catch {}
+    }
+
+    /// #2975 second read (HIGH): Check lets a payment go once the Mac's paid
+    /// total holds it (what the phone saw before, plus the amount), so a
+    /// Resend after the Mac forgot the key can never record it twice.
+    func testCheckLetsGoAPaymentThatLanded() async throws {
+        let api = client(role: "manager")
+        await lostPayment(api)
+        XCTAssertNotNil(api.pendingPayment(orderId: "J-1"))
+        RoleMac.answers["GET /api/store"] = (200, try macBook(paid: 50))
+        let landed = await api.checkPayment(orderId: "J-1")
+        XCTAssertEqual(landed, .landed)
+        XCTAssertNil(api.pendingPayment(orderId: "J-1"), "landed, and still held: Resend would pay again")
+    }
+
+    /// Not there on the Mac: kept, and Resend is the way on. The Mac not
+    /// answering is unknown, never landed.
+    func testCheckKeepsAPaymentThatDidNotLand() async throws {
+        let api = client(role: "manager")
+        await lostPayment(api)
+        RoleMac.answers["GET /api/store"] = (200, try macBook(paid: 0))
+        guard case .notLanded(let state) = await api.checkPayment(orderId: "J-1") else { return XCTFail("read as landed") }
+        XCTAssertEqual(state?.paid, 0)
+        XCTAssertNotNil(api.pendingPayment(orderId: "J-1"))
+        RoleMac.answers["GET /api/store"] = (404, #"{"error":"Not found"}"#)
+        let unknown = await api.checkPayment(orderId: "J-1")
+        XCTAssertEqual(unknown, .unreachable)
+        XCTAssertNotNil(api.pendingPayment(orderId: "J-1"), "unknown, and let go")
+    }
+
+    /// "It's saved — discard": let go, and the next payment is a new one.
+    func testDiscardLetsTheNextPaymentGo() async throws {
+        let api = client(role: "manager")
+        await lostPayment(api)
+        api.discardPendingRoute(form: "pay:J-1")
+        XCTAssertNil(api.pendingPayment(orderId: "J-1"))
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 70, method: "card")
+        let keys = RoleMac.sent.filter { $0.name == "POST /api/orders/J-1/payment" }.map(\.key)
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertNotEqual(keys[0], keys[1])
+    }
+
+    /// #2975 second read (MED): another shop's J-1 is not this one's. Held per
+    /// Mac identity; cleared outright on unpair, a forgotten Mac and a book
+    /// switch (`PendingRoutes.clearAll`).
+    func testAnUnansweredPaymentBelongsToItsShop() async throws {
+        let api = client(role: "manager")
+        let keptIdentity = settings?.macIdentityKey ?? ""
+        defer { settings?.macIdentityKey = keptIdentity }
+        settings?.macIdentityKey = "mac-A"
+        await lostPayment(api)
+        XCTAssertNotNil(api.pendingPayment(orderId: "J-1"))
+        settings?.macIdentityKey = "mac-B"
+        XCTAssertNil(api.pendingPayment(orderId: "J-1"), "another shop's sheet locked onto this one's payment")
+        RoleMac.answers["POST /api/orders/J-1/payment"] = (200, #"{"ok":true}"#)
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 70, method: "cash")
+        settings?.macIdentityKey = "mac-A"
+        XCTAssertEqual(api.pendingPayment(orderId: "J-1")?.amount, 50, "the other shop's answer let this one go")
+        PendingRoutes.clearAll()
+        XCTAssertNil(api.pendingPayment(orderId: "J-1"))
+    }
+
+    /// A parcel sent and never answered: only the same parcel goes again; a
+    /// different tracking number is refused and not sent; discard lets it go.
+    /// Kept as a digest: the tracking number is not on disk.
+    func testAnUnansweredShipmentIsHeldLikeAPayment() async throws {
+        let api = client(role: "manager")
+        let path = "POST /api/orders/J-1/ship"
+        RoleMac.answers[path] = (200, #"{"ok":true}"#)
+        RoleMac.dropNext = true
+        do { try await api.ship(orderId: "J-1", carrier: "smsa", service: nil, tracking: "TRK-123") } catch {}
+        XCTAssertNotNil(api.pendingRoute(form: "ship:J-1"))
+        let onDisk = try String(contentsOf: PendingRoutes.file, encoding: .utf8)
+        XCTAssertFalse(onDisk.contains("TRK-123"), "the tracking number was kept on disk")
+        let before = RoleMac.sent.count
+        do {
+            try await api.ship(orderId: "J-1", carrier: "smsa", service: nil, tracking: "TRK-999")
+            XCTFail("a different parcel went while the first may be saved")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("route.pending_differs"))
+        }
+        XCTAssertEqual(RoleMac.sent.count, before)
+        api.discardPendingRoute(form: "ship:J-1")
+        try await api.ship(orderId: "J-1", carrier: "smsa", service: nil, tracking: "TRK-999")
+        XCTAssertNil(api.pendingRoute(form: "ship:J-1"))
     }
 
     /// The owner's phone is unchanged: its edits go into the book, no route.

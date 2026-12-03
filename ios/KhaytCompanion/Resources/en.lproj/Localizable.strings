@@ -651,9 +651,14 @@
 "route.mac_update" = "Update Khayt on the Mac to do this from a manager's phone.";
 "route.saved_not_shown" = "Saved on the Mac. Pull to refresh to see it here.";
 "pay.pending_note" = "A payment of %@ may already be saved on the Mac. Check first.";
-"pay.checked" = "The Mac shows %@ paid on this job.";
 "pay.check" = "Check";
 "pay.resend_same" = "Resend the same payment";
+"pay.not_landed" = "The Mac doesn't show it yet: %@ paid on this job. You can resend the same payment.";
+"pay.check_unreachable" = "Couldn't reach the Mac. If you resend and it was already saved, it will be recorded twice.";
+"pay.discard_saved" = "It's saved — discard";
+"pay.already_saved" = "Already saved on the Mac ✓";
+"route.discard" = "It's saved — discard my last try";
+"route.pending_note" = "Your last try may already be saved on the Mac. Send exactly the same again, or discard it if you can see it there.";
 "pay.save" = "Save payment";
 "pay.refused" = "Recording this payment would send %@, which this phone cannot do. Record it on the Mac.";
 "pay.reach.email" = "a receipt email";

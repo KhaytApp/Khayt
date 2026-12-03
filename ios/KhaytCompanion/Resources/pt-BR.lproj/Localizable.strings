@@ -651,9 +651,14 @@
 "route.mac_update" = "Atualize o Khayt no Mac para fazer isso pelo celular de um gerente.";
 "route.saved_not_shown" = "Salvo no Mac. Puxe para atualizar e ver aqui.";
 "pay.pending_note" = "Um pagamento de %@ pode já estar salvo no Mac. Verifique primeiro.";
-"pay.checked" = "O Mac mostra %@ pago neste trabalho.";
 "pay.check" = "Verificar";
 "pay.resend_same" = "Reenviar o mesmo pagamento";
+"pay.not_landed" = "O Mac ainda não mostra: %@ pago neste trabalho. Você pode reenviar o mesmo pagamento.";
+"pay.check_unreachable" = "Não foi possível falar com o Mac. Se você reenviar e ele já estiver salvo, será registrado duas vezes.";
+"pay.discard_saved" = "Está salvo — descartar";
+"pay.already_saved" = "Já salvo no Mac ✓";
+"route.discard" = "Está salvo — descartar minha última tentativa";
+"route.pending_note" = "Sua última tentativa pode já estar salva no Mac. Envie exatamente a mesma de novo ou descarte se a vir lá.";
 "pay.save" = "Salvar pagamento";
 "pay.refused" = "Registrar este pagamento enviaria %@, o que este iPhone não consegue fazer. Registre-o no Mac.";
 "pay.reach.email" = "um e-mail de recibo";

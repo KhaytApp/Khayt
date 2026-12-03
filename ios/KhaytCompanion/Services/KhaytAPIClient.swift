@@ -103,34 +103,42 @@ final class KhaytAPIClient: ObservableObject {
     // SAME request may go again. A different amount after a lost reply could
     // be a second payment.
 
-    /// Unanswered manager actions, by form ("pay:J-1"): the key and the exact
-    /// bytes sent. On disk, so a lost reply survives the app being killed.
-    struct PendingRoute: Codable, Equatable {
-        let key: String
-        let body: Data
-    }
-    nonisolated static let pendingRoutesKey = "khayt.pendingManagerRoutes"
-    nonisolated static func pendingRoutes(_ defaults: UserDefaults = .standard) -> [String: PendingRoute] {
-        guard let data = defaults.data(forKey: pendingRoutesKey),
-              let held = try? JSONDecoder().decode([String: PendingRoute].self, from: data) else { return [:] }
-        return held
-    }
-    nonisolated static func setPendingRoute(_ form: String, _ route: PendingRoute?, _ defaults: UserDefaults = .standard) {
-        var held = pendingRoutes(defaults)
-        held[form] = route
-        if held.isEmpty { defaults.removeObject(forKey: pendingRoutesKey) }
-        else if let data = try? JSONEncoder().encode(held) { defaults.set(data, forKey: pendingRoutesKey) }
+    /// The shop an unanswered route action belongs to: the Mac's identity
+    /// (its address before one is known). See `PendingRoutes`.
+    var routeShop: String { settings.macIdentityKey.isEmpty ? settings.host : settings.macIdentityKey }
+
+    /// An action sent and not answered, on this shop.
+    func pendingRoute(form: String) -> PendingRoutes.Entry? { PendingRoutes.entry(shop: routeShop, form: form) }
+
+    /// "It's saved — discard": the person says the Mac has it.
+    func discardPendingRoute(form: String) { PendingRoutes.clear(shop: routeShop, form: form) }
+
+    /// A manager's payment sent and not answered.
+    func pendingPayment(orderId: String) -> PendingRoutes.Entry? { pendingRoute(form: "pay:\(orderId)") }
+
+    enum PaymentCheck: Equatable {
+        /// The Mac's paid total holds this payment: it was saved, and is let go.
+        case landed
+        /// The Mac's copy, pulled, without it: Resend is the way on.
+        case notLanded(BookWriter.PaymentState?)
+        /// The Mac did not answer: unknown.
+        case unreachable
     }
 
-    /// A manager's payment sent and not answered: the amount and method it
-    /// carried, so the sheet can say it may already be saved.
-    func pendingPayment(orderId: String) -> (amount: Double, method: String)? {
-        guard let held = Self.pendingRoutes()["pay:\(orderId)"],
-              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: held.body),
-              case .number(let amount)? = o["amount"] else { return nil }
-        var method = "cash"
-        if case .string(let m)? = o["method"] { method = m }
-        return (amount, method)
+    /// "Check first" (#2975 second read): the Mac's book pulled now. The
+    /// payment landed when the Mac's paid total reaches what this phone saw
+    /// paid before it sent, plus the amount; it is then let go, so a Resend
+    /// after the Mac forgot the key can never record it twice.
+    func checkPayment(orderId: String) async -> PaymentCheck {
+        guard let book, book.exists, (try? await pullBook(into: book)) != nil else { return .unreachable }
+        let state = await paymentState(orderId: orderId)
+        guard let held = pendingPayment(orderId: orderId) else { return .landed }
+        let expected = (held.paidBefore ?? 0) + (held.amount ?? 0)
+        if let state, state.paid >= expected - 0.005 {
+            discardPendingRoute(form: held.form)
+            return .landed
+        }
+        return .notLanded(state)
     }
 
     /// Saved on the Mac, but the pull after did not come back: said, so no
@@ -142,18 +150,23 @@ final class KhaytAPIClient: ObservableObject {
     var mayTakePayment: Bool { mayWriteBook || settings.can("invoicing:write") }
 
     /// POST `path` as a manager's edit. Returns the Mac's answer.
+    /// `payment`: what a payment's pending entry keeps for "Check".
     @discardableResult
     func managerRoute(_ path: String, body: [String: JSONValue] = [:], form: String,
-                      already: String? = nil, currency: String? = nil) async throws -> Data {
+                      already: String? = nil, currency: String? = nil,
+                      payment: (amount: Double, method: String, paidBefore: Double)? = nil) async throws -> Data {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
+        let digest = PendingRoutes.digest(bytes)
+        let shop = routeShop
         let key: String
-        if let held = Self.pendingRoutes()[form] {
+        if let held = PendingRoutes.entry(shop: shop, form: form) {
             // Sent before and never answered: only the same request again.
-            guard held.body == bytes else { throw KhaytAPIError.server(L10n.tr("route.pending_differs")) }
+            guard held.digest == digest else { throw KhaytAPIError.server(L10n.tr("route.pending_differs")) }
             key = held.key
         } else {
             key = UUID().uuidString
-            Self.setPendingRoute(form, PendingRoute(key: key, body: bytes))
+            PendingRoutes.hold(.init(shop: shop, form: form, key: key, digest: digest, amount: payment?.amount,
+                                     method: payment?.method, paidBefore: payment?.paidBefore))
         }
         let (data, response) = try await request(path: path, method: "POST", body: bytes, requiresPin: true,
                                                  headers: [Self.idempotencyHeader: key])
@@ -166,7 +179,7 @@ final class KhaytAPIClient: ObservableObject {
         }
         if status >= 500 { throw try decodeAPIError(data, status: status) }
         // Definitive: the action is over, and the next is a new one.
-        Self.setPendingRoute(form, nil)
+        PendingRoutes.clear(shop: shop, form: form)
         guard (200...299).contains(status) else {
             if let said = Self.managerRefusal(data, status: status, already: already, currency: currency) { throw said }
             throw try decodeAPIError(data, status: status)
@@ -571,6 +584,8 @@ final class KhaytAPIClient: ObservableObject {
         guard let book else { throw KhaytAPIError.notConfigured }
         let store = SampleShop.book(now: now, mode: SampleShop.debugMode())
         try book.replace(with: store, scope: SampleShop.scope(now: now))
+        // Another book: no unanswered route action of the last one goes on.
+        PendingRoutes.clearAll()
         // Another book: what the last one did not keep is not this one's (#2933 D3).
         notKeptCount = 0
         try book.replaceBaseline(with: store)
@@ -1123,7 +1138,7 @@ final class KhaytAPIClient: ObservableObject {
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             sync.notKept = { [weak self] lost in self?.noteNotKept(lost) }
-            sync.switchedShop = { [weak self] in self?.notKeptCount = 0 }
+            sync.switchedShop = { [weak self] in self?.notKeptCount = 0; PendingRoutes.clearAll() }
             var saves = true
             #if DEBUG
             if let fake = cloudFetchForTesting { sync.fetch = fake; saves = false }
@@ -2014,16 +2029,12 @@ final class KhaytAPIClient: ObservableObject {
                                currency: String? = nil) async throws {
         let cents = (amount * 100).rounded() / 100
         guard cents > 0 else { throw KhaytAPIError.server(L10n.tr("pay.positive_only")) }
+        // What this phone saw paid before it sent: "Check" reads a landing by it.
+        let paidBefore = await paymentState(orderId: orderId)?.paid ?? 0
         try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/payment",
                                body: ["amount": .number(cents), "method": .string(method)],
-                               form: "pay:\(orderId)", currency: currency)
-    }
-
-    /// "Check first": the Mac's book pulled now, and the job's payment as it
-    /// stands there. Nil when the pull did not come back.
-    func checkPayment(orderId: String) async -> BookWriter.PaymentState? {
-        guard let book, book.exists, (try? await pullBook(into: book)) != nil else { return nil }
-        return await paymentState(orderId: orderId)
+                               form: "pay:\(orderId)", currency: currency,
+                               payment: (cents, method, paidBefore))
     }
 
     // MARK: - Printer cameras

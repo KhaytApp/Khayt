@@ -651,9 +651,14 @@
 "route.mac_update" = "请更新 Mac 上的 Khayt，才能从经理的手机执行此操作。";
 "route.saved_not_shown" = "已保存在 Mac 上。下拉刷新即可在这里看到。";
 "pay.pending_note" = "一笔 %@ 的付款可能已保存在 Mac 上。请先检查。";
-"pay.checked" = "Mac 显示这项工作已付 %@。";
 "pay.check" = "检查";
 "pay.resend_same" = "重新发送同一笔付款";
+"pay.not_landed" = "Mac 上还没有显示：这项工作已付 %@。你可以重新发送同一笔付款。";
+"pay.check_unreachable" = "无法连接 Mac。如果重新发送而它已保存，将会记录两次。";
+"pay.discard_saved" = "已保存 — 放弃";
+"pay.already_saved" = "已保存在 Mac 上 ✓";
+"route.discard" = "已保存 — 放弃我上次的操作";
+"route.pending_note" = "你上次的操作可能已保存在 Mac 上。请原样重新发送，或在 Mac 上看到后放弃。";
 "pay.save" = "存储付款";
 "pay.refused" = "记录这笔付款会发送%@，而此 iPhone 无法完成。请在 Mac 上记录。";
 "pay.reach.email" = "一封收据邮件";

@@ -651,9 +651,14 @@
 "route.mac_update" = "Bunu bir yöneticinin telefonundan yapmak için Mac'teki Khayt'ı güncelleyin.";
 "route.saved_not_shown" = "Mac'e kaydedildi. Burada görmek için çekip yenileyin.";
 "pay.pending_note" = "%@ tutarında bir ödeme Mac'te zaten kaydedilmiş olabilir. Önce kontrol edin.";
-"pay.checked" = "Mac bu iş için %@ ödendiğini gösteriyor.";
 "pay.check" = "Kontrol et";
 "pay.resend_same" = "Aynı ödemeyi yeniden gönder";
+"pay.not_landed" = "Mac bunu henüz göstermiyor: bu iş için %@ ödendi. Aynı ödemeyi yeniden gönderebilirsiniz.";
+"pay.check_unreachable" = "Mac'e ulaşılamadı. Yeniden gönderirseniz ve zaten kaydedilmişse iki kez kaydedilir.";
+"pay.discard_saved" = "Kaydedildi — yok say";
+"pay.already_saved" = "Mac'te zaten kayıtlı ✓";
+"route.discard" = "Kaydedildi — son denememi yok say";
+"route.pending_note" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Tam olarak aynısını yeniden gönderin ya da orada görüyorsanız yok sayın.";
 "pay.save" = "Ödemeyi kaydet";
 "pay.refused" = "Bu ödemeyi kaydetmek %@ gönderir; bu telefon bunu yapamaz. Mac’te kaydedin.";
 "pay.reach.email" = "bir makbuz e-postası";

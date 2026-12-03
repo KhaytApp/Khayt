@@ -384,6 +384,8 @@ final class ConnectionSettings: ObservableObject {
     /// sign-out does not reach, and stays on its shop; one paired with the
     /// Mac alone has no shop left and goes back to pairing.
     func forgetMac(keepShop: Bool) {
+        // A manager's unanswered route actions were this Mac's.
+        PendingRoutes.clearAll()
         pin = ""
         macIdentityKey = ""
         device = nil
@@ -394,6 +396,7 @@ final class ConnectionSettings: ObservableObject {
     }
 
     func unpair() {
+        PendingRoutes.clearAll()
         isPaired = false
         isSampleShop = false
         serviceName = ""

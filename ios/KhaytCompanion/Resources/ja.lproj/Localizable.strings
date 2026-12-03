@@ -651,9 +651,14 @@
 "route.mac_update" = "マネージャーの電話からこれを行うには、MacのKhaytをアップデートしてください。";
 "route.saved_not_shown" = "Macに保存しました。引っ張って更新するとここに表示されます。";
 "pay.pending_note" = "%@ の支払いがすでにMacに保存されている可能性があります。先に確認してください。";
-"pay.checked" = "Macでは、このジョブの支払い済み額は %@ です。";
 "pay.check" = "確認";
 "pay.resend_same" = "同じ支払いを再送";
+"pay.not_landed" = "Macにはまだ表示されていません。このジョブの支払い済み額は %@ です。同じ支払いを再送できます。";
+"pay.check_unreachable" = "Macに接続できませんでした。再送したときにすでに保存されていた場合、二重に記録されます。";
+"pay.discard_saved" = "保存済み — 破棄";
+"pay.already_saved" = "Macに保存済み ✓";
+"route.discard" = "保存済み — 前回の操作を破棄";
+"route.pending_note" = "前回の操作はすでにMacに保存されている可能性があります。まったく同じ内容で再送するか、Macで確認できたら破棄してください。";
 "pay.save" = "支払いを保存";
 "pay.refused" = "この支払いを記録すると%@が送信されますが、iPhoneでは対応できません。Macで記録してください。";
 "pay.reach.email" = "領収書メール";

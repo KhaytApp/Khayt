@@ -12,10 +12,13 @@ import SwiftUI
 /// book holds (`POST /api/orders/:id/payment {amount}`, #2941 D2), so a
 /// total worked out from this phone's copy never overwrites another's.
 ///
-/// A manager's payment sent and never answered (#2975 read) may already be
-/// saved on the Mac: the sheet says so, offers Check (the Mac's copy pulled)
-/// and Resend (the same amount, the same key: replayed, not paid twice), and
-/// takes no other amount until it is answered.
+/// A manager's payment sent and never answered (#2975 reads) may already be
+/// saved on the Mac: the sheet says so and takes no other amount until it is
+/// settled. Check pulls the Mac's copy: landed (its paid total holds it) lets
+/// it go; not there offers Resend (the same amount and key). "It's saved —
+/// discard" is the person's own word for it. Resend is never the only way
+/// out: after the Mac forgets the key (10 minutes, a restart) it would
+/// record the payment again.
 struct RecordPaymentSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
@@ -30,9 +33,10 @@ struct RecordPaymentSheet: View {
     @State private var isSaving = false
     @State private var error: String?
     /// Sent before and unanswered: the amount and method it carried.
-    @State private var unanswered: (amount: Double, method: String)?
-    @State private var checked: BookWriter.PaymentState?
+    @State private var unanswered: PendingRoutes.Entry?
+    @State private var checked: KhaytAPIClient.PaymentCheck?
     @State private var isChecking = false
+    @State private var alreadySaved = false
 
     private var typed: Double? { SpoolDraft.price(amount) }
     /// The money received now, not a new total: a manager's phone.
@@ -62,27 +66,39 @@ struct RecordPaymentSheet: View {
                                 .disabled(unanswered != nil)
                         }
                     }
-                    if let unanswered {
-                        V2Note(text: L10n.format("pay.pending_note", Money.text(unanswered.amount, currency)),
+                    if alreadySaved {
+                        V2Note(text: L10n.tr("pay.already_saved"), tone: KhaytDesign.done)
+                    } else if let unanswered {
+                        V2Note(text: L10n.format("pay.pending_note", Money.text(unanswered.amount ?? 0, currency)),
                                tone: KhaytDesign.attention)
-                        if let checked {
-                            V2Note(text: L10n.format("pay.checked", Money.text(checked.paid, currency)))
+                        switch checked {
+                        case .notLanded(let st)?:
+                            V2Note(text: L10n.format("pay.not_landed", Money.text(st?.paid ?? 0, currency)))
+                        case .unreachable?:
+                            V2Note(text: L10n.tr("pay.check_unreachable"), tone: KhaytDesign.late)
+                        default: EmptyView()
                         }
                     } else {
                         V2Note(text: L10n.tr(receivedNow ? "pay.received_hint" : "pay.total_hint"))
                     }
                     if let error { V2Note(text: error, tone: KhaytDesign.late) }
-                    if unanswered != nil {
+                    if alreadySaved {
+                        V2PrimaryButton(title: L10n.tr("common.done"), busy: false, disabled: false) { dismiss() }
+                            .padding(.top, 4)
+                    } else if let unanswered {
                         V2PrimaryButton(title: L10n.tr("pay.check"), busy: isChecking, disabled: isSaving) {
                             Task { await check() }
                         }
                         .padding(.top, 4)
-                        Button(L10n.tr("pay.resend_same")) { Task { await save() } }
-                            .font(.khayt(15, .semibold, relativeTo: .body))
-                            .foregroundStyle(KhaytDesign.brand)
-                            .frame(maxWidth: .infinity)
-                            .disabled(isSaving || isChecking)
-                            .tapTarget()
+                        // Only once Check has said it is not there, or could not ask.
+                        if checked != nil, checked != .landed {
+                            sheetLink(L10n.tr("pay.resend_same")) { Task { await save() } }
+                        }
+                        sheetLink(L10n.tr("pay.discard_saved")) {
+                            api.discardPendingRoute(form: unanswered.form)
+                            alreadySaved = true
+                            Task { await onSaved() }
+                        }
                     } else {
                         V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
                             Task { await save() }
@@ -105,8 +121,8 @@ struct RecordPaymentSheet: View {
             .onAppear {
                 if receivedNow, let held = api.pendingPayment(orderId: orderId) {
                     unanswered = held
-                    amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), held.amount)
-                    method = held.method
+                    amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), held.amount ?? 0)
+                    method = held.method ?? method
                     return
                 }
                 // Paid in full, as the opening figure — the commonest case at a counter.
@@ -142,17 +158,29 @@ struct RecordPaymentSheet: View {
         }
     }
 
-    /// The Mac's copy, pulled now: whether the payment is already there is
-    /// the person's to read from what it shows paid.
+    /// The Mac's copy, pulled now. Landed: let go, and said. Otherwise what
+    /// the Mac shows, and Resend becomes available.
     private func check() async {
         isChecking = true
         error = nil
         defer { isChecking = false }
-        if let state = await api.checkPayment(orderId: orderId) {
-            checked = state
-        } else {
-            error = L10n.tr("connection.unreachable")
+        let result = await api.checkPayment(orderId: orderId)
+        checked = result
+        if result == .landed {
+            alreadySaved = true
+            unanswered = nil
+            CompanionHaptics.success()
+            await onSaved()
         }
+    }
+
+    private func sheetLink(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.khayt(15, .semibold, relativeTo: .body))
+            .foregroundStyle(KhaytDesign.brand)
+            .frame(maxWidth: .infinity)
+            .disabled(isSaving || isChecking)
+            .tapTarget()
     }
 }
 
