@@ -1772,6 +1772,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "لم يردّ الماك في الوقت المحدد، وما زال الطلب في مرحلته السابقة. حاول مرة أخرى.";
 "move.unconfirmed.unknown" = "لم يردّ الماك في الوقت المحدد. ربما حُفظ النقل؛ اسحب للتحديث للتأكد.";
+"move.already_on_mac" = "كان الماك قد نقل هذا الطلب من قبل، فلم يُخصم شيء آخر من المخزون.";
 
 /* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
 "makerrun.title" = "MakerRun";

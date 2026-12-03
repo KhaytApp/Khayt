@@ -2165,9 +2165,9 @@ final class KhaytAPIClient: ObservableObject {
             do {
                 if macTakesMoves {
                     let plan = try await BookWriter(book: book).planOrderStatus(orderId: orderId, to: status, engine: engine)
-                    if plan.deducts, let notices = try await moveOnMac(orderId: orderId, status: status,
-                                                                         book: book, engine: engine) {
-                        return notices.map(BookWriter.sentence(for:))
+                    if plan.deducts, let said = try await moveOnMac(orderId: orderId, status: status,
+                                                                      book: book, engine: engine) {
+                        return said
                     }
                 }
                 let notices = try await BookWriter(book: book).setOrderStatus(orderId: orderId, to: status, engine: engine)
@@ -2218,33 +2218,44 @@ final class KhaytAPIClient: ObservableObject {
     /// /api/orders/:id {status}`, then the Mac's book pulled as the baseline,
     /// so the spool's new weight is the Mac's one figure and never a second
     /// phone's delta on top of it (the two-phones, one-spool double
-    /// deduction). Returns what the move said (filament taken, a spool low),
-    /// or nil for "write it here instead", as today.
+    /// deduction). Returns the sentences to show, or nil for "write it here
+    /// instead", as today.
     ///
-    /// Nil, and nothing sent, when the request never left: edits waiting could
-    /// not be delivered, or this job or a spool or consumable it takes from is
-    /// still among them (the Mac would move its older copy, or 404 a job made
-    /// offline) (#2940 read); or the Mac could not be connected to at all
-    /// (`neverSent`). Once the PATCH may have gone out, the move is NEVER also
-    /// written here — that is the double deduction itself — so a lost or odd
-    /// answer asks the Mac whether the job moved.
+    /// Nil, and nothing sent, when the request never left:
+    /// - the Mac did not answer a short question first (`macAnswersSoon`):
+    ///   away from the shop, or the Mac asleep, a PATCH would wait out its
+    ///   timeout and then be "unknown", and the move could never be made
+    ///   off-site (#2940 second read);
+    /// - this job, or a spool or consumable it takes from, is still among the
+    ///   edits waiting after they were sent (the Mac would move its older
+    ///   copy, or 404 a job made offline). An edit to anything else that the
+    ///   Mac refused does not stop it;
+    /// - the connection was refused outright (`neverSent`).
+    /// Once the PATCH may have gone out, the move is NEVER also written here —
+    /// that is the double deduction itself — so a lost or odd answer asks the
+    /// Mac whether the job moved.
     ///
     /// The Idempotency-Key is sent for a Mac that dedupes PATCH; today's Mac
     /// takes it on POST only, and a repeat is safe because a job moved to the
     /// stage it is at is a no-op on the Mac (`lanStatusMove`).
     func moveOnMac(orderId: String, status: String, book: CompanionBook,
-                   engine: KhaytEngine) async throws -> [Notice]? {
+                   engine: KhaytEngine) async throws -> [String]? {
+        guard await macAnswersSoon() else { return nil }
         await refreshPendingCount()
-        if pendingCount > 0 {
-            do { _ = try await sendPendingChanges() } catch { return nil }
-        }
-        // Worked out again on the book as the Mac now has it, so what is said
-        // is what this move takes, not what it would have before the send.
+        if pendingCount > 0 { _ = try? await sendPendingChanges() }
+        // Worked out again on the book after the send.
         let plan = try await BookWriter(book: book).planOrderStatus(orderId: orderId, to: status, engine: engine)
         guard plan.deducts else { return nil }
         if let reader, let outbox = try await reader.pendingChanges(), !outbox.isEmpty,
            !Self.keys(of: outbox).isDisjoint(with: plan.touches) {
             return nil
+        }
+        // Already there on the Mac (another phone, the Mac itself): the PATCH
+        // would be a no-op that takes nothing, so it is not sent, and that is
+        // what is said, not the filament this phone's book would have taken.
+        if await movedOnMac(orderId: orderId, to: status) == true {
+            _ = try? await pullBook(into: book)
+            return [L10n.tr("move.already_on_mac")]
         }
         let encodedId = try encodeOrderIdForPath(orderId)
         let body = try Self.sortedEncoder.encode(["status": status])
@@ -2262,7 +2273,7 @@ final class KhaytAPIClient: ObservableObject {
             case true?:
                 forgetIdempotency(form: form)
                 _ = try? await pullBook(into: book)
-                return plan.notices
+                return plan.notices.map(BookWriter.sentence(for:))
             case false?: throw MoveUnconfirmed.notMoved
             case nil: throw MoveUnconfirmed.unknown
             }
@@ -2276,7 +2287,23 @@ final class KhaytAPIClient: ObservableObject {
         // A pull that fails leaves the book for the next refresh: the job
         // moved, and the screen catches up.
         _ = try? await pullBook(into: book)
-        return plan.notices
+        return plan.notices.map(BookWriter.sentence(for:))
+    }
+
+    /// How long the Mac has to answer before a stock-taking move is written
+    /// here instead. Its LAN replies take milliseconds; a phone off-site, or a
+    /// Mac asleep, only ever times out.
+    nonisolated(unsafe) static var probeTimeout: TimeInterval = 3
+
+    /// `/api/status`, with a short timeout: is the Mac there right now?
+    func macAnswersSoon() async -> Bool {
+        guard settings.isConfigured, let url = try? makeURL(path: Self.statusPath) else { return false }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = Self.probeTimeout
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (_, response) = try? await session.data(for: req),
+              let http = response as? HTTPURLResponse else { return false }
+        return (200...299).contains(http.statusCode)
     }
 
     /// The request never reached the Mac: no connection was made, so nothing

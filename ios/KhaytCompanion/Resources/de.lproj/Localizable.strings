@@ -1772,6 +1772,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Der Mac hat nicht rechtzeitig geantwortet, und der Auftrag ist noch in seiner alten Phase. Versuche es erneut.";
 "move.unconfirmed.unknown" = "Der Mac hat nicht rechtzeitig geantwortet. Die Änderung wurde vielleicht gespeichert; zum Prüfen nach unten ziehen.";
+"move.already_on_mac" = "Der Mac hatte diesen Auftrag schon verschoben, daher wurde nichts weiter vom Lager genommen.";
 
 /* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
 "makerrun.title" = "MakerRun";

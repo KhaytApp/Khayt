@@ -150,6 +150,8 @@ final class StepAMoveTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    /// The Mac answered the short question, took the PATCH, and then nothing
+    /// answered: it may have moved, so nothing is written here.
     func testALostAnswerNoOneCanConfirmIsUnknownAndWritesNothing() async throws {
         StepMac.patchFails = .timedOut
         let api = client()
@@ -191,16 +193,46 @@ final class StepAMoveTests: XCTestCase {
         XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
     }
 
-    /// The send failing at all keeps the move here, even when what waits is
-    /// not this job's: the Mac's book is not known to be this phone's.
-    func testAFailedSendOfAnyEditKeepsTheMoveHere() async throws {
+    /// #2940 second read: an edit to something ELSE that the Mac would not
+    /// take (a refusal, a busy Mac) does not stop this move going to the Mac:
+    /// only this job, its spools and consumables still waiting do.
+    func testAnUnrelatedEditLeftWaitingDoesNotStopTheMove() async throws {
         try book.appendRecord(collection: "clients", record: ["id": .string("C-1"), "name": .string("Sara")])
         StepMac.deltaStatus = 500
         StepMac.deltaReply = #"{"error":"busy"}"#
+        try macHolds(shop(status: "completed", spool: 600, deducted: true))
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertTrue(StepMac.asked.contains("PATCH /api/orders/J-1"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600), "the Mac's figure")
+    }
+
+    /// #2940 second read (HIGH): off-site, or the Mac asleep, a request only
+    /// times out. The short question first finds that out in seconds, and the
+    /// move is written here as before — made, and sent later.
+    func testOffSiteTheMoveIsWrittenHereNotLeftUnknown() async throws {
+        StepMac.statusDown = true
         let api = client()
         _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
         XCTAssertFalse(StepMac.asked.contains("PATCH /api/orders/J-1"))
         XCTAssertEqual(try row("printLog", "J-1")["status"], .string("completed"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
+        XCTAssertGreaterThan(api.pendingCount, 0, "to be sent later")
+    }
+
+    /// #2940 second read: the Mac already has the job there (another phone):
+    /// no PATCH, the Mac's book, and it is said as already moved — not as
+    /// filament this phone took.
+    func testAJobAlreadyMovedOnTheMacIsSaidSo() async throws {
+        StepMac.answersBeforePatch = true
+        StepMac.log = #"[{"id":"J-1","status":"completed"}]"#
+        try macHolds(shop(status: "completed", spool: 600, deducted: true))
+        let api = client()
+        let said = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertFalse(StepMac.asked.contains("PATCH /api/orders/J-1"))
+        XCTAssertEqual(said, [L10n.tr("move.already_on_mac")])
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
+        XCTAssertEqual(api.pendingCount, 0)
     }
 
     func testTheJobOrItsSpoolStillPendingKeepsTheMoveHere() throws {
@@ -213,6 +245,7 @@ final class StepAMoveTests: XCTestCase {
         XCTAssertFalse(keys.isDisjoint(with: ["printLog/J-1", "inventory/S-1"]))
     }
 
+    /// After the short question answered: a timeout now may have landed.
     func testOnlyANoConnectionIsNeverSent() {
         for code: URLError.Code in [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .dnsLookupFailed] {
             XCTAssertTrue(KhaytAPIClient.neverSent(KhaytAPIError.transport(URLError(code))), "\(code)")
@@ -270,11 +303,16 @@ final class StepMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var patchFails: URLError.Code?
     nonisolated(unsafe) static var deltaStatus = 200
     nonisolated(unsafe) static var unreachable = false
+    /// Every request times out: a phone off-site, or a Mac asleep.
+    nonisolated(unsafe) static var statusDown = false
+    /// The queue and log answer before the PATCH too (a job already moved).
+    nonisolated(unsafe) static var answersBeforePatch = false
 
     static func reset() {
         asked = []; keys = [:]; store = nil; queue = nil; log = nil
         deltaReply = #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#
         patchStatus = 200; patchBody = #"{"ok":true}"#; patchFails = nil; deltaStatus = 200; unreachable = false
+        statusDown = false; answersBeforePatch = false
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
@@ -285,8 +323,12 @@ final class StepMac: URLProtocol, @unchecked Sendable {
         let name = "\(method) \(path)"
         Self.asked.append(name)
         if Self.unreachable { return fail(.cannotConnectToHost) }
+        if Self.statusDown { return fail(.timedOut) }
         var status = 404, body = #"{"error":"Not found"}"#
+        let patched = Self.answersBeforePatch || Self.asked.contains("PATCH /api/orders/J-1")
         switch (method, path) {
+        case ("GET", "/api/status"):
+            status = 200; body = #"{"ok":true}"#
         case ("PATCH", "/api/orders/J-1"):
             Self.keys[name] = request.value(forHTTPHeaderField: "Idempotency-Key")
             if let code = Self.patchFails { return fail(code) }
@@ -294,11 +336,11 @@ final class StepMac: URLProtocol, @unchecked Sendable {
         case ("GET", "/api/store"):
             if let s = Self.store { status = 200; body = String(decoding: s, as: UTF8.self) }
         case ("POST", "/api/store/deltas"): status = Self.deltaStatus; body = Self.deltaReply
-        case ("GET", "/api/queue"): if let q = Self.queue { status = 200; body = q }
-        case ("GET", "/api/orders"): if let l = Self.log { status = 200; body = l }
+        case ("GET", "/api/queue"): if patched, let q = Self.queue { status = 200; body = q }
+        case ("GET", "/api/orders"): if patched, let l = Self.log { status = 200; body = l }
         default: break
         }
-        if (method, path) == ("GET", "/api/queue"), Self.queue == nil, Self.log != nil { status = 200; body = "[]" }
+        if patched, (method, path) == ("GET", "/api/queue"), Self.queue == nil, Self.log != nil { status = 200; body = "[]" }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
