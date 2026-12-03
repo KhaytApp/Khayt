@@ -153,6 +153,51 @@
   }
 
   /**
+   * An expense CHANGED (Dec 3 review; Figma 215:151): the same fields and the same refusals as
+   * `newExpense`, applied to one already in the book, so both apps edit it alike.
+   *
+   * `expense`: the record as it is. `input`: the form's fields, as `newExpense` reads them.
+   * `ctx`: `{ now, expenses, filedPeriodOf }` — `expenses`, the book, so a receipt already filed on
+   * ANOTHER expense is refused (`receipt_duplicate`) as Add refuses it; `filedPeriodOf(day)`, the
+   * VAT return period key a day falls in when that return is marked FILED (lib/vat-periods.js), else
+   * null. In a filed period (the expense's date now or the one it would move to) the date, amount,
+   * VAT and category are refused (`{ refused: 'filed_period', period }`, Dev Hub, Dec 3): the return
+   * sent to ZATCA must keep the figures it was filed with. A note, a receipt, a linked job, a repeat
+   * or a location may still change.
+   * Returns `{ expense }` (a new record, the id and anything the form does not edit kept), or
+   * `{ refused }`. A changed repeat moves the next date from the expense's date; an unchanged one
+   * keeps the schedule where it stands. A repeating expense is the one that holds the schedule; the
+   * copies it filed are records of their own, and this never touches them.
+   */
+  function editExpense(expense, input, ctx) {
+    const c = ctx || {};
+    if (!expense || typeof expense !== 'object') return { refused: 'gone' };
+    const made = newExpense(input, { id: expense.id, today: expense.date });
+    if (made.refused) return made;
+    const e = made.expense;
+    if (e.receiptRef && Array.isArray(c.expenses)
+      && c.expenses.some((x) => x && x.id !== expense.id && x.receiptRef === e.receiptRef)) {
+      return { refused: 'receipt_duplicate' };
+    }
+    if (typeof c.filedPeriodOf === 'function') {
+      const moneyMoved = e.date !== expense.date
+        || Math.round(num(e.amount) * 100) !== Math.round(num(expense.amount) * 100)
+        || Math.round(num(e.vatAmount) * 100) !== Math.round(num(expense.vatAmount) * 100)
+        || e.category !== categoryOf(expense);
+      const period = moneyMoved ? (c.filedPeriodOf(expense.date) || c.filedPeriodOf(e.date)) : null;
+      if (period) return { refused: 'filed_period', period };
+    }
+    const sameRepeat = (expense.recurring || null) === e.recurring;
+    const next = Object.assign({}, expense, e, {
+      nextDue: e.recurring ? (sameRepeat && expense.nextDue ? expense.nextDue : nextDueDate(e.date, e.recurring)) : null,
+      createdAt: expense.createdAt,
+      editedAt: typeof c.now === 'string' ? c.now : new Date().toISOString(),
+    });
+    if (next.createdAt === undefined) delete next.createdAt;
+    return { expense: next };
+  }
+
+  /**
    * The copy a recurring expense spawns when it comes round: today's date, the
    * same amount and note, and NOT itself recurring — the original keeps the
    * schedule. Returns the copy; the caller advances the original's `nextDue`.
@@ -262,7 +307,7 @@
     });
   }
 
-  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, recurrence, comeRound, due, overBudget, totals, budgetProgress };
+  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, editExpense, recurrence, comeRound, due, overBudget, totals, budgetProgress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   // The file is named for the global it assigns, which is the rule KhaytCore's
   // loader checks. Both this and the Expenses TAB wanted the obvious name, and
