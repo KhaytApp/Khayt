@@ -475,7 +475,16 @@ extension Shop {
         var clients = rows(root, "clients")
         var clientId: String?
         var newCustomer = false
-        if let who = try await engine.webStoreCustomer(order.item.payload, clients: clients) {
+        // ── A TYPED REQUEST IS NEVER PUT ON A CUSTOMER BY ITSELF (#2961) ──
+        //
+        // Anybody can type a customer's email into a quote form, and the
+        // quote used to be filed on that customer — whose email then got it.
+        // A request that is not a store order and LOOKS LIKE a customer goes
+        // on a customer of its own, holding the contact it gave; the job
+        // remembers who it looks like, for the shop to Link or Keep separate
+        // (`contactSuggestion`). Store orders are matched as before.
+        let looksLike = try await engine.webStoreSuggestion(order.item.payload, clients: clients)
+        if let who = try await engine.webStoreCustomer(order.item.payload, clients: looksLike == nil ? clients : []) {
             clientId = who.clientId
             if clientId == nil, case .object(var record)? = who.create {
                 let id = uid("CLI")
@@ -506,6 +515,14 @@ extension Shop {
         // when the cloud filed it, so a queue that hands out an old id again
         // (a store restarted without its counter) is not mistaken for it.
         record["intakeId"] = .string(order.id)
+        // Who it looks like, and the customer this import made for it —
+        // what Link takes away again if nothing else uses it.
+        if let s = looksLike, let made = clientId {
+            record["contactSuggestion"] = .object([
+                "clientId": .string(s.clientId), "name": .string(s.name), "matched": .string(s.matched),
+                "preselect": .bool(s.preselect), "madeClientId": .string(made),
+            ])
+        }
         if let at = order.item.createdAt { record["intakeAt"] = .string(StoreWriter.iso(at)) }
         // ── A REQUEST NOBODY HAS ANSWERED IS NOT A SENT QUOTE ───────────
         //

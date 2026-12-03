@@ -81,6 +81,11 @@ struct JobDetail: View {
     private var stack: some View {
         VStack(alignment: .leading, spacing: 20) {
             if !embedded { header }
+            // A typed request that looks like a customer already in the book:
+            // asked, never linked by itself (Figma page 32, #2961).
+            if let suggestion = shop.pendingSuggestion(job) {
+                LooksLikeCard(shop: shop, job: job, suggestion: suggestion)
+            }
             if ReprintLinks.shows(job) {
                 ReprintLinks(shop: shop, job: job)
             }

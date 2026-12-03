@@ -2076,8 +2076,13 @@ final class Shop {
         invoicesToChase = invoices
         // Flagged once a session, as the other app's six-hourly check does.
         flagOverdueInvoices(invoices)
+        // A request still asking "looks like <customer>?" is not one to chase
+        // until the shop answers (#2961): its quote may be going to the wrong
+        // person.
+        let knownClients = Set(clients.compactMap(Self.recordId))
+        let askable = orders.filter { !Self.suggestionPending($0, clientIds: knownClients) }
         let quotes = switches.quotes
-            ? ((try? await engine.quotesToChase(orders: orders, settings: settings)) ?? []) : []
+            ? ((try? await engine.quotesToChase(orders: askable, settings: settings)) ?? []) : []
         guard ticket == loadGeneration else { return }
         quotesToChase = quotes
         let monthKpis = try? await engine.kpis(orders: orders, clients: clients,

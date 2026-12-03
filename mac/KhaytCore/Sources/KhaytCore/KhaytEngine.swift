@@ -15559,6 +15559,24 @@ public actor KhaytEngine {
                           as: WebStoreCustomer?.self)
     }
 
+    /// Who a typed request (a quote form, an order form — never a store
+    /// order) LOOKS LIKE in the book, by email, phone or both — never a link
+    /// (`lib/webstore-order.js contactSuggestionOf`, #2961). Nil when it
+    /// looks like nobody, or is a store order.
+    public struct WebStoreSuggestion: Decodable, Sendable, Equatable {
+        public let clientId: String
+        public let name: String
+        /// `email` | `phone` | `both`
+        public let matched: String
+        /// Link starts chosen — only when the same customer has both.
+        public let preselect: Bool
+    }
+
+    public func webStoreSuggestion(_ payload: JSONValue, clients: [JSONValue]) throws -> WebStoreSuggestion? {
+        try runtime.call2("KhaytWebstoreOrder.contactSuggestionOf(ARG0, ARG1)", [payload, .array(clients)],
+                          as: WebStoreSuggestion?.self)
+    }
+
     /// One job's progress as the store is told it — the body
     /// docs/handoffs/webstore-order-status.md specifies.
     public struct WebStoreStatus: Codable, Sendable, Equatable {

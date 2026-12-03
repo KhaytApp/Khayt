@@ -57,6 +57,20 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// money owed — see `owesAtAll`.
     let voided: Bool
     let credited: Bool
+    /// A typed request that LOOKS LIKE a customer already in the book, filed
+    /// on a customer of its own until the shop answers (#2961). Whether it is
+    /// still pending is `Shop.pendingSuggestion` (the customer must exist,
+    /// and the job must not be on it already).
+    var contactSuggestion: ContactSuggestion? = nil
+    struct ContactSuggestion: Decodable, Hashable, Sendable {
+        let clientId: String
+        let name: String
+        /// `email` | `phone` | `both`
+        let matched: String
+        let preselect: Bool
+        /// The customer the import made for this request.
+        let madeClientId: String?
+    }
     let paidAmount: Double
     let costBasis: Double
     /// What the product's components (a box, magnets) cost when the job was
@@ -216,7 +230,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
-        case voidedAt, creditedAt
+        case voidedAt, creditedAt, contactSuggestion
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum
         case materialDrawn
@@ -317,6 +331,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         // book must not take the whole job list down with it.
         nonBusiness = (try? c.decodeIfPresent(Bool.self, forKey: .nonBusiness)) ?? nil
         voided = Self.truthy(c, .voidedAt)
+        contactSuggestion = try? c.decodeIfPresent(ContactSuggestion.self, forKey: .contactSuggestion)
         credited = Self.truthy(c, .creditedAt)
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0
