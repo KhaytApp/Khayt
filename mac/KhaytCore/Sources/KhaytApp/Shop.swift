@@ -587,6 +587,9 @@ final class Shop {
     var pendingLibraryDelete: LibraryFile?
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
+    /// The last duplicates merge, for its Undo (`Shop+LibraryDedupe`): what
+    /// the rule changed and where each deleted copy's folder went in the Trash.
+    var lastLibraryMerge: LibraryMerge?
     /// What deleting the models in the open question would do — what stays
     /// online, what goes for good (`LibraryDelete`). Nil while it is worked out.
     var deletePlan: LibraryDeletePlan?

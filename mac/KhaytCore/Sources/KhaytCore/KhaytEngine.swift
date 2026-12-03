@@ -497,6 +497,10 @@ public actor KhaytEngine {
         // to "is this paid" instead of the three that had drifted apart — the
         // smallest of which was the one that WROTE the field the others read.
         "order-payment",
+        // Library duplicates: keep one copy of a model, delete the others and
+        // relink every job, quote and product that used them — one rule for
+        // the Mac, the desktop and the phone (Library Health's compare, Dec 3).
+        "library-dedupe",
         // A Tabby / Tamara pay-later link on a job, and finishing it: what each
         // provider's status asks of the shop (Tamara's authorise within 72 h,
         // Tabby's capture), and the requests that say so — the same body, host
