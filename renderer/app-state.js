@@ -1144,6 +1144,7 @@ function pruneExpiredNotifs() {
 }
 
   const api = {
+    warnDiskLowOnce,
     defaultSettings,
     defaultWaTemplates,
     fillWaTemplate,
