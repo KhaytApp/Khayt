@@ -290,7 +290,7 @@ The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`, below)
 > (`KHAYT_CONNECTOR_PAIRING=0`) every path is the ordinary **404**. The Mac answers the
 > pairing `403 pairing-closed` and the rest 404.
 
-**A slicer is not signed out by a PIN change** (the desktop, since Dec 2): it pairs by its check number and holds no PIN, as a phone paired by code does, so a new owner PIN, or "Accept files from slicers" off and on again (which clears and remakes the PIN it made), keeps it paired. **Remove** still signs it out (`device-revoked`). The Mac signs a slicer out on a PIN change until it follows.
+**A slicer is not signed out by a PIN change** (both apps, since Dec 2: the desktop #2886, the Mac #2887): it pairs by its check number and holds no PIN, as a phone paired by code does, so a new owner PIN keeps it paired. So does "Accept files from slicers" off and on again: the desktop clears the PIN the switch made and makes a new one, the Mac keeps its PIN. **Remove** still signs it out (`device-revoked`).
 
 A **connector** (Khayt for OrcaSlicer) signs its requests exactly as a phone
 does, but its key opens `/api/connectors/*` and nothing else: any other route
