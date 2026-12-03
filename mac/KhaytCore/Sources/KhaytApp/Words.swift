@@ -6449,6 +6449,11 @@ final class Words {
                                  "ar": "تُطبع الفواتير وعروض الأسعار بدونه."],
         // The document a customer is handed
         "mac.save_pdf":      ["en": "Save PDF",     "ar": "حفظ PDF"],
+        "mac.inv_issued": ["en": "issued {day}", "ar": "صدرت {day}"],
+        "mac.inv_void_stamp": ["en": "VOID", "ar": "ملغاة"],
+        "mac.inv_email": ["en": "Email", "ar": "بريد إلكتروني"],
+        "mac.inv_print_again": ["en": "Print again", "ar": "اطبع مجددًا"],
+        "mac.inv_credit_up_to": ["en": "{title} (up to {amount})", "ar": "{title} (حتى {amount})"],
         "mac.saved_to":      ["en": "Saved as",     "ar": "حُفظ باسم"],
         "mac.no_document":   ["en": "This job's invoice could not be built.",
                               "ar": "تعذّر إنشاء فاتورة هذا الطلب."],

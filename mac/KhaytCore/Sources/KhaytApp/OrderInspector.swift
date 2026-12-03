@@ -400,7 +400,9 @@ struct JobDetail: View {
             // a 100 USD job as "Owed 375.00 USD".
             DetailLine(shop.words.callIt("flow.owed"), Money.text(job.owedInOwnCurrency, job.currency), strong: !job.isSettled)
             }
-            if shop.canMoveJobs {
+            // A voided invoice is owed nothing and offered nothing: no payment,
+            // checkout or reminder (Figma page 31, state C).
+            if shop.canMoveJobs, !job.voided {
                 // Where somebody is already reading what is owed. ⇧⌘P does the
                 // same thing from anywhere; this is the one place the question
                 // "has this been paid" is actually being asked.
@@ -446,9 +448,16 @@ struct JobDetail: View {
             // the document writes nothing, and the sample shop is the one book
             // most people will look at an invoice in first.
             // A quote's paper is a quotation, and the link says so.
-            Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
-                .buttonStyle(.link)
-                .font(.callout)
+            // An invoiced job's invoice, and what can be done with it, in a
+            // block of its own (`InvoiceBlock`, Figma page 31). A quote, and a
+            // job with no invoice yet, keep the plain link.
+            if job.status != "quote", Shop.hasInvoice(job) {
+                InvoiceBlock(shop: shop, job: job)
+            } else {
+                Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
+                    .buttonStyle(.link)
+                    .font(.callout)
+            }
             // Before the work is invoiced: the same paper as a request for
             // payment, which numbers nothing (`showProforma`).
             if Shop.offersProforma(job), !shop.professionalOnly("proforma") {

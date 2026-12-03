@@ -1,0 +1,153 @@
+import SwiftUI
+import AppKit
+import KhaytCore
+
+/// ── THE MONEY CARD'S INVOICE BLOCK (Figma page 31, Dec 3) ────────────────
+///
+/// Parity with the desktop's job page (Khayt file page 208:151): under the
+/// money, the job's invoice and what can be done with it.
+///
+///   A  invoiced     INVOICE <number> · issued <day>; Print, PDF, and Email
+///                   when the customer has an address; Credit note… and Void
+///                   invoice… on a line of their own, never beside Print.
+///   B  credited     every issued credit note, CN-<job> · <day> · −amount,
+///                   with Print again — the note AS ISSUED, from the note the
+///                   book holds (`creditNoteHtml`), never rebuilt from today.
+///   C  voided       INVOICE <number> · VOID; Print and PDF (the paper says
+///                   VOID); nothing offered again.
+///
+/// The dialogs are the ones the Mac already has (`VoidInvoiceSheet`,
+/// `CreditNoteSheet`); `lib/invoice-reversal.js` decides. The reversals are
+/// not shown to a role without invoicing (`canReverseInvoices`). No block on
+/// a quote: a quote's paper is a quotation.
+struct InvoiceBlock: View {
+    @Bindable var shop: Shop
+    let job: Order
+    @State private var room: Double?
+
+    private var w: Words { shop.words }
+
+    var body: some View {
+        if job.status != "quote", Shop.hasInvoice(job) {
+            VStack(alignment: .leading, spacing: 6) {
+                Divider()
+                Text(headline)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    Button(w.callIt("common.print")) { shop.showInvoice(job.id) }
+                    Button(w.callIt("mac.save_pdf")) { Task { await shop.saveInvoicePdf(job.id) } }
+                    if !job.voided, shop.customerEmail(of: job) != nil {
+                        Button(w.callIt("mac.inv_email")) { Task { await shop.emailInvoice(job.id) } }
+                    }
+                }
+                .buttonStyle(.link)
+                .font(.callout)
+                ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
+                    HStack(spacing: 8) {
+                        Text(noteLine(note)).font(.caption.monospaced())
+                        Spacer(minLength: 6)
+                        Button(w.callIt("mac.inv_print_again")) { Task { await shop.showCreditNote(job.id, note: note) } }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                    }
+                }
+                // On a line of their own, and only for a role that may take an
+                // invoice back. A voided job is offered nothing again.
+                if !job.voided, shop.canReverseInvoices {
+                    HStack(spacing: 14) {
+                        if !job.credited {
+                            Button(creditLabel) {
+                                shop.pendingCredit = Shop.PendingHold(id: job.id, project: job.project)
+                            }
+                        }
+                        Button(w.callIt("inv.void_btn") + "\u{2026}", role: .destructive) {
+                            shop.pendingVoid = Shop.PendingHold(id: job.id, project: job.project)
+                        }
+                        .foregroundStyle(Khayt.late)
+                    }
+                    .buttonStyle(.link)
+                    .font(.callout)
+                }
+            }
+            .task(id: "\(job.id)|\(notes.count)|\(job.voided)") {
+                room = await shop.creditRoom(of: job.id)
+            }
+        }
+    }
+
+    /// INVOICE <number> · issued <day>, or · VOID.
+    private var headline: String {
+        let number = job.invoiceNumber ?? job.reference
+        let label = w.callIt("doc.invoice").uppercased()
+        if job.voided { return "\(label)  \(number) · \(w.callIt("mac.inv_void_stamp"))" }
+        guard !job.invoiceDay.isEmpty else { return "\(label)  \(number)" }
+        return "\(label)  \(number) · " + w.callIt("mac.inv_issued", ["day": .string(String(job.invoiceDay.prefix(10)))])
+    }
+
+    /// The credit notes the book holds on this job, as issued.
+    private var notes: [JSONValue] {
+        guard case .object(let row)? = shop.orderRow(job.id), case .array(let list)? = row["creditNotes"] else { return [] }
+        return list
+    }
+
+    private func noteLine(_ note: JSONValue) -> String {
+        guard case .object(let n) = note else { return "" }
+        var day = ""
+        if case .string(let at)? = n["issuedAt"] { day = String(at.prefix(10)) }
+        var amount = 0.0
+        if case .number(let a)? = n["amount"] { amount = a }
+        let number = "CN-" + job.id
+        let minus = "\u{2212}" + Money.text(amount, job.currency)
+        return [number, day, minus].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private var creditLabel: String {
+        let title = w.callIt("cn.title") + "\u{2026}"
+        guard let room, room > 0 else { return title }
+        return w.callIt("mac.inv_credit_up_to", ["title": .string(title), "amount": .string(Money.text(room, job.currency))])
+    }
+}
+
+extension Shop {
+    /// What is left to credit on a job (`lib/invoice-reversal.js creditRoom`).
+    func creditRoom(of id: Order.ID) async -> Double? {
+        guard let engine, let row = orderRow(id) else { return nil }
+        return try? await engine.creditRoom(row)
+    }
+
+    /// The customer's email address, when the job has a customer with one.
+    func customerEmail(of job: Order) -> String? {
+        guard let cid = job.clientId, let email = clients.first(where: { $0.id == cid })?.email,
+              !email.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return email
+    }
+
+    /// The invoice as a PDF, saved where the shop chooses.
+    func saveInvoicePdf(_ id: Order.ID) async {
+        // lock: system — writes a copy of a document to a folder the person picks in a save panel; the book is untouched, as Print is
+        guard let url = await invoicePdfForSharing(id) else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = url.lastPathComponent
+        panel.allowedContentTypes = [.pdf]
+        guard panel.runModal() == .OK, let target = panel.url else { return }
+        do {
+            if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+            try FileManager.default.copyItem(at: url, to: target)
+        } catch {
+            moveProblem = said(error)
+        }
+    }
+
+    /// The invoice in a new email to the customer, with the PDF attached —
+    /// the system's own Mail compose window; nothing is sent until the shop
+    /// sends it there.
+    func emailInvoice(_ id: Order.ID) async {
+        guard let job = orders.first(where: { $0.id == id }), let to = customerEmail(of: job),
+              let url = await invoicePdfForSharing(id) else { return }
+        guard let mail = NSSharingService(named: .composeEmail) else { return }
+        mail.recipients = [to]
+        mail.subject = words.callIt("doc.invoice") + " " + (job.invoiceNumber ?? job.reference)
+        mail.perform(withItems: [url])
+    }
+}
