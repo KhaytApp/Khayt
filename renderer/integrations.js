@@ -2463,6 +2463,9 @@ function trackShipment(trackingNumber, carrier) {
     if (r && r.code === 'missing-early') return t('intake.file_missing_early');
     if (r && r.code === 'write') return t('intake.kept_not_saved');
     if (r && r.code === 'unconfirmed') return t('intake.save_unconfirmed');
+    if (r && r.code === 'claimed') return t('intake.claimed_elsewhere');
+    if (r && r.code === 'gone') return t('intake.gone_elsewhere');
+    if (r && r.code === 'claim-error') return t('intake.claim_unanswered');
     return t('intake.kept_not_saved');
   }
 
@@ -2481,7 +2484,133 @@ function trackShipment(trackingNumber, carrier) {
    * ('unconfirmed': automatic only — the quote is made, the save could not
    * confirm it reached the disk, so the request is kept).
    */
+  // This computer, as Khayt Cloud's intake claim knows it: a random id kept per
+  // computer (as the automatic import's switch is), never anything about it.
+  function intakeDevice() {
+    const KEY = 'khayt.intake.device';
+    try {
+      let d = global.localStorage.getItem(KEY);
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(d || '')) {
+        const b = crypto.getRandomValues(new Uint8Array(12));
+        d = 'pc-' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+        global.localStorage.setItem(KEY, d);
+      }
+      return d;
+    } catch { return null; }
+  }
+
+  /**
+   * Import one request, held by this computer while it does: two of a shop's
+   * computers (or one's automatic import and another's button) never both make
+   * it a quote. Khayt Cloud says who holds it (POST /intake/{id}/claim); one
+   * from before claims answers `no-route`, and the import goes on as it always
+   * did. An import that made no quote (its file could not be taken) lets go at
+   * once, so another computer, or a person, need not wait out the hold.
+   */
   async function takeIntakeAsQuote(it, c, automatic) {
+    const api = window.hubAPI || {};
+    const device = typeof api.cloudIntakeClaim === 'function' ? intakeDevice() : null;
+    const ask = { url: c.url, shopId: c.shopId, token: c.token, id: it.id, device };
+    let held = false;
+    if (device) {
+      let cl;
+      try { cl = await api.cloudIntakeClaim(ask); } catch (e) { cl = { ok: false, reason: 'error', error: String((e && e.message) || e) }; }
+      const reason = cl && cl.ok ? 'held' : (cl && cl.reason) || 'error';
+      if (reason !== 'error') claimErrorSince.delete(it.id);
+      if (reason === 'held') held = true;
+      else if (reason === 'claimed') return { ok: false, code: 'claimed' };
+      else if (reason === 'gone') return { ok: false, code: 'gone' };
+      else if (reason !== 'no-route') {
+        // The cloud did not say who holds it (a 5xx, 401/403, 429, a timeout,
+        // the outbound gate). Another computer may hold it, so this one waits,
+        // as for 'claimed'. Only a claim that has failed for this request for
+        // an hour gives way, so a broken claim endpoint cannot stall the shop's
+        // requests for good. Only `no-route` (a Khayt Cloud from before claims)
+        // imports unheld at once.
+        const now = Date.now();
+        if (!claimErrorSince.has(it.id)) claimErrorSince.set(it.id, now);
+        if (now - claimErrorSince.get(it.id) < CLAIM_ERROR_GRACE_MS) {
+          return { ok: false, code: 'claim-error', error: (cl && cl.error) || 'failed' };
+        }
+        console.warn('[intake] Khayt Cloud has not answered a claim on this request for an hour; importing it unheld', it.id, cl && cl.error);
+      }
+    }
+    let r;
+    try { r = await takeIntakeAsQuoteHeld(it, c, automatic); }
+    finally {
+      // Let go only when NO quote was made (the file could not be taken).
+      if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early') && typeof api.cloudIntakeRelease === 'function') {
+        try { await api.cloudIntakeRelease(ask); } catch { /* the hold runs out by itself */ }
+      }
+    }
+    // A quote made here whose request is not yet deleted on the cloud (its save
+    // or its delete did not go through): another computer cannot see this book
+    // yet, so the hold is renewed while Khayt is open, until the delete lands.
+    const madeHere = r && ((r.ok && r.drained === false) || (!r.ok && (r.code === 'write' || r.code === 'unconfirmed')));
+    if (held && madeHere) keepHolding(it.id, ask);
+    else if (r && r.ok) stopHolding(it.id);
+    return r;
+  }
+
+  // A request whose claim the cloud did not answer, since when (takeIntakeAsQuote).
+  const CLAIM_ERROR_GRACE_MS = 60 * 60 * 1000;
+  const claimErrorSince = new Map();
+  // Requests made quotes here and not yet deleted on Khayt Cloud: their hold
+  // is renewed every few minutes, well inside its ten (claimIntake again from
+  // the same computer extends it).
+  const HOLD_RENEW_MS = 4 * 60 * 1000;
+  const heldMade = new Map(); // id -> the claim's ask
+  let holdTimer = null;
+  function keepHolding(id, ask) {
+    heldMade.set(id, ask);
+    if (!holdTimer) holdTimer = setInterval(() => { renewIntakeHolds(); }, HOLD_RENEW_MS);
+  }
+  function stopHolding(id) {
+    heldMade.delete(id);
+    if (!heldMade.size && holdTimer) { clearInterval(holdTimer); holdTimer = null; }
+  }
+  async function renewIntakeHolds() {
+    const api = window.hubAPI || {};
+    if (typeof api.cloudIntakeClaim !== 'function') return;
+    for (const [id, ask] of [...heldMade]) {
+      let cl;
+      try { cl = await api.cloudIntakeClaim(ask); } catch { cl = null; }
+      if (cl && cl.ok) continue;
+      // Deleted (by hand, or a later try here): nothing left to hold.
+      if (cl && (cl.reason === 'gone' || cl.reason === 'no-route')) stopHolding(id);
+      else if (cl && cl.reason === 'claimed') {
+        console.warn('[intake] the hold on a request made a quote here ran out and another computer took it', id);
+        stopHolding(id);
+      }
+      // An error: tried again next time.
+    }
+  }
+
+  // Requests this computer made a quote of (and saved), by id and filing time,
+  // kept per computer for 90 days. A request whose delete failed stays on
+  // Khayt Cloud; if the shop then deletes the quote, the book no longer shows
+  // it was imported, and without this the next look made it a quote again.
+  const IMPORTED_KEY = 'khayt.intake.imported';
+  const IMPORTED_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+  function importedKey(it) {
+    const Q = global.KhaytQuoteFormIntake;
+    return `${it.id}|${(Q && Q.filedAt(it)) || ''}`;
+  }
+  function importedList() {
+    try {
+      const v = JSON.parse(global.localStorage.getItem(IMPORTED_KEY) || '[]');
+      return Array.isArray(v) ? v.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) : [];
+    } catch { return []; }
+  }
+  function wasImportedHere(it) { return importedList().some((x) => x[0] === importedKey(it)); }
+  function rememberImported(it) {
+    const now = Date.now();
+    const keep = importedList().filter((x) => now - x[1] < IMPORTED_KEEP_MS && x[0] !== importedKey(it));
+    keep.push([importedKey(it), now]);
+    try { global.localStorage.setItem(IMPORTED_KEY, JSON.stringify(keep.slice(-1000))); } catch { /* storage refused: the book still knows */ }
+  }
+
+  async function takeIntakeAsQuoteHeld(it, c, automatic) {
     const Q = global.KhaytQuoteFormIntake;
     const p = it.payload || {};
     // Already in the book — an earlier import whose delete did not go through.
@@ -2489,11 +2618,15 @@ function trackShipment(trackingNumber, carrier) {
     // that is still owed its delete gets it.
     const had = Q ? Q.recorded(printLog, it) : null;
     if (had) {
+      // Deleted on a save that LANDED only (true): one that failed, or that
+      // cannot say, keeps the request.
       const saved = await intakeSavedToDisk();
-      if (saved === false) return { ok: false, code: 'write' };
-      if (automatic && saved !== true) return { ok: false, code: 'unconfirmed', jobId: had.id };
+      if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: had.id };
       return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true) };
     }
+    // Imported here before, and the quote since deleted by the shop: not made
+    // again. The request only gets the delete it is still owed.
+    if (wasImportedHere(it)) return { ok: true, already: true, jobId: null, drained: await dismissIntake(it.id, c, true) };
     const now = new Date();
     const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
     const prefix = (settings.quotePrefix || 'QUO');
@@ -2631,13 +2764,13 @@ function trackShipment(trackingNumber, carrier) {
     // save 300 ms later: a crash or a failed write in between lost the request
     // and the customer's file on the cloud with nothing in the book.
     const saved = await intakeSavedToDisk();
-    if (saved === false) return { ok: false, code: 'write' };
-    // Nobody is watching the automatic pass, so it deletes only on a save the
-    // store CONFIRMED (true). A Khayt whose save cannot say yet (undefined)
-    // keeps the request: the quote is made, and the request waits in the list,
-    // where Import finds the quote and only deletes. The button, with a person
-    // watching, deletes unless the save said it failed.
-    if (automatic && saved !== true) return { ok: false, code: 'unconfirmed', jobId: order.id };
+    // Deleted only on a save the store CONFIRMED (true), by the pass and the
+    // button alike. One that failed (false), or that cannot say (undefined: a
+    // Khayt without hubAPI.saveStore), keeps the request: the quote is made,
+    // and the request waits in the list, where Import finds the quote and only
+    // deletes.
+    if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
+    rememberImported(it);
     return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true) };
   }
 
@@ -2653,6 +2786,9 @@ function trackShipment(trackingNumber, carrier) {
     try {
       const r = await window.hubAPI.cloudIntakeDelete({ url: c.url, shopId: c.shopId, token: c.token, id });
       if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
+      // A request the automatic pass could not delete is deleted now: its warning goes.
+      if (typeof global.quoteFormAutoImportDeleted === 'function') global.quoteFormAutoImportDeleted(id);
+      stopHolding(id);
       return true;
     } catch (e) { if (!silent) toast(e.message, 'error'); return false; }
   }
@@ -2706,6 +2842,7 @@ function trackShipment(trackingNumber, carrier) {
     openOrderRequestsModal,
     importIntakeAsQuote,
     takeIntakeAsQuote,
+    renewIntakeHolds,
     intakeRefusalText,
     intakeInFlight,
     copyIntakeLink,

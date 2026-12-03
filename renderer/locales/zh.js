@@ -6795,6 +6795,7 @@
   "qfe.auto_import": "自动将请求导入为报价",
   "qfe.auto_import_hint": "在这台电脑上。每个请求都会成为带文件的报价，在你发送报价之前不会向客户发送任何内容。",
   "qfe.auto_no_permission": "只有能创建订单的人才能更改此项。",
+  "qfe.auto_paused_role": "已暂停：当前登录的人不能创建订单。能创建订单的人登录后会继续。",
   "qfe.auto_every": "Khayt 打开期间，每两分钟查看一次新请求。",
   "qfe.auto_last_one": "1 个请求已成为报价 · {time}",
   "qfe.auto_last": "{n} 个请求已成为报价 · {time}",
@@ -6807,5 +6808,8 @@
   "intake.file_missing_early": "Khayt Cloud 已不再保存此请求的模型文件，远早于其到期时间。为避免丢失，请求仍保留在列表中。",
   "intake.kept_not_saved": "报价未能保存，因此请求及其文件仍保留在列表中。",
   "intake.save_unconfirmed": "报价已创建，但此版本的 Khayt 还无法确认其已保存到磁盘，因此请求会保留，直到更新能确认保存。",
+  "intake.claimed_elsewhere": "另一台电脑正在导入此请求。",
+  "intake.gone_elsewhere": "此请求已不在等待中：已在另一台电脑上导入或忽略。",
+  "intake.claim_unanswered": "Khayt Cloud 无法确认是否有另一台电脑正在导入此请求。请稍后再试。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -6795,6 +6795,7 @@
   "qfe.auto_import": "Importar solicitudes como presupuestos automáticamente",
   "qfe.auto_import_hint": "En este ordenador. Cada solicitud se convierte en un presupuesto con su archivo, y no se envía nada al cliente hasta que envíes el presupuesto.",
   "qfe.auto_no_permission": "Solo quien puede crear pedidos puede cambiar esto.",
+  "qfe.auto_paused_role": "En pausa: quien ha iniciado sesión ahora no puede crear pedidos. Sigue cuando inicie sesión alguien que sí pueda.",
   "qfe.auto_every": "Busca solicitudes nuevas cada dos minutos mientras Khayt está abierto.",
   "qfe.auto_last_one": "1 solicitud llegó como presupuesto · {time}",
   "qfe.auto_last": "{n} solicitudes llegaron como presupuestos · {time}",
@@ -6807,5 +6808,8 @@
   "intake.file_missing_early": "Khayt Cloud ya no tiene el archivo del modelo de esta solicitud, mucho antes de que caducara. Se queda en la lista para que no se pierda nada.",
   "intake.kept_not_saved": "No se pudo guardar el presupuesto, así que la solicitud sigue en la lista con su archivo.",
   "intake.save_unconfirmed": "El presupuesto se creó, pero esta versión de Khayt aún no puede confirmar que se guardó en el disco, así que la solicitud se mantiene hasta que una actualización confirme el guardado.",
+  "intake.claimed_elsewhere": "Otro ordenador está importando esta solicitud ahora mismo.",
+  "intake.gone_elsewhere": "Esta solicitud ya no está pendiente: se importó o descartó en otro ordenador.",
+  "intake.claim_unanswered": "Khayt Cloud no pudo decir si otro ordenador está importando esta solicitud. Inténtalo de nuevo en un momento.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

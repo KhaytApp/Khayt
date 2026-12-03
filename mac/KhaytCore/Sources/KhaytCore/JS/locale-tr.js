@@ -6795,6 +6795,7 @@
   "qfe.auto_import": "İstekleri otomatik olarak teklif olarak içe aktar",
   "qfe.auto_import_hint": "Bu bilgisayarda. Her istek dosyasıyla birlikte bir teklif olur ve siz teklifi göndermedikçe müşteriye hiçbir şey gönderilmez.",
   "qfe.auto_no_permission": "Bunu yalnızca sipariş oluşturabilen biri değiştirebilir.",
+  "qfe.auto_paused_role": "Duraklatıldı: şu an oturum açmış kişi sipariş oluşturamaz. Oluşturabilen biri oturum açınca devam eder.",
   "qfe.auto_every": "Khayt açıkken her iki dakikada bir yeni istekleri kontrol eder.",
   "qfe.auto_last_one": "1 istek teklif olarak geldi · {time}",
   "qfe.auto_last": "{n} istek teklif olarak geldi · {time}",
@@ -6807,5 +6808,8 @@
   "intake.file_missing_early": "Khayt Cloud'da bu isteğin model dosyası, süresinin dolmasından çok önce artık yok. Hiçbir şey kaybolmasın diye istek listede tutuluyor.",
   "intake.kept_not_saved": "Teklif kaydedilemedi, bu yüzden istek dosyasıyla birlikte listede kalıyor.",
   "intake.save_unconfirmed": "Teklif oluşturuldu, ancak Khayt'ın bu sürümü diske kaydedildiğini henüz doğrulayamıyor; bu yüzden istek, kaydı doğrulayan bir güncellemeye kadar tutuluyor.",
+  "intake.claimed_elsewhere": "Başka bir bilgisayar bu talebi şu anda içe aktarıyor.",
+  "intake.gone_elsewhere": "Bu talep artık beklemiyor: başka bir bilgisayarda içe aktarıldı veya kapatıldı.",
+  "intake.claim_unanswered": "Khayt Cloud, bu talebi başka bir bilgisayarın içe aktarıp aktarmadığını söyleyemedi. Birazdan tekrar deneyin.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

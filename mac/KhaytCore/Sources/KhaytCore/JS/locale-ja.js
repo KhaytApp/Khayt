@@ -6795,6 +6795,7 @@
   "qfe.auto_import": "依頼を自動的に見積として取り込む",
   "qfe.auto_import_hint": "このコンピューターでの設定です。各依頼はファイル付きの見積になり、見積を送信するまで、顧客には何も送られません。",
   "qfe.auto_no_permission": "注文を作成できる人だけが変更できます。",
+  "qfe.auto_paused_role": "一時停止中：現在サインインしている人は注文を作成できません。作成できる人がサインインすると再開します。",
   "qfe.auto_every": "Khaytが開いている間、2分ごとに新しい依頼を確認します。",
   "qfe.auto_last_one": "1件の依頼が見積として届きました · {time}",
   "qfe.auto_last": "{n}件の依頼が見積として届きました · {time}",
@@ -6807,5 +6808,8 @@
   "intake.file_missing_early": "Khayt Cloudに、この依頼のモデルファイルがもうありません（期限よりかなり前です）。何も失われないよう、リストに残しています。",
   "intake.kept_not_saved": "見積を保存できなかったため、依頼はファイルとともにリストに残っています。",
   "intake.save_unconfirmed": "見積は作成されましたが、このバージョンのKhaytではディスクへの保存をまだ確認できないため、保存を確認できるアップデートまで依頼を残しています。",
+  "intake.claimed_elsewhere": "別のコンピューターがこのリクエストを取り込み中です。",
+  "intake.gone_elsewhere": "このリクエストはもう待機していません。別のコンピューターで取り込みまたは破棄されました。",
+  "intake.claim_unanswered": "別のコンピューターがこのリクエストを取り込み中かどうか、Khayt Cloud から確認できませんでした。しばらくしてからもう一度お試しください。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

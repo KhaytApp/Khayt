@@ -6796,6 +6796,7 @@
   "qfe.auto_import": "Import requests as quotes automatically",
   "qfe.auto_import_hint": "On this computer. Each request becomes a quote with its file, and nothing is sent to the customer until you send the quote.",
   "qfe.auto_no_permission": "Only someone who can create orders can change this.",
+  "qfe.auto_paused_role": "Paused: whoever is signed in now cannot create orders. It goes on when someone who can signs in.",
   "qfe.auto_every": "Looks for new requests every two minutes while Khayt is open.",
   "qfe.auto_last_one": "1 request came in as a quote · {time}",
   "qfe.auto_last": "{n} requests came in as quotes · {time}",
@@ -6808,5 +6809,8 @@
   "intake.file_missing_early": "Khayt Cloud no longer has this request's model file, well before it was due to expire. It is kept in the list so nothing is lost.",
   "intake.kept_not_saved": "The quote could not be saved, so the request stays in the list with its file.",
   "intake.save_unconfirmed": "The quote was made, but this version of Khayt cannot yet confirm it reached the disk, so the request is kept until an update confirms saves.",
+  "intake.claimed_elsewhere": "Another computer is importing this request right now.",
+  "intake.gone_elsewhere": "This request is no longer waiting: it was imported or dismissed on another computer.",
+  "intake.claim_unanswered": "Khayt Cloud could not say whether another computer is importing this request. Try again in a moment.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
