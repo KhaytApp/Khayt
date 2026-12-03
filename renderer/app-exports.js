@@ -16,6 +16,13 @@ async function maybeAutoBackup() {
       // goes on showing yesterday's date as though the net were still there.
       // Whatever the reason — too large, disk full, folder gone — say so.
       const r = await window.hubAPI.writeBackup(localJson);
+      if (r && r.ok === false && r.error === 'disk_low') {
+        // Skipped, not failed: the disk is nearly full (main.js hub:write-backup). Said once.
+        if (typeof warnDiskLowOnce === 'function') warnDiskLowOnce(r.freeBytes);
+        const el = $('#lastBackupDate');
+        if (el) { el.textContent = t('set.backup_skipped_disk'); el.style.color = 'var(--warning)'; }
+        return;
+      }
       if (r && r.ok === false) { reportBackupFailure(r.error); return; }
       updateLastBackupDisplay();
     }

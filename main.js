@@ -358,6 +358,7 @@ const {
   atomicWriteStoreWith,
   reconcileMainOwned,
   recoverStoreRaw,
+  diskRoom,
   syncLanServerStoreFromDisk,
   migrateLanApiSecrets,
   ensureLanIntakeToken,
@@ -1176,12 +1177,32 @@ ipcMain.handle('hub:write-backup', async (event, jsonString) => {
   // 03:00 (lib/safe-names.js).
   const filename = `${safeNames.localDayName()}.json`;
   const fullPath = path.join(backupsDir(), filename);
+  // Dec 3 review, item 16. A good backup already written today is KEPT: the day's first copy is
+  // the one taken before the day's edits, and rewriting it would carry a bad edit into the only
+  // copy of the day.
+  try {
+    const st = fs.statSync(fullPath);
+    if (st.size > 2 && safeJsonParse(fs.readFileSync(fullPath, 'utf8'))) return fullPath;
+  } catch (_) { /* none yet, or unreadable: write it */ }
+  // A disk nearly full skips the backup (the book's own save still runs) and says why.
+  const room = diskRoom(jsonString.length);
+  if (room.low) return { ok: false, error: 'disk_low', freeBytes: room.free };
   let parsed;
   try { parsed = safeJsonParse(jsonString); } catch (e) { return { ok: false, error: 'Invalid JSON in backup data' }; }
   parsed = guardedSnapshot(parsed);
   if (!parsed) return { ok: false, error: 'Invalid JSON in backup data' };
   const encrypted = JSON.stringify(encryptForDisk(parsed));
-  await fs.promises.writeFile(fullPath, encrypted, 'utf8');
+  // Atomic, as the book is: a temp, fsync'd, then renamed over. A full disk or a crash mid-write
+  // left a truncated backup that looked like a good one until the day it was needed.
+  const tmp = `${fullPath}.tmp.${process.pid}`;
+  try {
+    const fh = await fs.promises.open(tmp, 'w', 0o600);
+    try { await fh.writeFile(encrypted, 'utf8'); await fh.sync(); } finally { await fh.close(); }
+    await fs.promises.rename(tmp, fullPath);
+  } catch (e) {
+    try { await fs.promises.unlink(tmp); } catch (_) { /* never made */ }
+    return { ok: false, error: e && e.code === 'ENOSPC' ? 'disk_low' : String((e && e.message) || e) };
+  }
   // Keep only the most recent 30 backups
   // Rotation keeps the 30 most recent DAILY backups. Pre-upgrade backups are
   // excluded from both the count and the deletion: a shop that opens the app on
@@ -3228,11 +3249,13 @@ ipcMain.handle('hub:save-store', async (event, data) => {
     // writes) is taken again from the newest book at write time, so a phone's move written
     // while this save waited is not overwritten with the older copy read above.
     let tooLarge = false;
+    let written = 0;
     try {
-      // Atomic + durable: fsync'd temp swap, with a one-generation .prev rollback.
+      // Atomic + durable: fsync'd temp swap, with .prev and older rollbacks (lib/store-io.js).
       await atomicWriteStoreWith(() => {
         reconcileMainOwned(merged);
         const serialized = JSON.stringify(encryptForDisk(merged));
+        written = serialized.length;
         // Write-side guard: mirror the 50 MB read-side limit from hub:load-store.
         // Prevents runaway data-URL or blob embedding from silently bloating the store.
         if (serialized.length > MAX_STORE_BYTES) { tooLarge = true; throw new Error('Store too large'); }
@@ -3246,7 +3269,12 @@ ipcMain.handle('hub:save-store', async (event, data) => {
       throw e;
     }
     try { outboundGate.observe({ fromSave: true }); } catch (_) { /* the switch's last sync: see lib/main/outbound-fetch.js */ }
-    return guarded.refused && guarded.refused.length ? { ok: true, refused: guarded.refused } : { ok: true };
+    const out = guarded.refused && guarded.refused.length ? { ok: true, refused: guarded.refused } : { ok: true };
+    // The save always runs; a disk nearly full is SAID (once a session, by the window), and the
+    // daily backup skips itself (Dec 3 review, item 16).
+    const room = diskRoom(written);
+    if (room.low) { out.diskLow = true; out.freeBytes = room.free; }
+    return out;
   } catch (e) {
     console.error('hub:save-store error:', e);
     return { ok: false, error: String(e) };
