@@ -6821,5 +6821,7 @@
   "intake.looks_like_keep": "Manter separado: é outra pessoa.",
   "intake.looks_like_pick": "Escolha Vincular ou Manter separado.",
   "intake.looks_like_badge": "Parece {name}?",
+  "intake.looks_like_kept_used": "{name} mantido: tem outros registros.",
+  "intake.looks_like_kept_edited": "{name} mantido: foi editado depois da importação.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

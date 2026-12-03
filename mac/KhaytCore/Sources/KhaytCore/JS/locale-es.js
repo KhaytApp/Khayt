@@ -6820,5 +6820,7 @@
   "intake.looks_like_keep": "Mantener aparte: es otra persona.",
   "intake.looks_like_pick": "Elija Vincular o Mantener aparte.",
   "intake.looks_like_badge": "¿Parece {name}?",
+  "intake.looks_like_kept_used": "Se conservó a {name}: tiene otros registros.",
+  "intake.looks_like_kept_edited": "Se conservó a {name}: se editó después de la importación.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -6820,5 +6820,7 @@
   "intake.looks_like_keep": "Garder séparé : c'est quelqu'un d'autre.",
   "intake.looks_like_pick": "Choisissez Lier ou Garder séparé.",
   "intake.looks_like_badge": "Ressemble à {name} ?",
+  "intake.looks_like_kept_used": "{name} conservé : il a d'autres enregistrements.",
+  "intake.looks_like_kept_edited": "{name} conservé : modifié après l'import.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -6820,5 +6820,7 @@
   "intake.looks_like_keep": "Ayrı tut: Bu başka biri.",
   "intake.looks_like_pick": "Bağla veya Ayrı tut seçin.",
   "intake.looks_like_badge": "{name} gibi görünüyor?",
+  "intake.looks_like_kept_used": "{name} tutuldu: başka kayıtları var.",
+  "intake.looks_like_kept_edited": "{name} tutuldu: içe aktarmadan sonra düzenlendi.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

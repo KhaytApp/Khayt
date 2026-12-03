@@ -6820,5 +6820,7 @@
   "intake.looks_like_keep": "保持分开：这是另一个人。",
   "intake.looks_like_pick": "请选择“关联”或“保持分开”。",
   "intake.looks_like_badge": "像是 {name}？",
+  "intake.looks_like_kept_used": "已保留 {name}：还有其他记录。",
+  "intake.looks_like_kept_edited": "已保留 {name}：导入后已被编辑。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

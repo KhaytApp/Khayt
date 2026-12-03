@@ -6820,5 +6820,7 @@
   "intake.looks_like_keep": "إبقاء منفصلًا: هذا شخص آخر.",
   "intake.looks_like_pick": "اختر الربط أو الإبقاء منفصلًا.",
   "intake.looks_like_badge": "يشبه {name}؟",
+  "intake.looks_like_kept_used": "أُبقي على {name}: لديه سجلات أخرى.",
+  "intake.looks_like_kept_edited": "أُبقي على {name}: عُدّل بعد الاستيراد.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

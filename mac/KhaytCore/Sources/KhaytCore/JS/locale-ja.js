@@ -6820,5 +6820,7 @@
   "intake.looks_like_keep": "別のままにする: 別の人です。",
   "intake.looks_like_pick": "「リンク」か「別のままにする」を選んでください。",
   "intake.looks_like_badge": "{name} さん？",
+  "intake.looks_like_kept_used": "{name} は残しました: ほかの記録があります。",
+  "intake.looks_like_kept_edited": "{name} は残しました: 取り込み後に編集されています。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

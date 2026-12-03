@@ -258,6 +258,76 @@
     };
   }
 
+  /**
+   * Whether the customer an import made for a typed request is still exactly
+   * as the import made it: the same fields with the same values as `madeAs`
+   * (`contactSuggestion.madeAs`), the id and the save's own `rev`/`updatedAt`
+   * aside. A note, an address or a tag the shop added since is the shop's
+   * work: Link keeps a customer that is not untouched. One rule for the
+   * desktop and the Mac.
+   */
+  function madeCustomerUntouched(made, madeAs) {
+    if (!made || typeof made !== 'object' || !madeAs || typeof madeAs !== 'object') return false;
+    const own = { id: 1, rev: 1, updatedAt: 1 };
+    const keys = Object.keys(made).filter((k) => !own[k]);
+    for (const k of Object.keys(madeAs)) if (keys.indexOf(k) === -1) keys.push(k);
+    const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+    return keys.every((k) => same(made[k], madeAs[k]));
+  }
+
+  /** `lib/privacy.js`, however this file was loaded. */
+  function privacyApi() {
+    if (global.KhaytPrivacy) return global.KhaytPrivacy;
+    try { return require('./privacy.js'); } catch (e) { return null; }
+  }
+
+  /**
+   * Whether Link may delete the customer the import made for this job, and
+   * why not. ONE decision for the desktop and the Mac, so they cannot drift on
+   * what counts.
+   *
+   * `store` is the book's collections: `{ clients, printLog, waitingList,
+   * waitingListHistory, giftCards, loyaltyLedger }`. `job` is the job being
+   * linked, before or after its `clientId` moves (the job itself never counts
+   * as a use).
+   *
+   * Returns `{ ok, reason }`:
+   *   - `{ ok: true, reason: '' }`: untouched and unused, so delete it;
+   *   - `reason: 'none'`: the job has no made customer to talk about;
+   *   - `'gone'`: that customer is no longer in the book;
+   *   - `'used'`: something else points at it, as a customer erase counts it
+   *     (lib/privacy.js planClientErasure: other jobs, the waiting list and
+   *     its history, logged messages, gift cards, loyalty);
+   *   - `'edited'`: changed since the import (`madeCustomerUntouched`
+   *     against `contactSuggestion.madeAs`);
+   *   - `'unknown'`: the erase plan could not be read, so it is kept.
+   * Never deletes anything itself.
+   */
+  function madeClientRemovable(store, job) {
+    const st = store || {};
+    const sug = job && job.contactSuggestion;
+    const madeId = sug && str(sug.madeClientId);
+    if (!madeId) return { ok: false, reason: 'none' };
+    const made = (Array.isArray(st.clients) ? st.clients : []).find((c) => c && str(c.id) === madeId);
+    if (!made) return { ok: false, reason: 'gone' };
+    const P = privacyApi();
+    if (!P || typeof P.planClientErasure !== 'function') return { ok: false, reason: 'unknown' };
+    const others = (Array.isArray(st.printLog) ? st.printLog : []).filter((o) => o && o !== job && !(job.id && o.id === job.id));
+    let plan;
+    try {
+      plan = P.planClientErasure(madeId, {
+        clients: st.clients, printLog: others,
+        waitingList: st.waitingList || [], waitingListHistory: st.waitingListHistory || [],
+        giftCards: st.giftCards || [], loyaltyLedger: st.loyaltyLedger || [],
+      }, 'full');
+    } catch (e) { return { ok: false, reason: 'unknown' }; }
+    const n = (plan && plan.counts) || {};
+    const cards = ((plan && plan.unlinkGiftCardIds) || []).length + ((plan && plan.keepGiftCardIds) || []).length;
+    if (n.orders || n.intake || n.communications || n.loyaltyLedger || cards) return { ok: false, reason: 'used' };
+    if (!madeCustomerUntouched(made, sug.madeAs)) return { ok: false, reason: 'edited' };
+    return { ok: true, reason: '' };
+  }
+
   // ── Back out: where the job has got to ─────────────────────────────────
 
   /**
@@ -514,7 +584,7 @@
 
   const api = {
     PLATFORMS, PAID_WHEN_PLACED,
-    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf,
+    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf, madeCustomerUntouched, madeClientRemovable,
     storeStatusOf, scopedRef, statusFor, fingerprint, pending,
     linePrices, paidTotal,
   };

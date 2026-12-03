@@ -6820,5 +6820,7 @@
   "intake.looks_like_keep": "Getrennt lassen: Das ist jemand anderes.",
   "intake.looks_like_pick": "Wählen Sie Verknüpfen oder Getrennt lassen.",
   "intake.looks_like_badge": "Sieht aus wie {name}?",
+  "intake.looks_like_kept_used": "{name} behalten: Es gibt weitere Einträge dazu.",
+  "intake.looks_like_kept_edited": "{name} behalten: Nach dem Import bearbeitet.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -2304,24 +2304,58 @@ function trackShipment(trackingNumber, carrier) {
   // `contactSuggestionOf` says who it looks like, for the shop to Link or
   // Keep separate (openContactSuggestion).
   function clientFromIntake(p) {
-    const W = global.KhaytWebstoreOrder
-      || (() => { try { return require('../lib/webstore-order.js'); } catch (e) { return null; } })();
+    const W = webstoreApi();
     const looksLike = W.contactSuggestionOf(p, clients);
     const who = W.customerFor(p, looksLike ? [] : clients);
     if (!who) return { clientId: null, suggestion: null };
     if (who.clientId) return { clientId: who.clientId, suggestion: null };
+    // The same requester again while their first request still waits for the
+    // shop's answer: the customer made for that one, not one more duplicate.
+    const again = looksLike ? madeForPending(p, W) : null;
+    if (again) return { clientId: again.madeClientId, suggestion: { ...looksLike, madeClientId: again.madeClientId, madeAs: again.madeAs } };
     const created = { id: uid('CLI'), ...who.create, source: 'online' };
+    // What it was made as, for madeCustomerUntouched when the shop Links.
+    const { id: _madeId, ...madeAs } = created;
     clients.push(created);
-    return { clientId: created.id, suggestion: looksLike ? { ...looksLike, madeClientId: created.id } : null };
+    return { clientId: created.id, suggestion: looksLike ? { ...looksLike, madeClientId: created.id, madeAs } : null };
   }
 
-  /** The job's pending "looks like" customer, when there still is one to ask about. */
+  /**
+   * A customer an earlier import made for a request whose "looks like" is still
+   * unanswered, with this request's exact email or phone (the country kept,
+   * `phoneKey`). Null when there is none.
+   */
+  function madeForPending(p, W) {
+    const { email, phone } = W.contactOf(p);
+    const key = W.phoneKey(phone);
+    for (const o of printLog) {
+      const s = pendingSuggestion(o);
+      if (!s || !s.madeClientId || o.clientId !== s.madeClientId) continue;
+      const made = clients.find((c) => c && c.id === s.madeClientId);
+      if (!made) continue;
+      const sameEmail = email && String(made.email || '').trim().toLowerCase() === email;
+      const samePhone = key && W.phoneKey(made.phone) === key;
+      if (sameEmail || samePhone) return { madeClientId: made.id, madeAs: s.madeAs };
+    }
+    return null;
+  }
+
+  /** lib/webstore-order.js, however this file was loaded. */
+  function webstoreApi() {
+    return global.KhaytWebstoreOrder
+      || (() => { try { return require('../lib/webstore-order.js'); } catch (e) { return null; } })();
+  }
+
+  /**
+   * The job's pending "looks like" customer, when there still is one to ask
+   * about (lib/quote-followup.js contactSuggestionPending, the Mac's rule too).
+   */
   function pendingSuggestion(order) {
-    const s = order && order.contactSuggestion;
-    if (!s || !s.clientId) return null;
-    const target = clients.find((c) => c && c.id === s.clientId);
-    if (!target || target.id === order.clientId) return null;
-    return { ...s, target };
+    const F = global.KhaytQuoteFollowUp
+      || (() => { try { return require('../lib/quote-followup.js'); } catch (e) { return null; } })();
+    if (!F || !F.contactSuggestionPending(order, clients)) return null;
+    const s = order.contactSuggestion;
+    return { ...s, target: clients.find((c) => c && c.id === s.clientId) };
   }
 
   /**
@@ -2365,7 +2399,8 @@ function trackShipment(trackingNumber, carrier) {
 
   /**
    * The shop's answer. Link: the job goes on the customer it looked like, and
-   * the customer the import made for it is removed when nothing else uses it.
+   * the customer the import made for it is removed only when it is untouched
+   * and nothing else uses it; otherwise it stays, and the shop is told why.
    * Keep separate: the job stays where it is. Either way the question is gone.
    */
   function resolveContactSuggestion(orderId, link) {
@@ -2375,9 +2410,22 @@ function trackShipment(trackingNumber, carrier) {
     if (link && s) {
       const was = order.clientId;
       order.clientId = s.target.id;
-      const made = s.madeClientId && s.madeClientId === was ? s.madeClientId : '';
-      const used = made && printLog.some((o) => o && o !== order && o.clientId === made);
-      if (made && !used) clients = clients.filter((c) => c.id !== made);
+      const made = s.madeClientId && s.madeClientId === was ? clients.find((c) => c && c.id === s.madeClientId) : null;
+      if (made) {
+        // lib/webstore-order.js madeClientRemovable: the Mac's decision too.
+        const book = {
+          clients, printLog,
+          waitingList: typeof waitingList !== 'undefined' ? waitingList : [],
+          waitingListHistory: typeof waitingListHistory !== 'undefined' ? waitingListHistory : [],
+          giftCards: typeof giftCards !== 'undefined' ? giftCards : [],
+          loyaltyLedger: typeof loyaltyLedger !== 'undefined' ? loyaltyLedger : [],
+        };
+        const verdict = webstoreApi().madeClientRemovable(book, order);
+        const name = localName(made) || made.email || made.phone || '';
+        if (verdict.ok) clients = clients.filter((c) => c.id !== made.id);
+        else if (verdict.reason === 'edited') toast(t('intake.looks_like_kept_edited', { name }), 'info', 8000);
+        else toast(t('intake.looks_like_kept_used', { name }), 'info', 8000);
+      }
     }
     delete order.contactSuggestion;
     saveAll();
@@ -2775,7 +2823,7 @@ function trackShipment(trackingNumber, carrier) {
       // separate (openContactSuggestion). Never linked by the import.
       ...(suggestion ? { contactSuggestion: {
         clientId: suggestion.clientId, name: suggestion.name, matched: suggestion.matched,
-        preselect: suggestion.preselect, madeClientId: suggestion.madeClientId,
+        preselect: suggestion.preselect, madeClientId: suggestion.madeClientId, madeAs: suggestion.madeAs,
       } } : {}),
       // Which request this came from (and when the cloud filed it), as the Mac
       // stamps it: a second pass finds it instead of making it again, and the

@@ -6821,5 +6821,7 @@
   "intake.looks_like_keep": "Keep separate: this is someone else.",
   "intake.looks_like_pick": "Choose Link or Keep separate.",
   "intake.looks_like_badge": "Looks like {name}?",
+  "intake.looks_like_kept_used": "Kept {name}: it has other records.",
+  "intake.looks_like_kept_edited": "Kept {name}: it was edited after the import.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

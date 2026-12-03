@@ -113,7 +113,10 @@ test('Import: a stranger using Sara\'s email is filed on a customer of their own
   assert.equal(await importIntakeAsQuote(req('IN1', 'sara@example.com'), CLOUD), true);
   const job = global.printLog[0];
   assert.equal(job.clientId, 'CLI-new', 'not on Sara');
-  assert.deepEqual(job.contactSuggestion, { clientId: 'CLI-sara', name: 'Sara Example', matched: 'email', preselect: false, madeClientId: 'CLI-new' });
+  assert.deepEqual(job.contactSuggestion, {
+    clientId: 'CLI-sara', name: 'Sara Example', matched: 'email', preselect: false, madeClientId: 'CLI-new',
+    madeAs: { nameEn: 'A stranger', nameAr: '', email: 'sara@example.com', phone: '', source: 'online' },
+  });
   const made = global.clients.find((c) => c.id === 'CLI-new');
   assert.deepEqual([made.nameEn, made.email, made.source], ['A stranger', 'sara@example.com', 'online']);
   await tick();
@@ -182,4 +185,150 @@ test('a UAE number with Sara\'s nine digits is a new customer, asked about by no
   await takeIntakeAsQuote(req('IN6', '+971 50 123 4567'), CLOUD, true);
   assert.equal(global.printLog[0].clientId, 'CLI-new');
   assert.equal('contactSuggestion' in global.printLog[0], false);
+});
+
+test('Link keeps the made customer when the shop edited it since, and says so', async () => {
+  const { toasts } = stubApp([{ ...SARA }]);
+  const I = require('../renderer/integrations.js');
+  await I.importIntakeAsQuote(req('IN7', 'sara@example.com'), CLOUD);
+  const made = global.clients.find((c) => c.id === 'CLI-new');
+  made.notes = 'Asked for a call back';
+  made.rev = 2; made.updatedAt = '2026-12-03T10:00:00Z';
+  I.resolveContactSuggestion(global.printLog[0].id, true);
+  assert.equal(global.printLog[0].clientId, 'CLI-sara');
+  assert.ok(global.clients.some((c) => c.id === 'CLI-new'), 'the edit is not thrown away');
+  assert.match(toasts[toasts.length - 1][0], /intake\.looks_like_kept_edited/);
+});
+
+test('… and the save\'s own rev/updatedAt are not an edit: removed', async () => {
+  stubApp([{ ...SARA }]);
+  const I = require('../renderer/integrations.js');
+  await I.importIntakeAsQuote(req('IN8', 'sara@example.com'), CLOUD);
+  Object.assign(global.clients.find((c) => c.id === 'CLI-new'), { rev: 1, updatedAt: '2026-12-03T10:00:00Z' });
+  I.resolveContactSuggestion(global.printLog[0].id, true);
+  assert.deepEqual(global.clients.map((c) => c.id), ['CLI-sara']);
+});
+
+for (const [what, give] of [
+  ['a gift card', () => { global.giftCards = [{ id: 'GC1', issuedTo: 'CLI-new', balance: 50 }]; }],
+  ['a loyalty row', () => { global.loyaltyLedger = [{ id: 'L1', clientId: 'CLI-new', points: 10 }]; }],
+  ['a waiting-list entry', () => { global.waitingList = [{ id: 'W1', clientId: 'CLI-new' }]; }],
+  ['another job', () => { global.printLog.push({ id: 'J-other', clientId: 'CLI-new', status: 'completed' }); }],
+]) {
+  test(`Link keeps the made customer when ${what} uses it, and says it has other records`, async () => {
+    const { toasts } = stubApp([{ ...SARA }]);
+    const I = require('../renderer/integrations.js');
+    await I.importIntakeAsQuote(req('IN9', 'sara@example.com'), CLOUD);
+    give();
+    try {
+      I.resolveContactSuggestion(global.printLog[0].id, true);
+      assert.equal(global.printLog[0].clientId, 'CLI-sara');
+      assert.ok(global.clients.some((c) => c.id === 'CLI-new'));
+      assert.match(toasts[toasts.length - 1][0], /intake\.looks_like_kept_used/);
+    } finally { delete global.giftCards; delete global.loyaltyLedger; delete global.waitingList; }
+  });
+}
+
+test('the same unconfirmed requester again reuses the customer made for them, not a new duplicate', async () => {
+  stubApp([{ ...SARA }]);
+  let n = 0;
+  global.uid = (p) => `${p}-${++n}`;
+  let q = 0;
+  global.nextQuoteSeq = () => String(++q).padStart(4, '0');
+  const { takeIntakeAsQuote } = require('../renderer/integrations.js');
+  await takeIntakeAsQuote(req('IN10', 'sara@example.com'), CLOUD, true);
+  await takeIntakeAsQuote(req('IN11', 'SARA@example.com'), CLOUD, true);
+  const byIntake = (id) => global.printLog.find((o) => o.intakeId === id);
+  const a = byIntake('IN10'), b = byIntake('IN11');
+  assert.ok(a.clientId && a.clientId !== 'CLI-sara');
+  assert.equal(b.clientId, a.clientId, 'one made customer for both');
+  assert.equal(b.contactSuggestion.madeClientId, a.clientId);
+  assert.equal(global.clients.length, 2);
+  // Linking the first keeps it (the second still uses it); linking the second removes it.
+  const I = require('../renderer/integrations.js');
+  I.resolveContactSuggestion(a.id, true);
+  assert.ok(global.clients.some((c) => c.id === b.clientId));
+  const made = b.clientId;
+  I.resolveContactSuggestion(b.id, true);
+  assert.equal(global.clients.some((c) => c.id === made), false);
+});
+
+test('… by phone with the country kept, and only while the first is still unanswered', async () => {
+  stubApp([{ ...SARA }]);
+  let n = 0;
+  global.uid = (p) => `${p}-${++n}`;
+  let q = 0;
+  global.nextQuoteSeq = () => String(++q).padStart(4, '0');
+  const I = require('../renderer/integrations.js');
+  const job = (id) => global.printLog.find((o) => o.intakeId === id);
+  await I.takeIntakeAsQuote(req('IN12', '0501234567'), CLOUD, true);
+  await I.takeIntakeAsQuote(req('IN13', '+966 50 123 4567'), CLOUD, true);
+  assert.equal(job('IN13').clientId, job('IN12').clientId);
+  I.resolveContactSuggestion(job('IN12').id, false);
+  I.resolveContactSuggestion(job('IN13').id, false);
+  await I.takeIntakeAsQuote(req('IN14', '0501234567'), CLOUD, true);
+  assert.notEqual(job('IN14').clientId, job('IN12').clientId, 'answered: a new request is asked about afresh');
+});
+
+// --- the shared helpers the Mac calls too ------------------------------------
+
+const MADE_AS = { nameEn: 'A stranger', nameAr: '', email: 'sara@example.com', phone: '', source: 'online' };
+const madeBook = (extra) => {
+  const job = { id: 'Q1', clientId: 'CLI-sara', contactSuggestion: { clientId: 'CLI-sara', matched: 'email', madeClientId: 'CLI-m', madeAs: MADE_AS } };
+  return { job, store: { clients: [{ ...SARA }, { id: 'CLI-m', ...MADE_AS }], printLog: [job], ...extra } };
+};
+
+test('madeClientRemovable: untouched and unused, before or after the job moves', () => {
+  const { job, store } = madeBook();
+  assert.deepEqual(W.madeClientRemovable(store, job), { ok: true, reason: '' });
+  job.clientId = 'CLI-m';
+  assert.deepEqual(W.madeClientRemovable(store, job), { ok: true, reason: '' }, 'the job itself never counts as a use');
+});
+
+test('madeClientRemovable: used, edited, gone, none', () => {
+  let b = madeBook();
+  b.store.printLog.push({ id: 'J2', clientId: 'CLI-m' });
+  assert.deepEqual(W.madeClientRemovable(b.store, b.job), { ok: false, reason: 'used' });
+  for (const extra of [
+    { giftCards: [{ id: 'G', issuedTo: 'CLI-m', balance: 0 }] },
+    { loyaltyLedger: [{ id: 'L', clientId: 'CLI-m' }] },
+    { waitingList: [{ id: 'W', clientId: 'CLI-m' }] },
+    { waitingListHistory: [{ id: 'WH', clientId: 'CLI-m' }] },
+  ]) {
+    b = madeBook(extra);
+    assert.equal(W.madeClientRemovable(b.store, b.job).reason, 'used', JSON.stringify(extra));
+  }
+  b = madeBook();
+  b.store.clients[1].communicationLog = [{ at: '2026-12-03', text: 'called' }];
+  assert.equal(W.madeClientRemovable(b.store, b.job).ok, false);
+  b = madeBook();
+  b.store.clients[1].address = 'Riyadh';
+  assert.deepEqual(W.madeClientRemovable(b.store, b.job), { ok: false, reason: 'edited' });
+  b = madeBook();
+  b.store.clients.pop();
+  assert.deepEqual(W.madeClientRemovable(b.store, b.job), { ok: false, reason: 'gone' });
+  assert.deepEqual(W.madeClientRemovable({}, { id: 'x' }), { ok: false, reason: 'none' });
+});
+
+test('madeCustomerUntouched: rev/updatedAt are the save\'s, any other change is an edit', () => {
+  assert.equal(W.madeCustomerUntouched({ id: 'C', ...MADE_AS, rev: 3, updatedAt: 'x' }, MADE_AS), true);
+  assert.equal(W.madeCustomerUntouched({ id: 'C', ...MADE_AS, tags: ['vip'] }, MADE_AS), false);
+  assert.equal(W.madeCustomerUntouched({ id: 'C', ...MADE_AS, nameEn: 'Renamed' }, MADE_AS), false);
+  assert.equal(W.madeCustomerUntouched({ id: 'C', ...MADE_AS }, null), false, 'no snapshot: never "untouched"');
+});
+
+test('quote follow-ups skip a job whose "looks like" is unanswered (lib/quote-followup.js, one rule for both apps)', () => {
+  const F = require('../lib/quote-followup.js');
+  const sug = { clientId: 'CLI-sara', madeClientId: 'CLI-m' };
+  assert.equal(F.contactSuggestionPending({ clientId: 'CLI-m', contactSuggestion: sug }), true);
+  assert.equal(F.contactSuggestionPending({ clientId: 'CLI-m', contactSuggestion: sug }, [SARA]), true);
+  assert.equal(F.contactSuggestionPending({ clientId: 'CLI-m', contactSuggestion: sug }, []), false, 'its customer deleted: nobody to ask about');
+  assert.equal(F.contactSuggestionPending({ clientId: 'CLI-sara', contactSuggestion: sug }), false, 'linked');
+  assert.equal(F.contactSuggestionPending({ clientId: 'CLI-m' }), false);
+  const now = Date.parse('2026-12-03T12:00:00Z');
+  const quote = { id: 'Q', status: 'quote', clientId: 'CLI-m', quoteSentAt: '2026-11-30T12:00:00Z', quoteExpiresAt: '2026-12-05' };
+  const settings = { quoteFollowUp: { enabled: true } };
+  assert.equal(F.selectQuotesDueForFollowUp([quote], settings, now).length, 1, 'due without a suggestion');
+  assert.equal(F.selectQuotesDueForFollowUp([{ ...quote, contactSuggestion: sug }], settings, now, [SARA]).length, 0);
+  assert.equal(F.selectQuotesDueForFollowUp([{ ...quote, contactSuggestion: sug }], settings, now).length, 0, 'the Mac\'s three-argument call skips it too');
 });
