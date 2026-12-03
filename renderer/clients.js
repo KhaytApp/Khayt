@@ -1120,6 +1120,18 @@ function openClientEditor(clientId = null) {
         toast(t('ce.need_name'), 'error');
         return false;
       }
+      // Under ZATCA the customer's VAT number is printed on their invoices: a Saudi one is 15
+      // digits, the first and the last a 3 (lib/invoice-document.js isValidSaudiVat). A malformed
+      // one is said here, at the field, rather than silently left off the invoice (#2930 read).
+      const vatTyped = String(draft.vat || '').trim();
+      draft.vat = vatTyped;
+      if (settings.enableZatca && vatTyped && typeof KhaytInvoiceDocument !== 'undefined'
+          && KhaytInvoiceDocument.isValidSaudiVat && !KhaytInvoiceDocument.isValidSaudiVat(vatTyped)) {
+        const field = modal.querySelector('[data-f="vat"]');
+        if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+        toast(t('ce.vat_invalid'), 'error');
+        return false;
+      }
       draft.defaultDiscount = Math.min(100, Math.max(0, num(draft.defaultDiscount, 0)));
       draft.recurring = {
         enabled:  modal.querySelector('#recEnabled').checked,

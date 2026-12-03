@@ -494,35 +494,85 @@ test('every language names the stamps', () => {
   }
 });
 
-// ── feature review, Dec 3: what the invoice is called, and the buyer's numbers ──
+// ── feature review, Dec 3 (+ #2930 read): what the invoice is called, and the buyer's numbers ──
 
+const D = require('../lib/invoice-document');
 const titleOf = (html) => { const m = html.match(/<div class="title">([^<]*)</); return m ? m[1] : ''; };
+const titleArOf = (html) => { const m = html.match(/<div class="title-ar[^"]*">([^<]*)</); return m ? m[1] : ''; };
 const B2B = { id: 'C2', name: 'Acme Trading', phone: '+966 50 111 2222', cr: '1010123456', vat: '300000000000003' };
+const ZATCA = Object.assign({}, SHOP, { enableZatca: true });
+const billTo = (html) => html.match(/<div class="bill-to">[\s\S]*?<\/div>\s*<\/div>/)[0];
 
-test('under ZATCA: a buyer with a VAT number gets a "Tax invoice"; one without gets a "Simplified tax invoice"', () => {
-  const zatca = Object.assign({}, SHOP, { enableZatca: true });
-  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: zatca, clients: [B2B] })), 'Tax invoice');
-  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C1' }), { settings: zatca, clients: [ACME] })), 'Simplified tax invoice');
-  assert.equal(titleOf(render(Object.assign({}, ORDER), { settings: zatca, clients: [] })), 'Simplified tax invoice', 'a walk-in is B2C');
+test('the title is the type the ZATCA XML reports: simplified today, whoever the buyer is', () => {
+  // renderer/invoicing.js writes InvoiceTypeCode 0200000 (simplified) for every invoice; the
+  // title must never say "Tax invoice" on one reported as simplified.
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'invoicing.js'), 'utf8');
+  assert.match(src, /0200000/, 'the XML still reports simplified');
+  assert.doesNotMatch(src, /0100000/, 'if the XML ever reports standard, this test and the title rule change together');
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: ZATCA, clients: [B2B] })), 'Simplified tax invoice', 'a buyer with a VAT number too');
+  assert.equal(titleOf(render(Object.assign({}, ORDER), { settings: ZATCA, clients: [] })), 'Simplified tax invoice');
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2', invoiceType: 'standard' }), { settings: ZATCA, clients: [B2B] })), 'Tax invoice', 'only a job issued as standard (Phase 2)');
+  assert.equal(D.invoiceTitleKeyOf({}, ZATCA), 'doc.simplified_tax_invoice');
 });
 
 test('a shop without ZATCA still prints "Invoice"', () => {
   assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [B2B] })), 'Invoice');
 });
 
-test('the buyer\'s CR and VAT number print under their name when the customer record holds them, isolated for Arabic', () => {
-  const html = render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [B2B] });
-  const block = html.match(/<div class="bill-to">[\s\S]*?<\/div>\s*<\/div>/)[0];
-  assert.match(block, /<bdi>CR 1010123456<\/bdi>/);
-  assert.match(block, /<bdi>VAT 300000000000003<\/bdi>/);
-  const none = render(Object.assign({}, ORDER, { clientId: 'C1' }), { settings: SHOP, clients: [ACME] });
-  assert.doesNotMatch(none.match(/<div class="bill-to">[\s\S]*?<\/div>\s*<\/div>/)[0], /CR |VAT /, 'nothing printed for a customer without them');
+test('Arabic and bilingual: the second title is the Arabic simplified tax invoice', () => {
+  const html = render(Object.assign({}, ORDER), { settings: ZATCA, clients: [] });
+  assert.equal(titleArOf(html), 'فاتورة ضريبية مبسطة');
 });
 
-test('both titles exist in all nine languages', () => {
+test('the buyer\'s CR and VAT number print under their name, isolated for Arabic', () => {
+  const block = billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [B2B] }));
+  assert.match(block, /<bdi>CR 1010123456<\/bdi>/);
+  assert.match(block, /<bdi>VAT 300000000000003<\/bdi>/);
+  const none = billTo(render(Object.assign({}, ORDER, { clientId: 'C1' }), { settings: SHOP, clients: [ACME] }));
+  assert.doesNotMatch(none, /CR |VAT /, 'nothing printed for a customer without them');
+});
+
+test('a reprint after the customer\'s record changes prints what was issued (the stamp)', () => {
+  const order = Object.assign({}, ORDER, { clientId: 'C2' });
+  D.stampInvoiceParty(order, B2B, ZATCA);
+  assert.deepEqual(order.invoiceBuyer, { cr: '1010123456', vat: '300000000000003' });
+  assert.equal(order.invoiceType, 'simplified');
+  const edited = Object.assign({}, B2B, { vat: '311111111111113', cr: '' });
+  const block = billTo(render(order, { settings: ZATCA, clients: [edited] }));
+  assert.match(block, /VAT 300000000000003/, 'the VAT number it was issued with');
+  assert.doesNotMatch(block, /311111111111113/);
+  D.stampInvoiceParty(order, edited, ZATCA);
+  assert.equal(order.invoiceBuyer.vat, '300000000000003', 'a stamped invoice is never re-stamped');
+  // An invoice issued before the stamp existed reads the record, as it always did.
+  assert.match(billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [edited] })), /VAT 311111111111113/);
+});
+
+test('under ZATCA a malformed VAT number is never printed (15 digits, 3…3)', () => {
+  assert.equal(D.isValidSaudiVat('300000000000003'), true);
+  for (const bad of ['30000000000003', '3000000000000033', '100000000000003', '300000000000001', '3000000000O0003', '']) assert.equal(D.isValidSaudiVat(bad), false, bad);
+  const bad = Object.assign({}, B2B, { vat: '12345' });
+  assert.doesNotMatch(billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: ZATCA, clients: [bad] })), /VAT 12345/);
+  assert.match(billTo(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [bad] })), /VAT 12345/, 'elsewhere it prints as entered');
+  assert.deepEqual(D.buyerPartyOf(bad, ZATCA), { cr: '1010123456', vat: '' });
+});
+
+test('a ZATCA credit note mirrors the invoice it reverses: a simplified tax credit note', () => {
+  const R = require('../lib/invoice-reversal');
+  const t = (k) => ({ 'doc.credit_note': 'Credit Note', 'doc.simplified_tax_credit_note': 'Simplified tax credit note', 'doc.tax_credit_note': 'Tax credit note' }[k] || k);
+  const note = { id: 'n1', amount: 10, issuedAt: '2026-12-03T00:00:00.000Z' };
+  const zatca = R.creditNoteHtml({ id: 'J', project: 'P' }, note, { t, settings: { enableZatca: true } }).html;
+  assert.match(zatca, /<div class="title"[^>]*>Simplified tax credit note</);
+  const plain = R.creditNoteHtml({ id: 'J', project: 'P' }, note, { t, settings: {} }).html;
+  assert.match(plain, /<div class="title"[^>]*>Credit Note</);
+});
+
+test('the titles and the VAT message exist in all nine languages', () => {
   for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     require(`../renderer/locales/${lang}.js`);
     const L = globalThis.KhaytLocales[lang];
-    for (const k of ['doc.tax_invoice', 'doc.simplified_tax_invoice']) assert.ok(typeof L[k] === 'string' && L[k].trim(), `${lang} ${k}`);
+    for (const k of ['doc.tax_invoice', 'doc.simplified_tax_invoice', 'doc.tax_credit_note', 'doc.simplified_tax_credit_note', 'ce.vat_invalid']) {
+      assert.ok(typeof L[k] === 'string' && L[k].trim(), `${lang} ${k}`);
+    }
   }
+  assert.equal(globalThis.KhaytLocales.ar['doc.simplified_tax_credit_note'], 'إشعار دائن ضريبي مبسط');
 });

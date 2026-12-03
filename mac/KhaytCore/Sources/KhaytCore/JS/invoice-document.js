@@ -174,13 +174,58 @@ function isolate(text, escape) {
  * name the buyer's VAT number (feature review, Dec 3). Written as the shop's own are in the header
  * ("CR …", "VAT …"), each isolated so it keeps its direction in Arabic.
  */
-function buyerIdLine(client, escape) {
-  const c = client || {};
+function buyerIdLine(party, escape) {
+  const c = party || {};
   const bits = [
     String(c.cr || '').trim() ? `CR ${String(c.cr).trim()}` : '',
     String(c.vat || '').trim() ? `VAT ${String(c.vat).trim()}` : '',
   ].filter(Boolean).map((bit) => isolate(bit, escape)).join(' \u00b7 ');
   return bits ? `<div class="name-sub">${bits}</div>` : '';
+}
+
+/** A Saudi VAT number: 15 digits, the first and the last a 3 (ZATCA). */
+function isValidSaudiVat(v) {
+  return /^3\d{13}3$/.test(String(v == null ? '' : v).trim());
+}
+
+/**
+ * The buyer's numbers as an invoice prints them: { cr, vat }, each '' when there is none. Under
+ * ZATCA a VAT number that is not a Saudi one (15 digits, 3…3) is left off: printed, it would name
+ * a buyer registration that does not exist (#2930 read). Elsewhere it prints as entered.
+ */
+function buyerPartyOf(client, settings) {
+  const c = client || {};
+  const vat = String(c.vat || '').trim();
+  return {
+    cr: String(c.cr || '').trim(),
+    vat: settings && settings.enableZatca && vat && !isValidSaudiVat(vat) ? '' : vat,
+  };
+}
+
+/**
+ * Stamp on the job, WHEN ITS INVOICE IS ISSUED (its number given), what the invoice says about the
+ * buyer and its kind, so a reprint after the customer's record changes still prints what was
+ * issued (#2930 read). `invoiceBuyer` { cr, vat } (as buyerPartyOf has them) and, under ZATCA,
+ * `invoiceType`: 'simplified', the type the ZATCA XML reports today (renderer/invoicing.js;
+ * 'standard' comes with Phase 2, and with it the "Tax invoice" title). Stamps once: an invoice
+ * already stamped is never changed. Returns the order.
+ */
+function stampInvoiceParty(order, client, settings) {
+  if (!order || typeof order !== 'object') return order;
+  if (!order.invoiceBuyer || typeof order.invoiceBuyer !== 'object') order.invoiceBuyer = buyerPartyOf(client, settings);
+  if (settings && settings.enableZatca && !order.invoiceType) order.invoiceType = 'simplified';
+  return order;
+}
+
+/**
+ * What the invoice is called, by the type the ZATCA XML reports for it (#2930 read: the title must
+ * never say "Tax invoice" on an invoice reported as simplified). Under ZATCA: 'standard' →
+ * doc.tax_invoice, anything else (the stamp, or today's default) → doc.simplified_tax_invoice.
+ * Without ZATCA: doc.invoice.
+ */
+function invoiceTitleKeyOf(order, settings) {
+  if (!(settings && settings.enableZatca)) return 'doc.invoice';
+  return order && order.invoiceType === 'standard' ? 'doc.tax_invoice' : 'doc.simplified_tax_invoice';
 }
 
 function contactLine(client, escape) {
@@ -484,13 +529,8 @@ function invoiceHtml(order, ctx) {
   // reason for the doc.* vocabulary — a label the second language cannot be
   // looked up in is a label that language cannot print.
   const L2 = (key, vars) => [t(key, vars), bi ? i18n.tIn(docLang.secondary, key, vars) : ""];
-  // What the invoice is called (feature review, Dec 3). Under ZATCA it is a TAX invoice: a
-  // standard one when the buyer has a VAT number on record (B2B), else a simplified one (B2C).
-  // Any other shop prints "Invoice" as before: the two titles are the Saudi forms.
-  const buyerForTitle = order.clientId ? (clients || []).find((c) => c && c.id === order.clientId) : null;
-  const invoiceTitleKey = settings.enableZatca
-    ? (buyerForTitle && String(buyerForTitle.vat || '').trim() ? 'doc.tax_invoice' : 'doc.simplified_tax_invoice')
-    : 'doc.invoice';
+  // What the invoice is called: by the type its ZATCA XML reports (invoiceTitleKeyOf).
+  const invoiceTitleKey = invoiceTitleKeyOf(order, settings);
   const rate = vatRate || 15;
   // A shop that adds tax on top prints it as a line ADDED to the subtotal, not
   // "(incl.)": the total is price + tax there (`invoiceSummary().addsTax`), and
@@ -574,7 +614,10 @@ function invoiceHtml(order, ctx) {
   const billToName = clientName || project || t('inv.walk_in');
   const billToSub  = billToName === t('inv.walk_in')
     ? `<div class="name-sub">${t("doc.no_specific_client")}</div>`
-    : (linkedClient ? renderClientSub(linkedClient) + buyerIdLine(linkedClient, escapeHtml) : '');
+    // The buyer's numbers as stamped when the invoice was issued; an invoice issued before the
+    // stamp existed reads the customer's record as it always did.
+    : (linkedClient ? renderClientSub(linkedClient)
+        + buyerIdLine(order.invoiceBuyer && typeof order.invoiceBuyer === 'object' ? order.invoiceBuyer : buyerPartyOf(linkedClient, settings), escapeHtml) : '');
   // The job's own name, when the bill-to is now the customer rather than it.
   // Dropping it would take the one line saying WHAT was made off a document
   // whose line items are individual parts.
@@ -1002,7 +1045,8 @@ function invoiceHtml(order, ctx) {
   return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals),
            selector: NUMERAL_SELECTOR };
 }
-const api = { invoiceHtml, invoiceSummary, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR };
+const api = { invoiceHtml, invoiceSummary, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
+  isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

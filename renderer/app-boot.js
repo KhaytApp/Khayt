@@ -785,6 +785,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!order.invoiceNum) {
               order.invoiceNum = nextInvoiceNumber();
               order.invoiceNumber = order.invoiceNum;
+              if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(order);
               saveAll();
             }
             fireWebhook('quote_approved', { orderId: id, project: order.project, client: order.client });

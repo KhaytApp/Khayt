@@ -27,6 +27,16 @@ function nextInvoiceNumber() {
    menu or the batch bar, kept no number and its invoice printed the quote's id.
    A number already there (either spelling) is kept, so calling it again never
    uses up a second one. Returns true when it took a new number. */
+/**
+ * The moment an invoice is issued (its number given): stamp what it says about the buyer and its
+ * kind on the job (lib/invoice-document.js stampInvoiceParty), so a reprint prints what was issued.
+ */
+function stampIssuedInvoice(order) {
+  if (!order || typeof KhaytInvoiceDocument === 'undefined' || !KhaytInvoiceDocument.stampInvoiceParty) return;
+  const client = order.clientId && typeof clients !== 'undefined' ? clients.find((c) => c && c.id === order.clientId) : null;
+  KhaytInvoiceDocument.stampInvoiceParty(order, client, typeof settings !== 'undefined' ? settings : {});
+}
+
 function ensureOrderInvoiceNumber(order, newStatus) {
   if (!order || order.status !== 'quote' || newStatus === 'quote' || newStatus === 'cancelled') return false;
   const had = order.invoiceNum || order.invoiceNumber;
@@ -37,6 +47,7 @@ function ensureOrderInvoiceNumber(order, newStatus) {
   }
   order.invoiceNum = nextInvoiceNumber();
   order.invoiceNumber = order.invoiceNum;
+  stampIssuedInvoice(order);
   return true;
 }
 /* Separate quote sequence so two quotes never collide on id (Bug A).
@@ -128,6 +139,7 @@ function approveQuote(orderId) {
   if (!order.invoiceNum) {
     order.invoiceNum = nextInvoiceNumber();
     order.invoiceNumber = order.invoiceNum;
+    stampIssuedInvoice(order);
   }
   if (!order.statusHistory) order.statusHistory = [];
   order.statusHistory.push({ status: 'pending', at: new Date().toISOString() });

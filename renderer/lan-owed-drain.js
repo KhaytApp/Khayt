@@ -45,6 +45,7 @@
         if (!order.invoiceNum && typeof nextInvoiceNumber === 'function') {
           order.invoiceNum = nextInvoiceNumber();
           order.invoiceNumber = order.invoiceNum;
+          if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(order);
         }
         if (typeof fireWebhook === 'function') {
           await fireWebhook('quote_approved', { orderId: order.id, project: order.project, client: order.client }, { id: e.id });

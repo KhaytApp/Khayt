@@ -52,6 +52,7 @@
   const QuotePage = () => req('KhaytLanQuotePage', './lan-quote-page.js');
   // Printed outside Khayt (Figma page 29, frame 6). Loaded lazily: a host
   // whose bundle does not carry it answers "not served" rather than failing.
+  const InvoiceDocument = () => { try { return req('KhaytInvoiceDocument', './invoice-document.js'); } catch (_) { return null; } };
   const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
 
   /** The shop's calendar day for a moment — never UTC's. */
@@ -390,6 +391,12 @@
           const n = N.allocateInvoiceNumber(settingsOut, new Date(nowOf(ctx)).getFullYear(), log);
           updated.invoiceNum = n;
           updated.invoiceNumber = n;
+          // Issued here: stamp the buyer and the kind (lib/invoice-document.js stampInvoiceParty).
+          const D = InvoiceDocument();
+          if (D && D.stampInvoiceParty) {
+            const client = updated.clientId ? list(cur, 'clients').find((c) => c && c.id === updated.clientId) : null;
+            D.stampInvoiceParty(updated, client, (cur && cur.settings) || {});
+          }
         }
       } else if (updated.status === 'quote' && (updated.invoiceNum || updated.invoiceNumber)) {
         const had = updated.invoiceNum || updated.invoiceNumber;
