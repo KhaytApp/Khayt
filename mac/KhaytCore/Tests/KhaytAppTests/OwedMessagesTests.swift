@@ -316,6 +316,78 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// #2926 read, 3 and 5: the early rungs need a wake, ONE for a burst,
+    /// timed from the write, and a test must never arm a real one.
+    @Test("a failure arms one wake at its first rung, timed from the write; a burst arms no second")
+    @MainActor func oneWakeAtTheRung() async throws {
+        let root = try await Self.movedBook()
+        try await withPerfBook(root) { shop, _ in
+            let start = Date()
+            var clock = start
+            shop.owedNow = { clock }
+            var waits: [Double] = []
+            shop.owedWakeScheduler = { ms, _ in waits.append(ms) }
+            await shop.drainOwedMessages { _ in false }
+            #expect(waits.count == 1, "no wake for the 1-minute rung: \(waits)")
+            if let w = waits.first { #expect(w >= 60_000 && w <= 61_000, "wait \(w)") }
+            // A burst of moves draining inside that minute: no second wake.
+            for _ in 0..<3 {
+                clock = clock.addingTimeInterval(5)
+                await shop.drainOwedMessages { _ in false }
+            }
+            #expect(waits.count == 1, "a wake per drain: \(waits)")
+            await shop.settleLibraryWrites()
+        }
+    }
+
+    @Test("one pending wake: the same or a later due time arms nothing new; an earlier one does")
+    @MainActor func wakeIsDeduplicated() async {
+        let shop = Shop()
+        var waits: [Double] = []
+        shop.owedWakeScheduler = { ms, _ in waits.append(ms) }
+        shop.wakeOwedDrain(at: 60_000, now: 0)
+        shop.wakeOwedDrain(at: 60_000, now: 1_000)
+        shop.wakeOwedDrain(at: 300_000, now: 2_000)
+        #expect(waits.count == 1, "\(waits)")
+        shop.wakeOwedDrain(at: 30_000, now: 3_000)
+        #expect(waits.count == 2, "an earlier rung must still get its wake: \(waits)")
+    }
+
+    /// #2926 read, 5: isDue must read the effect as the book holds it NOW.
+    /// Drain D is slow on p; meanwhile drain A fails i (its next rung a
+    /// minute away); D reaches i in the list it began with, where i still
+    /// looks due, and must not send it.
+    @Test("isDue reads the live effect: a message another drain just failed is not sent again at once")
+    @MainActor func isDueReadsLive() async throws {
+        var root = try await Self.movedBook()
+        guard case .object(var settings)? = root["settings"], case .array(var list)? = settings["lanOwed"],
+              case .object(let first)? = list.first else { Issue.record("nothing owed"); return }
+        var second = first
+        second["id"] = .string("J1:second")
+        second["effects"] = .array([.object(["type": .string("telegram"), "newStatus": .string("completed"),
+                                             "id": .string("owed_second_telegram")])])
+        list.append(.object(second))
+        settings["lanOwed"] = .array(list)
+        root["settings"] = .object(settings)
+        try await withPerfBook(root) { shop, _ in
+            var sends = 0
+            var other: Task<Void, Never>?
+            var slow: (@MainActor (Shop.OwedSend) async -> Bool)!
+            slow = { _ in
+                sends += 1
+                if other == nil {
+                    // Drain A fails everything it can reach (i), while D is on p.
+                    other = Task { await shop.drainOwedMessages { _ in sends += 1; return false } }
+                    await other?.value
+                }
+                return true
+            }
+            await shop.drainOwedMessages(send: slow)
+            #expect(sends == 2, "i was sent again inside its first rung: \(sends) sends")
+            await shop.settleLibraryWrites()
+        }
+    }
+
     @Test("an owed WhatsApp update keeps only what its milestone reads of the old job, not the job")
     func whatsAppKeepsFourFields() {
         let job: JSONValue = .object(["id": .string("J1"), "status": .string("printing"), "clientName": .string("Nouf"),

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import KhaytCore
 
 /// Integrations sent from this Mac: texts through the shop's SMS provider,
@@ -339,42 +340,70 @@ extension Shop {
                     went = await deliver(.whatsApp(before: e["before"], jobId: orderId))
                 }
                 } catch { continue }
+                // The switch turned on while this was being sent: the sender's
+                // refusal is the gate's, not the provider's. Held, no try used
+                // (#2926 read, 4), as `recordFailure` holds a blocked send.
+                if !went, !gateOpen(type) { continue }
                 if went { done.append(id) } else { failed.append(id) }
             }
         }
         guard !done.isEmpty || !failed.isEmpty else { return }
         var gaveUp = 0
         var nextDue: Double?
+        var writtenAt = nowMs
         _ = await updateSettingsOnDisk { s in
+            // NOW, at the write (#2926 read, 2): a slow drain offline would
+            // otherwise put the first rung already in the past.
+            writtenAt = self.owedNow().timeIntervalSince1970 * 1000
+            // What WENT is marked done first and stays marked whatever the
+            // failures do (#2926 read, 1): a throw recording them dropped the
+            // done marks too, and sent messages went out again.
+            guard case .object(var next) = try await engine.lanOwedMarkDone(settings: .object(s), ids: done) else { return }
             // The senders say only "went" or "not": a failure is a `network`
             // outcome, retried on the ladder. (A provider's permanent refusal
             // is told apart when the senders report their status — M12.)
-            var settings: JSONValue = .object(s)
             if !failed.isEmpty {
-                settings = try await engine.lanOwedRecordFailures(settings: settings, ids: failed,
-                                                                 outcome: .object(["kind": .string("network")]), nowMs: nowMs)
-                if case .object(let after) = settings {
-                    gaveUp = Self.owedEffects(after).filter { failed.contains($0.id) && $0.failed }.count
+                do {
+                    if case .object(let after) = try await engine.lanOwedRecordFailures(
+                        settings: .object(next), ids: failed,
+                        outcome: .object(["kind": .string("network")]), nowMs: writtenAt) {
+                        next = after
+                        gaveUp = Self.owedEffects(after).filter { failed.contains($0.id) && $0.failed }.count
+                    }
+                } catch {
+                    // Left owed, untouched: tried again on the next drain.
+                    Self.owedLog.error("owed failures not recorded: \(String(describing: error), privacy: .public)")
                 }
             }
-            guard case .object(let next) = try await engine.lanOwedMarkDone(settings: settings, ids: done) else { return }
             s = next
             nextDue = try? await engine.lanOwedNextDueAt(settings: .object(next))
         }
         // The ladder's early rungs (1 min, 5 min) come before the next
-        // integrations pass: a one-off wake keeps them, as for webhooks.
-        if let nextDue, nextDue - nowMs <= 600_000 {
-            let wait = max(1_000, nextDue - nowMs + 500)
-            Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(Int(wait)))
-                await self?.drainOwedMessages()
-            }
+        // integrations pass: a wake keeps them, as for webhooks — ONE pending
+        // wake, the earliest (#2926 read, 3).
+        if let nextDue, nextDue - writtenAt <= 600_000 {
+            wakeOwedDrain(at: nextDue, now: writtenAt)
         }
         // Given up, and SAID: kept in `lanOwed` as failed, in the shape the
         // shared retry ladder uses (`failed: {at, reason}`), for the coming
         // "couldn't send" list; never dropped quietly (#2899 review, minor).
         if gaveUp > 0 {
             moveProblem = words.callIt("mac.owed_gave_up", ["n": .number(Double(gaveUp))])
+        }
+    }
+
+    nonisolated static let owedLog = Logger(subsystem: "app.khayt.mac", category: "owed-messages")
+
+    /// One pending wake for the owed drain, at the earliest due time asked
+    /// for: a burst of moves arms one, not one each.
+    func wakeOwedDrain(at dueMs: Double, now: Double) {
+        if let pending = owedWakeAt, pending <= dueMs { return }
+        owedWakeAt = dueMs
+        let wait = max(1_000, dueMs - now + 500)
+        owedWakeScheduler(wait) { [weak self] in
+            guard let self else { return }
+            self.owedWakeAt = nil
+            await self.drainOwedMessages()
         }
     }
 
