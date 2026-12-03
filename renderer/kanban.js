@@ -98,6 +98,13 @@ function sortColumnOrders(items, status) {
   });
 }
 
+/** Is the card being dragged a job from a column other than `status`? */
+function kanbanDragFromOtherColumn(status) {
+  if (!_kanbanDraggingId) return false;
+  const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && x.id === _kanbanDraggingId);
+  return !!o && o.status !== status;
+}
+
 function setupKanbanDrag() {
   _kanbanDraggingId = null;
   const cols = ['pending', 'on_hold', 'printing', 'post', 'qc', 'completed'];
@@ -114,6 +121,7 @@ function setupKanbanDrag() {
       });
       card.addEventListener('dragend', () => {
         card.classList.remove('dragging');
+        document.querySelectorAll('.kanban-col-drop').forEach((el) => el.classList.remove('kanban-col-drop'));
         container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
         container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
         _kanbanDraggingId = null;
@@ -125,6 +133,8 @@ function setupKanbanDrag() {
       e.dataTransfer.dropEffect = 'move';
       container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
       container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
+      // From another column: the whole column is the target (a move to this stage), not a slot.
+      if (kanbanDragFromOtherColumn(status)) { container.classList.add('kanban-col-drop'); return; }
       const target = e.target.closest('.kanban-card[draggable="true"]');
       if (!target || target.dataset.orderId === _kanbanDraggingId) return;
       target.classList.add('kanban-drag-over');
@@ -141,6 +151,7 @@ function setupKanbanDrag() {
 
     container.addEventListener('dragleave', (e) => {
       if (!container.contains(e.relatedTarget)) {
+        container.classList.remove('kanban-col-drop');
         container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
         container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
       }
@@ -150,7 +161,17 @@ function setupKanbanDrag() {
       e.preventDefault();
       container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
       container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
+      container.classList.remove('kanban-col-drop');
       if (!_kanbanDraggingId) return;
+      // DROPPED ON ANOTHER COLUMN: the job moves to that stage, by the same path as the card's
+      // menu (updateStatus: the stage rules, the actual time and grams on completing, Undo).
+      // Dragging between columns did nothing before (feature review, Dec 3).
+      if (kanbanDragFromOtherColumn(status)) {
+        const id = _kanbanDraggingId;
+        _kanbanDraggingId = null;
+        if (typeof updateStatus === 'function') updateStatus(id, status);
+        return;
+      }
       const target = e.target.closest('.kanban-card[draggable="true"]');
       if (!target || target.dataset.orderId === _kanbanDraggingId) return;
       const colOrders = printLog.filter(o => o.status === status)

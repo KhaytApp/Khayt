@@ -1,0 +1,76 @@
+'use strict';
+/**
+ * Feature review (Dec 3): dragging a job onto another column did nothing; only the card's menu
+ * moved it. A drop on another column now moves the job to that stage through the menu's own path
+ * (updateStatus: the stage rules, the actual time and grams on completing, Undo). A drop inside
+ * its own column still only reorders. Drives the real renderer/kanban.js with a small fake board.
+ */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const COLS = ['pending', 'on_hold', 'printing', 'post', 'qc', 'completed'];
+
+function el(extra) {
+  const handlers = {};
+  const classes = new Set();
+  return Object.assign({
+    handlers,
+    addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); },
+    fire: (type, e) => (handlers[type] || []).forEach((fn) => fn(e)),
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
+    classes,
+    querySelectorAll: () => [],
+    contains: () => false,
+    dataset: {},
+  }, extra || {});
+}
+
+function board(printLog) {
+  const containers = {};
+  const cards = {};
+  for (const status of COLS) {
+    const inCol = printLog.filter((o) => o.status === status).map((o) => {
+      const c = el({ dataset: { orderId: o.id } });
+      cards[o.id] = c;
+      return c;
+    });
+    containers[status] = el({ querySelectorAll: (sel) => (/kanban-card/.test(sel) ? inCol : []) });
+  }
+  const moves = [];
+  const box = {
+    console, printLog,
+    $: (sel) => containers[String(sel).replace('#list-', '')] || null,
+    document: { querySelectorAll: () => [] },
+    updateStatus: (id, to) => { moves.push([id, to]); },
+    prioritySortValue: () => 0,
+    saveAll: () => {},
+  };
+  box.globalThis = box;
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'kanban.js'), 'utf8'), box);
+  box.setupKanbanDrag();
+  const dragEvent = () => ({ preventDefault() {}, dataTransfer: { setData() {}, effectAllowed: '', dropEffect: '' }, target: { closest: () => null }, clientY: 0 });
+  return { box, containers, cards, moves, dragEvent };
+}
+
+test('a job dropped on another column moves to that stage, through updateStatus', () => {
+  const b = board([{ id: 'J1', status: 'pending' }, { id: 'J2', status: 'printing' }]);
+  b.cards.J1.fire('dragstart', b.dragEvent());
+  b.containers.printing.fire('dragover', b.dragEvent());
+  assert.ok(b.containers.printing.classes.has('kanban-col-drop'), 'the column says it will take it');
+  b.containers.printing.fire('drop', b.dragEvent());
+  assert.deepEqual(b.moves, [['J1', 'printing']]);
+  assert.equal(b.containers.printing.classes.has('kanban-col-drop'), false, 'and the outline goes');
+});
+
+test('a drop inside its own column does not move the job (it only reorders, as before)', () => {
+  const b = board([{ id: 'J1', status: 'pending' }, { id: 'J3', status: 'pending' }]);
+  b.cards.J1.fire('dragstart', b.dragEvent());
+  b.containers.pending.fire('dragover', b.dragEvent());
+  assert.equal(b.containers.pending.classes.has('kanban-col-drop'), false);
+  b.containers.pending.fire('drop', b.dragEvent());
+  assert.deepEqual(b.moves, []);
+});
