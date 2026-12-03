@@ -1501,6 +1501,8 @@
   "queue.post": "ما بعد الطباعة",
   "queue.qc": "مراقبة الجودة",
   "queue.completed": "مكتمل / جاهز",
+  "board.drag_confirm": "نقل «{job}» إلى {stage}؟ كل ما ترسله هذه المرحلة يُرسل الآن: رسالة العميل والـWebhooks، وعند «مكتمل» خصم المخزون.",
+  "board.drag_move": "نقل",
   "queue.shipped": "تم الشحن",
   "queue.shipped_col": "تم الشحن",
   "queue.mark_shipped": "تحديد كمشحون",

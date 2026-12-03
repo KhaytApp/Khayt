@@ -1382,6 +1382,8 @@
   "queue.post": "Nachbearbeitung",
   "queue.qc": "Qualitätskontrolle",
   "queue.completed": "Abgeschlossen",
+  "board.drag_confirm": "„{job}“ nach {stage} verschieben? Was diese Stufe sendet, geht jetzt raus: die Nachricht an den Kunden, Webhooks und bei „Fertig“ die Lagerbuchung.",
+  "board.drag_move": "Verschieben",
   "queue.shipped": "Versandt",
   "queue.shipped_col": "Versandt",
   "queue.mark_shipped": "Als versandt markieren",

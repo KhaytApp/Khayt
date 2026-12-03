@@ -1382,6 +1382,8 @@
   "queue.post": "后处理",
   "queue.qc": "质检",
   "queue.completed": "已完成",
+  "board.drag_confirm": "将“{job}”移到{stage}？该阶段要发送的内容会立即发出：客户消息、Webhook，以及“已完成”时的库存扣减。",
+  "board.drag_move": "移动",
   "queue.shipped": "已发货",
   "queue.shipped_col": "已发货",
   "queue.mark_shipped": "标记为已发货",
