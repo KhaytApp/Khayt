@@ -183,3 +183,76 @@ test('inFlight, and the manual send then FAILS: the owed update is sent by the d
   assert.equal(delivered, 1, 'the customer is told, by the owed send');
   assert.equal(L.pending(w.book()).length, 0);
 });
+
+test('#2937 read: the email server refuses the SETTINGS (535 at AUTH): held, no try used, the shop told ONCE; tried again only when the settings change', async () => {
+  let fixed = false;
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => (fixed ? { ok: true } : { ok: false, error: '535 5.7.8 authentication failed', stage: 'auth' }) });
+  const told = [];
+  w.sandbox.toast = (msg) => told.push(msg);
+  w.sandbox.t = (k) => k;
+  w.sandbox.settings.emailConfig = { provider: 'custom', smtpHost: 'smtp.example.invalid', smtpUser: 'shop@example.invalid', smtpPassword: '__masked__' };
+  await w.sandbox.drainLanOwed(); await w.settle();
+  const eff = L.pending(w.book())[0].effects[0];
+  assert.equal(L.isWaitingOnConfig(eff), true, 'held for the settings');
+  assert.equal(eff.retry.tries, 0, 'no try used');
+  assert.equal(eff.failed, undefined, 'NOT given up on the first try');
+  assert.equal(told.length, 1, 'the shop is told');
+  // Three days pass with the settings unchanged: never tried again, never given up, told once.
+  const sends = w.counts.sends;
+  for (let i = 0; i < 3; i++) { await w.sandbox.drainLanOwed(); await w.settle(); await w.tick(24 * 3600000 / 24); }
+  assert.equal(w.counts.sends, sends, 'not tried while the settings are what was refused');
+  assert.equal(told.length, 1, 'told once');
+  assert.equal(L.pending(w.book())[0].effects[0].failed, undefined);
+  // The password is changed (here, or on another computer): the next drain sends it, once.
+  w.sandbox.settings.emailConfig = { ...w.sandbox.settings.emailConfig, smtpPassword: 'typed-new-one' };
+  fixed = true;
+  await w.sandbox.drainLanOwed(); await w.settle();
+  assert.equal(w.counts.sends, sends + 1);
+  assert.deepEqual(w.owed(), [], 'sent: no longer owed');
+});
+
+test('#2937 read: a 550 at RCPT (no such address) is THIS message: given up at once, not held', async () => {
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true, send: () => ({ ok: false, error: '550 5.1.1 no such user', stage: 'rcpt' }) });
+  await w.sandbox.drainLanOwed(); await w.settle();
+  const eff = L.pending(w.book())[0].effects[0];
+  assert.equal(eff.failed && eff.failed.reason, 'permanent');
+  assert.equal(L.isWaitingOnConfig(eff), false);
+});
+
+test('#2937 read: owedReport — held for the settings is one count with the server line; given up are rows, newest first, with why', () => {
+  const T = Date.parse('2026-12-03T10:00:00Z');
+  const order = (id) => ({ id, status: 'completed', statusHistory: [{ status: 'completed', at: '2026-12-03T09:00:00.000Z' }] });
+  let s = L.record({}, order('A'), [{ type: 'email' }]);
+  s = L.record(s, order('B'), [{ type: 'email' }]);
+  s = L.record(s, order('C'), [{ type: 'save' }]);
+  s = L.record(s, order('D'), [{ type: 'deduct_filament' }]);
+  const idOf = (oid) => L.pending(s).find((e) => e.orderId === oid).effects[0].id;
+  s = L.recordFailure(s, idOf('A'), { kind: 'config', error: '535 5.7.8 authentication failed' }, T);
+  s = L.recordFailure(s, idOf('B'), { kind: 'status', status: 400, error: '550 5.1.1 no such user' }, T + 1000);
+  s = L.recordFailure(s, idOf('C'), { kind: 'network' }, T - 49 * 3600000);
+  s = L.recordFailure(s, idOf('C'), { kind: 'network' }, T + 2000);   // past 48 h: given up
+  const r = L.owedReport(L.pending(s));
+  assert.equal(r.configHeld.count, 1);
+  assert.equal(r.configHeld.error, '535 5.7.8 authentication failed');
+  assert.deepEqual(r.failed.map((f) => [f.orderId, f.reason]), [['C', 'expired'], ['B', 'permanent']], 'newest first; held and deductions are not rows');
+  assert.equal(r.failed[1].error, '550 5.1.1 no such user', 'the server line is kept to show');
+  assert.equal(L.owedReport({}).failed.length, 0, 'an empty outbox: nothing to show');
+  // Send again: due now, no longer a row.
+  const again = L.sendAgain(s, idOf('B'));
+  assert.deepEqual(L.owedReport(L.pending(again)).failed.map((f) => f.orderId), ['C']);
+});
+
+test('#2937 read: the Internet use page draws the section only when something waits or was given up; Send again calls main then the drain', async () => {
+  const src = fs.readFileSync(path.join(ROOT, 'renderer/internet-use.js'), 'utf8');
+  assert.match(src, /api\.lanOwedList \? await api\.lanOwedList\(\)/, 'fed by the existing outbox read (no new IPC)');
+  assert.match(src, /hubAPI\.lanOwedSendAgain\(/);
+  assert.match(src, /global\.drainLanOwed === 'function'\) await global\.drainLanOwed\(\)/);
+  assert.match(src, /role === 'owner' \|\| role === 'manager'/, 'Send again: owner or manager');
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const loc = fs.readFileSync(path.join(ROOT, 'renderer/locales', lang + '.js'), 'utf8');
+    for (const k of ['iu.owed.section', 'iu.owed.held_many', 'iu.owed.held_hint', 'iu.owed.given_up', 'iu.owed.send_again', 'iu.owed.why_refused', 'owed.email_config_held']) {
+      assert.ok(loc.includes(`"${k}"`), lang + ' ' + k);
+    }
+  }
+});

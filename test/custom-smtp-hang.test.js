@@ -177,7 +177,7 @@ test('never answered: it waited the reply\'s own allowance before saying so', as
   } finally { srv.close(); }
 });
 
-test('the owed drain: an email server\'s 5xx is permanent (not retried for 48 h); its 4xx is a try-again', () => {
+test('the owed drain: an email server\'s 5xx is classed by WHERE it came (#2937 read); its 4xx is a try-again', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
@@ -186,8 +186,80 @@ test('the owed drain: an email server\'s 5xx is permanent (not retried for 48 h)
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'renderer', 'lan-owed-drain.js'), 'utf8'), box);
   const outcome = (x) => JSON.parse(JSON.stringify(box.KhaytLanOwedDrain.outcomeOfSend(x)));   // out of the vm's realm
-  assert.deepEqual(outcome({ ok: false, error: '550 5.1.1 no such user' }), { kind: 'status', status: 400 });
-  assert.deepEqual(outcome({ ok: false, error: '535 5.7.8 authentication failed' }), { kind: 'status', status: 400 });
+  // This message refused for good: at RCPT, DATA or after the message.
+  for (const stage of ['rcpt', 'data', 'message']) assert.deepEqual(outcome({ ok: false, error: '550 5.1.1 no such user', stage }), { kind: 'status', status: 400, error: '550 5.1.1 no such user' }, stage);
+  // The shop's settings refused (a password that expired): held, not given up.
+  for (const stage of ['greeting', 'ehlo', 'starttls', 'auth', 'mail']) assert.equal(outcome({ ok: false, error: '535 5.7.8 authentication failed', stage }).kind, 'config', stage);
+  assert.equal(outcome({ ok: false, error: 'SMTP server did not offer STARTTLS', stage: 'starttls', configError: true }).kind, 'config');
   assert.deepEqual(outcome({ ok: false, error: '421 4.7.0 try again later' }), { kind: 'network' });
   assert.deepEqual(outcome({ ok: false, error: 'SMTP timeout' }), { kind: 'network' });
+});
+
+// ── #2937 read (Dec 3): a refusal says where it came, so the settings are told from the message ──
+
+/** A relay whose answers are chosen per command; the default speaks the whole dialog. */
+function relayAt(answers) {
+  let inData = false;
+  return fakeServer((c, line) => {
+    const cmd = line.split(' ')[0].toUpperCase();
+    if (inData) { if (line === '.') { inData = false; c.write((answers.DOT || '250 queued') + '\r\n'); } return; }
+    if (answers.AUTH && cmd === 'AUTH') { c.write(answers.AUTH + '\r\n'); return; }
+    if (answers[cmd]) { c.write(answers[cmd] + '\r\n'); return; }
+    if (cmd === 'EHLO') c.write('250 fake\r\n');
+    else if (cmd === 'AUTH') c.write('334 VXNlcm5hbWU6\r\n');
+    else if (cmd === 'MAIL' || cmd === 'RCPT') c.write('250 ok\r\n');
+    else if (cmd === 'DATA') { inData = true; c.write('354 go\r\n'); }
+    else if (cmd === 'QUIT') c.write('221 bye\r\n');
+    else c.write('334 UGFzc3dvcmQ6\r\n');   // the AUTH LOGIN username / password lines
+  });
+}
+
+test('a refusal carries its stage: AUTH (an expired password) and MAIL are the settings; RCPT and the message are this message', async () => {
+  for (const [answers, stage] of [
+    [{ AUTH: '535 5.7.8 authentication failed' }, 'auth'],
+    [{ MAIL: '553 5.7.1 sender not allowed' }, 'mail'],
+    [{ RCPT: '550 5.1.1 no such user' }, 'rcpt'],
+    [{ DOT: '554 5.7.1 message refused' }, 'message'],
+  ]) {
+    const srv = await relayAt(answers);
+    try {
+      const r = await sendSecure(srv.port, { user: 'u', pass: 'p', deadlineMs: 3000 });
+      assert.equal(r.ok, false, stage);
+      assert.equal(r.stage, stage);
+      assert.match(r.error, /^5\d\d /);
+    } finally { srv.close(); }
+  }
+});
+
+test('a server that refuses at its greeting (554): the stage is the greeting, the settings', async () => {
+  const conns = new Set();
+  const server = net.createServer((c) => { conns.add(c); c.write('554 5.3.2 not accepting connections\r\n'); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const r = await sendSecure(server.address().port, { deadlineMs: 2000 });
+    assert.equal(r.ok, false);
+    assert.equal(r.stage, 'greeting');
+  } finally { for (const c of conns) c.destroy(); server.close(); }
+});
+
+test('lib/lan-owed: a settings refusal is held (no try used, no clock); a later answer of any other kind lifts the hold', () => {
+  const L = require('../lib/lan-owed');
+  const book = { lanOwed: [{ id: 'en1', orderId: 'o1', transition: 't', effects: [{ id: 'fx1', type: 'email', status: 'completed' }] }] };
+  const held = L.recordFailure(book, 'fx1', { kind: 'config' }, Date.parse('2026-12-03T10:00:00Z'));
+  const e = held.lanOwed[0].effects[0];
+  assert.equal(L.outcomeClass({ kind: 'config' }), 'config');
+  assert.equal(L.isWaitingOnConfig(e), true);
+  assert.equal(e.retry.tries, 0, 'no try used');
+  assert.equal(e.retry.nextAt, undefined, 'no clock');
+  assert.equal(e.failed, undefined, 'not given up');
+  assert.equal(L.nextDueAt(held), null, 'not a clock to wait on');
+  // Held a week, then refused again for the settings: still held, still no try, never expired.
+  const again = L.recordFailure(held, 'fx1', { kind: 'config' }, Date.parse('2026-12-10T10:00:00Z'));
+  assert.equal(L.isWaitingOnConfig(again.lanOwed[0].effects[0]), true);
+  assert.equal(again.lanOwed[0].effects[0].failed, undefined);
+  // The settings fixed, and the server now answers a try-again: an ordinary retry.
+  const lifted = L.recordFailure(again, 'fx1', { kind: 'network' }, Date.parse('2026-12-10T10:05:00Z'));
+  const l = lifted.lanOwed[0].effects[0];
+  assert.equal(L.isWaitingOnConfig(l), false);
+  assert.equal(l.retry.tries, 1);
 });
