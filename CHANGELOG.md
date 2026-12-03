@@ -10416,6 +10416,161 @@ missing its dot. And a Prusa can be sent binary G-code.
   before the lift. The window is also told about the record that was written
   rather than a draft built before the write.
 
+## [4.0.0-beta.44] - 2026-12-03
+
+*Khayt for macOS only. The Windows and Linux app is on its own version — see
+[VERSIONING.md](./VERSIONING.md).*
+
+This release makes the Mac much quicker with a big library and book: no more freezes after a save, a sync, a library edit or a phone browsing the library. On a toolchanger such as the Snapmaker U1 it shows what each head holds, links it to your spools and slices onto the head that holds the filament. It adds "Printed outside Khayt…" and "Keep as proof" for a print's time-lapse, and one "Accept files from slicers" switch for Khayt for OrcaSlicer, whose paired slicers now survive a change of LAN PIN. From the Dec 2 release review: customer messages and webhooks a move owes are no longer lost if Khayt quits, a webhook stops retrying 48 hours after its first failure, and a phone's retried request is never made twice.
+
+### Security
+
+- **Mac (security): a malformed request time can no longer stop Khayt.** A paired-device request carrying an impossible time (such as the smallest 64-bit number) made the LAN server's clock check overflow and the app quit; such a time is now refused before any arithmetic. And the first look at a large phone upload no longer signs its refusals, since it has not checked the request's signature yet.
+
+- **Mac: one device can no longer take every LAN connection.** When the server was full, a host already holding its own 16 connections could close the phones' idle ones and take their slots; it now only ever gives way to its own.
+
+- **Mac: a file sent to "Accept files from slicers" is taken only when it is addressed to this Mac,** never through somebody else's web address pointed at it, as on the desktop.
+
+- **Mac: restoring a backup over a damaged book no longer writes placeholder text in place of your passwords and keys.** The restore now takes them from the previous copy of the book; if even that cannot be read, they are left empty to set again, never filled with the backup's masked placeholders.
+
+- **Mac: updates are only taken from Khayt's own signed list.** Khayt checks a signature on the list of updates before it offers you one, and from this version refuses a list without it. An update offered by anyone other than Khayt, or a list changed after Khayt signed it, is never shown. Nothing changes in how you update.
+
+### Added
+
+- **Mac: "Accept files from slicers" is one switch in Connected apps** — on starts Khayt's local network server for slicers on your Wi‑Fi (with a LAN PIN made if needed) and enables Pair a slicer; off stops it only if nothing else uses it, and nothing a slicer sends reaches the inbox while it is off. Pair a slicer says why it is off; the plugin page link and steps are real; slicers are given this Mac's .local name; a switched-off Mac tells a plugin so (connectors-off).
+
+- **Mac: a paired phone can say a job was printed outside Khayt.** The phone asks the Mac for a printer's recent prints (the Mac reads the printer's own history; the phone never reaches the printer), picks the one that was this job, and the Mac keeps it with the job: its printer, its time-lapse as a link, and, if asked, the job finished. A signed, enrolled phone only.
+
+- **Mac: "Keep as proof" on the job page.** A finished job whose printer recorded a time-lapse now shows a card under the job's machine: **Time-lapse found on (printer)**, its size, and **Keep as proof**, which copies the video into the job's own files so the customer's proof stays when the printer deletes its copy. While it copies, the card shows how far it has got and **Cancel**; once kept, **Show** and **Remove…**; a video over the 150 MB a job keeps stays on the printer with **Open on printer**; and if the printer cannot be reached the card says so and offers **Try again**. Nothing is copied unless you ask. Keeping and removing need the right to edit jobs under the staff lock.
+
+- **Mac: the machine sheet shows what each head of a printer holds, and links it to one of your spools.** For a printer that reports it (a Snapmaker U1's spool tags, or its own word for what is loaded), a **Loaded on this printer** section lists each tool: the material and maker from its tag, "Tag read · 1 kg spool" or "Set on the printer · no tag", and the spool it is linked to with what is left. **Link…** / **Change…** opens "Tool N — which spool is this?" with the best match first, the other spools of the same material and colour, and **Add as a new spool** filled in from the tag (you set the price). Khayt never changes a spool by itself: linking only remembers which spool is in a head (the same record the Windows/Linux app and a paired phone write), and a tag that matches nothing changes nothing. The printer is only read. Under the staff lock, linking needs the right to edit a printer and adding a spool the right to add stock. The words are the Windows/Linux app's own, in every language.
+
+- **Mac: a print's time-lapse can be kept with the job, when a paired phone asks ("Keep as proof").** The Mac could find a finished print's time-lapse and play it from the printer; it could not keep it, so the proof was gone when the printer cleared its camera folder. It now copies the video into the job's files (`order-files/`, where the Windows/Linux app keeps them, as an `attachedFiles` entry both apps read), by the shared rule that app uses. Two routes on the native Mac's LAN server for the iPhone: `GET /api/orders/{id}/timelapse` says whether a job has one (none, available, kept, or too large to keep), and `POST /api/orders/{id}/timelapse/keep` has the Mac copy it. A video the printer says is over 150 MB, or of no stated size, is not fetched; the limit is on what is read, so a printer that under-states its size is cut off and nothing is left on disk; the file comes only from the job's own printer on the shop's network, with no redirect followed. A signed phone only: reading needs `orders:read`, keeping `orders:write` (two new rows in `lib/device-roles.js`), and at the Mac itself the same act needs orders/edit under the staff lock.
+
+- **Mac: a paired phone can read the spool tags on a printer's heads and say which spool is in one.** Two routes on the native Mac's LAN server, for the iPhone's "A spool tag on a head" (Snapmaker U1): `GET /api/printer/{machineId}/trays` reads the tags (one read-only request to the printer) and matches each against the shelf with the rule the Windows/Linux app's "Which spool is in head N" uses; `POST /api/printer/{machineId}/trays/{head}/spool` records the link on the machine (`headSpools`, the field the other app writes) or adds one spool from the tag, with no price, and links it. An existing spool is never changed, and the printer is told nothing. A signed phone only: reading needs `inventory:read` and writing `inventory:write` in `lib/device-roles.js` (two new rows; an operator up, as adding a spool and editing a printer are at the computer), and a viewer's phone is refused. If the spool was swapped since the phone looked, nothing is written and the phone is shown what is there now. Nothing changes on the Mac's own screens.
+
+- **Mac: "Printed outside Khayt…" on a job.** For a job printed from the printer's own screen or straight from a slicer, choose the printer and the print from its own history; its time-lapse is kept with the job, as for a print sent from Khayt, and the job can be marked finished. Klipper (Moonraker) printers only: they keep a history Khayt can read. Nothing is sent to the printer.
+
+- **Mac: the job sheet can say which printer a printing job is on.** For a job started on the printer itself rather than sent from Khayt, choose its printer under "Printing on", and its finish photo and time-lapse are kept with the job when the print finishes. Until one is chosen, the sheet says why they can't be.
+
+- **Mac: a printer's tile on the Shop floor shows its heads.** For a printer that reports what is loaded (a Snapmaker U1, for example), the tile shows each head as a small nozzle in its spool's colour, with the head's number and the filament type under it (PLA, PETG). An empty head is a dashed nozzle.
+
+- **Mac: Settings › Internet use says what the switch cannot stop.** A slicer that Khayt runs, such as Snapmaker Orca, is its own program and can still go online by itself to send its crash reports to its maker; the page now says so, so "Make no internet calls" never promises more than it does.
+
+- **Mac: Machine profit shows how often each printer's prints came out right.** Beside each machine's hours and margin: its prints in the chosen range ("14 · 3 failed · 1 cancelled", or "not marked yet") and the share that came out right. Cancelled prints are counted and shown but left out of the percentage; a printer with fewer than five decided prints says "Too few prints yet" and shows no percentage, so one failure in two does not read as 50%; a print nobody marked is never a success. Counted by the rule the Windows/Linux app's Machine profit uses, from one result per print run, by the day the run was sent.
+
+### Changed
+
+- **Mac: the paired-phones note says what a PIN change really does.** Phones paired with the PIN are signed out; phones paired by code and paired slicers stay until you sign them out.
+
+- **Mac: the Machines header reads properly.** "Free time counts 2 of 5 machines · 3 can’t be timed" in place of "over 2 of your machines — 3 not answering".
+
+- **Mac: pairing and sign-out notes point to pairing by code.** Re-pairing with the LAN PIN makes a phone the owner, so the notes now say to pair again by code, and the Pair a phone hint names the phone's own button.
+
+- **Mac (Arabic): «الطلب» for job in the time-lapse proof lines, and «الماك» in the Live Activities note.**
+
+- **Mac: Take the job closes the sheet as soon as the job is saved,** not after the book has reloaded: on a book with a 16,000-model library the sheet now closes in about 1.4 s instead of 3.1 s.
+
+- **Mac: the brand blue in dark mode is easier to read** on the sidebar and toolbar (#6FB0FF, the design's brand-2; 5.7:1 on the dark sidebar where it was 4.3:1).
+
+- **Mac: the note under "Find models in Spotlight" says everything it indexes** — each model's name, picture, project, material, category, tags, file name and print count; never jobs, customers or prices. It said "names, projects and tags only".
+
+- **Mac: Connected apps is in the sidebar from the start,** for Khayt for OrcaSlicer. Pair a slicer works once "Accept files from slicers" is on.
+
+- **Mac: the Library's filter chips recount faster after you change a model.** Editing, starring or deleting a model used to make Khayt work out every model's printer fit and figures again before the chips could update; now only the changed models are worked out again. On a 16,000-model library the longest freeze while recounting fell from about 0.5 s to about 0.3 s.
+
+- **Mac: "this printer's settings are in OrcaSlicer 2.5's packed profiles" is said in the shop's language** on Send to printer, as the other slicer messages are.
+
+- **Mac: phones talk to the Mac over fewer connections.** The Mac's LAN server closed the connection after every answer, so a phone opened a new one for each request. An ordinary request now keeps it open for the next (up to five seconds idle, a hundred requests); uploads and refused requests still close after their answer.
+
+- **Mac: looking for a printer that moved is quieter, and says what it did.** The search now asks only the kind of printer that went missing (a Klipper printer is looked for with the Klipper question alone), skips addresses where your printers are already answering, and no longer opens a connection to a Snapmaker U1's MQTT port to find its address. "Find moved printers" now asks printers that announce themselves who they are, so a machine with a recorded serial can be matched to one. Each search logs how many printers it found at each step (counts only).
+
+- **Mac: a failed slice is explained in the shop's language.** "The slicer crashed", "The slicer produced no G-code", "No slicer is set up" and the others now come in all nine languages, on the Mac's Send to printer; the slicer's own error line is still shown as the slicer wrote it.
+
+- **Mac (Arabic): the main job screens call a job «الطلب».** The Mac called a job «العمل» in most places and «المهمة» in others: Edit Job is now «تعديل الطلب», New Job «طلب جديد», Jobs «الطلبات», and the Board «لوحة الطلبات». «العمل» stays where it means work or labour (labour cost, working hours), and «المهمة» where it means a maintenance task.
+
+- **Mac: Machine profit colours how often each printer's prints came out right.** Under 80% the figure is red, from 95% it is green, and in between it keeps the normal text colour. A printer with too few prints yet is not coloured. The colour follows the per cent shown beside it, so 99% is green and 79% is red, and the figure is always there as well.
+
+### Fixed
+
+- **Mac: a webhook that keeps failing is given up 48 hours after its first failure, as on the desktop.** The Mac counted only tries, so a Mac closed over a weekend went on sending days-old status events. A webhook owed by a move starts its 48 hours at its first failed send, never at the move or while "Make no internet calls" is on.
+
+- **Mac: deleting a selection that includes another computer's linked models asks about the rest.** Those models are kept and said, and the confirmation opens for this Mac's own; it used to open for none of them.
+
+- **Mac: a model linked on another computer is never called missing or deleted from this Mac.** Library records sync but linked folders do not, so a PC's (or another Mac's) linked model arrived here as "missing" with Remove offered — and removing it made that computer add it back under a new id, losing its jobs and products. It is now "linked on another computer": in no Missing group, never measured, and a delete keeps it and says why.
+
+- **Mac: the webhook sent when a customer approves a quote is no longer lost if Khayt quits before sending it.** It is saved with the approval and sent on the next launch, under the same id the desktop gives it.
+
+- **Mac: messages to your customer about a job (WhatsApp, email, Telegram, the tracking page) are no longer lost if Khayt quits before sending them.** They are saved with the move and sent on the next launch; at worst a customer gets one twice.
+
+- **Mac: a saved customer message is dropped, not sent late, once the job has moved on.** If a job moved to another status before its message went out, that message is no longer sent, the same rule as the desktop.
+
+- **Mac: Reports no longer shows two different "Net income" figures.** The cash-flow total is now called **Net cash**.
+
+- **Mac: a phone retrying "add spool" no longer adds two.** The spool-tag route takes an `Idempotency-Key`, so a retry replays the first answer instead of making a second spool and orphaning the first. A key now also belongs to its route, as on the desktop.
+
+- **Mac: a paired slicer stays paired when the LAN PIN changes.** It pairs by its 6-digit check and never uses the PIN, so a new PIN no longer makes the shop pair OrcaSlicer again; Sign out… removes one. A phone that paired with the PIN is still signed out by a new one.
+
+- **Mac: prices in OrcaSlicer wait for the plugin's v1.1.** Khayt for OrcaSlicer shows no prices yet (plugin v0.1.0), so no price is handed to a plugin. In Arabic the app no longer writes «الـMac».
+
+- **Mac: in Arabic, the slicer pairing number reads in the right order.** The two halves of the 6-digit number were drawn swapped ("918 259" for 259 918), so a shop comparing it with OrcaSlicer saw two different numbers.
+
+- **Mac: a credit note is made out to the customer, not the job.** It named the job as the client on a document the customer receives; it now names the linked customer.
+
+- **Mac: opening Library Health no longer freezes the window.** Working out its groups of models now happens in the background; on a 16,000-model library the longest freeze fell from about 0.4 s to under 0.1 s.
+
+- **Mac: pressing Take the job twice makes one job, not two.** The buttons go grey with a spinner from the first press until the job is saved, and a second press is ignored.
+
+- **Mac: a phone that resends a new job, spool, waste entry or expense after a timeout no longer makes it twice.** The LAN server honours an `Idempotency-Key` header from a paired phone or a PIN request.
+
+- **Mac: a webhook a job move owes is no longer lost if Khayt quits before sending it.** It is saved with the move and sent on the next launch, with the same id the desktop uses, so a receiver can tell a repeat.
+
+- **Mac: a password-protected RAR or 7-Zip in a linked folder shows as locked, not broken.** Khayt reads the lock from the archive's own headers.
+
+- **Mac: sorting the library by name no longer freezes the window after each change.** On a 16,000-model library the re-sort after an edit fell from about 0.3 s to under 0.05 s.
+
+- **Mac: a job moved from your phone is no longer reported as failed when an email, Telegram or webhook is slow.** The Mac answers the phone as soon as the change is saved, then sends those messages.
+
+- **Mac: an archive tool's last message is never lost,** so a locked archive is not misread as broken on a busy Mac.
+
+- **Mac: after the recovery code, the person who forgot their PIN chooses a new one before the pad closes.** The code no longer just signs the owner in: a new PIN for whoever was picked is required, their old PIN stops working, and only then is the owner signed in. Quitting part-way changes nothing. The pad now says "Who is signing in".
+
+- **Mac: opening or reloading the book no longer waits on a network name lookup.** Checking who else has the book open asked macOS for this Mac's name in a way that can wait on the network; it now asks the fast way, which gives the same name.
+
+- **Mac: a save followed by its reload now always shows what was just saved.** When a background reload overlapped one you had just triggered, the app could briefly show the book from before your change; a reload now finishes only once the newest copy of the book is on screen.
+
+- **Mac: browsing the library from a paired phone no longer freezes the Mac's window.** Each page the phone asks for is now worked out in the background; on a 16,000-model library the window's longest freeze per page fell from up to 0.7 s to a few milliseconds.
+
+- **Mac: Slice & print slices for the right printer.** It used to slice for whichever printer was last picked in the slicer, so a Snapmaker U1 job could be sliced for another printer. Now it uses the job's machine, then the printer the project was made for, and only then the slicer's last one.
+
+- **Mac: opening Khayt no longer re-sends your whole library to Spotlight.** Khayt now remembers what it put in Spotlight between launches, and only updates what changed; if macOS has rebuilt its Spotlight index in the meantime, Khayt notices and puts everything back.
+
+- **Mac: the app no longer waits on cloud sync.** Syncing the whole book with Khayt Cloud used the same engine the window asks for its figures, so buttons and cards waited for every sync to finish, which felt like the app hanging. Sync now has an engine of its own; on a 16,000-model book a window request that waited 1.4 s now waits none.
+
+- **Mac: Slice & print lands on the head that holds the filament, or does not slice.** On a toolchanger such as the Snapmaker U1, Khayt reads what each head holds (a head whose sensor reports it empty is never used), puts each filament of the job on a matching head, and stops with a clear message when no head holds the right material or colour, instead of printing on an empty head. Every send is now checked against the printer first, from every place that sends; the wrong material, a far colour, or an empty head stops it, with no “send anyway”. The printer also shows the job's picture again.
+
+- **Mac: typing in the Library search box right after a change no longer stalls.** Every save or edit used to throw away the search's prepared text for every model, so the next keystroke prepared all of them again while the window waited (775 ms on a 16,000-model library); now only the models that changed are prepared again.
+
+- **Mac: on a busy Mac, a program Khayt runs (an archive reader, a slicer) no longer loses what it said just before it finished.** A locked zip could be misread when its "incorrect passphrase" message arrived late; that message is now always kept.
+
+- **Mac: opening Khayt with a large linked Google Drive no longer keeps a processor core busy for minutes.** The scan of linked folders at launch recognised thousands of online-only copies of models already in the library as new, every launch, and did work on each before setting them aside. They are now recognised as copies straight away, and the launch scan runs at a lower priority so the window stays responsive. A library that has not changed now says it is up to date.
+
+- **Mac: the app no longer freezes for half a second each time the book is saved or synced without a change to the library.** A reload that changes nothing now leaves the library, its counts and its sorting as they were, instead of working them all out again, and the models you had selected stay selected. On a 16,000-model book the longest freeze during such a reload fell from about 0.5 s to about 0.02 s.
+
+- **Mac: "Watch timelapse" no longer quits the app.** The video player's framework wasn't linked into the app, so opening a print's time-lapse closed Khayt on the spot (since October). It is linked now, and the app's build refuses to finish without it.
+
+- **Mac: a slice stops, and says why, when the printer's settings are in OrcaSlicer 2.5's packed profiles.** Khayt cannot read those yet; slicing anyway would have used the slicer's default printer. Send to printer now says to slice the file in the slicer itself, and a customer's quote keeps the estimate it gives without a slicer. Same as the desktop.
+
+- **Mac: a print's Live Activity now ends when the print does, even if the phone signed up mid-print.** If the iPhone registered after Khayt Cloud had said no phone was listening, the Lock Screen kept showing the last percentage after the print finished. The end of every print is now always sent, and while no phone is known to be listening, Khayt checks again at most every ten minutes, so a phone that joins late is picked up.
+
+- **Mac: a Live Activity no longer freezes at 0:00 when the Mac goes quiet mid-print.** The card now stays live until the estimated finish, where the iPhone shows "Should be done — open Khayt" by itself, instead of going stale five minutes after the Mac's last update.
+
+- **Mac: when a slicer crashes, Khayt says so in plain words.** Sending a model to a printer used to report "Slicing failed: The slicer produced no G-code. signal 11", which read as if Khayt had failed. It now says the slicer crashed, and suggests another slicer or slicing the file in the slicer itself. (The Snapmaker Orca crash that showed this every time is fixed separately: it was the way Khayt started the slicer.)
+
+- **Mac: sending an STL to a Snapmaker U1 with Snapmaker Orca no longer fails with "Slicing failed: … signal 11".** Khayt handed Snapmaker Orca your printer, print and filament settings as separate files, and its command-line slicer crashes on that every time. Khayt now puts the same settings inside a project file and slices that, the way Snapmaker Orca slices a project you save yourself. A 3MF that already carries its own settings is sliced as it is, unless its settings were made for another printer. A model that is not an STL or a 3MF (an OBJ, for example) is not sliced from Khayt with these slicers; open it in the slicer itself. The same change applies to quotes worked out from an uploaded model.
+
+- **Mac: a Keep tick on the Mac no longer drops a purpose only a newer Khayt knows.** With "Make no internet calls" on, ticking or unticking Keep on one row kept only the purposes this Mac knew, so a purpose a newer Windows/Linux app had ticked was silently removed from the book. It now stays, as it already did when a phone changed the list. `lan` and the switch-sync call are still never in the list.
+
 ## [4.0.0-beta.43] - 2026-11-26
 
 *Khayt for macOS only. The Windows and Linux app is on its own version — see
