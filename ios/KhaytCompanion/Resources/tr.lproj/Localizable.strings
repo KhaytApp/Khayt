@@ -646,6 +646,14 @@
 "pay.over_balance" = "Bu, borçtan fazla. Kalan bakiye %@.";
 "pay.positive_only" = "Alınan parayı girin. İadeyi işletme sahibi kaydeder.";
 "pay.not_payable" = "Bu iş iptal edildi veya alacaklandırıldı, ödeme alınamaz.";
+"route.pending_differs" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Aynısını yeniden gönderin ya da önce kontrol edin.";
+"route.in_flight" = "Mac'te hâlâ kaydediliyor. Birazdan yeniden deneyin.";
+"route.mac_update" = "Bunu bir yöneticinin telefonundan yapmak için Mac'teki Khayt'ı güncelleyin.";
+"route.saved_not_shown" = "Mac'e kaydedildi. Burada görmek için çekip yenileyin.";
+"pay.pending_note" = "%@ tutarında bir ödeme Mac'te zaten kaydedilmiş olabilir. Önce kontrol edin.";
+"pay.checked" = "Mac bu iş için %@ ödendiğini gösteriyor.";
+"pay.check" = "Kontrol et";
+"pay.resend_same" = "Aynı ödemeyi yeniden gönder";
 "pay.save" = "Ödemeyi kaydet";
 "pay.refused" = "Bu ödemeyi kaydetmek %@ gönderir; bu telefon bunu yapamaz. Mac’te kaydedin.";
 "pay.reach.email" = "bir makbuz e-postası";

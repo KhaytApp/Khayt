@@ -11,6 +11,11 @@ import SwiftUI
 /// NOW instead, opening on what is owed: the Mac adds it to what its live
 /// book holds (`POST /api/orders/:id/payment {amount}`, #2941 D2), so a
 /// total worked out from this phone's copy never overwrites another's.
+///
+/// A manager's payment sent and never answered (#2975 read) may already be
+/// saved on the Mac: the sheet says so, offers Check (the Mac's copy pulled)
+/// and Resend (the same amount, the same key: replayed, not paid twice), and
+/// takes no other amount until it is answered.
 struct RecordPaymentSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @Environment(\.dismiss) private var dismiss
@@ -24,6 +29,10 @@ struct RecordPaymentSheet: View {
     @State private var method = "cash"
     @State private var isSaving = false
     @State private var error: String?
+    /// Sent before and unanswered: the amount and method it carried.
+    @State private var unanswered: (amount: Double, method: String)?
+    @State private var checked: BookWriter.PaymentState?
+    @State private var isChecking = false
 
     private var typed: Double? { SpoolDraft.price(amount) }
     /// The money received now, not a new total: a manager's phone.
@@ -43,20 +52,43 @@ struct RecordPaymentSheet: View {
                         V2Field(label: L10n.tr(receivedNow ? "pay.received_now" : "pay.amount_paid")) {
                             TextField(L10n.tr(receivedNow ? "pay.received_now" : "pay.amount_paid"), text: $amount,
                                       prompt: Text(verbatim: "0.00"))
+                                .disabled(unanswered != nil)
                                 .keyboardType(.decimalPad)
                                 .font(.khayt(26, .semibold, relativeTo: .title).monospacedDigit())
                         }
                         V2Field(label: L10n.tr("pay.method"), last: true) {
                             V2Chips(options: BookWriter.paymentMethods, selection: $method) { L10n.tr("pay.method.\($0)") }
                                 .padding(.vertical, 4)
+                                .disabled(unanswered != nil)
                         }
                     }
-                    V2Note(text: L10n.tr(receivedNow ? "pay.received_hint" : "pay.total_hint"))
-                    if let error { V2Note(text: error, tone: KhaytDesign.late) }
-                    V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
-                        Task { await save() }
+                    if let unanswered {
+                        V2Note(text: L10n.format("pay.pending_note", Money.text(unanswered.amount, currency)),
+                               tone: KhaytDesign.attention)
+                        if let checked {
+                            V2Note(text: L10n.format("pay.checked", Money.text(checked.paid, currency)))
+                        }
+                    } else {
+                        V2Note(text: L10n.tr(receivedNow ? "pay.received_hint" : "pay.total_hint"))
                     }
-                    .padding(.top, 4)
+                    if let error { V2Note(text: error, tone: KhaytDesign.late) }
+                    if unanswered != nil {
+                        V2PrimaryButton(title: L10n.tr("pay.check"), busy: isChecking, disabled: isSaving) {
+                            Task { await check() }
+                        }
+                        .padding(.top, 4)
+                        Button(L10n.tr("pay.resend_same")) { Task { await save() } }
+                            .font(.khayt(15, .semibold, relativeTo: .body))
+                            .foregroundStyle(KhaytDesign.brand)
+                            .frame(maxWidth: .infinity)
+                            .disabled(isSaving || isChecking)
+                            .tapTarget()
+                    } else {
+                        V2PrimaryButton(title: L10n.tr("pay.save"), busy: isSaving, disabled: !ready) {
+                            Task { await save() }
+                        }
+                        .padding(.top, 4)
+                    }
                 }
                 .padding(16)
             }
@@ -71,6 +103,12 @@ struct RecordPaymentSheet: View {
                 }
             }
             .onAppear {
+                if receivedNow, let held = api.pendingPayment(orderId: orderId) {
+                    unanswered = held
+                    amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), held.amount)
+                    method = held.method
+                    return
+                }
                 // Paid in full, as the opening figure — the commonest case at a counter.
                 // A manager's figure is what is received now: what is still owed.
                 amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"),
@@ -86,7 +124,8 @@ struct RecordPaymentSheet: View {
         defer { isSaving = false }
         do {
             if receivedNow {
-                try await api.recordPaymentReceived(orderId: orderId, amount: total, method: method)
+                try await api.recordPaymentReceived(orderId: orderId, amount: unanswered?.amount ?? total,
+                                                    method: unanswered?.method ?? method, currency: currency)
             } else {
                 try await api.recordPayment(orderId: orderId, totalPaid: total, method: method)
             }
@@ -96,6 +135,23 @@ struct RecordPaymentSheet: View {
         } catch {
             self.error = error.localizedDescription
             CompanionHaptics.warning()
+            // A lost answer: from now on, only this payment again.
+            if receivedNow, unanswered == nil, let held = api.pendingPayment(orderId: orderId) { unanswered = held }
+            // Answered (refused): nothing is waiting any more.
+            if receivedNow, api.pendingPayment(orderId: orderId) == nil { unanswered = nil }
+        }
+    }
+
+    /// The Mac's copy, pulled now: whether the payment is already there is
+    /// the person's to read from what it shows paid.
+    private func check() async {
+        isChecking = true
+        error = nil
+        defer { isChecking = false }
+        if let state = await api.checkPayment(orderId: orderId) {
+            checked = state
+        } else {
+            error = L10n.tr("connection.unreachable")
         }
     }
 }

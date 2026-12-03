@@ -646,6 +646,14 @@
 "pay.over_balance" = "未払い額を超えています。残高は %@ です。";
 "pay.positive_only" = "受け取った金額を入力してください。返金はオーナーが記録します。";
 "pay.not_payable" = "このジョブはキャンセルまたはクレジット済みのため、支払いを記録できません。";
+"route.pending_differs" = "前回の操作はすでにMacに保存されている可能性があります。同じ内容で再送するか、先に確認してください。";
+"route.in_flight" = "Macで保存中です。少し待ってからもう一度お試しください。";
+"route.mac_update" = "マネージャーの電話からこれを行うには、MacのKhaytをアップデートしてください。";
+"route.saved_not_shown" = "Macに保存しました。引っ張って更新するとここに表示されます。";
+"pay.pending_note" = "%@ の支払いがすでにMacに保存されている可能性があります。先に確認してください。";
+"pay.checked" = "Macでは、このジョブの支払い済み額は %@ です。";
+"pay.check" = "確認";
+"pay.resend_same" = "同じ支払いを再送";
 "pay.save" = "支払いを保存";
 "pay.refused" = "この支払いを記録すると%@が送信されますが、iPhoneでは対応できません。Macで記録してください。";
 "pay.reach.email" = "領収書メール";

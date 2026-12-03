@@ -92,38 +92,110 @@ final class KhaytAPIClient: ObservableObject {
     // role-checked route instead: the rule runs on the Mac against its live
     // book (`lib/lan-rest.js`), the Mac checks the role (`lib/device-roles.js`),
     // and this phone's copy is pulled after. Each carries an Idempotency-Key
-    // per action (`idempotency(form:body:)`): a retry after a lost answer
-    // resends the same key, and the Mac replays its first answer.
+    // per action: a retry after a lost answer resends the same key, and the
+    // Mac replays its first answer (`lib/lan-idempotency.js`).
+    //
+    // #2975 read (HIGH, MED): the key is let go ONLY on a definitive answer —
+    // a 2xx, or a 4xx refusal other than `idempotency_in_flight`. Still
+    // running on the Mac (409 in flight), a 5xx or no answer at all keep it,
+    // and so does quitting the app: an unanswered action is kept on disk
+    // (`PendingRoutes`) per job and action, and until it is answered only the
+    // SAME request may go again. A different amount after a lost reply could
+    // be a second payment.
+
+    /// Unanswered manager actions, by form ("pay:J-1"): the key and the exact
+    /// bytes sent. On disk, so a lost reply survives the app being killed.
+    struct PendingRoute: Codable, Equatable {
+        let key: String
+        let body: Data
+    }
+    nonisolated static let pendingRoutesKey = "khayt.pendingManagerRoutes"
+    nonisolated static func pendingRoutes(_ defaults: UserDefaults = .standard) -> [String: PendingRoute] {
+        guard let data = defaults.data(forKey: pendingRoutesKey),
+              let held = try? JSONDecoder().decode([String: PendingRoute].self, from: data) else { return [:] }
+        return held
+    }
+    nonisolated static func setPendingRoute(_ form: String, _ route: PendingRoute?, _ defaults: UserDefaults = .standard) {
+        var held = pendingRoutes(defaults)
+        held[form] = route
+        if held.isEmpty { defaults.removeObject(forKey: pendingRoutesKey) }
+        else if let data = try? JSONEncoder().encode(held) { defaults.set(data, forKey: pendingRoutesKey) }
+    }
+
+    /// A manager's payment sent and not answered: the amount and method it
+    /// carried, so the sheet can say it may already be saved.
+    func pendingPayment(orderId: String) -> (amount: Double, method: String)? {
+        guard let held = Self.pendingRoutes()["pay:\(orderId)"],
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: held.body),
+              case .number(let amount)? = o["amount"] else { return nil }
+        var method = "cash"
+        if case .string(let m)? = o["method"] { method = m }
+        return (amount, method)
+    }
+
+    /// Saved on the Mac, but the pull after did not come back: said, so no
+    /// one sends it again (#2975 read, LOW). Cleared by the next pull.
+    @Published var savedNotShown = false
+
+    /// Whether this phone may record a payment: into its book (the owner's),
+    /// or by the route (`invoicing:write`, a manager). An operator may not.
+    var mayTakePayment: Bool { mayWriteBook || settings.can("invoicing:write") }
 
     /// POST `path` as a manager's edit. Returns the Mac's answer.
     @discardableResult
     func managerRoute(_ path: String, body: [String: JSONValue] = [:], form: String,
-                      already: String? = nil) async throws -> Data {
+                      already: String? = nil, currency: String? = nil) async throws -> Data {
         let bytes = try Self.sortedEncoder.encode(JSONValue.object(body))
+        let key: String
+        if let held = Self.pendingRoutes()[form] {
+            // Sent before and never answered: only the same request again.
+            guard held.body == bytes else { throw KhaytAPIError.server(L10n.tr("route.pending_differs")) }
+            key = held.key
+        } else {
+            key = UUID().uuidString
+            Self.setPendingRoute(form, PendingRoute(key: key, body: bytes))
+        }
         let (data, response) = try await request(path: path, method: "POST", body: bytes, requiresPin: true,
-                                                 headers: idempotency(form: form, body: bytes))
+                                                 headers: [Self.idempotencyHeader: key])
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
         }
-        // Answered: the action is over either way, and the next is a new one.
-        // Not when no answer came: a retry must carry the same key.
-        forgetIdempotency(form: form)
-        guard (200...299).contains(http.statusCode) else {
-            if let said = Self.managerRefusal(data, status: http.statusCode, already: already) { throw said }
-            throw try decodeAPIError(data, status: http.statusCode)
+        let status = http.statusCode
+        if status == 409, Self.errorCode(data) == "idempotency_in_flight" {
+            throw KhaytAPIError.server(L10n.tr("route.in_flight"))
         }
-        if let book, book.exists { _ = try? await pullBook(into: book) }
+        if status >= 500 { throw try decodeAPIError(data, status: status) }
+        // Definitive: the action is over, and the next is a new one.
+        Self.setPendingRoute(form, nil)
+        guard (200...299).contains(status) else {
+            if let said = Self.managerRefusal(data, status: status, already: already, currency: currency) { throw said }
+            throw try decodeAPIError(data, status: status)
+        }
+        if let book, book.exists {
+            do { try await pullBook(into: book) } catch { savedNotShown = true }
+        }
         return data
+    }
+
+    /// The `error` (or `code`) of a JSON answer.
+    nonisolated static func errorCode(_ data: Data) -> String? {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        if case .string(let e)? = o["error"] { return e }
+        if case .string(let c)? = o["code"] { return c }
+        return nil
     }
 
     /// A route's refusal in this app's words, where the code has some. Nil:
     /// the Mac's own sentence (`decodeAPIError`).
     /// `already`: what to say to a 409 `already` (a request taken, a supplier
     /// on the book), which means something different on each route.
-    nonisolated static func managerRefusal(_ data: Data, status: Int, already: String? = nil) -> KhaytAPIError? {
-        // An older Mac has no such route and keeps it owner-only (403), as does
-        // a role below the route's scope: the edit is not this phone's.
-        if DeviceRole.refusedScope(status: status, body: data) != nil {
+    /// `currency`: the job's, for a balance.
+    nonisolated static func managerRefusal(_ data: Data, status: Int, already: String? = nil,
+                                           currency: String? = nil) -> KhaytAPIError? {
+        if let scope = DeviceRole.refusedScope(status: status, body: data) {
+            // A Mac before #2941 lists no such route and keeps it the owner's:
+            // the Mac needs updating, not the phone's role (#2975 read).
+            if scope == "owner" { return .server(L10n.tr("route.mac_update")) }
             return .server(L10n.tr("role.needs_owner_phone"))
         }
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
@@ -132,7 +204,7 @@ final class KhaytAPIClient: ObservableObject {
         case "over_balance":
             var balance = 0.0
             if case .number(let n)? = o["balance"] { balance = n }
-            return .server(L10n.format("pay.over_balance", Money.text(balance, nil)))
+            return .server(L10n.format("pay.over_balance", Money.text(balance, currency)))
         case "positive_only": return .server(L10n.tr("pay.positive_only"))
         case "not_payable": return .server(L10n.tr("pay.not_payable"))
         case "not_shippable": return .server(L10n.tr("alert.print.not_shippable"))
@@ -651,6 +723,8 @@ final class KhaytAPIClient: ObservableObject {
         noteMacSettings()
         let count = Self.recordCount(in: store)
         SyncDiagnostics.record(.macStore, records: count)
+        // The Mac's copy is shown now, with whatever a manager saved by route.
+        savedNotShown = false
         await refreshPendingCount()
         return count
     }
@@ -1936,12 +2010,20 @@ final class KhaytAPIClient: ObservableObject {
     /// the money received NOW, added on the Mac to what its live book holds
     /// (#2941 D2). Never a total worked out from this phone's copy: two
     /// phones holding stale copies would each overwrite the other's.
-    func recordPaymentReceived(orderId: String, amount: Double, method: String) async throws {
+    func recordPaymentReceived(orderId: String, amount: Double, method: String,
+                               currency: String? = nil) async throws {
         let cents = (amount * 100).rounded() / 100
         guard cents > 0 else { throw KhaytAPIError.server(L10n.tr("pay.positive_only")) }
         try await managerRoute("/api/orders/\(Self.routeSegment(orderId))/payment",
                                body: ["amount": .number(cents), "method": .string(method)],
-                               form: "pay:\(orderId)")
+                               form: "pay:\(orderId)", currency: currency)
+    }
+
+    /// "Check first": the Mac's book pulled now, and the job's payment as it
+    /// stands there. Nil when the pull did not come back.
+    func checkPayment(orderId: String) async -> BookWriter.PaymentState? {
+        guard let book, book.exists, (try? await pullBook(into: book)) != nil else { return nil }
+        return await paymentState(orderId: orderId)
     }
 
     // MARK: - Printer cameras

@@ -20,6 +20,7 @@ final class ManagerWritesTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         RoleMac.reset()
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.pendingRoutesKey)
         try book.replace(with: [
             "settings": .object(["currency": .string("SAR")]),
             "printLog": .array([.object(["id": .string("J-1"), "status": .string("printing"), "project": .string("Arm"),
@@ -33,6 +34,7 @@ final class ManagerWritesTests: XCTestCase {
             (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) = saved
         }
         try? FileManager.default.removeItem(at: dir)
+        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.pendingRoutesKey)
     }
 
     private func client(role: String) -> KhaytAPIClient {
@@ -189,6 +191,9 @@ extension ManagerWritesTests {
         XCTAssertEqual(paid?.body, ["amount": .number(20), "method": .string("card")])
         XCTAssertNil(paid?.body["totalPaid"])
         XCTAssertTrue(RoleMac.asked.contains("GET /api/store"), "the Mac's copy was not pulled after")
+        // #2975 read (LOW): the pull after did not come back (this stub has no
+        // book): saved, and said so, so nobody sends it again.
+        XCTAssertTrue(api.savedNotShown)
         RoleMac.sent = []
         do {
             try await api.recordPaymentReceived(orderId: "J-1", amount: 0, method: "cash")
@@ -207,16 +212,18 @@ extension ManagerWritesTests {
         let path = "POST /api/orders/J-1/payment"
         let cases: [(Int, String, String)] = [
             (409, #"{"error":"More than is owed on this job.","code":"over_balance","balance":20}"#,
-             L10n.format("pay.over_balance", Money.text(20, nil))),
+             L10n.format("pay.over_balance", Money.text(20, "SAR"))),
             (400, #"{"error":"x","code":"positive_only"}"#, L10n.tr("pay.positive_only")),
             (409, #"{"error":"x","code":"not_payable"}"#, L10n.tr("pay.not_payable")),
             (403, #"{"error":"x","reason":"role-scope","required":"invoicing:write"}"#, L10n.tr("role.needs_owner_phone")),
+            // A Mac before #2941: no such route, so the owner's.
+            (403, #"{"reason":"role-scope","required":"owner"}"#, L10n.tr("route.mac_update")),
             (404, #"{"error":"Order not found"}"#, "Order not found"),
         ]
         for (status, body, said) in cases {
             RoleMac.answers[path] = (status, body)
             do {
-                try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+                try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash", currency: "SAR")
                 XCTFail("\(status) read as saved")
             } catch {
                 XCTAssertEqual(error.localizedDescription, said, body)
@@ -252,8 +259,83 @@ extension ManagerWritesTests {
     func testAnOwnersPhoneStillWritesItsBook() async throws {
         let api = client(role: "owner")
         XCTAssertTrue(api.mayWriteBook)
-        try? await api.markQuoteShared(orderId: "J-1")
-        XCTAssertFalse(RoleMac.asked.contains("POST /api/orders/J-1/shared"))
+        try await api.addSupplier(name: "Filaments Co", vatNumber: "300")
+        guard case .array(let rows)? = try book.read()["suppliers"] else { return XCTFail("no supplier in the book") }
+        XCTAssertEqual(rows.count, 1, "the owner's supplier was not written into the book")
+        XCTAssertFalse(RoleMac.asked.contains("POST /api/suppliers"))
+    }
+
+    /// Who may take money: the owner (its book) and a manager (the route),
+    /// never an operator — the sheet is not offered there.
+    func testOnlyAnOwnerOrAManagerTakesPayment() {
+        XCTAssertTrue(client(role: "owner").mayTakePayment)
+        XCTAssertTrue(client(role: "manager").mayTakePayment)
+        XCTAssertFalse(client(role: "operator").mayTakePayment)
+    }
+
+    /// #2975 read (HIGH): still running on the Mac when the phone gave up
+    /// (409 in flight) — and a 5xx — keep the key: Save again is the SAME
+    /// payment, never a second one.
+    func testStillRunningOnTheMacKeepsTheKey() async throws {
+        let api = client(role: "manager")
+        let path = "POST /api/orders/J-1/payment"
+        RoleMac.answers[path] = (409, #"{"error":"idempotency_in_flight"}"#)
+        do {
+            try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+            XCTFail("in flight read as saved")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("route.in_flight"))
+        }
+        RoleMac.answers[path] = (503, #"{"error":"busy"}"#)
+        do { try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash") } catch {}
+        RoleMac.answers[path] = (200, #"{"ok":true}"#)
+        try await api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+        let keys = RoleMac.sent.filter { $0.name == path }.map(\.key)
+        XCTAssertEqual(keys.count, 3)
+        XCTAssertEqual(Set(keys).count, 1, "a payment still running was sent again as a new one")
+        XCTAssertNil(api.pendingPayment(orderId: "J-1"), "answered, and still held")
+    }
+
+    /// A double tap: both sends are the same payment, one key.
+    func testADoubleTapIsOnePayment() async throws {
+        let api = client(role: "manager")
+        let path = "POST /api/orders/J-1/payment"
+        RoleMac.answers[path] = (200, #"{"ok":true}"#)
+        async let first: Void = api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+        async let second: Void = api.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+        _ = try await (first, second)
+        let keys = RoleMac.sent.filter { $0.name == path }.map(\.key)
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertEqual(Set(keys).count, 1, "a double tap was two payments")
+    }
+
+    /// #2975 read (MED): a lost reply, then the app killed. Reopened, the
+    /// payment is still known as unanswered: only the same one may go (same
+    /// key, so the Mac replays it), a different amount is refused and not
+    /// sent, and an answer lets it go.
+    func testAnUnansweredPaymentOutlivesARestart() async throws {
+        let path = "POST /api/orders/J-1/payment"
+        RoleMac.answers[path] = (200, #"{"ok":true}"#)
+        RoleMac.dropNext = true
+        do {
+            try await client(role: "manager").recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+        } catch {}
+        let reopened = client(role: "manager")
+        XCTAssertEqual(reopened.pendingPayment(orderId: "J-1")?.amount, 50)
+        XCTAssertEqual(reopened.pendingPayment(orderId: "J-1")?.method, "cash")
+        let sentBefore = RoleMac.sent.count
+        do {
+            try await reopened.recordPaymentReceived(orderId: "J-1", amount: 70, method: "cash")
+            XCTFail("a different amount went while the first may be saved")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("route.pending_differs"))
+        }
+        XCTAssertEqual(RoleMac.sent.count, sentBefore, "the different amount was sent")
+        try await reopened.recordPaymentReceived(orderId: "J-1", amount: 50, method: "cash")
+        let keys = RoleMac.sent.filter { $0.name == path }.map(\.key)
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertEqual(keys[0], keys[1], "the resend after a restart was a new payment")
+        XCTAssertNil(reopened.pendingPayment(orderId: "J-1"))
     }
 }
 

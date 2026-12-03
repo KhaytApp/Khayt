@@ -646,6 +646,14 @@
 "pay.over_balance" = "Es más de lo que se debe. El saldo es %@.";
 "pay.positive_only" = "Introduce el dinero recibido. Un reembolso lo registra el propietario.";
 "pay.not_payable" = "Este trabajo está cancelado o abonado, así que no admite pagos.";
+"route.pending_differs" = "Puede que tu último intento ya esté guardado en el Mac. Envía lo mismo otra vez o comprueba primero.";
+"route.in_flight" = "Todavía se está guardando en el Mac. Inténtalo de nuevo en un momento.";
+"route.mac_update" = "Actualiza Khayt en el Mac para hacer esto desde el teléfono de un gerente.";
+"route.saved_not_shown" = "Guardado en el Mac. Desliza para actualizar y verlo aquí.";
+"pay.pending_note" = "Puede que un pago de %@ ya esté guardado en el Mac. Comprueba primero.";
+"pay.checked" = "El Mac muestra %@ pagado en este trabajo.";
+"pay.check" = "Comprobar";
+"pay.resend_same" = "Reenviar el mismo pago";
 "pay.save" = "Guardar pago";
 "pay.refused" = "Registrar este pago enviaría %@, algo que este iPhone no puede hacer. Regístralo en el Mac.";
 "pay.reach.email" = "un correo con el recibo";

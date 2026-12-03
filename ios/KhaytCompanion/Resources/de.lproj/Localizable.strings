@@ -646,6 +646,14 @@
 "pay.over_balance" = "Das ist mehr als offen ist. Der offene Betrag ist %@.";
 "pay.positive_only" = "Gib das erhaltene Geld ein. Eine Erstattung erfasst der Inhaber.";
 "pay.not_payable" = "Dieser Auftrag ist storniert oder gutgeschrieben und nimmt keine Zahlung an.";
+"route.pending_differs" = "Dein letzter Versuch ist vielleicht schon auf dem Mac gespeichert. Sende dasselbe erneut oder prüfe zuerst.";
+"route.in_flight" = "Wird auf dem Mac noch gespeichert. Versuch es gleich noch einmal.";
+"route.mac_update" = "Aktualisiere Khayt auf dem Mac, um das vom Telefon eines Managers zu tun.";
+"route.saved_not_shown" = "Auf dem Mac gespeichert. Zum Aktualisieren ziehen, um es hier zu sehen.";
+"pay.pending_note" = "Eine Zahlung über %@ ist vielleicht schon auf dem Mac gespeichert. Prüfe zuerst.";
+"pay.checked" = "Laut Mac sind für diesen Auftrag %@ bezahlt.";
+"pay.check" = "Prüfen";
+"pay.resend_same" = "Dieselbe Zahlung erneut senden";
 "pay.save" = "Zahlung sichern";
 "pay.refused" = "Beim Erfassen dieser Zahlung würde %@ gesendet, was dieses iPhone nicht kann. Erfasse sie auf dem Mac.";
 "pay.reach.email" = "eine Beleg-E-Mail";
