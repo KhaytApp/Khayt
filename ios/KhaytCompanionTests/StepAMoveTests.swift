@@ -1,0 +1,205 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// H3 step A: a move that takes stock is the Mac's while it answers. Two
+/// phones each completing against the same spool and sending its new weight
+/// as a delta is how a shop's filament came off twice. With the Mac reachable
+/// the phone sends `PATCH /api/orders/:id {status}` with an Idempotency-Key
+/// and takes the Mac's book as its baseline; offline it writes the move into
+/// its book as before.
+@MainActor
+final class StepAMoveTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var settings: ConnectionSettings?
+    private var saved: (String, Int, String, Bool, Bool, Bool, String?)?
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory
+            .appending(path: "stepA-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        StepMac.reset()
+        try book.replace(with: shop(status: "printing", spool: 640), scope: nil)
+    }
+
+    override func tearDownWithError() throws {
+        if let saved, let s = settings {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
+        }
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    private func shop(status: String, spool: Double, deducted: Bool = false) -> [String: JSONValue] {
+        var job: [String: JSONValue] = [
+            "id": .string("J-1"), "status": .string(status), "project": .string("Bracket"),
+            "date": .string("2026-12-01"), "rev": .number(3),
+            "parts": .array([.object(["filamentId": .string("S-1"), "printWeight": .number(40), "qty": .number(1)])]),
+        ]
+        if deducted { job["materialDeducted"] = .bool(true) }
+        return [
+            "settings": .object(["autoDeduct": .bool(true), "currency": .string("SAR")]),
+            "printLog": .array([.object(job)]),
+            "inventory": .array([.object(["id": .string("S-1"), "material": .string("PLA"), "weight": .number(spool),
+                                          "spoolWeight": .number(1000), "rev": .number(1)])]),
+            "consumables": .array([]),
+            "machines": .array([]),
+        ]
+    }
+
+    private struct Pull: Encodable {
+        let whole: Bool
+        let scope: BookScope.Taken
+        let store: [String: JSONValue]
+    }
+
+    /// The Mac's book after it made the move: the job done, the spool its figure.
+    private func macHolds(_ store: [String: JSONValue]) throws {
+        let taken = BookScope.take(from: store)
+        StepMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+    }
+
+    private func client() -> KhaytAPIClient {
+        let s = ConnectionSettings()
+        settings = s
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        s.host = StepMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, protocols: [StepMac.self], book: book)
+        api.setCloudForTesting(nil)
+        return api
+    }
+
+    private func row(_ collection: String, _ id: String) throws -> [String: JSONValue] {
+        guard case .array(let rows)? = try book.read()[collection] else { return [:] }
+        for case .object(let o) in rows where o["id"] == .string(id) { return o }
+        return [:]
+    }
+
+    func testACompletionThatTakesFilamentIsTheMacsPatch() async throws {
+        try macHolds(shop(status: "completed", spool: 600, deducted: true))
+        let api = client()
+        let notes = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertEqual(StepMac.asked.filter { $0 == "PATCH /api/orders/J-1" }.count, 1)
+        XCTAssertNotNil(StepMac.keys["PATCH /api/orders/J-1"] ?? nil, "sent without an Idempotency-Key")
+        XCTAssertFalse(StepMac.asked.contains("POST /api/store/deltas"), "the spool's new weight went as a delta")
+        XCTAssertTrue(StepMac.asked.contains("GET /api/store"), "the Mac's result is the baseline")
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600), "the Mac's one figure")
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("completed"))
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertFalse(notes.isEmpty, "the filament taken is still said")
+    }
+
+    func testAMoveThatTakesNothingStaysInTheBook() async throws {
+        StepMac.deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "post")
+        XCTAssertFalse(StepMac.asked.contains("PATCH /api/orders/J-1"))
+        XCTAssertTrue(StepMac.asked.contains("POST /api/store/deltas"))
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("post"))
+    }
+
+    func testWithTheMacAwayTheMoveIsWrittenHereAsBefore() async throws {
+        StepMac.unreachable = true
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("completed"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600), "taken off here, to be sent later")
+        XCTAssertEqual(api.pendingCount, 2)
+    }
+
+    /// The PATCH went out and no answer came back: the Mac is asked, and the
+    /// move is NEVER also written here — that would be the double deduction.
+    func testALostAnswerIsAskedAndNeverWrittenTwice() async throws {
+        StepMac.patchTimesOut = true
+        StepMac.log = #"[{"id":"J-1","status":"completed"}]"#
+        try macHolds(shop(status: "completed", spool: 600, deducted: true))
+        let api = client()
+        _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        XCTAssertFalse(StepMac.asked.contains("POST /api/store/deltas"))
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    func testALostAnswerTheMacDidNotMakeSaysSo() async throws {
+        StepMac.patchTimesOut = true
+        StepMac.queue = #"[{"id":"J-1","status":"printing"}]"#
+        let api = client()
+        do {
+            _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+            XCTFail("not moved, said as moved")
+        } catch {
+            XCTAssertEqual(error as? MoveUnconfirmed, .notMoved)
+        }
+        XCTAssertEqual(try row("printLog", "J-1")["status"], .string("printing"), "nothing written here")
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(640))
+    }
+
+    func testTheMacsRefusalIsSaidAndNothingIsWritten() async throws {
+        StepMac.patchStatus = 409
+        StepMac.patchBody = #"{"error":"Paused","code":"production_paused"}"#
+        let api = client()
+        do {
+            _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+            XCTFail("a refused move read as made")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("move.refused.production_paused"))
+        }
+        XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(640))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+}
+
+final class StepMac: URLProtocol, @unchecked Sendable {
+    static let host = "khayt-stepa.invalid"
+    nonisolated(unsafe) static var asked: [String] = []
+    nonisolated(unsafe) static var keys: [String: String?] = [:]
+    nonisolated(unsafe) static var store: Data?
+    nonisolated(unsafe) static var queue: String?
+    nonisolated(unsafe) static var log: String?
+    nonisolated(unsafe) static var deltaReply = #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#
+    nonisolated(unsafe) static var patchStatus = 200
+    nonisolated(unsafe) static var patchBody = #"{"ok":true}"#
+    nonisolated(unsafe) static var patchTimesOut = false
+    nonisolated(unsafe) static var unreachable = false
+
+    static func reset() {
+        asked = []; keys = [:]; store = nil; queue = nil; log = nil
+        deltaReply = #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#
+        patchStatus = 200; patchBody = #"{"ok":true}"#; patchTimesOut = false; unreachable = false
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let path = request.url?.path ?? "", method = request.httpMethod ?? "GET"
+        let name = "\(method) \(path)"
+        Self.asked.append(name)
+        if Self.unreachable { return fail(.cannotConnectToHost) }
+        var status = 404, body = #"{"error":"Not found"}"#
+        switch (method, path) {
+        case ("PATCH", "/api/orders/J-1"):
+            Self.keys[name] = request.value(forHTTPHeaderField: "Idempotency-Key")
+            if Self.patchTimesOut { return fail(.timedOut) }
+            status = Self.patchStatus; body = Self.patchBody
+        case ("GET", "/api/store"):
+            if let s = Self.store { status = 200; body = String(decoding: s, as: UTF8.self) }
+        case ("POST", "/api/store/deltas"): status = 200; body = Self.deltaReply
+        case ("GET", "/api/queue"): if let q = Self.queue { status = 200; body = q }
+        case ("GET", "/api/orders"): if let l = Self.log { status = 200; body = l }
+        default: break
+        }
+        if (method, path) == ("GET", "/api/queue"), Self.queue == nil, Self.log != nil { status = 200; body = "[]" }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private func fail(_ code: URLError.Code) {
+        client?.urlProtocol(self, didFailWithError: URLError(code))
+    }
+}

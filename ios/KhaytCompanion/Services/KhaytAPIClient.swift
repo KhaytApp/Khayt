@@ -2154,11 +2154,21 @@ final class KhaytAPIClient: ObservableObject {
     /// Returns what the rule has to say about the move — filament taken, a
     /// spool running low, a due date pushed back — as sentences to show. The
     /// desktop's PATCH says nothing, so that route returns none.
+    ///
+    /// H3 step A: a move that takes stock goes to the Mac while it answers
+    /// (`moveOnMac`), not into the book as deltas. Offline, or with only the
+    /// cloud, it is written here as before.
     @discardableResult
     func updateOrderStatus(orderId: String, status: String) async throws -> [String] {
         if let book = writableBook, book.exists, let reader {
             let engine = try await reader.sharedEngine()
             do {
+                if macTakesMoves {
+                    let plan = try await BookWriter(book: book).planOrderStatus(orderId: orderId, to: status, engine: engine)
+                    if plan.deducts, try await moveOnMac(orderId: orderId, status: status, book: book) {
+                        return plan.notices.map(BookWriter.sentence(for:))
+                    }
+                }
                 let notices = try await BookWriter(book: book).setOrderStatus(orderId: orderId, to: status, engine: engine)
                 await refreshPendingCount()
                 await deliverPending()
@@ -2197,6 +2207,57 @@ final class KhaytAPIClient: ObservableObject {
         }
         try ensureOK(data, response)
         return []
+    }
+
+    /// A paired Mac to send a stock-taking move to: not the sample shop, not
+    /// a cloud-only phone.
+    var macTakesMoves: Bool { settings.isConfigured && !settings.isSampleShop }
+
+    /// H3 step A. A move that takes stock, made by the Mac: `PATCH
+    /// /api/orders/:id {status}` with an Idempotency-Key, then the Mac's book
+    /// pulled as the baseline, so the spool's new weight is the Mac's one
+    /// figure and never a second phone's delta on top of it (the two-phones,
+    /// one-spool double deduction). True when the Mac made it.
+    ///
+    /// False only when the Mac could not be reached at all: the caller writes
+    /// the move into the book as today, and it is sent later. A move that went
+    /// out with no answer is NEVER also written here — that is the double
+    /// deduction itself — so the Mac is asked whether it moved; a refusal is
+    /// the Mac's sentence; a pull that fails after a move leaves the book for
+    /// the next refresh (the job moved, the screen catches up).
+    func moveOnMac(orderId: String, status: String, book: CompanionBook) async throws -> Bool {
+        // Edits waiting go first, so the Mac moves the job this phone sees.
+        await refreshPendingCount()
+        if pendingCount > 0 { _ = try? await sendPendingChanges() }
+        let encodedId = try encodeOrderIdForPath(orderId)
+        let body = try Self.sortedEncoder.encode(["status": status])
+        let form = "move:\(orderId)"
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await request(path: "/api/orders/\(encodedId)", method: "PATCH", body: body,
+                                                 requiresPin: true, headers: idempotency(form: form, body: body))
+        } catch where Self.mayHaveLanded(error) {
+            // The key is kept: a retry of the same move replays the Mac's answer.
+            switch await movedOnMac(orderId: orderId, to: status) {
+            case true?:
+                forgetIdempotency(form: form)
+                _ = try? await pullBook(into: book)
+                return true
+            case false?: throw MoveUnconfirmed.notMoved
+            case nil: throw MoveUnconfirmed.unknown
+            }
+        } catch where Self.isUnreachable(error) {
+            forgetIdempotency(form: form)
+            return false
+        }
+        forgetIdempotency(form: form)
+        if let http = response as? HTTPURLResponse,
+           let refused = BookWriter.MoveRefused.fromWire(status: http.statusCode, body: data) {
+            throw refused
+        }
+        try ensureOK(data, response)
+        _ = try? await pullBook(into: book)
+        return true
     }
 
     /// A write that went out with no answer back: timed out, or the

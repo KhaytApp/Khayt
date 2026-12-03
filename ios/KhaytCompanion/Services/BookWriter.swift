@@ -130,6 +130,38 @@ struct BookWriter {
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")
     }
 
+    /// What `setOrderStatus` would do, worked out and NOT written (H3 step A).
+    ///
+    /// `deducts`: the move takes stock (filament off a spool, a consumable
+    /// used). Such a move is the Mac's to make while it answers: two phones
+    /// each writing the same spool's new weight as a delta is how a shop's
+    /// filament came off twice. A move the rule refuses throws its sentence,
+    /// exactly as `setOrderStatus` does, so the refusal stays on the phone.
+    struct MovePlan: Equatable {
+        let notices: [Notice]
+        let deducts: Bool
+    }
+
+    func planOrderStatus(orderId: String, to status: String,
+                         engine: KhaytEngine, now: Date = Date()) async throws -> MovePlan {
+        let store = try book.read()
+        let orders = Self.rows(store, "printLog")
+        guard let order = orders.first(where: { Self.rowId($0) == orderId }) else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = store["settings"] { settings = s }
+        let move = try await engine.moveJob(
+            order: order, to: status, orders: orders, settings: settings,
+            inventory: Self.rows(store, "inventory"), consumables: Self.rows(store, "consumables"),
+            machines: Self.rows(store, "machines"),
+            now: now, today: Self.localDay(now))
+        guard move.ok else { throw MoveRefused(gate: move.gate) }
+        var next = store
+        Self.putBack(&next, "inventory", changed: move.inventory ?? [])
+        Self.putBack(&next, "consumables", changed: move.consumables ?? [])
+        let deducts = next["inventory"] != store["inventory"] || next["consumables"] != store["consumables"]
+        return MovePlan(notices: move.notices ?? [], deducts: deducts)
+    }
+
     // MARK: - Quotes: revisions and follow-ups
 
     /// Revise a quote: keep what it says now as a revision and move it on a
