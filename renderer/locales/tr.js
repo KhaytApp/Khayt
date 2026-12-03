@@ -1013,6 +1013,8 @@
   "doc.generated_by": "Khayt ile oluşturuldu",
   "doc.ref": "Ref.",
   "doc.invoice": "Fatura",
+  "doc.tax_invoice": "Vergi faturası",
+  "doc.simplified_tax_invoice": "Basitleştirilmiş vergi faturası",
   "doc.credit_note": "İade dekontu",
   "doc.delivery_note": "İrsaliye",
   "doc.no": "No",

@@ -1013,6 +1013,8 @@
   "doc.generated_by": "Generado por Khayt",
   "doc.ref": "Ref.",
   "doc.invoice": "Factura",
+  "doc.tax_invoice": "Factura fiscal",
+  "doc.simplified_tax_invoice": "Factura fiscal simplificada",
   "doc.credit_note": "Nota de crédito",
   "doc.delivery_note": "Albarán",
   "doc.no": "N.º",

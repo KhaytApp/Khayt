@@ -1014,6 +1014,8 @@
   "doc.generated_by": "Gerado por Khayt",
   "doc.ref": "Ref.",
   "doc.invoice": "Fatura",
+  "doc.tax_invoice": "Fatura fiscal",
+  "doc.simplified_tax_invoice": "Fatura fiscal simplificada",
   "doc.credit_note": "Nota de crédito",
   "doc.delivery_note": "Nota de entrega",
   "doc.no": "N.º",

@@ -1013,6 +1013,8 @@
   "doc.generated_by": "由 Khayt 生成",
   "doc.ref": "参考",
   "doc.invoice": "发票",
+  "doc.tax_invoice": "税务发票",
+  "doc.simplified_tax_invoice": "简化税务发票",
   "doc.credit_note": "贷记单",
   "doc.delivery_note": "送货单",
   "doc.no": "编号",

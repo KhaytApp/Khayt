@@ -493,3 +493,36 @@ test('every language names the stamps', () => {
     }
   }
 });
+
+// ── feature review, Dec 3: what the invoice is called, and the buyer's numbers ──
+
+const titleOf = (html) => { const m = html.match(/<div class="title">([^<]*)</); return m ? m[1] : ''; };
+const B2B = { id: 'C2', name: 'Acme Trading', phone: '+966 50 111 2222', cr: '1010123456', vat: '300000000000003' };
+
+test('under ZATCA: a buyer with a VAT number gets a "Tax invoice"; one without gets a "Simplified tax invoice"', () => {
+  const zatca = Object.assign({}, SHOP, { enableZatca: true });
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: zatca, clients: [B2B] })), 'Tax invoice');
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C1' }), { settings: zatca, clients: [ACME] })), 'Simplified tax invoice');
+  assert.equal(titleOf(render(Object.assign({}, ORDER), { settings: zatca, clients: [] })), 'Simplified tax invoice', 'a walk-in is B2C');
+});
+
+test('a shop without ZATCA still prints "Invoice"', () => {
+  assert.equal(titleOf(render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [B2B] })), 'Invoice');
+});
+
+test('the buyer\'s CR and VAT number print under their name when the customer record holds them, isolated for Arabic', () => {
+  const html = render(Object.assign({}, ORDER, { clientId: 'C2' }), { settings: SHOP, clients: [B2B] });
+  const block = html.match(/<div class="bill-to">[\s\S]*?<\/div>\s*<\/div>/)[0];
+  assert.match(block, /<bdi>CR 1010123456<\/bdi>/);
+  assert.match(block, /<bdi>VAT 300000000000003<\/bdi>/);
+  const none = render(Object.assign({}, ORDER, { clientId: 'C1' }), { settings: SHOP, clients: [ACME] });
+  assert.doesNotMatch(none.match(/<div class="bill-to">[\s\S]*?<\/div>\s*<\/div>/)[0], /CR |VAT /, 'nothing printed for a customer without them');
+});
+
+test('both titles exist in all nine languages', () => {
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    require(`../renderer/locales/${lang}.js`);
+    const L = globalThis.KhaytLocales[lang];
+    for (const k of ['doc.tax_invoice', 'doc.simplified_tax_invoice']) assert.ok(typeof L[k] === 'string' && L[k].trim(), `${lang} ${k}`);
+  }
+});

@@ -1013,6 +1013,8 @@
   "doc.generated_by": "Généré par Khayt",
   "doc.ref": "Réf.",
   "doc.invoice": "Facture",
+  "doc.tax_invoice": "Facture fiscale",
+  "doc.simplified_tax_invoice": "Facture fiscale simplifiée",
   "doc.credit_note": "Avoir",
   "doc.delivery_note": "Bon de livraison",
   "doc.no": "N°",

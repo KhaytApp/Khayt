@@ -1013,6 +1013,8 @@
   "doc.generated_by": "Khayt で作成",
   "doc.ref": "参照",
   "doc.invoice": "請求書",
+  "doc.tax_invoice": "税務請求書",
+  "doc.simplified_tax_invoice": "簡易税務請求書",
   "doc.credit_note": "クレジットノート",
   "doc.delivery_note": "納品書",
   "doc.no": "番号",

@@ -1139,6 +1139,8 @@
   "doc.generated_by": "تم التوليد بواسطة تطبيق خيط",
   "doc.ref": "مرجع",
   "doc.invoice": "فاتورة",
+  "doc.tax_invoice": "فاتورة ضريبية",
+  "doc.simplified_tax_invoice": "فاتورة ضريبية مبسطة",
   "doc.credit_note": "إشعار دائن",
   "doc.delivery_note": "إشعار تسليم",
   "doc.no": "رقم",

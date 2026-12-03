@@ -1013,6 +1013,8 @@
   "doc.generated_by": "Erstellt mit Khayt",
   "doc.ref": "Beleg",
   "doc.invoice": "Rechnung",
+  "doc.tax_invoice": "Steuerrechnung",
+  "doc.simplified_tax_invoice": "Vereinfachte Steuerrechnung",
   "doc.credit_note": "Gutschrift",
   "doc.delivery_note": "Lieferschein",
   "doc.no": "Nr.",
