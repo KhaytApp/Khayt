@@ -1213,7 +1213,11 @@ function generateCreditNote(order, creditAmount, reason) {
     shopName: shopName(), logo: safeBizLogo(), BRAND_MARK_SVG,
     currencySymbol: escapeHtml(orderCurrencySymbol(order)),
     jobRef: jobRef(order), invoiceNumber: invoiceDocNumber(order),
-    clientName: (order.project || '').trim() || t('inv.walk_in'),
+    // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
+    // the linked client's name in the shop's language, else the job's own text, else walk-in.
+    // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
+    clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
+      || (order.project || '').trim() || t('inv.walk_in'),
     clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
     today: localDateStr(),
   });

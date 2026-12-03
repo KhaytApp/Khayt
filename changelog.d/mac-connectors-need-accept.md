@@ -1,1 +1,0 @@
-- **Mac (security): a paired slicer plugin can send nothing while "Accept files from slicers" is off.** Pairing alone used to open its routes, so with pairing on by default a slicer paired earlier could still send files into the inbox after the switch was turned off; now one switch closes both ways in, as on the desktop.

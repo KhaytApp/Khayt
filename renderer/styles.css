@@ -3824,6 +3824,30 @@ body.mode-enthusiast .biz-only { display: none !important; }
 .pf-rng-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 12px; padding-block-start: 10px; border-block-start: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
 .pf-rng-summary { font-size: 12px; color: var(--text-muted); margin-block: 2px 8px; }
 
+/* ── Library: smart folders and saved searches (parity item 8B, Figma 7Iqw0GcrLLRW7CLDEhTa1P 182:152) ── */
+.pf-sfbar { align-items: center; flex-wrap: wrap; row-gap: 6px; }
+.pf-sf-chip { display: inline-flex; align-items: center; gap: 5px; border-color: var(--border); }
+.pf-sf-ic { font-size: 11px; color: var(--text-muted); }
+.pf-sf-chip.on .pf-sf-ic { color: inherit; }
+.pf-sf-zero:not(.on) { opacity: .45; }
+.pf-sf-sep { inline-size: 1px; block-size: 20px; background: var(--border); margin-inline: 4px; }
+.pf-sf-saved { display: inline-flex; align-items: center; border-radius: 8px; }
+.pf-sf-saved .pf-sf-chip { border-start-end-radius: 0; border-end-end-radius: 0; font-weight: 600; }
+.pf-sf-more { font-size: 12px; line-height: 1; padding: 4px 7px; border: 1px solid var(--border); border-inline-start: 0; border-start-end-radius: 8px; border-end-end-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; align-self: stretch; }
+.pf-sf-saved.on .pf-sf-more { background: var(--accent); color: #fff; border-color: var(--accent); }
+.pf-sf-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pf-sf-maconly { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; margin-block: 2px 8px; border-radius: 8px; background: var(--warn-soft, color-mix(in srgb, var(--warn) 14%, transparent)); color: var(--warn); font-size: 12px; }
+.pf-sf-pop { inline-size: min(320px, calc(100vw - 32px)); }
+.pf-sf-namelabel { display: block; font-size: 12px; font-weight: 600; margin-block-end: 6px; }
+.pf-sf-namein { inline-size: 100%; box-sizing: border-box; text-align: start; font-size: 13px; padding: 7px 10px; }
+.pf-sf-warn { min-block-size: 16px; margin-block-start: 6px; font-size: 11px; color: var(--warn); }
+.pf-sf-warn.refuse { color: var(--danger); }
+.pf-sf-actions { display: inline-flex; gap: 8px; }
+.pf-sf-menu { inline-size: min(220px, calc(100vw - 32px)); padding: 6px; }
+.pf-sf-item { display: block; inline-size: 100%; text-align: start; font-size: 13px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
+.pf-sf-item:hover, .pf-sf-item:focus-visible { background: var(--bg-soft, var(--bg-alt)); outline: none; }
+.pf-sf-item.danger { color: var(--danger); }
+
 /* Shopping list modal */
 .shop-list { display: flex; flex-direction: column; gap: 14px; }
 .shop-group { }
@@ -6350,6 +6374,57 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .pout-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
 .pout-check > span { display: flex; flex-direction: column; gap: 2px; }
 .pout-hint { font-size: 11.5px; color: var(--text-muted); }
+
+/* ── The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) ──────────
+   Known (printing) solid in the thread colour; projected (queued) dashed; blocked on stock hatched
+   red with no fill; maintenance purple. Placed with inset-inline-start, so Arabic mirrors. */
+.machine-band { padding: 14px 16px; margin-bottom: 14px; }
+.machine-band .mb-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.machine-band .mb-title { font-weight: 600; font-size: 15px; color: var(--ink, var(--text)); }
+.machine-band .mb-muted { font-size: 12px; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-faint { color: var(--ink-4, var(--text-muted)); }
+.machine-band .mb-ruler, .machine-band .mb-row { display: grid; grid-template-columns: 168px 1fr 152px; column-gap: 10px; }
+.machine-band .mb-compact .mb-row { grid-template-columns: 126px 1fr 104px; }
+.machine-band .mb-ruler-track { position: relative; height: 16px; }
+.machine-band .mb-tick { position: absolute; transform: translateX(-50%); font: 500 10px/16px var(--font-mono, ui-monospace, monospace); color: var(--ink-4, var(--text-muted)); font-variant-numeric: tabular-nums; }
+[dir="rtl"] .machine-band .mb-tick { transform: translateX(50%); }
+.machine-band .mb-rows { display: flex; flex-direction: column; gap: 8px; }
+.machine-band .mb-rows.mb-compact { gap: 4px; }
+.machine-band .mb-name { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.machine-band .mb-machine { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.machine-band .mb-state { font-size: 11px; font-weight: 500; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-state-offline { color: var(--kh-late, var(--danger)); }
+.machine-band .mb-track { position: relative; height: 46px; border-radius: 6px; background: var(--surface-2, var(--bg-elev)); overflow: hidden; }
+.machine-band .mb-compact .mb-track { height: 24px; }
+.machine-band .mb-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line, var(--border)); }
+.machine-band .mb-now { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: 2px; background: var(--kh-thread, var(--accent)); z-index: 2; }
+.machine-band .mb-block { position: absolute; top: 3px; bottom: 3px; border-radius: 5px; border: 1px solid var(--ink-4, var(--border)); background: var(--surface, #fff); overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding-inline: 6px; min-width: 4px; box-sizing: border-box; }
+.machine-band .mb-block.mb-printing { border-color: var(--kh-thread, var(--accent)); background: color-mix(in srgb, var(--kh-thread, var(--accent)) 16%, transparent); }
+.machine-band .mb-block.mb-projected { border-style: dashed; }
+.machine-band .mb-block.mb-blocked { border-style: solid; border-color: var(--kh-late, var(--danger)); background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--kh-late, var(--danger)) 30%, transparent) 0 1px, transparent 1px 6px); }
+[dir="rtl"] .machine-band .mb-block.mb-blocked { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--kh-late, var(--danger)) 30%, transparent) 0 1px, transparent 1px 6px); }
+.machine-band .mb-block.mb-down { border-color: var(--kh-hold, var(--info)); background: color-mix(in srgb, var(--kh-hold, var(--info)) 10%, transparent); }
+.machine-band .mb-block.mb-runs-on::after { content: "→"; position: absolute; inset-inline-end: 5px; top: 3px; font-size: 11px; color: var(--ink-3, var(--text-muted)); }
+[dir="rtl"] .machine-band .mb-block.mb-runs-on::after { content: "←"; }
+.machine-band .mb-block-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.machine-band .mb-blocked .mb-block-name, .machine-band .mb-blocked .mb-block-sub { color: var(--kh-late, var(--danger)); }
+.machine-band .mb-compact .mb-block-name { font-size: 10px; }
+.machine-band .mb-block-sub { font-size: 10px; font-weight: 500; color: var(--ink-3, var(--text-muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.machine-band .mb-lane-note { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--ink-3, var(--text-muted)); white-space: nowrap; }
+.machine-band .mb-free-col { display: flex; flex-direction: column; justify-content: center; }
+.machine-band .mb-free { font-weight: 600; font-size: 17px; color: var(--kh-ready, var(--success)); font-variant-numeric: tabular-nums; }
+.machine-band .mb-compact .mb-free { font-size: 12px; }
+.machine-band .mb-free.mb-none-free { color: var(--kh-late, var(--danger)); }
+.machine-band .mb-free-sub { font-size: 10px; }
+.machine-band .mb-sum { margin-top: 10px; font-size: 12px; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-keys { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 11px; color: var(--ink-3, var(--text-muted)); }
+.machine-band .mb-key { display: inline-flex; align-items: center; gap: 6px; }
+.machine-band .mb-swatch { width: 14px; height: 10px; border-radius: 3px; border: 1px solid var(--ink-4, var(--border)); background: var(--surface, #fff); }
+.machine-band .mb-swatch.mb-printing { border-color: var(--kh-thread, var(--accent)); background: color-mix(in srgb, var(--kh-thread, var(--accent)) 16%, transparent); }
+.machine-band .mb-swatch.mb-projected { border-style: dashed; }
+.machine-band .mb-swatch.mb-blocked { border-color: var(--kh-late, var(--danger)); background: color-mix(in srgb, var(--kh-late, var(--danger)) 8%, transparent); }
+.machine-band .mb-swatch.mb-down { border-color: var(--kh-hold, var(--info)); background: color-mix(in srgb, var(--kh-hold, var(--info)) 10%, transparent); }
+.machine-band .mb-empty .mb-muted { margin-top: 4px; }
 
 /* Quote form for your store + customers on your web store (renderer/quote-form-embed.js, customer-records.js). Figma page 160:151. */
 .qfe-body { display: flex; flex-direction: column; gap: 10px; }

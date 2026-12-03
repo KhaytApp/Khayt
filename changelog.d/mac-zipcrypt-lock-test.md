@@ -1,1 +1,0 @@
-- **Mac (tests only): the locked-zip test no longer fails about one run in 256.** It checks the lock where the app decides it (the zip's own encryption flag), not libarchive's wording.

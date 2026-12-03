@@ -126,6 +126,32 @@ struct LanTraysTests {
         #expect(bench.trayCalls.calls.filter { $0.hasPrefix("link") }.count == 2)
     }
 
+    /// Whole-server audit MED-1 (Dec 2): the large-upload head checks the
+    /// device and its clock, not its MAC, so its role refusal must not be
+    /// signed for the nonce a sniffed device id chose. The full check is.
+    @Test("a role refusal on an unverified head is not signed; on a verified request it is")
+    func headRefusalUnsigned() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        let viewer = try PhoneRolesTests.codePaired(bench.devices, role: "viewer", name: "V")
+        let path = "/api/printer/M1/trays/2/spool"
+        var forged = viewer.headers("POST", path, body: Self.link)
+        forged["x-khayt-mac"] = Data(repeating: 7, count: 32).base64EncodedString()
+        forged["host"] = "127.0.0.1"
+        let head = LanServer.Request(method: "POST", path: path, query: [:], headers: forged, body: Data(),
+                                     remote: "127.0.0.1", target: path)
+        let headAnswer = try #require(await bench.server.pinGate(head, headOnly: true))
+        #expect(headAnswer.status == 403, Comment(rawValue: String(decoding: headAnswer.body, as: UTF8.self)))
+        #expect(headAnswer.headers["x-khayt-reply-mac"] == nil, "signed for a request whose MAC was never checked")
+        // The same viewer, signed for real and checked in full: refused, and signed.
+        var real = viewer.headers("POST", path, body: Self.link)
+        real["host"] = "127.0.0.1"
+        let whole = LanServer.Request(method: "POST", path: path, query: [:], headers: real, body: Self.link,
+                                      remote: "127.0.0.1", target: path)
+        let wholeAnswer = try #require(await bench.server.pinGate(whole))
+        #expect(wholeAnswer.status == 403 && wholeAnswer.headers["x-khayt-reply-mac"] != nil)
+    }
+
     @Test("both answers are signed for the phone that asked, and the PIN-only refusal is not")
     func signed() async throws {
         let bench = try await PhoneRolesTests.bench()

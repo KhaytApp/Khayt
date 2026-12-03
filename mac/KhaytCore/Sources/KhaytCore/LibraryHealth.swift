@@ -51,6 +51,12 @@ public enum LibraryHealth {
         /// Saved from a web page and never downloaded: there is no file to be
         /// missing and nothing to measure yet, so neither group claims it.
         case web
+        /// Linked on ANOTHER computer: its file is not inside any folder this
+        /// Mac linked (`Shop.linkedHere`), e.g. a PC's `C:\…` record that came
+        /// through Khayt Cloud. Never missing, never measured, and never
+        /// removed from here: the computer that linked it would add it back
+        /// under a new id. `lib/library-health.js` names it the same (#2859).
+        case elsewhere
     }
 
     /// One model, as the rule needs it.
@@ -203,7 +209,7 @@ public enum LibraryHealth {
         }
         add(.unreachable, live.filter { $0.presence == .unreachable }.map(\.id))
         add(.onlineUnmeasured, live.filter { $0.presence == .online && !$0.hasFigures }.map(\.id))
-        add(.noFigures, live.filter { ![.online, .missing, .deletedByPlan, .unreachable, .web].contains($0.presence) && !$0.hasFigures }.map(\.id))
+        add(.noFigures, live.filter { ![.online, .missing, .deletedByPlan, .unreachable, .web, .elsewhere].contains($0.presence) && !$0.hasFigures }.map(\.id))
         let (same, looks) = duplicates(live)
         add(.sameFile, same.flatMap { $0 }, clusters: same)
         add(.looksSame, looks.flatMap { $0 }, clusters: looks)

@@ -1,1 +1,0 @@
-- **Mac: opening or reloading the book no longer waits on a network name lookup.** Checking who else has the book open asked macOS for this Mac's name in a way that can wait on the network; it now asks the fast way, which gives the same name.

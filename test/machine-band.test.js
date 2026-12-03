@@ -35,6 +35,22 @@ test('a running job ends when the printer says it does', () => {
   assert.equal(block.minutes, 240);
 });
 
+test('a running job with NO printTime still takes now → the printer\'s end: never a zero-width block or a false free gap (review, Dec 2)', () => {
+  const b = MB.band({
+    machines: [machine('M1', 'U1')],
+    orders: [job({ id: 'run', status: 'printing', printTime: undefined })],
+    live: { M1: { progress: 40, timeRemaining: 3 * 3600 } },
+    now: NOW, hours: 48,
+  });
+  const row = b.rows[0];
+  const block = row.blocks.find((x) => x.kind === 'printing');
+  assert.equal(block.startsAt, NOW, 'it is printing now');
+  assert.equal(block.endsAt, NOW + 3 * HOUR, 'until the printer says it ends');
+  assert.equal(block.minutes, 180, 'three hours wide, not zero');
+  assert.equal(row.freeMinutes, 45 * 60, '45 h free of 48, not 48');
+  assert.ok(!row.gaps.some((g) => g.startMinute === 0), 'no free gap at the start of the band');
+});
+
 test('with no timeRemaining, progress against the job estimate answers', () => {
   const b = MB.band({
     machines: [machine('M1', 'U1')],

@@ -999,14 +999,18 @@ struct OrderDetailContent: View {
         VStack(alignment: .leading, spacing: 6) {
             LevelBar(fraction: Double(min(100, max(0, progress))) / 100, color: KhaytDesign.thread, height: 4)
                 .animation(.easeOut(duration: 0.45), value: progress)
-                .accessibilityLabel(L10n.tr("order.detail.print_progress"))
-                .accessibilityValue("\(progress)%")
+                .accessibilityHidden(true)
             Text(progressLine(live, progress))
                 .font(.khayt(12.5, .medium, relativeTo: .footnote).monospacedDigit())
                 .foregroundStyle(KhaytDesign.attention)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, 4)
+        // One element, not a 4 pt bar of its own (the a11y audit's only
+        // hit-area flag): "Print progress", then the line it draws.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.tr("order.detail.print_progress"))
+        .accessibilityValue(progressLine(live, progress))
     }
 
     /// "On Bambu X1C · 28% · 2 h 8 m left · done at 14:20", or no estimate yet.
@@ -1387,14 +1391,54 @@ private struct StageStepper: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
-                step(i, stage)
+        // Down the card at the accessibility text sizes: five across cut
+        // every name to "Pen… Pri… Pos…" (a11y audit, Dec 1 2026).
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
+                        row(i, stage)
+                    }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(stages.enumerated()), id: \.offset) { i, stage in
+                        step(i, stage)
+                    }
+                }
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 6)
         .background(KhaytDesign.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
+    }
+
+    /// One stage as a row, for the accessibility text sizes.
+    private func row(_ i: Int, _ stage: OrderStatus) -> some View {
+        let on = i == at
+        let passed = at >= 0 && i < at
+        let tone = JobStageLook.track((current ?? stage).rawValue)
+        return Button { onPick(stage) } label: {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(on || passed ? tone : KhaytDesign.surface)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(on || passed ? tone : KhaytDesign.note.opacity(0.6), lineWidth: 1.5))
+                Text(stage.localizedLabel)
+                    .font(.khayt(15, on ? .semibold : .medium, relativeTo: .body))
+                    .foregroundStyle(on ? KhaytDesign.ink : KhaytDesign.note)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled || on)
+        .accessibilityLabel(stage.localizedLabel)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityValue(passed ? L10n.tr("stage.a11y.done") : "")
     }
 
     private func step(_ i: Int, _ stage: OrderStatus) -> some View {

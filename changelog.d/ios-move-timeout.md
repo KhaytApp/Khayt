@@ -1,1 +1,0 @@
-- iPhone: a stage move from a phone without the shop's book that times out is no longer a bare failure. The phone asks the Mac what the job says now: moved means saved; still at the old stage says so; no answer says the move may have saved, and the list or page re-reads the job.

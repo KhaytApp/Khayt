@@ -2225,6 +2225,12 @@ final class KhaytAPIClient: ObservableObject {
 
     static let idempotencyHeader = "Idempotency-Key"
 
+    /// The action is over (the server answered it): the next one gets a new key.
+    func forgetIdempotency(form: String?) {
+        guard let form else { return }
+        formKeys[form] = nil
+    }
+
     /// Sorted keys, so the same draft always encodes to the same bytes.
     nonisolated static var sortedEncoder: JSONEncoder {
         let e = JSONEncoder()
@@ -2760,10 +2766,12 @@ final class KhaytAPIClient: ObservableObject {
     /// For answers the phone shows as the shop's own facts: one nobody signed
     /// is not believed. Nil with no device key, on the sample shop, or with
     /// no answer.
-    func signedLanAnswer(path: String, method: String, body: Data? = nil) async -> (status: Int, body: Data, signed: Bool)? {
+    func signedLanAnswer(path: String, method: String, body: Data? = nil,
+                         headers: [String: String] = [:]) async -> (status: Int, body: Data, signed: Bool)? {
         guard !settings.isSampleShop, let device = usableDevice, let url = try? makeURL(path: path) else { return nil }
         let nonce = MacIdentity.nonce()
-        guard let (data, response) = try? await send(url, method: method, body: body, auth: .device(device), nonce: nonce),
+        guard let (data, response) = try? await send(url, method: method, body: body, auth: .device(device),
+                                                     headers: headers, nonce: nonce),
               let http = response as? HTTPURLResponse else { return nil }
         let signed = DeviceKey.verifiesReply(device, nonce: nonce, status: http.statusCode, body: data,
                                              replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac"))

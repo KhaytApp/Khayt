@@ -1,0 +1,1 @@
+- iPhone: "Printed outside Khayt" dates its prints in the shop's calendar on a Saudi phone, not in Hijri, and says why the Mac refused in the phone's language instead of showing the Mac's English error or "HTTP 500".

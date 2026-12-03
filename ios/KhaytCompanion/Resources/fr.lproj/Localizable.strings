@@ -464,7 +464,7 @@
 "pair.manual.title" = "L’adresse du Mac";
 "pair.manual.body" = "Khayt affiche les deux sur l’ordinateur, dans Réglages → API LAN.";
 "pair.manual.port" = "Port";
-"pair.signed_out" = "Le Mac a déconnecté cet iPhone. Associez-le de nouveau avec le code PIN du propriétaire.";
+"pair.signed_out" = "Le Mac a déconnecté cet iPhone. Associez-le de nouveau : sur le Mac, cliquez sur « Associer un téléphone » et vérifiez le numéro.";
 "pair.pin.title" = "Le code PIN du propriétaire";
 "pair.pin.body" = "Le code PIN du propriétaire, dans Réglages → En ligne sur le Mac ou le PC, 8 caractères ou plus. Le code PIN de demande ne fonctionne pas ici.";
 "pair.pin.foot" = "Envoyé uniquement à ce Mac, pour l’association, puis effacé de l’iPhone. Pour un ordinateur qui ne sait pas associer un téléphone, il reste dans le trousseau de l’iPhone.";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@ (ce téléphone)";
 "owner.phones.unnamed" = "Un téléphone";
 "owner.phones.by_pin" = "Jumelé avec le code PIN";
-"owner.phones.by_code" = "Jumelé par numéro";
+"owner.phones.by_code" = "Jumelé par code";
 "owner.phones.seen" = "vu pour la dernière fois %@";
 "owner.phones.now" = "à l’instant";
 "owner.phones.yesterday" = "hier";
-"owner.phones.foot" = "Les rôles et le retrait d’un téléphone se règlent sur votre Mac (Réglages › Téléphones et Wi-Fi). Visible par le propriétaire uniquement, sur le Wi-Fi de l’atelier.";
+"owner.phones.foot" = "Les rôles et le retrait d’un téléphone se règlent sur votre Mac (Réglages ▸ En ligne ▸ Téléphones associés). Visible par le propriétaire uniquement, sur le Wi-Fi de l’atelier.";
 "owner.role.owner" = "Propriétaire";
 "owner.role.manager" = "Responsable";
 "owner.role.operator" = "Opérateur";
@@ -1672,7 +1672,6 @@
 "success.title" = "Taux de réussite";
 "success.window" = "%@ · 30 derniers jours";
 "success.counts" = "%1$d terminées, %2$d échouées";
-"success.cancelled" = "%d annulées non comptées";
 "success.not_enough" = "Pas encore assez d’impressions : %1$d sur %2$d nécessaires";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · accéléré";
@@ -1723,6 +1722,7 @@
 "tray.why.read-only" = "Le Mac affiche l’atelier d’exemple, qui ne peut pas être modifié.";
 "tray.why.not-saved" = "Le Mac n’a pas pu l’enregistrer pour le moment. Réessayez.";
 "tray.why.busy" = "L’app démarre sur le Mac. Réessayez dans un instant.";
+"tray.why.in-flight" = "Le Mac est encore en train de l’ajouter. Réessayez dans un instant.";
 "tray.why.role-scope" = "Le rôle de ce téléphone ne le permet pas. Demandez au propriétaire.";
 "tray.why.device-key-required" = "Ce téléphone doit d’abord être de nouveau jumelé avec le Mac.";
 "tray.why.no-trays" = "Cette imprimante n’a plus d’étiquette à lire à cet endroit.";
@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "Impossible de lire l’historique de %1$@ : %2$@";
 "outside.not_served" = "Votre Mac ou ordinateur ne peut pas encore lire l’historique d’une imprimante pour l’iPhone. Mettez Khayt à jour dessus, ou utilisez « Imprimé hors de Khayt » sur le Mac.";
 "outside.unreachable" = "Impossible de joindre le Mac. Rien n’a été modifié ; il faut le Wi-Fi de l’atelier.";
+"outside.why.no_machine" = "Cette imprimante n’est plus dans l’atelier.";
+"outside.why.no_job" = "Cette commande n’est plus dans le registre de l’atelier.";
+"outside.why.no_history" = "Cette imprimante ne garde pas d’historique que Khayt peut lire. Les imprimantes Klipper (Moonraker) le font.";
+"outside.why.not_for_job" = "Un devis, ou une commande annulée, expédiée ou livrée, ne peut pas recevoir d’impression.";
+"outside.why.not_in_history" = "Cette impression n’est plus dans l’historique récent de l’imprimante.";
+"outside.why.other" = "Le Mac n’a pas pu le faire pour l’instant. Rien n’a été modifié.";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Le Mac n’a pas répondu à temps et la commande est toujours à son ancienne étape. Réessayez.";
 "move.unconfirmed.unknown" = "Le Mac n’a pas répondu à temps. Le changement a peut-être été enregistré ; tirez pour actualiser et vérifier.";
@@ -1800,6 +1806,19 @@
 "reversal.busy" = "Le téléphone se synchronise avec le Mac. Réessayez dans un instant. Rien n’a été modifié.";
 "reversal.undo_failed" = "Le Mac ne l’a pas accepté, et ce téléphone n’a pas pu remettre la commande comme avant. Ne partagez rien pour l’instant : actualisez la commande et vérifiez-la sur le Mac.";
 "reversal.walk_in" = "Client sans rendez-vous";
+/* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
+"makerrun.title" = "MakerRun";
+"makerrun.sub" = "Parcourir les modèles ; la liaison de ce téléphone";
+"makerrun.err.other" = "MakerRun n’a pas répondu comme prévu. Réessayez.";
+"makerrun.code.invalid" = "Ce n’est pas un code de connexion MakerRun.";
+"makerrun.share_files" = "Partager les fichiers";
+"makerrun.save_files" = "Enregistrer dans Fichiers";
+"makerrun.code.open" = "Ouvrir makerrun.com/app-link";
+"makerrun.code.field" = "Code de connexion";
+"makerrun.linked" = "Ce téléphone est relié à un compte MakerRun.";
+"makerrun.not_linked" = "Ce téléphone n’est pas relié à MakerRun.";
+"makerrun.disconnect" = "Déconnecter";
+"makerrun.foot" = "Parcourir MakerRun ne demande aucun compte. Enregistrer les fichiers d’un modèle utilise la liaison de ce téléphone ; la déconnecter l’oublie sur ce téléphone seulement.";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "Rapports";
 "reports.sub" = "Bénéfice, trésorerie et perspectives";
@@ -1810,11 +1829,9 @@
 "reports.by_quarter" = "Trimestres";
 "reports.by_month" = "Mois";
 "reports.quarter" = "T%1$@ %2$@";
-"reports.jobs" = "%d commandes";
 "reports.share" = "Partager en PDF";
 "reports.profit.foot" = "Calculé avec les mêmes règles que le Mac. Une période en cours porte sa part des frais fixes.";
 "reports.cash.line" = "encaissé %1$@ · payé %2$@";
-"reports.cash.total" = "%d mois";
 "reports.cash.undated" = "Encaissé un jour non enregistré";
 "reports.cash.undated.sub" = "Anciens paiements sans date ; dans aucun mois";
 "reports.cash.foot" = "L’argent réellement entré et sorti, mois par mois — pas ce qui a été facturé.";

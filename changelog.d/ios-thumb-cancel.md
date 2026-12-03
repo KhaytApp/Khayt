@@ -1,1 +1,0 @@
-- iPhone: a library picture whose row scrolled away is cancelled, not "the Mac is away": it no longer skips every picture for a minute or counts towards stopping the walk that keeps the library's pictures.

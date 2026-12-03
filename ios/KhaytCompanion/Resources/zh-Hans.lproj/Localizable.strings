@@ -464,7 +464,7 @@
 "pair.manual.title" = "Mac 的地址";
 "pair.manual.body" = "Khayt 会在桌面端“设置”→“LAN API”下显示地址和端口。";
 "pair.manual.port" = "端口";
-"pair.signed_out" = "Mac 已将此 iPhone 退出登录。请使用店主 PIN 重新配对。";
+"pair.signed_out" = "Mac 已将此 iPhone 退出登录。请重新配对：在 Mac 上点按“配对手机”，并核对数字。";
 "pair.pin.title" = "店主 PIN";
 "pair.pin.body" = "Mac 或 PC 上“设置”→“在线”中的店主 PIN，至少 8 个字符。此处无法使用受理 PIN。";
 "pair.pin.foot" = "仅为配对发送给这台 Mac，随后从 iPhone 删除。若电脑无法配对手机，则保存在 iPhone 钥匙串中。";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@（本机）";
 "owner.phones.unnamed" = "一部手机";
 "owner.phones.by_pin" = "通过 PIN 配对";
-"owner.phones.by_code" = "通过数字配对";
+"owner.phones.by_code" = "用数字配对";
 "owner.phones.seen" = "最近出现 %@";
 "owner.phones.now" = "刚刚";
 "owner.phones.yesterday" = "昨天";
-"owner.phones.foot" = "角色设置和移除手机在你的 Mac 上进行（设置 › 手机与 Wi-Fi）。仅在店铺 Wi-Fi 下向店主显示。";
+"owner.phones.foot" = "角色设置和移除手机在你的 Mac 上进行（设置 ▸ 在线 ▸ 已配对的手机）。仅在店铺 Wi-Fi 下向店主显示。";
 "owner.role.owner" = "店主";
 "owner.role.manager" = "经理";
 "owner.role.operator" = "操作员";
@@ -1672,7 +1672,6 @@
 "success.title" = "成功率";
 "success.window" = "%@ · 最近 30 天";
 "success.counts" = "%1$d 次完成，%2$d 次失败";
-"success.cancelled" = "%d 次取消不计入";
 "success.not_enough" = "打印次数还不够：需要 %2$d 次，已有 %1$d 次";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · 延时视频";
@@ -1723,6 +1722,7 @@
 "tray.why.read-only" = "Mac 正在显示示例店铺，无法更改。";
 "tray.why.not-saved" = "Mac 暂时无法保存。请重试。";
 "tray.why.busy" = "Mac 上的应用正在启动。请稍后重试。";
+"tray.why.in-flight" = "Mac 仍在添加。请稍后再试。";
 "tray.why.role-scope" = "这部手机的角色不能执行此操作。请询问店主。";
 "tray.why.device-key-required" = "这部手机需要先与 Mac 重新配对。";
 "tray.why.no-trays" = "这台打印机此处目前没有可读取的标签。";
@@ -1762,6 +1762,12 @@
 "outside.unreadable" = "无法读取 %1$@ 的历史记录：%2$@";
 "outside.not_served" = "你的 Mac 或电脑还不能为 iPhone 读取打印机的历史记录。请在那里更新 Khayt，或在 Mac 上使用“在 Khayt 之外打印”。";
 "outside.unreachable" = "无法连接 Mac。未做任何更改；这需要店铺的 Wi-Fi。";
+"outside.why.no_machine" = "这台打印机已不在工坊中。";
+"outside.why.no_job" = "这个订单已不在工坊的账本中。";
+"outside.why.no_history" = "这台打印机不保存 Khayt 可读取的历史。Klipper 打印机（Moonraker）会保存。";
+"outside.why.not_for_job" = "报价单，或已取消、已发货、已交付的订单，不能关联打印。";
+"outside.why.not_in_history" = "这次打印已不在打印机的近期历史中。";
+"outside.why.other" = "Mac 现在无法完成此操作。没有任何更改。";
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac 未及时响应，作业仍在原来的阶段。请重试。";
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";
@@ -1800,6 +1806,19 @@
 "reversal.busy" = "手机正在与 Mac 同步。请稍后再试。未做任何更改。";
 "reversal.undo_failed" = "Mac 未接受，且此手机无法将订单恢复原状。暂时不要分享任何内容：请刷新订单，并在 Mac 上核对。";
 "reversal.walk_in" = "散客";
+/* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
+"makerrun.title" = "MakerRun";
+"makerrun.sub" = "浏览设计；此 iPhone 的关联";
+"makerrun.err.other" = "MakerRun 的响应不符合预期。请重试。";
+"makerrun.code.invalid" = "这不是 MakerRun 的连接码。";
+"makerrun.share_files" = "分享文件";
+"makerrun.save_files" = "存储到“文件”";
+"makerrun.code.open" = "打开 makerrun.com/app-link";
+"makerrun.code.field" = "连接码";
+"makerrun.linked" = "此 iPhone 已连接 MakerRun 账户。";
+"makerrun.not_linked" = "此 iPhone 未连接 MakerRun。";
+"makerrun.disconnect" = "断开连接";
+"makerrun.foot" = "浏览 MakerRun 无需账户。保存设计的文件会使用此 iPhone 自己的关联；断开只会在此 iPhone 上移除。";
 /* Reports: profit, cash, outlook (iPhone parity phase 3). The P&L line names come from the shared catalogue. */
 "reports.title" = "报表";
 "reports.sub" = "利润、现金与展望";
@@ -1810,11 +1829,9 @@
 "reports.by_quarter" = "季度";
 "reports.by_month" = "月份";
 "reports.quarter" = "%2$@年第%1$@季度";
-"reports.jobs" = "%d 个订单";
 "reports.share" = "以 PDF 分享";
 "reports.profit.foot" = "与 Mac 使用相同的规则计算。进行中的期间会分摊相应的固定开支。";
 "reports.cash.line" = "收入 %1$@ · 支出 %2$@";
-"reports.cash.total" = "%d 个月";
 "reports.cash.undated" = "在未记录日期的一天收到";
 "reports.cash.undated.sub" = "较早的无日期付款；不计入任何月份";
 "reports.cash.foot" = "每月实际收到和付出的钱——而不是开票金额。";
