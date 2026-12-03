@@ -43,10 +43,11 @@ test('2: money already received on a voided invoice is recorded, flagged, and sa
   const out = P.recordPayment(order, { amount: 200, method: 'other', paidAt: '2026-12-02' }, Object.assign({ received: true }, ctx));
   assert.equal(out.refused, undefined);
   assert.equal(order.paidAmount, 200);
-  assert.deepEqual(order.paidAfterVoid, { at: '2026-12-02', amount: 200 });
+  assert.deepEqual(order.paidAfterVoid, { at: '2026-12-02', amount: 200, receipts: [{ at: '2026-12-02', amount: 200 }] });
   assert.deepEqual(out.notices, [{ type: 'paid_after_void', key: 'inv.paid_after_void' }]);
   P.recordPayment(order, { amount: 300, method: 'other', paidAt: '2026-12-03' }, Object.assign({ received: true }, ctx));
-  assert.deepEqual(order.paidAfterVoid, { at: '2026-12-03', amount: 300 }, 'the second 100 adds to the first 200');
+  assert.deepEqual(order.paidAfterVoid, { at: '2026-12-02', amount: 300, receipts: [{ at: '2026-12-02', amount: 200 }, { at: '2026-12-03', amount: 100 }] },
+    'the second 100 is its own receipt; the date stays the first (#2960 second read)');
 });
 
 test('2: the portal records a customer\'s payment on a voided job (it used to note it as "settled" and drop it), and on a credited one', () => {
@@ -89,7 +90,7 @@ test('#2960 read HIGH 2: money received on a voided invoice is never capped — 
   const part = job({ voidedAt: '2026-12-01T00:00:00Z', paidAmount: 400, paymentStatus: 'partial' });
   P.recordPayment(part, { amount: 700, method: 'other', paidAt: '2026-12-02' }, Object.assign({ received: true }, ctx));
   assert.equal(part.paidAmount, 700, '400 + 300 received, not capped at 500');
-  assert.deepEqual(part.paidAfterVoid, { at: '2026-12-02', amount: 300 }, 'all 300 owed back');
+  assert.deepEqual(part.paidAfterVoid, { at: '2026-12-02', amount: 300, receipts: [{ at: '2026-12-02', amount: 300 }] }, 'all 300 owed back');
   const full = job({ voidedAt: '2026-12-01T00:00:00Z', paidAmount: 500, paymentStatus: 'paid' });
   P.recordPayment(full, { amount: 700, method: 'other', paidAt: '2026-12-02' }, Object.assign({ received: true }, ctx));
   assert.equal(full.paidAmount, 700);
@@ -154,7 +155,8 @@ test('the desktop screens (Figma 220:151): job page line and actions, Orders fla
   const r = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const jp = r('renderer/job-page.js');
   assert.match(jp, /data-jp="pav-refund">\$\{escapeHtml\(t\('jp\.pav_refund'\)\)\}/);
-  assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ if \(typeof global\.duplicateOrder === 'function'\) global\.duplicateOrder\(openId\); return; \}/);
+  assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ openReinvoiceAfterVoid\(openId\); return; \}/);
+  assert.match(jp, /bodyHtml: `<p class="jp-note">\$\{escapeHtml\(t\('pav\.reinvoice_stays', \{ amount: money\(o, owed\) \}\)\)\}<\/p>`/, 'says the money stays owed back here');
   assert.match(jp, /OP\.recordRefundAfterVoid\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}\)/);
   assert.doesNotMatch(jp.slice(jp.indexOf('function openRefundAfterVoid'), jp.indexOf("document.addEventListener('click'", jp.indexOf('function openRefundAfterVoid'))), /hubAPI|fetch\(|refundPayment|bnpl/i, 'records only: no provider, no money moved');
   const logs = r('renderer/logs.js');
@@ -166,4 +168,36 @@ test('the desktop screens (Figma 220:151): job page line and actions, Orders fla
     const s = r(`renderer/locales/${l}.js`);
     for (const k of ['jp.pav_line', 'jp.pav_refund', 'jp.pav_new_invoice', 'jp.owed_back', 'log.paid_after_void', 'an.owed_back', 'pav.refund_note', 'pav.bad_amount']) assert.ok(s.includes(`"${k}"`), l + ' ' + k);
   }
+});
+
+test('#2960 second read HIGH: money received AFTER a refund is owed back on its own; refunds and the first date are kept', () => {
+  const order = job({ voidedAt: '2026-11-01T00:00:00Z' });
+  P.recordPayment(order, { amount: 300, method: 'other', paidAt: '2026-11-10' }, Object.assign({ received: true }, ctx));
+  P.recordRefundAfterVoid(order, { amount: 300, at: '2026-11-20', method: 'transfer' });
+  assert.equal(P.owedBackOf(order), 0);
+  P.recordPayment(order, { amount: 400, method: 'other', paidAt: '2026-12-05' }, Object.assign({ received: true }, ctx));
+  assert.equal(P.owedBackOf(order), 100, 'only the new 100, not 400');
+  assert.equal(order.paidAfterVoid.refunded, 300, 'the refund is kept');
+  assert.equal(order.paidAfterVoid.at, '2026-11-10');
+  assert.deepEqual(order.paidAfterVoid.receipts, [{ at: '2026-11-10', amount: 300 }, { at: '2026-12-05', amount: 100 }]);
+});
+
+test('#2960 second read: cash flow counts each receipt in its own month and each refund out in its own; undated ones apart', () => {
+  const CF = require('../lib/cash-flow.js');
+  const order = job({ voidedAt: '2026-11-01T00:00:00Z', paidAfterVoid: {
+    at: '2026-11-10', amount: 400,
+    receipts: [{ at: '2026-11-10', amount: 300 }, { at: '2026-12-05', amount: 100 }],
+    refunded: 350, refunds: [{ at: '2026-11-20', amount: 300 }, { at: null, amount: 50 }],
+  } });
+  const flow = CF.cashFlow({ orders: [order], expenses: [], endMonth: '2026-12', months: 2, settings: {} }, { revenueOf: () => 0, countsForBusiness: () => true });
+  const nov = flow.rows.find((r) => r.month === '2026-11');
+  const dec = flow.rows.find((r) => r.month === '2026-12');
+  assert.equal(nov.collected, 300);
+  assert.equal(nov.paidOut, 300);
+  assert.equal(dec.collected, 100);
+  assert.equal(flow.totals.undatedOut, 50, 'an undated refund is counted apart, not dropped');
+  // A record from before receipts still counts as its one receipt.
+  const old = job({ voidedAt: '2026-11-01T00:00:00Z', paidAfterVoid: { at: '2026-12-02', amount: 150 } });
+  const f2 = CF.cashFlow({ orders: [old], expenses: [], endMonth: '2026-12', months: 1, settings: {} }, { revenueOf: () => 0, countsForBusiness: () => true });
+  assert.equal(f2.rows[0].collected, 150);
 });

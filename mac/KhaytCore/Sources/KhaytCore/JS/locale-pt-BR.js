@@ -2500,6 +2500,7 @@
   "pav.refund_saved": "Reembolso registrado",
   "pav.bad_amount": "Digite um valor que não passe do que se deve devolver ({amount}).",
   "pav.nothing_owed": "Não há nada a devolver neste trabalho.",
+  "pav.reinvoice_stays": "Isto abre uma nova fatura para o mesmo cliente e peças. Os {amount} recebidos continuam a devolver neste trabalho anulado: registre um reembolso ou aplique-os depois.",
   "inv.voided_toast": "Nota {id} cancelada.",
   "an.new_clients": "Novos clientes",
   "an.returning_clients": "Clientes recorrentes",

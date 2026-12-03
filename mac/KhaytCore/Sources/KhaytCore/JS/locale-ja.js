@@ -2499,6 +2499,7 @@
   "pav.refund_saved": "返金を記録しました",
   "pav.bad_amount": "返金予定額（{amount}）以下の金額を入力してください。",
   "pav.nothing_owed": "この仕事に返金予定はありません。",
+  "pav.reinvoice_stays": "同じお客様とパーツで新しい請求書を開きます。受け取った {amount} はこの取り消した仕事の返金予定のまま残ります。返金を記録するか、後で充当してください。",
   "inv.voided_toast": "請求書 {id} を無効にしました。",
   "an.new_clients": "新規クライアント",
   "an.returning_clients": "リピートクライアント",

@@ -2500,6 +2500,7 @@
   "pav.refund_saved": "Refund recorded",
   "pav.bad_amount": "Enter an amount no larger than what is owed back ({amount}).",
   "pav.nothing_owed": "Nothing is owed back on this job.",
+  "pav.reinvoice_stays": "This opens a new invoice for the same customer and parts. The {amount} received stays owed back on this voided job: record a refund, or apply it later.",
   "inv.voided_toast": "Invoice {id} voided.",
   "an.new_clients": "New clients",
   "an.returning_clients": "Returning clients",

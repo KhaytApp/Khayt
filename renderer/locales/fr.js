@@ -2499,6 +2499,7 @@
   "pav.refund_saved": "Remboursement enregistré",
   "pav.bad_amount": "Saisissez un montant au plus égal à ce qui est à rembourser ({amount}).",
   "pav.nothing_owed": "Rien n’est à rembourser pour ce travail.",
+  "pav.reinvoice_stays": "Cela ouvre une nouvelle facture pour le même client et les mêmes pièces. Les {amount} reçus restent à rembourser sur ce travail annulé : enregistrez un remboursement, ou appliquez-les plus tard.",
   "inv.voided_toast": "Facture {id} annulée",
   "an.new_clients": "Nouveaux clients",
   "an.returning_clients": "Clients récurrents",

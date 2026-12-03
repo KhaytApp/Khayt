@@ -2499,6 +2499,7 @@
   "pav.refund_saved": "Erstattung erfasst",
   "pav.bad_amount": "Gib einen Betrag ein, der nicht höher ist als der zu erstattende ({amount}).",
   "pav.nothing_owed": "Für diesen Auftrag ist nichts zu erstatten.",
+  "pav.reinvoice_stays": "Damit öffnest du eine neue Rechnung für denselben Kunden und dieselben Teile. Die erhaltenen {amount} bleiben auf diesem stornierten Auftrag zu erstatten: erfasse eine Erstattung oder rechne sie später an.",
   "inv.voided_toast": "Rechnung {id} storniert",
   "an.new_clients": "Neukunden",
   "an.returning_clients": "Stammkunden",

@@ -340,6 +340,25 @@
     });
   }
 
+  /**
+   * "New invoice" (Figma 220:151): a fresh invoice for the same customer and parts, the voided one
+   * untouched. Until the money received can be carried onto it, it SAYS the money stays owed back
+   * here (#2960 second read), so nobody records it twice.
+   */
+  function openReinvoiceAfterVoid(id) {
+    const o = (global.printLog || []).find((x) => x && x.id === id);
+    const OP = global.KhaytOrderPayment;
+    if (!o || typeof global.duplicateOrder !== 'function') return;
+    const owed = OP && OP.owedBackOf ? OP.owedBackOf(o) : 0;
+    if (!(owed > 0) || typeof global.openFormModal !== 'function') { global.duplicateOrder(id); return; }
+    global.openFormModal({
+      title: t('jp.pav_new_invoice'),
+      saveLabel: t('jp.pav_new_invoice'),
+      bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.reinvoice_stays', { amount: money(o, owed) }))}</p>`,
+      onSave() { global.duplicateOrder(id); return true; },
+    });
+  }
+
   document.addEventListener('click', (e) => {
     const open = e.target.closest('[data-act="job-page"]');
     if (open) { openJobPage(open.dataset.id); return; }
@@ -352,7 +371,7 @@
     if (b.dataset.jp === 'plan') { openPaymentPlanDialog(openId); return; }
     if (b.dataset.jp === 'pav-refund') { openRefundAfterVoid(openId); return; }
     // A fresh job and invoice for the same customer and parts; the voided one is not touched.
-    if (b.dataset.jp === 'pav-reinvoice') { if (typeof global.duplicateOrder === 'function') global.duplicateOrder(openId); return; }
+    if (b.dataset.jp === 'pav-reinvoice') { openReinvoiceAfterVoid(openId); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
     if (b.dataset.jp === 'outside') { b.closest('details')?.removeAttribute('open'); global.openPrintedOutside(openId); return; }
     if (b.dataset.jp === 'status-save' || b.dataset.jp === 'status-open') {

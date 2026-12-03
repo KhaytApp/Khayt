@@ -2499,6 +2499,7 @@
   "pav.refund_saved": "İade kaydedildi",
   "pav.bad_amount": "İade edilecek tutardan ({amount}) büyük olmayan bir tutar girin.",
   "pav.nothing_owed": "Bu işte iade edilecek bir şey yok.",
+  "pav.reinvoice_stays": "Bu, aynı müşteri ve parçalar için yeni bir fatura açar. Alınan {amount} bu iptal edilen işte iade edilecek olarak kalır: bir iade kaydedin veya daha sonra uygulayın.",
   "inv.voided_toast": "{id} numaralı fatura iptal edildi.",
   "an.new_clients": "Yeni müşteriler",
   "an.returning_clients": "Geri dönen müşteriler",
