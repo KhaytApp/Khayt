@@ -57,6 +57,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// money owed — see `owesAtAll`.
     let voided: Bool
     let credited: Bool
+    /// Money already received after the invoice was voided or credited —
+    /// recorded, never refused (`lib/order-payment.js`, #2960) — and how much.
+    /// The shop owes the customer a refund or a new invoice.
+    var paidAfterVoid: Double? = nil
     let paidAmount: Double
     let costBasis: Double
     /// What the product's components (a box, magnets) cost when the job was
@@ -216,7 +220,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
-        case voidedAt, creditedAt
+        case voidedAt, creditedAt, paidAfterVoid
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum
         case materialDrawn
@@ -318,6 +322,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         nonBusiness = (try? c.decodeIfPresent(Bool.self, forKey: .nonBusiness)) ?? nil
         voided = Self.truthy(c, .voidedAt)
         credited = Self.truthy(c, .creditedAt)
+        if let flag = try? c.decodeIfPresent([String: JSONValue].self, forKey: .paidAfterVoid),
+           case .number(let amount)? = flag["amount"], amount > 0 {
+            paidAfterVoid = amount
+        }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0
         costBasis = try c.decodeIfPresent(Double.self, forKey: .costBasis) ?? 0

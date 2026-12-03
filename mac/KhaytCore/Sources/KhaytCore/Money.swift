@@ -384,6 +384,9 @@ public struct PaymentRecorded: Decodable, Sendable {
     public var refusedKey: String? = nil
     /// The lowest total the rule would take, when the refusal is a floor.
     public var floor: Double? = nil
+    /// Money already received was recorded on a voided or credited invoice,
+    /// and the job flagged `paidAfterVoid`: the shop refunds or re-invoices.
+    public var paidAfterVoid: Bool? = nil
 }
 
 /// A job handed over, or a job that was not ready to be.

@@ -11748,6 +11748,9 @@ public actor KhaytEngine {
         public let order: JSONValue
         public let effects: [String]
         public let webhookEffects: [WebhookEffect]?
+        /// The money came in on a voided or credited invoice: recorded, and
+        /// the job flagged `paidAfterVoid` for a refund or a new invoice.
+        public var paidAfterVoid: Bool? = nil
 
         /// The book changed: anything but `none` and `already`.
         public var changesTheJob: Bool { outcome != "none" && outcome != "already" }
@@ -11799,7 +11802,8 @@ public actor KhaytEngine {
               return { outcome: r.outcome, amount: r.amount || 0, key: r.key || '',
                 currency: KhaytOrderMoney.orderCurrency(order, ctx),
                 order: order, effects: (r.effects || []).map(function (e) { return e.type; }),
-                webhookEffects: webhookEffects };
+                webhookEffects: webhookEffects,
+                paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }) };
             })()
             """,
             [items, .string(pubToken), order, .string(today), .object(settings), .array(clients)],
@@ -17292,10 +17296,11 @@ public actor KhaytEngine {
     /// without them a $108.25 payment on a $100 job was clamped to $100.
     public func recordPayment(order: JSONValue, amount: Double, method: String,
                               paidAt: String, today: String,
-                              settings: [String: JSONValue] = [:]) throws -> PaymentRecorded {
+                              settings: [String: JSONValue] = [:],
+                              received: Bool = false) throws -> PaymentRecorded {
         try runtime.call2(PAYMENT_SCRIPT,
                           [order, .number(amount), .string(method), .string(paidAt), .string(today),
-                           .object(settings)],
+                           .object(settings), .bool(received)],
                           as: PaymentRecorded.self)
     }
 
@@ -17962,8 +17967,10 @@ private let QC_FAILURE_SCRIPT = """
 private let PAYMENT_SCRIPT = """
 (function () {
   var order = ARG0, amount = ARG1, method = ARG2, paidAt = ARG3, today = ARG4;
+  // `received`: money already in hand (a provider confirmed it). On a voided
+  // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
   var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
-                                          { today: today, settings: ARG5 || {} });
+                                          { today: today, settings: ARG5 || {}, received: ARG6 === true });
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -17985,6 +17992,7 @@ private let PAYMENT_SCRIPT = """
     refused: r.refused || null,
     refusedKey: said ? said.key : null,
     floor: typeof r.floor === 'number' && isFinite(r.floor) ? r.floor : null,
+    paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
   };
 })()
 """
