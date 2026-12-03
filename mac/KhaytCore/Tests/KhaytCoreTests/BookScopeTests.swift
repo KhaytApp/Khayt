@@ -35,6 +35,24 @@ import KhaytCore
         #expect(cut.taken.collections["settings"] == nil)
     }
 
+    /// Dec 3 2026 (#profit-whole): the time log is staff hours and pay. A cut
+    /// that does not know its reader is the owner, as the Mac's `/api/store`
+    /// does not yet, carries none, so a manager's phone never gets it.
+    @Test("the time log travels only in an owner's cut")
+    func timeLogIsTheOwners() {
+        var book = shop(orders: [])
+        book["timeEntries"] = .array([.object(["id": .string("t1"), "date": .string("2026-12-01"), "hours": .number(3)])])
+        book["wasteLog"] = .array([.object(["id": .string("w1"), "date": .string("2026-12-01")])])
+        let anyone = BookScope.take(from: book)
+        #expect(anyone.store["timeEntries"] == nil, "a cut for any reader carried staff hours and pay")
+        #expect(anyone.taken.collections["timeEntries"] == nil)
+        #expect(anyone.taken.omitted.contains("timeEntries"), "withheld, and said to be")
+        #expect(anyone.store["wasteLog"] != nil, "the waste log is anyone's")
+        let owner = BookScope.take(from: book, owner: true)
+        #expect(owner.store["timeEntries"] == .array([.object(["id": .string("t1"), "date": .string("2026-12-01"), "hours": .number(3)])]))
+        #expect(owner.taken.collections["timeEntries"]?.whole == true)
+    }
+
     @Test("history is left on the Mac, and the phone is told which parts")
     func historyStaysBehind() {
         let cut = BookScope.take(from: shop(orders: []))

@@ -104,13 +104,27 @@ public enum BookScope {
         // these reach back to its first day too (`BookReader.reaches`). The
         // newest by day: what is cut off is history, and a period before the
         // cut says "On the Mac", as one before the jobs' cut already does.
-        // Both are small rows (a failure, a stretch of hours): about 0.7 MB
-        // at these caps. The time log is staff hours and pay, so the Mac sends
-        // it to an OWNER phone only; a manager's book has none, and Profit
-        // stays on the Mac there (`ReportsData.profit`).
+        // A small row (a failure): about 0.3 MB at this cap.
         ("wasteLog", .newest(1_000)),
+    ]
+
+    /// What only an OWNER's book carries, on top of `workingSet`.
+    ///
+    /// The time log is staff hours and pay. `take` leaves it out unless the
+    /// caller says the reader is the owner (`owner: true`), so a cut made
+    /// without asking who reads it, such as the Mac's `/api/store` today,
+    /// sends a manager's phone none. Profit then stays on the Mac there
+    /// (`ReportsData.profit`). The cloud's cut passes `true`: a phone signed in
+    /// to Khayt Cloud opened the whole book with the shop's own key already.
+    /// About 0.4 MB at this cap.
+    public static let ownerOnly: [(collection: String, slice: Slice)] = [
         ("timeEntries", .newest(2_000)),
     ]
+
+    /// The collections a cut for this reader holds.
+    public static func collections(owner: Bool) -> [(collection: String, slice: Slice)] {
+        owner ? workingSet + ownerOnly : workingSet
+    }
 
     /// What a pull actually contained.
     ///
@@ -216,13 +230,14 @@ public enum BookScope {
     /// tax profile first — is computed from it. A book without it is a book the
     /// engine cannot price anything from.
     public static func take(from store: [String: JSONValue],
-                            now: Date = Date()) -> (store: [String: JSONValue], taken: Taken) {
+                            now: Date = Date(),
+                            owner: Bool = false) -> (store: [String: JSONValue], taken: Taken) {
         var out: [String: JSONValue] = [:]
         var held: [String: Taken.Held] = [:]
 
         if let settings = store["settings"] { out["settings"] = settings }
 
-        for (collection, slice) in workingSet {
+        for (collection, slice) in collections(owner: owner) {
             guard case .array(let rows)? = store[collection] else {
                 // Absent on the Mac is not the same as withheld. Recording it as
                 // whole-and-empty is the truth: the phone has everything there is.

@@ -218,7 +218,9 @@ struct CloudSync {
             // The cut and the library copy go over the WHOLE book, off the
             // main actor (`OffMain`); this type is @MainActor.
             let store = whole.store
-            let taken = try await OffMain.run { BookScope.take(from: store, now: now) }
+            // `owner: true`: this phone opened the whole book with the shop's own
+            // key, so the owner's time log is no wider here (`BookScope.ownerOnly`).
+            let taken = try await OffMain.run { BookScope.take(from: store, now: now, owner: true) }
             // An empty copy over a book that holds something is data loss
             // whichever shop it is, so the same shop is refused it too.
             // "Empty" is the shop's core collections only (`core`): a new
@@ -326,7 +328,7 @@ struct CloudSync {
 
     /// The collections a cloud change may fold into the phone's book.
     nonisolated static let foldable: Set<String> =
-        Set(BookScope.workingSet.map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+        Set(BookScope.collections(owner: true).map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
 
     /// A delta payload with only the changes and deletes to `collections`.
     nonisolated static func within(_ collections: Set<String>, _ payload: [String: JSONValue]) -> [String: JSONValue] {
