@@ -2629,9 +2629,14 @@ final class LanServer {
     /// Not needed, Nov 2026, #2288), and `waitingListHistory` an enquiry the
     /// phone declines — the same mistake again until a test
     /// (`PhoneWritableContractTests`) read the phone's own writer.
+    /// `consumables`: a job the phone finishes takes its packaging and other
+    /// consumables off the shelf in the same write (`BookWriter` `putBack`).
+    /// The test read only `root["x"] =`, so it missed that write, the Mac
+    /// dropped it with a 200, and the phone's outbox never drained (iPhone
+    /// sync audit H2, Dec 2).
     nonisolated static let phoneWritable: Set<String> = [
         "printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients", "suppliers",
-        "machMaintTasks", "machMaintLog", "waitingListHistory",
+        "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables",
     ]
 
     nonisolated static let storefrontHookPath = "/api/webhook/"
