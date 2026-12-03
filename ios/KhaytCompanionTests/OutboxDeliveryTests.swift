@@ -26,6 +26,7 @@ final class OutboxDeliveryTests: XCTestCase {
         d.waiting = { [weak self] in self?.left ?? 0 }
         d.submit = { [weak self] in self?.asked.append($0) }
         d.cancel = {}
+        d.recount = {}
         d.defaults = defaults
         return d
     }
@@ -146,6 +147,35 @@ final class OutboxDeliveryTests: XCTestCase {
         XCTAssertEqual(ended, 1, "the background time ended twice, or never")
     }
 
+    /// #2942 read, N2: the backoff starts again when the outbox drains from
+    /// any path, and when a new edit is made.
+    func testTheBackoffStartsAgainOnADrainOrANewEdit() {
+        let d = delivery()
+        defaults.set(3, forKey: OutboxDelivery.stepKey)
+        d.countChanged(2)
+        XCTAssertEqual(defaults.integer(forKey: OutboxDelivery.stepKey), 0, "a new edit")
+        defaults.set(3, forKey: OutboxDelivery.stepKey)
+        var withdrawn = 0
+        d.cancel = { withdrawn += 1 }
+        d.countChanged(0)
+        XCTAssertEqual(defaults.integer(forKey: OutboxDelivery.stepKey), 0, "drained in the foreground")
+        XCTAssertEqual(withdrawn, 1)
+    }
+
+    /// N2: an edit made while a round runs is not "nothing went".
+    func testAnEditMadeMidRoundDoesNotMoveTheBackoffOn() async {
+        let d = delivery()
+        left = 1
+        d.countChanged(1)
+        d.deliver = { [weak self] in
+            guard let self else { return }
+            self.left = 2
+            d.countChanged(2)
+        }
+        await d.backgroundRefresh(now: Date())
+        XCTAssertEqual(defaults.integer(forKey: OutboxDelivery.stepKey), 0)
+    }
+
     /// D4: arriving at the shop, cellular → Wi-Fi never stops being
     /// "satisfied"; joining Wi-Fi is a return too.
     func testJoiningWifiAfterCellularSends() async throws {
@@ -252,6 +282,36 @@ final class DeliverOnceTests: XCTestCase {
         XCTAssertEqual(OnceMac.sends, 1)
     }
 
+    /// #2942 read, N1: a cold launch. The client has never counted its
+    /// outbox; the refresh counts it, and sends — the real count, not a fake.
+    func testARefreshAfterAColdLaunchSendsWhatWaits() async throws {
+        let api = try client()
+        XCTAssertEqual(api.pendingCount, 0, "a cold client has not counted yet")
+        let d = OutboxDelivery()
+        d.start(api: api)
+        d.submit = { _ in }
+        d.cancel = {}
+        d.defaults = UserDefaults(suiteName: "cold-\(UUID().uuidString)")!
+        await d.backgroundRefresh(now: Date())
+        XCTAssertEqual(OnceMac.sends, 1)
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// #2942 read, (a): three quick edits with the Mac slow to answer wait
+    /// out the round in flight and ONE follow-up — not a round each.
+    func testCallersDuringARoundShareOneFollowUp() async throws {
+        let api = try client()
+        OnceMac.failNext = 10
+        OnceMac.delay = 0.3
+        let first = Task { await api.deliverPending() }
+        try await Task.sleep(for: .milliseconds(50))
+        async let b: Void = api.deliverPending()
+        async let c: Void = api.deliverPending()
+        _ = await (b, c)
+        await first.value
+        XCTAssertEqual(OnceMac.attempts, 2, "a round each instead of one follow-up")
+    }
+
     /// D2: cancelling the caller cancels the request and ends the round.
     func testCancellingTheCallerEndsTheRoundAtOnce() async throws {
         let api = try client()
@@ -271,8 +331,9 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
     static let host = "khayt-once.invalid"
     nonisolated(unsafe) static var sends = 0
     nonisolated(unsafe) static var failNext = 0
+    nonisolated(unsafe) static var attempts = 0
     nonisolated(unsafe) static var delay: TimeInterval = 0.2
-    static func reset() { sends = 0; failNext = 0; delay = 0.2 }
+    static func reset() { sends = 0; failNext = 0; attempts = 0; delay = 0.2 }
     private var work: DispatchWorkItem?
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
@@ -281,6 +342,7 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         var status = 404, body = #"{"error":"Not found"}"#
         if request.httpMethod == "POST", request.url?.path == "/api/store/deltas" {
+            Self.attempts += 1
             if Self.failNext > 0 {
                 Self.failNext -= 1
                 status = 500; body = #"{"error":"busy"}"#

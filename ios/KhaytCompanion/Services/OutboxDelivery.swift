@@ -1,4 +1,5 @@
 import BackgroundTasks
+import Combine
 import Foundation
 import Network
 import UIKit
@@ -51,6 +52,9 @@ final class OutboxDelivery {
     var deliver: () async -> Void = {}
     /// Edits waiting that this phone can deliver. Tests replace it.
     var waiting: () -> Int = { 0 }
+    /// Counts the outbox afresh: a refresh can be a cold launch, where the
+    /// count read so far is 0 (#2942 read, N1). Tests replace it.
+    var recount: () async -> Void = {}
     /// Asks iOS for the background refresh. Tests replace it.
     var submit: (Date) -> Void = { earliest in
         let request = BGAppRefreshTaskRequest(identifier: OutboxDelivery.refreshTask)
@@ -66,9 +70,20 @@ final class OutboxDelivery {
     var endBackgroundTime: (UIBackgroundTaskIdentifier) -> Void = { UIApplication.shared.endBackgroundTask($0) }
     var defaults: UserDefaults = .standard
 
+    private var watch: AnyCancellable?
+    private var lastCount = 0
+    /// Bumped whenever the outbox grows: a new edit (N2).
+    private var grew = 0
+
     func start(api: KhaytAPIClient) {
         deliver = { [weak api] in await api?.deliverPending() }
         waiting = { [weak api] in api?.sendablePending ?? 0 }
+        recount = { [weak api] in await api?.refreshPendingCount() }
+        // The count is real from launch on, not only after a first edit (N1).
+        Task { await recount() }
+        watch = api.$pendingCount.removeDuplicates().sink { [weak self] count in
+            MainActor.assumeIsolated { self?.countChanged(count) }
+        }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let status = path.status, wifi = path.usesInterfaceType(.wifi)
@@ -116,9 +131,24 @@ final class OutboxDelivery {
         }
     }
 
+    /// The outbox count moved, from any path (#2942 read, N2): drained, the
+    /// backoff starts again and the refresh is withdrawn; grown (a new edit),
+    /// the backoff starts again too.
+    func countChanged(_ count: Int) {
+        defer { lastCount = count }
+        if count == 0 {
+            defaults.set(0, forKey: Self.stepKey)
+            if lastCount > 0 { cancel() }
+        } else if count > lastCount {
+            grew += 1
+            defaults.set(0, forKey: Self.stepKey)
+        }
+    }
+
     /// The background refresh. SwiftUI cancels it when iOS's time runs out,
     /// and the cancellation reaches the round's requests (`deliverPending`).
     func backgroundRefresh(now: Date = Date()) async {
+        await recount()
         guard waiting() > 0 else { cancel(); return }
         askForRefresh(now: now)
         await sendAndSettle(now: now)
@@ -128,7 +158,7 @@ final class OutboxDelivery {
     /// back to the first step; none at all moves it on; none left withdraws
     /// the ask already made.
     private func sendAndSettle(now: Date) async {
-        let before = waiting()
+        let before = waiting(), grewBefore = grew
         await deliver()
         let after = waiting()
         if after == 0 {
@@ -136,8 +166,14 @@ final class OutboxDelivery {
             cancel()
             return
         }
-        let step = defaults.integer(forKey: Self.stepKey)
-        defaults.set(after < before ? 0 : min(step + 1, Self.backoff.count - 1), forKey: Self.stepKey)
+        // Moved on only when nothing went AND nothing new was made meanwhile:
+        // an edit landing mid-round is not "nothing went" (N2).
+        if after >= before, grew == grewBefore {
+            let step = defaults.integer(forKey: Self.stepKey)
+            defaults.set(min(step + 1, Self.backoff.count - 1), forKey: Self.stepKey)
+        } else {
+            defaults.set(0, forKey: Self.stepKey)
+        }
         // A round cut short by iOS has already asked; this replaces it with
         // the next step's time.
         if !Task.isCancelled { askForRefresh(now: now) }

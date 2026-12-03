@@ -830,16 +830,41 @@ final class KhaytAPIClient: ObservableObject {
     /// One round at a time: an edit's own delivery, the network coming back,
     /// a background refresh and a screen's refresh can all ask at once
     /// (`OutboxDelivery`, `refreshEverywhere`), and two sends of the same
-    /// outbox would each move the baseline the other measured. A caller waits
-    /// for any round in flight, then runs a round of its own, which starts
-    /// after it arrived and so covers an edit it made meanwhile; one that
-    /// finds nothing waiting is a count and nothing more (#2942 read, D5).
+    /// outbox would each move the baseline the other measured.
+    ///
+    /// A caller that arrives while a round runs joins ONE follow-up round,
+    /// queued to start when it ends — so it covers an edit the caller made
+    /// meanwhile (#2942 read, D5) — and every later caller joins that same
+    /// follow-up rather than queueing a round each: three quick edits with the
+    /// Mac asleep wait out two rounds, not three (#2942 read, a).
     ///
     /// Cancelling the caller (iOS ending the background time) cancels the
     /// round's requests, so it ends at once instead of being killed (D2).
     /// `throughCloud: false` is the Mac only: `refreshEverywhere` runs its
-    /// own cloud round after (D3).
+    /// own cloud round after (D3); a follow-up goes through the cloud if any
+    /// caller that joined it asked for that.
     func deliverPending(throughCloud: Bool = true) async {
+        if let next = followUp {
+            followUpCloud = followUpCloud || throughCloud
+            await Self.wait(next)
+            return
+        }
+        if let running = delivering {
+            followUpCloud = throughCloud
+            let next = Task {
+                await running.value
+                self.followUp = nil
+                await self.runRound(throughCloud: self.followUpCloud)
+            }
+            followUp = next
+            await Self.wait(next)
+            return
+        }
+        await runRound(throughCloud: throughCloud)
+    }
+
+    /// One round, started once none is in flight; awaited, cancellably.
+    private func runRound(throughCloud: Bool) async {
         while let running = delivering { await running.value }
         let token = UUID()
         deliveringToken = token
@@ -849,11 +874,17 @@ final class KhaytAPIClient: ObservableObject {
             if self.deliveringToken == token { self.delivering = nil }
         }
         delivering = round
-        await withTaskCancellationHandler { await round.value } onCancel: { round.cancel() }
+        await Self.wait(round)
+    }
+
+    private static func wait(_ task: Task<Void, Never>) async {
+        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
 
     private var delivering: Task<Void, Never>?
     private var deliveringToken: UUID?
+    private var followUp: Task<Void, Never>?
+    private var followUpCloud = false
 
     private func deliverPendingOnce(throughCloud: Bool) async {
         await refreshPendingCount()
@@ -884,10 +915,14 @@ final class KhaytAPIClient: ObservableObject {
         // A floor phone (operator or viewer) keeps no book, from the cloud
         // either (D-P6 a). Every caller comes through here.
         guard settings.mayHoldBook else { return nil }
-        if let running = cloudRound { return await running.value }
+        // The caller's cancellation (iOS ending the background time) reaches
+        // the round's requests (#2942 read, N3).
+        if let running = cloudRound {
+            return await withTaskCancellationHandler { await running.value } onCancel: { running.cancel() }
+        }
         let round = Task { await self.oneCloudRound() }
         cloudRound = round
-        let result = await round.value
+        let result = await withTaskCancellationHandler { await round.value } onCancel: { round.cancel() }
         if cloudRound == round { cloudRound = nil }
         return result
     }
