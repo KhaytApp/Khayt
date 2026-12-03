@@ -1,0 +1,1 @@
+- **Mac: customer messages owed after a move are more reliable.** A message that failed to send is retried on its schedule and never sent twice when saving the record fails. A message type the Mac never sends (such as an accounting push) is cleared instead of sitting in the outbox for ever and crowding real messages out of it.

@@ -66,6 +66,34 @@ extension LibraryEditPerfTests {
         }
     }
 
+    @Test("an owed type this Mac does not send (accounting) is marked done, never held in the list for ever (#63)")
+    @MainActor func unknownTypeIsDone() async throws {
+        var root = try await Self.movedBook()
+        // Beside the Telegram message the move owes, a kind this app never sends.
+        guard case .object(var s)? = root["settings"], case .array(var list)? = s["lanOwed"],
+              case .object(var entry)? = list.first, case .array(var effects)? = entry["effects"] else {
+            Issue.record("the moved book owes nothing"); return
+        }
+        effects.append(.object(["id": .string("owed-accounting-1"), "type": .string("accounting")]))
+        entry["effects"] = .array(effects)
+        list[0] = .object(entry)
+        s["lanOwed"] = .array(list)
+        root["settings"] = .object(s)
+        try await withPerfBook(root) { shop, url in
+            var kinds: [String] = []
+            await shop.drainOwedMessages { one in
+                if case .telegram = one { kinds.append("telegram") } else { kinds.append("other") }
+                return true
+            }
+            #expect(kinds == ["telegram"], Comment(rawValue: "\(kinds)"))
+            let after = try Self.settingsOnDisk(url)
+            #expect(!Self.owed(after).contains { $0["id"] == .string("owed-accounting-1") },
+                    "an owed type this Mac cannot send is still held")
+            #expect(Self.owed(after).isEmpty)
+            await shop.settleLibraryWrites()
+        }
+    }
+
     @Test("two drains at once send it once; one after it is done sends nothing")
     @MainActor func doubleDrain() async throws {
         let root = try await Self.movedBook()

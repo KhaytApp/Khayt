@@ -218,6 +218,9 @@ extension Shop {
     /// 5 min, 30 min, 2 h, then every 6 h, given up 48 h after the first
     /// failed try (delivery audit M4, Dec 3: the Mac gave up after five
     /// passes, about 25 minutes). `send` is the tests' way in.
+    /// The owed effects this app delivers. Any other type is done unsent.
+    nonisolated static let owedTypesSent: Set<String> = ["telegram", "email", "republish_portal", "customer_update"]
+
     func drainOwedMessages(send: ((OwedSend) async -> Bool)? = nil) async {
         guard let engine, let build = source.build, StoreLock.weOwnIt(build),
               case .array(let list)? = settingsDict["lanOwed"], !list.isEmpty else { return }
@@ -277,8 +280,18 @@ extension Shop {
             }
             for case .object(let e) in ordered {
                 guard let id = Self.plainString(e["id"]), let type = Self.plainString(e["type"]),
-                      ["telegram", "email", "republish_portal", "customer_update"].contains(type),
                       e["failed"] == nil, !owedInFlight.contains(id) else { continue }
+                // A TYPE THIS APP DOES NOT SEND (an `accounting` push, a kind
+                // added since): skipped, it sat in `lanOwed` for ever, counted
+                // against the list's cap, and pushed real messages out of it
+                // (#2926 read, #63). It is done here, with a line saying which
+                // — nothing this drain could ever do would send it.
+                guard Self.owedTypesSent.contains(type) else {
+                    claim(id)
+                    Self.owedLog.notice("owed \(type, privacy: .public) for \(orderId, privacy: .public) is not sent from this Mac; marked done")
+                    done.append(id)
+                    continue
+                }
                 // Claimed at once, before any await: two drains must never
                 // both pass the check above (the double-drain test).
                 claim(id)
