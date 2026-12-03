@@ -613,6 +613,7 @@ struct DashboardView: View {
         switch PendingAction.take() {
         case "waste": showWaste = true
         case "addspool": showAddSpool = true
+        case "scan": scanningLabel = true
         case "calculator": showQuote = true
         default: break
         }

@@ -66,7 +66,7 @@ struct SpoolDetailPage: View {
         .navigationTitle([spool.brand, spool.material].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showWriteNFC) {
-            WriteNFCTagSheet(draft: SpoolDraft.from(spool: spool))
+            WriteNFCTagSheet(draft: SpoolDraft.from(spool: spool), spoolId: spool.id)
         }
         .alert(L10n.tr("spool.detail.adjust"), isPresented: $showAdjust) {
             TextField(L10n.tr("spool.detail.grams"), text: $adjustText)
