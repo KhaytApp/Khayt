@@ -338,11 +338,63 @@ test('madeForPending (shared): exact email or country-kept phone, only while the
   const job = { id: 'Q1', clientId: 'CLI-m', contactSuggestion: { clientId: 'CLI-sara', madeClientId: 'CLI-m', madeAs: { ...MADE_AS, phone: '0501234567' } } };
   const store = { clients: [{ ...SARA }, made], printLog: [job] };
   assert.deepEqual(W.madeForPending(qf({ email: 'SARA@example.com' }), store), { clientId: 'CLI-m', madeAs: { ...MADE_AS, phone: '0501234567' } });
-  assert.equal(W.madeForPending(qf({ phone: '+966 50 123 4567' }), store).clientId, 'CLI-m');
-  assert.equal(W.madeForPending(qf({ phone: '+971 50 123 4567' }), store), null, 'another country');
+  assert.equal(W.madeForPending(qf({ email: 'sara@example.com', phone: '+966 50 123 4567' }), store).clientId, 'CLI-m', 'the phone with the country kept');
+  assert.equal(W.madeForPending(qf({ phone: '+966 50 123 4567' }), store), null, 'a phone alone, and the made customer has an email: not the same requester');
+  assert.equal(W.madeForPending(qf({ email: 'sara@example.com', phone: '+971 50 123 4567' }), store), null, 'another country');
   assert.equal(W.madeForPending(qf({ name: 'A stranger' }), store), null, 'a name alone');
   assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), { ...store, printLog: [{ ...job, clientId: 'CLI-sara' }] }), null, 'linked: not pending');
   assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), { ...store, printLog: [{ ...job, contactSuggestion: undefined }] }), null, 'answered');
   assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), { clients: [made], printLog: [job] }), null, 'the customer it looked like is gone');
   assert.equal(W.madeForPending(qf({ email: 'sara@example.com' }), {}), null);
+});
+
+test('madeForPending: Bader on Ali\'s family phone with his own email is NOT Ali\'s made customer', () => {
+  const ALI = { id: 'CLI-ali', nameEn: 'Ali', nameAr: '', email: 'ali@x.com', phone: '0501234567', source: 'online' };
+  const job = { id: 'QA', clientId: 'CLI-ali', contactSuggestion: { clientId: 'CLI-dad', madeClientId: 'CLI-ali', madeAs: { ...ALI, id: undefined } } };
+  const DAD = { id: 'CLI-dad', nameEn: 'Fahad', phone: '0501234567' };
+  const store = { clients: [DAD, ALI], printLog: [job] };
+  assert.equal(W.madeForPending(qf({ email: 'bader@x.com', phone: '0501234567' }), store), null, 'the emails differ: never');
+  assert.equal(W.madeForPending(qf({ phone: '+966501234567' }), store), null, 'a phone alone, and the made customer has an email: never');
+  assert.equal(W.madeForPending(qf({ email: 'ali@x.com', phone: '0559990000' }), store), null, 'every contact given must match: the phone does not');
+  assert.equal(W.madeForPending(qf({ email: 'ALI@x.com', phone: '+966 50 123 4567' }), store).clientId, 'CLI-ali', 'Ali again, both matching');
+  assert.equal(W.madeForPending(qf({ email: 'ali@x.com' }), store).clientId, 'CLI-ali', 'Ali by his email alone');
+  const phoneOnly = { ...ALI, email: '' };
+  const s2 = { clients: [DAD, phoneOnly], printLog: [{ ...job, contactSuggestion: { ...job.contactSuggestion, madeAs: { ...phoneOnly } } }] };
+  assert.equal(W.madeForPending(qf({ phone: '0501234567' }), s2).clientId, 'CLI-ali', 'a phone alone, when neither side has an email');
+  assert.equal(W.madeForPending(qf({ email: 'bader@x.com', phone: '0501234567' }), s2), null, 'a new email the made customer never had: not the same requester');
+});
+
+test('Import: Bader on the family phone gets a customer of his own, not Ali\'s', async () => {
+  const DAD = { id: 'CLI-dad', nameEn: 'Fahad', email: '', phone: '0501234567' };
+  stubApp([DAD]);
+  let n = 0; global.uid = (p) => `${p}-${++n}`;
+  let q = 0; global.nextQuoteSeq = () => String(++q).padStart(4, '0');
+  const I = require('../renderer/integrations.js');
+  await I.takeIntakeAsQuote(req('INA', 'ali@x.com', { phone: '0501234567', name: 'Ali' }), CLOUD, true);
+  await I.takeIntakeAsQuote(req('INB', 'bader@x.com', { phone: '0501234567', name: 'Bader' }), CLOUD, true);
+  const ali = global.printLog.find((o) => o.intakeId === 'INA'), bader = global.printLog.find((o) => o.intakeId === 'INB');
+  assert.notEqual(bader.clientId, ali.clientId);
+  assert.equal(global.clients.find((c) => c.id === bader.clientId).email, 'bader@x.com');
+});
+
+test('erasing a customer takes off every open suggestion that names it, and its madeAs (lib/privacy.js)', () => {
+  const P = require('../lib/privacy.js');
+  const book = {
+    clients: [{ ...SARA }, { id: 'CLI-m', ...MADE_AS }],
+    printLog: [
+      { id: 'Q1', clientId: 'CLI-m', contactSuggestion: { clientId: 'CLI-sara', madeClientId: 'CLI-m', madeAs: MADE_AS } },
+      { id: 'Q2', clientId: 'CLI-x', contactSuggestion: { clientId: 'CLI-sara', madeClientId: 'CLI-x' } },
+      { id: 'Q3', clientId: 'CLI-y', contactSuggestion: { clientId: 'CLI-z', madeClientId: 'CLI-y' } },
+    ],
+  };
+  for (const mode of ['full', 'unlink']) {
+    assert.deepEqual(P.planClientErasure('CLI-m', book, mode).clearSuggestionOrderIds, ['Q1'], `the made customer (${mode})`);
+    assert.deepEqual(P.planClientErasure('CLI-sara', book, mode).clearSuggestionOrderIds, ['Q1', 'Q2'], `the one it looked like (${mode})`);
+  }
+  assert.deepEqual(P.planClientErasure('CLI-none', book, 'full').clearSuggestionOrderIds, []);
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer', 'clients.js'), 'utf8');
+  const body = src.slice(src.indexOf('async function deleteClient('), src.indexOf('async function runPortalTakedowns('));
+  assert.match(body, /plan\.clearSuggestionOrderIds/, 'deleteClient applies the plan');
+  assert.match(body, /delete o\.contactSuggestion/, 'and takes the suggestion off');
+  assert.match(body, /o\.contactSuggestion = sug/, 'and its undo puts it back');
 });
