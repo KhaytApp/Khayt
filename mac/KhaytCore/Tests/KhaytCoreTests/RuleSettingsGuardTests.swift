@@ -55,7 +55,7 @@ struct RuleSettingsGuardTests {
         "contentLanguages", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderFigures", "orderNextSteps", "overhead",
-        "owedByOrder", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
+        "owedBackInBase", "owedByOrder", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
         "tradeRevenue",
     ]
 

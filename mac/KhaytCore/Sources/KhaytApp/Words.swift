@@ -7029,6 +7029,13 @@ final class Words {
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
+        // Money paid after a void (Shop+PaidAfterVoid, Figma 220:151): the
+        // desktop's job-page line and actions, its refund sheet, its log
+        // filter and its Owing row, in its own words.
+        "inv.paid_after_void", "jp.pav_line", "jp.pav_sub", "jp.pav_refund", "jp.pav_new_invoice",
+        "log.paid_after_void", "an.owed_back", "pav.refund_title", "pav.refund_save", "pav.refund_note",
+        "pav.refund_amount", "pav.refund_date", "pav.refund_method", "pav.refund_saved", "pav.bad_amount",
+        "pav.nothing_owed", "pav.reinvoice_stays",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form
