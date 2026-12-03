@@ -6812,6 +6812,7 @@
   "qfe.auto_import": "Importer automatiquement les demandes comme devis",
   "qfe.auto_import_hint": "Sur cet ordinateur. Chaque demande devient un devis avec son fichier, et rien n’est envoyé au client avant que vous envoyiez le devis.",
   "qfe.auto_no_permission": "Seule une personne autorisée à créer des commandes peut modifier ce réglage.",
+  "qfe.auto_paused_role": "En pause : la personne connectée ne peut pas créer de commandes. Cela reprend quand quelqu'un qui le peut se connecte.",
   "qfe.auto_every": "Cherche de nouvelles demandes toutes les deux minutes tant que Khayt est ouvert.",
   "qfe.auto_last_one": "1 demande est arrivée comme devis · {time}",
   "qfe.auto_last": "{n} demandes sont arrivées comme devis · {time}",
@@ -6824,5 +6825,8 @@
   "intake.file_missing_early": "Khayt Cloud n’a plus le fichier du modèle de cette demande, bien avant son expiration prévue. Elle reste dans la liste pour que rien ne soit perdu.",
   "intake.kept_not_saved": "Le devis n’a pas pu être enregistré ; la demande reste donc dans la liste avec son fichier.",
   "intake.save_unconfirmed": "Le devis a été créé, mais cette version de Khayt ne peut pas encore confirmer qu’il est enregistré sur le disque ; la demande est donc gardée jusqu’à ce qu’une mise à jour confirme l’enregistrement.",
+  "intake.claimed_elsewhere": "Un autre ordinateur importe cette demande en ce moment.",
+  "intake.gone_elsewhere": "Cette demande n'est plus en attente : elle a été importée ou écartée sur un autre ordinateur.",
+  "intake.claim_unanswered": "Khayt Cloud n’a pas pu dire si un autre ordinateur importe cette demande. Réessayez dans un instant.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

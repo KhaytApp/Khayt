@@ -56,7 +56,8 @@ function stubApp(takeFile) {
   Object.assign(global, {
     printLog: [], clients: [], saveAll() {}, toast() {}, switchTab() {},
     t: (k, v) => k + (v ? JSON.stringify(v) : ''), uid: (p) => `${p}-${Math.random().toString(36).slice(2, 7)}`, localDateStr: () => '2026-12-03', nextQuoteSeq: () => '0001',
-    flushSave: undefined,
+    // The save is confirmed on disk: since #2927 the import deletes the request only then.
+    flushSave: async () => true,
   });
   require('../lib/quote-form-intake.js');
   require('../renderer/currency.js');

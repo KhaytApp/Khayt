@@ -30,7 +30,7 @@
     busy: false,
     last: null,       // { n, at } — the last pass that brought something in
     problems: [],     // [{ id, title, said }] — requests left for a person this session
-    deleteProblem: '',
+    undeleted: new Set(), // requests made quotes whose delete did not go through yet
     timer: null,
   };
 
@@ -64,6 +64,10 @@
   async function pass() {
     const Q = I();
     if (!isOn() || state.busy || !Q) return 0;
+    // The signed-in operator's role, as the Import button's: someone who may
+    // not create orders makes none by leaving Khayt open. The pass waits; the
+    // card says so, and it goes on when someone who may is signed in.
+    if (!canChange()) { redraw(); return 0; }
     const c = cloud();
     if (!c || typeof global.takeIntakeAsQuote !== 'function' || !global.hubAPI || !global.hubAPI.cloudIntakeList) return 0;
     state.busy = true;
@@ -79,7 +83,7 @@
       // dismissed by hand) stops being reported.
       const waiting = new Set(items.map((x) => x && x.id));
       state.problems = state.problems.filter((x) => waiting.has(x.id));
-      let undeleted = false;
+      for (const id of [...state.undeleted]) if (!waiting.has(id)) state.undeleted.delete(id);
       const inFlight = global.intakeInFlight instanceof Set ? global.intakeInFlight : new Set();
       for (const it of Q.candidates(items, state.gaveUp, inFlight)) {
         // Switched off part-way through a pass: stop at the next request.
@@ -93,16 +97,19 @@
         try { r = await global.takeIntakeAsQuote(it, c, true); }
         catch (e) { console.error('[quote-form auto-import] the import threw', e); r = { ok: false, code: 'write', error: String((e && e.message) || e) }; }
         finally { inFlight.delete(it.id); }
+        // Another computer is importing it, or already has, or the cloud could
+        // not say who holds it: nothing to report, and not given up on — the
+        // next pass finds it gone, free or answered.
+        if (r && (r.code === 'claimed' || r.code === 'gone' || r.code === 'claim-error')) continue;
         if (!r || !r.ok) {
           state.gaveUp.add(it.id);
           const said = typeof global.intakeRefusalText === 'function' ? global.intakeRefusalText(r) : '';
           state.problems = state.problems.filter((x) => x.id !== it.id).concat([{ id: it.id, title: titleOf(it), said }]).slice(-3);
           continue;
         }
-        if (r.drained === false) undeleted = true;
+        if (r.drained === false) state.undeleted.add(it.id); else state.undeleted.delete(it.id);
         if (!r.already) made++;
       }
-      state.deleteProblem = undeleted ? t('qfe.auto_not_deleted', { place: t('intake.requests') }) : '';
       if (made > 0) {
         state.last = { n: made, at: Date.now() };
         if (typeof renderLogs === 'function') { try { renderLogs(); } catch { /* the list redraws on its next visit */ } }
@@ -155,13 +162,14 @@
     const hint = (text, cls) => `<div class="settings-field-hint${cls ? ' ' + cls : ''}">${escapeHtml(text)}</div>`;
     out.push(hint(t('qfe.auto_import_hint')));
     if (!may) out.push(hint(t('qfe.auto_no_permission')));
-    if (on) {
+    if (on && !may) out.push(hint('⚠ ' + t('qfe.auto_paused_role'), 'qfe-warn'));
+    if (on && may) {
       if (state.last) {
         const line = state.last.n === 1 ? t('qfe.auto_last_one', { time: timeOf(state.last.at) }) : t('qfe.auto_last', { n: state.last.n, time: timeOf(state.last.at) });
         out.push(hint('✓ ' + line));
       } else if (!state.problems.length) out.push(hint(t('qfe.auto_every')));
       for (const p of state.problems) out.push(hint('⚠ ' + t('qfe.auto_kept', { title: p.title, why: p.said, place: t('intake.requests') }), 'qfe-warn'));
-      if (state.deleteProblem) out.push(hint('⚠ ' + state.deleteProblem, 'qfe-warn'));
+      if (state.undeleted.size) out.push(hint('⚠ ' + t('qfe.auto_not_deleted', { place: t('intake.requests') }), 'qfe-warn'));
     }
     return out.join('');
   }
@@ -177,8 +185,14 @@
     document.addEventListener('DOMContentLoaded', () => { const Q = I(); if (Q && isOn()) schedule(Q.PASS_FIRST_MS); });
   }
 
+  /** A request deleted on Khayt Cloud by anyone here (the button, or a later pass): its warning goes now, not at the next pass. */
+  function deleted(id) {
+    if (state.undeleted.delete(id)) redraw();
+  }
+
   Object.assign(global, {
     quoteFormAutoImportHtml,
+    quoteFormAutoImportDeleted: deleted,
     quoteFormAutoImportPass: pass,
     __quoteFormAutoImport: { state, isOn, setOn, schedule, stop, KEY },
   });

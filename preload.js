@@ -315,6 +315,8 @@ const hubAPI = {
   cloudPublishedList: (opts) => ipcRenderer.invoke('hub:cloud-published-list', opts),
   cloudIntakeList: (opts) => ipcRenderer.invoke('hub:cloud-intake-list', opts),
   cloudIntakeDelete: (opts) => ipcRenderer.invoke('hub:cloud-intake-delete', opts),
+  cloudIntakeClaim: (opts) => ipcRenderer.invoke('hub:cloud-intake-claim', opts),
+  cloudIntakeRelease: (opts) => ipcRenderer.invoke('hub:cloud-intake-release', opts),
   cloudIntakeTakeFile: (opts) => ipcRenderer.invoke('hub:cloud-intake-take-file', opts),
   cloudStorefrontStats: (opts) => ipcRenderer.invoke('hub:cloud-storefront-stats', opts),
   cloudPortalMessages: (opts) => ipcRenderer.invoke('hub:cloud-portal-messages', opts),
@@ -462,6 +464,7 @@ const hubAPI = {
   // What LAN moves still owe (lib/lan-owed.js): the window drains them.
   lanOwedList: () => ipcRenderer.invoke('hub:lan-owed-list'),
   lanOwedDone: (ids) => ipcRenderer.invoke('hub:lan-owed-done', { ids }),
+  lanOwedClaim: (id) => ipcRenderer.invoke('hub:lan-owed-claim', { id }),
   lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
   lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),
   onLanOrderUpdated:    (() => { let _cb=null; ipcRenderer.on('lan-order-updated',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),

@@ -16875,6 +16875,33 @@ public actor KhaytEngine {
                           [effect, entry, order], as: Bool.self)
     }
 
+    /// `settings` with a failed send recorded on each of `ids`, by the shared
+    /// retry ladder (`lib/lan-owed.js recordFailure`: 1 min, 5 min, 30 min,
+    /// 2 h, then every 6 h; given up 48 h after the first failed try, or at
+    /// once for a permanent refusal). `outcome` is `{kind, status?}`.
+    public func lanOwedRecordFailures(settings: JSONValue, ids: [String], outcome: JSONValue, nowMs: Double) throws -> JSONValue {
+        try runtime.call2("""
+            (function (s, ids, outcome, now) {
+              var L = KhaytLanOwed;
+              ids.forEach(function (id) { s = L.recordFailure(s, id, outcome, now); });
+              return s;
+            })(ARG0 || {}, ARG1, ARG2, ARG3)
+            """, [settings, .array(ids.map(JSONValue.string)), outcome, .number(nowMs)], as: JSONValue.self)
+    }
+
+    /// Not given up, and its next try has come (`lib/lan-owed.js isDue`).
+    public func lanOwedIsDue(effect: JSONValue, nowMs: Double) throws -> Bool {
+        try runtime.call2("KhaytLanOwed.isDue(ARG0, ARG1)", [effect, .number(nowMs)], as: Bool.self)
+    }
+
+    /// The earliest next try among those waiting, in ms, or nil (`nextDueAt`).
+    public func lanOwedNextDueAt(settings: JSONValue) throws -> Double? {
+        let n = try runtime.call2("""
+            (function (s) { var n = KhaytLanOwed.nextDueAt(s || {}); return n == null ? -1 : n; })(ARG0)
+            """, [settings], as: Double.self)
+        return n < 0 ? nil : n
+    }
+
     /// `settings` without the owed effects `ids` (`lib/lan-owed.js markDone`).
     public func lanOwedMarkDone(settings: JSONValue, ids: [String]) throws -> JSONValue {
         try runtime.call2("KhaytLanOwed.markDone(ARG0 || {}, ARG1)",
