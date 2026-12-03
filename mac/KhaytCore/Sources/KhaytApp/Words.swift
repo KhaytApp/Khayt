@@ -6449,6 +6449,10 @@ final class Words {
                                  "ar": "تُطبع الفواتير وعروض الأسعار بدونه."],
         // The document a customer is handed
         "mac.save_pdf":      ["en": "Save PDF",     "ar": "حفظ PDF"],
+        "mac.bulk_wa_next_is": ["en": "Next: {name} ({ref})", "ar": "التالي: {name} ({ref})"],
+        "mac.bulk_wa_open": ["en": "Open chat ({k} of {n})", "ar": "فتح المحادثة ({k} من {n})"],
+        "mac.bulk_wa_skip": ["en": "Skip", "ar": "تخطٍّ"],
+        "mac.bulk_wa_stop": ["en": "Stop", "ar": "إيقاف"],
         "mac.bulk_jobs_selected": ["en": "{n} jobs selected", "ar": "{n} أعمال محددة"],
         "mac.bulk_customers_selected": ["en": "{n} customers selected", "ar": "{n} عملاء محددون"],
         "mac.bulk_move_to": ["en": "Move to", "ar": "نقل إلى"],

@@ -52,6 +52,44 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// Two jobs drawing on ONE spool, finished together through the shared
+    /// move — the book after each job is the one the next job sees.
+    static func sharedSpoolBook() -> [String: JSONValue] {
+        func s(_ v: String) -> JSONValue { .string(v) }
+        func job(_ id: String, _ grams: Double) -> JSONValue {
+            .object(["id": s(id), "project": s(id), "status": s("qc"), "material": s("PLA"), "price": .number(400),
+                     "parts": .array([.object(["filamentId": s("S1"), "printWeight": .number(grams), "qty": .number(1),
+                                               "baseCost": .number(30)])])])
+        }
+        var root = QcFailureShelfTests.book()
+        root["printLog"] = .array([job("J1", 200), job("J2", 300)])
+        return root
+    }
+
+    static func spool(_ root: [String: JSONValue]) -> [String: JSONValue] {
+        for case .object(let o) in Shop.rows(root, "inventory") where o["id"] == .string("S1") { return o }
+        return [:]
+    }
+
+    @Test("two jobs on one spool: the stock is cumulative, and the one bulk Undo puts back all of it with every usage line (#2966 read, D1, D3)")
+    @MainActor func sharedSpoolUndo() async throws {
+        let engine = try KhaytEngine()
+        var root = Self.sharedSpoolBook()
+        let before = Self.spool(root)
+        #expect(JSSemantics.number(before["weight"]) == 1000)
+        let (plan, outcomes) = await Shop.applyBulkMove(to: &root, ids: ["J1", "J2"], stage: .completed,
+                                                        engine: engine, words: Words(), actor: nil)
+        #expect(plan.moving == ["J1", "J2"], Comment(rawValue: "\(plan.skipped)"))
+        let drawn = Self.spool(root)
+        #expect(JSSemantics.number(drawn["weight"]) == 500, "each job must see the spool the job before left")
+        // The merged Undo spans the batch: 1000 g back, and neither job's usage line left.
+        let undo = Shop.mergeBulkUndo(outcomes.map(\.out.undo))
+        _ = Shop.undoing(undo, in: &root)
+        let back = Self.spool(root)
+        #expect(JSSemantics.number(back["weight"]) == 1000, Comment(rawValue: "back to \(String(describing: back["weight"]))"))
+        #expect(back["usageHistory"] == before["usageHistory"], Comment(rawValue: "usage lines left: \(String(describing: back["usageHistory"]))"))
+    }
+
     @Test("assign printer puts machineId and the printer's name on every chosen job; None takes them off")
     @MainActor func bulkAssignPrinter() async throws {
         try await withPerfBook(Self.bulkBook()) { shop, url in

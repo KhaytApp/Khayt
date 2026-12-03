@@ -68,7 +68,9 @@ extension Shop {
         // lock: system — writes a copy of the chosen customers to a file the person picks in a save panel; the book is untouched
         moveProblem = nil
         moveNotices = []
-        guard permitted("clients", "edit"), let engine else { return }
+        // Reading customers, not changing them: `clients` view (an operator
+        // holds it read-only — lib/rbac.js), as seeing the list does.
+        guard permitted("clients", "view"), let engine else { return }
         let targets = Set(recordIds(of: ids))
         guard !targets.isEmpty else { moveProblem = words.callIt("mac.bulk_no_records"); return }
         let chosen = clientRows.filter { Self.recordId($0).map(targets.contains) ?? false }

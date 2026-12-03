@@ -160,35 +160,65 @@ struct BulkWhatsAppSheet: View {
     let ids: [Order.ID]
     @Environment(\.dismiss) private var dismiss
     @State private var templateId: String?
-    @State private var sending = false
+    /// The next customer to open, 0-based. A STEPPER (#2966 read, D2): one
+    /// press opens ONE chat, which the shop then sends; only that press logs
+    /// a message on that customer. Opening them all from one press left every
+    /// chat but the last unsent, each logged as sent.
+    @State private var step = 0
+    @State private var opened = 0
+    @State private var working = false
+    @State private var problem: String?
 
     private var w: Words { shop.words }
     private var templates: [MessageTemplate] { shop.messageTemplates.filter { $0.milestone.isEmpty } }
-    private var jobs: [Order] { shop.orders.filter { ids.contains($0.id) } }
+    /// One per CUSTOMER, never per job: two jobs of one customer are one
+    /// message. The first chosen job of each stands for them.
+    private var recipients: [Order] { Self.oneEachCustomer(shop.orders.filter { ids.contains($0.id) }) }
+
+    /// The jobs, one per customer: by linked customer, else by the name on the
+    /// job; a job with neither is its own.
+    static func oneEachCustomer(_ jobs: [Order]) -> [Order] {
+        var seen = Set<String>()
+        return jobs.filter { job in
+            let key = job.clientId.map { "id:" + $0 }
+                ?? (job.client.isEmpty ? "job:" + job.id : "name:" + job.client.lowercased())
+            return seen.insert(key).inserted
+        }
+    }
 
     var body: some View {
+        let all = recipients
         VStack(alignment: .leading, spacing: 12) {
-            Text(w.callIt("mac.bulk_wa_title", ["n": .number(Double(ids.count))])).font(.headline)
+            Text(w.callIt("mac.bulk_wa_title", ["n": .number(Double(all.count))])).font(.headline)
             Picker(w.callIt("mac.bulk_wa_template"), selection: $templateId) {
                 ForEach(templates, id: \.id) { t in Text(t.name).tag(Optional(t.id)) }
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(jobs) { job in
-                        Text("\(job.reference) · \(job.client.isEmpty ? job.project : job.client)").font(.callout)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            .disabled(step > 0)
+            if step < all.count {
+                let job = all[step]
+                Text(w.callIt("mac.bulk_wa_next_is", ["name": .string(job.client.isEmpty ? job.project : job.client),
+                                                      "ref": .string(job.reference)]))
+                    .font(.callout)
+            } else {
+                Text(w.callIt("mac.bulk_wa_sent", ["n": .number(Double(opened))])).font(.callout)
             }
-            .frame(maxHeight: 180)
+            if let problem {
+                Text(problem).font(.caption).foregroundStyle(Khayt.late).fixedSize(horizontal: false, vertical: true)
+            }
             Text(w.callIt("mac.bulk_wa_hint")).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
+                Button(w.callIt("mac.bulk_wa_stop"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(w.callIt("common.cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(w.callIt("mac.bulk_wa_send", ["n": .number(Double(jobs.count))])) { Task { await send() } }
+                if step < all.count {
+                    Button(w.callIt("mac.bulk_wa_skip")) { step += 1; problem = nil }
+                        .disabled(working)
+                    Button(w.callIt("mac.bulk_wa_open", ["k": .number(Double(step + 1)), "n": .number(Double(all.count))])) {
+                        Task { await open(all[step]) }
+                    }
                     .buttonStyle(.borderedProminent)
-                    .disabled(templateId == nil || sending)
+                    .disabled(templateId == nil || working)
+                }
             }
         }
         .padding(18)
@@ -196,23 +226,15 @@ struct BulkWhatsAppSheet: View {
         .onAppear { templateId = templates.first?.id }
     }
 
-    private func send() async {
+    /// Open this one customer's chat, with the message filled for their job,
+    /// and log it on them — `sendWhatsApp` does both, for this one only.
+    private func open(_ job: Order) async {
         guard let t = templates.first(where: { $0.id == templateId }) else { return }
-        sending = true
-        var sent = 0
-        var problems: [String] = []
-        for job in jobs {
-            if let problem = await shop.sendWhatsApp(for: job, text: shop.fillMessage(t, for: job), milestone: nil, lang: nil) {
-                problems.append(job.reference + ": " + problem)
-            } else {
-                sent += 1
-            }
-            // One at a time: each opens WhatsApp for one customer.
-            try? await Task.sleep(for: .milliseconds(250))
-        }
-        dismiss()
-        shop.moveNotices = [w.callIt("mac.bulk_wa_sent", ["n": .number(Double(sent))])]
-        if !problems.isEmpty { shop.moveProblem = problems.prefix(5).joined(separator: "\n") }
+        working = true
+        problem = await shop.sendWhatsApp(for: job, text: shop.fillMessage(t, for: job), milestone: nil, lang: nil)
+        if problem == nil { opened += 1 }
+        step += 1
+        working = false
     }
 }
 

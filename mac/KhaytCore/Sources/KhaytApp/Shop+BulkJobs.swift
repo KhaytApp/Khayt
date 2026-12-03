@@ -37,7 +37,7 @@ extension Shop {
 
     /// Runs the move over a copy of the book, one job at a time, keeping each
     /// one's result only when the shared rule took it.
-    private static func applyBulkMove(to root: inout [String: JSONValue], ids: [Order.ID], stage: Stage,
+    static func applyBulkMove(to root: inout [String: JSONValue], ids: [Order.ID], stage: Stage,
                                       engine: KhaytEngine, words: Words, actor: (id: String, name: String)?)
     async -> (plan: BulkMovePlan, outcomes: [(id: Order.ID, was: JSONValue?, out: MoveOutcome)]) {
         var plan = BulkMovePlan()
@@ -63,6 +63,32 @@ extension Shop {
             }
         }
         return (plan, outcomes)
+    }
+
+    /// ONE Undo for a bulk move, from each job's own. Undo is FIELD-LEVEL by
+    /// delta (`FieldUndo.undoFields`: a quantity goes back by `now − was`,
+    /// and the usage lines `now` added come out), so a record two jobs both
+    /// touched — a spool both drew on — must span the WHOLE batch: its FIRST
+    /// `was` (before job 1) and its LAST `now` (after the last job). First-wins
+    /// on both put back only job 1's draw (#2966 read, D1).
+    nonisolated static func mergeBulkUndo(_ perJob: [[ChangedRecord]]) -> [ChangedRecord] {
+        var order: [String] = []
+        var merged: [String: ChangedRecord] = [:]
+        for records in perJob {
+            for r in records {
+                let key = r.collection + "|" + r.id
+                if var first = merged[key] {
+                    first.now = r.now
+                    // A record the batch created and then changed is still created.
+                    if r.kind == .deleted { first.kind = .deleted }
+                    merged[key] = first
+                } else {
+                    merged[key] = r
+                    order.append(key)
+                }
+            }
+        }
+        return order.compactMap { merged[$0] }
     }
 
     /// The move sheet's question: which would move, which would not and why.
@@ -117,12 +143,7 @@ extension Shop {
             moveProblem = said(error)
             return
         }
-        // ONE Undo for the whole move: each record as the FIRST job found it,
-        // so two jobs that drew on the same spool put it back as it was.
-        var seen = Set<String>()
-        var undo: [ChangedRecord] = []
-        for o in outcomes { for r in o.out.undo where seen.insert(r.collection + "|" + r.id).inserted { undo.append(r) } }
-        pending.keepUnlessEmpty(undo)
+        pending.keepUnlessEmpty(Self.mergeBulkUndo(outcomes.map(\.out.undo)))
         Telemetry.feature(.orderMoved, in: self)
         await load(source)
         // What the moves owe outside the book, after the write: the
