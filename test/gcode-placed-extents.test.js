@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('node:vm');
 const P = require('../lib/gcode-placed-extents.js');
+const { FIFTY_KB_CEILING_MS, EIGHT_MB_CEILING_MS, RATIO_SLACK_MS, ceiling } = require('./helpers/timing-ceilings');
 
 const ms = (f) => { const t = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t) / 1e6; };
 const moves = (n) => {
@@ -74,13 +75,13 @@ test('8 MB of ordinary G-code with an object list: fast', () => {
   let r;
   const t = ms(() => { r = P.placedExtents(big); });
   assert.equal(r.source, 'placed-extents');
-  assert.ok(t < 500, `took ${t} ms`);
+  assert.ok(t < ceiling(500), `took ${t} ms`);
 });
 
 test('8 MB with no object list (the moves fallback): within a second', () => {
   const big = '; max_layer_z = 5\nM83\n' + moves(330000);
   const t = ms(() => P.placedExtents(big));
-  assert.ok(t < 1500, `took ${t} ms`);
+  assert.ok(t < ceiling(1500), `took ${t} ms`);
 });
 
 test('hostile: 8 MB of markers with no newline, or a giant unterminated list, stays linear', () => {
@@ -92,7 +93,7 @@ test('hostile: 8 MB of markers with no newline, or a giant unterminated list, st
     'EXCLUDE_OBJECT_DEFINE NAME=a POLYGON=[[1,2]]\n'.repeat(200000),
   ]) {
     const t = ms(() => P.placedExtents(s, { moves: false }));
-    assert.ok(t < 1000, `took ${t} ms on ${s.slice(0, 30)}…`);
+    assert.ok(t < ceiling(1000), `took ${t} ms on ${s.slice(0, 30)}…`);
   }
   // The object cap holds: 200 000 outlines read as at most MAX_OBJECTS.
   const r = P.placedExtents('EXCLUDE_OBJECT_DEFINE NAME=a POLYGON=[[1,2],[3,4]]\n'.repeat(5000));
