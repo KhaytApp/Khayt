@@ -42,13 +42,36 @@ const SENTRY_DSN = process.env.SENTRY_DSN
   || 'https://7b05dbab160d7a1825f5b2fceab06122@o4511599597977600.ingest.de.sentry.io/4511599624126544';
 let sentry = null;
 const SentryConsent = require('./lib/main/sentry-consent.js');
+/*
+ * THE BOOK, READ ONCE BEFORE THE WINDOW (Dec 3 review, item 9: "startup reads the book
+ * synchronously twice", main.js:46,272). Two startup questions read khayt-store.json before
+ * hub:load-store does: is crash reporting opted in, and is the shop offline. Each read the
+ * whole file (up to 50 MB) and the offline one ran TWICE (Sentry's check and the outbound
+ * gate). Now the offline answer is worked out once and reused, and both questions read through
+ * an fs whose readFileSync keeps the book's text for as long as startup needs it, then lets it go.
+ */
+const STARTUP_BOOK = path.join(app.getPath('userData'), 'khayt-store.json');
+let _startupBookText = null;
+const startupFs = Object.assign(Object.create(fs), {
+  readFileSync(p, enc) {
+    if (p === STARTUP_BOOK && enc === 'utf8') {
+      if (_startupBookText === null) _startupBookText = fs.readFileSync(p, enc);
+      return _startupBookText;
+    }
+    return fs.readFileSync(p, enc);
+  },
+});
+const STARTUP_OFFLINE = (() => {
+  try {
+    return require('./lib/main/outbound-fetch.js').offlineAtStartup(startupFs, STARTUP_BOOK,
+      path.join(app.getPath('userData'), 'network-local.json'));
+  } catch (_) { return true; }
+})();
 if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
-    && SentryConsent.crashConsentAtStartup(require('fs'), require('path').join(app.getPath('userData'), 'khayt-store.json'))
+    && SentryConsent.crashConsentAtStartup(startupFs, STARTUP_BOOK)
     // And not while the shop (or this computer) makes no internet calls (P8):
     // read from disk here too, since the book is not in memory yet.
-    && !require('./lib/main/outbound-fetch.js').offlineAtStartup(require('fs'),
-      require('path').join(app.getPath('userData'), 'khayt-store.json'),
-      require('path').join(app.getPath('userData'), 'network-local.json'))) {
+    && !STARTUP_OFFLINE) {
   try {
     // outbound: crash-reports (started only with consent and online; beforeSend asks again)
     sentry = require('@sentry/electron/main');
@@ -107,6 +130,9 @@ if (!isBedReady && SENTRY_DSN && (app.isPackaged || process.env.SENTRY_DSN)
     });
   } catch (e) { console.error('Sentry init:', e && e.message); sentry = null; }
 }
+// Both startup questions are answered: the book's text is not kept (hub:load-store reads it
+// properly, with recovery, when the window asks).
+_startupBookText = null;
 
 const crypto = require('crypto');
 const QRCode = require('qrcode');
@@ -269,7 +295,8 @@ const outboundGate = require('./lib/main/outbound-fetch.js').createOutboundGate(
   readInstallCountOff: () => readActiveCount().off === true,
   lookup: (host) => require('dns').promises.lookup(host, { all: true, verbatim: true }),
   // What the switch read as the app started, for the belt until the book loads.
-  startupOffline: (() => { try { return require('./lib/main/outbound-fetch.js').offlineAtStartup(fs, path.join(app.getPath('userData'), 'khayt-store.json'), path.join(app.getPath('userData'), 'network-local.json')); } catch (_) { return true; } })(),
+  // Worked out once at the top of this file, from the one startup read of the book.
+  startupOffline: STARTUP_OFFLINE,
 });
 // THE RUNTIME BELT (design §2.2): what the source test missed fails loudly
 // here instead of leaking. While this computer is offline, a global fetch to
@@ -2465,7 +2492,9 @@ ipcMain.handle('hub:load-store', async (event) => {
     catch (e) { console.error('hub:load-store: pre-upgrade backup failed:', e && e.message || e); }
     try { writeAppVersionBackup(rec.data); }
     catch (e) { console.error('hub:load-store: app-version backup failed:', e && e.message || e); }
-    syncLanServerStoreFromDisk();
+    // The bytes just read, not a second read of the file (board speed, Dec 3 review); a book
+    // recovered from .prev is also the one main now holds, as the window does.
+    syncLanServerStoreFromDisk(rec.data);
     // A lock older than roleKey: its translated admin becomes the owner, once,
     // on disk and in what the window gets (#2592 data review, MED-3).
     try { await migrateLegacyOwnerOnDisk(); } catch (e) { console.error('hub:load-store: owner migration failed:', e && e.message); }
@@ -5130,6 +5159,31 @@ ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
     return await mfRun('mesh', { src: safe, maxBytes: 200_000_000 });
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
+
+/* What a library file says about how it prints (lib/mf-jobs printFacts → lib/print-facts.js),
+ * for the Edit print file dialog's "How it prints". Same confinement as the mesh above. A file
+ * tiered off to cloud storage is NOT fetched for this: reading the zip would download the model
+ * just to show a few lines (the Mac's rule, Shop+Library loadPrintFacts); it says nothing. */
+ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
+  const safe = path.resolve(String(fullPath || ''));
+  if (!printLibContains(safe)) return { ok: false };
+  if (!/\.3mf$/i.test(safe)) return { ok: true, facts: null };
+  try {
+    const stat = await fs.promises.stat(safe);
+    if (stat.size > 200_000_000) return { ok: true, facts: null };
+    // Read once per version of the file (lib/main/print-facts-cache.js): reopening the dialog
+    // read up to 200 MB and built the whole mesh in the shared worker every time.
+    return await printFactsCache().get(safe, stat);
+  } catch (e) { return { ok: true, facts: null, notHere: true }; }
+});
+let _printFactsCache = null;
+function printFactsCache() {
+  if (!_printFactsCache) {
+    const { createPrintFactsCache } = require('./lib/main/print-facts-cache.js');
+    _printFactsCache = createPrintFactsCache({ run: (src) => mfRun('printFacts', { src, maxBytes: 200_000_000 }) });
+  }
+  return _printFactsCache;
+}
 
 // ── 3MF converter (multi-printer) ───────────────────────────────────────────
 // Reading is confined to the app's own folders + any source the user explicitly

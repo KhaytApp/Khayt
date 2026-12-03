@@ -22,13 +22,20 @@ struct PhoneWritableContractTests {
                           encoding: .utf8)
     }
 
-    /// `root["x"] = …` in the phone's writer: the collections it changes.
+    /// The collections the phone's writer changes, in all three forms it
+    /// writes them: `root["x"] = …`, `putBack(&…, "x"` (a status move's
+    /// rows, stamped one by one) and `collection: "x"`. Reading only the
+    /// first missed `consumables`, which a finished job writes through
+    /// `putBack` (iPhone sync audit H2, Dec 2).
     static func written(_ source: String) -> Set<String> {
-        let pattern = try! NSRegularExpression(pattern: #"root\["([A-Za-z]+)"\]\s*="#)
+        let patterns = [#"root\["([A-Za-z]+)"\]\s*="#, #"putBack\(&[A-Za-z]+,\s*"([A-Za-z]+)""#,
+                        #"collection:\s*"([A-Za-z]+)""#]
         let range = NSRange(source.startIndex..., in: source)
         var out = Set<String>()
-        for m in pattern.matches(in: source, range: range) {
-            if let r = Range(m.range(at: 1), in: source) { out.insert(String(source[r])) }
+        for p in patterns {
+            for m in try! NSRegularExpression(pattern: p).matches(in: source, range: range) {
+                if let r = Range(m.range(at: 1), in: source) { out.insert(String(source[r])) }
+            }
         }
         // Bookkeeping the fold handles itself, not a collection.
         out.remove("tombstones")
@@ -44,9 +51,9 @@ struct PhoneWritableContractTests {
             "the phone writes \(refused.sorted()) but LanServer.phoneWritable drops them with a 200 — the edit is lost"))
     }
 
-    @Test("printer care and declined enquiries are among them")
+    @Test("printer care, declined enquiries and a finished job's consumables are among them")
     func careIsAccepted() {
-        for c in ["machMaintTasks", "machMaintLog", "waitingListHistory"] {
+        for c in ["machMaintTasks", "machMaintLog", "waitingListHistory", "consumables"] {
             #expect(LanServer.phoneWritable.contains(c), Comment(rawValue: c))
         }
     }

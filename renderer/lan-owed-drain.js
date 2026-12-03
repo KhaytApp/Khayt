@@ -34,6 +34,10 @@
       case 'email': return typeof autoSendEmailNotification === 'function' ? autoSendEmailNotification(order, e.status) : undefined;
       case 'telegram': return typeof sendTelegramForOrder === 'function' ? sendTelegramForOrder(order, e.status) : undefined;
       case 'export_status_page': if (typeof autoExportStatusPage === 'function') await autoExportStatusPage(order); break;
+      // A payment's push to the shop's accounting app (#2941): the payment dialog's own call, AWAITED
+      // (#2946 read): its answer is recorded on the job before the next effect runs, so a second
+      // entry in the same pass finds it pushed and pushes nothing; a failure is retried on the ladder.
+      case 'accounting': return typeof maybePushAccounting === 'function' ? maybePushAccounting(order) : undefined;
       case 'republish_portal': if (typeof republishPortalIfPublished === 'function') await republishPortalIfPublished(order.id); break;
       case 'webhook': if (typeof fireStatusWebhook === 'function') await fireStatusWebhook(e.event, order, e.newStatus, { id: e.id }); break;
       // awaited, and with the stable id like fireStatusWebhook (a crash resends the SAME id)
@@ -45,6 +49,7 @@
         if (!order.invoiceNum && typeof nextInvoiceNumber === 'function') {
           order.invoiceNum = nextInvoiceNumber();
           order.invoiceNumber = order.invoiceNum;
+          if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(order);
         }
         if (typeof fireWebhook === 'function') {
           await fireWebhook('quote_approved', { orderId: order.id, project: order.project, client: order.client }, { id: e.id });
@@ -59,7 +64,7 @@
   // The customer messages a failed send keeps owed and retries (lib/lan-owed.js recordFailure).
   // Webhooks are retried by their own delivery queue; the portal and the status page publish the
   // job as it is now, so they are run once and done.
-  const RETRIED = new Set(['email', 'telegram', 'customer_update']);
+  const RETRIED = new Set(['email', 'telegram', 'customer_update', 'accounting']);
 
   /**
    * What a customer message's send answered, as the shared outcome, or null when it went (or
@@ -160,6 +165,13 @@
       const list = (r && Array.isArray(r.pending)) ? r.pending : [];
       let nextDue = r && typeof r.nextDueAt === 'number' ? r.nextDueAt : null;
       let gateWaiting = false;
+      // Anything this pass did to the book or the outbox: only then are the screens redrawn
+      // (#2913 read, Dec 3: a 5 s in-flight re-check that changed nothing redrew them every time).
+      let touched = false;
+      // A save that failed holds every retry back a minute; nothing in this pass may bring the
+      // next look sooner (#2913 read: the in-flight 5 s overrode it, so unmarked deductions re-ran
+      // and saveAll fired every 5 s).
+      let holdUntil = 0;
       for (const entry of list) {
         if (entry && entry.id) handled.add(entry.id);
         const effects = Array.isArray(entry.effects) ? entry.effects : [];
@@ -168,7 +180,7 @@
         const hasCurrent = Object.prototype.hasOwnProperty.call(entry, 'current');
         const current = hasCurrent ? entry.current : undefined;
         // A job that is gone (deleted, or a restore without it) owes nothing: gone from BOTH.
-        if (!order && (!hasCurrent || current == null)) { await api.lanOwedDone(effects.map((e) => e.id)); continue; }
+        if (!order && (!hasCurrent || current == null)) { await api.lanOwedDone(effects.map((e) => e.id)); touched = true; continue; }
         // The window's copy LAGS main's (a move main has written, not reached here yet): this
         // entry waits for the next drain rather than send with the stale job, or judge it
         // superseded by it (correctness review, Dec 1: that dropped the NEWER move's message).
@@ -179,7 +191,7 @@
         }
         const before = (typeof KhaytCustomerUpdates !== 'undefined' && KhaytCustomerUpdates.beforeOf) ? KhaytCustomerUpdates.beforeOf(order) : null;
         const first = effects.filter((e) => L.markBeforeSend(e));
-        if (first.length) await api.lanOwedDone(first.map((e) => e.id));
+        if (first.length) { await api.lanOwedDone(first.map((e) => e.id)); touched = true; }
         const after = [];
         const failed = [];
         const now = Date.now();
@@ -220,6 +232,7 @@
         }
         // Nothing ran (all waiting on a clock or the gate): no save, no IPC.
         if (!ranAny && !after.length) continue;
+        touched = true;
         if (typeof saveAll === 'function') saveAll();
         // Only a DEDUCTION needs the book on disk before it is marked done: it and its flag go
         // together, so a save that failed leaves it owed and the next drain runs it again, the
@@ -238,14 +251,14 @@
           if (fr && typeof fr.nextDueAt === 'number' && (nextDue == null || fr.nextDueAt < nextDue)) nextDue = fr.nextDueAt;
         }
         if (saved === false) {
-          const soon = Date.now() + 60000;
-          if (nextDue == null || soon < nextDue) nextDue = soon;
+          holdUntil = Date.now() + 60000;
           break;
         }
       }
+      if (holdUntil && (nextDue == null || nextDue < holdUntil)) nextDue = holdUntil;
       armRetry(nextDue);
       if (gateWaiting) armGateCheck();
-      if (list.length) {
+      if (touched) {
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
         if (typeof renderInventory === 'function') renderInventory();
