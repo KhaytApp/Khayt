@@ -1150,7 +1150,7 @@ async function voidInvoice(orderId) {
         <span>${escapeHtml(t('waste.voided_order'))} (${voidTotalWeight.toFixed(0)}g ${escapeHtml(voidMaterial)})</span>
       </label>` : ''}
     `,
-    onMount(modal) { setTimeout(() => modal.querySelector('#voidReasonInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#voidReasonInput'), 40); },
     onSave(modal) {
       // The stamps, the status history and the optional waste row are
       // lib/invoice-reversal.js `voidInvoice`; the status itself is kept.
