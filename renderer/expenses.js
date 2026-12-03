@@ -2,6 +2,13 @@
  * Expense tracker, recurring expenses, profitability, tax CSV export.
  */
 let expRangeFilter = 'all';
+// Drawn a page at a time (Dec 3 review, item 9: every expense was a table row at once); the
+// totals below the table still count every expense in the range.
+const EXP_PAGE = 100;
+let expDisplayLimit = EXP_PAGE;
+/** "Show N more": the next page. A range change starts again from the first (resetExpensePages). */
+function showMoreExpenses() { expDisplayLimit += EXP_PAGE; renderExpenses(); }
+function resetExpensePages() { expDisplayLimit = EXP_PAGE; }
 let _expReceiptPath = null;
 const EXP_CATEGORIES = ['filament','electricity','maintenance','tools','equipment','shipping','other'];
 
@@ -412,7 +419,9 @@ function renderExpenses() {
   } else if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(t('exp.empty_filter'))}</td></tr>`;
   } else {
-    tbody.innerHTML = filtered.map(e => `
+    const page = filtered.slice(0, expDisplayLimit);
+    const more = filtered.length - page.length;
+    tbody.innerHTML = page.map(e => `
       <tr data-expense-id="${escapeHtml(e.id)}">
         <td style="font-family:var(--font-num); font-size:12px; color:var(--text-dim); white-space:nowrap;">${escapeHtml(e.date)}</td>
         <td><span class="exp-cat-badge cat-${escapeHtml(expCategory(e))}">${escapeHtml(expCatLabel(e.category))}</span></td>
@@ -425,7 +434,8 @@ function renderExpenses() {
           ${e.receiptPath ? `<button class="btn small ghost" data-act="open-receipt" data-path="${escapeHtml(e.receiptPath)}" title="${escapeHtml(t('exp.open_receipt'))}" aria-label="${escapeHtml(t('exp.open_receipt'))}"><span aria-hidden="true">📎</span></button>` : ''}
           <button class="btn danger small" data-act="del-exp" data-id="${e.id}">${escapeHtml(t('common.delete'))}</button>
         </td>
-      </tr>`).join('');
+      </tr>`).join('') + (more > 0 ? `<tr><td colspan="5" style="text-align:center;padding:12px;">
+        <button class="btn small ghost" data-act="exp-show-more">${escapeHtml(t('cl.show_more', { n: more }))}</button></td></tr>` : '');
   }
 
   // Summary
@@ -979,6 +989,8 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
   toast(t('an.tax_exported'), 'success');
 }
   const api = {
+    showMoreExpenses,
+    resetExpensePages,
     retryFailedAccountingPushes,
     calcNextDueDate,
     checkRecurringExpenses,
