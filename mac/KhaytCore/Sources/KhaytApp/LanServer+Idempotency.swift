@@ -98,8 +98,22 @@ extension LanServer {
     /// a retry made a second one, relinked the head to it and orphaned the
     /// first (pre-release review M3, Dec 2). That route is the Mac's own; the
     /// desktop does not serve it.
-    nonisolated static func idempotent(_ path: String) -> Bool {
-        idempotentPaths.contains(path) || trayLinkPath(path) != nil
+    /// The manager phone's routes (manager-routes-contract.md) and "printed
+    /// outside Khayt": a retry of a payment, a take from the waiting list or a
+    /// care task must not happen twice, and the phone sends a key for each.
+    /// Printed-outside used to ignore its key (Dec 3): harmless while the rule
+    /// skips a finished job, but the key now does what it says.
+    nonisolated static func keyedActionPath(_ path: String) -> Bool {
+        if path == "/api/suppliers" { return true }
+        if let (id, rest) = restSegment(path, under: "/api/orders/"), !id.isEmpty {
+            // "" is the job itself (`PATCH /api/orders/:id`), which the phone keys.
+            return ["", "payment", "shared", "ship", "shipped", "printed-outside", "edit", "revise"].contains(rest)
+        }
+        if let (id, rest) = restSegment(path, under: "/api/waiting-list/"), !id.isEmpty { return rest == "take" }
+        if let (id, rest) = restSegment(path, under: "/api/machines/care/"), !id.isEmpty {
+            return rest == "done" || rest == "defer"
+        }
+        return false
     }
 
     /// `lib/lan-idempotency.js keyOf`: "POST /api/orders <key>".
@@ -128,8 +142,17 @@ extension LanServer {
 
     /// Run `handler` once for this request's key, AFTER the caller's gate has
     /// passed. No key, or not one of the routes: just the handler.
+    /// `lib/lan-idempotency.js applies`: POST on the create routes, and ANY
+    /// write method on the keyed actions (Dec 3, #2940 read): a payment sent
+    /// again after a lost answer is not naturally a no-op.
+    nonisolated static func appliesKey(method: String, path: String) -> Bool {
+        let m = method.uppercased()
+        if m == "POST", idempotentPaths.contains(path) || trayLinkPath(path) != nil { return true }
+        return ["POST", "PATCH", "PUT", "DELETE"].contains(m) && keyedActionPath(path)
+    }
+
     func once(_ request: Request, path: String, _ handler: () async -> Response) async -> Response {
-        guard request.method == "POST", Self.idempotent(path),
+        guard Self.appliesKey(method: request.method, path: path),
               let key = request.headers["idempotency-key"] else { return await handler() }
         guard Self.validIdempotencyKey(key) else {
             return .json(400, #"{"error":"bad_idempotency_key"}"#)
@@ -140,7 +163,8 @@ extension LanServer {
         let scope = Self.idempotencyScope(verified: signed, deviceId: request.headers["x-khayt-device"])
         // With the route in it (`lib/lan-idempotency.js keyOf`, #2840): one
         // key on two routes is two entries, not a 422 on the second.
-        let id = scope + "|" + Self.idempotencyKeyOf("POST", path, key)
+        // The method too: a PATCH and a POST with one key are two entries.
+        let id = scope + "|" + Self.idempotencyKeyOf(request.method, path, key)
         switch idempotency.begin(id, fingerprint: Self.fingerprint(request.body), now: host.now()) {
         case .reused:
             return .json(422, #"{"error":"idempotency_key_reused"}"#)

@@ -8926,6 +8926,9 @@ public actor KhaytEngine {
     public static let lanRestWrites: Set<String> = [
         "orderCreate", "orderPatch", "orderApprove", "inventoryCreate", "inventoryPatch",
         "inventoryDelete", "waitingListPatch", "wasteCreate", "printerEvent", "printedOutside",
+        // The manager phone's routes (manager-routes-contract.md, Dec 3).
+        "orderPayment", "orderQuoteShared", "orderShip", "orderShipped", "careTask", "supplierCreate",
+        "waitingTake",
     ]
 
     /// A printer's recent ENDED prints from its own history and camera folder

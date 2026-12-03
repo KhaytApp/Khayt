@@ -218,7 +218,8 @@ enum DeviceRole {
     /// phone never offers a button the Mac would refuse, nor hides one it allows.
     static let viewerScopes: Set<String> = ["queue:read", "machines:read", "orders:read", "inventory:read"]
     static let operatorScopes = viewerScopes.union(["orders:write", "inventory:write", "waste:write", "machines:control"])
-    static let managerScopes = operatorScopes.union(["clients:read", "clients:write", "expense:write", "quote:write", "book:read"])
+    static let managerScopes = operatorScopes.union(["clients:read", "clients:write", "expense:write", "quote:write", "book:read",
+                                                     "invoicing:write"])
 
     /// Whether `effective` holds `scope`. Only the owner holds a scope this
     /// table does not name, as the shared rule fails closed.
