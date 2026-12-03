@@ -140,16 +140,9 @@ function initWizard() {
         settings.lang = lang;
         i18n.set(lang);
         i18n.applyToDom(wiz);
-        // ZATCA is Saudi e-invoicing, and its box ships ticked in the markup —
-        // so a shop anywhere in the world sailed past it and started issuing
-        // invoices stamped "ZATCA Phase 1 compliant" with a TLV QR code, to
-        // customers who have never heard of the authority. Now that the same
-        // flag also forces documents bilingual, leaving it on by default would
-        // silently defeat the language fix as well. Tick it for an Arabic setup
-        // and leave it to the owner otherwise — it stays visible either way,
-        // because a Gulf shop may well work in English.
-        const zEl = $('#wizEnableZatca');
-        if (zEl) zEl.checked = KhaytInvoiceLanguage.zatcaDefaultFor(lang);
+        // The VAT-registered box is NOT ticked for the shop, whatever the language (#2958 read,
+        // D1): it means "VAT-registered", and an Arabic hobbyist clicking through would otherwise
+        // charge 15% VAT they are not registered for. Only the shop ticks it.
       }
       if (nextBtn.closest('#wiz-step-2')) {
         const picker = $('#wizDesignThemePicker');
@@ -279,6 +272,9 @@ function initWizard() {
     if (selectedMode === 'enthusiast') {
       settings.enableZatca = false;
       settings.onlineEnabled = false;
+      // No commerce, no tax (#2958 read, D2): VAT off and its rate cleared too.
+      settings.enableVat = false;
+      settings.vatRate = 0;
     }
 
     if (!securitySkipped && pendingPin && pendingRecoveryCode) {

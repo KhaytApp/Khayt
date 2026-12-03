@@ -4722,7 +4722,11 @@ function renderZatcaPhase2Settings() {
   const hasPcsid = !!z2.pcsid;
 
   const stepClass = (done) => done ? 'style="color:var(--success)"' : '';
+  // Registered with ZATCA, ZATCA invoices on, reporting OFF: every invoice issued now goes
+  // unreported, so it is said where the switch is (#2958 read, D3).
+  const unreported = settings.enableZatca !== false && (hasCsid || hasPcsid) && !z2.enabled;
   el.innerHTML = `
+    ${unreported ? `<div class="z2-unreported" role="alert" style="margin-bottom:10px;padding:10px 12px;border-radius:var(--radius);background:var(--warn-soft);color:var(--warning);font-size:12.5px;">${escapeHtml(t('zatca2.reporting_off'))}</div>` : ''}
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:12px;">
       <input type="checkbox" id="z2_enabled" style="width:auto;margin:0;" ${z2.enabled ? 'checked' : ''}>
       <span data-i18n="zatca2.enable">Send invoices to ZATCA (Phase 2 e-invoicing)</span>
@@ -6318,6 +6322,7 @@ function saveSettingsFromForm() {
   // moved under lanApi FIRST, because the rule preserves lanApi as it finds it.
   migrateLanApiSettings();
   const elecBefore = typeof shopRateDefaults === 'function' ? shopRateDefaults().elecRate : null;
+  const currencyBefore = settings.currency;
   settings = KhaytSettingsEdit.apply(settings, readSettingsForm(), {
     year: new Date().getFullYear(),
     themeLowStockColor: themeLowStockColor(),
@@ -6340,6 +6345,25 @@ function saveSettingsFromForm() {
   refreshCurrencyLabels();
   if (typeof renderBuild === 'function') renderBuild();
   if (typeof applyCoachTips === 'function') applyCoachTips(document);
+  toast(t('set.saved'), 'success');
+  askVatRegisteredIfNowSaudi(currencyBefore);
+}
+
+/**
+ * A shop that switches its currency to SAR later is asked what setup asks a Saudi shop (#2958
+ * read, D4c): is it VAT-registered? Yes turns on VAT (15% unless a rate is set) and ZATCA
+ * invoices together; No changes nothing. Asked only on the switch, and only while ZATCA is off.
+ */
+async function askVatRegisteredIfNowSaudi(currencyBefore) {
+  if (currencyBefore === 'SAR' || settings.currency !== 'SAR' || settings.enableZatca) return;
+  if (typeof confirmModal !== 'function') return;
+  const yes = await confirmModal(t('set.vat_registered_q'), { okText: t('set.vat_registered_yes'), cancelText: t('set.vat_registered_no') });
+  if (!yes) return;
+  settings.enableVat = true;
+  if (!(+settings.vatRate > 0)) settings.vatRate = 15;
+  settings.enableZatca = true;
+  saveAll();
+  if (typeof loadSettingsIntoForm === 'function') loadSettingsIntoForm();
   toast(t('set.saved'), 'success');
 }
 
