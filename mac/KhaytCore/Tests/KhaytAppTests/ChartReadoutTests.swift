@@ -98,7 +98,7 @@ struct ChartReadoutTests {
         {"rows": [{"month": "2026-07", "collected": 1200, "paidOut": 300, "net": 900},
                   {"month": "2026-08", "collected": 400, "paidOut": 950, "net": -550}],
          "totals": {"collected": 1600, "paidOut": 1250, "net": 350,
-                    "anyMovement": true, "undated": 0}}
+                    "anyMovement": true, "undated": 0, "undatedOut": 0}}
         """.utf8))
 
         let august = flow.rows.first { $0.month == "2026-08" }
@@ -113,5 +113,22 @@ struct ChartReadoutTests {
         // pair that makes the mistake visible.
         #expect(flow.totals.net > 0 && (august?.net ?? 0) < 0,
                 "the fixture no longer distinguishes the two nets")
+    }
+
+    /// `undatedOut` arrived with #2960. A report from before it (cached, or
+    /// the JS rule's) has no such key and must still decode, as nothing
+    /// refunded undated; one that has it keeps its figure.
+    @Test("a report without undatedOut still decodes, as 0")
+    func olderReportDecodes() throws {
+        func totals(_ extra: String) throws -> KhaytEngine.CashFlow.Totals {
+            try JSONDecoder().decode(KhaytEngine.CashFlow.self, from: Data("""
+            {"rows": [], "totals": {"collected": 0, "paidOut": 0, "net": 0,
+                                    "anyMovement": false, "undated": 5\(extra)}}
+            """.utf8)).totals
+        }
+        let old = try totals("")
+        #expect(old.undatedOut == 0)
+        #expect(old.undated == 5)
+        #expect(try totals(#", "undatedOut": 12.5"#).undatedOut == 12.5)
     }
 }

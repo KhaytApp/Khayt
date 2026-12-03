@@ -149,7 +149,11 @@ test('the gated phone-home paths are tagged (PR 2)', () => {
   assert.match(main, /sendClientReports: false,/);
   assert.match(main, /transport: sentry\.makeElectronOfflineTransport\(\(options\) => \{\s*\n\s*const base = sentry\.makeElectronTransport\(options\);/);
   assert.match(main, /return ok \? base\.send\(envelope\) : Promise\.resolve\(\{\}\);/);
-  assert.match(main, /!require\('\.\/lib\/main\/outbound-fetch\.js'\)\.offlineAtStartup\(/);
+  // Worked out once from the one startup read of the book (Dec 3 review, item 9), and Sentry
+  // still starts only when it says online.
+  assert.match(main, /const STARTUP_OFFLINE = \(\(\) => \{\s*try \{\s*return require\('\.\/lib\/main\/outbound-fetch\.js'\)\.offlineAtStartup\(/);
+  assert.match(main, /&& !STARTUP_OFFLINE\) \{/);
+  assert.ok(main.indexOf('const STARTUP_OFFLINE') < main.indexOf('&& !STARTUP_OFFLINE)'), 'decided before Sentry is asked');
   const upd = fs.readFileSync(path.join(ROOT, 'lib', 'updater.js'), 'utf8');
   assert.match(upd, /if \(g\.allowed\) \{ autoUpdater\.checkForUpdates\(\)\.catch\(\(\) => \{\}\); return; \}/);
   assert.match(upd, /if \(g\.reason === 'settings-unknown' && waits < 10\)/);

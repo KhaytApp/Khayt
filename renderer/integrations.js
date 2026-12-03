@@ -200,6 +200,52 @@ function disableWebhookSubscription(subId, reason) {
 /** Deliveries held by "make no internet calls", by body id: the one minute timer each waits on. */
 const heldWebhookTimers = new Map();
 
+/**
+ * The subscription a later try goes to, AS IT IS NOW, or null when it no longer wants the event
+ * (#2921 read, Dec 3): gone or switched off, webhooks switched off for the shop, or no longer
+ * listening to this event. The legacy event webhook has its own switch and its own event names on
+ * the wire: it is listed only while that switch is on, and that is its test.
+ */
+function webhookStillWants(subId, event) {
+  return webhookDropReason(subId, event) ? null : liveWebhookSubscriptions().find((x) => x && x.id === subId);
+}
+
+/**
+ * Why a later try is no longer wanted, or null when it still is (#2936 read): 'webhooks off' (the
+ * shop's switch), 'subscription off' (gone or switched off) or 'event no longer wanted'. The legacy
+ * event webhook is derived only while its own switch is on, and has a switch per event
+ * (settings.eventWebhooks.events: created, status, paid); its bodies are named order.<switch>.
+ */
+function webhookDropReason(subId, event) {
+  const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
+  const live = liveWebhookSubscriptions().find((x) => x && x.id === subId);
+  const legacy = Bus && Bus.isEventWebhook && Bus.isEventWebhook(live || { id: subId });
+  if (!legacy && !(settings.webhooks && settings.webhooks.enabled)) return 'webhooks off';
+  if (!live || live.enabled === false) return 'subscription off';
+  if (legacy) {
+    const sw = String(event || '').replace(/^order\./, '');
+    const switches = (settings.eventWebhooks && settings.eventWebhooks.events) || {};
+    return sw && switches[sw] === false ? 'event no longer wanted' : null;
+  }
+  if (event && Array.isArray(live.events) && !live.events.includes(event)) return 'event no longer wanted';
+  return null;
+}
+
+/**
+ * A retry given up because nothing wants it any more: its last log line says so ('dropped' and the
+ * reason) rather than staying 'retrying' for ever, and it leaves the queue (#2936 read).
+ */
+function dropWebhookDelivery(entry, reason) {
+  const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
+  if (Bus) {
+    recordWebhookDelivery(Bus.deliveryRecord({
+      id: entry.id, subscriptionId: entry.subscriptionId, event: entry.event, at: new Date().toISOString(),
+      status: 'dropped', httpStatus: null, attempts: entry.attempts || 1, error: reason, payload: entry.payload || {},
+    }));
+  }
+  clearPendingWebhook(entry.id);
+}
+
 /** Deliver one body to one subscription, retrying per the bus policy. */
 /**
  * `firstAttemptAt`: when this delivery's first try failed (ISO), carried through every retry and
@@ -237,20 +283,23 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
   // memory. Re-saving it moved only its nextAttemptAt, and wrote the whole book each minute.
   // A launch re-arms it from what was saved (resumePendingWebhooks).
   if (blocked) {
+    // Already held (Resend on a log row, or a move's fixed id queued again): its one timer stands,
+    // at the attempt it was held with. Saving this call's attempt first left memory and disk
+    // disagreeing, and a restart reset the tries (#2921 read).
+    if (heldWebhookTimers.has(body.id)) return;
     const saved = typeof Bus.alreadyPending === 'function'
       && Bus.alreadyPending((settings.webhooks || {}).pending, body.id, attempt, startedAt);
     if (!saved) persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
     // ONE minute-loop per delivery (#2894 follow-up): a second call for a delivery already held
     // (Resend pressed twice while the switch is on) used to arm a second loop, and the consumer
     // got it twice once the switch went off.
-    if (heldWebhookTimers.has(body.id)) return;
     heldWebhookTimers.set(body.id, setTimeout(() => {
       heldWebhookTimers.delete(body.id);
       // The subscription as it is NOW: one switched off, deleted or edited while this waited is
       // not sent the old one (it kept the `sub` it was held with).
-      const live = liveWebhookSubscriptions().find((x) => x && x.id === sub.id);
-      if (!live || live.enabled === false) { clearPendingWebhook(body.id); return; }
-      deliverWebhook(live, body, attempt, startedAt || undefined);
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt, startedAt || undefined);
     }, 60_000));
     return;
   }
@@ -272,7 +321,12 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
     const delay = Bus.backoffDelayMs(attempt + 1);
     // Persist the retry BEFORE arming the timer, so a quit mid-backoff resumes on launch.
     persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt: attempt + 1, firstAttemptAt: firstAt }, delay);
-    setTimeout(() => { deliverWebhook(sub, body, attempt + 1, firstAt); }, delay);
+    setTimeout(() => {
+      // The subscription as it is when the retry fires, not as it was at the failure.
+      const why = webhookDropReason(sub.id, body.event);
+      if (why) { dropWebhookDelivery({ id: body.id, subscriptionId: sub.id, event: body.event, attempts: attempt, payload: kept }, why); return; }
+      deliverWebhook(webhookStillWants(sub.id, body.event), body, attempt + 1, firstAt);
+    }, delay);
   } else {
     clearPendingWebhook(body.id);
     toast((t('webhook.failed') || 'Webhook failed') + `: ${body.event}`, 'warning', 4000);
@@ -311,8 +365,9 @@ function resumePendingWebhooks() {
   // survive a restart; they used to be dropped at boot for want of a match.
   const subById = new Map(liveWebhookSubscriptions().map(s => [s.id, s]));
   const fire = (p) => {
-    const sub = subById.get(p.subscriptionId);
-    if (!sub || sub.enabled === false) { clearPendingWebhook(p.id); return; }
+    const why = subById.get(p.subscriptionId) ? webhookDropReason(p.subscriptionId, p.event) : 'subscription off';
+    if (why) { dropWebhookDelivery({ id: p.id, subscriptionId: p.subscriptionId, event: p.event, attempts: p.attempt, payload: p.payload }, why); return; }
+    const sub = webhookStillWants(p.subscriptionId, p.event);
     if (Bus.isEventWebhook && Bus.isEventWebhook(sub)) { deliverWebhook(sub, p.payload || {}, p.attempt || 1, p.firstAttemptAt); return; }
     deliverWebhook(sub, { id: p.id, event: p.event, version: 1, timestamp: new Date().toISOString(), payload: p.payload || {} }, p.attempt || 1, p.firstAttemptAt);
   };
@@ -1628,6 +1683,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
   const amount = fmtMoneyIn(out.amount, code);
   if (out.outcome === 'recorded') {
     runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
+    if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
     // Undo for the one case the rule cannot see: the same deposit typed in by
     // hand more than a few days apart. The note stays, marked undone, so no
     // later check records it again.

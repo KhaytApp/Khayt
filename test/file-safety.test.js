@@ -46,9 +46,13 @@ test('library delete moves to the Trash and never falls back to a permanent dele
 });
 
 test('the daily backup is named by the local day the renderer compares against', () => {
-  const body = bodyOf("ipcMain.handle('hub:write-backup'", 900);
-  assert.match(body, /safeNames\.localDayName\(\)/);
+  const body = bodyOf("ipcMain.handle('hub:write-backup'", 1400);
+  // Named through lib/safe-names.js backupFileFor, which takes the LOCAL day (localDayName).
+  assert.match(body, /safeNames\.backupFileFor\(kind, new Date\(\),/);
   assert.doesNotMatch(body, /toISOString\(\)\.split\('T'\)/, 'still named by the UTC day');
+  const names = require('../lib/safe-names.js');
+  const lateNight = new Date(2026, 11, 3, 1, 30);   // 01:30 local: the UTC day may still be yesterday
+  assert.equal(names.backupFileFor('daily', lateNight).filename, names.localDayName(lateNight) + '.json');
 });
 
 test('a second file of the same name joins an order instead of replacing the first', () => {

@@ -175,10 +175,18 @@ async function load() {
   try { offsite = api.offsiteGet ? await api.offsiteGet() : null; } catch (_) { offsite = null; }
   try { activeCount = api.activeCountGet ? await api.activeCountGet() : null; } catch (_) { activeCount = null; }
   try { ns = api.networkSwitchState ? await api.networkSwitchState() : null; } catch (_) { ns = null; }
+  // What did not go (#2937 read): the outbox main keeps, given-up sends and those held for the
+  // email settings (lib/lan-owed.js owedReport). Unreadable: the section is simply not drawn.
+  let owed = null;
+  try {
+    const r = api.lanOwedList ? await api.lanOwedList() : null;
+    const L = global.KhaytLanOwed;
+    owed = r && Array.isArray(r.pending) && L && typeof L.owedReport === 'function' ? L.owedReport(r.pending) : null;
+  } catch (_) { owed = null; }
   const nsOk = ns && typeof ns === 'object' ? ns : null;
   // A question from Khayt Cloud is still pointed to when the list of calls
   // could not be read (review of the banner): the banner reads `ns` alone.
-  _last = d && Array.isArray(d.rows) ? Object.assign({}, d, { offsite, activeCount, ns: nsOk })
+  _last = d && Array.isArray(d.rows) ? Object.assign({}, d, { offsite, activeCount, ns: nsOk, owed })
     : (nsOk ? { rows: [], ns: nsOk, partial: true } : null);
   return _last;
 }
@@ -326,8 +334,66 @@ function render(ctx) {
       ${keepCell}
     </div>`;
   }).join('');
-  host.innerHTML = head + `<div class="card iu-rows">${body}</div>`;
+  host.innerHTML = head + `<div class="card iu-rows">${body}</div>` + owedHtml(ctx.owed);
   wire(host);
+}
+
+/** Who may press Send again: the owner or a manager, or anyone while the staff lock is off. */
+function mayResend() {
+  if (!S().operatorLockEnabled) return true;
+  const role = typeof currentOperatorRoleKey === 'function' ? currentOperatorRoleKey() : '';
+  return role === 'owner' || role === 'manager';
+}
+
+const OWED_CHANNEL = { email: 'iu.owed.ch_email', telegram: 'iu.owed.ch_telegram', customer_update: 'iu.owed.ch_whatsapp',
+  webhook: 'iu.owed.ch_webhook', order_webhook: 'iu.owed.ch_webhook', republish_portal: 'iu.owed.ch_portal', export_status_page: 'iu.owed.ch_portal' };
+
+/**
+ * "Messages that didn't go" (#2937 read; Figma 111:1041 frame I): one banner for everything held on
+ * the email settings, then a row per send given up, with Send again. Absent when there is neither.
+ */
+/** A server's own line, isolated left-to-right so Arabic text around it cannot reorder it. */
+const ltr = (s) => (s ? '\u2066' + String(s) + '\u2069' : '');
+
+function owedHtml(owed) {
+  if (!owed || (!(owed.configHeld && owed.configHeld.count) && !(owed.failed && owed.failed.length))) return '';
+  const book = typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [];
+  const people = typeof clients !== 'undefined' && Array.isArray(clients) ? clients : [];
+  const can = mayResend();
+  let out = `<div class="iu-section" data-iu-owed>${esc(tr('iu.owed.section'))}</div>`;
+  const held = owed.configHeld || {};
+  if (held.count) {
+    out += `<div class="card iu-owed-held" data-iu-owed-held>
+      <div class="iu-label">${esc(tr(held.count === 1 ? 'iu.owed.held_one' : 'iu.owed.held_many', { n: held.count }))}</div>
+      <div class="iu-sub">${esc(tr('iu.owed.held_hint', { error: ltr(held.error) }))}</div>
+      <div class="iu-g-btns"><button type="button" class="btn small" data-iu-owed-settings>${esc(tr('iu.owed.open_email'))}</button>
+      <button type="button" class="btn small ghost" data-iu-owed-retry>${esc(tr('iu.owed.try_now'))}</button></div></div>`;
+  }
+  const failed = owed.failed || [];
+  if (failed.length) {
+    const rows = failed.map((f) => {
+      const o = book.find((x) => x && x.id === f.orderId);
+      const c = o && o.clientId ? people.find((x) => x && x.id === o.clientId) : null;
+      const who = c ? (typeof localName === 'function' ? localName(c) : (c.name || '')) : '';
+      const job = o ? (o.project || (typeof jobRef === 'function' ? jobRef(o) : o.id)) : tr('iu.owed.job_gone');
+      const what = [tr(OWED_CHANNEL[f.type] || 'iu.owed.ch_other'), f.status && typeof stageWord === 'function' ? stageWord(f.status) : (f.status || ''),
+        f.at ? fmtDay(f.at) + ' ' + fmtTime(f.at) : ''].filter(Boolean).join(' · ');
+      const why = f.reason === 'expired' ? tr('iu.owed.why_expired')
+        : f.error ? tr('iu.owed.why_refused', { error: ltr(f.error) })
+        : tr('iu.owed.why_status', { status: f.httpStatus || '' });
+      return `<div class="iu-owed-row" data-iu-owed-row="${esc(f.id)}">
+        <div class="iu-what">
+          <div class="iu-name">${o ? `<a href="#" data-iu-owed-job="${esc(f.orderId)}">${esc([who, job].filter(Boolean).join(' · '))}</a>` : esc(job)}</div>
+          <div class="iu-desc iu-mono">${esc(what)}</div>
+          <div class="iu-cons iu-red">${esc(why)}</div></div>
+        ${can ? `<button type="button" class="btn small" data-iu-owed-again="${esc(f.id)}">${esc(tr('iu.owed.send_again'))}</button>` : ''}
+      </div>`;
+    }).join('');
+    out += `<div class="card iu-owed">
+      <div class="iu-owed-head"><div class="iu-label">${esc(tr('iu.owed.given_up', { n: failed.length }))}</div>
+      <div class="iu-sub">${esc(tr('iu.owed.given_up_hint'))}</div></div>${rows}</div>`;
+  }
+  return out;
 }
 
 function refuseSay(error) {
@@ -384,6 +450,31 @@ async function saveNetwork(patch) {
 }
 
 function wire(host) {
+  const openEmail = host.querySelector('[data-iu-owed-settings]');
+  if (openEmail) openEmail.addEventListener('click', () => {
+    if (typeof global.openSettingsSection === 'function') global.openSettingsSection('notify');
+  });
+  const retryHeld = host.querySelector('[data-iu-owed-retry]');
+  if (retryHeld) retryHeld.addEventListener('click', async () => {
+    retryHeld.disabled = true;   // one press, one try
+    if (global.KhaytLanOwedDrain && global.KhaytLanOwedDrain.retryConfigHeld) global.KhaytLanOwedDrain.retryConfigHeld();
+    if (typeof global.drainLanOwed === 'function') await global.drainLanOwed();
+    await refresh();
+  });
+  host.querySelectorAll('[data-iu-owed-job]').forEach((a) => a.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    if (typeof global.openJobPage === 'function') global.openJobPage(a.getAttribute('data-iu-owed-job'));
+  }));
+  host.querySelectorAll('[data-iu-owed-again]').forEach((b) => b.addEventListener('click', async () => {
+    if (!mayResend()) return refuseSay('not_permitted');
+    b.disabled = true;   // one press, one try
+    let r = null;
+    try { r = await global.hubAPI.lanOwedSendAgain(b.getAttribute('data-iu-owed-again')); } catch (_) { r = { ok: false, error: 'error' }; }
+    if (!r || !r.ok) { refuseSay(r && r.error); b.disabled = false; return; }
+    toast(tr('iu.owed.sending'), 'info', 3000);
+    if (typeof global.drainLanOwed === 'function') await global.drainLanOwed();
+    await refresh();
+  }));
   const shop = host.querySelector('#iuShopSwitch');
   if (shop) shop.addEventListener('click', async () => {
     if (!mayChange()) return refuseSay('not_permitted');
@@ -633,7 +724,7 @@ try {
   else boot();
 } catch (_) { /* no document */ }
 
-const api = { ORDER, STALE_DAYS, ownSwitchOff, refresh, render, renderBanner, gWaiting, open, refusalText, sayBlocked, stateOf, updatesStale, setUp, load, gCards };
+const api = { ORDER, STALE_DAYS, ownSwitchOff, refresh, render, renderBanner, gWaiting, open, refusalText, sayBlocked, stateOf, updatesStale, setUp, load, gCards, owedHtml };
 global.KhaytInternetUse = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 

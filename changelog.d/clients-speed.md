@@ -1,0 +1,1 @@
+- **Customers is quicker with a big customer list.** The search waits until you pause typing before redrawing the list, and "Export CSV" works out every customer's outstanding balance in one pass instead of going through every job once per customer. The figures are the same.
