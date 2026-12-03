@@ -111,7 +111,8 @@ function kanbanConfirmDragMove(id, status, container) {
   const head = container && typeof container.closest === 'function' ? container.closest('.kanban-col') : null;
   const label = head && head.querySelector ? head.querySelector('h3 [data-i18n]') : null;
   const stage = (label && label.textContent && label.textContent.trim()) || status;
-  const job = (o && (o.project || o.id)) || id;
+  // The job as a person knows it: its name, else its number (jobRef), never its internal id.
+  const job = (o && o.project) || (o && typeof jobRef === 'function' ? jobRef(o) : '') || '';
   return Promise.resolve(confirmModal(t('board.drag_confirm', { job, stage }), { okText: t('board.drag_move') }))
     .then((ok) => !!ok, () => false);
 }

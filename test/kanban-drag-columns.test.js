@@ -108,3 +108,16 @@ test('the confirm words are in all nine languages', () => {
     assert.match(L['board.drag_confirm'], /\{stage\}/);
   }
 });
+
+test('a job with no name is named by its number in the confirm, never by its internal id', async () => {
+  const b = board([{ id: 'ord_9f3a2c', status: 'printing', jobNumber: 'INV-2026-0042' }]);
+  const asked = [];
+  b.box.t = (k, v) => k + (v ? ' ' + JSON.stringify(v) : '');
+  b.box.jobRef = (o) => o.jobNumber || o.id;
+  b.box.confirmModal = (msg) => { asked.push(msg); return Promise.resolve(false); };
+  b.cards.ord_9f3a2c.fire('dragstart', b.dragEvent());
+  b.containers.completed.fire('drop', b.dragEvent());
+  await new Promise((r) => setImmediate(r));
+  assert.match(asked[0], /"job":"INV-2026-0042"/);
+  assert.doesNotMatch(asked[0], /ord_9f3a2c/);
+});
