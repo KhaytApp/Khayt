@@ -7029,6 +7029,9 @@ final class Words {
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
+        // The first-run setup's tax question, the desktop's (#2958): a Saudi
+        // shop is asked, never assumed, whether it is VAT-registered.
+        "wiz.vat_registered", "wiz.vat_registered_desc",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form

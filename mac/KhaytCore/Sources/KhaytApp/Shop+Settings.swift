@@ -764,7 +764,8 @@ extension Shop {
         setupProblem = nil
         let held = ShopSetup.settingsReading(settingsDict)
         guard setup.writesAnything(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
-                                   currentVatRate: held.vatRate) else {
+                                   currentVatRate: held.vatRate,
+                                   currentlyZatca: ShopSetup.zatcaReading(settingsDict)) else {
             setupSkipped()
             return true
         }
@@ -832,8 +833,16 @@ extension Shop {
             throw CocoaError(.fileWriteFileExists)
         }
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try createNew(Data("{}".utf8), at: url)
+        try createNew(Data(newBookJSON.utf8), at: url)
     }
+
+    /// What a new book holds: nothing but ZATCA OFF, said out loud. A book
+    /// with no `enableZatca` is read as one from before the default changed,
+    /// which was on — by the desktop's load (`renderer/app-state.js`) and by
+    /// this app's Settings — so `{}` made every new Mac book a ZATCA shop,
+    /// printing "tax invoices" for shops in any country (desktop #2958). Only
+    /// the setup's "VAT-registered in Saudi Arabia" turns it on.
+    nonisolated static let newBookJSON = #"{"settings":{"enableZatca":false}}"#
 
     /// Write `body` to `url` only if nothing is there, decided by the kernel at
     /// the moment the file appears — never a check followed by a write. Mode
