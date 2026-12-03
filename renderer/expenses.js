@@ -665,10 +665,16 @@ function orderToInvoiceRow(o) {
  * WHEN and WHAT are `lib/accounting-push.js`, shared with the Mac app: the
  * switch, "push when paid", paid-and-not-pushed, an address; the payload; and
  * what the order records afterwards. This is the renderer's transport only. */
+/**
+ * Push a paid order's invoice to the shop's accounting app, when it is set up and not pushed yet.
+ * Resolves what happened, for a caller that waits (the owed drain, #2946 read): undefined when there
+ * was nothing to push, { ok: true } when pushed, { ok: false, error } when it failed (recorded on the
+ * order, and told). The payment dialog does not wait, as before.
+ */
 function maybePushAccounting(order) {
   const P = (typeof KhaytAccountingPush !== 'undefined') ? KhaytAccountingPush : null;
-  if (!P || !P.wouldPush(order, settings).push) return;
-  if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return;
+  if (!P || !P.wouldPush(order, settings).push) return Promise.resolve(undefined);
+  if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return Promise.resolve(undefined);
   const cfg = settings.accountingSync;
   const payload = P.payloadFor(orderToInvoiceRow(order), order, settings);
   const record = (ok, error) => {
@@ -677,9 +683,9 @@ function maybePushAccounting(order) {
     for (const k of out.clear) delete order[k];
     saveAll();
   };
-  window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
+  return window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
     .then((r) => {
-      if (r && r.ok) { record(true); return; }
+      if (r && r.ok) { record(true); return { ok: true }; }
       // This fires on exactly one event — the unpaid→paid transition — so a failure here
       // is never retried: the order is already paid and the transition cannot recur. The
       // invoice silently never reaches the books. Record the failure so the boot-time
@@ -687,11 +693,13 @@ function maybePushAccounting(order) {
       record(false, String((r && r.error) || 'unknown error'));
       toast('⚠ ' + (t('acct.push_failed') || 'Could not send this invoice to your accounting system') +
         ' — ' + order.accountingPushError, 'error', 7000);
+      return { ok: false, error: String((r && r.error) || 'unknown error'), ...(r && typeof r.status === 'number' ? { status: r.status } : {}) };
     })
     .catch((e) => {
       console.error('accounting push:', e);
       record(false, String(e && e.message || e));
       toast('⚠ ' + (t('acct.push_failed') || 'Could not send this invoice to your accounting system'), 'error', 7000);
+      return { ok: false, error: String(e && e.message || e) };
     });
 }
 

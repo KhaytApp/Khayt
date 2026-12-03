@@ -41,6 +41,7 @@ extension KhaytEngine {
               shelf.forEach(function (s) { if (s && s.id != null && !s.deleted) known[String(s.id)] = true; });
               var held = linked && typeof linked === 'object' && !Array.isArray(linked) ? linked : {};
               var live = shelf.filter(function (s) { return s && !s.deleted; });
+              var ids = RT.uids(detect);
               return RT.trays(detect).map(function (tag, i) {
                 var m = RT.spoolMatch(tag, live);
                 var match = { kind: m.action };
@@ -65,11 +66,25 @@ extension KhaytEngine {
                                              tag.diameterMm, tag.lengthM, tag.sku, tag.official]) : '',
                   match: match,
                   prefill: p ? { material: p.material, color: p.color, brand: p.brand, weight: p.weight } : null,
-                  linked: (typeof l === 'string' && known[l]) ? l : null
+                  linked: (typeof l === 'string' && known[l]) ? l : null,
+                  // The tag's id, also for a tag Khayt cannot decode: what a
+                  // link or a new spool remembers (tagUids, rememberTag).
+                  uid: ids[i] || null
                 };
               });
             })(ARG0, ARG1, ARG2)
             """, [filamentDetect, .array(spools), linked], as: [JSONValue].self)
+    }
+}
+
+extension KhaytEngine {
+    /// `inventory` with `uid` added to spool `spoolId`'s `tagUids`
+    /// (`lib/rfid-tray.js rememberTag`): unchanged when there is no uid, no
+    /// such spool, or it already holds it.
+    public func rememberTag(inventory: [JSONValue], spoolId: String, uid: String) throws -> [JSONValue] {
+        try runtime.call2("""
+            (function (inv, id, uid) { return globalThis.KhaytRfidTray.rememberTag(inv, id, uid).inventory; })(ARG0, ARG1, ARG2)
+            """, [.array(inventory), .string(spoolId), .string(uid)], as: [JSONValue].self)
     }
 }
 
@@ -100,6 +115,10 @@ extension KhaytEngine {
         }
         /// From zero, as the book keys `headSpools`. People are shown `head + 1`.
         public let head: Int
+        /// The head's tag id (`lib/rfid-tray.js uids`), also for a tag Khayt
+        /// cannot decode; nil with no tag. Remembered on the spool linked or
+        /// added (`tagUids`), so the next read finds it by uid first.
+        public let uid: String?
         /// What the head's spool tag says; nil with no tag.
         public let tag: Tag?
         /// What the printer itself says is loaded, with or without a tag.
@@ -159,6 +178,7 @@ extension KhaytEngine {
                 var p = tag ? (RT.spoolMatch(tag, []).prefill || null) : null;
                 rows.push({
                   head: i,
+                  uid: (RT.uids(detect)[i]) || null,
                   tag: tag ? { vendor: tag.vendor || '', manufacturer: tag.manufacturer || '', material: tag.material || '', sub: tag.sub || '',
                                colours: tag.colours || [], weightG: tag.weightG, diameterMm: tag.diameterMm } : null,
                   live: slot ? { hex: slot.hex || '', material: slot.material || '' } : null,

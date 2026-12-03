@@ -147,36 +147,56 @@ extension LibraryEditPerfTests {
         }
     }
 
-    @Test("a send that fails stays owed and is counted; after the limit it is given up")
+    static func telegramOwed(_ url: URL) throws -> [[String: JSONValue]] {
+        owed(try settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+    }
+
+    /// Delivery audit M4 (Dec 3): the Mac gave up after five passes, about
+    /// 25 minutes; the shared ladder (`lib/lan-owed.js recordFailure`) gives
+    /// it 48 hours, as the desktop does.
+    @Test("a failing send climbs the shared ladder and is given up 48 h after its first failure, not 25 minutes")
     @MainActor func failureStaysOwed() async throws {
         let root = try await Self.movedBook()
         try await withPerfBook(root) { shop, url in
-            var clock = Date()
+            let start = Date()
+            var clock = start
             shop.owedNow = { clock }
-            for round in 1...Shop.owedGiveUpAfter {
-                // One try per pass: each round is a pass five minutes on.
-                clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
-                await shop.drainOwedMessages { _ in false }
+            var tries = 0
+            // The first failure: one try, next in 1 minute, clock started.
+            await shop.drainOwedMessages { _ in tries += 1; return false }
+            await shop.load(shop.source)
+            var left = try Self.telegramOwed(url)
+            guard case .object(let retry)? = left.first?["retry"] else { Issue.record("no retry: \(left)"); return }
+            #expect(MoveJobTests.number(retry["tries"]) == 1 && retry["firstAt"] != nil && retry["nextAt"] != nil)
+            // A whole day of failures, each tried the moment its rung comes:
+            // far past the old five tries, and still owed, never given up.
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            while clock < start.addingTimeInterval(24 * 3600) {
                 await shop.load(shop.source)
-                let left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
-                if round < Shop.owedGiveUpAfter {
-                    #expect(left.count == 1 && MoveJobTests.number(left.first?["macTries"]) == Double(round),
-                            Comment(rawValue: "round \(round): \(left)"))
-                } else {
-                    // Given up, and kept as FAILED for the "couldn't send"
-                    // list, never dropped quietly (#2899 review).
-                    guard case .object(let failed)? = left.first?["failed"] else {
-                        Issue.record("given up without a failed state: \(left)"); continue
-                    }
-                    #expect(MoveJobTests.string(failed["reason"]) == "expired")
-                    #expect(shop.moveProblem != nil, "given up silently")
+                left = try Self.telegramOwed(url)
+                guard left.first?["failed"] == nil else {
+                    Issue.record("given up after \(tries) tries, \(Int(clock.timeIntervalSince(start) / 60)) min"); return
                 }
+                guard case .object(let r)? = left.first?["retry"], let at = MoveJobTests.string(r["nextAt"]),
+                      let next = iso.date(from: at) else { Issue.record("no next try: \(left)"); return }
+                clock = next.addingTimeInterval(1)
+                await shop.drainOwedMessages { _ in tries += 1; return false }
             }
+            #expect(tries >= 7, "only \(tries) tries in a day")
+            // Two days on: the next failed try gives it up, said and kept.
+            clock = start.addingTimeInterval(48 * 3600 + 60)
+            await shop.drainOwedMessages { _ in tries += 1; return false }
+            await shop.load(shop.source)
+            left = try Self.telegramOwed(url)
+            guard case .object(let failed)? = left.first?["failed"] else { Issue.record("not given up: \(left)"); return }
+            #expect(MoveJobTests.string(failed["reason"]) == "expired")
+            #expect(shop.moveProblem != nil, "given up silently")
             // A failed one is not tried again by later drains.
-            clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
-            var again = 0
-            await shop.drainOwedMessages { _ in again += 1; return true }
-            #expect(again == 0)
+            clock = clock.addingTimeInterval(7 * 3600)
+            let before = tries
+            await shop.drainOwedMessages { _ in tries += 1; return true }
+            #expect(tries == before)
             await shop.settleLibraryWrites()
         }
     }
@@ -216,12 +236,12 @@ extension LibraryEditPerfTests {
             gate.update(book: .settings(.object(["network": .object(["offline": .bool(true)])])))
             shop.outboundGate = gate
             var sends = 0
-            for _ in 0..<(Shop.owedGiveUpAfter + 1) {
+            for _ in 0..<6 {
                 await shop.drainOwedMessages { _ in sends += 1; return true }
             }
             #expect(sends == 0, "sent with the switch on")
             let held = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
-            #expect(held.count == 1 && held.first?["macTries"] == nil && held.first?["failed"] == nil,
+            #expect(held.count == 1 && held.first?["retry"] == nil && held.first?["failed"] == nil,
                     Comment(rawValue: "\(held)"))
             gate.update(book: .settings(.object([:])))
             await shop.drainOwedMessages { _ in sends += 1; return true }
@@ -232,9 +252,10 @@ extension LibraryEditPerfTests {
         }
     }
 
-    /// #2899 third read, 2: every move drains everything, so with the
-    /// internet down a burst of moves used up a message's tries in a minute.
-    @Test("a failed message is tried once per pass: drains in quick succession neither send nor count it again")
+    /// #2899 third read, 2: every move drains everything, so a burst of moves
+    /// must not spend a message's tries. On the ladder a failed message waits
+    /// its rung (1 minute after the first failure) whatever drains meanwhile.
+    @Test("a failed message waits its rung: drains in quick succession neither send nor count it again")
     @MainActor func oneTryPerPass() async throws {
         let root = try await Self.movedBook()
         try await withPerfBook(root) { shop, url in
@@ -242,13 +263,14 @@ extension LibraryEditPerfTests {
             shop.owedNow = { clock }
             var tries = 0
             for _ in 0..<4 { await shop.drainOwedMessages { _ in tries += 1; return false } }
-            #expect(tries == 1, "tried again inside the five minutes")
-            var left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
-            #expect(MoveJobTests.number(left.first?["macTries"]) == 1)
-            clock = clock.addingTimeInterval(Shop.owedRetryAfter + 10)
+            #expect(tries == 1, "tried again before its next rung")
+            var left = try Self.telegramOwed(url)
+            if case .object(let retry)? = left.first?["retry"] { #expect(MoveJobTests.number(retry["tries"]) == 1) }
+            else { Issue.record("no retry: \(left)") }
+            clock = clock.addingTimeInterval(61)
             await shop.drainOwedMessages { _ in tries += 1; return true }
             #expect(tries == 2)
-            left = Self.owed(try Self.settingsOnDisk(url)).filter { MoveJobTests.string($0["type"]) == "telegram" }
+            left = try Self.telegramOwed(url)
             #expect(left.isEmpty)
             await shop.settleLibraryWrites()
         }

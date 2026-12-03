@@ -138,12 +138,14 @@ extension Shop {
         }
         var prefill: [String: JSONValue] = [:]
         if case .object(let p)? = row["prefill"] { prefill = p }
+        var uid: String?
+        if case .string(let u)? = row["uid"], !u.isEmpty { uid = u }
 
         let outcome: TrayLinked
         do {
             if var book = trayBookForTests {
                 outcome = try await Self.linkTray(into: &book, machineId: machineId, head: head, choice: asked.choice, prefill: prefill,
-                                                  engine: engine, newId: Self.uid("INV"), today: Self.today())
+                                                  engine: engine, newId: Self.uid("INV"), today: Self.today(), uid: uid)
                 trayBookForTests = book
             } else if let build = source.build {
                 var done: TrayLinked?
@@ -154,7 +156,7 @@ extension Shop {
                 ) { root in
                     // The book moved and this runs again: one spool, not two.
                     done = try await Self.linkTray(into: &root, machineId: machineId, head: head, choice: asked.choice, prefill: prefill,
-                                                   engine: engine, newId: Self.uid("INV"), today: Self.today())
+                                                   engine: engine, newId: Self.uid("INV"), today: Self.today(), uid: uid)
                 }
                 guard let done else { return refuse(500, "not-saved") }
                 outcome = done
@@ -178,7 +180,8 @@ extension Shop {
     /// spool when asked. Throws `TrayRefused` and changes nothing when the
     /// machine or the spool is not in THIS book (another computer removed it).
     static func linkTray(into root: inout [String: JSONValue], machineId: String, head: Int, choice: TrayChoice,
-                                     prefill: [String: JSONValue], engine: KhaytEngine, newId: String, today: String) async throws -> TrayLinked {
+                                     prefill: [String: JSONValue], engine: KhaytEngine, newId: String, today: String,
+                                     uid: String? = nil) async throws -> TrayLinked {
         var machines = rows(root, "machines")
         guard (1...16).contains(head), let at = machines.firstIndex(where: { recordId($0) == machineId }),
               case .object(let machine) = machines[at] else { throw TrayRefused(status: 404, reason: "not-found") }
@@ -211,6 +214,14 @@ extension Shop {
             }
             spoolId = newId
             created = true
+        }
+        // THE TAG'S ID, KEPT ON THE SPOOL (upgrade review MED-1, Dec 2): the
+        // shared rule matches by uid first (`spoolMatch`), and the Mac never
+        // recorded one, so "match by uid" never worked on a Mac shop. In the
+        // same write, for a link and for a new spool alike.
+        if let uid, !uid.isEmpty {
+            work["inventory"] = .array(try await engine.rememberTag(inventory: rows(work, "inventory"),
+                                                                     spoolId: spoolId, uid: uid))
         }
         // ONE SPOOL, ONE HEAD (`lib/head-spools.js`, #2733): the spool goes
         // into this head and OUT of every other head, on this machine and on

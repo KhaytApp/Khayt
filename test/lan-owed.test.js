@@ -390,6 +390,69 @@ test('the window\'s own handler drains instead of running what is owed (no doubl
   assert.match(flows, /fireStatusWebhook\(e\.event, order, e\.newStatus, typeof KhaytLanOwed !== 'undefined'\s*\? \{ id: KhaytLanOwed\.effectId\(order\.id, KhaytLanOwed\.transitionOf\(order\), KhaytLanOwed\.kindOf\(e\)\) \}/, 'a board move\'s webhook carries the same kind of id');
 });
 
+// ── #2893 follow-up: the backstop's guard is main's, shared by every window ──
+
+function windowOn(handlers, printLog) {
+  const ran = [];
+  const sandbox = {
+    console: { warn() {}, error() {}, log() {} }, printLog,
+    deductFilamentForOrder: () => {}, sendOwedCustomerUpdate: async () => ({ ok: true }), saveAll: () => {}, flushSave: async () => true,
+    window: { hubAPI: {
+      lanOwedList: () => handlers.get('hub:lan-owed-list')(null),
+      lanOwedDone: (ids) => handlers.get('hub:lan-owed-done')(null, { ids }),
+      lanOwedClaim: (id) => handlers.get('hub:lan-owed-claim')(null, { id }),
+    } },
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.KhaytLanOwed = L;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/lan-owed-drain.js'), 'utf8'), sandbox);
+  return { sandbox, ran, run: async (o, effs) => { ran.push(effs.map((e) => e.type)); } };
+}
+
+test('hub:lan-owed-claim: pending stays pending; a lost entry is claimed ONCE; one marked done is settled', async () => {
+  windowOpen = false;
+  store.printLog = [job()]; store.settings = {};
+  await patch('INV-2026-0042', { status: 'completed' });
+  const id = L.pending(store.settings)[0].id;
+  const claim = (x) => handlers.get('hub:lan-owed-claim')(null, { id: x });
+  assert.equal((await claim(id)).state, 'pending');
+  assert.equal((await claim('lost:entry@1')).state, 'claimed');
+  assert.equal((await claim('lost:entry@1')).state, 'settled', 'a second window is told it is settled');
+  await handlers.get('hub:lan-owed-done')(null, { ids: L.pending(store.settings)[0].effects.map((e) => e.id) });
+  assert.equal((await claim(id)).state, 'settled', 'marked done in this run: settled, not claimable');
+  assert.equal((await claim('')).ok, false);
+  assert.equal((await claim('x'.repeat(500))).ok, false);
+});
+
+test('two windows: one drains the entry; the other, told of the move after, runs nothing from the payload', async () => {
+  windowOpen = false;
+  store.printLog = [job()]; store.settings = {};
+  await patch('INV-2026-0042', { status: 'completed' });
+  const id = L.pending(store.settings)[0].id;
+  const a = windowOn(handlers, store.printLog);
+  const b = windowOn(handlers, store.printLog);
+  await a.sandbox.drainLanOwed();
+  assert.deepEqual(L.pending(store.settings), [], 'window A drained and marked it done');
+  // Before, B's own `handled` set did not know it, the entry was gone from the list, so B ran it
+  // again from the payload: the customer told twice.
+  const r = await b.sandbox.settleOwedFromEvent(id, store.printLog[0], [{ type: 'customer_update' }], b.run);
+  assert.equal(r, 'settled');
+  assert.deepEqual(b.ran, [], 'no second message');
+});
+
+test('two windows, the entry lost by a write: exactly one runs it from the payload', async () => {
+  const a = windowOn(handlers, [{ id: 'Y' }]);
+  const b = windowOn(handlers, [{ id: 'Y' }]);
+  store.settings = {};
+  const [ra, rb] = await Promise.all([
+    a.sandbox.settleOwedFromEvent('Y:completed@9', { id: 'Y' }, [{ type: 'customer_update' }], a.run),
+    b.sandbox.settleOwedFromEvent('Y:completed@9', { id: 'Y' }, [{ type: 'customer_update' }], b.run),
+  ]);
+  assert.deepEqual([ra, rb].sort(), ['ran-from-payload', 'settled']);
+  assert.equal(a.ran.length + b.ran.length, 1, 'sent once');
+});
+
 // ── correctness review, Dec 1 ────────────────────────────────────────────────────────────────
 
 test('#3 A SAVE THAT FAILS: the deduction stays owed and the flag keeps it to ONE; what was SENT is done (review of #2895)', async () => {

@@ -49,12 +49,13 @@ struct BookWriter {
     let book: CompanionBook
 
     /// Collections this phone writes that are NOT in `BookScope.workingSet`:
-    /// the waste log, the service log and the waiting list's history. A cloud
+    /// the service log and the waiting list's history (the waste log travels
+    /// since Dec 2026, for Profit). A cloud
     /// change to one of them is still folded in (`CloudSync.pull`), so the
     /// phone's own rows and the shop's agree; every other collection outside
     /// the working set is left on the Mac. A writer here to a new collection
     /// outside the working set is added to this list.
-    static let writesOutsideWorkingSet: Set<String> = ["wasteLog", "machMaintLog", "waitingListHistory"]
+    static let writesOutsideWorkingSet: Set<String> = ["machMaintLog", "waitingListHistory"]
 
     /// Advance or set a job's stage, by the shop's own status rule.
     ///
@@ -128,6 +129,48 @@ struct BookWriter {
             }
         }
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")
+    }
+
+    /// What `setOrderStatus` would do, worked out and NOT written (H3 step A).
+    ///
+    /// `deducts`: the move takes stock (filament off a spool, a consumable
+    /// used). Such a move is the Mac's to make while it answers: two phones
+    /// each writing the same spool's new weight as a delta is how a shop's
+    /// filament came off twice. A move the rule refuses throws its sentence,
+    /// exactly as `setOrderStatus` does, so the refusal stays on the phone.
+    struct MovePlan: Equatable {
+        let notices: [Notice]
+        let deducts: Bool
+        /// `collection/id` of every record the move would change: the job,
+        /// and the spools and consumables it takes from.
+        var touches: Set<String> = []
+    }
+
+    func planOrderStatus(orderId: String, to status: String,
+                         engine: KhaytEngine, now: Date = Date()) async throws -> MovePlan {
+        let store = try book.read()
+        let orders = Self.rows(store, "printLog")
+        guard let order = orders.first(where: { Self.rowId($0) == orderId }) else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = store["settings"] { settings = s }
+        let move = try await engine.moveJob(
+            order: order, to: status, orders: orders, settings: settings,
+            inventory: Self.rows(store, "inventory"), consumables: Self.rows(store, "consumables"),
+            machines: Self.rows(store, "machines"),
+            now: now, today: Self.localDay(now))
+        guard move.ok else { throw MoveRefused(gate: move.gate) }
+        var next = store
+        Self.putBack(&next, "inventory", changed: move.inventory ?? [])
+        Self.putBack(&next, "consumables", changed: move.consumables ?? [])
+        let deducts = next["inventory"] != store["inventory"] || next["consumables"] != store["consumables"]
+        var touches: Set<String> = ["printLog/" + orderId]
+        for collection in ["inventory", "consumables"] {
+            let before = Self.rows(store, collection), after = Self.rows(next, collection)
+            for (old, new) in zip(before, after) where old != new {
+                if let id = Self.rowId(new) { touches.insert(collection + "/" + id) }
+            }
+        }
+        return MovePlan(notices: move.notices ?? [], deducts: deducts, touches: touches)
     }
 
     // MARK: - Quotes: revisions and follow-ups

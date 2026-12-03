@@ -2465,7 +2465,9 @@ ipcMain.handle('hub:load-store', async (event) => {
     catch (e) { console.error('hub:load-store: pre-upgrade backup failed:', e && e.message || e); }
     try { writeAppVersionBackup(rec.data); }
     catch (e) { console.error('hub:load-store: app-version backup failed:', e && e.message || e); }
-    syncLanServerStoreFromDisk();
+    // The bytes just read, not a second read of the file (board speed, Dec 3 review); a book
+    // recovered from .prev is also the one main now holds, as the window does.
+    syncLanServerStoreFromDisk(rec.data);
     // A lock older than roleKey: its translated admin becomes the owner, once,
     // on disk and in what the window gets (#2592 data review, MED-3).
     try { await migrateLegacyOwnerOnDisk(); } catch (e) { console.error('hub:load-store: owner migration failed:', e && e.message); }
@@ -5130,6 +5132,31 @@ ipcMain.handle('hub:printlib-mesh', async (_e, fullPath) => {
     return await mfRun('mesh', { src: safe, maxBytes: 200_000_000 });
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });
+
+/* What a library file says about how it prints (lib/mf-jobs printFacts → lib/print-facts.js),
+ * for the Edit print file dialog's "How it prints". Same confinement as the mesh above. A file
+ * tiered off to cloud storage is NOT fetched for this: reading the zip would download the model
+ * just to show a few lines (the Mac's rule, Shop+Library loadPrintFacts); it says nothing. */
+ipcMain.handle('hub:printlib-facts', async (_e, fullPath) => {
+  const safe = path.resolve(String(fullPath || ''));
+  if (!printLibContains(safe)) return { ok: false };
+  if (!/\.3mf$/i.test(safe)) return { ok: true, facts: null };
+  try {
+    const stat = await fs.promises.stat(safe);
+    if (stat.size > 200_000_000) return { ok: true, facts: null };
+    // Read once per version of the file (lib/main/print-facts-cache.js): reopening the dialog
+    // read up to 200 MB and built the whole mesh in the shared worker every time.
+    return await printFactsCache().get(safe, stat);
+  } catch (e) { return { ok: true, facts: null, notHere: true }; }
+});
+let _printFactsCache = null;
+function printFactsCache() {
+  if (!_printFactsCache) {
+    const { createPrintFactsCache } = require('./lib/main/print-facts-cache.js');
+    _printFactsCache = createPrintFactsCache({ run: (src) => mfRun('printFacts', { src, maxBytes: 200_000_000 }) });
+  }
+  return _printFactsCache;
+}
 
 // ── 3MF converter (multi-printer) ───────────────────────────────────────────
 // Reading is confined to the app's own folders + any source the user explicitly
@@ -8351,6 +8378,20 @@ ipcMain.handle('hub:cloud-intake-list', async (_e, { url, shopId, token } = {}) 
   try {
     token = cloudToken(token, url);
     return { ok: true, items: await cloudClient.listIntake(url, shopId, token) };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
+// One computer takes a request before importing it (lib/cloud-client.js claimIntake).
+ipcMain.handle('hub:cloud-intake-claim', async (_e, { url, shopId, token, id, device } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.claimIntake(url, shopId, token, id, device);
+  } catch (e) { return { ok: false, reason: 'error', error: String(e && e.message || e) }; }
+});
+ipcMain.handle('hub:cloud-intake-release', async (_e, { url, shopId, token, id, device } = {}) => {
+  try {
+    token = cloudToken(token, url);
+    return await cloudClient.releaseIntakeClaim(url, shopId, token, id, device);
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
