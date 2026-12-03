@@ -402,7 +402,8 @@ function openExpenseEditor(id) {
   const reclaims = receiptReclaimsTax();
   const filedMark = KhaytVatPeriods.coveringMark(settings, expense.date);
   const filed = filedMark ? filedMark.period : null;
-  const fmtDay = (iso) => { try { return iso ? new Date(iso).toLocaleDateString() : ''; } catch (_) { return ''; } };
+  // In the shop's chosen language (format.js localeTag), never the computer's.
+  const fmtDay = (iso) => { try { return iso ? new Date(iso).toLocaleDateString(localeTag()) : ''; } catch (_) { return ''; } };
   const receiptHtml = () => receiptPath
     ? `📎 ${escapeHtml(t('exp.receipt_named', { name: String(receiptPath).split(/[\\/]/).pop() }))}
        <button type="button" class="btn small" data-exp-edit="replace">${escapeHtml(t('exp.receipt_replace'))}</button>
@@ -1063,6 +1064,7 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
   toast(t('an.tax_exported'), 'success');
 }
   const api = {
+    openExpenseEditor,
     retryFailedAccountingPushes,
     calcNextDueDate,
     checkRecurringExpenses,
