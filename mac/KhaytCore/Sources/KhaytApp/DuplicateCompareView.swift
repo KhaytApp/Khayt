@@ -29,6 +29,7 @@ struct DuplicateCompareView: View {
     @State private var keep: [String: Bool] = [:]
     @State private var bringAcross = true
     @State private var confirming = false
+    @State private var confirmingOutside = false
     @State private var refused: String?
 
     private var w: Words { shop.words }
@@ -73,10 +74,25 @@ struct DuplicateCompareView: View {
         .task { await startFromSuggestion() }
         .confirmationDialog(w.callIt("mac.dup_confirm", ["n": .number(Double(deleting.count))]),
                             isPresented: $confirming, titleVisibility: .visible) {
-            Button(w.callIt("mac.dup_apply_now"), role: .destructive) { Task { await apply() } }
+            Button(w.callIt("mac.dup_apply_now"), role: .destructive) {
+                // A copy kept outside the library folder is asked about a
+                // SECOND time, on its own (spec §37), once this one has closed.
+                if outsideCount > 0 {
+                    Task { @MainActor in confirmingOutside = true }
+                } else {
+                    Task { await apply(confirmedOutside: false) }
+                }
+            }
             Button(w.callIt("common.cancel"), role: .cancel) {}
         } message: {
-            Text(summary + (outsideFolder ? "\n\n" + w.callIt("mac.dup_outside") : ""))
+            Text(summary)
+        }
+        .confirmationDialog(w.callIt("mac.dup_outside_title"), isPresented: $confirmingOutside,
+                            titleVisibility: .visible) {
+            Button(w.callIt("mac.dup_outside_yes"), role: .destructive) { Task { await apply(confirmedOutside: true) } }
+            Button(w.callIt("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(w.callIt("mac.dup_outside", ["n": .number(Double(outsideCount))]))
         }
     }
 
@@ -171,8 +187,10 @@ struct DuplicateCompareView: View {
                                             "links": .number(Double(links))])
     }
 
-    private var outsideFolder: Bool {
-        copies.contains { deleting.contains($0.id) && $0.isLinked }
+    /// Copies to delete that are kept outside the library folder: linked,
+    /// adopted in place, or inside a ZIP. Their files are never touched.
+    private var outsideCount: Int {
+        copies.filter { deleting.contains($0.id) && Shop.keptOutside($0) }.count
     }
 
     private var footer: some View {
@@ -192,10 +210,15 @@ struct DuplicateCompareView: View {
         for id in s.deleteIds { keep[id] = false }
     }
 
-    private func apply() async {
+    private func apply(confirmedOutside: Bool) async {
         guard let keepId else { return }
-        if let no = await shop.mergeDuplicates(keep: keepId, delete: deleting, bringAcross: bringAcross) {
-            refused = w.callIt("mac.dup_refused", ["why": .string(no.code)])
+        if let no = await shop.mergeDuplicates(keep: keepId, delete: deleting, bringAcross: bringAcross,
+                                               confirmedOutside: confirmedOutside) {
+            switch no.code {
+            case "vault_listing": refused = w.callIt("mac.dup_no_vault")
+            case "online_only": refused = w.callIt("mac.dup_no_online")
+            default: refused = w.callIt("mac.dup_refused", ["why": .string(no.code)])
+            }
             return
         }
         shop.importNote = w.callIt("mac.dup_done", ["n": .number(Double(deleting.count))])

@@ -75,11 +75,73 @@ test('Undo puts every model and every link back as it was, and keeps what the bo
   const applied = D.apply(before, { keepId: 'A', deleteIds: ['B', 'C'] });
   const later = JSON.parse(JSON.stringify(applied.store));
   later.printLog.push({ id: 'J9', status: 'pending', parts: [{ printFileId: 'A' }] });
-  const back = D.restore(later, applied);
-  const strip = (s) => JSON.stringify({ ...s, printLog: s.printLog.filter((j) => j.id !== 'J9'),
-    printFiles: [...s.printFiles].sort((x, y) => (x.id < y.id ? -1 : 1)) });
-  assert.equal(strip(back), strip(before), 'Undo did not put the book back');
-  assert.ok(back.printLog.some((j) => j.id === 'J9'), 'Undo threw away a job made since');
+  // Under its own ids (the host decides); the book comes back exactly.
+  const { store: back, ids } = D.restore(later, applied, {});
+  assert.deepEqual(ids, { B: 'B', C: 'C' });
+  // Compared as values: key order, and the order of locatedHere, are not the book.
+  const strip = (s) => ({ ...s, printLog: s.printLog.filter((j) => j.id !== 'J9'),
+    printFiles: [...s.printFiles].sort((x, y) => (x.id < y.id ? -1 : 1)),
+    settings: { printLibrary: { locatedHere: [...s.settings.printLibrary.locatedHere].sort() } } });
+  assert.deepEqual(strip(back), strip(before), 'Undo did not put the book back');
+  assert.equal(back.printLog.find((j) => j.id === 'J9').parts[0].printFileId, 'A',
+    'Undo threw away, or moved, a job made since');
+});
+
+test('Undo under new ids: the copies come back renamed and every link they get back names the new id', () => {
+  const applied = D.apply(book(), { keepId: 'A', deleteIds: ['B'] });
+  const { store: back, ids } = D.restore(applied.store, applied, { B: 'B2' });
+  assert.deepEqual(ids, { B: 'B2' });
+  assert.ok(back.printFiles.some((f) => f.id === 'B2') && !back.printFiles.some((f) => f.id === 'B'));
+  assert.equal(back.printLog.find((j) => j.id === 'J1').parts[0].printFileId, 'B2');
+  assert.equal(back.printLog.find((j) => j.id === 'J1').parts[0].setupId, 'sB', 'the dropped profile comes back');
+  assert.equal(back.printLog.find((j) => j.id === 'Q1').quoteFile.printFileId, 'B2');
+  assert.equal(back.products.find((p) => p.id === 'P1').parts[0].printFileId, 'B2');
+  assert.equal(back.printFiles.find((f) => f.id === 'X').supersededBy, 'B2');
+  assert.ok(back.settings.printLibrary.locatedHere.includes('B2'));
+  assert.ok(!/"B"/.test(JSON.stringify(back)), 'something still names the deleted id');
+});
+
+test('Undo reverses only what the merge changed: an edit made since is kept (#2952 read, H2)', () => {
+  const applied = D.apply(book(), { keepId: 'A', deleteIds: ['B'] });
+  const later = JSON.parse(JSON.stringify(applied.store));
+  // Since the merge: J1 was paid and its part pointed at X by hand; P1 renamed;
+  // the kept copy got a new tag, a new note line and a print, and its
+  // category was changed by the shop; the library gained a setting.
+  const j1 = later.printLog.find((j) => j.id === 'J1');
+  j1.paidAmount = 500; j1.parts[0].printFileId = 'X';
+  later.products.find((p) => p.id === 'P1').name = 'Gear kit';
+  const a = later.printFiles.find((f) => f.id === 'A');
+  a.tags.push('reviewed'); a.timesPrinted += 1; a.category = 'Spare parts'; a.notes += '\nRe-sliced Dec 4';
+  later.settings.printLibrary.notAdopted = ['/Shop/x.stl'];
+  const { store: back } = D.restore(later, applied, { B: 'B2' });
+  const j = back.printLog.find((x) => x.id === 'J1');
+  assert.equal(j.paidAmount, 500, 'a payment made since was undone');
+  assert.equal(j.parts[0].printFileId, 'X', 'a link the shop changed since was put back');
+  assert.equal(j.parts[0].setupId, undefined);
+  assert.equal(back.products.find((p) => p.id === 'P1').name, 'Gear kit');
+  assert.equal(back.products.find((p) => p.id === 'P1').parts[0].printFileId, 'B2', 'an untouched link is put back');
+  const k = back.printFiles.find((f) => f.id === 'A');
+  assert.deepEqual(k.tags, ['gearbox', 'reviewed'], 'only the tag the merge added goes');
+  assert.equal(k.timesPrinted, 3, 'only the prints the merge added come off');
+  assert.equal(k.category, 'Spare parts', "the shop's own category is kept");
+  assert.equal(k.group, undefined, 'a field the merge set and nobody touched goes back');
+  assert.equal(k.notes, 'Keep dry\nRe-sliced Dec 4', 'only the note line the merge added goes');
+  assert.equal(k.makerrunListing, undefined, 'the listing goes back with its model');
+  assert.deepEqual(back.printFiles.find((f) => f.id === 'B2').makerrunListing, { slug: 'gear' });
+  assert.deepEqual(back.settings.printLibrary.notAdopted, ['/Shop/x.stl'], 'the library settings are not restored whole');
+});
+
+test('a copy in the Vault is never merged away (#2952 read, H4)', () => {
+  const b = book();
+  b.printFiles[1].vaultFileId = 'v-1';
+  const r = D.apply(b, { keepId: 'A', deleteIds: ['B'] });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'vault_listing');
+  assert.deepEqual(r.ids, ['B']);
+  // The kept copy may be in the Vault: nothing of it moves.
+  const c = book();
+  c.printFiles[0].vaultFileId = 'v-0';
+  assert.equal(D.apply(c, { keepId: 'A', deleteIds: ['B'] }).ok, true);
 });
 
 test('a copy another computer links is never deleted from here', () => {

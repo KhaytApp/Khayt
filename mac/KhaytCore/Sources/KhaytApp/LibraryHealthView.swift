@@ -32,18 +32,23 @@ struct LibraryHealthView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
-                // The last merge, and its Undo: the files back from the Trash
-                // and every link put back (`Shop.undoLibraryMerge`).
+                // The last merge, and its Undo while it is offered (10
+                // minutes): the files back from the Trash and what the merge
+                // changed put back (`Shop.undoLibraryMerge`).
                 if let merge = shop.lastLibraryMerge {
-                    HStack(spacing: 10) {
-                        Label(w.callIt("mac.dup_done", ["n": .number(Double(merge.deleted.count))]),
-                              systemImage: "checkmark.circle")
-                            .font(.callout)
-                        Spacer(minLength: 8)
-                        Button(w.callIt("mac.dup_undo")) { Task { await shop.undoLibraryMerge() } }
-                            .disabled(!shop.canWrite)
+                    TimelineView(.periodic(from: merge.at, by: 30)) { context in
+                        if merge.undoable(at: context.date) {
+                            HStack(spacing: 10) {
+                                Label(w.callIt("mac.dup_done", ["n": .number(Double(merge.deleted.count))]),
+                                      systemImage: "checkmark.circle")
+                                    .font(.callout)
+                                Spacer(minLength: 8)
+                                Button(w.callIt("mac.dup_undo")) { Task { await shop.undoLibraryMerge() } }
+                                    .disabled(!shop.canWrite)
+                            }
+                            .card(rail: Khayt.done)
+                        }
                     }
-                    .card(rail: Khayt.done)
                 }
                 if let note = shop.libraryHealthNote {
                     Label(note, systemImage: "info.circle")

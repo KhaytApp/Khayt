@@ -23,9 +23,13 @@ extension KhaytEngine {
             as: JSONValue.self)
     }
 
-    /// `restore(store, applied)`: the book with a merge put back.
-    public func libraryDedupeRestore(store: [String: JSONValue], applied: JSONValue) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytLibraryDedupe.restore(ARG0, ARG1)", [.object(store), applied],
+    /// `restore(store, applied, ids)`: the book with ONLY what the merge
+    /// changed put back, each deleted copy under the id `ids` gives it.
+    /// `{ store, ids }`.
+    public func libraryDedupeRestore(store: [String: JSONValue], applied: JSONValue,
+                                     ids: [String: String]) throws -> JSONValue {
+        try runtime.call2("globalThis.KhaytLibraryDedupe.restore(ARG0, ARG1, ARG2)",
+                          [.object(store), applied, .object(ids.mapValues(JSONValue.string))],
                           as: JSONValue.self)
     }
 

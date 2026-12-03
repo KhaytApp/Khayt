@@ -2,17 +2,27 @@ import Foundation
 import KhaytCore
 import os
 
-/// What a duplicates merge did, for its Undo: the rule's own record of every
-/// model and link it changed (`lib/library-dedupe.js apply`), and where each
-/// deleted copy's files went in the Trash.
+/// What a duplicates merge did, for its Undo: the rule's journal of the
+/// fields it changed (`lib/library-dedupe.js apply`), the `notAdopted`
+/// entries this Mac added, and where each deleted copy's folder went in the
+/// Trash.
 struct LibraryMerge: Sendable {
     let keepId: String
     let deleted: [String]
     let applied: JSONValue
-    /// (where it was, where the Trash put it)
-    var trashed: [(from: URL, to: URL)]
+    /// (the record it was, the library root it was in, where the Trash put it)
+    var trashed: [(id: String, root: URL, to: URL)]
+    /// Paths this merge told the library never to take in again.
+    var notAdopted: [String]
     /// Files the Trash would not take: they stay where they were.
     var leftBehind: Int
+    let at: Date
+
+    /// Undo is offered for a short while only (#2952 read, H2): the journal
+    /// reverses field by field, but the longer the shop works on, the less
+    /// "put it back" means what it meant.
+    static let undoWindow: TimeInterval = 10 * 60
+    func undoable(at now: Date = Date()) -> Bool { now.timeIntervalSince(at) < Self.undoWindow }
 }
 
 /// ── LIBRARY DUPLICATES: KEEP ONE, DELETE THE REST (Turki, Dec 3) ─────────
@@ -21,14 +31,35 @@ struct LibraryMerge: Sendable {
 /// superseded link that pointed at a deleted copy points at the kept one,
 /// what the shop chose to bring across lands on it, and the deleted copies
 /// leave the library — `lib/library-dedupe.js`, the rule the desktop and the
-/// phone run too. Then, and only for copies the write took out, their files
-/// go to the Trash (never removed for good), remembered for Undo.
+/// phone run too.
 ///
-/// The book first, then the Trash, for `deleteLibraryFiles`' reason: a write
-/// refused leaves every file where it was.
+/// What happens to each deleted copy's FILE is what Delete already does
+/// (#2952 read):
+///   * in the library's own folder: the record's folder goes to the Trash,
+///     remembered for Undo;
+///   * kept where the shop keeps it — a linked folder, adopted in place, a
+///     member of a ZIP: NEVER touched (an archive holds other models). The
+///     path goes on `notAdopted`, so the next scan does not take it in again,
+///     and only after a second, explicit yes (`confirmedOutside`);
+///   * online: the copies go FIRST, as Delete completely does them, and a
+///     copy whose online copy would not go is not merged. A copy that is ONLY
+///     online is refused: Undo could not bring it back.
 extension Shop {
 
     nonisolated static let dedupeLog = Logger(subsystem: "app.khayt.mac", category: "library-dedupe")
+
+    /// Where a merged copy's folder goes, and where it landed: the Trash. A
+    /// test points this at a scratch folder — a test must never fill the
+    /// shop's real Trash.
+    nonisolated(unsafe) static var mergeTrash: @Sendable (URL) throws -> URL = trashMerged
+
+    nonisolated static func trashMerged(_ url: URL) throws -> URL {
+        // lock: system — reached only through mergeTrash, from mergeDuplicates after it asked permitted and wrote the book
+        var landed: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &landed)
+        guard let to = landed as URL? else { throw CocoaError(.fileNoSuchFile) }
+        return to
+    }
 
     /// Why a merge did not happen, in the rule's own code.
     struct MergeRefused: Error, Equatable {
@@ -36,10 +67,21 @@ extension Shop {
         var ids: [String] = []
     }
 
+    /// A copy whose file is not the library's own: linked, adopted in place,
+    /// or a member of a compressed file.
+    nonisolated static func keptOutside(_ file: LibraryFile) -> Bool {
+        file.isLinked || file.archivePath != nil || !(file.externalPath ?? "").isEmpty
+    }
+
     /// Merge one group: keep `keep`, delete `delete`. Nil when it happened;
-    /// otherwise the refusal (nothing was written and nothing moved).
+    /// otherwise the refusal (nothing was written and no file moved).
+    ///
+    /// `confirmedOutside` is the second yes the compare asks for when a copy
+    /// to delete is kept outside the library folder; without it such a merge
+    /// is refused (`outside_needs_confirm`).
     @discardableResult
-    func mergeDuplicates(keep: String, delete: [String], bringAcross: Bool = true) async -> MergeRefused? {
+    func mergeDuplicates(keep: String, delete: [String], bringAcross: Bool = true,
+                         confirmedOutside: Bool = false) async -> MergeRefused? {
         guard permitted("inventory", "delete") else { return MergeRefused(code: "not_permitted") }
         guard let build = source.build, let engine else { return MergeRefused(code: "no_book") }
         clearLastOutcome()
@@ -48,11 +90,47 @@ extension Shop {
         let chosen = files.filter { delete.contains($0.id) }
         let own = Set(ownModels(chosen).map(\.id))
         let elsewhere = chosen.map(\.id).filter { !own.contains($0) }
+        let outside = chosen.filter(Self.keptOutside).map(\.id)
+        if !outside.isEmpty, !confirmedOutside { return MergeRefused(code: "outside_needs_confirm", ids: outside) }
         let roots = libraryRoots?.roots ?? []
+        let remembering = roots + linkedFolders
+
+        // The online copies, before anything is written — as Delete
+        // completely does them, so a record is never gone while its backup
+        // stays to be taken in again (#2952 read, M6).
+        let r = await deleteRemotes()
+        if r.remote != nil || r.bucket != nil {
+            let mine = chosen.filter { own.contains($0.id) }
+            let plan = await Self.planDelete(mine, roots: roots, remote: r.remote, prefix: r.prefix,
+                                             remoteTag: r.tag, engine: engine, fetch: CloudLibrary.fetch,
+                                             modelFile: { [roots] in Shop.modelFile(for: $0, roots: roots) })
+            if !plan.cloudOnly.isEmpty { return MergeRefused(code: "online_only", ids: plan.cloudOnly) }
+            // The rule's own refusals first, against the book as it is, so no
+            // online copy goes for a merge that will not happen.
+            if let no = await dedupeRefusal(keep: keep, delete: delete, bringAcross: bringAcross, elsewhere: elsewhere) {
+                return no
+            }
+            let ids = plan.ids.filter { !(plan.online[$0] ?? []).isEmpty }
+            if !ids.isEmpty {
+                let keptFor = await PinWork.run { [chosen = Set(ids.map(LibraryLocation.itemDirName))] in
+                    Shop.keysNamedOnDisk(roots: roots, except: chosen)
+                }
+                let result = await Self.deleteOnlineCopies(plan, ids: ids, remote: r.remote, bucket: r.bucket,
+                                                           remoteTag: r.tag, keptFor: keptFor, prefix: r.prefix,
+                                                           fetch: CloudLibrary.fetch)
+                if !result.failed.isEmpty {
+                    importProblem = words.callIt("mac.delete_online_failed", ["n": .number(Double(result.failed.count))])
+                    return MergeRefused(code: "online_failed", ids: result.failed.keys.sorted())
+                }
+            }
+        }
+
         var applied: JSONValue = .null
+        var addedNotAdopted: [String] = []
         do {
             try await StoreWriter.updateAsync(build) { root in
                 applied = .null
+                addedNotAdopted = []
                 var book: [String: JSONValue] = [:]
                 for key in KhaytEngine.libraryDedupeKeys {
                     book[key] = root[key] ?? (key == "settings" ? .object([:]) : .array([]))
@@ -60,14 +138,24 @@ extension Shop {
                 let out = try await engine.libraryDedupeApply(store: book, keepId: keep, deleteIds: delete,
                                                               bringAcross: bringAcross, linkedElsewhere: elsewhere)
                 guard case .object(let o) = out, o["ok"] == .bool(true), case .object(let next)? = o["store"] else {
-                    var code = "refused", ids: [String] = []
-                    if case .object(let o) = out {
-                        if case .string(let c)? = o["code"] { code = c }
-                        if case .array(let a)? = o["ids"] { ids = a.compactMap { if case .string(let s) = $0 { return s }; return nil } }
-                    }
-                    throw MergeRefused(code: code, ids: ids)
+                    throw Self.refusal(out)
                 }
                 for key in KhaytEngine.libraryDedupeKeys { if let v = next[key] { root[key] = v } }
+                // A copy kept where the shop keeps it is remembered, as Delete
+                // remembers it, or the next scan takes it in again.
+                var settings = Self.settings(root)
+                var library: [String: JSONValue] = [:]
+                if case .object(let l)? = settings["printLibrary"] { library = l }
+                var already: [JSONValue] = []
+                if case .array(let a)? = library["notAdopted"] { already = a }
+                let next2 = Self.notAdoptedAfterDeleting(chosen, roots: remembering, already: already)
+                let had = Set(already.compactMap { if case .string(let s) = $0 { s } else { nil } })
+                addedNotAdopted = next2.compactMap { if case .string(let s) = $0, !had.contains(s) { s } else { nil } }
+                if !addedNotAdopted.isEmpty {
+                    library["notAdopted"] = .array(next2)
+                    settings["printLibrary"] = .object(library)
+                    root["settings"] = .object(settings)
+                }
                 applied = out
             }
         } catch let refused as MergeRefused {
@@ -80,76 +168,108 @@ extension Shop {
         await load(source)
         Telemetry.feature(.libraryDelete, in: self)
 
-        // The deleted copies' files to the Trash, off the main thread: the
-        // library folder's own copy, and a copy kept outside it (the compare
-        // asked about that one twice).
-        var removed: [(id: String, external: String?)] = []
+        // The library's OWN folders of the copies the write took out, to the
+        // Trash. Never a file kept outside it, and never an archive (H3).
+        var removed: [String] = []
         if case .object(let o) = applied, case .array(let rows)? = o["removed"] {
-            for case .object(let r) in rows {
-                guard case .string(let id)? = r["id"] else { continue }
-                var external: String?
-                if case .string(let p)? = r["externalPath"], p.hasPrefix("/") { external = p }
-                removed.append((id, external))
-            }
+            for case .object(let r) in rows { if case .string(let id)? = r["id"] { removed.append(id) } }
         }
-        let toMove = removed
-        let moved = await BookWork.run { () -> (trashed: [(from: URL, to: URL)], left: Int) in
-            var trashed: [(from: URL, to: URL)] = []
+        let inside = removed.filter { id in !chosen.contains { $0.id == id && Self.keptOutside($0) } }
+        let moved = await BookWork.run { () -> (trashed: [(id: String, root: URL, to: URL)], left: Int) in
+            // lock: callers — mergeDuplicates
+            var trashed: [(id: String, root: URL, to: URL)] = []
             var left = 0
-            func toTrash(_ url: URL) {
-                // lock: callers — mergeDuplicates
-                guard FileManager.default.fileExists(atPath: url.path) else { return }
-                var landed: NSURL?
+            for id in inside {
+                guard let dir = LibraryLocation.directory(for: id, roots: roots) else { continue }
                 do {
-                    try FileManager.default.trashItem(at: url, resultingItemURL: &landed)
-                    if let to = landed as URL? { trashed.append((url, to)) }
+                    let to = try Self.mergeTrash(dir)
+                    trashed.append((id, dir.deletingLastPathComponent(), to))
                 } catch {
                     left += 1
-                    Self.dedupeLog.error("merged \(url.lastPathComponent, privacy: .private); its file stays: \(error.localizedDescription, privacy: .public)")
+                    Self.dedupeLog.error("merged \(id, privacy: .public); its folder stays: \(error.localizedDescription, privacy: .public)")
                 }
-            }
-            for one in toMove {
-                if let dir = LibraryLocation.directory(for: one.id, roots: roots) { toTrash(dir) }
-                if let external = one.external { toTrash(URL(fileURLWithPath: external)) }
             }
             return (trashed, left)
         }
-        lastLibraryMerge = LibraryMerge(keepId: keep, deleted: removed.map(\.id), applied: applied,
-                                        trashed: moved.trashed, leftBehind: moved.left)
+        lastLibraryMerge = LibraryMerge(keepId: keep, deleted: removed, applied: applied, trashed: moved.trashed,
+                                        notAdopted: addedNotAdopted, leftBehind: moved.left, at: Date())
         if moved.left > 0 { importProblem = words.callIt("plib.delete_partial") }
         return nil
     }
 
-    /// Undo the last merge: the files come back out of the Trash first, then
-    /// every model and link the merge changed is put back in one write. A
-    /// file the Trash no longer has (emptied) stays gone, and its model
-    /// comes back as missing — Library Health says so.
-    @discardableResult
-    func undoLibraryMerge() async -> Bool {
-        guard let merge = lastLibraryMerge, let build = source.build, let engine else { return false }
-        guard permitted("inventory", "delete") else { return false }
-        let back = await BookWork.run { () -> Int in
-            var missed = 0
-            for one in merge.trashed {
-                do {
-                    try FileManager.default.createDirectory(at: one.from.deletingLastPathComponent(),
-                                                            withIntermediateDirectories: true)
-                    try FileManager.default.moveItem(at: one.to, to: one.from)
-                } catch {
-                    missed += 1
-                    Self.dedupeLog.error("undo: \(one.from.lastPathComponent, privacy: .private) not back: \(error.localizedDescription, privacy: .public)")
-                }
-            }
-            return missed
-        }
+    /// The rule's refusal for this merge against the book as it is now, or
+    /// nil when it would go ahead. Reads; writes nothing.
+    private func dedupeRefusal(keep: String, delete: [String], bringAcross: Bool,
+                               elsewhere: [String]) async -> MergeRefused? {
+        // lock: callers — mergeDuplicates
+        guard let build = source.build, let engine else { return MergeRefused(code: "no_book") }
+        // Read under the lock, and never written: the closure always throws,
+        // and a thrown update writes nothing.
+        struct Answer: Error { let refused: MergeRefused? }
         do {
             try await StoreWriter.updateAsync(build) { root in
                 var book: [String: JSONValue] = [:]
                 for key in KhaytEngine.libraryDedupeKeys {
                     book[key] = root[key] ?? (key == "settings" ? .object([:]) : .array([]))
                 }
-                guard case .object(let next) = try await engine.libraryDedupeRestore(store: book, applied: merge.applied) else { return }
+                let out = try await engine.libraryDedupeApply(store: book, keepId: keep, deleteIds: delete,
+                                                              bringAcross: bringAcross, linkedElsewhere: elsewhere)
+                if case .object(let o) = out, o["ok"] == .bool(true) { throw Answer(refused: nil) }
+                throw Answer(refused: Self.refusal(out))
+            }
+        } catch let answer as Answer {
+            return answer.refused
+        } catch {
+            return MergeRefused(code: "write_failed")
+        }
+        return nil
+    }
+
+    nonisolated static func refusal(_ out: JSONValue) -> MergeRefused {
+        var code = "refused", ids: [String] = []
+        if case .object(let o) = out {
+            if case .string(let c)? = o["code"] { code = c }
+            if case .array(let a)? = o["ids"] { ids = a.compactMap { if case .string(let s) = $0 { return s }; return nil } }
+        }
+        return MergeRefused(code: code, ids: ids)
+    }
+
+    /// Undo the last merge, while it is still offered.
+    ///
+    /// The BOOK first: only what the merge changed is put back, and only
+    /// where the book still holds what the merge wrote (H2). Each deleted copy
+    /// comes back under a NEW id minted here — its old id has a tombstone and
+    /// the next sync would delete it again — and every link it gets back names
+    /// the new one. Then, only once that write has succeeded (LOW), each
+    /// folder comes out of the Trash to the NEW id's folder, so the record
+    /// and its files agree (H1). A folder the Trash no longer has stays gone,
+    /// and Library Health shows that model as missing.
+    @discardableResult
+    func undoLibraryMerge(now: Date = Date()) async -> Bool {
+        guard let merge = lastLibraryMerge, let build = source.build, let engine else { return false }
+        guard permitted("inventory", "delete") else { return false }
+        guard merge.undoable(at: now) else { lastLibraryMerge = nil; return false }
+        var fresh: [String: String] = [:]
+        for id in merge.deleted { fresh[id] = StoreWriter.freshId(like: id) }
+        let ids = fresh
+        let dropNotAdopted = Set(merge.notAdopted)
+        do {
+            try await StoreWriter.updateAsync(build) { root in
+                var book: [String: JSONValue] = [:]
+                for key in KhaytEngine.libraryDedupeKeys {
+                    book[key] = root[key] ?? (key == "settings" ? .object([:]) : .array([]))
+                }
+                guard case .object(let o) = try await engine.libraryDedupeRestore(store: book, applied: merge.applied, ids: ids),
+                      case .object(let next)? = o["store"] else { throw MergeRefused(code: "restore_failed") }
                 for key in KhaytEngine.libraryDedupeKeys { if let v = next[key] { root[key] = v } }
+                // Only the entries THIS merge added; anything else on the list stays.
+                guard !dropNotAdopted.isEmpty else { return }
+                var settings = Self.settings(root)
+                guard case .object(var library)? = settings["printLibrary"],
+                      case .array(let list)? = library["notAdopted"] else { return }
+                library["notAdopted"] = .array(list.filter { if case .string(let s) = $0 { !dropNotAdopted.contains(s) } else { true } })
+                settings["printLibrary"] = .object(library)
+                root["settings"] = .object(settings)
             }
         } catch {
             importProblem = said(error)
@@ -157,8 +277,24 @@ extension Shop {
             return false
         }
         lastLibraryMerge = nil
+        let missed = await BookWork.run { () -> Int in
+            // lock: callers — undoLibraryMerge
+            var missed = 0
+            for one in merge.trashed {
+                guard let newId = ids[one.id] else { missed += 1; continue }
+                let target = one.root.appending(path: LibraryLocation.itemDirName(newId))
+                do {
+                    try FileManager.default.createDirectory(at: one.root, withIntermediateDirectories: true)
+                    try FileManager.default.moveItem(at: one.to, to: target)
+                } catch {
+                    missed += 1
+                    Self.dedupeLog.error("undo: \(one.id, privacy: .public) not back: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+            return missed
+        }
         await load(source)
-        if back > 0 { importProblem = words.callIt("plib.delete_partial") }
+        if missed > 0 { importProblem = words.callIt("plib.delete_partial") }
         return true
     }
 }
