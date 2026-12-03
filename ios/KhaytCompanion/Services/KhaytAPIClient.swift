@@ -1915,6 +1915,9 @@ final class KhaytAPIClient: ObservableObject {
         return (v?.ok ?? false, v?.reason)
     }
 
+    /// A floor phone's engine for reading labels: it has no book's.
+    private var labelEngine: KhaytEngine?
+
     /// What a scanned Khayt label names, found in this phone's book.
     enum LabelTarget {
         case order(QueueOrder)
@@ -1928,9 +1931,33 @@ final class KhaytAPIClient: ObservableObject {
     /// `lib/labels.js` writes — so the phone reads labels from either desktop.
     /// A tracking link is matched by its token, which is what the parcel
     /// carries: the link names an order without exposing its id.
+    ///
+    /// A spool tag's link (`https://khaytapp.com/s/<id>` or `khayt://spool/<id>`)
+    /// and a job's (`khayt://job/<id>`) are followed as such. A floor phone
+    /// keeps no book (D-P6 a): it reads the code with an engine of its own and
+    /// finds the record in what the Mac sends it (Dec 3 review).
     func followLabel(_ text: String) async -> LabelTarget {
-        guard let reader, let engine = try? await reader.sharedEngine(),
-              let read = try? await engine.scanCode(text) else { return .refused(L10n.tr("scan.label.unknown")) }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed), let link = OrdersNavigationState.link(url) {
+            switch link {
+            case .spool(let id):
+                let spools = (try? await fetchInventory()) ?? []
+                if let s = spools.first(where: { $0.id == id }) { return .spool(s) }
+                return .refused(L10n.tr("scan.label.missing"))
+            case .job(let id):
+                if let open = ((try? await fetchQueue()) ?? []).first(where: { $0.id == id }) { return .order(open) }
+                if let done = ((try? await fetchRecentOrders(limit: 500)) ?? []).first(where: { $0.id == id }) {
+                    return .order(QueueOrder(entry: done))
+                }
+                return .refused(L10n.tr("scan.label.missing"))
+            case .tab, .orders: return .refused(L10n.tr("scan.label.unknown"))
+            }
+        }
+        let engine: KhaytEngine? = await {
+            if let reader { return try? await reader.sharedEngine() }
+            return labelEngine ?? { labelEngine = try? KhaytEngine(); return labelEngine }()
+        }()
+        guard let engine, let read = try? await engine.scanCode(trimmed) else { return .refused(L10n.tr("scan.label.unknown")) }
         switch read.type {
         case "spool":
             let spools = (try? await fetchInventory()) ?? []
