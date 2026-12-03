@@ -183,12 +183,23 @@
           if (waiting && gateShut()) { gateWaiting = true; continue; }
           if (!waiting && typeof L.isDue === 'function' && !L.isDue(e, now)) continue;   // waiting on a clock, or given up
           let outcome = null;
+          let inFlight = false;
           try {
             const res = await runOwedEffect(order, e, before);
+            inFlight = !!(res && typeof res === 'object' && res.inFlight);
             if (RETRIED.has(e.type)) outcome = outcomeOfSend(res);
           } catch (err) {
             console.warn('[lan-owed]', e.type, err && err.message);
             if (RETRIED.has(e.type)) outcome = { kind: 'network' };
+          }
+          // The same message is being sent right now by someone else (a manual send at the same
+          // moment): this one did NOT send, and that one may yet fail. It stays owed, unchanged (no
+          // failure counted, no write), and is looked at again in a few seconds, when the other
+          // send has answered and the customer's log says whether it went (review of #2895).
+          if (inFlight) {
+            const soon = Date.now() + 5000;
+            if (nextDue == null || soon < nextDue) nextDue = soon;
+            continue;
           }
           // Refused again by a gate it was already waiting on: nothing changed, nothing to tell
           // main (no write), nothing to save; looked at again when the switch turns off.
