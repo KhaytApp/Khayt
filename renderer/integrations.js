@@ -197,6 +197,9 @@ function disableWebhookSubscription(subId, reason) {
   toast(t('webhook.disabled', { reason }) || `Webhook disabled: ${reason}`, 'warning', 5000);
 }
 
+/** Deliveries held by "make no internet calls", by body id: the one minute timer each waits on. */
+const heldWebhookTimers = new Map();
+
 /** Deliver one body to one subscription, retrying per the bus policy. */
 /**
  * `firstAttemptAt`: when this delivery's first try failed (ISO), carried through every retry and
@@ -237,7 +240,18 @@ async function deliverWebhook(sub, body, attempt = 1, firstAttemptAt) {
     const saved = typeof Bus.alreadyPending === 'function'
       && Bus.alreadyPending((settings.webhooks || {}).pending, body.id, attempt, startedAt);
     if (!saved) persistPendingWebhook({ id: body.id, subscriptionId: sub.id, event: body.event, payload: kept, attempt, firstAttemptAt: startedAt, waitingOnGate: true }, 60_000);
-    setTimeout(() => { deliverWebhook(sub, body, attempt, startedAt || undefined); }, 60_000);
+    // ONE minute-loop per delivery (#2894 follow-up): a second call for a delivery already held
+    // (Resend pressed twice while the switch is on) used to arm a second loop, and the consumer
+    // got it twice once the switch went off.
+    if (heldWebhookTimers.has(body.id)) return;
+    heldWebhookTimers.set(body.id, setTimeout(() => {
+      heldWebhookTimers.delete(body.id);
+      // The subscription as it is NOW: one switched off, deleted or edited while this waited is
+      // not sent the old one (it kept the `sub` it was held with).
+      const live = liveWebhookSubscriptions().find((x) => x && x.id === sub.id);
+      if (!live || live.enabled === false) { clearPendingWebhook(body.id); return; }
+      deliverWebhook(live, body, attempt, startedAt || undefined);
+    }, 60_000));
     return;
   }
   // The first failed try starts the 48 h (a retry carries it; one queued before this rule starts now).
