@@ -25,6 +25,98 @@ extension Shop {
         return rows.compactMap { if case .string(let s) = $0, !s.isEmpty { s } else { nil } }
     }
 
+    /// ── IS THIS LINKED FILE THIS MAC'S? ─────────────────────────────────────
+    ///
+    /// A linked record (`externalPath`, or the archive a member is in) belongs
+    /// to this Mac only when its path is inside one of THIS Mac's linked
+    /// folders. Library records sync through Khayt Cloud; linked folders do
+    /// not (settings never sync), so a record linked on another computer — a
+    /// PC's `C:\Prints\x.stl`, another Mac's `/Users/…` — arrives with a path
+    /// that means nothing here. Before this, Library Health called it MISSING
+    /// and offered to remove it, and the computer that linked it then added
+    /// it back under a NEW id, so jobs, products and quotes lost their model
+    /// (Dec 1). Every reader of `externalPath` asks this first.
+    nonisolated static func linkedHere(_ path: String?, linked: [String]) -> Bool {
+        guard let path, !path.isEmpty, path.hasPrefix("/") else { return false }
+        return linked.contains { !$0.isEmpty && LibraryMove.under(path, $0) }
+    }
+
+    /// The same, against this Mac's own list.
+    func linkedHere(_ path: String?) -> Bool { Self.linkedHere(path, linked: linkedFolders) }
+
+    /// A linked record (its file, or the archive it is a member of) that is
+    /// NOT this Mac's: another computer linked it. A vault model is never.
+    ///
+    /// Outside every one of this Mac's linked folders AND not on this Mac.
+    /// Library Health's Locate can point a model at a file anywhere on this
+    /// Mac, outside any linked folder: that file is here, so it is ours.
+    ///
+    /// AND not one this Mac's own Locate pointed at a file (`locatedHere`,
+    /// feature review Dec 2): a model located outside every linked folder
+    /// read as "elsewhere" the moment its file was deleted, and could then be
+    /// neither located again nor removed. The path cannot say which computer
+    /// linked a record; this Mac's own marks can (a linking-computer id on
+    /// the record is the shared fix, after the launch).
+    nonisolated static func linkedElsewhere(_ file: LibraryFile, linked: [String],
+                                            located: Set<String> = []) -> Bool {
+        guard let path = file.archivePath ?? file.externalPath, !path.isEmpty else { return false }
+        guard !located.contains(file.id) else { return false }
+        return pathElsewhere(path, linked: linked)
+    }
+
+    /// The models this Mac's Locate pointed at a file
+    /// (`settings.printLibrary.locatedHere`). Settings never sync, so the
+    /// list is this Mac's own, as `linked` is.
+    var locatedHere: Set<String> {
+        guard case .object(let library)? = settingsDict["printLibrary"],
+              case .array(let ids)? = library["locatedHere"] else { return [] }
+        return Set(ids.compactMap { if case .string(let s) = $0 { return s }; return nil })
+    }
+
+    /// Remember that this Mac located these models (`locatedHere`).
+    func rememberLocated(_ ids: [String]) async {
+        // lock: callers — locateMissing
+        guard !ids.isEmpty, let build = source.build else { return }
+        // A failed write is logged, not dropped: the model is located either
+        // way, and is only read as "elsewhere" again if its file goes too.
+        do { try await StoreWriter.updateOffMain(build) { root in
+            var settings = Self.settings(root)
+            var library: [String: JSONValue] = [:]
+            if case .object(let l)? = settings["printLibrary"] { library = l }
+            var have: [String] = []
+            if case .array(let a)? = library["locatedHere"] {
+                have = a.compactMap { if case .string(let s) = $0 { return s }; return nil }
+            }
+            let next = have + ids.filter { !have.contains($0) }
+            guard next.count != have.count else { return }
+            library["locatedHere"] = .array(next.map(JSONValue.string))
+            settings["printLibrary"] = .object(library)
+            root["settings"] = .object(settings)
+        } } catch {
+            Self.scanLog.error("locatedHere not saved for \(ids.count, privacy: .public) model(s): \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// The chosen models less another computer's linked ones, which are kept
+    /// and said (`mac.lib_elsewhere_kept`). Asked BEFORE any delete plan: a
+    /// plan built from all of them deleted their ONLINE copies first, and
+    /// only the record delete after it filtered them (feature review Dec 2).
+    func ownModels(_ chosen: [LibraryFile]) -> [LibraryFile] {
+        let linked = linkedFolders, located = locatedHere
+        let foreign = chosen.filter { Self.linkedElsewhere($0, linked: linked, located: located) }
+        if !foreign.isEmpty {
+            importProblem = words.callIt("mac.lib_elsewhere_kept", ["n": .number(Double(foreign.count))])
+        }
+        return chosen.filter { !Self.linkedElsewhere($0, linked: linked, located: located) }
+    }
+
+    /// The rule for one path: not inside this Mac's linked folders, and not
+    /// a file here (a PC's `C:\…` never is; another Mac's `/Users/…` is not).
+    nonisolated static func pathElsewhere(_ path: String, linked: [String]) -> Bool {
+        guard !linkedHere(path, linked: linked) else { return false }
+        return !(path.hasPrefix("/") && FileManager.default.fileExists(atPath: path))
+    }
+
     private func writeLinked(_ paths: [String]) async throws {
         guard permitted("settings", "edit") else { throw Shop.MoveRefused(sentence: moveProblem ?? "") }
         guard let build = source.build else { throw CocoaError(.fileWriteNoPermission) }

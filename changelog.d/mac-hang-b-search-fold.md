@@ -1,1 +1,0 @@
-- **Mac: typing in the Library search box right after a change no longer stalls.** Every save or edit used to throw away the search's prepared text for every model, so the next keystroke prepared all of them again while the window waited (775 ms on a 16,000-model library); now only the models that changed are prepared again.

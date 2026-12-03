@@ -1,1 +1,0 @@
-- iPhone (Arabic): a job is «الطلب» everywhere, as on the Mac and the desktop. Fourteen lines in the app and two in the notification extension changed from «المهمة», with their surrounding words made masculine (e.g. «علّمه مشحونًا»). Printer care tasks stay «مهمة».

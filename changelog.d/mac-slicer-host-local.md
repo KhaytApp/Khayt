@@ -1,1 +1,0 @@
-- **Mac: a file sent to "Accept files from slicers" is taken only when it is addressed to this Mac,** never through somebody else's web address pointed at it, as on the desktop.

@@ -464,7 +464,7 @@
 "pair.manual.title" = "La dirección del Mac";
 "pair.manual.body" = "Khayt muestra ambos datos en el ordenador, en Ajustes → API de red local.";
 "pair.manual.port" = "Puerto";
-"pair.signed_out" = "El Mac cerró la sesión de este iPhone. Vuelve a emparejarlo con el PIN del propietario.";
+"pair.signed_out" = "El Mac cerró la sesión de este iPhone. Vuelve a emparejarlo: en el Mac, haz clic en «Vincular un teléfono» y comprueba el número.";
 "pair.pin.title" = "El PIN del propietario";
 "pair.pin.body" = "El PIN del propietario de Ajustes → En línea en el Mac o PC, de 8 caracteres o más. El PIN de solicitudes no funciona aquí.";
 "pair.pin.foot" = "Se envía solo a este Mac, para emparejar, y luego se borra del iPhone. Con un ordenador que no puede emparejar un teléfono, se guarda en el llavero del iPhone.";
@@ -1650,11 +1650,11 @@
 "owner.phones.this" = "%@ (este teléfono)";
 "owner.phones.unnamed" = "Un teléfono";
 "owner.phones.by_pin" = "Emparejado con el PIN";
-"owner.phones.by_code" = "Emparejado por número";
+"owner.phones.by_code" = "Emparejado por código";
 "owner.phones.seen" = "visto por última vez %@";
 "owner.phones.now" = "ahora";
 "owner.phones.yesterday" = "ayer";
-"owner.phones.foot" = "Los roles y la eliminación de un teléfono se ajustan en tu Mac (Ajustes › Teléfonos y Wi-Fi). Solo lo ve el propietario, en la Wi-Fi de la tienda.";
+"owner.phones.foot" = "Los roles y la eliminación de un teléfono se ajustan en tu Mac (Ajustes ▸ En línea ▸ Teléfonos vinculados). Solo lo ve el propietario, en la Wi-Fi de la tienda.";
 "owner.role.owner" = "Propietario";
 "owner.role.manager" = "Gerente";
 "owner.role.operator" = "Operador";
@@ -1672,7 +1672,6 @@
 "success.title" = "Tasa de éxito";
 "success.window" = "%@ · últimos 30 días";
 "success.counts" = "%1$d terminadas, %2$d fallidas";
-"success.cancelled" = "%d canceladas no contadas";
 "success.not_enough" = "Aún no hay suficientes impresiones: %1$d de %2$d necesarias";
 /* The print's time-lapse as proof (signed frame 7b; Mac #2700) */
 "lapse.title" = "%@ · time-lapse";
@@ -1723,6 +1722,7 @@
 "tray.why.read-only" = "El Mac muestra la tienda de muestra, que no se puede cambiar.";
 "tray.why.not-saved" = "El Mac no pudo guardarlo ahora. Inténtalo de nuevo.";
 "tray.why.busy" = "La app del Mac se está iniciando. Inténtalo en un momento.";
+"tray.why.in-flight" = "El Mac todavía la está añadiendo. Vuelve a intentarlo en un momento.";
 "tray.why.role-scope" = "El rol de este teléfono no lo permite. Pregunta al propietario.";
 "tray.why.device-key-required" = "Este teléfono necesita emparejarse de nuevo con el Mac primero.";
 "tray.why.no-trays" = "Esta impresora no tiene ahora ninguna etiqueta que leer ahí.";
@@ -1776,11 +1776,9 @@
 "reports.by_quarter" = "Trimestres";
 "reports.by_month" = "Meses";
 "reports.quarter" = "T%1$@ %2$@";
-"reports.jobs" = "%d trabajos";
 "reports.share" = "Compartir como PDF";
 "reports.profit.foot" = "Calculado con las mismas reglas que el Mac. Un periodo en curso asume su parte de los gastos fijos.";
 "reports.cash.line" = "cobrado %1$@ · pagado %2$@";
-"reports.cash.total" = "%d meses";
 "reports.cash.undated" = "Cobrado un día que nadie registró";
 "reports.cash.undated.sub" = "Pagos antiguos sin fecha; en ningún mes";
 "reports.cash.foot" = "Dinero que realmente entró y salió, mes a mes — no lo facturado.";

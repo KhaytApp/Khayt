@@ -1,1 +1,0 @@
-- **CI: a pull request runs the Mac and iPhone jobs itself only when it is worth a macOS runner** — the `full-ci` label, a risky path (KhaytCore sources, ios/, the workflows, the Swift package) or a bundled lib/ file left unsynced. The merge queue always runs both, so nothing lands untested; PR runs no longer starve the queue.

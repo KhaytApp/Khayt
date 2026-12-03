@@ -1,2 +1,0 @@
-- iPhone: Reports, from Home: profit and loss by quarter or month (shared as a PDF), cash in and out by month, and this month's outlook, by the same rules as the Mac. A period the phone cannot see whole says it is on the Mac.
-- iPhone: the sample shop dates its payments, so its cash flow has months to show.

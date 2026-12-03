@@ -1,1 +1,0 @@
-- **Mac: "Watch timelapse" no longer quits the app.** The video player's framework wasn't linked into the app, so opening a print's time-lapse closed Khayt on the spot (since October). It is linked now, and the app's build refuses to finish without it.

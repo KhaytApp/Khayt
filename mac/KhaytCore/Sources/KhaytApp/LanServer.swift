@@ -2908,7 +2908,11 @@ final class LanServer {
     //
     // 403 `{"reason":"role-scope","required":…}`, the shape an API token gets
     // for a scope it lacks. A rule that cannot be asked refuses: closed.
-    func roleRefusal(_ request: Request) async -> Response? {
+    func roleRefusal(_ request: Request, sign: Bool = true) async -> Response? {
+        // Signed for the phone only when its request was verified in full.
+        func signedForPhone(_ response: Response, _ request: Request) -> Response {
+            sign ? self.signedForPhone(response, request) : response
+        }
         guard let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) else {
             return .json(401, #"{"reason":"device-unknown"}"#)
         }
@@ -3184,8 +3188,12 @@ final class LanServer {
                 }
                 return refusal
             }
-            // The key is good: now what this PHONE's role opens (C9).
-            return await roleRefusal(request)
+            // The key is good: now what this PHONE's role opens (C9). On a
+            // large-upload HEAD the MAC was not checked (there is no body
+            // yet), so a refusal is NOT signed: a sniffed device id must not
+            // get answers signed for a nonce of its choosing (whole-server
+            // audit MED-1, Dec 2). The route signs once the body verifies.
+            return await roleRefusal(request, sign: !headOnly)
         }
         let provided = (formPin ?? Self.pinProvided(request)).trimmingCharacters(in: .whitespaces)
         // Under the counter lock: see `lockCounters`.
@@ -4177,6 +4185,23 @@ extension Shop {
         // number. Same write as the job, so the number on the job and the
         // counter that issued it cannot land apart.
         if let settings = result.settings { root["settings"] = settings }
+        // ── OWED BEFORE IT IS SENT ────────────────────────────────────────
+        //
+        // The `quote_approved` webhook, on the retry queue in this same
+        // write (`applyMove` does the same for a move): sent after the
+        // customer's page has its answer, so a quit or a crash in between
+        // would otherwise lose it. The next launch sends what this session
+        // did not, with the same id.
+        if case .object(let job)? = result.order, case .object(var settings)? = root["settings"] {
+            let owed = await Shop.approvalWebhooks(job: job, settings: settings,
+                                                   clients: Shop.rows(root, "clients"), engine: engine)
+            if !owed.isEmpty, let pending = try? await engine.webhookOwedPending(
+                webhooks: settings["webhooks"] ?? .object([:]), deliveries: owed,
+                nowMs: Date().timeIntervalSince1970 * 1000, graceMs: Shop.owedWebhookGraceMs) {
+                settings["webhooks"] = pending
+                root["settings"] = .object(settings)
+            }
+        }
         return result.order
     }
 

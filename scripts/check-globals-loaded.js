@@ -157,17 +157,81 @@ function audit(htmlPath, defs) {
   return { entry: htmlPath, violations };
 }
 
-module.exports = { audit, findDefinitions, scriptsIn, isFlavourOwned, FLAVOUR_DIRS, KNOWN_ABSENT };
+/*
+ * PLAIN FUNCTION GLOBALS (Dec 2). The check above follows `Khayt*` names only, so a call
+ * to a plain function another script defines was invisible: #2785 made machines.js and
+ * kanban.js call `sendToPrinterChecked` (renderer/send-checks-dialog.js), index.html loaded
+ * it and bedready.html did not, and Bed Ready's Send to printer threw a ReferenceError
+ * and sent nothing. A plain global here is a name a file EXPORTS onto the window, at the
+ * start of a line (`global.foo = foo`, `window.foo = …`, `globalThis.foo = …`): the way a
+ * shared module hands a function to the others. (Old-style top-level functions are not
+ * followed: hundreds of them, reached only from screens a flavour does not show.)
+ * A file that CALLS one (`foo(`, not `.foo(`) on a page that never loads
+ * its owner is a failure, unless the caller defines that name itself or guards it with
+ * `typeof foo` (a deliberate "if this page has it").
+ */
+const PLAIN_DEF_ASSIGN = /^\s*(?:global|window|globalThis)\s*\.\s*([a-z_$][A-Za-z0-9_$]*)\s*=(?!=)/gm;
+const BUILTINS = new Set(['require', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'fetch', 'alert', 'confirm', 'prompt', 'open', 'close', 'print', 'postMessage', 'onerror', 'onload', 'onunload', 'onbeforeunload', 'module', 'exports', 'define']);
+
+/** plain global name -> the file that defines it (first found) */
+function findPlainDefinitions(roots) {
+  const defs = new Map();
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue;
+    for (const file of walk(root)) {
+      const rel = file.split(path.sep).join('/');
+      const src = fs.readFileSync(file, 'utf8');
+      const names = new Set();
+      for (const m of src.matchAll(PLAIN_DEF_ASSIGN)) names.add(m[1]);
+      for (const n of names) if (!BUILTINS.has(n) && !n.startsWith('Khayt') && !defs.has(n)) defs.set(n, rel);
+    }
+  }
+  return defs;
+}
+
+/** Calls of plain globals whose owner this page never loads (unguarded, not defined by the caller). */
+function auditPlain(htmlPath, plainDefs) {
+  const loaded = scriptsIn(htmlPath);
+  const violations = [];
+  // Every name a loaded file makes global, however: exported onto the window, or a top-level
+  // function / variable of a classic script. A name defined by ANY loaded file is present
+  // (saveAll is a top-level function in one file and re-exported by another).
+  const present = new Set();
+  for (const file of loaded) {
+    if (!file.endsWith('.js') || !fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(PLAIN_DEF_ASSIGN)) present.add(m[1]);
+    for (const m of src.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(|^(?:let|const|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm)) present.add(m[1] || m[2]);
+  }
+  for (const file of loaded) {
+    if (!file.endsWith('.js') || !fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    for (const [name, owner] of plainDefs) {
+      if (present.has(name) || loaded.has(owner) || owner === file || isFlavourOwned(owner) || owner.startsWith('renderer/bedready-')) continue;
+      const esc = name.replace(/\$/g, '\\$');
+      if (!new RegExp('(^|[^.\\w$])' + esc + '\\s*\\(').test(src)) continue;
+      if (new RegExp('typeof\\s+(?:(?:global|window|globalThis|self)\\s*\\.\\s*)?' + esc + '\\b').test(src)) continue;   // guarded
+      if (new RegExp('(?:function\\s+|(?:const|let|var)\\s+)' + esc + '\\b|[(,]\\s*' + esc + '\\s*[,)=]').test(src)) continue;   // its own
+      violations.push({ global: name, owner, user: file });
+    }
+  }
+  return { entry: htmlPath, violations };
+}
+
+module.exports = { audit, auditPlain, findDefinitions, findPlainDefinitions, scriptsIn, isFlavourOwned, FLAVOUR_DIRS, KNOWN_ABSENT };
 
 if (require.main === module) {
   const defs = findDefinitions(['lib', 'renderer']);
+  const plainDefs = findPlainDefinitions(['lib', 'renderer']);
   const entries = process.argv.slice(2);
   const targets = entries.length ? entries : ['renderer/index.html', 'renderer/bedready.html'];
 
   let bad = 0;
   for (const entry of targets) {
     if (!fs.existsSync(entry)) { process.stdout.write(`skipped ${entry} (not found)\n`); continue; }
-    const { violations } = audit(entry, defs);
+    const { violations: khayt } = audit(entry, defs);
+    const { violations: plain } = auditPlain(entry, plainDefs);
+    const violations = khayt.concat(plain);
     const known = knownAbsentFor(entry);
     const fresh = violations.filter((v) => !known.has(absentKey(v)));
 

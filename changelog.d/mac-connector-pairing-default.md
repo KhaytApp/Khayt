@@ -1,1 +1,0 @@
-- **Mac: Pair a Slicer is available from the start,** for Khayt for OrcaSlicer. A shop that turned it off keeps it off.

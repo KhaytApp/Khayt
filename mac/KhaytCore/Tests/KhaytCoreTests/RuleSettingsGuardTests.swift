@@ -73,6 +73,8 @@ struct RuleSettingsGuardTests {
         "undoRenumber": "copies settings and returns the copy to save",
         "pnlByPeriod": "on every reload, but lib/pnl-report.js is large and was not read to the end",
         "profitPerHour": "on every reload, but reaches 22 modules (storefront, product pricing); not read to the end",
+        "lanOwedRecord": "lib/lan-owed.js record copies settings (copySettings) and returns the copy to save, with lanOwed grown",
+        "lanOwedMarkDone": "lib/lan-owed.js markDone copies settings (copySettings) and returns the copy to save, with lanOwed shrunk",
     ]
 
     /// Handed the whole settings because nobody has read them for this yet.

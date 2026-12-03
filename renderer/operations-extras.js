@@ -230,7 +230,14 @@ function processQuoteFollowUps() {
 /** Fire an outbound event webhook for an order event (opt-in). Fire-and-forget;
  *  HMAC-signed in the main process. No-op unless settings.eventWebhooks is on
  *  with this event enabled + a URL set. */
-function fireOrderWebhook(type, order) {
+/**
+ * `opts.id`: the delivery's id. A LAN move's owed webhook passes its stable id
+ * (lib/lan-owed.js effectId), so a retry after a crash sends the SAME id and a
+ * receiver dedupes (correctness review, Dec 1: it was evt_<id>_<type>_<now>,
+ * new on every try). Returns the delivery (resolved once its first attempt
+ * has: delivered, or queued for its retries), so the owed drain can wait on it.
+ */
+function fireOrderWebhook(type, order, opts) {
   try {
     if (!order || typeof KhaytWebhooks === 'undefined' || !window.hubAPI?.webhookPost) return;
     const w = settings.eventWebhooks;
@@ -252,17 +259,17 @@ function fireOrderWebhook(type, order) {
       clientName: client ? (typeof localName === 'function' ? localName(client) : client.name) : '',
       currency: (typeof currencySymbol === 'function') ? currencySymbol() : '',
     });
+    if (opts && typeof opts.id === 'string' && opts.id) payload.id = opts.id;
     // Route through the durable delivery path when it is available: exponential backoff,
     // persist-before-arm, boot resume, delivery log, and a toast when retries are
     // exhausted. This used to be one shot with the failure fully swallowed, so an
     // order_paid / order_shipped event feeding a shop's fulfilment automation vanished on
     // any transient blip — while the OTHER webhook system got the durable treatment.
     if (typeof deliverWebhook === 'function' && sub) {
-      deliverWebhook({ ...sub, secret: w.secret }, payload);
-    } else {
-      Promise.resolve(window.hubAPI.webhookPost({ url: w.url, secret: w.secret, payload }))
-        .catch((e) => console.error('order webhook failed:', e));
+      return Promise.resolve(deliverWebhook({ ...sub, secret: w.secret }, payload)).catch(() => {});
     }
+    return Promise.resolve(window.hubAPI.webhookPost({ url: w.url, secret: w.secret, payload }))
+      .catch((e) => console.error('order webhook failed:', e));
   } catch (e) { /* webhooks must never break the action */ }
 }
 
