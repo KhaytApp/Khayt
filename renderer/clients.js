@@ -161,6 +161,7 @@ function renderClients() {
        </td></tr>`
     : '';
 
+  const ordersOf = clientOrdersIndex();   // once for the list, not a scan of the book per row
   tbody.innerHTML = page.map(c => {
     const stats = clientStatsMap.get(c.id) || { count: 0, completedCount: 0, revenue: 0, lastDate: null };
     const displayName = localName(c);
@@ -172,7 +173,7 @@ function renderClients() {
     // Feature 8 (new 8-pack): Loyalty tier badge
     const tier = clientTierMap.get(c.id) || null;
     const tierHtml = tier ? `<span class="loyalty-tier-badge tier-${escapeHtml(tier.name.toLowerCase().replace(/\s+/g,''))}">${escapeHtml(tier.name)}</span>` : '';
-    const loyaltyPts = clientLoyaltyAvailable(c.id);
+    const loyaltyPts = clientLoyaltyAvailable(c.id, ordersOf);
     const loyaltyHtml = loyaltyPts > 0 ? `<span class="loyalty-tier-badge" title="${escapeHtml(t('loyalty.points') || 'Loyalty points')}">⭐ ${loyaltyPts}</span>` : '';
     // Survey rating from completed orders (pre-computed above)
     const sv = clientSurveyMap.get(c.id);
@@ -1461,11 +1462,26 @@ function hideClientSuggestions() {
  * app can show a customer's points at all: this window was the only place they
  * existed, while the programme was accruing them for both.
  */
-function clientLoyaltyPoints(clientId) {
+/**
+ * Each customer's own jobs, from one pass over the book (board speed, Dec 3 review): → Map(clientId
+ * → jobs). The loyalty rules read only a customer's own jobs, so handing them this list gives the
+ * same answer as the whole book, without scanning every job once per row.
+ */
+function clientOrdersIndex() {
+  const out = new Map();
+  for (const o of (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : [])) {
+    if (!o || !o.clientId) continue;
+    if (!out.has(o.clientId)) out.set(o.clientId, []);
+    out.get(o.clientId).push(o);
+  }
+  return out;
+}
+
+function clientLoyaltyPoints(clientId, index) {
   if (typeof KhaytLoyalty === 'undefined') return 0;
-  const tier = getClientTier(clientId);
+  const tier = getClientTier(clientId, index);
   return KhaytLoyalty.earnedBy({
-    orders: printLog,
+    orders: index instanceof Map ? (index.get(clientId) || []) : printLog,
     clientId,
     settings,
     // Guarded: the money rule reads it only for a customer's own currency, and
@@ -1497,8 +1513,8 @@ function clientsOverRedeemed() {
 }
 
 /** Spendable points = earned − already-redeemed (never negative). */
-function clientLoyaltyAvailable(clientId) {
-  return Math.max(0, clientLoyaltyPoints(clientId) - clientLoyaltyRedeemed(clientId));
+function clientLoyaltyAvailable(clientId, index) {
+  return Math.max(0, clientLoyaltyPoints(clientId, index) - clientLoyaltyRedeemed(clientId));
 }
 
 /**
@@ -1539,10 +1555,10 @@ function redeemLoyaltyPoints(clientId) {
  * customer has earned, so an app that could not work out the tier would
  * under-count every balance rather than fail.
  */
-function getClientTier(clientId) {
+function getClientTier(clientId, index) {
   if (typeof KhaytLoyalty === 'undefined') return null;
   return KhaytLoyalty.tierFor({
-    orders: printLog,
+    orders: index instanceof Map ? (index.get(clientId) || []) : printLog,
     clientId,
     settings,
     clients: (typeof clients !== 'undefined' && Array.isArray(clients)) ? clients : [],
@@ -1899,6 +1915,7 @@ function openCampaignModal() {
     clientLoyaltyRedeemed,
     clientsOverRedeemed,
     clientLoyaltyAvailable,
+    clientOrdersIndex,
     redeemLoyaltyPoints,
     exportClientsCsv,
     exportClientPortal,

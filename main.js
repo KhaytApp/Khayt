@@ -2465,7 +2465,9 @@ ipcMain.handle('hub:load-store', async (event) => {
     catch (e) { console.error('hub:load-store: pre-upgrade backup failed:', e && e.message || e); }
     try { writeAppVersionBackup(rec.data); }
     catch (e) { console.error('hub:load-store: app-version backup failed:', e && e.message || e); }
-    syncLanServerStoreFromDisk();
+    // The bytes just read, not a second read of the file (board speed, Dec 3 review); a book
+    // recovered from .prev is also the one main now holds, as the window does.
+    syncLanServerStoreFromDisk(rec.data);
     // A lock older than roleKey: its translated admin becomes the owner, once,
     // on disk and in what the window gets (#2592 data review, MED-3).
     try { await migrateLegacyOwnerOnDisk(); } catch (e) { console.error('hub:load-store: owner migration failed:', e && e.message); }

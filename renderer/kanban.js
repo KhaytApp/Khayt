@@ -510,6 +510,37 @@ function kanbanPrintable(f) {
   return Q ? Q.offeredToPrinter(f) : !f.fromVisitor;
 }
 
+/**
+ * The hours of print queued AHEAD of each Pending job, in one pass over the column (board speed,
+ * Dec 3 review): → Map(job → hours). The same rule the card always drew:
+ *  - a job whose parts are on more than one printer: the MOST queued ahead on any of them, where a
+ *    job ahead counts on a printer it is assigned to or has a part on;
+ *  - a job assigned to one printer: the jobs ahead assigned to that printer;
+ *  - an unassigned job: the unassigned jobs ahead.
+ */
+function pendingHoursBefore(sorted) {
+  const out = new Map();
+  const own = new Map();     // printer → hours of jobs ahead ASSIGNED to it
+  const touch = new Map();   // printer → hours of jobs ahead assigned to it OR with a part on it
+  let unassigned = 0;
+  for (const o of sorted || []) {
+    if (!o) continue;
+    const mids = [...new Set((o.parts || []).map(p => p && p.machineId).filter(Boolean))];
+    let hrs;
+    if (mids.length > 1) hrs = Math.max(...mids.map(mid => touch.get(mid) || 0));
+    else if (o.machineId) hrs = own.get(o.machineId) || 0;
+    else hrs = unassigned;
+    out.set(o, hrs);
+    const h = +o.printTime || 0;
+    if (o.machineId) own.set(o.machineId, (own.get(o.machineId) || 0) + h);
+    else unassigned += h;
+    const touched = new Set(mids);
+    if (o.machineId) touched.add(o.machineId);
+    for (const mid of touched) touch.set(mid, (touch.get(mid) || 0) + h);
+  }
+  return out;
+}
+
 function renderKanban() {
   // Auto-assign mode: silently place queued jobs before drawing the board.
   // The guard prevents re-entrancy (applyAutoSchedule → saveAll never re-renders).
@@ -731,6 +762,10 @@ function renderKanban() {
       return;
     }
     const colStatus = status;
+    // Where each card sits, and (Pending) the hours queued ahead of it, worked out ONCE for the
+    // column: `indexOf` and a re-summed prefix per card made a 2,000-job Pending column O(n²).
+    const posOf = new Map(shown.map((o, i) => [o, i]));
+    const etaBefore = status === 'pending' ? pendingHoursBefore(sorted) : null;
     container.innerHTML = shown.map(log => {
       // In Simple a card keeps its own stage's actions (Resume for a job on
       // hold, QC pass in QC) though it sits in one of the four columns.
@@ -769,33 +804,14 @@ function renderKanban() {
       // Manual ordering is available in EVERY column, not just pending: dragging works
       // everywhere, so the keyboard-accessible equivalent must too. Without this, the
       // other five columns could only be reordered with a mouse.
-      const qIdx = shown.indexOf(log);
+      const qIdx = posOf.has(log) ? posOf.get(log) : -1;
       const queueControls = `<span class="queue-pos-ctrl">
         ${qIdx > 0 ? `<button data-act="q-up" data-id="${log.id}" title="${escapeHtml(t('queue.move_up'))}" aria-label="${escapeHtml(t('queue.move_up'))}"><span aria-hidden="true">▲</span></button>` : ''}
         ${qIdx < shown.length - 1 ? `<button data-act="q-down" data-id="${log.id}" title="${escapeHtml(t('queue.move_down'))}" aria-label="${escapeHtml(t('queue.move_down'))}"><span aria-hidden="true">▼</span></button>` : ''}
       </span>`;
       if (status === 'pending') {
-        // Feature 1: Per-machine ETA — for multi-machine orders use MAX across all machines
-        let hrsBefore = 0;
-        const logPartMids = [...new Set((log.parts || []).map(p => p.machineId).filter(Boolean))];
-        if (logPartMids.length > 1) {
-          // Multi-machine: take the max ETA across all machines used
-          hrsBefore = Math.max(...logPartMids.map(mid =>
-            sorted.slice(0, qIdx)
-              .filter(o => o.machineId === mid || (o.parts || []).some(p => p.machineId === mid))
-              .reduce((s, o) => s + (+o.printTime || 0), 0)
-          ));
-        } else if (log.machineId) {
-          // Only count prior jobs on the same machine
-          hrsBefore = sorted.slice(0, qIdx)
-            .filter(o => o.machineId === log.machineId)
-            .reduce((s, o) => s + (+o.printTime || 0), 0);
-        } else {
-          // Unassigned: pool all preceding unassigned jobs
-          hrsBefore = sorted.slice(0, qIdx)
-            .filter(o => !o.machineId)
-            .reduce((s, o) => s + (+o.printTime || 0), 0);
-        }
+        // Feature 1: Per-machine ETA (pendingHoursBefore: one pass over the column, not one per card).
+        const hrsBefore = (etaBefore && etaBefore.get(log)) || 0;
         const estStart = hrsBefore > 0 ? `<span class="est-start-badge">${escapeHtml(t('queue.est_start'))}: +${hrsBefore.toFixed(1)}h</span>` : '';
         const holdBtn = `<button class="btn small ghost" data-act="hold-order" data-id="${log.id}" title="${escapeHtml(t('ord.hold_btn'))}" style="color:var(--warning);">${_kIco('pause', '⏸')}</button>`;
         actions = `${queueControls}<button class="btn small primary" data-act="status" data-id="${log.id}" data-to="printing">${escapeHtml(t('queue.start'))}</button>${holdBtn}${estStart}${sliceBtn}${woBtn}${notifyBtn}${trackBtn}${labelBtn}`;
@@ -1426,6 +1442,7 @@ function renderMachineQueues() {
   }
 
   const api = {
+    pendingHoursBefore,
     updateKanbanLiveStatus,
     kanbanSlicePrint,
     openScheduleSuggestions,
