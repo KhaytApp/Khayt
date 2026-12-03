@@ -61,6 +61,13 @@ const PROFILES = [
     maxColors: 4, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
     printerModel: 'Bambu Lab A1', printerSettingsId: 'Bambu Lab A1 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'AMS lite',
   },
+  {
+    // The A1 printing from its one spool holder, no AMS lite: Bambu's own A1 preset, one filament. As
+    // bedready.io's bambu-a1-no-ams target (by-height colours become pauses there).
+    id: 'bambu-a1-no-ams', name: 'Bambu Lab A1 (no AMS)', vendor: 'Bambu Lab', flavour: 'bambu',
+    maxColors: 1, bed: { x: 256, y: 256, z: 256 }, nozzle: 0.4,
+    printerModel: 'Bambu Lab A1', printerSettingsId: 'Bambu Lab A1 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'single',
+  },
   // The MMU3 machines and the CORE One INDX: identity from Prusa's own PrusaResearch 2.5.10 profile
   // bundle ([printer_model:MK4ISMMU3|MK4SMMU3|COREONE_INDX8T|COREONE_INDX4T] and the matching
   // [printer:…] presets), copied exactly from bedready.io's src/lib/targets.ts, which read them
@@ -108,6 +115,13 @@ const PROFILES = [
     maxColors: 2, bed: { x: 360, y: 360, z: 360 }, nozzle: 0.4,
     printerModel: 'XL2IS', printerSettingsId: 'Original Prusa XL - 2T Input Shaper 0.4 nozzle', printerVariant: '0.4',
     gcodeFlavour: 'marlin', system: '2 toolheads',
+  },
+  {
+    // OrcaSlicer 2.5.3's own preset (Creality/machine/"Creality Ender-3 V3 0.4 nozzle.json": 220×220×250),
+    // one nozzle; as bedready.io's creality-ender-3-v3 target.
+    id: 'creality-ender-3-v3', name: 'Creality Ender-3 V3', vendor: 'Creality', flavour: 'orca',
+    maxColors: 1, bed: { x: 220, y: 220, z: 250 }, nozzle: 0.4,
+    printerModel: 'Creality Ender-3 V3', printerSettingsId: 'Creality Ender-3 V3 0.4 nozzle', printerVariant: '0.4', gcodeFlavour: 'marlin', system: 'single',
   },
   {
     id: 'creality-k2', name: 'Creality K2 Plus', vendor: 'Creality', flavour: 'orca',
