@@ -165,6 +165,10 @@ public actor KhaytEngine {
         // INDX. `mf-convert` reads it off the global, so it comes first; it
         // asks for `color-mix` only when it plans, which is loaded below.
         "prusa-project",
+        // The U1's own machine G-code, limits and idle heads (bedready.io
+        // #137/#138): `mf-convert` reads it off the global, because this
+        // engine has no installed slicer to read them from.
+        "u1-identity",
         "mf-convert",
         // "Split into plates": one plate as a project of its own (`plates`),
         // then the ordinary conversion with that plate's own colours
@@ -493,6 +497,10 @@ public actor KhaytEngine {
         // to "is this paid" instead of the three that had drifted apart — the
         // smallest of which was the one that WROTE the field the others read.
         "order-payment",
+        // The Hijri (Umm al-Qura) date an invoice prints beside its issue
+        // date. INVOICE_SCRIPT handed the document an empty string instead, so
+        // the "Show Hijri date" switch — on by default — printed nothing here.
+        "hijri-date",
         // A Tabby / Tamara pay-later link on a job, and finishing it: what each
         // provider's status asks of the shop (Tamara's authorise within 72 h,
         // Tabby's capture), and the requests that say so — the same body, host
@@ -16871,6 +16879,33 @@ public actor KhaytEngine {
                           [effect, entry, order], as: Bool.self)
     }
 
+    /// `settings` with a failed send recorded on each of `ids`, by the shared
+    /// retry ladder (`lib/lan-owed.js recordFailure`: 1 min, 5 min, 30 min,
+    /// 2 h, then every 6 h; given up 48 h after the first failed try, or at
+    /// once for a permanent refusal). `outcome` is `{kind, status?}`.
+    public func lanOwedRecordFailures(settings: JSONValue, ids: [String], outcome: JSONValue, nowMs: Double) throws -> JSONValue {
+        try runtime.call2("""
+            (function (s, ids, outcome, now) {
+              var L = KhaytLanOwed;
+              ids.forEach(function (id) { s = L.recordFailure(s, id, outcome, now); });
+              return s;
+            })(ARG0 || {}, ARG1, ARG2, ARG3)
+            """, [settings, .array(ids.map(JSONValue.string)), outcome, .number(nowMs)], as: JSONValue.self)
+    }
+
+    /// Not given up, and its next try has come (`lib/lan-owed.js isDue`).
+    public func lanOwedIsDue(effect: JSONValue, nowMs: Double) throws -> Bool {
+        try runtime.call2("KhaytLanOwed.isDue(ARG0, ARG1)", [effect, .number(nowMs)], as: Bool.self)
+    }
+
+    /// The earliest next try among those waiting, in ms, or nil (`nextDueAt`).
+    public func lanOwedNextDueAt(settings: JSONValue) throws -> Double? {
+        let n = try runtime.call2("""
+            (function (s) { var n = KhaytLanOwed.nextDueAt(s || {}); return n == null ? -1 : n; })(ARG0)
+            """, [settings], as: Double.self)
+        return n < 0 ? nil : n
+    }
+
     /// `settings` without the owed effects `ids` (`lib/lan-owed.js markDone`).
     public func lanOwedMarkDone(settings: JSONValue, ids: [String]) throws -> JSONValue {
         try runtime.call2("KhaytLanOwed.markDone(ARG0 || {}, ARG1)",
@@ -17759,7 +17794,11 @@ private let INVOICE_SCRIPT = """
         ? globalThis.KhaytOrderPayment.statusOf(o, { settings: settings })
         : (o.paymentStatus || 'unpaid');
     },
-    hijriDate: function () { return ''; },
+    // The desktop's own formatter (lib/hijri-date.js). This was a stub that
+    // answered '' for every date, so `useHijri` never reached a Mac invoice.
+    hijriDate: function (iso, style) {
+      return globalThis.KhaytHijriDate ? globalThis.KhaytHijriDate.format(iso, style) : '';
+    },
     toArabicNumerals: function (s) {
       return String(s).replace(/[0-9]/g, function (d) { return ARABIC_DIGITS[+d]; });
     },

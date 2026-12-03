@@ -141,6 +141,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.khaytapp.companion.badge</string>
+		<string>com.khaytapp.companion.outbox</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

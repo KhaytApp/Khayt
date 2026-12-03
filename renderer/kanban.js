@@ -98,6 +98,32 @@ function sortColumnOrders(items, status) {
   });
 }
 
+/**
+ * A drop is far easier to make by accident than a menu pick, and a move sends what that stage owes
+ * AT ONCE: the customer's message, Telegram, the webhooks, and on Completed the filament and
+ * packaging deduction. Undo puts the job and the stock back but cannot call a message back. So a
+ * drag asks first, naming the job and the stage (#2928 review, Dec 3). Resolves true to move.
+ * Where the app's own dialog is not loaded, the move goes ahead (Bed Ready sends no messages).
+ */
+function kanbanConfirmDragMove(id, status, container) {
+  if (typeof confirmModal !== 'function') return Promise.resolve(true);
+  const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && x.id === id);
+  const head = container && typeof container.closest === 'function' ? container.closest('.kanban-col') : null;
+  const label = head && head.querySelector ? head.querySelector('h3 [data-i18n]') : null;
+  const stage = (label && label.textContent && label.textContent.trim()) || status;
+  // The job as a person knows it: its name, else its number (jobRef), never its internal id.
+  const job = (o && o.project) || (o && typeof jobRef === 'function' ? jobRef(o) : '') || '';
+  return Promise.resolve(confirmModal(t('board.drag_confirm', { job, stage }), { okText: t('board.drag_move') }))
+    .then((ok) => !!ok, () => false);
+}
+
+/** Is the card being dragged a job from a column other than `status`? */
+function kanbanDragFromOtherColumn(status) {
+  if (!_kanbanDraggingId) return false;
+  const o = (typeof printLog !== 'undefined' ? printLog : []).find((x) => x && x.id === _kanbanDraggingId);
+  return !!o && o.status !== status;
+}
+
 function setupKanbanDrag() {
   _kanbanDraggingId = null;
   const cols = ['pending', 'on_hold', 'printing', 'post', 'qc', 'completed'];
@@ -114,6 +140,7 @@ function setupKanbanDrag() {
       });
       card.addEventListener('dragend', () => {
         card.classList.remove('dragging');
+        document.querySelectorAll('.kanban-col-drop').forEach((el) => el.classList.remove('kanban-col-drop'));
         container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
         container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
         _kanbanDraggingId = null;
@@ -125,6 +152,8 @@ function setupKanbanDrag() {
       e.dataTransfer.dropEffect = 'move';
       container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
       container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
+      // From another column: the whole column is the target (a move to this stage), not a slot.
+      if (kanbanDragFromOtherColumn(status)) { container.classList.add('kanban-col-drop'); return; }
       const target = e.target.closest('.kanban-card[draggable="true"]');
       if (!target || target.dataset.orderId === _kanbanDraggingId) return;
       target.classList.add('kanban-drag-over');
@@ -141,6 +170,7 @@ function setupKanbanDrag() {
 
     container.addEventListener('dragleave', (e) => {
       if (!container.contains(e.relatedTarget)) {
+        container.classList.remove('kanban-col-drop');
         container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
         container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
       }
@@ -150,7 +180,19 @@ function setupKanbanDrag() {
       e.preventDefault();
       container.querySelectorAll('.kanban-drop-indicator').forEach(el => el.remove());
       container.querySelectorAll('.kanban-drag-over').forEach(el => el.classList.remove('kanban-drag-over'));
+      container.classList.remove('kanban-col-drop');
       if (!_kanbanDraggingId) return;
+      // DROPPED ON ANOTHER COLUMN: the job moves to that stage, by the same path as the card's
+      // menu (updateStatus: the stage rules, the actual time and grams on completing, Undo).
+      // Dragging between columns did nothing before (feature review, Dec 3).
+      if (kanbanDragFromOtherColumn(status)) {
+        const id = _kanbanDraggingId;
+        _kanbanDraggingId = null;
+        kanbanConfirmDragMove(id, status, container).then((ok) => {
+          if (ok && typeof updateStatus === 'function') updateStatus(id, status);
+        });
+        return;
+      }
       const target = e.target.closest('.kanban-card[draggable="true"]');
       if (!target || target.dataset.orderId === _kanbanDraggingId) return;
       const colOrders = printLog.filter(o => o.status === status)

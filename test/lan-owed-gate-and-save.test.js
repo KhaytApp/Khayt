@@ -305,3 +305,28 @@ test('#2937 second read: Send again is refused by MAIN unless the owner or a man
   assert.match(h, /approver\(\)\.role/, "main's own reading of who is here");
   assert.match(h, /role !== 'owner' && role !== 'manager'\) return \{ ok: false, error: 'not_permitted' \}/);
 });
+
+test('#2913 read (a): a save that failed holds the next look a minute, even with a send in flight (no 5 s loop of re-run deductions)', async () => {
+  const w = world({ effects: [{ type: 'deduct_filament' }, { type: 'save' }], flush: async () => false,
+    send: () => ({ ok: false, text: '', inFlight: true }) });
+  await w.sandbox.drainLanOwed(); await w.settle();
+  const saves = w.counts.saves;
+  await w.tick(30000);                    // the in-flight 5 s would have looked again six times
+  assert.equal(w.counts.saves, saves, 'no save in the minute after a failed one');
+  assert.equal(w.counts.deducted, 1, 'the deduction ran once');
+  await w.tick(31000);
+  assert.ok(w.counts.saves > saves, 'looked again after the minute');
+});
+
+test('#2913 read (b): a look that changed nothing (a send still in flight) redraws nothing', async () => {
+  const w = world({ effects: [{ type: 'save' }], flush: async () => true,
+    send: () => ({ ok: false, text: '', inFlight: true }) });
+  let redraws = 0;
+  w.sandbox.renderLogs = () => { redraws++; };
+  w.sandbox.renderKanban = () => { redraws++; };
+  w.sandbox.renderInventory = () => { redraws++; };
+  await w.sandbox.drainLanOwed(); await w.settle();
+  await w.tick(16000);                    // three more 5 s looks, each still in flight
+  assert.equal(redraws, 0, 'nothing changed: nothing redrawn');
+  assert.equal(w.counts.saves, 0);
+});
