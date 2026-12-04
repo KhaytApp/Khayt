@@ -1,5 +1,5 @@
 {
-  "about": "Money after a void: owed back, refunds and carries (#2981 redesign). Both apps read this file: lib/order-payment.js (test/pav-carry.test.js) and the Mac. A carry is ONE fact on the NEW job (carriedFrom); what the voided job still owes back is receipts − refunds − the carries of LIVE jobs pointing at it. 'expect' gives, per job id: owedBack (owedBackOf), excess (carryExcessOf), carriedIn (carriedInOf), and undo (carriesToUndo: the job ids whose carry Fix removes, newest first). #2981 second read: ONE rule, effectiveCarry, for both sides: a carry counts only if the old job is in the book and voided, and the old job, the carry and the new job share one non-empty currency; then no more than the new job still has to cover without it. Owed back (Turki, Dec 4) is EVERYTHING received on the voided job, before the void (paidAtVoid, or for an older record paidAmount less paidAfterVoid.amount) and after it (paidAfterVoid.amount), less the refunds recorded and the carries that count, never below 0. A credit note does not reduce it.",
+  "about": "Money after a void: owed back, refunds and carries (#2981 redesign). Both apps read this file: lib/order-payment.js (test/pav-carry.test.js) and the Mac. A carry is ONE fact on the NEW job (carriedFrom); what the voided job still owes back is receipts − refunds − the carries of LIVE jobs pointing at it. 'expect' gives, per job id: owedBack (owedBackOf), excess (carryExcessOf), carriedIn (carriedInOf), and undo (carriesToUndo: the job ids whose carry Fix removes, newest first). #2981 second read: ONE rule, effectiveCarry, for both sides: a carry counts only if the old job is in the book and voided, and the old job, the carry and the new job share one non-empty currency; then no more than the new job still has to cover without it. Owed back (Turki, Dec 4) is EVERYTHING received on the voided job, before the void (paidAtVoid, or for an older record paidAmount less paidAfterVoid.amount) and after it (paidAfterVoid.amount), less the refunds recorded and the carries that count, never below 0. A credit note does not reduce it. Optional per case: `actions`, run in order before the expectations: { clearPayment: <job id>, refused: <reason> } (clearPayment on that job must be refused with that reason, and change nothing); and `expect.cashFlow` ({ \"YYYY-MM\": { collected, paidOut } } from lib/cash-flow.js with these jobs only, untaxed, SAR).",
   "cases": [
     {
       "name": "one carry within what was owed back",
@@ -856,6 +856,85 @@
         },
         "undo": {
           "V": []
+        }
+      }
+    },
+    {
+      "name": "a payment cannot be cleared on a voided invoice (record a refund instead): owed back is unchanged",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "paidAmount": 400,
+          "paidAt": "2026-11-01",
+          "voidedAt": "2026-11-02",
+          "paidAtVoid": 400,
+          "paidAtVoidAt": "2026-11-01"
+        }
+      ],
+      "actions": [
+        {
+          "clearPayment": "V",
+          "refused": "voided"
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 400
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        }
+      }
+    },
+    {
+      "name": "cash flow: 400 paid 1 Nov, voided 2 Nov, refunded 400 on 5 Nov: November nets 0 (in 400, out 400)",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "paidAmount": 400,
+          "paidAt": "2026-11-01",
+          "voidedAt": "2026-11-02",
+          "paidAtVoid": 400,
+          "paidAtVoidAt": "2026-11-01",
+          "paidAfterVoid": {
+            "amount": 0,
+            "refunds": [
+              {
+                "amount": 400,
+                "at": "2026-11-05",
+                "method": "cash"
+              }
+            ],
+            "refunded": 400
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {},
+        "undo": {
+          "V": []
+        },
+        "cashFlow": {
+          "2026-11": {
+            "collected": 400,
+            "paidOut": 400
+          }
         }
       }
     }

@@ -92,7 +92,10 @@
   function keepPaidAtVoid(order) {
     if (order.voidedAt || order.creditedAt || order.paidAtVoid != null) return;
     const paid = Math.round(num(order.paidAmount) * 100) / 100;
-    if (paid > 0) order.paidAtVoid = paid;
+    if (!(paid > 0)) return;
+    order.paidAtVoid = paid;
+    // And the day it came in: a receipt after the void moves paidAt, and cash flow needs this one.
+    if (order.paidAt) order.paidAtVoidAt = order.paidAt;
   }
 
   /** What has been credited on the job so far. */

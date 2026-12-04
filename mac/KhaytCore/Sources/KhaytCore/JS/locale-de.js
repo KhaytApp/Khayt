@@ -899,6 +899,7 @@
   "pay.saved": "Zahlung erfasst",
   "pay.cleared": "Zahlung eingegangen",
   "pay.clear_plan_first": "Raten dieses Auftrags sind als erhalten markiert. Entferne die Markierung zuerst im Zahlungsplan und lösche dann die Zahlung.",
+  "pay.clear_voided": "Auf einer stornierten Rechnung erhaltenes Geld kann nicht gelöscht werden. Erfassen Sie stattdessen eine Rückerstattung.",
   "pay.receivables": "Offene Posten",
   "pay.outstanding": "Offener Betrag",
   "pay.gift_card_credit": "Geschenkkarten-Guthaben angewendet",

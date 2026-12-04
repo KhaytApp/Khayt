@@ -899,6 +899,7 @@
   "pay.saved": "支払いを記録しました",
   "pay.cleared": "支払いをクリアしました",
   "pay.clear_plan_first": "この注文の分割払いに回収済みのものがあります。先に支払いプランでチェックを外してから、支払いを取り消してください。",
+  "pay.clear_voided": "取り消した請求書で受け取った金額は消去できません。代わりに返金を記録してください。",
   "pay.receivables": "未回収",
   "pay.outstanding": "未払い残高",
   "pay.gift_card_credit": "ギフトカードのクレジットを適用しました",

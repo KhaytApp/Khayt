@@ -207,20 +207,24 @@ test('#2960 second read: cash flow counts each receipt in its own month and each
 
 // ── Turki, Dec 4: money paid BEFORE a void is owed back too ──────────────────────────────────────
 
-test('the void keeps what had been paid (paidAtVoid), once; clearing the payment later does not erase it', () => {
+test('the void keeps what had been paid (paidAtVoid, and its day), once; clearing the payment is refused', () => {
   const R = require('../lib/invoice-reversal.js');
   const o = job({ paidAmount: 400, paidAt: '2026-11-01' });
   R.voidInvoice(o, { now: '2026-11-02T00:00:00Z', reason: 'x' });
   assert.equal(o.paidAtVoid, 400);
+  assert.equal(o.paidAtVoidAt, '2026-11-01');
   assert.equal(P.owedBackOf(o, [o]), 400);
   // 300 more AFTER the void: a receipt, not added to paidAtVoid.
   P.recordPayment(o, { amount: 700, paidAt: '2026-11-03' }, { settings: {}, received: true, orders: [o] });   // the new TOTAL paid
   assert.equal(o.paidAtVoid, 400);
   assert.equal(o.paidAfterVoid.amount, 300);
   assert.equal(P.owedBackOf(o, [o]), 700, 'each counted once');
-  P.clearPayment(o);
-  assert.equal(o.paidAmount, 0);
-  assert.equal(P.owedBackOf(o, [o]), 700, 'clearing the payment does not erase money that came in');
+  // Money received on a voided invoice leaves only through a refund (Dev Hub, Dec 4).
+  const cleared = P.clearPayment(o);
+  assert.equal(cleared.refused, 'voided');
+  assert.deepEqual(cleared.effects, [{ type: 'toast_refused', key: 'pay.clear_voided' }]);
+  assert.equal(o.paidAmount, 700, 'nothing changed');
+  assert.equal(P.owedBackOf(o, [o]), 700);
   assert.equal(R.voidInvoice(o, { now: '2026-11-09T00:00:00Z' }).error, 'already_voided');
   assert.equal(o.paidAtVoid, 400);
 });
@@ -258,5 +262,27 @@ test('the journal: money paid before the void moves to Customer Credit on the vo
   assert.equal(net('Customer Credit'), 700);
   assert.deepEqual(rows.filter((r) => r[2] === 'Owed back').map((r) => [r[0], r[4], r[5], r[6]]),
     [['2026-11-02', 'Accounts Receivable', '400.00', ''], ['2026-11-02', 'Customer Credit', '', '400.00']]);
+});
+
+test('cash flow counts money paid before the void as cash IN on its day; a refund of it is cash out; it agrees with the journal', () => {
+  const CF = require('../lib/cash-flow.js');
+  const R = require('../lib/invoice-reversal.js');
+  const { journalRowsFor } = require('../lib/journal-rows.js');
+  // 400 paid 1 Nov; voided 2 Nov; 300 more online 3 Dec; 400 refunded 5 Nov.
+  const o = job({ id: 'CFV', date: '2026-11-01', price: 300, paidAmount: 400, paidAt: '2026-11-01' });
+  R.voidInvoice(o, { now: '2026-11-02T00:00:00Z' });
+  P.recordRefundAfterVoid(o, { amount: 400, at: '2026-11-05', method: 'cash' }, [o]);
+  P.recordPayment(o, { amount: 700, paidAt: '2026-12-03' }, { settings: {}, received: true, orders: [o] });
+  assert.equal(o.paidAt, '2026-12-03', 'the receipt after the void moved paidAt');
+  const cf = CF.cashFlow({ orders: [o], expenses: [], endMonth: '2026-12', months: 2, settings: {} }, { revenueOf: (x) => +x.price || 0 });
+  const nov = cf.rows.find((r) => r.month === '2026-11');
+  const dec = cf.rows.find((r) => r.month === '2026-12');
+  assert.deepEqual([nov.collected, nov.paidOut], [400, 400], 'November nets 0, not −400');
+  assert.deepEqual([dec.collected, dec.paidOut], [300, 0]);
+  // The journal's Cash, month by month, is the same.
+  const rows = journalRowsFor(o, { orders: [o] });
+  const cashIn = (m) => rows.filter((r) => r[4] === 'Cash / Bank' && r[0].startsWith(m)).reduce((x, r) => x + (+r[5] || 0) - (+r[6] || 0), 0);
+  assert.equal(cashIn('2026-11'), nov.collected - nov.paidOut);
+  assert.equal(cashIn('2026-12'), dec.collected - dec.paidOut);
 });
 

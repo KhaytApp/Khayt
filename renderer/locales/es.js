@@ -899,6 +899,7 @@
   "pay.saved": "Pago registrado",
   "pay.cleared": "Pago recibido",
   "pay.clear_plan_first": "Hay cuotas de este pedido marcadas como cobradas. Desmárcalas primero en el plan de pagos y luego borra el pago.",
+  "pay.clear_voided": "El dinero recibido en una factura anulada no se puede borrar. Registra un reembolso en su lugar.",
   "pay.receivables": "Pendiente",
   "pay.outstanding": "Saldo pendiente",
   "pay.gift_card_credit": "Crédito de tarjeta de regalo aplicado",

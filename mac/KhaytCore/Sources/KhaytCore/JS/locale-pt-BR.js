@@ -900,6 +900,7 @@
   "pay.saved": "Pagamento registrado",
   "pay.cleared": "Pagamento removido",
   "pay.clear_plan_first": "Há parcelas deste pedido marcadas como recebidas. Desmarque-as primeiro no plano de pagamento e depois limpe o pagamento.",
+  "pay.clear_voided": "O valor recebido em uma fatura anulada não pode ser apagado. Registre um reembolso.",
   "pay.receivables": "Em aberto",
   "pay.outstanding": "Saldo em aberto",
   "pay.gift_card_credit": "Crédito de vale-presente aplicado",

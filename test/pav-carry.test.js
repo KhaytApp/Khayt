@@ -33,10 +33,26 @@ test('the shared vectors: owed back, excess, carried in and what Fix removes', (
   for (const c of V.cases) {
     const book = JSON.parse(JSON.stringify(c.jobs));
     const by = (id) => book.find((j) => j.id === id);
+    for (const a of (c.actions || [])) {
+      if (a.clearPayment) {
+        const before = JSON.stringify(by(a.clearPayment));
+        assert.equal(P.clearPayment(by(a.clearPayment)).refused, a.refused, `${c.name}: clearPayment refused`);
+        assert.equal(JSON.stringify(by(a.clearPayment)), before, `${c.name}: clearPayment changed nothing`);
+      }
+    }
     for (const [id, v] of Object.entries(c.expect.owedBack)) assert.equal(P.owedBackOf(by(id), book, { settings }), v, `${c.name}: owedBack ${id}`);
     for (const [id, v] of Object.entries(c.expect.excess)) assert.equal(P.carryExcessOf(by(id), book, { settings }), v, `${c.name}: excess ${id}`);
     for (const [id, v] of Object.entries(c.expect.carriedIn)) assert.equal(P.carriedInOf(by(id), { settings, orders: book }), v, `${c.name}: carriedIn ${id}`);
     for (const [id, ids] of Object.entries(c.expect.undo)) assert.deepEqual(P.carriesToUndo(by(id), book, { settings }).map((j) => j.id), ids, `${c.name}: undo ${id}`);
+    if (c.expect.cashFlow) {
+      const months = Object.keys(c.expect.cashFlow).sort();
+      const cf = CF.cashFlow({ orders: book, expenses: [], endMonth: months[months.length - 1], months: months.length, settings }, { revenueOf: (o) => +o.price || 0 });
+      for (const m of months) {
+        const row = cf.rows.find((r) => r.month === m);
+        assert.equal(row.collected, c.expect.cashFlow[m].collected, `${c.name}: ${m} collected`);
+        assert.equal(row.paidOut, c.expect.cashFlow[m].paidOut, `${c.name}: ${m} paidOut`);
+      }
+    }
   }
 });
 
