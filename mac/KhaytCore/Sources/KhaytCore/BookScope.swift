@@ -407,6 +407,13 @@ public enum BookScope {
         }
         let price = number(o["price"])
         guard price > 0.005 else { return false }
+        // Money carried onto it after a void counts as paid too (#2981 read):
+        // the carry stamped this "paid", and a job settled by one must not
+        // read as still owing. Only to CONFIRM a stored "paid" — this has no
+        // book to tell an effective carry from one that no longer counts, and
+        // the shared rule restamps the status when that changes.
+        var carried = 0.0
+        if case .object(let cf)? = o["carriedFrom"] { carried = number(cf["amount"]) }
         let paid = number(o["paidAmount"]) + number(o["giftCardDiscount"])
         // The stored status was worked out against what was BILLED (tax and
         // credit notes included), so it decides when present — except a
@@ -414,7 +421,7 @@ public enum BookScope {
         // status was stamped), which travels.
         if case .string(let status)? = o["paymentStatus"] {
             if status == "unpaid" || status == "partial" { return true }
-            if status == "paid" { return paid + 0.005 < price }
+            if status == "paid" { return paid + carried + 0.005 < price }
         }
         // No status: compare against the price with room for tax on top. A
         // tax-on-top shop paid exactly `price` still owes the tax, and a cut

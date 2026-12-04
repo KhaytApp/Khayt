@@ -33,7 +33,8 @@ import KhaytCore
 enum PhoneOutbound {
     /// The last `settings.network` the phone saw (review of #2638). A whole
     /// pull from Khayt Cloud can bring a copy of the book whose `settings`
-    /// carry no `network` (the Mac never syncs settings to the cloud), and
+    /// carry no `network` (the cloud keeps the shop's settings sealed but
+    /// never hands them down to a device, `lib/cloud-inbox.js`), and
     /// reading that as "never set" would turn a shop's switch off on this
     /// phone. A shop that turns the switch OFF writes `offline: false`, so a
     /// block that is present always wins; only an absent one is filled in.

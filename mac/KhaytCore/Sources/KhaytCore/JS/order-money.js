@@ -188,7 +188,7 @@
     return Math.max(
       0,
       orderDueRaw(o, ctx) - (+((o && o.paidAmount)) || 0)
-        - (+((o && o.giftCardDiscount)) || 0) - orderCreditedDueRaw(o, ctx),
+        - (+((o && o.giftCardDiscount)) || 0) - carriedRaw(o, ctx) - orderCreditedDueRaw(o, ctx),
     );
   }
 
@@ -202,6 +202,7 @@
       toBase(orderDueRaw(o, ctx))
         - toBase(+((o && o.paidAmount)) || 0)
         - toBase(+((o && o.giftCardDiscount)) || 0)
+        - toBase(carriedRaw(o, ctx))
         - toBase(orderCreditedDueRaw(o, ctx)),
     );
   }
@@ -296,12 +297,22 @@
    * notes — cover the price. A status written by the new rule says 'partial'
    * for the same figures, so nothing recorded from now on slips through.
    */
+  /**
+   * Money carried onto this job from a voided invoice (lib/order-payment.js carriedInOf, #2981):
+   * tendered like a gift card, in the job's own currency. 0 when the carry does not stand.
+   */
+  function carriedRaw(o, ctx) {
+    const P = global.KhaytOrderPayment;
+    if (P && typeof P.carriedInOf === 'function') return P.carriedInOf(o, ctx);
+    return 0;
+  }
+
   function settledBeforeTaxOnTop(o) {
     if (!o || typeof o !== 'object' || o.paidGross === true) return false;
     if (o.paymentStatus !== 'paid') return false;
     const price = +o.price || 0;
     if (price <= 0) return false;
-    const tendered = (+o.paidAmount || 0) + (+o.giftCardDiscount || 0) + orderCreditedRaw(o);
+    const tendered = (+o.paidAmount || 0) + (+o.giftCardDiscount || 0) + carriedRaw(o) + orderCreditedRaw(o);
     return tendered + 0.005 >= price;
   }
 
