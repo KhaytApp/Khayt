@@ -1,1 +1,2 @@
 - iPhone: void an invoice and issue a credit note from a job's More menu, as on the Mac: the same records on the job and the same credit-note paper, shared as a PDF. A credit note shows in the job's Money, and a voided job says so. For the phone that keeps the shop's book (the owner's).
+- iPhone: voiding a paid invoice, or crediting it in full, keeps what the customer had paid as owed back to them, the same as on the Mac and the computer.

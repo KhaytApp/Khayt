@@ -41,6 +41,8 @@ final class InvoiceReversalTests: XCTestCase {
                 job("Q-1", "quote", price: 90),
                 job("F-1", "completed", price: 0),
                 job("V-1", "completed", price: 50, ["voidedAt": .string("2026-11-30T10:00:00.000Z")]),
+                job("P-1", "completed", price: 120, ["paidAmount": .number(120), "paymentStatus": .string("paid"),
+                                                     "paidAt": .string("2026-11-29T09:00:00.000Z")]),
             ]),
             "clients": .array([.object(["id": .string("C-1"), "name": .string("Acme Robotics"), "phone": .string("+966500000000"), "rev": .number(1)])]),
             "wasteLog": .array([]),
@@ -129,6 +131,36 @@ final class InvoiceReversalTests: XCTestCase {
         } catch {
             XCTAssertEqual(error.localizedDescription, "Nothing is left to credit on this job.")
         }
+    }
+
+    // #2981 (Turki, Dec 4): what was paid before a void is OWED BACK, kept on
+    // the job as `paidAtVoid` by the shared rule, so a later clear cannot
+    // erase it. The phone writes the rule's whole job back: it must arrive.
+    private func owedBack(_ id: String) async throws -> Double {
+        guard case .array(let rows)? = try book.read()["printLog"] else { return 0 }
+        let facts = try await engine.carryFacts(rows, settings: [:], clients: [])
+        return facts[id]?.owedBack ?? 0
+    }
+
+    func testAPaidJobVoidedOnThePhoneOwesItsPaymentBack() async throws {
+        try await writer.voidInvoice(orderId: "P-1", reason: "Cancelled", logWaste: false, engine: engine,
+                                     wasteNote: "", refused: "already")
+        let j = try job("P-1")
+        XCTAssertEqual(j["paidAtVoid"], .number(120), "kept on the job")
+        XCTAssertEqual(j["paidAtVoidAt"], .string("2026-11-29T09:00:00.000Z"), "and the day it came in")
+        let back = try await owedBack("P-1")
+        XCTAssertEqual(back, 120, accuracy: 0.001)
+    }
+
+    func testOnlyACreditInFullOwesThePaymentBack() async throws {
+        try await writer.issueCreditNote(orderId: "P-1", amount: 20, reason: "", engine: engine, nothingLeft: "nothing")
+        XCTAssertNil(try job("P-1")["paidAtVoid"], "a part credit is not a void")
+        var back = try await owedBack("P-1")
+        XCTAssertEqual(back, 0, accuracy: 0.001)
+        try await writer.issueCreditNote(orderId: "P-1", amount: 100, reason: "", engine: engine, nothingLeft: "nothing")
+        XCTAssertEqual(try job("P-1")["paidAtVoid"], .number(120), "credited in full reads as voided")
+        back = try await owedBack("P-1")
+        XCTAssertEqual(back, 120, accuracy: 0.001)
     }
 
     func testTheWritesTravelToTheMac() async throws {
