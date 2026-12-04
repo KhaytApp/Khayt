@@ -144,6 +144,23 @@ struct PavCarryVectorTests {
         #expect(owed["N"] == 200)
     }
 
+    /// #2981 second read: KPI_SCRIPT's ctx had no book, so the dashboard's
+    /// outstanding counted a carried job's whole price.
+    @Test("the dashboard's outstanding nets a carry onto a job")
+    func kpiOutstandingNetsTheCarry() async throws {
+        let engine = try KhaytEngine()
+        let carried: JSONValue = .object([
+            "id": .string("N"), "status": .string("completed"), "price": .number(500), "currency": .string("SAR"),
+            "paidAmount": .number(0), "date": .string("2026-12-02"),
+            "carriedFrom": .object(["jobId": .string("V"), "amount": .number(300), "currency": .string("SAR"),
+                                    "id": .string("c1"), "at": .string("2026-12-03")])])
+        let k = try await engine.kpis(orders: [Self.voidedV, carried], clients: [],
+                                      settings: ["currency": .string("SAR")], range: "all", language: "en")
+        #expect(abs(k.outstanding - 200) < 0.005, "outstanding \(k.outstanding): the carry was not netted")
+        #expect(try await engine.paymentStatus(of: carried, orders: [Self.voidedV, carried]) == "partial")
+        #expect(try await engine.paymentStatus(of: carried) == "unpaid", "with no book a carry counts 0")
+    }
+
     @Test("a job a carry stamped paid does not read as owing")
     func bookScopeCarryIsPaid() {
         let carried: JSONValue = .object([

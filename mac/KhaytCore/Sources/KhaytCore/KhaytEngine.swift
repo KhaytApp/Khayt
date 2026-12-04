@@ -17317,8 +17317,11 @@ public actor KhaytEngine {
     ///
     /// The stored `paymentStatus` field is an answer that was true when it was
     /// written. This is the answer now, by the rule every report reads it with.
-    public func paymentStatus(of order: JSONValue) throws -> String {
-        try runtime.call("KhaytOrderPayment", "statusOf", [order], as: String.self)
+    /// `orders`: the whole book, so a carry onto the job counts as paid
+    /// (#2981). Empty: no carry counts.
+    public func paymentStatus(of order: JSONValue, orders: [JSONValue] = []) throws -> String {
+        try runtime.call2("KhaytOrderPayment.statusOf(ARG0, {orders: ARG1})",
+                          [order, .array(orders)], as: String.self)
     }
 
     /// Where recording a payment would reach outside the shop's own book.
@@ -17979,11 +17982,11 @@ private let INVOICE_SCRIPT = """
     orderCurrency: function (o) {
       // An EMPTY catalogue is no catalogue — it would distrust every code.
       var known = (currencies && Object.keys(currencies).length) ? currencies : null;
-      return globalThis.KhaytOrderMoney.orderCurrency(o, { settings: settings, clients: clients },
+      return globalThis.KhaytOrderMoney.orderCurrency(o, { settings: settings, clients: clients, orders: orders },
                                                        known);
     },
     clientCurrency: function (id) {
-      return globalThis.KhaytOrderMoney.clientCurrency(id, { settings: settings, clients: clients });
+      return globalThis.KhaytOrderMoney.clientCurrency(id, { settings: settings, clients: clients, orders: orders });
     },
     payStatus: function (o) {
       return globalThis.KhaytOrderPayment
@@ -18169,10 +18172,11 @@ private let PAYMENT_SCRIPT = """
   var order = ARG0, amount = ARG1, method = ARG2, paidAt = ARG3, today = ARG4;
   // `received`: money already in hand (a provider confirmed it). On a voided
   // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
+  var settings = ARG5 || {}, book = ARG7 || [];
   var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
-                                          { today: today, settings: ARG5 || {}, received: ARG6 === true,
+                                          { today: today, settings: settings, received: ARG6 === true,
                                             // The book: a carry onto this job counts as paid (#2981).
-                                            orders: ARG7 || [] });
+                                            orders: book });
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -18325,7 +18329,9 @@ private let MOVE_SCRIPT = """
 /// price a job the same way, and the same way the P&L does.
 private let KPI_SCRIPT = """
 (function () {
-  var ctx = { settings: ARG2, clients: ARG1 };
+  // The rows ARE the book (the Shop hands its whole printLog): the dashboard's
+  // outstanding nets a carry onto a job, as the desktop's does (#2981 read).
+  var ctx = { settings: ARG2, clients: ARG1, orders: ARG0 };
   // The currencies the shop knows, as the P&L is handed them: a job whose
   // code is not among them is read in its customer's currency there, and was
   // read at face value here — so the goal tile and the month's revenue at the
@@ -18351,7 +18357,7 @@ private let KPI_SCRIPT = """
         // desktop, which has the shelf as a global, priced them at today's.
         cost: globalThis.KhaytKpiRows.orderCost(o,
           { settings: ARG2, inventory: ARG6 || [], clients: ARG1, consumables: ARG7 || [],
-            known: known || undefined }),
+            known: known || undefined, orders: ARG0 }),
         outstanding: M.orderOwedBase(o, ctx, known)
       };
     },
