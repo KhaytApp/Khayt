@@ -282,6 +282,9 @@ test('the lifted record and the original agree, all forty-five fields', () => {
       recordA.paidGross = true;
       // And the deposit stored is the one taken (alpha.82 review).
       recordA.depositAmount = recordA.paidAmount;
+      // And it is the first entry of the job's payment log, dated the day the job was taken, so
+      // a statement for a range can date each payment (lib/order-payment.js, item 17).
+      if (recordA.paidAmount > 0) recordA.paymentLog = [{ at: recordA.date, amount: recordA.paidAmount, method: null }];
     }
     // AND A SECOND: the id carries a random tag, so two computers on one book
     // can never key two jobs alike; the number the original made it from is

@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "Aproxime o iPhone da etiqueta do carretel de filamento.";
 "nfc.read.success" = "Etiqueta lida com sucesso.";
 "nfc.write.title" = "Gravar em etiqueta NFC";
+"spool.add.nfc_after" = "Grave a etiqueta NFC pela página do carretel depois de salvá-lo, e um toque na etiqueta abre o carretel.";
 "nfc.write.intro" = "Codifique os dados deste carretel em um adesivo NTAG213+ em branco. Escolha o formato que sua impressora espera.";
 "nfc.write.standard" = "Padrão da etiqueta";
 "nfc.write.preview" = "Dados a gravar";

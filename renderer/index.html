@@ -7,6 +7,9 @@
   <title>Khayt</title>
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
+  <!-- features css: renderer/css/*.css, alphabetical (renderer/css/README.md) -->
+  <link rel="stylesheet" href="css/quote-form-materials.css" />
+  <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
   <link rel="stylesheet" href="themes/workbench/tokens.css" />
@@ -234,6 +237,8 @@
 
     <!-- ===================== DASHBOARD ===================== -->
     <section id="dashboard-tab" class="tab-content active" role="tabpanel" aria-labelledby="tabbtn-dashboard-tab" aria-hidden="false" tabindex="0">
+      <!-- Payment reminders due (renderer/operations-extras.js renderRemindersDue; Figma 221:151). -->
+      <div id="remindersDue"></div>
       <div id="dashboardContent"></div>
     </section>
 
@@ -1303,6 +1308,8 @@
              this screen to do is add a client; the other six are occasional. -->
         <div class="row gap8 wrap khayt-clients-actions">
           <input type="search" id="clientSearch" aria-label="Search clients" data-i18n-aria="a11y.search_clients" class="toolbar-search" data-i18n-placeholder="cl.search_ph">
+          <!-- Owes money (renderer/clients.js; Figma 221:151). Its words and count are drawn by renderClients. -->
+          <button type="button" class="chip" id="clientOwesChip" aria-pressed="false">Owes money</button>
           <button class="btn primary small" id="btnAddClient"><span data-khayt-icon="plus"></span> <span data-i18n="cl.add">Add Client</span></button>
           <details class="ovf">
             <summary class="btn ghost small icon" role="button" aria-label="More client actions" data-i18n-title="common.more" title="More actions"><span data-khayt-icon="more" data-icon-size="16"></span></summary>
@@ -1318,10 +1325,17 @@
         </div>
       </div>
       <div class="card" id="clientsTableWrap" style="margin-top: 12px;">
+        <!-- Ticked customers: Tag… and Clear (renderer/clients.js renderClientBulkBar). -->
+        <div id="clientBulkBar" class="cl-bulk-bar" hidden>
+          <span data-cl-bulk-count></span>
+          <button type="button" class="btn small" id="btnClientTag" data-i18n="cl.tag_btn">Tag…</button>
+          <button type="button" class="btn small ghost" id="btnClientSelClear" data-i18n="cl.sel_clear">Clear</button>
+        </div>
         <div class="table-wrap">
           <table id="clientsTable">
             <thead>
               <tr>
+                <th class="cl-sel"><input type="checkbox" id="clientSelectAll" aria-label="Select all shown" data-i18n-aria="cl.select_all"></th>
                 <th data-i18n="cl.name" data-sort="name" style="cursor:pointer;user-select:none;">Name</th>
                 <th data-i18n="cl.phone">Phone</th>
                 <th data-i18n="cl.orders" data-sort="orders" style="cursor:pointer;user-select:none;">Orders</th>

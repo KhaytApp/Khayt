@@ -19,7 +19,7 @@ final class MacDeltaReplyTests: XCTestCase {
         book = CompanionBook(directory: dir)
         DeltaMac.reply = #"{"applied":1,"skipped":0,"removed":0}"#
         DeltaMac.store = nil
-        DeltaMac.asked = []
+        DeltaMac.asked = []; DeltaMac.duringDeltas = nil
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
     }
 
@@ -265,6 +265,23 @@ final class MacDeltaReplyTests: XCTestCase {
         XCTAssertEqual(shown["notes"], .string("green"), "the Mac's copy is the one shown")
     }
 
+    /// #2965 read: a loss said while the deltas are on their way (the live
+    /// channel's cloud round) is heard by the send, and the Mac's measure
+    /// after does not say the same record again.
+    func testALossSaidMidSendIsNotSaidAgain() async throws {
+        var theirs = try bookWithOneClientEdit()
+        var base = theirs; base["notes"] = .string("blue"); base["rev"] = .number(1)
+        theirs["notes"] = .string("green")
+        theirs["updatedAt"] = .string("2099-01-01T00:00:00.000Z")
+        try macHolds(theirs)
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = try cloudClient(holding: base)
+        DeltaMac.duringDeltas = { [weak api] in api?.noteNotKept(["clients/C-1"]) }
+        defer { DeltaMac.duringDeltas = nil; api.setCloudForTesting(nil); restore() }
+        do { try await api.sendPendingChanges() } catch {}
+        XCTAssertEqual(api.notKeptCount, 1, "the loss said mid-send was counted again by the Mac's measure")
+    }
+
     /// #2933 D1: a round that sends nothing (a viewer's sign-in reads only)
     /// does not settle the skip: the Mac's book is pulled, the loss said,
     /// and the edit does not skip again at every send.
@@ -403,11 +420,17 @@ final class DeltaMac: URLProtocol, @unchecked Sendable {
     /// `GET /api/store`'s envelope; nil answers 404.
     nonisolated(unsafe) static var store: Data?
     nonisolated(unsafe) static var asked: [String] = []
+    /// Run on the main actor while `POST /api/store/deltas` is in flight,
+    /// before it is answered: something else saying a loss mid-send.
+    nonisolated(unsafe) static var duringDeltas: (@MainActor () -> Void)?
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-deltas.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
         Self.asked.append("\(request.httpMethod ?? "GET") \(request.url?.path ?? "")")
+        if request.url?.path == "/api/store/deltas", let during = Self.duringDeltas {
+            DispatchQueue.main.sync { MainActor.assumeIsolated { during() } }
+        }
         var status = 200, body = Data(Self.reply.utf8)
         if request.url?.path == "/api/store" {
             if let store = Self.store { body = store } else { status = 404; body = Data(#"{"error":"Not found"}"#.utf8) }

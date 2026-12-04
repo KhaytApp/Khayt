@@ -277,10 +277,12 @@
     if (!order || typeof openFormModal !== 'function') return;
     // The canonical set waste.js already labels and filters by. Inventing a category
     // here would put a value in wasteLog that the waste screen cannot name.
-    const FAILURE_TYPES = ['bed_adhesion', 'nozzle_jam', 'warping', 'stringing',
-      'operator_error', 'design_issue', 'power_failure', 'material_quality', 'other'];
+    // The shared list (lib/qc-failure.js), so a type added there is offered here too.
+    const FAILURE_TYPES = (typeof KhaytQcFailure !== 'undefined' && Array.isArray(KhaytQcFailure.FAILURE_TYPES))
+      ? KhaytQcFailure.FAILURE_TYPES.slice()
+      : ['bed_adhesion', 'nozzle_jam', 'warping', 'stringing', 'operator_error', 'design_issue', 'power_failure', 'material_quality', 'other'];
     const FALLBACK = {
-      bed_adhesion: 'Bed adhesion', nozzle_jam: 'Nozzle jam', warping: 'Warping',
+      bed_adhesion: 'Bed adhesion', nozzle_jam: 'Nozzle jam', warping: 'Warping', layer_shift: 'Layer shift',
       stringing: 'Stringing', operator_error: 'Operator error', design_issue: 'Design issue',
       power_failure: 'Power failure', material_quality: 'Material quality', other: 'Other',
     };

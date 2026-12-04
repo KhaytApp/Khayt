@@ -1986,6 +1986,24 @@ function wireEvents() {
     clearTimeout(clientSearchTimer);
     clientSearchTimer = setTimeout(() => { clientSearchTimer = null; renderClients(); }, 150);
   });
+  // Owes money, the tick column and the bulk Tag… (Dec 3 review, item 17; Figma 221:151).
+  $('#clientOwesChip')?.addEventListener('click', () => toggleClientOwes());
+  $('#clientsTable')?.addEventListener('change', (e) => {
+    const one = e.target.closest('[data-cl-sel]');
+    if (one) { selectClients([one.dataset.clSel], one.checked); return; }
+    if (e.target.id === 'clientSelectAll') {
+      const shown = [...document.querySelectorAll('#clientsTable tbody [data-cl-sel]')];
+      shown.forEach((b) => { b.checked = e.target.checked; });
+      selectClients(shown.map((b) => b.dataset.clSel), e.target.checked);
+    }
+  });
+  $('#btnClientTag')?.addEventListener('click', () => openClientTagDialog());
+  $('#btnClientSelClear')?.addEventListener('click', () => {
+    selectClients(null, false);
+    const all = document.getElementById('clientSelectAll');
+    if (all) all.checked = false;
+    renderClients();
+  });
   // Sortable client table headers (mirrors the orders-log pattern)
   $('#clientsTable thead')?.addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');
