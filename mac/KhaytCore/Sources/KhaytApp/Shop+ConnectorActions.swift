@@ -181,6 +181,7 @@ extension Shop {
         case .declined(let said):
             return (false, Self.declinedText(entry: entry, said: said, words: words))
         case .sent(let values):
+            recordConnectorSend(.sent(values), id: button.entryId)
             if case .object(let v) = values, !v.isEmpty {
                 let id = attach == "order" ? jobId : clientKey
                 guard let id, await writeConnectorValues(entry: entry, attach: attach, recordId: id, values: values) else {
@@ -190,7 +191,9 @@ extension Shop {
             return (true, words.callIt("plg.sent"))
         case .unconfirmed(let keys):
             // Accepted, but without the order number the button promises: not
-            // something the shop should take as done.
+            // something the shop should take as done. The data did go, so it
+            // is "Last sent" (`countsAsSent`).
+            recordConnectorSend(.unconfirmed(keys), id: button.entryId)
             return (false, words.callIt("plg.sent_unconfirmed",
                                         ["name": .string(Self.connectorName(entry, words: words)),
                                          "field": .string(Self.fieldLabel(entry: entry, key: keys.first ?? "", words: words))]))
@@ -552,6 +555,7 @@ extension Shop {
                                                now: Date(), delivery: item.delivery)
         // v1.1: an event whose manifest gives it a `response` fills the job's
         // own fields from the reply, as a button's does.
+        recordConnectorSend(outcome, id: item.id)
         if case .sent(let values) = outcome, case .object(let v) = values, !v.isEmpty {
             _ = await writeConnectorReplies(entry: entry, replies: [ConnectorReply(jobId: item.orderId, values: values)])
         }

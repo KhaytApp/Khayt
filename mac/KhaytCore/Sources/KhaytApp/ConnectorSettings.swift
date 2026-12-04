@@ -18,6 +18,8 @@ struct ConnectorSettings: View {
     @State private var result: String?
     @State private var keys: [String: [String: String]] = [:]
     @State private var removing: ConnectorRow?
+    /// The installed connector whose "What it sends" is open.
+    @State private var whatItSends: ConnectorRow?
     /// Settings being typed, per connector: key → text ("true"/"" for a box).
     @State private var drafts: [String: [String: String]] = [:]
     /// The update sheet, opened only from Review update.
@@ -75,6 +77,9 @@ struct ConnectorSettings: View {
                 }
             }
         }
+        .shopSheet(item: $whatItSends) { row in
+            ConnectorWhatItSendsSheet(shop: shop, entry: shop.anyConnectorEntry(row.id), name: row.name, id: row.id)
+        }
         .task(id: shop.settingsValue) { await reload() }
         .onChange(of: shop.devConnectorsRev) { Task { await reload() } }
         .onChange(of: devMode) { Task { await reload() } }
@@ -106,6 +111,17 @@ struct ConnectorSettings: View {
             if row.dev {
                 Label(shop.words.callIt("plg.dev_badge"), systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Khayt.attention)
+            }
+            // When it last sent from this Mac, and what it sends, read-only
+            // (v1.1, Figma 283:221 C/D).
+            HStack(spacing: 10) {
+                Text(Shop.lastSentText(shop.connectorLastSent(row.id), words: shop.words))
+                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Spacer()
+                if row.state != "invalid" {
+                    Button(shop.words.callIt("plg.what_it_sends")) { whatItSends = row }
+                        .controlSize(.small)
+                }
             }
             if let w = row.update.withdrawn {
                 Text(shop.words.callIt("plg.upd_revoked", ["v": .string(w.version)]) + (w.reason.isEmpty ? "" : " " + w.reason))

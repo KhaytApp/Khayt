@@ -4464,5 +4464,7 @@
  "mac.inv_void_stamp": "CANCELADA",
  "mac.inv_email": "E-mail",
  "mac.inv_print_again": "Imprimir de novo",
- "mac.inv_credit_up_to": "{title} (até {amount})"
+ "mac.inv_credit_up_to": "{title} (até {amount})",
+ "mac.plg_sends_key": "Seu {name} (a chave em si nunca é exibida)",
+ "mac.plg_what_unavailable": "Os detalhes deste conector não estão disponíveis agora."
 }

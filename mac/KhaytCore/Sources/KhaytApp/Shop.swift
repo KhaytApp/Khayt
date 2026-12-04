@@ -3698,6 +3698,8 @@ final class Shop {
     var reachesOutOnLoad = true
     /// Bumped on every write to the dev connectors, which the book's reload never sees.
     var devConnectorsRev = 0
+    /// Bumped when a connector's "Last sent" time is written or pruned.
+    var connectorSentRev = 0
     /// How a connector's POST leaves this Mac. Nil is `WebhookClient`; tests
     /// put a stand-in here so no request reaches the network.
     var connectorPost: Shop.ConnectorPost?
