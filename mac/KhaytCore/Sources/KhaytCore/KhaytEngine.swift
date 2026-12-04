@@ -1309,6 +1309,11 @@ public actor KhaytEngine {
         "plugin-host",
         "plugin-update",
         "plugin-update-sheet",
+        // What a converted model keeps of its original — the shop's photo,
+        // tags, group, source and licence; never its file's ids, hashes,
+        // sizes or print history. The desktop converts into the library too,
+        // and the two must keep the same fields. Reads nothing else.
+        "conversion-carry",
     ]
 
     /// The languages whose strings are bundled: all nine the other app speaks.

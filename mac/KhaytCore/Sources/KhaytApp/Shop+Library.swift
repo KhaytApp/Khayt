@@ -1275,9 +1275,15 @@ extension Shop {
             // BY THE ID THE IMPORT HANDED BACK. Looked up by title, the first
             // model of that name won — an older conversion, or the original
             // itself, which was then put aside as superseded by itself.
+            // The original's photo, tags and details onto the copy, before it
+            // can be superseded (`Shop+ConversionCarry`).
+            var carried = false
+            if landed, let addedId { carried = await carryConversion(from: file, to: addedId) }
             if replaceOriginal, landed, let addedId, addedId != file.id,
                files.contains(where: { $0.id == addedId }) {
-                await supersede(file, with: addedId)
+                await supersede(file, with: addedId)       // reloads
+            } else if carried {
+                await load(self.source)
             }
 
             convertNote = words.callIt(landed ? "mac.converted_into_library" : "mac.converted", [
@@ -1328,6 +1334,7 @@ extension Shop {
             let results = try await Converter.convertPlates(source, into: folder, options: options,
                                                             bindMeshes: bindMeshes, engine: engine)
             var saved = 0
+            var carriedAny = false
             var problems: [String] = []
             for result in results {
                 guard let url = result.url else {
@@ -1338,7 +1345,10 @@ extension Shop {
                 }
                 saved += 1
                 // A failed import is not a failed conversion, as for one file.
-                do { _ = try await LibraryImport.add(url, shop: self, keepOriginal: true) }
+                do {
+                    let added = try await LibraryImport.add(url, shop: self, keepOriginal: true)
+                    if await carryConversion(from: file, to: added.id) { carriedAny = true }
+                }
                 catch let refusal as LibraryImport.Failure { problems.append(refusal.said(words)) }
                 catch { problems.append(self.said(error)) }
             }
@@ -1347,6 +1357,7 @@ extension Shop {
                 "n": .string(Money.quantity(Double(results.count), decimals: 0)),
                 "folder": .string(folder.lastPathComponent)])
             if !problems.isEmpty { convertProblem = problems.joined(separator: "\n") }
+            if carriedAny { await load(self.source) }
         } catch let refusal as Converter.Failure {
             convertProblem = refusal.said(words)
         } catch {
