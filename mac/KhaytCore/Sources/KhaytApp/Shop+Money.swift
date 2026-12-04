@@ -929,9 +929,19 @@ extension Shop {
     @discardableResult
     func recordPayment(_ id: Order.ID, amount: Double, method: String, paidAt: Date) async -> Bool {
         guard permitted("invoicing", "edit") else { return false }
+        // A voided invoice takes no payment, from any door — the menu, the
+        // row's menu, Go To, the sheet (#2954 read). Asked again on the live
+        // book inside the write below.
+        if orders.first(where: { $0.id == id })?.voided == true {
+            moveProblem = words.callIt("inv.already_voided")
+            return false
+        }
         var owed: [KhaytEngine.WebhookDelivery] = []
         var mail: OrderEmail?
         let wrote = await writeToOneOrder(id, named: words.callIt("pay.modal_title"), as: .person("invoicing", "edit")) { order, engine, root in
+            if Self.invoiceVoided(order) {
+                throw MoveRefused(sentence: self.words.callIt("inv.already_voided"))
+            }
             let settings = Self.settings(root)
             let clients = Self.rows(root, "clients")
             let reaches = (try? await engine.paymentOutbound(

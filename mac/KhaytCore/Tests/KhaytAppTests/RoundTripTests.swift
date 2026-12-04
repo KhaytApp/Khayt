@@ -743,6 +743,7 @@ struct RoundTripTests {
         "saveConnectorFields": "writes only a connector's own values under record.plugins, through lib/plugin-host.js withFieldValues; ConnectorActionTests.reply proves only declared fields land and the rev goes up",
         "saveConnectorKeys": "never writes the book: puts a connector's keys in this Mac's Keychain, one item per declared name; ConnectorInstallTests.keys proves only declared names are kept and none reach the book",
         "saveInstead": "Send Feedback's fallback: writes a zip to Downloads; reads the book, never writes it",
+        "saveInvoicePdf": "never writes the book: copies the invoice PDF the engine rendered to a file the shop picks in a save panel; no record is opened or re-encoded",
         "saveLocation": "sets name and address on the stored record in place (Shop.writeLocation) and never re-encodes it; LocationsTests.editKeepsFields proves every other field survives",
         "saveQuoteFormEmbed": "never writes the book: PUTs {enabled, origins} to the cloud and shows what the cloud answers; QuoteFormEmbedTests covers the body and the answer",
         "saveQuoteFormFooter": "never writes the book: the caller of QuoteFormEmbed.saveFooter, gated, and shows what the cloud answers",

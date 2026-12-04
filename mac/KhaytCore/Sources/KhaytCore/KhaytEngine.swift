@@ -1314,6 +1314,10 @@ public actor KhaytEngine {
         // sizes or print history. The desktop converts into the library too,
         // and the two must keep the same fields. Reads nothing else.
         "conversion-carry",
+        // Which files of an import are ONE print, from names alone (Turki,
+        // Dec 4: a 60-part Charmander imported as 60 models). The desktop's
+        // folder and zip import run the same plan. Reads nothing else.
+        "import-grouping",
     ]
 
     /// The languages whose strings are bundled: all nine the other app speaks.
@@ -9034,6 +9038,19 @@ public actor KhaytEngine {
     }
 
     /// The consent screen: one row per host, with the fields that go there.
+    /// The maker's own privacy policy and terms (v1.1, Figma 283:221 A/D):
+    /// `KhaytPluginManifest.policyLinks`, each an https URL or nil. `given`
+    /// false for a manifest signed before the fields existed.
+    public struct PolicyLinks: Decodable, Sendable, Equatable {
+        public let privacy: String?
+        public let terms: String?
+        public let given: Bool
+    }
+
+    public func pluginPolicyLinks(_ manifest: JSONValue) throws -> PolicyLinks {
+        try runtime.call2("globalThis.KhaytPluginManifest.policyLinks(ARG0)", [manifest], as: PolicyLinks.self)
+    }
+
     public func pluginConsentRows(_ manifest: JSONValue) throws -> [JSONValue] {
         try runtime.call2("globalThis.KhaytPluginManifest.consentRows(ARG0)", [manifest], as: [JSONValue].self)
     }
@@ -9968,13 +9985,30 @@ public actor KhaytEngine {
         try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0)", [order], as: Double.self)
     }
 
-    /// Issue a credit note — `lib/invoice-reversal.js creditNote`.
+    /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
+    /// paper's snapshot AS ISSUED (`note.issued`, #2977), so "Print again"
+    /// reprints this paper and not one re-derived from the job, the customer
+    /// and the settings as they are later. `issued` is what the Mac prints the
+    /// note with (customer, contact, numbers, symbol, job, shop name); the
+    /// title (`creditNoteTitleKey`), the second-language decision
+    /// (`creditNoteSecondLanguage`) and the reversed invoice's date are added
+    /// here by the shared rules, as the desktop adds them. Nil `issued`: no
+    /// snapshot (an older caller).
     public func creditNote(_ order: JSONValue, amount: Double, reason: String, now: Date,
-                           id: String) throws -> CreditIssued {
-        try runtime.call2(
-            "(function (o) { var r = KhaytInvoiceReversal.creditNote(o, { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4 });"
-          + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null }; })(ARG0)",
-            [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id)],
+                           id: String, issued: [String: String]? = nil,
+                           settings: [String: JSONValue] = [:], language: String = "en") throws -> CreditIssued {
+        let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
+        return try runtime.call2(
+            "(function (o, s, lang, kept) { var R = KhaytInvoiceReversal, issued = null;"
+          + " if (kept) { issued = {};"
+          + "   Object.keys(kept).forEach(function (k) { issued[k] = kept[k]; });"
+          + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
+          + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
+          + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
+          + " var r = R.creditNote(o, { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued });"
+          + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null }; })(ARG0, ARG5, ARG6, ARG7)",
+            [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id),
+             .object(ruleSettings(settings)), .string(language), kept],
             as: CreditIssued.self)
     }
 
@@ -9983,15 +10017,18 @@ public actor KhaytEngine {
     public func creditNoteHtml(order: JSONValue, note: JSONValue, settings: [String: JSONValue],
                                language: String, shopName: String, currencySymbol: String,
                                invoiceNumber: String, jobRef: String, clientName: String,
-                               clientSub: String, today: String) throws -> InvoiceDocument {
+                               clientSub: String, today: String, reprint: Bool = false) throws -> InvoiceDocument {
         ensureLocale(language)
         if case .string(let second)? = settings["invoiceSecondLang"] { ensureLocale(second) }
+        // The second language a note KEPT at issue may not be today's.
+        if case .object(let n) = note, case .object(let kept)? = n["issued"],
+           case .string(let second)? = kept["secondLang"], second != "none" { ensureLocale(second) }
         return try runtime.call2(CREDIT_NOTE_SCRIPT,
             [order, note, .object(settings), .string(language),
              .object(["shopName": .string(shopName), "currencySymbol": .string(currencySymbol),
                       "invoiceNumber": .string(invoiceNumber), "jobRef": .string(jobRef),
                       "clientName": .string(clientName), "clientSub": .string(clientSub),
-                      "today": .string(today)])],
+                      "today": .string(today), "reprint": .bool(reprint)])],
             as: InvoiceDocument.self)
     }
 
@@ -17515,13 +17552,25 @@ public actor KhaytEngine {
     public struct CarryRemoved: Decodable, Sendable {
         public let order: JSONValue
         public let removed: JSONValue?
+        /// `no_time` when no moment was given: an undated removal cannot be
+        /// placed in the books (journal follow-up, Dec 4), so nothing moved.
+        public let error: String?
     }
 
+    /// `lib/order-payment.js removeCarry`: the carry comes off the job and is
+    /// APPENDED to its `carriesRemoved` with `removedAt = now` — never
+    /// rewritten, so the books can place it. No `now`: nothing is removed.
     public func removeCarry(_ job: JSONValue, settings: [String: JSONValue],
-                            orders: [JSONValue] = []) throws -> CarryRemoved {
-        try runtime.call2("(function (j, s, b) { var r = KhaytOrderPayment.removeCarry(j, {settings: s, orders: b});"
-                        + " return { order: j, removed: r.removed || null }; })(ARG0, ARG1, ARG2)",
-                          [job, .object(ruleSettings(settings)), .array(orders)], as: CarryRemoved.self)
+                            orders: [JSONValue] = [], now: String) throws -> CarryRemoved {
+        try runtime.call2("(function (j, s, b, n) { var r = KhaytOrderPayment.removeCarry(j, {settings: s, orders: b, now: n});"
+                        + " return { order: j, removed: r.removed || null, error: r.error || null }; })(ARG0, ARG1, ARG2, ARG3)",
+                          [job, .object(ruleSettings(settings)), .array(orders), now.isEmpty ? .null : .string(now)],
+                          as: CarryRemoved.self)
+    }
+
+    /// `lib/record-delete.js canDeleteOrder(order).reason`: nil when it may go.
+    public func deleteReason(order: JSONValue) throws -> String? {
+        try runtime.call2("KhaytRecordDelete.canDeleteOrder(ARG0).reason || null", [order], as: String?.self)
     }
 
     /// The jobs whose carries Fix takes off, newest first — `carriesToUndo`.
@@ -18158,7 +18207,10 @@ private let CREDIT_NOTE_SCRIPT = """
     },
     settings: settings, shopName: x.shopName, logo: logo, BRAND_MARK_SVG: '',
     currencySymbol: esc(x.currencySymbol), invoiceNumber: x.invoiceNumber, jobRef: x.jobRef,
-    clientName: x.clientName, clientSub: x.clientSub, today: x.today
+    clientName: x.clientName, clientSub: x.clientSub, today: x.today,
+    // "Print again": a note WITHOUT a snapshot says it is reprinted from
+    // current details (#2977); a first print is never marked.
+    reprint: x.reprint === true
   });
 })()
 """

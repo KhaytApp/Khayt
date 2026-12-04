@@ -48,6 +48,28 @@ final class CarryBookGuardTests: XCTestCase {
         XCTAssertTrue(missing.isEmpty, "no book handed to the money rules:\n" + missing.joined(separator: "\n"))
     }
 
+    /// Taking a carry off is appended to the job's `carriesRemoved` with
+    /// the time it happened (journal-append-only): the rule refuses without
+    /// `ctx.now` (`no_time`) and changes nothing. A phone call that forgot it
+    /// would fail every time, so every call must pass `now:`.
+    func testEveryRemoveCarryCallSaysWhen() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion")
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+        var missing: [String] = []
+        for case let url as URL in walker where url.pathExtension == "swift" {
+            let source = try String(contentsOf: url, encoding: .utf8)
+            for call in Self.callTexts(source, name: "removeCarry") where !call.contains("now:") {
+                missing.append("\(url.lastPathComponent): \(call.prefix(90))")
+            }
+        }
+        XCTAssertTrue(missing.isEmpty, "removeCarry without the time:\n" + missing.joined(separator: "\n"))
+        // The reader catches one that forgets it.
+        let found = Self.callTexts("try engine.removeCarry(job, settings: s,\n  orders: rows)", name: "removeCarry")
+        XCTAssertEqual(found.count, 1)
+        XCTAssertFalse(found[0].contains("now:"))
+    }
+
     /// The papers take the book on their inputs rather than on a call.
     func testThePapersAreHandedTheBook() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
