@@ -36,11 +36,11 @@ test('the desktop passes settings to cash flow, caps the payment form by cashDue
   const at = a.indexOf('KhaytCashFlow.cashFlow({');
   assert.match(a.slice(at, at + 300), /settings,/);
   const f = r('order-flows.js');
-  assert.match(f, /KhaytOrderPayment\.cashDue\(order, \{ settings \}\)\.cash/);
+  assert.match(f, /KhaytOrderPayment\.cashDue\(order, \{ settings(, orders: printLog)? \}\)\.cash/);
   // The re-price on a discount / shipping / extras edit is lib/order-edit.js
   // `repriceTerms` now (the Mac's editor runs it too); the desktop hands it
   // the settings, and the rule caps by the billed gross and re-reads status.
-  assert.match(f, /EditRules\(\)\.repriceTerms\(order, \{[\s\S]*?\}, \{ settings \}\);/);
+  assert.match(f, /EditRules\(\)\.repriceTerms\(order, \{[\s\S]*?\}, \{ settings(, orders: printLog)? \}\);/);
   const e = fs.readFileSync(path.join(__dirname, '..', 'lib', 'order-edit.js'), 'utf8');
   const rt = e.slice(e.indexOf('function repriceTerms'));
   assert.match(rt, /Money\.orderGrossRaw\(order, settingsCtx\)/);

@@ -1989,7 +1989,7 @@ final class KhaytAPIClient: ObservableObject {
         var settings: [String: JSONValue] = [:]
         if case .object(let st)? = try? book.read()["settings"] { settings = st }
         guard let engine = try? await reader.sharedEngine(),
-              let due = try? await engine.cashDue(order: .object(order), settings: settings) else { return nil }
+              let due = try? await engine.cashDue(order: .object(order), settings: settings, orders: rows) else { return nil }
         return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash)
     }
 
