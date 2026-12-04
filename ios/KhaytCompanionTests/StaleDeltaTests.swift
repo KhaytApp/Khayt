@@ -21,7 +21,7 @@ final class StaleDeltaTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         StaleMac.reset()
-        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.en)
     }
 
@@ -29,7 +29,7 @@ final class StaleDeltaTests: XCTestCase {
         if let saved, let s = settings {
             (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
         }
-        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.system)
         StaleMac.reset()
         try? FileManager.default.removeItem(at: dir)
@@ -150,6 +150,29 @@ final class StaleDeltaTests: XCTestCase {
         XCTAssertEqual(try local("C-2")?["notes"], .string("phone"))
         XCTAssertNotNil(try local("C-3"))
         XCTAssertEqual(api.notKeptNames, ["Sara"], "named once, not once a round")
+    }
+
+    /// Review Dec 4: the names are one shop's. Another Mac paired (its
+    /// identity differs) never shows them; unpairing clears them, and what is
+    /// stored is the names alone.
+    func testTheNamesAreOneShopsAndClearedWithIt() async throws {
+        try phoneWithEdits()
+        try macHolds([Self.client("C-1", "Sara", notes: "paid on the Mac", rev: 2),
+                      Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, Self.stale409), (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        let identity = settings?.macIdentityKey ?? ""
+        defer { settings?.macIdentityKey = identity }
+        settings?.macIdentityKey = "shop-A"
+        _ = try? await api.sendPendingChanges()
+        XCTAssertEqual(UserDefaults.standard.stringArray(forKey: KhaytAPIClient.notKeptNamesKey), ["Sara"], "names only")
+        XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer.named", "Sara"))
+        settings?.macIdentityKey = "shop-B"
+        XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer", api.notKeptCount), "another shop: no names")
+        settings?.macIdentityKey = "shop-A"
+        api.unpair()
+        XCTAssertNil(api.notKeptOnMac)
+        XCTAssertNil(UserDefaults.standard.stringArray(forKey: KhaytAPIClient.notKeptNamesKey)?.first)
     }
 
     func testTheReplyIsReadSafely() {

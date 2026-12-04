@@ -373,7 +373,7 @@ final class KhaytAPIClient: ObservableObject {
     var notKeptOnMac: String? {
         guard notKeptCount > 0 else { return nil }
         // By name when the Mac said which (a stale send, 409): what to redo.
-        if !notKeptNames.isEmpty {
+        if !notKeptNames.isEmpty, notKeptNamesShop == settings.macIdentityKey {
             return L10n.format("sync.mac_newer.named", notKeptNames.formatted(.list(type: .and).locale(L10n.locale)))
         }
         return L10n.format("sync.mac_newer", notKeptCount)
@@ -385,13 +385,24 @@ final class KhaytAPIClient: ObservableObject {
         didSet { UserDefaults.standard.set(notKeptNames, forKey: Self.notKeptNamesKey) }
     }
     nonisolated static let notKeptNamesKey = "khayt.notKeptNames"
+    /// Whose names they are: the paired Mac's identity when they were said.
+    /// Names are shown only to the same shop (review Dec 4): one shop's
+    /// customers never appear on another's banner, whatever path changed it.
+    private var notKeptNamesShop: String {
+        get { UserDefaults.standard.string(forKey: Self.notKeptNamesShopKey) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: Self.notKeptNamesShopKey) }
+    }
+    nonisolated static let notKeptNamesShopKey = "khayt.notKeptNamesShop"
     nonisolated static let notKeptNamesCeiling = 12
     /// Named, every one; counted only where not already counted (the
     /// pull's own fold counts the records it took the Mac's copy of).
     func noteNotKept(_ dropped: [BookReader.Dropped]) {
         guard !dropped.isEmpty else { return }
         let named = dropped.map { $0.deleted ? L10n.format("sync.deleted_on_mac", $0.name) : $0.name }
-        notKeptNames = Array((notKeptNames + named).suffix(Self.notKeptNamesCeiling))
+        let shop = settings.macIdentityKey
+        let kept = notKeptNamesShop == shop ? notKeptNames : []
+        notKeptNames = Array((kept + named).suffix(Self.notKeptNamesCeiling))
+        notKeptNamesShop = shop
         let counted = saidNotKept ?? []
         noteNotKept(Set(dropped.map(\.key)).subtracting(counted))
     }
@@ -414,7 +425,7 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static func storedNotKept(_ defaults: UserDefaults = .standard) -> Int {
         min(max(defaults.integer(forKey: notKeptKey), 0), notKeptCeiling)
     }
-    func dismissNotKept() { notKeptCount = 0; notKeptNames = [] }
+    func dismissNotKept() { notKeptCount = 0; notKeptNames = []; notKeptNamesShop = "" }
 
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
@@ -695,7 +706,7 @@ final class KhaytAPIClient: ObservableObject {
         // Another book: no unanswered route action of the last one goes on.
         PendingRoutes.clearAll()
         // Another book: what the last one did not keep is not this one's (#2933 D3).
-        notKeptCount = 0
+        dismissNotKept()
         try book.replaceBaseline(with: store)
         try book.replaceLibrary(SampleShop.library())
         settings.host = ""
@@ -1586,7 +1597,7 @@ final class KhaytAPIClient: ObservableObject {
     /// the one that registered them — so the phone is unpaired at once and
     /// the network catches up behind it.
     func unpair() {
-        notKeptCount = 0
+        dismissNotKept()
         let session = cloud
         let push = liveActivityPush
         signOutOfCloud()
@@ -4009,6 +4020,8 @@ extension KhaytAPIClient {
         if !floorTracesForgotten {
             floorTracesForgotten = true
             forgetTraces()
+            // Names customers too, and a floor phone shows none of them.
+            notKeptNames = []
         }
         // The book itself waits for its edits to be sent, and goes the moment
         // they are (`refreshEverywhere` asks again right after a send).
