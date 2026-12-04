@@ -1,5 +1,5 @@
 {
-  "about": "Money after a void: owed back, refunds and carries (#2981 redesign). Both apps read this file: lib/order-payment.js (test/pav-carry.test.js) and the Mac. A carry is ONE fact on the NEW job (carriedFrom); what the voided job still owes back is receipts − refunds − the carries of LIVE jobs pointing at it. 'expect' gives, per job id: owedBack (owedBackOf), excess (carryExcessOf), carriedIn (carriedInOf), and undo (carriesToUndo: the job ids whose carry Fix removes, newest first). #2981 second read: ONE rule, effectiveCarry, for both sides: a carry counts only if the old job is in the book and voided, and the old job, the carry and the new job share one non-empty currency; then no more than the new job still has to cover without it. Owed back (Turki, Dec 4) is EVERYTHING received on the voided job, before the void (paidAtVoid, or for an older record paidAmount less paidAfterVoid.amount) and after it (paidAfterVoid.amount), less the refunds recorded and the carries that count, never below 0. A credit note does not reduce it. Optional per case: `actions`, run in order before the expectations: { clearPayment: <job id>, refused: <reason> } (clearPayment on that job must be refused with that reason, and change nothing); and `expect.cashFlow` ({ \"YYYY-MM\": { collected, paidOut } } from lib/cash-flow.js with these jobs only, untaxed, SAR).",
+  "about": "Money after a void: owed back, refunds and carries (#2981 redesign). Both apps read this file: lib/order-payment.js (test/pav-carry.test.js) and the Mac. A carry is ONE fact on the NEW job (carriedFrom); what the voided job still owes back is receipts − refunds − the carries of LIVE jobs pointing at it. 'expect' gives, per job id: owedBack (owedBackOf), excess (carryExcessOf), carriedIn (carriedInOf), and undo (carriesToUndo: the job ids whose carry Fix removes, newest first). #2981 second read: ONE rule, effectiveCarry, for both sides: a carry counts only if the old job is in the book and voided, and the old job, the carry and the new job share one non-empty currency; then no more than the new job still has to cover without it. Owed back (Turki, Dec 4) is EVERYTHING received on the voided job, before the void (paidAtVoid, or for an older record paidAmount less paidAfterVoid.amount) and after it (paidAfterVoid.amount), less the refunds recorded and the carries that count, never below 0. A credit note does not reduce it. Optional per case: `actions`, run in order before the expectations: { clearPayment: <job id>, refused: <reason> } (clearPayment on that job must be refused with that reason, and change nothing); and `expect.cashFlow` ({ \"YYYY-MM\": { collected, paidOut } } from lib/cash-flow.js with these jobs only, untaxed, SAR). Optional per case: `actions` run IN ORDER before the expectations ({ removeCarry: <job id>, now?: ISO }: with no `now` nothing is removed), `expect.carriesRemoved` (the job's carriesRemoved after the actions, [] for none) and `expect.deleteReason` (lib/record-delete.js canDeleteOrder: its reason, or null when the job may be deleted).",
   "cases": [
     {
       "name": "one carry within what was owed back",
@@ -42,6 +42,10 @@
         },
         "undo": {
           "V": []
+        },
+        "deleteReason": {
+          "N": "carried",
+          "V": "invoiced"
         }
       }
     },
@@ -935,6 +939,126 @@
             "collected": 400,
             "paidOut": 400
           }
+        }
+      }
+    },
+    {
+      "name": "the carry removed (journal follow-up, Dec 4): dated in carriesRemoved, owed back again, and the job counts as paid for delete",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "removeCarry": "N",
+          "now": "2026-11-25T10:00:00Z"
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 300
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 0
+        },
+        "undo": {
+          "V": []
+        },
+        "carriesRemoved": {
+          "N": [
+            {
+              "jobId": "V",
+              "amount": 300,
+              "currency": "SAR",
+              "id": "c1",
+              "at": "2026-11-05",
+              "removedAt": "2026-11-25T10:00:00Z"
+            }
+          ]
+        },
+        "deleteReason": {
+          "N": "paid"
+        }
+      }
+    },
+    {
+      "name": "removeCarry with no time removes nothing (an undated removal cannot be placed in the books)",
+      "jobs": [
+        {
+          "id": "V",
+          "status": "completed",
+          "price": 300,
+          "currency": "SAR",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 300,
+          "paidAfterVoid": {
+            "amount": 300,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "N",
+          "status": "completed",
+          "price": 500,
+          "currency": "SAR",
+          "carriedFrom": {
+            "jobId": "V",
+            "amount": 300,
+            "currency": "SAR",
+            "id": "c1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "actions": [
+        {
+          "removeCarry": "N"
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "V": 0
+        },
+        "excess": {
+          "V": 0
+        },
+        "carriedIn": {
+          "N": 300
+        },
+        "undo": {
+          "V": []
+        },
+        "carriesRemoved": {
+          "N": []
+        },
+        "deleteReason": {
+          "N": "carried"
         }
       }
     }

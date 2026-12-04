@@ -19,6 +19,10 @@ struct PavCarryVectorTests {
     struct Action: Decodable {
         let clearPayment: String?
         let refused: String?
+        /// Take the carry off this job, dated `now` — or, with no `now`,
+        /// nothing moves (an undated removal cannot be placed in the books).
+        let removeCarry: String?
+        let now: String?
     }
     struct Month: Decodable { let collected: Double; let paidOut: Double }
     struct Expect: Decodable {
@@ -28,6 +32,10 @@ struct PavCarryVectorTests {
         let undo: [String: [String]]?
         /// The cash flow of these jobs alone, by month (lib/cash-flow.js).
         let cashFlow: [String: Month]?
+        /// Each job's `carriesRemoved` log after the actions, exactly.
+        let carriesRemoved: [String: [JSONValue]]?
+        /// Why the delete rule refuses each job (`canDeleteOrder(...).reason`), or null.
+        let deleteReason: [String: String?]?
     }
     struct File: Decodable { let cases: [Case] }
 
@@ -45,17 +53,30 @@ struct PavCarryVectorTests {
         let all = try Self.cases()
         #expect(all.count >= 8, "the shared vectors went missing")
         for c in all {
+            var book = c.jobs
+            func index(_ id: String) -> Int? {
+                book.firstIndex { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }
+            }
             for action in c.actions ?? [] {
-                guard let id = action.clearPayment else { continue }
-                guard let row = c.jobs.first(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }) else {
-                    Issue.record("\(c.name): no job \(id)"); continue
+                if let id = action.removeCarry {
+                    guard let i = index(id) else { Issue.record("\(c.name): no job \(id)"); continue }
+                    let out = try await engine.removeCarry(book[i], settings: settings, orders: book, now: action.now ?? "")
+                    book[i] = out.order
+                    if action.now == nil {
+                        #expect(out.removed == nil && out.error == "no_time", Comment(rawValue: "\(c.name): an undated removal moved"))
+                    }
+                    continue
                 }
+                guard let id = action.clearPayment else { continue }
+                // The book AS THE EARLIER ACTIONS LEFT IT (Fable read of #3003).
+                guard let i = index(id) else { Issue.record("\(c.name): no job \(id)"); continue }
+                let row = book[i]
                 let out = try await engine.clearPayment(order: row)
                 #expect(out.refused == action.refused, Comment(rawValue: "\(c.name): clearPayment \(id) \(out.refused ?? "nil")"))
                 if action.refused != nil { #expect(out.order == row, Comment(rawValue: "\(c.name): a refused clear changed the job")) }
             }
             for (month, want) in c.expect.cashFlow ?? [:] {
-                let flow = try await engine.cashFlow(orders: c.jobs, expenses: [], endMonth: month, months: 1,
+                let flow = try await engine.cashFlow(orders: book, expenses: [], endMonth: month, months: 1,
                                                      settings: settings, clients: [])
                 let row = flow.rows.first { $0.month == month }
                 #expect(abs((row?.collected ?? -1) - want.collected) < 0.005,
@@ -63,7 +84,7 @@ struct PavCarryVectorTests {
                 #expect(abs((row?.paidOut ?? -1) - want.paidOut) < 0.005,
                         Comment(rawValue: "\(c.name): paidOut \(month) \(row?.paidOut ?? -1)"))
             }
-            let facts = try await engine.carryFacts(c.jobs, settings: settings, clients: [])
+            let facts = try await engine.carryFacts(book, settings: settings, clients: [])
             for (id, want) in c.expect.owedBack ?? [:] {
                 #expect(abs((facts[id]?.owedBack ?? 0) - want) < 0.005, Comment(rawValue: "\(c.name): owedBack \(id)"))
             }
@@ -74,11 +95,20 @@ struct PavCarryVectorTests {
                 #expect(abs((facts[id]?.carriedIn ?? 0) - want) < 0.005, Comment(rawValue: "\(c.name): carriedIn \(id)"))
             }
             for (id, want) in c.expect.undo ?? [:] {
-                guard let row = c.jobs.first(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }) else {
-                    Issue.record("\(c.name): no job \(id)"); continue
-                }
-                let undo = try await engine.carriesToUndo(row, orders: c.jobs)
+                // After the actions, as the desktop's runner reads it.
+                guard let i = index(id) else { Issue.record("\(c.name): no job \(id)"); continue }
+                let undo = try await engine.carriesToUndo(book[i], orders: book)
                 #expect(undo == want, Comment(rawValue: "\(c.name): undo \(id) \(undo)"))
+            }
+            for (id, want) in c.expect.carriesRemoved ?? [:] {
+                guard let i = index(id), case .object(let o) = book[i] else { Issue.record("\(c.name): no job \(id)"); continue }
+                let got: [JSONValue] = { if case .array(let a)? = o["carriesRemoved"] { return a }; return [] }()
+                #expect(got == want, Comment(rawValue: "\(c.name): carriesRemoved \(id)"))
+            }
+            for (id, want) in c.expect.deleteReason ?? [:] {
+                guard let i = index(id) else { Issue.record("\(c.name): no job \(id)"); continue }
+                let got = try await engine.deleteReason(order: book[i])
+                #expect(got == want, Comment(rawValue: "\(c.name): deleteReason \(id) \(got ?? "nil")"))
             }
         }
     }
@@ -112,9 +142,17 @@ struct PavCarryVectorTests {
                                                     at: "2026-11-06", orders: [voided, done.order],
                                                     settings: settings, clients: [])
         #expect(again.refused == "already_carries" && again.refusedKey == "pav.carry_already")
-        // Removing it returns the money to owed back.
-        let removed = try await engine.removeCarry(done.order, settings: settings)
+        // Undated: nothing moves, and it says why.
+        let undated = try await engine.removeCarry(done.order, settings: settings, now: "")
+        #expect(undated.removed == nil && undated.error == "no_time")
+        // Removing it returns the money to owed back, and the removal is
+        // appended to the job's log with its moment — never rewritten.
+        let removed = try await engine.removeCarry(done.order, settings: settings, now: "2026-11-25T10:00:00Z")
         #expect(removed.removed != nil)
+        if case .object(let o) = removed.order, case .array(let log)? = o["carriesRemoved"],
+           case .object(let entry)? = log.first {
+            #expect(log.count == 1 && entry["removedAt"] == .string("2026-11-25T10:00:00Z") && entry["jobId"] == .string("V"))
+        } else { Issue.record("no carriesRemoved entry") }
         let back = try await engine.carryFacts([voided, removed.order], settings: settings, clients: [])
         #expect(back["V"]?.owedBack == 300)
     }

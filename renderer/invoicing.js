@@ -196,6 +196,7 @@ async function rejectQuote(orderId) {
   if (!order || !R) return;
   const verdict = R.canDeleteOrder(order);
   if (!verdict.ok) {
+    if (verdict.reason === 'carried') { toast(t('pav.carry_remove_first'), 'warning', 7000); return; }
     const cancel = await confirmModal(
       t(verdict.reason === 'paid' ? 'oe.delete_refused_paid' : 'oe.delete_refused_invoiced', { id: orderId }),
       { okText: t('oe.cancel_job') },

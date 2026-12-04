@@ -1,0 +1,1 @@
+- **(Maintainers)** iPhone: tests check that the phone keeps a job's `carriesRemoved` log through its own writes, and that every `removeCarry` call passes the time it happened.
