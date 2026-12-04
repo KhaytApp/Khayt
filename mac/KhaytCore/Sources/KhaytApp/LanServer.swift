@@ -2592,6 +2592,10 @@ final class LanServer {
         do {
             let folded = try await fold(allowed)
             return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+        } catch let stale as Shop.StalePhoneWrite {
+            // Made from a copy the Mac has since changed: nothing was applied.
+            // The phone pulls again and redoes the edit on the Mac's copy.
+            return .json(409, stale.body)
         } catch {
             // The book was not written. The phone keeps its changes and tries
             // again — which is why it must not read this as "delivered".
@@ -3956,6 +3960,92 @@ extension Shop {
     /// skipped, so a phone carrying a stale copy cannot undo work done at the
     /// desk. Nothing here re-decides that — it would be a second opinion about
     /// a rule the shop already has.
+    /// A phone's job write made from a copy the Mac has since changed.
+    ///
+    /// The phone sends `baseRev` on each delta of a record it edited: the rev
+    /// it read before editing (`BookReader.annotated`). A whole-job write — a
+    /// void, a credit — folded by "the later one wins" replaced a payment the
+    /// Mac recorded after the phone's pull, whenever the phone's clock ran
+    /// ahead: `applied: 1`, a SyncLoss in the log, and `paidAtVoid` worked
+    /// out without that payment (#2854 money review). So a job delta whose
+    /// `baseRev` is not the job's rev here is refused, and the WHOLE batch with
+    /// it — nothing is written — so the phone pulls again and redoes its edit
+    /// on the Mac's copy. A delta with no `baseRev` (an older phone, or a job
+    /// the phone created) folds as before.
+    struct StalePhoneWrite: Error, Equatable {
+        /// `rev` is nil when the record is gone from the book (deleted since
+        /// the phone's pull): stale, and said as `"rev": null`.
+        struct Record: Equatable { let collection: String; let id: String; let baseRev: JSONValue; let rev: Double? }
+        let records: [Record]
+        /// `409 {error:'stale', stale:[{collection,id,baseRev,rev}]}`, in the
+        /// batch's order — the shape `lib/sync.js staleDeltas` gives the
+        /// desktop, so the phone reads one reply.
+        var body: String {
+            let list = records.map { r -> JSONValue in
+                .object(["collection": .string(r.collection), "id": .string(r.id),
+                         "baseRev": r.baseRev, "rev": r.rev.map(JSONValue.number) ?? .null])
+            }
+            let v: JSONValue = .object(["error": .string("stale"), "stale": .array(list)])
+            return (try? String(decoding: JSONEncoder().encode(v), as: UTF8.self)) ?? #"{"error":"stale"}"#
+        }
+    }
+
+    /// The deltas in a phone's batch that were made from an older copy than
+    /// the book holds — `lib/sync.js staleDeltas`, in Swift (no engine call),
+    /// held to `test/fixtures/sync-baserev-vectors.json`:
+    /// - only a delta WITH a `baseRev` is checked: a record the phone created,
+    ///   or an older phone, folds as before;
+    /// - the record is in the book: stale when `Number(rev ?? 0)` is not
+    ///   `Number(baseRev)` (a string rev compares as its number; NaN never
+    ///   equals anything);
+    /// - the record is not in the book (deleted since the pull): stale, rev nil.
+    nonisolated static func staleJobWrites(_ payload: [String: JSONValue], root: [String: JSONValue]) -> [StalePhoneWrite.Record] {
+        guard case .array(let deltas)? = payload["deltas"] else { return [] }
+        var out: [StalePhoneWrite.Record] = []
+        for delta in deltas {
+            guard case .object(let d) = delta, let base = d["baseRev"], base != .null,
+                  case .string(let collection)? = d["collection"],
+                  case .object(let rec)? = d["record"], case .string(let id)? = rec["id"] else { continue }
+            var current: [String: JSONValue]?
+            if case .array(let rows)? = root[collection] {
+                for row in rows {
+                    if case .object(let o) = row, o["id"] == .string(id) { current = o; break }
+                }
+            }
+            guard let current else {
+                let asked = jsNumber(base)
+                out.append(.init(collection: collection, id: id, baseRev: asked.isNaN ? .null : .number(asked), rev: nil))
+                continue
+            }
+            // The BOOK's rev reads as a number, anything else as 0 (a missing
+            // rev is rev 0). The phone's baseRev that is not a number is stale
+            // and echoed as null: JSON has no NaN (desktop vectors, Dec 4).
+            let held = jsNumber(current["rev"] ?? .null)
+            let rev = held.isNaN ? 0 : held
+            let asked = jsNumber(base)
+            if asked.isNaN || rev != asked {
+                out.append(.init(collection: collection, id: id, baseRev: asked.isNaN ? .null : .number(asked), rev: rev))
+            }
+        }
+        return out
+    }
+
+    /// `Number(x ?? 0)` as JavaScript reads it, for a rev.
+    nonisolated static func jsNumber(_ v: JSONValue) -> Double {
+        switch v {
+        case .null: return 0
+        case .number(let n): return n
+        case .bool(let b): return b ? 1 : 0
+        case .string(let s):
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { return 0 }
+            guard t.range(of: #"^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#, options: .regularExpression) != nil
+            else { return .nan }
+            return Double(t) ?? .nan
+        default: return .nan
+        }
+    }
+
     func foldFromPhone(_ payload: [String: JSONValue]) async throws -> KhaytEngine.Folded {
         guard let build = source.build else { throw CocoaError(.fileWriteNoPermission) }
         guard let engine else { throw CocoaError(.fileWriteUnknown) }
@@ -3969,6 +4059,10 @@ extension Shop {
             whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) },
             recordingDeletes: false
         ) { root in
+            // Read against the book AS IT IS INSIDE THE WRITE: a payment
+            // recorded a moment ago is in `root` here. Throwing writes nothing.
+            let stale = Self.staleJobWrites(payload, root: root)
+            if !stale.isEmpty { throw StalePhoneWrite(records: stale) }
             let guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
             let before = root
             let folded = try await engine.foldDeltas(base: root, deltas: [guarded])
