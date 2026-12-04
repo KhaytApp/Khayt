@@ -1,0 +1,1 @@
+- iPhone: a Scan button on a job's page and a spool's page, and a "Scan a label" button on a floor phone's screen, open the label scanner there; adding a spool says to write its NFC tag from the spool's page after saving, so the tag also opens the spool.

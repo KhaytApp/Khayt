@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "Halte das iPhone an den Tag der Filamentspule.";
 "nfc.read.success" = "Tag erfolgreich gelesen.";
 "nfc.write.title" = "NFC-Tag beschreiben";
+"spool.add.nfc_after" = "Schreibe das NFC-Tag nach dem Speichern auf der Seite der Spule, dann öffnet ein Antippen die Spule.";
 "nfc.write.intro" = "Diese Spulendaten auf einen leeren NTAG213+-Sticker codieren. Wähle das Format, das dein Drucker erwartet.";
 "nfc.write.standard" = "Tag-Standard";
 "nfc.write.preview" = "Zu schreibende Daten";

@@ -4,3 +4,4 @@
 - **Money a customer paid before an invoice was voided now counts as owed back to them.** This includes invoices you voided before this update: if you already refunded that money outside Khayt, record the refund on the invoice so it stops showing as owed back.
 - **Cash flow counts money paid on an invoice you later voided.** It shows as money in on the day it was paid, and a refund of it as money out, so the two cancel in the month you refund it. Previously the refund showed as money out of nothing.
 - **A payment on a voided invoice can no longer be cleared.** That money is owed back to the customer; record a refund instead.
+- **Customer statements show money moved between invoices.** A job paid with money carried from a voided invoice shows a dated "Carried from INV-…" line. Money paid on an invoice before it was voided moves out of the balance on the void day and appears under "Owed back", beside the balance.

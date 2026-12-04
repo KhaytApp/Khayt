@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "请将 iPhone 靠近耗材线轴标签。";
 "nfc.read.success" = "已成功读取标签。";
 "nfc.write.title" = "写入 NFC 标签";
+"spool.add.nfc_after" = "保存后在线轴页面写入 NFC 标签，轻触标签即可打开该线轴。";
 "nfc.write.intro" = "将此线轴数据编码写入空白的 NTAG213 及以上贴纸。请选择打印机所需的格式。";
 "nfc.write.standard" = "标签标准";
 "nfc.write.preview" = "待写入数据";

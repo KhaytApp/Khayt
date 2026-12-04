@@ -1,0 +1,1 @@
+- **Every file a customer sends with a request is kept.** A request can carry several files. When two had the same extension and arrived in the same instant, the second was saved over the first, and the quote lost a model. Each file now gets its own name, and Khayt will never save one file over another.

@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "Hold your iPhone near the filament spool tag.";
 "nfc.read.success" = "Tag read successfully.";
 "nfc.write.title" = "Write to NFC tag";
+"spool.add.nfc_after" = "Write its NFC tag from the spool's page once it's saved, and a tap on the tag opens the spool.";
 "nfc.write.intro" = "Encode this spool data onto a blank NTAG213+ sticker. Pick the format your printer expects.";
 "nfc.write.standard" = "Tag standard";
 "nfc.write.preview" = "Data to write";

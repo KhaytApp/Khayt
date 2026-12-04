@@ -63,15 +63,54 @@ function nextQuoteSeq() {
 }
 
 /* --- extracted 6543-6682 --- */
-function generateClientStatement(clientId) {
+function generateClientStatement(clientId, range) {
   const c = clients.find(x => x.id === clientId);
   if (!c) return;
-  // The statement is lib/shop-documents.js, which the Mac app prints as well.
-  // Every figure on it is in the shop's BASE currency, so a multi-currency
-  // customer's rows and totals reconcile (orderRevenueBase/orderOwedBase).
+  // FOR A DATE RANGE (Dec 3 review, item 17; Figma 221:151): asked first, then printed. The
+  // statement is lib/shop-documents.js (statementLedger), which the Mac app prints as well: a
+  // dated ledger in the shop's BASE currency opening on the balance brought forward.
+  if (!range) { openStatementRange(c); return; }
   const area = $('#invoice-print-area');
-  area.innerHTML = KhaytShopDocuments.clientStatementHtml(c, printLog, shopDocumentContext(null));
+  area.innerHTML = KhaytShopDocuments.clientStatementHtml(c, printLog, Object.assign(shopDocumentContext(null), { range }));
   setTimeout(() => window.print(), 80);
+}
+
+/** "Statement · <customer>": This month / Last 3 months / This year / All time, or From and To. */
+function openStatementRange(c) {
+  const today = localDateStr();
+  const SD = KhaytShopDocuments;
+  const presets = [['month', 'cl.stmt_this_month'], ['3m', 'cl.stmt_last_3m'], ['year', 'cl.stmt_this_year'], ['all', 'cl.stmt_all_time']];
+  const start = SD.statementRangeFor('3m', today);
+  openFormModal({
+    title: t('cl.stmt_range_title', { name: localName(c) || c.id }),
+    saveLabel: t('cl.stmt_print'),
+    bodyHtml: `
+      <div class="stmt-presets" role="group" aria-label="${escapeHtml(t('cl.stmt_period'))}">
+        ${presets.map(([k, label]) => `<button type="button" class="chip${k === '3m' ? ' is-on' : ''}" data-stmt-preset="${k}" aria-pressed="${k === '3m'}">${escapeHtml(t(label))}</button>`).join('')}
+      </div>
+      <div class="row gap8" style="margin-top:10px; align-items:end;">
+        <div><label for="stmtFrom">${escapeHtml(t('cl.stmt_from'))}</label><input type="date" id="stmtFrom" value="${escapeHtml(start.from || '')}"></div>
+        <div><label for="stmtTo">${escapeHtml(t('cl.stmt_to'))}</label><input type="date" id="stmtTo" value="${escapeHtml(start.to || today)}"></div>
+      </div>
+      <p class="stmt-range-hint">${escapeHtml(t('cl.stmt_range_hint'))}</p>`,
+    onMount(modal) {
+      modal.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-stmt-preset]');
+        if (!b) return;
+        const r = SD.statementRangeFor(b.dataset.stmtPreset, today);
+        modal.querySelector('#stmtFrom').value = r.from || '';
+        modal.querySelector('#stmtTo').value = r.to || '';
+        modal.querySelectorAll('[data-stmt-preset]').forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    },
+    onSave(modal) {
+      const from = modal.querySelector('#stmtFrom').value || '';
+      const to = modal.querySelector('#stmtTo').value || '';
+      if (from && to && from > to) { toast(t('cl.stmt_bad_range'), 'warning'); return false; }
+      setTimeout(() => generateClientStatement(c.id, { from, to }), 0);
+      return true;
+    },
+  });
 }
 
 /* ============================================================
@@ -1216,24 +1255,38 @@ function generateCreditNote(order, creditAmount, reason) {
   // are lib/invoice-reversal.js, and so is the document, so the Mac prints
   // the same credit note.
   const R = Reversal();
-  const out = R.creditNote(order, {
-    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36),
-  });
-  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
-  saveAll();
-  const area = $('#invoice-print-area');
   const linkedClient = order.clientId ? clients.find(c => c.id === order.clientId) : null;
-  const doc = R.creditNoteHtml(order, out.note, {
-    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
-    shopName: shopName(), logo: safeBizLogo(), BRAND_MARK_SVG,
-    currencySymbol: escapeHtml(orderCurrencySymbol(order)),
-    jobRef: jobRef(order), invoiceNumber: invoiceDocNumber(order),
+  // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
+  // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
+  // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
+  const issued = {
     // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
     // the linked client's name in the shop's language, else the job's own text, else walk-in.
     // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
     clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
       || (order.project || '').trim() || t('inv.walk_in'),
     clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
+    invoiceNumber: invoiceDocNumber(order) || '',
+    jobRef: jobRef(order) || '',
+    currencySymbol: String(orderCurrencySymbol(order) || ''),
+    titleKey: R.creditNoteTitleKey(order, settings),
+    project: String(order.project || ''),
+    shopName: String(shopName() || ''),
+    invoiceDate: String(order.date || ''),
+    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+  };
+  const out = R.creditNote(order, {
+    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+  });
+  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  saveAll();
+  const area = $('#invoice-print-area');
+  const doc = R.creditNoteHtml(order, out.note, {
+    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
+    shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
+    currencySymbol: escapeHtml(issued.currencySymbol),
+    jobRef: issued.jobRef, invoiceNumber: issued.invoiceNumber,
+    clientName: issued.clientName, clientSub: issued.clientSub,
     today: localDateStr(),
   });
   area.innerHTML = doc.html;
@@ -1373,6 +1426,7 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     invoiceDocNumber,
     nextQuoteSeq,
     generateClientStatement,
+    openStatementRange,
     exportClientInvoices,
     approveQuote,
     rejectQuote,
