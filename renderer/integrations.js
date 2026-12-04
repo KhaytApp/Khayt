@@ -589,6 +589,8 @@ function openRecordSurveyModal(orderId) {
 async function openBnplModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
+  if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const buyer  = { name: client ? localName(client) : (order.client || ''), phone: client?.phone || '', email: client?.email || '' };
   // What the customer still OWES — the bill (price + tax on a tax-on-top shop)
