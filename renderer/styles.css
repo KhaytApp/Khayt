@@ -6465,6 +6465,13 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .qfe-warn { color: var(--warn) !important; font-weight: 500; }
 .qfe-problem { color: var(--danger) !important; }
 
+/* Edit an expense (renderer/expenses.js openExpenseEditor; Figma 215:151) */
+.exp-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 8px 0; }
+.exp-edit-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.exp-edit-filed, .exp-edit-recurring { background: var(--warn-soft); border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin: 0 0 10px; }
+.exp-edit-receipt { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; margin-top: 10px; }
+.exp-edit-stamp { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+.exp-edited { font-size: 10.5px; color: var(--text-muted); margin-inline-start: 6px; }
 /* Payment reminders due (Dec 3 review, item 17; Figma 221:151). */
 .reminders-due { margin-bottom: 14px; padding: 16px 18px; }
 .reminders-due-head { margin: 0 0 10px; font-size: 15px; }
