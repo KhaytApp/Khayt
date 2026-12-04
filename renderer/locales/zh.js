@@ -1476,6 +1476,8 @@
   "exp.added_on": "添加于 {date}",
   "exp.edited_on": "最后编辑于 {date}",
   "exp.edit_filed": "此支出属于已申报的增值税申报期（{period}）：日期、金额、增值税和类别不能更改。备注、收据、关联任务和重复设置仍可更改。",
+  "exp.no_settings": "无法读取店铺设置，因此无法安全保存此更改。请稍后重试。",
+  "exp.settings_lost": "由于加载时出现问题，您的设置已被重置，Khayt 无法判断您已申报哪些增值税申报。请在设置中检查并保存，然后重试。",
   "exp.delete_filed": "此支出属于已申报的增值税申报期（{period}），因此无法删除。其备注和收据仍可编辑。",
   "exp.edit_recurring": "此支出会重复。您的更改适用于它及之后的副本（下一次：{next}）；已记录的副本不会更改。",
   "exp.receipt_named": "收据：{name}",
