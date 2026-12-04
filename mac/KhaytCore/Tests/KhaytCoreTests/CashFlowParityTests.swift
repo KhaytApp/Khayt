@@ -10,7 +10,10 @@ import Testing
 @MainActor
 struct CashFlowParityTests {
 
-    private func js() throws -> JSModule { try JSModule(["cash-flow", "business-scope"]) }
+    /// `order-payment` because the lib asks it what was paid before a void
+    /// (`paidBeforeVoidOf`, #2981); without it the JS side skips that money,
+    /// as the desktop never does.
+    private func js() throws -> JSModule { try JSModule(["cash-flow", "business-scope", "order-payment"]) }
 
     /// The same `revenueOf` on both sides — the real one is `order-money`,
     /// which has not moved, so the harness hands each a per-order figure from
@@ -157,6 +160,31 @@ struct CashFlowParityTests {
                    order(price: 1000, paid: 1000, paidAt: .string("2026-09-01"),
                          scope: "business")],
                   [], endMonth: "2026-09", "excluded", js)
+    }
+
+    /// #2981 short read (MED): 400 paid 1 Nov, voided, 400 refunded 5 Nov
+    /// netted November to −400, because the money paid before the void was
+    /// skipped while its refund counted. Both sides now count it in.
+    @Test("money paid before a void is cash in on its day; its refund nets it to 0 (both sides)")
+    func paidBeforeVoid() throws {
+        let js = try js()
+        let refunded: JSONValue = .object([
+            "id": .string("V"), "status": .string("completed"), "price": .number(300), "currency": .string("SAR"),
+            "paidAmount": .number(400), "paidAt": .string("2026-11-01"), "voidedAt": .string("2026-11-02"),
+            "paidAtVoid": .number(400), "paidAtVoidAt": .string("2026-11-01"),
+            "paidAfterVoid": .object(["amount": .number(0), "refunded": .number(400),
+                                      "refunds": .array([.object(["amount": .number(400), "at": .string("2026-11-05")])])])])
+        try check([refunded], [], endMonth: "2026-11", months: 1, "pre-void refunded", js)
+        let mine = CashFlow.report(orders: [refunded], revenues: [300], expenses: [], endMonth: "2026-11", months: 1)
+        #expect(mine.rows.first?.collected == 400 && mine.rows.first?.paidOut == 400)
+        // An older record: no paidAtVoid(At) — paidAmount less after, on paidAt;
+        // a receipt after the void moved paidAt, so that one is undated.
+        let legacy: JSONValue = .object(["id": .string("L"), "price": .number(300), "paidAmount": .number(250),
+                                         "paidAt": .string("2026-11-03"), "creditedAt": .string("2026-11-04")])
+        let moved: JSONValue = .object(["id": .string("M"), "price": .number(300), "paidAmount": .number(350),
+                                        "paidAt": .string("2026-11-09"), "voidedAt": .string("2026-11-04"),
+                                        "paidAfterVoid": .object(["amount": .number(50), "at": .string("2026-11-09")])])
+        try check([legacy, moved], [], endMonth: "2026-11", months: 1, "pre-void older records", js)
     }
 
     @Test("money received after a void is cash in its month, the same on both sides (#2960)")

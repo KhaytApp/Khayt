@@ -1758,9 +1758,10 @@ public actor KhaytEngine {
     ///
     /// `settings` say whether tax is added on top: an exclusive shop's job is
     /// owed price + tax, and a plan built on the bare price never asks for it.
-    public func owedRaw(order: JSONValue, settings: [String: JSONValue] = [:]) throws -> Double {
-        try runtime.call2("KhaytOrderMoney.orderOwedRaw(ARG0, {settings: ARG1})",
-                          [order, .object(settings)], as: Double.self)
+    public func owedRaw(order: JSONValue, settings: [String: JSONValue] = [:],
+                        orders: [JSONValue] = []) throws -> Double {
+        try runtime.call2("KhaytOrderMoney.orderOwedRaw(ARG0, {settings: ARG1, orders: ARG2})",
+                          [order, .object(settings), .array(orders)], as: Double.self)
     }
 
     /// The plan a shop is offered when it asks for one: three payments, a
@@ -8087,13 +8088,16 @@ public actor KhaytEngine {
             var g = Number(M.orderGrossRaw(o, { settings: ARG1 }));
             // Money received after a void, and refunds of it, each in the
             // shop's currency — what lib/cash-flow.js's default `toBase` gives
-            // (#2960). Row: [net, gross, k, k receipts…, refunds…], in the
-            // order the record holds them (a pre-receipts record is one).
+            // (#2960). Row: [net, gross, k, before, k receipts…, refunds…], in
+            // the order the record holds them (a pre-receipts record is one).
+            // `before`: money paid before a void (`paidBeforeVoidOf`, Turki,
+            // Dec 4), in the shop's currency — cash in on its own day.
             var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? o.paidAfterVoid : null;
             var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
             var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
               : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
-            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length];
+            var before = base(globalThis.KhaytOrderPayment.paidBeforeVoidOf(o));
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before];
             receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
             (pav && Array.isArray(pav.refunds) ? pav.refunds : []).forEach(function (rf) { out.push(base(rf && rf.amount)); });
             return out;
@@ -8105,10 +8109,11 @@ public actor KhaytEngine {
                                                billed: money.map { $0[1] },
                                                receiptsIn: money.map { row in
                                                    let k = row.count > 2 ? Int(row[2]) : 0
-                                                   return Array(row.dropFirst(3).prefix(k)) },
+                                                   return Array(row.dropFirst(4).prefix(k)) },
                                                refundsOut: money.map { row in
                                                    let k = row.count > 2 ? Int(row[2]) : 0
-                                                   return Array(row.dropFirst(3 + k)) },
+                                                   return Array(row.dropFirst(4 + k)) },
+                                               beforeIn: money.map { $0.count > 3 ? $0[3] : 0 },
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(
@@ -10288,13 +10293,17 @@ public actor KhaytEngine {
         public var shopName: String
         public var today: String
         public var docs: [JSONValue]
+        /// The whole book, so a carry onto a job counts as paid on its paper
+        /// (#2981). Empty: no carry counts.
+        public var orders: [JSONValue]
 
         public init(settings: [String: JSONValue], clients: [JSONValue], machines: [JSONValue] = [],
                     inventory: [JSONValue] = [], currencies: [String: JSONValue] = [:],
-                    language: String, shopName: String, today: String, docs: [JSONValue] = []) {
+                    language: String, shopName: String, today: String, docs: [JSONValue] = [],
+                    orders: [JSONValue] = []) {
             self.settings = settings; self.clients = clients; self.machines = machines
             self.inventory = inventory; self.currencies = currencies; self.language = language
-            self.shopName = shopName; self.today = today; self.docs = docs
+            self.shopName = shopName; self.today = today; self.docs = docs; self.orders = orders
         }
     }
 
@@ -10309,11 +10318,39 @@ public actor KhaytEngine {
 
     /// A customer's account statement: every job of theirs, oldest first,
     /// charged, paid and still owed — all in the shop's own currency.
-    public func statementHtml(client: JSONValue, orders: [JSONValue], _ inputs: PaperInputs) throws -> String {
+    /// `range`: the period, as the desktop's "Statement · <customer>" asks
+    /// for it (#2980, `statementLedger`): the balance brought forward on its
+    /// first day, then the range's lines each on its own day. Nil: all time.
+    public func statementHtml(client: JSONValue, orders: [JSONValue], _ inputs: PaperInputs,
+                              range: StatementRange? = nil) throws -> String {
         ensureLocale(inputs.language)
+        var context = Self.paperContext(inputs)
+        if let range, case .object(var o) = context {
+            var r: [String: JSONValue] = [:]
+            if let from = range.from, !from.isEmpty { r["from"] = .string(from) }
+            if let to = range.to, !to.isEmpty { r["to"] = .string(to) }
+            o["range"] = .object(r)
+            context = .object(o)
+        }
         return try runtime.call2(SHOP_PAPER_SCRIPT, [
-            .string("statement"), .null, Self.paperContext(inputs), client, .array(orders),
+            .string("statement"), .null, context, client, .array(orders),
         ], as: String.self)
+    }
+
+    /// A statement's period: 'YYYY-MM-DD' days, inclusive; either nil for open.
+    public struct StatementRange: Codable, Sendable, Equatable {
+        public var from: String?
+        public var to: String?
+        public init(from: String? = nil, to: String? = nil) { self.from = from; self.to = to }
+    }
+
+    /// What a preset (`month`, `3m`, `year`, `all`) means on `today` (the
+    /// shop's LOCAL day, 'YYYY-MM-DD'): `statementRangeFor`, the desktop's own
+    /// rule, so both apps print the same days. `all` is no range at all.
+    public func statementRange(preset: String, today: String) throws -> StatementRange {
+        try runtime.call2("(function(){ var r = KhaytShopDocuments.statementRangeFor(ARG0, ARG1) || {};"
+                          + " return { from: r.from || null, to: r.to || null }; })()",
+                          [.string(preset), .string(today)], as: StatementRange.self)
     }
 
     private static func paperContext(_ i: PaperInputs) -> JSONValue {
@@ -10322,6 +10359,7 @@ public actor KhaytEngine {
             "machines": .array(i.machines), "inventory": .array(i.inventory),
             "currencies": .object(i.currencies), "language": .string(i.language),
             "shopName": .string(i.shopName), "today": .string(i.today), "docs": .array(i.docs),
+            "orders": .array(i.orders),
         ])
     }
 
@@ -14135,7 +14173,7 @@ public actor KhaytEngine {
     /// the order's currency was handed `orderOwedBase` — the shop's — so a
     /// 100 USD job on a riyal shop read "Owed 375.00 USD".
     public func orderFigures(_ orders: [JSONValue], settings: [String: JSONValue],
-                             clients: [JSONValue]) throws -> [String: OrderFigures] {
+                             clients: [JSONValue], orders book: [JSONValue] = []) throws -> [String: OrderFigures] {
         try runtime.call2("""
             (function (rows, ctx) {
               var M = KhaytOrderMoney, T = KhaytTax;
@@ -14164,9 +14202,9 @@ public actor KhaytEngine {
                 };
               }
               return out;
-            })(ARG0, {settings: ARG1, clients: ARG2})
+            })(ARG0, {settings: ARG1, clients: ARG2, orders: ARG3})
             """,
-                          [.array(orders), .object(ruleSettings(settings)), .array(clients)],
+                          [.array(orders), .object(ruleSettings(settings)), .array(clients), .array(book)],
                           as: [String: OrderFigures].self)
     }
 
@@ -14181,9 +14219,10 @@ public actor KhaytEngine {
 
     /// The payment sheet's figures: what is billed, and what is already paid
     /// down without cash — so "owed" previews the way the saved order reads.
-    public func cashDue(order: JSONValue, settings: [String: JSONValue]) throws -> CashDue {
-        try runtime.call2("KhaytOrderPayment.cashDue(ARG0, {settings: ARG1})",
-                          [order, .object(settings)], as: CashDue.self)
+    public func cashDue(order: JSONValue, settings: [String: JSONValue],
+                        orders: [JSONValue] = []) throws -> CashDue {
+        try runtime.call2("KhaytOrderPayment.cashDue(ARG0, {settings: ARG1, orders: ARG2})",
+                          [order, .object(settings), .array(orders)], as: CashDue.self)
     }
 
     /// What every order still owes, in the shop's base currency, keyed by id.
@@ -14195,7 +14234,7 @@ public actor KhaytEngine {
     /// converted rather than reported at its face value.
     public func owedByOrder(_ orders: [JSONValue], settings: [String: JSONValue],
                             clients: [JSONValue],
-                            currencies: [String: JSONValue]) throws -> [String: Double] {
+                            currencies: [String: JSONValue], orders book: [JSONValue] = []) throws -> [String: Double] {
         try runtime.call2("""
             (function (rows, ctx, known) {
               var out = {};
@@ -14205,9 +14244,10 @@ public actor KhaytEngine {
                 out[o.id] = KhaytOrderMoney.orderOwedBase(o, ctx, known);
               }
               return out;
-            })(ARG0, {settings: ARG1, clients: ARG2}, ARG3)
+            })(ARG0, {settings: ARG1, clients: ARG2, orders: ARG4}, ARG3)
             """,
-                          [.array(orders), .object(ruleSettings(settings)), .array(clients), .object(currencies)],
+                          [.array(orders), .object(ruleSettings(settings)), .array(clients), .object(currencies),
+                           .array(book)],
                           as: [String: Double].self)
     }
 
@@ -14229,10 +14269,11 @@ public actor KhaytEngine {
 
     public func billedAndPaidByOrder(_ orders: [JSONValue], settings: [String: JSONValue],
                                      clients: [JSONValue],
-                                     currencies: [String: JSONValue]) throws -> [String: BilledAndPaid] {
+                                     currencies: [String: JSONValue],
+                                     orders book: [JSONValue] = []) throws -> [String: BilledAndPaid] {
         try runtime.call2("""
             (function (rows, ctx, known) {
-              var M = KhaytOrderMoney, out = {};
+              var M = KhaytOrderMoney, P = globalThis.KhaytOrderPayment, out = {};
               for (var i = 0; i < rows.length; i++) {
                 var o = rows[i];
                 if (!o || !o.id) continue;
@@ -14241,13 +14282,17 @@ public actor KhaytEngine {
                 // rate orderOwedBase uses, so Billed − Paid stays its Owed.
                 out[o.id] = {
                   billed: M.orderToBase(Math.max(0, M.orderDueRaw(o, ctx) - M.orderCreditedDueRaw(o, ctx)), o, ctx, known),
-                  paid: M.orderToBase((+o.paidAmount || 0) + (+o.giftCardDiscount || 0), o, ctx, known),
+                  // …and a carry onto it, as orderOwedBase counts it (#2981
+                  // read): Billed − Paid stays its Owed for a carried job too.
+                  paid: M.orderToBase((+o.paidAmount || 0) + (+o.giftCardDiscount || 0)
+                                      + (P && P.carriedInOf ? (+P.carriedInOf(o, ctx) || 0) : 0), o, ctx, known),
                 };
               }
               return out;
-            })(ARG0, {settings: ARG1, clients: ARG2}, ARG3)
+            })(ARG0, {settings: ARG1, clients: ARG2, orders: ARG4}, ARG3)
             """,
-                          [.array(orders), .object(ruleSettings(settings)), .array(clients), .object(currencies)],
+                          [.array(orders), .object(ruleSettings(settings)), .array(clients), .object(currencies),
+                           .array(book)],
                           as: [String: BilledAndPaid].self)
     }
 
@@ -17304,8 +17349,11 @@ public actor KhaytEngine {
     ///
     /// The stored `paymentStatus` field is an answer that was true when it was
     /// written. This is the answer now, by the rule every report reads it with.
-    public func paymentStatus(of order: JSONValue) throws -> String {
-        try runtime.call("KhaytOrderPayment", "statusOf", [order], as: String.self)
+    /// `orders`: the whole book, so a carry onto the job counts as paid
+    /// (#2981). Empty: no carry counts.
+    public func paymentStatus(of order: JSONValue, orders: [JSONValue] = []) throws -> String {
+        try runtime.call2("KhaytOrderPayment.statusOf(ARG0, {orders: ARG1})",
+                          [order, .array(orders)], as: String.self)
     }
 
     /// Where recording a payment would reach outside the shop's own book.
@@ -17330,10 +17378,10 @@ public actor KhaytEngine {
     public func recordPayment(order: JSONValue, amount: Double, method: String,
                               paidAt: String, today: String,
                               settings: [String: JSONValue] = [:],
-                              received: Bool = false) throws -> PaymentRecorded {
+                              received: Bool = false, orders: [JSONValue] = []) throws -> PaymentRecorded {
         try runtime.call2(PAYMENT_SCRIPT,
                           [order, .number(amount), .string(method), .string(paidAt), .string(today),
-                           .object(settings), .bool(received)],
+                           .object(settings), .bool(received), .array(orders)],
                           as: PaymentRecorded.self)
     }
 
@@ -17359,24 +17407,139 @@ public actor KhaytEngine {
     /// RECORD a refund the shop has already made of money paid after a void —
     /// `KhaytOrderPayment.recordRefundAfterVoid`, the desktop's own rule. It
     /// never moves money; the voided invoice is not touched.
+    /// `orders`: the whole book — what is owed back nets the carries live
+    /// jobs point at (#2981), and the rule refuses to answer without it.
     public func recordRefundAfterVoid(order: JSONValue, amount: Double, at: String,
-                                      method: String) throws -> RefundAfterVoid {
+                                      method: String, orders: [JSONValue]) throws -> RefundAfterVoid {
         try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefundAfterVoid(o,"
-                        + " {amount: ARG1, at: ARG2, method: ARG3});"
+                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4);"
                         + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
-                          [order, .number(amount), .string(at), .string(method)], as: RefundAfterVoid.self)
+                          [order, .number(amount), .string(at), .string(method), .array(orders)], as: RefundAfterVoid.self)
+    }
+
+    // MARK: - Carrying money paid after a void onto another job (#2981)
+
+    /// What the after-void rules say about one job, from the whole book:
+    /// still owed back (net of live carries), carried beyond what was owed
+    /// back, and — on a job money was carried ONTO — how much, from which.
+    public struct CarryFacts: Decodable, Sendable, Equatable {
+        public let owedBack: Double
+        public let excess: Double
+        public let carriedIn: Double
+        public let carriedFrom: String?
+        /// On a job carried onto: what was carried, and why it counts for less
+        /// (`carryProblemOf`: old_missing, old_not_voided, currency, capped).
+        public let carriedAmount: Double?
+        public let problem: String?
+        /// Paid before the void (`paidBeforeVoidOf`): owed back too (Dec 4).
+        public var paidBeforeVoid: Double? = nil
+    }
+
+    /// Every job that holds money paid after a void or a carry, in ONE
+    /// crossing (`owedBackOf`, `carryExcessOf`, `carriedInOf`), keyed by id.
+    public func carryFacts(_ orders: [JSONValue], settings: [String: JSONValue],
+                           clients: [JSONValue]) throws -> [String: CarryFacts] {
+        try runtime.call2(#"""
+            (function (rows, ctx) {
+              var P = globalThis.KhaytOrderPayment, out = {};
+              rows.forEach(function (o) {
+                if (!o || o.id == null) return;
+                var pav = o.paidAfterVoid && typeof o.paidAfterVoid === 'object';
+                var cf = o.carriedFrom && typeof o.carriedFrom === 'object';
+                // Money paid BEFORE the void is owed back too (Turki, Dec 4):
+                // a voided or credited job owes back with no record at all.
+                var before = Number(P.paidBeforeVoidOf(o)) || 0;
+                if (!pav && !cf && !(before > 0)) return;
+                var inn = P.carriedInOf(o, ctx);
+                var why = cf ? P.carryProblemOf(o, rows, ctx) : null;
+                out[String(o.id)] = {
+                  owedBack: P.owedBackOf(o, rows, ctx),
+                  excess: P.carryExcessOf(o, rows, ctx),
+                  paidBeforeVoid: before,
+                  carriedIn: inn,
+                  carriedFrom: cf ? String(o.carriedFrom.jobId) : null,
+                  carriedAmount: cf ? (Number(o.carriedFrom.amount) || 0) : null,
+                  problem: why ? String(why.reason) : null
+                };
+              });
+              return out;
+            })(ARG0, {settings: ARG1, clients: ARG2, orders: ARG0})
+            """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [String: CarryFacts].self)
+    }
+
+    /// What a carry did: the job carried ONTO as written, or why not (the
+    /// rule's notice key, and the two currencies for a mismatch).
+    public struct CarryDone: Decodable, Sendable {
+        public let order: JSONValue
+        public let refused: String?
+        public let refusedKey: String?
+        public let carried: Double?
+        public let owed: Double?
+        public let from: String?
+        public let to: String?
+        /// `over_due`: what the picked job still has to cover.
+        public let room: Double?
+        /// Its effects by type (save, render, order_webhook, accounting).
+        public let effects: [String]
+        /// The webhook a job made paid by the carry owes (`event: 'paid'`).
+        public let webhookEffects: [WebhookEffect]?
+    }
+
+    /// CARRY money received after a void onto another job the shop picked —
+    /// `KhaytOrderPayment.carryAfterVoid`. Writes ONLY the job carried onto.
+    public func carryAfterVoid(from: JSONValue, to: JSONValue, id: String, amount: Double, at: String,
+                               orders: [JSONValue], settings: [String: JSONValue],
+                               clients: [JSONValue]) throws -> CarryDone {
+        try runtime.call2(#"""
+            (function (from, to, opts, ctx) {
+              var r = KhaytOrderPayment.carryAfterVoid(from, to, opts, ctx);
+              var notice = (r.notices || [])[0];
+              return { order: to, refused: r.refused || null, refusedKey: notice ? notice.key : null,
+                       carried: r.carried == null ? null : r.carried, owed: r.owed == null ? null : r.owed,
+                       from: r.from || null, to: r.to || null, room: r.room == null ? null : r.room,
+                       effects: (r.effects || []).map(function (e) { return e.type; }),
+                       webhookEffects: (r.effects || []).filter(function (e) { return e.type === 'order_webhook'; })
+                         .map(function (e) { return { kind: e.type, event: e.event, newStatus: null }; }) };
+            })(ARG0, ARG1, {id: ARG2, amount: ARG3, at: ARG4}, {orders: ARG5, settings: ARG6, clients: ARG7})
+            """#, [from, to, .string(id), .number(amount), .string(at), .array(orders),
+                   .object(ruleSettings(settings)), .array(clients)], as: CarryDone.self)
+    }
+
+    /// Take a carry off the job it was carried onto (`removeCarry`): the
+    /// money is owed back on the voided job again. Nil `removed`: none was.
+    public struct CarryRemoved: Decodable, Sendable {
+        public let order: JSONValue
+        public let removed: JSONValue?
+    }
+
+    public func removeCarry(_ job: JSONValue, settings: [String: JSONValue],
+                            orders: [JSONValue] = []) throws -> CarryRemoved {
+        try runtime.call2("(function (j, s, b) { var r = KhaytOrderPayment.removeCarry(j, {settings: s, orders: b});"
+                        + " return { order: j, removed: r.removed || null }; })(ARG0, ARG1, ARG2)",
+                          [job, .object(ruleSettings(settings)), .array(orders)], as: CarryRemoved.self)
+    }
+
+    /// The jobs whose carries Fix takes off, newest first — `carriesToUndo`.
+    public func carriesToUndo(_ order: JSONValue, orders: [JSONValue]) throws -> [String] {
+        try runtime.call2("KhaytOrderPayment.carriesToUndo(ARG0, ARG1, {orders: ARG1}).map(function (j) { return String(j.id); })",
+                          [order, .array(orders)], as: [String].self)
     }
 
     /// What every job owes back, each in the SHOP's currency and summed: the
     /// desktop's Owing row (`renderer/analytics.js`, `owedBackOf` through
-    /// `orderToBase`, at the job's own saved rate).
+    /// `orderToBase`, at the job's own saved rate). `orders` is the WHOLE
+    /// book: what each job owes back nets the carries live jobs point at
+    /// (#2981), so a subset would count carried money as still owed.
     public func owedBackInBase(orders: [JSONValue], settings: [String: JSONValue],
                                clients: [JSONValue]) throws -> Double {
         try runtime.call2(#"""
             (function (rows, ctx) {
               var M = globalThis.KhaytOrderMoney, P = globalThis.KhaytOrderPayment, sum = 0;
               rows.forEach(function (o) {
-                var back = P.owedBackOf(o);
+                // No record needed: money paid before the void is owed back
+                // too (Dec 4); owedBackOf is 0 on a job never voided.
+                if (!o) return;
+                var back = P.owedBackOf(o, rows, ctx);
                 if (!(back > 0)) return;
                 var b = Number(M.orderToBase(back, o, ctx));
                 if (isFinite(b)) sum += b;
@@ -17587,6 +17750,8 @@ public actor KhaytEngine {
                            includeQuotes: Bool = false) throws -> [OpenOrder] {
         try runtime.call2("""
             (function (orders, ctx, known, lang, now, quotes) {
+              // The whole book: a carry onto a job counts as paid (#2981).
+              ctx.orders = orders;
               var active = KhaytDashboardFacts.ACTIVE_STATUSES;
               var late = {};
               var attn = KhaytAttention.selectAttention({ orders: orders, now: now });
@@ -17857,15 +18022,15 @@ private let INVOICE_SCRIPT = """
     orderCurrency: function (o) {
       // An EMPTY catalogue is no catalogue — it would distrust every code.
       var known = (currencies && Object.keys(currencies).length) ? currencies : null;
-      return globalThis.KhaytOrderMoney.orderCurrency(o, { settings: settings, clients: clients },
+      return globalThis.KhaytOrderMoney.orderCurrency(o, { settings: settings, clients: clients, orders: orders },
                                                        known);
     },
     clientCurrency: function (id) {
-      return globalThis.KhaytOrderMoney.clientCurrency(id, { settings: settings, clients: clients });
+      return globalThis.KhaytOrderMoney.clientCurrency(id, { settings: settings, clients: clients, orders: orders });
     },
     payStatus: function (o) {
       return globalThis.KhaytOrderPayment
-        ? globalThis.KhaytOrderPayment.statusOf(o, { settings: settings })
+        ? globalThis.KhaytOrderPayment.statusOf(o, { settings: settings, orders: orders })
         : (o.paymentStatus || 'unpaid');
     },
     // The desktop's own formatter (lib/hijri-date.js). This was a stub that
@@ -17908,7 +18073,8 @@ private let SHOP_PAPER_SCRIPT = """
   }
   var M = globalThis.KhaytOrderMoney, P = globalThis.KhaytOrderPayment, D = globalThis.KhaytPrintDate;
   var known = Object.keys(currencies).length ? currencies : null;
-  var mctx = { settings: settings, clients: clients };
+  // The whole book (a carry onto a job counts as paid, #2981).
+  var mctx = { settings: settings, clients: clients, orders: inp.orders || [] };
   var tag = D ? D.localeTagFor(language) : 'en-US';
   var logo = (typeof settings.bizLogo === 'string' && settings.bizLogo.indexOf('data:image/') === 0) ? settings.bizLogo : '';
   // `fmtPrice` in `renderer/currency.js`: two decimals and the shop's own
@@ -17938,12 +18104,14 @@ private let SHOP_PAPER_SCRIPT = """
     },
     formatPrintDate: function (iso) { return D ? D.printDate(iso, tag) : String(iso || ''); },
     today: inp.today,
+    // The statement's period (`statementLedger`); absent for every other paper.
+    range: inp.range || undefined,
     localeTag: tag,
     fmtPrice: fmtPrice,
     orderRevenueBase: function (o) { return M.orderRevenueBase(o, mctx, known); },
     orderOwedBase: function (o) { return M.orderOwedBase(o, mctx, known); },
     orderToBase: function (n, o) { return M.orderToBase(n, o, mctx, known); },
-    payStatus: function (o) { return P ? P.statusOf(o, { settings: settings }) : (o.paymentStatus || 'unpaid'); },
+    payStatus: function (o) { return P ? P.statusOf(o, mctx) : (o.paymentStatus || 'unpaid'); },
   };
   var S = KhaytShopDocuments;
   if (kind === 'packingSlip') return S.packingSlipHtml(order, ctx);
@@ -18046,8 +18214,11 @@ private let PAYMENT_SCRIPT = """
   var order = ARG0, amount = ARG1, method = ARG2, paidAt = ARG3, today = ARG4;
   // `received`: money already in hand (a provider confirmed it). On a voided
   // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
+  var settings = ARG5 || {}, book = ARG7 || [];
   var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
-                                          { today: today, settings: ARG5 || {}, received: ARG6 === true });
+                                          { today: today, settings: settings, received: ARG6 === true,
+                                            // The book: a carry onto this job counts as paid (#2981).
+                                            orders: book });
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -18200,7 +18371,9 @@ private let MOVE_SCRIPT = """
 /// price a job the same way, and the same way the P&L does.
 private let KPI_SCRIPT = """
 (function () {
-  var ctx = { settings: ARG2, clients: ARG1 };
+  // The rows ARE the book (the Shop hands its whole printLog): the dashboard's
+  // outstanding nets a carry onto a job, as the desktop's does (#2981 read).
+  var ctx = { settings: ARG2, clients: ARG1, orders: ARG0 };
   // The currencies the shop knows, as the P&L is handed them: a job whose
   // code is not among them is read in its customer's currency there, and was
   // read at face value here — so the goal tile and the month's revenue at the
@@ -18226,7 +18399,7 @@ private let KPI_SCRIPT = """
         // desktop, which has the shelf as a global, priced them at today's.
         cost: globalThis.KhaytKpiRows.orderCost(o,
           { settings: ARG2, inventory: ARG6 || [], clients: ARG1, consumables: ARG7 || [],
-            known: known || undefined }),
+            known: known || undefined, orders: ARG0 }),
         outstanding: M.orderOwedBase(o, ctx, known)
       };
     },

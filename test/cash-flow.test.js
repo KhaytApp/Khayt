@@ -35,12 +35,18 @@ test('a job paid in full is the whole job', () => {
   assert.equal(row(r, '2026-08').collected, 4000);
 });
 
-test('a voided order is not cash, however much was paid on it', () => {
+test('money paid on an invoice later voided WAS collected (owed back, Turki Dec 4): cash in on its day; a refund is cash out', () => {
+  // It used to be left out, so a refund of it read as cash out of money that never came in.
   const r = run([
     { id: 'A', price: 5000, paidAmount: 5000, paidAt: '2026-08-01', voidedAt: '2026-08-02' },
     { id: 'B', price: 1000, paidAmount: 1000, paidAt: '2026-08-03' },
   ]);
-  assert.equal(row(r, '2026-08').collected, 1000);
+  assert.equal(row(r, '2026-08').collected, 6000);
+  const refunded = run([
+    { id: 'A', price: 5000, paidAmount: 5000, paidAt: '2026-08-01', voidedAt: '2026-08-02',
+      paidAfterVoid: { amount: 0, refunds: [{ amount: 5000, at: '2026-08-20' }], refunded: 5000 } },
+  ]);
+  assert.equal(row(refunded, '2026-08').collected - row(refunded, '2026-08').paidOut, 0, 'in and back out: nets 0');
 });
 
 test('work outside the shop’s trade is not counted, as everywhere else', () => {
@@ -152,11 +158,11 @@ test('undated money is NOT folded into the totals the columns add up to', () => 
   assert.equal(r.totals.anyMovement, false, 'nothing can be drawn, and that is true');
 });
 
-test('a voided or out-of-scope order is not undated money either', () => {
+test('an out-of-scope order is not undated money; a voided one paid on no recorded day is (it came in)', () => {
   const r = run([
     { id: 'A', price: 1000, paidAmount: 1000, voidedAt: '2026-08-02' },
     { id: 'B', price: 1000, paidAmount: 1000, business: false },
     { id: 'C', price: 1000, paidAmount: 0 },
   ]);
-  assert.equal(r.totals.undated, 0);
+  assert.equal(r.totals.undated, 1000, 'A: owed back, so collected, on a day nobody recorded');
 });

@@ -25,21 +25,26 @@ struct PaidAfterVoidLineTests {
     }
 
     /// The line says what CAME IN and when (`jp.pav_line`), not what is left.
-    @Test("the line reads what was received and its day; both go when nothing is owed back")
+    @Test("the line reads what was received and its day — kept even with nothing owed back (an excess shows it)")
     func receivedAndDay() throws {
         let part = try Self.job(["amount": .number(300), "refunded": .number(100), "at": .string("2026-12-02")])
         #expect(part.paidAfterVoidReceived == 300)
         #expect(part.paidAfterVoidAt == "2026-12-02")
+        #expect(part.paidAfterVoidReceipts == 1)
         let done = try Self.job(["amount": .number(300), "refunded": .number(300), "at": .string("2026-12-02")])
-        #expect(done.paidAfterVoidReceived == nil && done.paidAfterVoidAt == nil)
+        #expect(done.paidAfterVoid == nil, "nothing owed back still shows as owed")
+        #expect(done.paidAfterVoidReceived == 300)
     }
 
-    /// "New invoice" asks first only while money is still owed back; fully
-    /// refunded, it simply copies the job, as the desktop does.
-    @Test("New invoice asks first only while money is owed back")
-    func reinvoiceAsks() throws {
-        #expect(Shop.reinvoiceAsksFirst(try Self.job(["amount": .number(300), "refunded": .number(100)])))
-        #expect(!Shop.reinvoiceAsksFirst(try Self.job(["amount": .number(300), "refunded": .number(300)])))
+    /// The desktop's `pavLine`: several payments say how many, and the LAST day.
+    @Test("several receipts: how many, and the last day")
+    func manyReceipts() throws {
+        let job = try Self.job(["amount": .number(400), "at": .string("2026-11-28"), "receipts": .array([
+            .object(["at": .string("2026-11-28"), "amount": .number(100)]),
+            .object(["at": .string("2026-12-02"), "amount": .number(300)]),
+        ])])
+        #expect(job.paidAfterVoidReceipts == 2)
+        #expect(job.paidAfterVoidAt == "2026-12-02")
     }
 
     /// Every word the screens use is the desktop's own, listed as borrowed
@@ -47,7 +52,9 @@ struct PaidAfterVoidLineTests {
     @Test("the screens' words are borrowed from the desktop")
     @MainActor func wordsAreBorrowed() {
         for key in ["jp.pav_line", "jp.pav_refund", "jp.pav_new_invoice", "log.paid_after_void", "an.owed_back",
-                    "pav.refund_title", "pav.refund_save", "pav.reinvoice_stays", "pav.bad_amount"] {
+                    "pav.refund_title", "pav.refund_save", "pav.bad_amount", "jp.pav_line_many",
+                    "pav.carry_btn", "pav.carry_note", "pav.carry_excess", "pav.carry_fix", "pav.carried_from",
+                    "pav.carry_remove", "pav.reinvoice_then_carry"] {
             #expect(Words.borrowed.contains(key), Comment(rawValue: key))
         }
     }

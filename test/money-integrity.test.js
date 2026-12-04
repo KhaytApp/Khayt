@@ -212,7 +212,7 @@ test('a partial refund leaves no marker on the order at all', () => {
   assert.equal(o.status, 'completed');
   // The credit note's record is lib/invoice-reversal.js now, for both apps.
   const src = read('lib/invoice-reversal.js');
-  assert.match(src, /if \(credited\(order\) >= num\(order\.price\)\) order\.creditedAt = o\.now;/,
+  assert.match(src, /if \(credited\(order\) >= num\(order\.price\)\) \{ keepPaidAtVoid\(order\); order\.creditedAt = o\.now; \}/,
     'creditedAt is set only at FULL credit — a partial refund must be caught via creditNotes[]');
 });
 
@@ -265,7 +265,7 @@ test('gift-card redemption is a tender, NOT a reduction of revenue', () => {
   // both defer to it now, which is the point: they used to disagree, and one of
   // them WROTE the field the other read.
   const payment = read('lib/order-payment.js');
-  assert.match(payment, /const paid = numberOf\(order\.paidAmount\) \+ numberOf\(order\.giftCardDiscount\);/,
+  assert.match(payment, /const paid = numberOf\(order\.paidAmount\) \+ numberOf\(order\.giftCardDiscount\)( \+ carriedInOf\(order, ctx\))?;/,
     'a gift card is cash paid, not a discount');
   // What is due is what was BILLED less credit notes — the price, or on an
   // exclusive-tax shop the price plus the tax, unless the order was settled
@@ -276,7 +276,8 @@ test('gift-card redemption is a tender, NOT a reduction of revenue', () => {
   assert.equal(P.statusOf({ price: 1000, giftCardDiscount: 1000 }), 'paid',
     'a gift card settles the order');
   assert.equal(P.statusOf({ price: 1000, giftCardDiscount: 400 }), 'partial');
-  const integrations = read('renderer/integrations.js');
+  // The journal's per-job rows live in lib/journal-rows.js (#2981 read), built by the export.
+  const integrations = read('lib/journal-rows.js');
   assert.match(integrations, /Gift Card Liability/,
     'the journal clears gift-card settlement against a liability, i.e. it is a tender');
 });
@@ -322,7 +323,7 @@ test('the client statement and the journal keep the GROSS figure on purpose', ()
   assert.match(inv, /totalCharges: rows\.reduce\(\(s, r\) => s \+ r\.charge, 0\)/);
   assert.match(inv, /totalCredit: list\.reduce/, 'and the credit line must still exist');
 
-  const integrations = read('renderer/integrations.js');
+  const integrations = read('lib/journal-rows.js');
   assert.match(integrations, /'Credit Note'.*'Revenue'/,
     'the journal reverses credit notes as their own double-entry rows');
 });
