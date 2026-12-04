@@ -177,7 +177,7 @@ test('#2956 read: a copy left aside by a stopped rotation is recovered like the 
     fs.writeFileSync(w.fp, '{ broken');
     fs.writeFileSync(w.fp + '.prev.rot', w.book('aside'));
     const rec = w.io.recoverStoreRaw();
-    assert.equal(rec.source, 'older');
+    assert.equal(rec.source, 'prev', 'the save before .prev: told as one save lost (#2956 second read)');
     assert.equal(rec.data.printLog[0].id, 'Vaside');
   } finally { w.done(); }
 });
@@ -292,4 +292,55 @@ test('the handler: daily keeps a good copy, any other kind always writes; the au
   assert.match(h, /if \(target\.keepIfGood && isGoodBackupCopy\(fullPath\)\) return \{ ok: true, kept: true, path: fullPath \};/);
   assert.match(read('renderer/app-exports.js'), /window\.hubAPI\.writeBackup\(localJson, \{ kind: 'daily' \}\)/);
   assert.match(read('preload.js'), /writeBackup: +\(json, opts\) => ipcRenderer\.invoke\('hub:write-backup', json,/);
+});
+
+test('#2956 second read: with .prev.1 locked across saves, a copy left aside is never renamed over', async () => {
+  let locked = false;
+  const lock = (f, to) => locked && (f.endsWith('.prev.1') || to.endsWith('.prev.1'));
+  const w = world(refusingFs(lock));
+  try {
+    const t0 = Date.now() / 1000 - 3 * 3600;
+    for (let v = 1; v <= 5; v++) { await w.io.atomicWriteStore(w.book(v)); fs.utimesSync(w.fp, t0 + v * 660, t0 + v * 660); }
+    locked = true;
+    await w.io.atomicWriteStore(w.book(6));
+    fs.utimesSync(w.fp, t0 + 6 * 660, t0 + 6 * 660);
+    const aside = w.which(w.fp + '.prev.rot');
+    assert.ok(aside, 'the first locked save leaves its copy aside');
+    for (let v = 7; v <= 9; v++) { await w.io.atomicWriteStore(w.book(v)); fs.utimesSync(w.fp, t0 + v * 660, t0 + v * 660); }
+    assert.equal(w.which(w.fp + '.prev.rot'), aside, 'still there after three more saves');
+    assert.equal(w.which(w.fp + '.prev.1'), 'V3', 'the locked copy is untouched');
+    assert.ok(w.which(w.fp + '.prev.2') && w.which(w.fp + '.prev.3'), 'and the older ones too');
+    locked = false;
+    await w.io.atomicWriteStore(w.book(10));
+    assert.equal(w.which(w.fp + '.prev.rot'), null, 'unlocked: the copy aside goes into the line');
+  } finally { w.done(); }
+});
+
+test('#2956 second read: a refusal while staging the shift destroys nothing; the oldest is pruned only after staging succeeds', async () => {
+  let refusing = false;
+  const w = world(refusingFs((f, to) => refusing && to.endsWith('.prev.2.next')));
+  try {
+    const t0 = Date.now() / 1000 - 3 * 3600;
+    for (let v = 1; v <= 5; v++) { await w.io.atomicWriteStore(w.book(v)); fs.utimesSync(w.fp, t0 + v * 660, t0 + v * 660); }
+    const before = [w.fp + '.prev', ...w.io.generationPaths(w.fp)].map(w.which);   // V4 V3 V2 V1
+    refusing = true;
+    await w.io.atomicWriteStore(w.book(6));
+    const all = fs.readdirSync(w.dir).filter((f) => f.startsWith(path.basename(w.fp) + '.prev')).map((f) => w.which(path.join(w.dir, f)));
+    for (const id of before) assert.ok(all.includes(id), `${id} kept, got ${JSON.stringify(all)}`);
+    assert.equal(w.which(w.fp + '.prev.3'), 'V1', 'the oldest is not pruned when the shift could not be staged');
+    assert.deepEqual(fs.readdirSync(w.dir).filter((f) => f.endsWith('.next')), [], 'what was staged is put back');
+  } finally { w.done(); }
+});
+
+test('#2956 second read: a copy staged as .next by an interrupted shift is recovered, and settled by the next save', async () => {
+  const w = world();
+  try {
+    fs.writeFileSync(w.fp, '{ broken');
+    fs.writeFileSync(w.fp + '.prev.3.next', w.book('staged'));
+    assert.equal(w.io.recoverStoreRaw().data.printLog[0].id, 'Vstaged');
+    await w.io.atomicWriteStore(w.book('a'));
+    await w.io.atomicWriteStore(w.book('b'));
+    assert.equal(w.which(w.fp + '.prev.3'), 'Vstaged', 'settled into its place');
+    assert.equal(fs.existsSync(w.fp + '.prev.3.next'), false);
+  } finally { w.done(); }
 });

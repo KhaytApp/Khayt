@@ -154,6 +154,14 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static let notKeptKey = "khayt.notKeptCount"
     var notKeptOnMac: String? { notKeptCount > 0 ? L10n.format("sync.mac_newer", notKeptCount) : nil }
     func noteNotKept(_ lost: Int) { if lost > 0 { notKeptCount = min(notKeptCount + lost, Self.notKeptCeiling) } }
+    /// The records (`collection/id`) whose loss was said, by pull or cloud
+    /// round, since the stale-on-Mac branch last started listening: that
+    /// branch then says only the records not said already (#2933 follow-up).
+    private var saidNotKept: Set<String>?
+    func noteNotKept(_ keys: Set<String>) {
+        saidNotKept?.formUnion(keys)
+        noteNotKept(keys.count)
+    }
     /// A count is a sentence on screen, not a ledger: past this it says this
     /// much (#2933 D3), and a corrupt stored value cannot overflow the sum.
     nonisolated static let notKeptCeiling = 9_999
@@ -580,8 +588,7 @@ final class KhaytAPIClient: ObservableObject {
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
-            let lost = try await reader.adopt(store, scope: envelope.scope)
-            noteNotKept(lost)
+            noteNotKept(try await reader.adopt(store, scope: envelope.scope))
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -682,23 +689,26 @@ final class KhaytAPIClient: ObservableObject {
         // cloud did. When the round SENT the edits they are no longer pending,
         // so the pull's own count cannot see them: they are measured against
         // the Mac's copy here, from the outbox and baseline the send used —
-        // unless the round already said a loss (its fold found the Mac's copy
-        // in the cloud), which would count the same edits twice.
+        // all but the records the round or the pull already said (their fold
+        // found the Mac's copy), which would be counted twice. Per record: a
+        // loss said for one edit does not hide another's (#2933 follow-up).
         if Self.staleOnMac(data) > 0 {
             let before = notKeptCount
             let baselineSent = book.baseline() ?? [:]
+            saidNotKept = []
+            defer { saidNotKept = nil }
             var round: CloudSync.Pushed?
             if cloud != nil { round = await syncThroughCloud() }
-            let cloudSaid = notKeptCount > before
             var macStore: [String: JSONValue] = [:]
             do { _ = try await pullBook(into: book, store: { macStore = $0 }) } catch {
                 await refreshPendingCount()
                 throw error
             }
-            if case .sent? = round, !cloudSaid {
+            if case .sent? = round {
                 let only = BookReader.countable(baseline: baselineSent, held: baseRevs)
-                noteNotKept(only?.isEmpty == true ? 0
-                    : BookReader.notKept(outbox, baseline: baselineSent, result: macStore, only: only))
+                let lost: Set<String> = only?.isEmpty == true ? []
+                    : BookReader.notKeptKeys(outbox, baseline: baselineSent, result: macStore, only: only)
+                noteNotKept(lost.subtracting(saidNotKept ?? []))
             }
             await refreshPendingCount()
             if notKeptCount > before {
@@ -984,7 +994,7 @@ final class KhaytAPIClient: ObservableObject {
         SyncDiagnostics.cloudRound(shopId: session.shopId)
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
-            sync.notKept = { [weak self] lost in self?.noteNotKept(lost) }
+            sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
             sync.switchedShop = { [weak self] in self?.notKeptCount = 0 }
             var saves = true
             #if DEBUG
@@ -1388,6 +1398,7 @@ final class KhaytAPIClient: ObservableObject {
         // keeps the draft (it closes only on success).
         if (response as? HTTPURLResponse)?.statusCode == 404 { throw KhaytAPIError.server(L10n.tr("expense.needs_mac")) }
         try ensureOK(data, response)
+        forgetIdempotency(form: form)
     }
 
     /// Keep a receipt's seller as a supplier, in the book, and send it on like
@@ -1415,6 +1426,7 @@ final class KhaytAPIClient: ObservableObject {
             headers: idempotency(form: form, body: body)
         )
         try ensureOK(data, response)
+        forgetIdempotency(form: form)
     }
 
     /// Into the book when this phone keeps one: the removal leaves a tombstone
@@ -1468,13 +1480,15 @@ final class KhaytAPIClient: ObservableObject {
             throw KhaytAPIError.server(L10n.tr("error.project_required"))
         }
         let machines = (try? await reader.machines()) ?? []
-        // Read after the last await: from here to the conversion nothing yields.
-        guard Self.stillWaiting(item.id, in: try book.read()) else {
+        // One write, checked inside it, and off the main actor: a large book
+        // froze the screen, and two writes could leave a job whose request
+        // still read as waiting (review Dec 2, L12).
+        let writer = BookWriter(book: book), id = item.id, order = draft
+        do {
+            _ = try await OffMain.run { try writer.takeWaiting(id: id, draft: order, machines: machines) }
+        } catch BookWriter.Refusal.notWaiting {
             throw KhaytAPIError.server(L10n.tr("intake.take.already"))
         }
-        let writer = BookWriter(book: book)
-        _ = try writer.addOrder(draft, machines: machines)
-        try writer.setWaitingStatus(id: item.id, to: "converted")
         await refreshPendingCount()
         await deliverPending()
     }
@@ -2350,7 +2364,13 @@ final class KhaytAPIClient: ObservableObject {
             // have moved it (it answers before sending the shop's messages,
             // #2803, but a slow Wi-Fi still loses replies). Ask the Mac what
             // the job says now rather than call a saved move a failure.
-            switch await movedOnMac(orderId: orderId, to: status) {
+            // A "no" may be the Mac answering the read before the slow write
+            // had saved (review Dec 2, L18): ask once more, a moment later.
+            var moved = await movedOnMac(orderId: orderId, to: status)
+            if moved == false, (try? await Task.sleep(for: Self.moveRecheckPause)) != nil {
+                moved = await movedOnMac(orderId: orderId, to: status)
+            }
+            switch moved {
             case true?: return []
             case false?: throw MoveUnconfirmed.notMoved
             case nil: throw MoveUnconfirmed.unknown
@@ -2493,6 +2513,9 @@ final class KhaytAPIClient: ObservableObject {
         return url.code == .timedOut || url.code == .networkConnectionLost
     }
 
+    /// How long a "not moved" waits before it is asked again. Shortened by tests.
+    static var moveRecheckPause: Duration = .milliseconds(1500)
+
     /// After a move with no answer: is the job at `status` on the Mac now?
     /// Read fresh from the Mac, never the cached queue, which still holds the
     /// stage from before the move. True or false when the Mac answered; nil
@@ -2545,15 +2568,22 @@ final class KhaytAPIClient: ObservableObject {
     /// instead of creating a second job, roll, waste row or expense. A form
     /// edited since gets a new key: the server answers 422 to the same key
     /// with a different body. Nothing is kept once the app quits.
-    private var formKeys: [String: (key: String, body: Data)] = [:]
+    ///
+    /// Kept by the body's SHA-256, not the body: a receipt is megabytes, and
+    /// was held for the life of the app (review Dec 2, L11). And every body a
+    /// form has sent keeps its own key, so a field edited and changed back
+    /// sends the first key again — that first attempt may have landed.
+    private var formKeys: [String: [Data: String]] = [:]
 
     func idempotency(form: String?, body: Data) -> [String: String] {
         guard let form, !form.isEmpty else { return [:] }
-        if let kept = formKeys[form], kept.body == body { return [Self.idempotencyHeader: kept.key] }
+        let digest = Data(SHA256.hash(data: body))
+        if let kept = formKeys[form]?[digest] { return [Self.idempotencyHeader: kept] }
         let key = UUID().uuidString
-        formKeys[form] = (key, body)
+        formKeys[form, default: [:]][digest] = key
         return [Self.idempotencyHeader: key]
     }
+
 
     static let idempotencyHeader = "Idempotency-Key"
 
@@ -2607,6 +2637,7 @@ final class KhaytAPIClient: ObservableObject {
             headers: idempotency(form: form, body: data)
         )
         try ensureOK(responseData, response)
+        forgetIdempotency(form: form)
     }
 
     func addSpool(from tag: NFCFilamentTag) async throws -> InventorySpool {
@@ -3119,7 +3150,8 @@ final class KhaytAPIClient: ObservableObject {
     /// address from an unsigned answer is never offered (review of #2701).
     /// `keep`: the POST that asks the Mac to copy it ("Keep as proof").
     func jobTimelapseAnswer(orderId: String, keep: Bool = false) async -> (status: Int, body: Data, signed: Bool)? {
-        let id = orderId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? orderId
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(orderId) else { return nil }
         guard !settings.isSampleShop, let device = usableDevice,
               let url = try? makeURL(path: "/api/orders/\(id)/timelapse" + (keep ? "/keep" : "")) else { return nil }
         let nonce = MacIdentity.nonce()

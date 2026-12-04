@@ -214,6 +214,12 @@ final class StepAMoveTests: XCTestCase {
         StepMac.statusDown = true
         let api = client()
         _ = try await api.updateOrderStatus(orderId: "J-1", status: "completed")
+        // #2940 follow-up: found out by the short question, and only by it —
+        // nothing sent ahead of the move, no book pulled, no PATCH tried and
+        // left to time out. The one send after is the ordinary one that
+        // follows any edit made here (`deliverPending`), with the move in it.
+        XCTAssertEqual(StepMac.asked, ["GET /api/status", "POST /api/store/deltas"],
+                       "more than the short question was asked before the move was written here")
         XCTAssertFalse(StepMac.asked.contains("PATCH /api/orders/J-1"))
         XCTAssertEqual(try row("printLog", "J-1")["status"], .string("completed"))
         XCTAssertEqual(try row("inventory", "S-1")["weight"], .number(600))
