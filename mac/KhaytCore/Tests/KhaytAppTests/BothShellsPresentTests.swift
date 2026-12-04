@@ -51,7 +51,10 @@ struct BothShellsPresentTests {
 
     @Test("both shells apply the chain")
     func bothShellsApplyIt() {
-        let applied = Self.source.components(separatedBy: "WindowSheets(shop: shop)").count - 1
+        // Each shell applies it through `.windowSheets(shop)`, which hangs the
+        // chain on a background view (Dec 4: around the content, it made
+        // every tile pay for eighty modifiers — the library-search stall).
+        let applied = Self.source.components(separatedBy: ".windowSheets(shop)").count - 1
         #expect(applied >= 2, Comment(rawValue: """
             WindowSheets is applied \(applied) time(s). There are two shells and \
             both need it.
