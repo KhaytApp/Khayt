@@ -7066,6 +7066,9 @@ final class Words {
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
+        // The first-run setup's tax question, the desktop's (#2958): a Saudi
+        // shop is asked, never assumed, whether it is VAT-registered.
+        "wiz.vat_registered", "wiz.vat_registered_desc",
         // Money paid after a void (Shop+PaidAfterVoid, Figma 220:151): the
         // desktop's job-page line and actions, its refund sheet, its log
         // filter and its Owing row, in its own words.
