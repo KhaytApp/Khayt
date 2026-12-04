@@ -1055,6 +1055,8 @@ extension Shop {
     func addModelsToLibrary(_ chosen: [URL], movesOriginals: Bool? = nil) async {
         let keepOriginal = !(movesOriginals ?? importMovesOriginals)
         clearLastOutcome()
+        var reviewBase: URL?
+        var combinedCount = 0
         guard permitted("inventory", "create") else { importProblem = moveProblem; return }
         importCancelled = false
         guard let build = source.build, StoreLock.weOwnIt(build) else {
@@ -1083,6 +1085,7 @@ extension Shop {
         importing = true
         defer { importing = false; importProgress = nil }
         let skipping = (roots.roots + [roots.primary] + linkedFolders)
+        importScanning = true
         var files = await PinWork.run { Self.modelsUnder(chosen, skippingAll: skipping) }
         var scratches: [URL] = []
         var refusals: [String] = []
@@ -1118,6 +1121,58 @@ extension Shop {
         }
         if !refusals.isEmpty { importProblem = refusals.joined(separator: "\n") }
 
+        // THE PARTS OF ONE PRINT (Turki, Dec 4; Figma p36). Every file under
+        // the chosen folders, by name, through the shared plan. When it needs
+        // asking, the review sheet comes up before anything is written; when
+        // it does not (every folder one model), the import goes on as always.
+        var combined: [ImportRoute] = []
+        var variantSets: [[URL]] = []
+        var unitOf: [String: String] = [:]          // file path → importedFrom
+        // The walk and the plan both off the main thread: names only, but a
+        // big Downloads is thousands of them.
+        if let (named, plan) = await PinWork.run({ () -> ((base: URL, files: [ImportPlanner.File]), ImportPlanner.Plan)? in
+               guard let n = Self.importNames(chosen, skippingAll: skipping) else { return nil }
+               return (n, ImportPlanner.plan(n.files))
+           }), plan.needsReview {
+            importScanning = false
+            let key = ImportPlanner.choiceKey(root: chosen.map(\.path).sorted().joined(separator: "\n"),
+                                              names: named.files.map(\.path))
+            let asked = ImportReview(plan: plan, base: named.base, folder: chosen.first?.lastPathComponent ?? "",
+                                     fileCount: named.files.count, rememberKey: key,
+                                     choices: rememberedImportChoices(key), names: [:])
+            guard let answer = await askImportReview(asked) else {
+                importNote = words.callIt("mac.ir_cancelled")
+                return
+            }
+            if !key.isEmpty { rememberImportChoices(answer) }
+            let byPath = Dictionary(files.map { ($0.url.standardizedFileURL.path, $0) }, uniquingKeysWith: { a, _ in a })
+            let url = { (rel: String) in named.base.appending(path: rel).standardizedFileURL }
+            func incoming(_ rel: String, group: String?) -> LibraryImport.Incoming {
+                let u = url(rel)
+                var f = LibraryImport.Incoming(url: u, group: group)
+                if let was = byPath[u.path] { f.photos = was.photos; f.documents = was.documents; f.keepOriginal = was.keepOriginal }
+                return f
+            }
+            var planned: Set<String> = []
+            var next: [LibraryImport.Incoming] = []
+            for route in Self.importRoutes(answer) {
+                switch route {
+                case .asToday(let rel, let group, let unit):
+                    next.append(incoming(rel, group: group)); planned.insert(url(rel).path); unitOf[url(rel).path] = unit
+                case .variants(let rels, let group, let unit):
+                    for rel in rels { next.append(incoming(rel, group: group)); planned.insert(url(rel).path); unitOf[url(rel).path] = unit }
+                    variantSets.append(rels.map(url))
+                case .combined(_, _, let rels, _, _, _, _):
+                    for rel in rels { planned.insert(url(rel).path) }
+                    combined.append(route)
+                }
+            }
+            // Anything the plan did not cover (a zip's members) goes as it came.
+            files = next + files.filter { !planned.contains($0.url.standardizedFileURL.path) }
+            reviewBase = named.base
+        }
+        importScanning = false
+
         let titles = Dictionary(self.files.compactMap { f in
             f.contentHash.map { ($0, f.title) }
         }, uniquingKeysWith: { a, _ in a })
@@ -1141,6 +1196,35 @@ extension Shop {
                 self?.importProgress = (done: done, total: total, name: file.lastPathComponent)
             })
 
+        if let base = reviewBase {
+            var made: [String] = []
+            for route in combined {
+                guard case .combined(_, let name, let rels, let pictures, let notes, let group, let unit) = route else { continue }
+                do {
+                    let id = try await importCombined(rels.map { base.appending(path: $0) }, name: name, group: group,
+                                                      pictures: pictures.map { base.appending(path: $0) },
+                                                      notes: notes.map { base.appending(path: $0) },
+                                                      unit: unit, keepOriginal: keepOriginal)
+                    made.append(id)
+                } catch {
+                    importProblem = [importProblem, said(error)].compactMap { $0 }.joined(separator: "\n")
+                }
+            }
+            var from: [String: String] = [:]
+            for (u, id) in zip(report.addedURLs, report.addedIds) {
+                if let unit = unitOf[u.standardizedFileURL.path] { from[id] = unit }
+            }
+            await noteImportedFrom(from)
+            await load(source)
+            // Versions of one print: one stack each (undoable, as by hand).
+            let idOf = Dictionary(zip(report.addedURLs.map { $0.standardizedFileURL.path }, report.addedIds),
+                                  uniquingKeysWith: { a, _ in a })
+            for set in variantSets {
+                let ids = set.compactMap { idOf[$0.path] }
+                if ids.count >= 2 { stackModels(ids, cover: ids.first) }
+            }
+            combinedCount = made.count
+        }
         await load(source)
         importProgress = nil
         // Into the bucket too, when the shop backs its library up there. In

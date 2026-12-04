@@ -201,6 +201,14 @@ struct MoveBanners: View {
             }
         }
         if shop.importing {
+            if shop.importScanning {
+                // Frame D: names only, away from the window, and a way out.
+                Banner(text: shop.words.callIt("mac.ir_scanning"),
+                       symbol: "doc.text.magnifyingglass", tint: Khayt.brand) {
+                    Button(shop.words.callIt("mac.stop")) { shop.importCancelled = true }
+                        .disabled(shop.importCancelled)
+                }
+            } else
             // A batch says where it has got to and offers a way out. Three
             // thousand models is minutes of work, and a progress line with no
             // Stop on it is a window somebody force-quits — which, mid-import,
