@@ -716,8 +716,11 @@ extension Shop {
 
     var shownCustomers: [Customer] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return customers }
-        return customers.filter {
+        // "Owes money": only those with something still owed — the desktop's
+        // customers filter (item 17 part 2), on `Customer.owed`.
+        let pool = customersOwingOnly ? customers.filter { $0.owed > 0.005 } : customers
+        guard !q.isEmpty else { return pool }
+        return pool.filter {
             $0.name.lowercased().contains(q) || $0.orders.contains { $0.project.lowercased().contains(q) }
         }
     }

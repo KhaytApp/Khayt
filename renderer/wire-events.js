@@ -1037,6 +1037,8 @@ function wireEvents() {
   $('#expenseTable')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-act="del-exp"]');
     if (btn) { deleteExpense(btn.dataset.id); return; }
+    const editBtn = e.target.closest('[data-act="edit-exp"]');
+    if (editBtn) { openExpenseEditor(editBtn.dataset.id); return; }
     if (e.target.closest('[data-act="exp-show-more"]')) { showMoreExpenses(); return; }
     const receiptBtn = e.target.closest('[data-act="open-receipt"]');
     if (receiptBtn && window.hubAPI?.openFile) {

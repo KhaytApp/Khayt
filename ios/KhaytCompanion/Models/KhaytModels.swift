@@ -780,6 +780,29 @@ struct WasteEntry: Codable, Sendable {
 }
 
 /**
+ * The shop's failure categories: the same list, in the same order, as
+ * `lib/qc-failure.js` FAILURE_TYPES (#2931), so a failure logged here counts
+ * under the same type on every screen. `FailureTypeParityTests` reads the JS
+ * and fails if the two ever drift.
+ */
+enum FailureType {
+    static let all = [
+        "bed_adhesion", "nozzle_jam", "warping", "stringing", "operator_error",
+        "design_issue", "power_failure", "material_quality", "layer_shift", "other",
+    ]
+
+    /// The words older phones wrote (before Dec 3); `qc-failure.js` FAILURE_ALIASES.
+    static let aliases = ["adhesion": "bed_adhesion", "clog": "nozzle_jam", "power": "power_failure"]
+
+    /// `canonicalFailureType`: an alias mapped, anything unknown "other".
+    static func canonical(_ t: String) -> String {
+        let k = t.trimmingCharacters(in: .whitespaces)
+        if let mapped = aliases[k] { return mapped }
+        return all.contains(k) ? k : "other"
+    }
+}
+
+/**
  * An expense captured on the phone, receipt and all.
  *
  * No `date`: the desktop stamps the shop's calendar day, for the same reason

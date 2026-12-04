@@ -32,7 +32,10 @@ extension View {
                 item.wrappedValue = nil
                 perform(chosen)
             }
+            // CANCEL IS THE DEFAULT (Dev Hub, Dec 3): Return on a question that
+            // takes something away keeps it. Deleting takes a deliberate click.
             Button(cancel, role: .cancel) { item.wrappedValue = nil }
+                .keyboardShortcut(.defaultAction)
         } message: { chosen in
             if let message { Text(message(chosen)) }
         }

@@ -776,7 +776,7 @@ async function openFilamentScanner() {
       };
       if (manual) {
         manual.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitManual(); } });
-        setTimeout(() => manual.focus(), 60);
+        focusUnlessMoved(manual.closest('.modal-backdrop, [role="dialog"]') || document.body, manual, 60);
       }
       document.getElementById('scanManualGo')?.addEventListener('click', submitManual);
 

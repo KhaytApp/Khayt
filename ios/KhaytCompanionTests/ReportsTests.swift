@@ -247,8 +247,6 @@ final class ReportsTests: XCTestCase {
         }
     }
 
-    /// Every line of the exported statement has the shared catalogue's word,
-    /// but its title, which is a Mac word and comes from the phone.
     /// Review Dec 2, L16: a word the language lacks is English, never a raw key.
     func testThePapersWordsFallBackToEnglish() async throws {
         let engine = try await reader.sharedEngine()
@@ -258,6 +256,8 @@ final class ReportsTests: XCTestCase {
         }
     }
 
+    /// Every line of the exported statement has the shared catalogue's word,
+    /// but its title, which is a Mac word and comes from the phone.
     func testTheStatementsLinesAreInTheSharedCatalogue() async throws {
         try load(cutAfter: nil)
         let engine = try await reader.sharedEngine()
