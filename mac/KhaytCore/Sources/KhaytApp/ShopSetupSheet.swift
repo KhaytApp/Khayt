@@ -31,6 +31,9 @@ struct ShopSetupSheet: View {
     @State private var electricity: Double?
     @State private var chargesVat: Bool
     @State private var vatRate: Double
+    /// A Saudi shop's "VAT-registered in Saudi Arabia": UNTICKED until the
+    /// shop says so (desktop #2958) — never assumed from the currency.
+    @State private var vatRegistered: Bool
     @State private var skippedShop = false
     // Step 2.
     @State private var printer: ShopSetup.Printer
@@ -55,6 +58,7 @@ struct ShopSetupSheet: View {
         _electricity = State(initialValue: prefill?.electricity)
         _chargesVat = State(initialValue: prefill?.chargesVat ?? held.chargesVat)
         _vatRate = State(initialValue: prefill?.chargesVat == nil ? held.vatRate : (prefill?.vatRate ?? 15))
+        _vatRegistered = State(initialValue: prefill?.vatRegisteredSA ?? false)
         _printer = State(initialValue: prefill?.printer ?? ShopSetup.Printer())
         _search = State(initialValue: prefill?.printer?.name ?? "")
         _pickedName = State(initialValue: prefill?.printer?.name)
@@ -69,8 +73,9 @@ struct ShopSetupSheet: View {
         if !skippedShop {
             out.currency = currency
             out.electricity = electricity
-            out.chargesVat = chargesVat
             out.vatRate = vatRate
+            // A Saudi shop is asked the desktop's question; any other the VAT one.
+            if currency == "SAR" { out.vatRegisteredSA = vatRegistered } else { out.chargesVat = chargesVat }
         }
         if !skippedPrinter { out.printer = printer }
         if !skippedFilament { out.filament = filament }
@@ -83,7 +88,8 @@ struct ShopSetupSheet: View {
 
     private var writesAnything: Bool {
         setup.writesAnything(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
-                             currentVatRate: held.vatRate)
+                             currentVatRate: held.vatRate,
+                             currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict))
     }
 
     var body: some View {
@@ -246,14 +252,27 @@ struct ShopSetupSheet: View {
             }
             GridRow {
                 label("mac.setup_vat")
-                HStack(spacing: 8) {
-                    Toggle(words.callIt("mac.setup_vat_on"),
-                           isOn: Binding(get: { chargesVat }, set: { chargesVat = $0; skippedShop = false }))
-                    if chargesVat {
-                        TextField("", value: $vatRate, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
-                            .textFieldStyle(.roundedBorder).monospacedDigit().frame(width: 60)
-                        Text(verbatim: "%").foregroundStyle(.secondary)
+                if currency == "SAR" {
+                    // The desktop's setup question, in its words (#2958):
+                    // ZATCA invoices and 15% VAT only for a shop that says so.
+                    Toggle(words.callIt("wiz.vat_registered"),
+                           isOn: Binding(get: { vatRegistered }, set: { vatRegistered = $0; skippedShop = false }))
+                } else {
+                    HStack(spacing: 8) {
+                        Toggle(words.callIt("mac.setup_vat_on"),
+                               isOn: Binding(get: { chargesVat }, set: { chargesVat = $0; skippedShop = false }))
+                        if chargesVat {
+                            TextField("", value: $vatRate, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                                .textFieldStyle(.roundedBorder).monospacedDigit().frame(width: 60)
+                            Text(verbatim: "%").foregroundStyle(.secondary)
+                        }
                     }
+                }
+            }
+            if currency == "SAR" {
+                GridRow {
+                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    hint("wiz.vat_registered_desc")
                 }
             }
         }
@@ -414,10 +433,13 @@ struct ShopSetupSheet: View {
         let s = setup
         var lines: [String] = []
         if let form = s.settingsForm(currentCurrency: held.currency, currentlyChargesVat: held.chargesVat,
-                                     currentVatRate: held.vatRate) {
+                                     currentVatRate: held.vatRate,
+                                     currentlyZatca: ShopSetup.zatcaReading(shop.settingsDict)) {
             if case .string(let code)? = form["currency"] {
                 lines.append(words.callIt("mac.setup_sum_currency", ["code": .string(Self.isolated(code))]))
             }
+            // ZATCA invoices, said as the shop answered it.
+            if form["enableZatca"] == .bool(true) { lines.append(words.callIt("wiz.vat_registered")) }
             if case .bool(let on)? = form["enableVat"] {
                 lines.append(on
                     ? words.callIt("mac.setup_sum_vat_on", ["rate": .string(Self.isolated(Words.plain(.number(s.vatRate))))])

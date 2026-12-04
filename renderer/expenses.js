@@ -386,12 +386,103 @@ function populateExpOrderDatalist() {
   ).join('');
 }
 
+/**
+ * Edit an expense (Dec 3 review; Figma 215:151, signed off by Dev Hub): the Add form's own fields,
+ * filled in. The rule is lib/expense-book.js editExpense, so the Mac edits alike: the amount must be
+ * more than 0, a receipt filed on another expense is refused, a changed repeat moves the next date,
+ * and inside a FILED VAT period only the note, receipt, linked job, repeat and location may change.
+ */
+function openExpenseEditor(id) {
+  const expense = expenses.find((e) => e && e.id === id);
+  if (!expense) return;
+  let receiptPath = expense.receiptPath || null;
+  let receiptRef = expense.receiptRef || null;
+  const opts = (sel, value) => {
+    const src = document.querySelector(sel);
+    if (!src) return '';
+    const list = Array.from(src.options).map((o) => ({ value: o.value, label: o.textContent }));
+    // A value the form does not list (an old or imported category, `marketing`) is offered as
+    // itself and selected, so a note-only edit does not refile it (#2951 read).
+    if (value && !list.some((o) => o.value === value)) list.push({ value, label: (typeof expCatLabel === 'function' && expCatLabel(value)) || value });
+    return list.map((o) => `<option value="${escapeHtml(o.value)}"${o.value === (value || '') ? ' selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+  };
+  const reclaims = receiptReclaimsTax();
+  const filedMark = KhaytVatPeriods.coveringMark(settings, expense.date);
+  const filed = filedMark ? filedMark.period : null;
+  // In the shop's chosen language (format.js localeTag), never the computer's.
+  const fmtDay = (iso) => { try { return iso ? new Date(iso).toLocaleDateString(localeTag()) : ''; } catch (_) { return ''; } };
+  const receiptHtml = () => receiptPath
+    ? `📎 ${escapeHtml(t('exp.receipt_named', { name: String(receiptPath).split(/[\\/]/).pop() }))}
+       <button type="button" class="btn small" data-exp-edit="replace">${escapeHtml(t('exp.receipt_replace'))}</button>
+       <button type="button" class="btn small ghost" data-exp-edit="remove">${escapeHtml(t('exp.receipt_remove'))}</button>`
+    : `<button type="button" class="btn small ghost" data-exp-edit="replace">📎 ${escapeHtml(t('exp.attach_receipt'))}</button>`;
+  openFormModal({
+    title: t('exp.edit_title'),
+    saveLabel: t('exp.edit_save'),
+    sizeLg: false,
+    bodyHtml: `
+      ${filed ? `<p class="exp-edit-filed" role="note">${escapeHtml(t('exp.edit_filed', { period: filed }))}</p>` : ''}
+      ${expense.recurring ? `<p class="exp-edit-recurring" role="note">${escapeHtml(t('exp.edit_recurring', { next: expense.nextDue || '' }))}</p>` : ''}
+      <div class="exp-edit-grid">
+        <label>${escapeHtml(t('exp.date'))}<input type="date" id="eeDate" value="${escapeHtml(expense.date || '')}"${filed ? ' disabled' : ''}></label>
+        <label>${escapeHtml(t('exp.category'))}<select id="eeCategory"${filed ? ' disabled' : ''}>${opts('#expCategory', expense.category && !ExpenseBook.CATEGORIES.includes(ExpenseBook.categoryOf(expense)) ? expense.category : ExpenseBook.categoryOf(expense))}</select></label>
+        <label>${escapeHtml(t('exp.amount'))}<input type="number" id="eeAmount" min="0" step="0.01" value="${escapeHtml(String(expense.amount ?? ''))}"${filed ? ' disabled' : ''}></label>
+        ${reclaims ? `<label>${escapeHtml(t('exp.vat_paid'))}<input type="number" id="eeVat" min="0" step="0.01" value="${escapeHtml(String(expense.vatAmount ?? ''))}"${filed ? ' disabled' : ''}></label>` : ''}
+      </div>
+      <label>${escapeHtml(t('exp.note'))}<input type="text" id="eeNote" value="${escapeHtml(expense.note || '')}"></label>
+      <div class="exp-edit-grid">
+        <label>${escapeHtml(t('exp.order_ref'))}<input type="text" id="eeOrder" list="expOrderList" value="${escapeHtml(expense.orderId || '')}"></label>
+        <label>${escapeHtml(t('exp.recurring'))}<select id="eeRecurring">${opts('#expRecurring', expense.recurring || '')}</select></label>
+        ${document.querySelector('#exp_locationId') ? `<label>${escapeHtml(t('mach.location'))}<select id="eeLocation">${opts('#exp_locationId', expense.locationId || '')}</select></label>` : ''}
+      </div>
+      <div class="exp-edit-receipt" id="eeReceipt">${receiptHtml()}</div>
+      <p class="exp-edit-stamp">${escapeHtml([expense.createdAt ? t('exp.added_on', { date: fmtDay(expense.createdAt) }) : '', expense.editedAt ? t('exp.edited_on', { date: fmtDay(expense.editedAt) }) : ''].filter(Boolean).join(' · '))}</p>`,
+    onMount(modal) {
+      modal.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-exp-edit]');
+        if (!b) return;
+        if (b.dataset.expEdit === 'remove') { receiptPath = null; receiptRef = null; }
+        if (b.dataset.expEdit === 'replace') {
+          if (!window.hubAPI?.pickReceipt) return;
+          const r = await window.hubAPI.pickReceipt();
+          if (!r) return;
+          if (!r.ok) { toast(t('oe.attach_failed'), 'error'); return; }
+          receiptPath = r.path; receiptRef = null;
+        }
+        modal.querySelector('#eeReceipt').innerHTML = receiptHtml();
+      });
+    },
+    onSave(modal) {
+      const v = (s) => (modal.querySelector(s) ? modal.querySelector(s).value : undefined);
+      const out = ExpenseBook.editExpense(expense, {
+        amount: v('#eeAmount'), vatAmount: reclaims ? v('#eeVat') : expense.vatAmount, date: v('#eeDate'),
+        category: v('#eeCategory'), note: v('#eeNote'), orderId: v('#eeOrder'), recurring: v('#eeRecurring'),
+        receiptPath, receiptRef, locationId: v('#eeLocation') !== undefined ? v('#eeLocation') : expense.locationId,
+      }, { now: new Date().toISOString(), expenses, settings });
+      if (out.refused === 'amount_required') { toast(t('exp.amount_required'), 'error'); return false; }
+      if (out.refused === 'receipt_duplicate') { toast(t('exp.receipt_duplicate'), 'error'); return false; }
+      if (out.refused === 'filed_period') { toast(t('exp.edit_filed', { period: out.period }), 'error', 7000); return false; }
+      if (out.refused) return false;
+      const at = expenses.findIndex((e) => e && e.id === id);
+      if (at < 0) return true;   // deleted meanwhile (a sync): nothing to save over
+      expenses[at] = out.expense;
+      saveAll();
+      renderExpenses();
+      toast(t('exp.edited'), 'success');
+      return true;
+    },
+  });
+}
+
 async function deleteExpense(id) {
   const expense = expenses.find(e => e.id === id);
   const label = expense ? (expense.note || expCatLabel(expense.category) || expense.category) : '';
   const msg = expense
     ? `${t('common.delete')} "${escapeHtml(label)}" — ${fmtPrice(expense.amount)}?`
     : t('common.delete') + '?';
+  // A filed VAT return's expense stays: deleting and re-adding it would get round the edit guard.
+  const held = expense ? ExpenseBook.deleteRefusal(expense, { settings }) : null;
+  if (held) { toast(t('exp.delete_filed', { period: held.period }), 'error', 7000); return; }
   const ok = await confirmModal(msg, { danger: true });
   if (!ok) return;
   expenses = expenses.filter(e => e.id !== id);
@@ -429,9 +520,11 @@ function renderExpenses() {
         <td style="color:var(--text-muted); font-size:12.5px;">
           ${escapeHtml(e.note)}
           ${e.recurring ? `<span class="rec-badge" style="font-size:10px;">🔁 ${escapeHtml(t('exp.recurring_' + e.recurring))}${e.nextDue ? ' · ' + escapeHtml(e.nextDue) : ''}</span>` : ''}
+          ${e.editedAt ? `<span class="exp-edited">${escapeHtml(t('exp.edited_short', { date: String(e.editedAt).slice(0, 10) }))}</span>` : ''}
         </td>
         <td style="white-space:nowrap;">
           ${e.receiptPath ? `<button class="btn small ghost" data-act="open-receipt" data-path="${escapeHtml(e.receiptPath)}" title="${escapeHtml(t('exp.open_receipt'))}" aria-label="${escapeHtml(t('exp.open_receipt'))}"><span aria-hidden="true">📎</span></button>` : ''}
+          <button class="btn small" data-act="edit-exp" data-id="${escapeHtml(e.id)}">${escapeHtml(t('common.edit'))}</button>
           <button class="btn danger small" data-act="del-exp" data-id="${e.id}">${escapeHtml(t('common.delete'))}</button>
         </td>
       </tr>`).join('') + (more > 0 ? `<tr><td colspan="5" style="text-align:center;padding:12px;">
@@ -989,6 +1082,7 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
   toast(t('an.tax_exported'), 'success');
 }
   const api = {
+    openExpenseEditor,
     showMoreExpenses,
     resetExpensePages,
     retryFailedAccountingPushes,

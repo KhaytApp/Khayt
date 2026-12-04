@@ -2359,7 +2359,7 @@ function logMachineService(machineId) {
       <p style="font-size:12px; color:var(--text-muted); margin:8px 0 0;">
         ${escapeHtml(t('mach.hours_total'))}: <strong>${machineHoursMeter(machineId).toFixed(1)}h</strong>
       </p>`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#svcNoteInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#svcNoteInput'), 40); },
     async onSave(modal) {
       const note = modal.querySelector('#svcNoteInput').value.trim();
       const totalHrs = machineHoursMeter(machineId);

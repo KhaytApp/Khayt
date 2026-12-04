@@ -75,6 +75,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// recorded, never refused (`lib/order-payment.js`, #2960) — and how much.
     /// The shop owes the customer a refund or a new invoice.
     var paidAfterVoid: Double? = nil
+    /// While anything is owed back: all that came in after the void (before
+    /// refunds), and the day it first did — the job page's line.
+    var paidAfterVoidReceived: Double? = nil
+    var paidAfterVoidAt: String? = nil
     let paidAmount: Double
     let costBasis: Double
     /// What the product's components (a box, magnets) cost when the job was
@@ -344,7 +348,13 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
             var refunded = 0.0
             if case .number(let r)? = flag["refunded"] { refunded = r }
             let owed = (amount - refunded) * 100
-            if owed.rounded() / 100 > 0.004 { paidAfterVoid = owed.rounded() / 100 }
+            if owed.rounded() / 100 > 0.004 {
+                paidAfterVoid = owed.rounded() / 100
+                // What came in, and when — what the job page's line says, as
+                // the desktop's (`jp.pav_line`: the amount received, its day).
+                paidAfterVoidReceived = amount
+                if case .string(let at)? = flag["at"] { paidAfterVoidAt = at }
+            }
         }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0

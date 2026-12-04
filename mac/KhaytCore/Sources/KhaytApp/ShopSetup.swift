@@ -56,6 +56,12 @@ struct ShopSetup: Equatable {
     /// Nil leaves VAT as it is; set means the shop answered the question.
     var chargesVat: Bool?
     var vatRate: Double = 15
+    /// A Saudi (SAR) shop's answer to "My shop is VAT-registered in Saudi
+    /// Arabia" — asked, never assumed (desktop #2958, Dec 3 review item 10).
+    /// True: ZATCA invoices AND VAT (15% unless a rate is set). False: no
+    /// ZATCA. Nil: not asked (another currency, or the step skipped), and
+    /// `chargesVat` is the question instead.
+    var vatRegisteredSA: Bool?
 
     // ── Step 2: the printer ──────────────────────────────────────────────
     struct Printer: Equatable {
@@ -106,17 +112,42 @@ struct ShopSetup: Equatable {
     /// The Settings form, carrying ONLY what the shop answered. Nil when it
     /// answered nothing on that step, so no settings save runs at all.
     func settingsForm(currentCurrency: String, currentlyChargesVat: Bool,
-                      currentVatRate: Double) -> [String: JSONValue]? {
+                      currentVatRate: Double, currentlyZatca: Bool = false) -> [String: JSONValue]? {
         var form: [String: JSONValue] = [:]
         if let currency, currency != currentCurrency { form["currency"] = .string(currency) }
         // The shop's tariff, through the same rule the Business pane saves it by.
         if writesElectricity, let electricity { form["elecRate"] = .number(electricity) }
-        if let chargesVat, chargesVat != currentlyChargesVat
-            || (chargesVat && vatRate != currentVatRate) {
-            form["enableVat"] = .bool(chargesVat)
-            form["vatRate"] = .number(max(0, vatRate))
+        if (currency ?? currentCurrency) == "SAR", let registered = vatRegisteredSA {
+            // The desktop's setup (`renderer/app-boot.js`): only a Saudi shop
+            // that SAYS it is VAT-registered gets ZATCA invoices, and VAT with
+            // them; unticked, no ZATCA — whatever an older book assumed.
+            if registered != currentlyZatca { form["enableZatca"] = .bool(registered) }
+            if registered {
+                let rate = vatRate > 0 ? vatRate : 15
+                if !currentlyChargesVat || rate != currentVatRate {
+                    form["enableVat"] = .bool(true)
+                    form["vatRate"] = .number(rate)
+                }
+            }
+        } else {
+            // ZATCA is Saudi only: a shop that chose another currency never
+            // keeps it on. A Saudi one not asked (nil) is left as it is.
+            if let currency, currency != "SAR", currentlyZatca { form["enableZatca"] = .bool(false) }
+            if let chargesVat, chargesVat != currentlyChargesVat
+                || (chargesVat && vatRate != currentVatRate) {
+                form["enableVat"] = .bool(chargesVat)
+                form["vatRate"] = .number(max(0, vatRate))
+            }
         }
         return form.isEmpty ? nil : form
+    }
+
+    /// Whether the book has ZATCA invoices on. A book that never stored the
+    /// key predates the default changing and was on (the desktop's load
+    /// migration, `renderer/app-state.js`); a new one stores `false`.
+    static func zatcaReading(_ settings: [String: JSONValue]) -> Bool {
+        if case .bool(let on)? = settings["enableZatca"] { return on }
+        return true
     }
 
     /// The machine exactly as the Machine sheet would send it for a new
@@ -153,10 +184,10 @@ struct ShopSetup: Equatable {
 
     /// Would Finish write anything at all?
     func writesAnything(currentCurrency: String, currentlyChargesVat: Bool,
-                        currentVatRate: Double) -> Bool {
+                        currentVatRate: Double, currentlyZatca: Bool = false) -> Bool {
         writesPrinter || writesFilament || writesElectricity
             || settingsForm(currentCurrency: currentCurrency, currentlyChargesVat: currentlyChargesVat,
-                            currentVatRate: currentVatRate) != nil
+                            currentVatRate: currentVatRate, currentlyZatca: currentlyZatca) != nil
     }
 
     // MARK: - The write
@@ -174,7 +205,8 @@ struct ShopSetup: Equatable {
         let rates = Self.settingsReading(held)
         if let form = setup.settingsForm(currentCurrency: rates.currency,
                                          currentlyChargesVat: rates.chargesVat,
-                                         currentVatRate: rates.vatRate) {
+                                         currentVatRate: rates.vatRate,
+                                         currentlyZatca: Self.zatcaReading(held)) {
             try await Shop.applySettings(to: &root, form: form, country: nil, engine: engine)
         }
         if let input = setup.machineInput {

@@ -77,7 +77,7 @@ struct LanIdempotencyTests {
         let store = LanIdempotencyStore()
         let t0 = Date(timeIntervalSince1970: 1_796_000_000)
         let pay = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A1/payment", "pay-1")
-        let job = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders", "job-1")
+        let job = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/inventory", "spool-1")
         for id in [pay, job] {
             _ = store.begin(id, fingerprint: "f", now: t0)
             store.finish(id, .json(200, "{}"), now: t0)
@@ -111,6 +111,94 @@ struct LanIdempotencyTests {
         #expect(store.entries.values.filter { !$0.money }.count <= LanIdempotencyStore.cap)
     }
 
+    /// Dev Hub, Dec 4: a payment whose answer the phone lost, then a Mac
+    /// restart, then the retry — the money pool is on disk, so it replays.
+    /// The file format, from the shared fixture (`persisted`): the desktop's
+    /// money pool reads and writes the same rows, so the two cannot drift.
+    @Test("the persisted rows load as the shared fixture says")
+    func persistedVector() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let fixture = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: root.appending(path: "test/fixtures/lan-idempotency-vectors.json"))) as? [String: Any]
+        let p = try #require(fixture?["persisted"] as? [String: Any])
+        let now = try #require(p["now"] as? Double)
+        let kept = try #require(p["kept"] as? [String])
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "khayt-idem-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }   // scratch
+        let file = folder.appending(path: "khayt-mac-idempotency.json")
+        try JSONSerialization.data(withJSONObject: try #require(p["rows"])).write(to: file)
+        let store = LanIdempotencyStore()
+        store.file = file
+        store.load(now: Date(timeIntervalSince1970: now))
+        #expect(Set(store.entries.keys) == Set(kept))
+        guard case .replay(let answer) = store.begin(kept[0], fingerprint: "f1", now: Date(timeIntervalSince1970: now)) else {
+            Issue.record("the kept payment does not replay"); return
+        }
+        #expect(answer.status == 200 && answer.body == Data(#"{"paid":70}"#.utf8))
+        // And what this store writes reads back as the same rows.
+        store.save()
+        let again = LanIdempotencyStore()
+        again.file = file
+        again.load(now: Date(timeIntervalSince1970: now))
+        #expect(Set(again.entries.keys) == Set(kept))
+    }
+
+    @Test("the money pool outlives a restart; past 48 h and ordinary keys do not")
+    func moneySurvivesRestart() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "khayt-idem-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }   // scratch
+        let file = folder.appending(path: "khayt-mac-idempotency.json")
+        let t0 = Date(timeIntervalSince1970: 1_796_000_000)
+        let pay = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A1/payment", "pay-1")
+        let old = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A2/payment", "pay-0")
+        let job = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/inventory", "spool-1")
+
+        let before = LanIdempotencyStore()
+        before.file = file
+        _ = before.begin(old, fingerprint: "f", now: t0)
+        before.finish(old, .json(200, #"{"paid":10}"#), now: t0)
+        let paidAt = t0.addingTimeInterval(47 * 3600)
+        for id in [pay, job] {
+            _ = before.begin(id, fingerprint: "f", now: paidAt)
+            before.finish(id, .json(200, #"{"paid":70}"#), now: paidAt)
+        }
+        // A payment still in flight is not an answer, and is not written.
+        let running = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A3/payment", "pay-2")
+        _ = before.begin(running, fingerprint: "f", now: paidAt)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        // Owner-only, as the book (#2987 read): the bodies are answers, and a
+        // job's carries its customer, phone and price.
+        let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+        #expect(mode == 0o600, "the replay file is \(String(mode ?? 0, radix: 8)), readable by others")
+
+        // The Mac restarts 49 h after t0, 2 h after the payment.
+        let after = LanIdempotencyStore()
+        after.file = file
+        after.load(now: t0.addingTimeInterval(49 * 3600))
+        guard case .replay(let answer) = after.begin(pay, fingerprint: "f", now: t0.addingTimeInterval(49 * 3600)) else {
+            Issue.record("a payment retried after a restart would run again"); return
+        }
+        #expect(answer.status == 200 && answer.body == Data(#"{"paid":70}"#.utf8))
+        #expect(after.entries[old] == nil, "a key past 48 h came back")
+        #expect(after.entries[job] == nil, "an ordinary key was written to disk")
+        #expect(after.entries[running] == nil, "an answer that never finished was written")
+        // Another body under the same key is still refused after the restart.
+        guard case .reused = after.begin(pay, fingerprint: "other", now: t0.addingTimeInterval(49 * 3600)) else {
+            Issue.record("the fingerprint did not survive"); return
+        }
+        // A missing or broken file is no file: memory only, nothing thrown.
+        try Data("not json".utf8).write(to: file)
+        let broken = LanIdempotencyStore()
+        broken.file = file
+        broken.load(now: t0)
+        #expect(broken.entries.isEmpty)
+    }
+
     // MARK: - On the wire
 
     static let pin = ["x-khayt-pin": "24682468"]
@@ -133,6 +221,34 @@ struct LanIdempotencyTests {
         // Through /v1 too: the same route, the same key, still one job.
         _ = try await bench.send("POST", "/v1/orders", body: body, headers: key)
         #expect(Self.orders(bench) == before + 1)
+    }
+
+    /// Dev Hub, Dec 4: a create's key is a money key, so a phone that lost
+    /// the answer and retries 11 minutes on (past the ordinary 10) gets the
+    /// first job back, not a second. The LAN create takes no deposit
+    /// (`lib/lan-rest.js orderCreate`), so nothing is paid on either.
+    @Test("a new job retried at 11 minutes replays: one job, nothing paid twice")
+    func createRetriedLate() async throws {
+        let bench = try await Bench(rest: true)
+        defer { bench.stop() }
+        let before = Self.orders(bench)
+        // The fixture's own jobs carry payments; only what the creates add counts.
+        let paidTotal = {
+            LanRestTests.rows(bench, "printLog").reduce(0.0) { sum, row in
+                sum + JSSemantics.number(row["paidAmount"] ?? .number(0))
+            }
+        }
+        let paidBefore = paidTotal()
+        let body = Data(#"{"project":"Bracket","price":120}"#.utf8)
+        let key = Self.pin.merging(["Idempotency-Key": "order-late-1"]) { a, _ in a }
+        let first = try await bench.send("POST", "/api/orders", body: body, headers: key)
+        #expect(first.status == 201 || first.status == 200, Comment(rawValue: first.text))
+        bench.box.now = bench.box.now.addingTimeInterval(11 * 60)
+        let again = try await bench.send("POST", "/api/orders", body: body, headers: key)
+        #expect(again.headers["idempotency-replayed"] == "true", "a create retried at 11 minutes ran again")
+        #expect(again.body == first.body)
+        #expect(Self.orders(bench) == before + 1, "a second job was made")
+        #expect(paidTotal() == paidBefore, "the creates recorded \(paidTotal() - paidBefore) paid")
     }
 
     @Test("the same key with another body is 422, and writes nothing")

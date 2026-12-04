@@ -1524,7 +1524,7 @@ function saveCurrentAsPreset() {
       <input type="text" id="_presetNameInput" value="${escapeHtml(defaultName)}"
              placeholder="${escapeHtml(t('calc.machine.preset_name_ph'))}">
     `,
-    onMount(modal) { setTimeout(() => modal.querySelector('#_presetNameInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#_presetNameInput'), 40); },
     async onSave(modal) {
       const name = modal.querySelector('#_presetNameInput').value.trim();
       if (!name) { toast(t('tpl.need_name'), 'error'); return false; }
@@ -1609,7 +1609,7 @@ function saveCurrentAsJobTemplate() {
       <label>${escapeHtml(t('tpl.job_name') || 'Template name')}</label>
       <input type="text" id="_jobTplNameInput" placeholder="${escapeHtml(t('tpl.job_name_ph') || 'e.g. Large PLA Print')}">
       <label style="margin-top:12px; font-size:11.5px; color:var(--text-muted);">${escapeHtml(t('tpl.job_captures') || 'Captures: margin, spool cost/weight, print weight, time, machine rates, material')}</label>`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#_jobTplNameInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#_jobTplNameInput'), 40); },
     onSave(modal) {
       const name = (modal.querySelector('#_jobTplNameInput')?.value || '').trim();
       if (!name) { toast(t('tpl.need_name') || 'Name required', 'error'); return false; }
@@ -1694,7 +1694,7 @@ function saveCurrentAsResinProfile() {
       <div style="margin-top:10px; font-size:11.5px; color:var(--text-muted);">
         ${escapeHtml(t('resin.profile_captures') || 'Captures: layer count, height, exposure times, base settings')}
       </div>`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#_resinProfileNameInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#_resinProfileNameInput'), 40); },
     onSave(modal) {
       const name = (modal.querySelector('#_resinProfileNameInput')?.value || '').trim();
       if (!name) { toast(t('tpl.need_name') || 'Name required', 'error'); return false; }
@@ -2054,7 +2054,7 @@ function updateResinFieldsVisibility() {
       onMount(modal) {
         renderTranscript(modal);
         modal.querySelectorAll('.aiSug').forEach((b) => b.addEventListener('click', () => { modal.querySelector('#aiAskQ').value = b.dataset.q; }));
-        setTimeout(() => modal.querySelector('#aiAskQ')?.focus(), 40);
+        focusUnlessMoved(modal, modal.querySelector('#aiAskQ'), 40);
       },
       async onSave(modal) {
         if (modal._aiBusy) return false; // one request at a time

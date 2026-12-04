@@ -647,7 +647,7 @@ function holdOrder(id) {
       <label>${escapeHtml(t('ord.hold_reason'))}</label>
       <input type="text" id="holdReasonInput" placeholder="${escapeHtml(t('ord.hold_reason'))}" style="width:100%;">
     `,
-    onMount(modal) { setTimeout(() => modal.querySelector('#holdReasonInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#holdReasonInput'), 40); },
     onSave(modal) {
       const holdReason = modal.querySelector('#holdReasonInput').value.trim();
       const decision = StatusRules().gate(order, 'on_hold', { orders: printLog, settings });
@@ -729,7 +729,7 @@ function qcPassOrder(orderId) {
       ${qcInspectorFieldHtml(order.inspector)}
       <label>${escapeHtml(t('ord.qc_notes'))}</label>
       <textarea id="qcNotesInput" rows="3" style="resize:vertical;" placeholder="${escapeHtml(t('common.optional'))}"></textarea>`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#qcInspector, #qcNotesInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#qcInspector, #qcNotesInput'), 40); },
     onSave(modal) {
       const notes = modal.querySelector('#qcNotesInput').value.trim();
       const inspector = modal.querySelector('#qcInspector')?.value || null;
@@ -898,7 +898,7 @@ function qcFailOrder(orderId) {
         : `<div style="font-size:11px;color:var(--text-muted);margin-top:3px;">${escapeHtml(
             t('qc.weight_typed')
             || 'Nothing measured this print, so type what it got through. The filament comes off the shelf.')}</div>`}`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#qcFailType')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#qcFailType'), 40); },
     onSave(modal) {
       const failureType = modal.querySelector('#qcFailType').value;
       const severity = modal.querySelector('#qcFailSeverity')?.value || 'major';
@@ -1275,7 +1275,7 @@ function openShipModal(orderId) {
       if (carrierSel) carrierSel.addEventListener('change', renderServices);
       const addrSel = modal.querySelector('#shipAddress');
       if (addrSel) addrSel.addEventListener('change', () => { if (addrSel.value) order.deliveryAddress = addrSel.value; });
-      setTimeout(() => modal.querySelector('#shipTracking')?.focus(), 40);
+      focusUnlessMoved(modal, modal.querySelector('#shipTracking'), 40);
     },
     async onSave(modal) {
       // Existing shipment → just apply a manual status update.
@@ -2807,7 +2807,7 @@ function openRmaModal(orderId) {
       <label style="display:flex;align-items:center;gap:8px;font-weight:normal;">
         <input type="checkbox" id="rmaWithin" ${within ? 'checked' : ''} style="width:auto;"> ${escapeHtml(t('qc.within_warranty') || 'Within warranty')}
       </label>`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#rmaReason')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#rmaReason'), 40); },
     onSave(modal) {
       const reason = modal.querySelector('#rmaReason').value.trim();
       const resolution = modal.querySelector('#rmaResolution').value;

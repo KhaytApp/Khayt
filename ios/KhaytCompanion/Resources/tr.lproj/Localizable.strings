@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "iPhone’unuzu filament makarasının etiketine yaklaştırın.";
 "nfc.read.success" = "Etiket okundu.";
 "nfc.write.title" = "NFC etiketine yaz";
+"spool.add.nfc_after" = "Kaydettikten sonra NFC etiketini makaranın sayfasından yazın; etikete dokunmak makarayı açar.";
 "nfc.write.intro" = "Bu makara verilerini boş bir NTAG213+ çıkartmasına kodlayın. Yazıcınızın beklediği biçimi seçin.";
 "nfc.write.standard" = "Etiket standardı";
 "nfc.write.preview" = "Yazılacak veri";
@@ -158,11 +159,15 @@
 "waste.save" = "Kaydet";
 "waste.deduct" = "Makaradan düş";
 "waste.deduct.footer" = "Boşa giden gramı eşleşen makaradan düşer. Zaten düzelttiyseniz kapatın.";
-"waste.ft.warping" = "Kıvrılma";
-"waste.ft.adhesion" = "Tabla yapışması";
-"waste.ft.clog" = "Tıkanma";
+"waste.ft.bed_adhesion" = "Tabla Yapışması";
+"waste.ft.nozzle_jam" = "Nozül Tıkanması";
+"waste.ft.warping" = "Çarpılma";
+"waste.ft.stringing" = "İplenme";
+"waste.ft.operator_error" = "Operatör Hatası";
+"waste.ft.design_issue" = "Tasarım Sorunu";
+"waste.ft.power_failure" = "Elektrik Kesintisi";
+"waste.ft.material_quality" = "Malzeme Kalitesi";
 "waste.ft.layer_shift" = "Katman kayması";
-"waste.ft.power" = "Elektrik kesintisi";
 "waste.ft.other" = "Diğer";
 
 /* Expenses */
@@ -641,6 +646,24 @@
 "pay.owed" = "%@ alacak";
 "pay.billed" = "Faturalanan";
 "pay.total_hint" = "Bu iş için şimdiye kadar ödenen her şey, yalnızca bugünün parası değil.";
+"pay.received_now" = "Şimdi alınan";
+"pay.received_hint" = "Şu an aldığınız para. Bu işte daha önce ödenene eklenir.";
+"pay.over_balance" = "Bu, borçtan fazla. Kalan bakiye %@.";
+"pay.positive_only" = "Alınan parayı girin. İadeyi işletme sahibi kaydeder.";
+"pay.not_payable" = "Bu iş iptal edildi veya alacaklandırıldı, ödeme alınamaz.";
+"route.pending_differs" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Aynısını yeniden gönderin ya da önce kontrol edin.";
+"route.in_flight" = "Mac'te hâlâ kaydediliyor. Birazdan yeniden deneyin.";
+"route.mac_update" = "Bunu bir yöneticinin telefonundan yapmak için Mac'teki Khayt'ı güncelleyin.";
+"route.saved_not_shown" = "Mac'e kaydedildi. Burada görmek için çekip yenileyin.";
+"pay.pending_note" = "%@ tutarında bir ödeme Mac'te zaten kaydedilmiş olabilir. Önce kontrol edin.";
+"pay.check" = "Kontrol et";
+"pay.resend_same" = "Aynı ödemeyi yeniden gönder";
+"pay.not_landed" = "Mac bunu henüz göstermiyor: bu iş için %@ ödendi. Aynı ödemeyi yeniden gönderebilirsiniz.";
+"pay.check_unreachable" = "Mac'e ulaşılamadı. Yeniden gönderirseniz ve zaten kaydedilmişse iki kez kaydedilir.";
+"pay.discard_saved" = "Kaydedildi — yok say";
+"pay.already_saved" = "Mac'te zaten kayıtlı ✓";
+"route.discard" = "Kaydedildi — son denememi yok say";
+"route.pending_note" = "Son denemeniz Mac'te zaten kaydedilmiş olabilir. Tam olarak aynısını yeniden gönderin ya da orada görüyorsanız yok sayın.";
 "pay.save" = "Ödemeyi kaydet";
 "pay.refused" = "Bu ödemeyi kaydetmek %@ gönderir; bu telefon bunu yapamaz. Mac’te kaydedin.";
 "pay.reach.email" = "bir makbuz e-postası";

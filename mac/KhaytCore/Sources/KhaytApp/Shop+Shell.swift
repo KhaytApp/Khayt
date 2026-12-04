@@ -58,6 +58,9 @@ extension Shop {
             let inKit = Set(kit.jobIds)
             rows = rows.filter { inKit.contains($0.id) }
         }
+        // "Paid after void" (Figma 220:151 B, the desktop's log filter):
+        // every job with money received after a void still owed back.
+        if paidAfterVoidOnly { rows = rows.filter { $0.paidAfterVoid != nil } }
         return matching(rows)
     }
 

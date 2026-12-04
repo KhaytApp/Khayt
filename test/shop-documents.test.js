@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 require('../lib/invoice-language.js');
+require('../lib/order-money.js');   // statementLedger reads the owed rule off it, as both apps load it
 const SD = require('../lib/shop-documents.js');
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -103,8 +104,12 @@ test('statement: base-currency figures that reconcile, oldest job first', () => 
   assert.equal(f.totalPaid, 30, 'a legacy paid job with no amount counts its price');
   assert.equal(f.totalCredit, 5);
   assert.equal(f.outstanding, 50);
-  const html = SD.clientStatementHtml(ctx().clients[0], orders, ctx());
-  assert.ok(html.includes('80.00 SAR') && html.includes('50.00 SAR'));
+  // The printed statement is the dated ledger (statementLedger), which closes on the Owing rule:
+  // credit notes come off what is owed, so B owes 45 (test/statement-ledger.test.js has the rest).
+  const owedWithCredits = (o) => (o.paymentStatus === 'paid' ? 0 : Math.max(0, (+o.price || 0) - (+o.paidAmount || 0)
+    - (o.creditNotes || []).reduce((s2, n) => s2 + n.amount, 0)));
+  const html = SD.clientStatementHtml(ctx().clients[0], orders, ctx({ orderOwedBase: owedWithCredits }));
+  assert.ok(html.includes('80.00 SAR') && html.includes('45.00 SAR'));
   assert.ok(!html.includes('999'), 'another customer is not on it');
 });
 

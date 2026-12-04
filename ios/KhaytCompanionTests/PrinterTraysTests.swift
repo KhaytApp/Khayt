@@ -227,8 +227,6 @@ final class PrinterTraysTests: XCTestCase {
         XCTAssertEqual(PrinterTrays.words("something-new"), "That did not go through. Nothing was changed.")
     }
 
-    /// The role gate is one line (`PrinterTrays.mayLink`): owner and manager
-    /// phones (page 29 frame 3: "a floor phone sees the heads only").
     /// Review Dec 2, L17: an id with `/` never reaches another route.
     @MainActor
     func testAnIdWithASlashIsNotPutInAPath() async {
@@ -241,6 +239,8 @@ final class PrinterTraysTests: XCTestCase {
         XCTAssertNil(lapse)
     }
 
+    /// The role gate is one line (`PrinterTrays.mayLink`): owner and manager
+    /// phones (page 29 frame 3: "a floor phone sees the heads only").
     func testWhoMayLink() {
         for (role, may) in [("owner", true), ("manager", true), ("operator", false), ("viewer", false)] {
             XCTAssertEqual(PrinterTrays.mayLink(role: role), may, role)
