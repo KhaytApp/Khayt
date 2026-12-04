@@ -161,7 +161,7 @@
 "waste.ft.bed_adhesion" = "التصاق بالطابق";
 "waste.ft.nozzle_jam" = "انسداد الفوهة";
 "waste.ft.warping" = "التقوس";
-"waste.ft.stringing" = "التخيط";
+"waste.ft.stringing" = "التشعيرات";
 "waste.ft.operator_error" = "خطأ المشغّل";
 "waste.ft.design_issue" = "مشكلة في التصميم";
 "waste.ft.power_failure" = "انقطاع الكهرباء";

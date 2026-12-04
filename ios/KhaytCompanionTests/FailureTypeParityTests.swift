@@ -30,6 +30,8 @@ final class FailureTypeParityTests: XCTestCase {
     /// The owner's phone writing its own book files the canonical key, as the
     /// Mac's `/api/waste` does for a manager's.
     func testTheOwnersOwnBookGetsTheCanonicalKey() throws {
+        // A KhaytAPIClient made by another class leaves this static set.
+        CompanionBook.editsRefused = nil
         let dir = FileManager.default.temporaryDirectory.appending(path: "ft-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
