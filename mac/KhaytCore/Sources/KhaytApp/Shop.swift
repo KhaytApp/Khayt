@@ -1743,11 +1743,15 @@ final class Shop {
             if overtaken() { return }
             await readMachineDeleteVerdicts(root)
             if overtaken() { return }
+            // A book a TEST loads must reach nothing outside the process —
+            // no printer, camera, cloud, Keychain or backup (`reachesOutOnLoad`,
+            // Dec 4: a harness copy of a real book polled its printers).
+            let reachesOut = next.build != nil && reachesOutOnLoad
             // Ask the machines what they are doing — but never for the sample
             // shop, whose printers are somebody else's addresses on somebody
             // else's network.
             printers.source = next.build
-            if next.build != nil {
+            if reachesOut {
                 printers.start(shop: self)
                 cameras.start(shop: self)
             } else {
@@ -1760,36 +1764,36 @@ final class Shop {
             }
             // The shop's published delivery dates. Not for the sample book,
             // whose cloud settings belong to nobody.
-            if next.build != nil { startPublishingLeadTime() } else { stopPublishingLeadTime() }
-            if next.build != nil { startWatchingPlugs() } else { stopWatchingPlugs() }
-            if next.build != nil { startPublishingCustomerRecords() } else { stopPublishingCustomerRecords() }
+            if reachesOut { startPublishingLeadTime() } else { stopPublishingLeadTime() }
+            if reachesOut { startWatchingPlugs() } else { stopWatchingPlugs() }
+            if reachesOut { startPublishingCustomerRecords() } else { stopPublishingCustomerRecords() }
             // What customers did with their portal links: approvals and deposits.
-            if next.build != nil { startWatchingPortal() } else { stopWatchingPortal() }
+            if reachesOut { startWatchingPortal() } else { stopWatchingPortal() }
             // Tabby / Tamara links the customer may have paid: finished and recorded.
-            if next.build != nil { startWatchingBnpl() } else { stopWatchingBnpl() }
-            if next.build != nil { startPollingWhatsAppReports() } else { stopPollingWhatsAppReports() }
+            if reachesOut { startWatchingBnpl() } else { stopWatchingBnpl() }
+            if reachesOut { startPollingWhatsAppReports() } else { stopPollingWhatsAppReports() }
             // The web store's paid orders in, and their progress back out.
             // Not for the sample, whose cloud belongs to nobody.
-            if next.build != nil { startWatchingWebStoreOrders() } else { stopWatchingWebStoreOrders() }
+            if reachesOut { startWatchingWebStoreOrders() } else { stopWatchingWebStoreOrders() }
             // The KPI email, webhook retries and failed accounting pushes.
-            if next.build != nil { startIntegrationsPass() } else { stopIntegrationsPass() }
+            if reachesOut { startIntegrationsPass() } else { stopIntegrationsPass() }
             // Another book's requests are not this one's: counted afresh, and
             // its first read is a new baseline rather than a burst of alerts.
             quoteRequestsWaiting = 0
             quoteRequestsSeen = nil
             quoteFilesMissing = []
-            if next.build != nil { await restoreCloudKey() }
+            if reachesOut { await restoreCloudKey() }
             if overtaken() { return }
             // After the key: the launch check seals with it. Never for the
             // sample shop, which is not a book anybody wants back.
-            if next.build != nil { startOffsiteBackups() } else { stopOffsiteBackups() }
+            if reachesOut { startOffsiteBackups() } else { stopOffsiteBackups() }
             // NOT `resetWebStore()` here. It ran on every load, so it cancelled
             // the republish `webStoreFollow` had scheduled a moment earlier in
             // this same load and forgot the store was live: a live store never
             // followed a single change. A different book was already forgotten
             // above; the same book keeps its store, and is asked about it again
             // only when nothing is known.
-            if next.build != nil, anotherStore || webStoreLive == nil {
+            if reachesOut, anotherStore || webStoreLive == nil {
                 Task { await self.refreshWebStore() }
             }
             refreshSyncStatus()
@@ -3687,6 +3691,11 @@ final class Shop {
     var connectorFetch: (@Sendable (URL, Int) async throws -> Data)?
     /// Where this Mac keeps its dev connectors (`DevConnectors`); tests use their own suite.
     var devConnectorDefaults: UserDefaults = .standard
+    /// False for a book loaded by a TEST harness: the load starts nothing
+    /// that reaches outside the process — printers, cameras, publishers,
+    /// watchers, the integrations pass, the cloud key, backups (Dec 4: a
+    /// perf run on a copy of a real book polled the shop's printers).
+    var reachesOutOnLoad = true
     /// Bumped on every write to the dev connectors, which the book's reload never sees.
     var devConnectorsRev = 0
     /// How a connector's POST leaves this Mac. Nil is `WebhookClient`; tests
