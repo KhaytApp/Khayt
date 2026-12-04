@@ -537,11 +537,15 @@
    * baseRev is not the record's rev NOW is stale, and the route refuses the WHOLE batch
    * (409 { error: 'stale', stale: [...] }, nothing applied) for the phone to pull and redo.
    *
-   * Pure: reads, never writes. Returns [{ collection, id, baseRev, rev }] in payload order:
-   *   - a delta with no baseRev (a record the phone made, or one sent before baseRev): never stale;
-   *   - the record is in the book: stale when its rev (as a number; missing = 0) is not baseRev;
-   *   - the record is NOT in the book (deleted since the pull, tombstoned or not): stale, rev null.
-   * Revs compare as numbers, so "9" and 9 are the same rev.
+   * Pure: reads, never writes. Returns [{ collection, id, baseRev, rev }]: the deltas first, then
+   * the tombstones, each in payload order.
+   *   - a delta with no (or a null) baseRev: never stale;
+   *   - the record is in the book: stale when its rev (revOf: a positive number, else 0) is not
+   *     baseRev (a number or numeric string; anything else is stale and echoed as null);
+   *   - the record is NOT in the book (deleted since the pull, tombstoned or not): stale, rev null;
+   *   - a TOMBSTONE whose baseRev is not the record's rev now: stale (its own `rev` is not read);
+   *     a record already gone, or a tombstone with no (or a null) baseRev, is not.
+   * The first row with an id is the record, as applyDeltas finds it.
    *
    * The desktop routes no whole-record phone writes (its phones use the field routes,
    * lib/lan-rest.js); this is the rule the Mac's foldFromPhone implements in Swift and proves
@@ -550,21 +554,41 @@
    */
   function staleDeltas(snapshot, payload) {
     const out = [];
-    const num = (v) => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null; };
+    // baseRev as the phone sent it: a number, or a numeric string. Anything else is unknowable.
+    const base = (v) => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null; };
+    const current = (coll, id) => {
+      const arr = snapshot && Array.isArray(snapshot[coll]) ? snapshot[coll] : [];
+      return arr.find((r) => r && r.id === id) || null;   // the FIRST row with that id, as applyDeltas finds it
+    };
     for (const d of (payload && Array.isArray(payload.deltas) ? payload.deltas : [])) {
       if (!d || d.baseRev === undefined || d.baseRev === null) continue;
       const coll = d.collection;
       const id = d.record && typeof d.record.id === 'string' ? d.record.id : null;
       if (!coll || !id) continue;
-      const baseRev = num(d.baseRev);
-      const arr = snapshot && Array.isArray(snapshot[coll]) ? snapshot[coll] : [];
-      const cur = arr.find((r) => r && r.id === id);
+      const baseRev = base(d.baseRev);
+      const cur = current(coll, id);
       if (!cur) { out.push({ collection: coll, id, baseRev, rev: null }); continue; }
-      const rev = num(cur.rev) === null ? 0 : num(cur.rev);
+      const rev = revOf(cur);                                // the book side, as everywhere: "7", negative, missing → 0
       if (baseRev === null || rev !== baseRev) out.push({ collection: coll, id, baseRev, rev });
+    }
+    // DELETES (#3014 read): applyDeltas lets a tombstone win unconditionally, so a phone's delete
+    // made at rev 7 would remove a job the computer has since paid to rev 8. The phone puts
+    // `baseRev` on each tombstone (the rev it held, else the rev it deleted from; iPhone #3013),
+    // the same field as on a delta; THAT is checked, never the tombstone's own `rev`. A tombstone
+    // with no baseRev (an older phone) is never stale. A record already gone is not stale either:
+    // the delete agrees with the book.
+    for (const t of (payload && Array.isArray(payload.tombstones) ? payload.tombstones : [])) {
+      if (!t || !t.collection || typeof t.id !== 'string') continue;
+      if (t.baseRev === undefined || t.baseRev === null) continue;
+      const baseRev = base(t.baseRev);
+      const cur = current(t.collection, t.id);
+      if (!cur) continue;
+      const rev = revOf(cur);
+      if (baseRev === null || rev !== baseRev) out.push({ collection: t.collection, id: t.id, baseRev, rev });
     }
     return out;
   }
+
 
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
