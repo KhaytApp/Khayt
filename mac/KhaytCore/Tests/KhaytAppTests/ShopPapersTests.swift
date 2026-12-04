@@ -277,6 +277,62 @@ extension LibraryEditPerfTests {
         }
     }
 
+    // MARK: - The statement's period (#2980, Figma 279:221)
+
+    static func source(_ name: String) throws -> String {
+        let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources/KhaytApp")
+        return try String(contentsOf: dir.appending(path: name), encoding: .utf8)
+    }
+
+    /// Dev Hub (Dec 4): From and To are the shop's LOCAL days, never UTC. At
+    /// 00:30 in Riyadh on 1 December it is still 30 November in UTC, and
+    /// "This month" there would print November.
+    @Test("This month at 00:30 Riyadh on the 1st is the new month (local day, not UTC)")
+    func statementMonthIsLocal() async throws {
+        var riyadh = Calendar(identifier: .gregorian)
+        riyadh.timeZone = try #require(TimeZone(identifier: "Asia/Riyadh"))
+        let halfPastMidnight = try #require(ISO8601DateFormatter().date(from: "2026-11-30T21:30:00Z"))
+        let today = Shop.statementToday(now: halfPastMidnight, calendar: riyadh)
+        #expect(today == "2026-12-01", "read the UTC day: \(today)")
+        let engine = try KhaytEngine()
+        let month = try await engine.statementRange(preset: "month", today: today)
+        #expect(month == KhaytEngine.StatementRange(from: "2026-12-01", to: "2026-12-01"))
+        var utc = riyadh
+        utc.timeZone = try #require(TimeZone(identifier: "UTC"))
+        #expect(Shop.statementToday(now: halfPastMidnight, calendar: utc) == "2026-11-30")
+    }
+
+    /// The presets are the desktop's rule (`statementRangeFor`), asked, not
+    /// re-derived: these are its own answers.
+    @Test("the presets mean what the desktop's do")
+    func statementPresets() async throws {
+        let engine = try KhaytEngine()
+        #expect(try await engine.statementRange(preset: "3m", today: "2026-12-04")
+                == KhaytEngine.StatementRange(from: "2026-09-04", to: "2026-12-04"))
+        // Three months back from 31 May is the last day of February.
+        #expect(try await engine.statementRange(preset: "3m", today: "2026-05-31")
+                == KhaytEngine.StatementRange(from: "2026-02-28", to: "2026-05-31"))
+        #expect(try await engine.statementRange(preset: "3m", today: "2026-02-15")
+                == KhaytEngine.StatementRange(from: "2025-11-15", to: "2026-02-15"))
+        #expect(try await engine.statementRange(preset: "year", today: "2026-12-04")
+                == KhaytEngine.StatementRange(from: "2026-01-01", to: "2026-12-04"))
+        #expect(try await engine.statementRange(preset: "all", today: "2026-12-04") == KhaytEngine.StatementRange())
+        #expect(Shop.statementPresets.map(\.id) == ["month", "3m", "year", "all"])
+    }
+
+    /// The sheet asks for the period before it draws anything, and the
+    /// statement is drawn for the period chosen.
+    @Test("a statement asks for its period first, then draws for it")
+    func statementAsksFirst() throws {
+        let sheet = try Self.source("PaperSheet.swift")
+        #expect(sheet.contains("if case .statement(_, nil) = request.subject { return chosen == nil }"))
+        #expect(sheet.contains("StatementPeriodForm(shop: shop"))
+        #expect(sheet.contains("subject: .statement(clientId: clientId, range: chosen)"))
+        let papers = try Self.source("Shop+Papers.swift")
+        #expect(papers.contains("range: range) else {"), "the chosen period never reached the statement")
+    }
+
     @Test("a job's papers and a customer's statement draw from the book")
     func papers_drawFromTheBook() async throws {
         var job = Self.dueQuote()

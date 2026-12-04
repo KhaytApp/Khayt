@@ -43,7 +43,11 @@
     try { _money = require('../lib/order-money.js'); } catch (e) { _money = null; }
     return _money;
   };
-  const ctx = () => ({ settings: global.settings || {}, clients: global.clients || [] });
+  // The book, passed as ctx.orders so a carry from a voided invoice counts (lib/order-payment.js
+  // effectiveCarry). `printLog` is a top-level `let` (app-state.js): a global binding, NOT a
+  // property of window, so it is read by name.
+  const theBook = () => (typeof printLog !== 'undefined' && Array.isArray(printLog) ? printLog : undefined);
+  const ctx = () => ({ settings: global.settings || {}, clients: global.clients || [], orders: theBook() });
 
   function clientCurrency(clientId) {
     return M().clientCurrency(clientId, ctx());

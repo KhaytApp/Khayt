@@ -8472,10 +8472,10 @@ ipcMain.handle('hub:cloud-intake-release', async (_e, { url, shopId, token, id, 
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
-ipcMain.handle('hub:cloud-intake-delete', async (_e, { url, shopId, token, id } = {}) => {
+ipcMain.handle('hub:cloud-intake-delete', async (_e, { url, shopId, token, id, fileLevel } = {}) => {
   try {
     token = cloudToken(token, url);
-    return { ok: true, ...(await cloudClient.deleteIntake(url, shopId, token, id)) };
+    return { ok: true, ...(await cloudClient.deleteIntake(url, shopId, token, id, fileLevel === 4 ? 4 : 3)) };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 

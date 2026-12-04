@@ -78,7 +78,7 @@ function payStatus(order) {
     || (() => { try { return require('../lib/order-payment.js'); } catch (e) { return null; } })();
   // With the shop's settings, so a shop that adds tax on top is paid when the
   // customer has paid the price AND the tax (lib/order-money.js orderGrossRaw).
-  return rules ? rules.statusOf(order, { settings: (typeof settings !== 'undefined') ? settings : undefined }) : 'unpaid';
+  return rules ? rules.statusOf(order, { settings: (typeof settings !== 'undefined') ? settings : undefined, orders: (typeof printLog !== 'undefined') ? printLog : undefined }) : 'unpaid';
 }
 /* csvFormulaNeutralize — renderer/format.js */
 /** Escape a value for CSV (RFC 4180). */
