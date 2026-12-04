@@ -589,6 +589,8 @@ function openRecordSurveyModal(orderId) {
 async function openBnplModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
+  // No payment link for a voided or fully credited invoice, by any provider, Stripe included.
+  if (order.voidedAt || order.creditedAt) { toast(t('inv.already_voided'), 'warning'); return; }
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const buyer  = { name: client ? localName(client) : (order.client || ''), phone: client?.phone || '', email: client?.email || '' };
   // What the customer still OWES — the bill (price + tax on a tax-on-top shop)
@@ -922,42 +924,16 @@ function exportAccountingCSV() {
   const rowCur = (o) => (typeof orderCurrency === 'function' ? orderCurrency(o) : currencySymbol());
   const cur = currencySymbol(); // base currency — used by the expense rows below
 
-  // Revenue entries (completed invoices)
+  // Each finished job's entries: lib/journal-rows.js (invoice, credit notes, cash, gift cards, the
+  // void, money after a void as the customer's credit, refunds of it, and a carry onto this job with
+  // its later adjustment), so every job balances and Customer Credit / A/R net to what the book says.
   printLog.filter(o => KhaytOrderStatus.isFinished(o)).forEach(o => {
-    // A journal must balance, so the split has to match how the shop prices:
-    // under exclusive pricing the debit to receivables is price + tax, not price.
-    const _t = KhaytTax.computeTax(+o.price || 0, KhaytTax.profileFromSettings(settings));
-    const subtotal = _t.subtotal;
-    const vat = _t.taxTotal;
-    // Debit Accounts Receivable
-    const oc = rowCur(o);
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Accounts Receivable', (+o.price||0).toFixed(2), '', vat.toFixed(2), oc]);
-    // Credit Revenue
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Revenue', '', subtotal.toFixed(2), '', oc]);
-    // Credit VAT Payable. The VAT column is left BLANK here: it is already carried on the
-    // A/R row above, and repeating it made a sum of that column double-count the VAT.
-    if (vat > 0) rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', 'VAT Payable', 'VAT Payable', '', vat.toFixed(2), '', oc]);
-    // Credit notes: a credited or voided invoice used to stay fully booked as revenue,
-    // with its A/R never clearing.
-    for (const cn of (o.creditNotes || [])) {
-      const amt = +cn.amount || 0;
-      if (!(amt > 0)) continue;
-      const cnDate = (cn.date || cn.at || o.date || '').slice(0, 10);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Revenue', amt.toFixed(2), '', '', oc]);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Accounts Receivable', '', amt.toFixed(2), '', oc]);
-    }
-    // Payment entries
-    if (o.paidAmount > 0) {
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Cash / Bank', (+o.paidAmount||0).toFixed(2), '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', (+o.paidAmount||0).toFixed(2), '', oc]);
-    }
-    if ((+o.giftCardDiscount || 0) > 0) {
-      // Clear the gift-card-settled portion from A/R against the gift-card liability,
-      // otherwise the exported ledger leaves that portion open forever.
-      const gd = (+o.giftCardDiscount).toFixed(2);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Gift Card Liability', gd, '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', gd, '', oc]);
-    }
+    const profile = KhaytTax.profileFromSettings(settings);
+    for (const r of KhaytJournalRows.journalRowsFor(o, {
+      orders: printLog, settings, clients, currency: rowCur(o), today: localDateStr(),
+      docText: escapeHtml, jobRef,
+      net: (p) => { const t = KhaytTax.computeTax(p, profile); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; },
+    })) rows.push(r);
   });
 
   // Expense entries
@@ -1377,7 +1353,7 @@ async function aiDraftReply(orderId) {
  *  it reads, and the five timeline words. */
 function buildPortalPayload(order) {
   return KhaytPortalRefresh.payloadFor(order, {
-    settings, clients,
+    settings, clients, orders: printLog,
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1690,7 +1666,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
     toast(t('cloud.portal_deposit_recorded', { amount }), 'success', 10000, {
       undo: () => {
         const back = KhaytPortalOwner.undoPortalPayment(order, out.key,
-          { settings, clients, now: new Date().toISOString() });
+          { settings, clients, orders: printLog, now: new Date().toISOString() });
         if (!back.ok) return;
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();
@@ -2292,6 +2268,8 @@ function trackShipment(trackingNumber, carrier) {
     const meta = [
       p.qty ? `× ${escapeHtml(p.qty)}` : '',
       p.material ? `🧵 ${escapeHtml(p.material)}` : '',
+      // Several files (khayt-cloud #237): how many came with it; each is listed below.
+      Array.isArray(p.files) && p.files.length > 1 ? `📎 ${escapeHtml(t('intake.file_count', { n: p.files.length }))}` : '',
       p.name ? `👤 ${escapeHtml(p.name)}` : '',
       p.contact ? `✉ ${escapeHtml(p.contact)}` : '',
     ].filter(Boolean).join('  ·  ');
@@ -2304,7 +2282,8 @@ function trackShipment(trackingNumber, carrier) {
       ${meta ? `<div style="font-size:12.5px;color:var(--text-muted);">${meta}</div>` : ''}
       ${p.link ? `<div style="font-size:12.5px;margin-top:4px;"><a href="#" data-intake-link="${escapeHtml(p.link)}" style="color:var(--primary);">${escapeHtml(p.link)}</a></div>` : ''}
       ${p.photo ? `<img src="${escapeHtml(p.photo)}" alt="" style="max-width:160px;border-radius:8px;margin-top:8px;border:1px solid var(--border-soft);">` : ''}
-      ${intakeFileLine(p.file)}
+      ${(Array.isArray(p.files) && p.files.length ? p.files : [p.file]).map(intakeFileLine).join('')}
+      ${intakeChoiceNotes(p).map((line) => `<div style="font-size:12.5px;margin-top:4px;color:var(--text-muted);">${escapeHtml(line)}</div>`).join('')}
       ${intakeShelfLine(p)}
       <div style="display:flex;gap:8px;margin-top:10px;">
         <button class="btn primary small" data-intake-import="${escapeHtml(it.id)}">${escapeHtml(t('intake.import'))}</button>
@@ -2341,9 +2320,23 @@ function trackShipment(trackingNumber, carrier) {
         modal.querySelectorAll('[data-intake-dismiss]').forEach(btn =>
           btn.addEventListener('click', async () => {
             const it = byId(btn.dataset.intakeDismiss);
-            const f = it && it.payload && it.payload.file;
-            if (f && !intakeFileExpired(f) && !(await confirmModal(t('intake.dismiss_file_q', { name: f.name || '' }), { danger: true }))) return;
-            await dismissIntake(btn.dataset.intakeDismiss, c);
+            const p = (it && it.payload) || {};
+            // EVERY listed file counts for the level, expired or not (#2948 read): the cloud counts its
+            // own list, so one expired file made this send 3 and get a 409.
+            const listed = (Array.isArray(p.files) && p.files.length ? p.files : [p.file]).filter(Boolean);
+            const files = listed.filter((f) => !intakeFileExpired(f));
+            // Several files (khayt-cloud #237): the confirm names every one still kept and says they
+            // are deleted from Khayt Cloud; only then is the delete sent at level 4 — the shop
+            // deliberately deleting its own request (Dev Hub, Dec 3). Enter never confirms; Cancel is first.
+            if (listed.length > 1) {
+              const names = files.map((f) => '• ' + (f.name || 'model')).join('\n');
+              if (!(await confirmModal(t('intake.dismiss_files_q', { n: files.length, names }), { danger: true }))) return;
+              await dismissIntake(btn.dataset.intakeDismiss, c, false, 4);
+            } else {
+              const f = files[0];
+              if (f && !(await confirmModal(t('intake.dismiss_file_q', { name: f.name || '' }), { danger: true }))) return;
+              await dismissIntake(btn.dataset.intakeDismiss, c);
+            }
             modal.querySelector(`[data-intake="${CSS.escape(btn.dataset.intakeDismiss)}"]`)?.remove();
           }));
       },
@@ -2391,46 +2384,93 @@ function trackShipment(trackingNumber, carrier) {
   // material and printer preset (settings.lanApi.intakeQuote) when it has them,
   // so the quote opens at a real cost instead of 0. The price is not set from
   // the customer's figure: see intakeQuotePrice.
-  function intakeQuotePart(p) {
+  /**
+   * The spool a request's part is costed with. The customer's chosen material (khayt-cloud #237
+   * `choice.material.name`) where Inventory has it: the spool in their colour if there is one, else
+   * the dearest per kg of that material (Dev Hub, Dec 3: the form's own pricing rule, so the quote
+   * never opens below what a spool cost). Otherwise the quote sheet's filament, else its flat basis,
+   * else none (material at 0 for the shop to pick). Net of a reclaimed tax, as lib/public-quote.js.
+   */
+  function intakeSpool(choice) {
+    const cfg = (settings.lanApi && settings.lanApi.intakeQuote) || {};
+    const inv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [];
+    const T = global.KhaytTax, SE = global.KhaytSpoolEdit;
+    const reclaimsTax = !!(T && T.profileFromSettings && (T.profileFromSettings(settings).rates || []).length);
+    const costOf = (i) => ((SE && typeof SE.netCost === 'function' && i.cost != null) ? SE.netCost(i, reclaimsTax) : (+i.cost || 0));
+    const weightOf = (i) => +(i.spoolWeight ?? i.weight) || 1000;
+    const low = (s) => String(s || '').trim().toLowerCase();
+    let item = null;
+    if (choice && choice.material) {
+      // Only spools with filament left, and a spool's colour read as the form offered it
+      // (lib/quote-sheet.js colourOf: its name, else a name for its hex): `i.color` is a HEX, and
+      // compared with the customer's colour NAME it never matched (#2948 read).
+      const QS = global.KhaytQuoteSheet, CN = global.KhaytColourName;
+      const lang = (global.i18n && global.i18n.current) || 'en';
+      const colourOf = (i) => (QS && QS.colourOf ? QS.colourOf(i, { colourName: (hex) => (CN ? CN.colourName(hex, lang) : null) }) : String(i.colourVariant || ''));
+      const same = inv.filter((i) => i && low(i.material) === low(choice.material) && costOf(i) > 0 && +i.weight > 0);
+      item = (choice.color && !choice.colorOther && same.find((i) => low(colourOf(i)) === low(choice.color)))
+        || same.slice().sort((a, b) => costOf(b) / weightOf(b) - costOf(a) / weightOf(a))[0] || null;
+    }
+    if (!item && cfg.filamentId) item = inv.find((i) => i && i.id === cfg.filamentId) || null;
+    if (item) return { item, spoolCost: costOf(item), spoolWeight: weightOf(item) };
+    if (+cfg.spoolCost > 0) return { item: null, spoolCost: +cfg.spoolCost, spoolWeight: +cfg.spoolWeight || 1000 };
+    return { item: null, spoolCost: 0, spoolWeight: 1000 };
+  }
+
+  /**
+   * The request's parts: ONE PER FILE the cloud measured (khayt-cloud #237 `quote.files[]`, each its
+   * own grams and hours per piece; a file it could not price is still a part, at 0, for the shop to
+   * fill), else the one part of a request from before (`quote.grams` / `quote.hours`). [] when the
+   * quote is not verified or carries nothing to cost.
+   */
+  function intakeQuoteParts(p) {
     const q = p && p.quote;
-    if (!q || q.verified !== true) return null;
-    const grams = +q.grams, hours = +q.hours;
-    if (!(grams > 0) || !(hours > 0) || !Number.isFinite(grams) || !Number.isFinite(hours)) return null;
+    if (!q || q.verified !== true) return [];
     const PR = global.KhaytPrintRates, CC = global.KhaytCalculatorCost;
-    if (!PR || !CC) return null;
+    if (!PR || !CC) return [];
+    const Q = global.KhaytQuoteFormIntake;
     const cfg = (settings.lanApi && settings.lanApi.intakeQuote) || {};
     const inv = (typeof inventory !== 'undefined' && Array.isArray(inventory)) ? inventory : [];
     const presets = (typeof printers !== 'undefined' && Array.isArray(printers)) ? printers : [];
-    // The material the quote sheet prices with: its spool, net of a reclaimed
-    // tax as lib/public-quote.js reads it, else its flat basis, else unknown
-    // (material at 0 for the shop to pick).
-    const T = global.KhaytTax, SE = global.KhaytSpoolEdit;
-    const reclaimsTax = !!(T && T.profileFromSettings && (T.profileFromSettings(settings).rates || []).length);
-    const item = cfg.filamentId ? inv.find((i) => i && i.id === cfg.filamentId) : null;
-    let spoolCost = 0, spoolWeight = 1000;
-    if (item) {
-      spoolCost = (SE && typeof SE.netCost === 'function' && item.cost != null) ? SE.netCost(item, reclaimsTax) : (+item.cost || 0);
-      spoolWeight = +(item.spoolWeight ?? item.weight) || 1000;
-    } else if (+cfg.spoolCost > 0) {
-      spoolCost = +cfg.spoolCost;
-      spoolWeight = +cfg.spoolWeight || 1000;
-    }
     const preset = cfg.presetId ? presets.find((x) => x && x.id === cfg.presetId) : null;
-    const part = PR.withRates({
-      id: uid('PRT'),
-      name: p.title || (p.file && p.file.name) || t('intake.requests'),
-      qty: Math.max(1, Math.round(+p.qty || +q.qty || 1)),
-      printWeight: grams, supportWeight: 0, printTime: hours,
-      spoolCost, spoolWeight,
-      filamentId: item ? item.id : '',
-      material: item ? (item.material || '') : '',
-      extraMaterials: [],
-      labourPerLine: true,   // a new part: prep once, post per piece
-    }, { settings, preset });
-    // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
-    part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
-    return part;
+    const spool = intakeSpool(Q && Q.choiceOf ? Q.choiceOf(p) : null);
+    const qty = Math.max(1, Math.round(+p.qty || +q.qty || 1));
+    const ok = (n) => Number.isFinite(+n) && +n > 0;
+    const make = (name, grams, hours) => {
+      const part = PR.withRates({
+        id: uid('PRT'), name, qty,
+        printWeight: ok(grams) ? +grams : 0, supportWeight: 0, printTime: ok(hours) ? +hours : 0,
+        spoolCost: spool.spoolCost, spoolWeight: spool.spoolWeight,
+        filamentId: spool.item ? spool.item.id : '',
+        material: spool.item ? (spool.item.material || '') : '',
+        extraMaterials: [],
+        labourPerLine: true,   // a new part: prep once, post per piece
+      }, { settings, preset });
+      // A LINE total, as every part's baseCost is (lib/calculator-cost.js).
+      part.baseCost = CC.partTotalCost(part, { inventory: inv, settings });
+      return part;
+    };
+    const files = Array.isArray(q.files) ? q.files.filter((f) => f && typeof f === 'object') : [];
+    if (files.length) {
+      return files.slice(0, 20).map((f, i) => make(String(f.name || (p.files && p.files[i] && p.files[i].name) || `${t('intake.requests')} ${i + 1}`).slice(0, 120), f.grams, f.hours));
+    }
+    if (!ok(q.grams) || !ok(q.hours)) return [];
+    return [make(p.title || (p.file && p.file.name) || t('intake.requests'), q.grams, q.hours)];
   }
+
+  /** The customer's own words for what the offered list did not have: notes lines, or []. */
+  function intakeChoiceNotes(p) {
+    const Q = global.KhaytQuoteFormIntake;
+    const c = Q && Q.choiceOf ? Q.choiceOf(p) : null;
+    if (!c) return [];
+    return [
+      c.other && c.otherMaterial ? t('intake.other_material', { text: c.otherMaterial }) : '',
+      c.colorOther && c.color ? t('intake.other_colour', { text: c.color }) : '',
+    ].filter(Boolean);
+  }
+
+  /** The first part (a request from before had one), or null. */
+  function intakeQuotePart(p) { return intakeQuoteParts(p)[0] || null; }
 
   /* What the imported quote opens at: the part's cost plus the shop's default
    * margin (30 when unset), through the shared KhaytPricing.quoteTotal, with no
@@ -2673,16 +2713,20 @@ function trackShipment(trackingNumber, carrier) {
     // The quote is not made twice; it is made sure of on disk, and the request
     // that is still owed its delete gets it.
     const had = Q ? Q.recorded(printLog, it) : null;
+    // A several-file request is deleted at level 4 (khayt-cloud #237) on EVERY path that deletes it.
+    const several = Q && Q.fileMetas ? Q.fileMetas(p).length > 1 : false;
     if (had) {
       // Deleted on a save that LANDED only (true): one that failed, or that
       // cannot say, keeps the request.
       const saved = await intakeSavedToDisk();
       if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: had.id };
-      return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true) };
+      // Several files: level 4 here too (#2948 read). A retried import (the quote made, its delete
+      // refused or unconfirmed) sent 3, the cloud answered 409 needs 4, and the request stayed for ever.
+      return { ok: true, already: true, jobId: had.id, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
     }
     // Imported here before, and the quote since deleted by the shop: not made
     // again. The request only gets the delete it is still owed.
-    if (wasImportedHere(it)) return { ok: true, already: true, jobId: null, drained: await dismissIntake(it.id, c, true) };
+    if (wasImportedHere(it)) return { ok: true, already: true, jobId: null, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
     const now = new Date();
     const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
     const prefix = (settings.quotePrefix || 'QUO');
@@ -2701,24 +2745,31 @@ function trackShipment(trackingNumber, carrier) {
     // whether the file is gone.
     // A file object with no name is still a file: skipping it would delete it
     // with the request (lib/quote-form-intake.js `fileMeta`).
-    const meta = Q ? Q.fileMeta(p) : ((p.file && p.file.name) ? { name: p.file.name, bytes: p.file.bytes, sha256: p.file.sha256 } : null);
-    if (meta) {
+    // EVERY file the customer sent (khayt-cloud #237: up to five), each by its id, each checked
+    // against its own size and hash; one that fails stops the import, so nothing is created and the
+    // request (with all its files) stays to try again.
+    const metas = Q && Q.fileMetas ? Q.fileMetas(p)
+      : (Q ? [Q.fileMeta(p)].filter(Boolean) : ((p.file && p.file.name) ? [{ name: p.file.name, bytes: p.file.bytes, sha256: p.file.sha256, id: '' }] : []));
+    const goneNames = [];
+    for (const meta of metas) {
       const r = await window.hubAPI.cloudIntakeTakeFile({
         url: c.url, shopId: c.shopId, token: c.token, id: it.id, orderId,
-        file: { name: meta.name, bytes: meta.bytes >= 0 ? meta.bytes : undefined, sha256: meta.sha256 },
+        file: { name: meta.name, bytes: meta.bytes >= 0 ? meta.bytes : undefined, sha256: meta.sha256, ...(meta.id ? { id: meta.id } : {}) },
       });
-      if (!r || !r.ok) return { ok: false, code: 'file', error: (r && r.error) || 'failed' };
+      if (!r || !r.ok) { await discardTaken(attachedFiles); return { ok: false, code: 'file', error: (r && r.error) || 'failed' }; }
       if (r.gone) {
         // Gone well before the date the cloud gave for it: a storage fault,
         // and the file may still turn up. Left for a person to decide.
-        if (automatic && Q && Q.goneEarly(meta, now.getTime())) return { ok: false, code: 'missing-early' };
+        if (automatic && Q && Q.goneEarly(meta, now.getTime())) { await discardTaken(attachedFiles); return { ok: false, code: 'missing-early' }; }
         fileGone = true;
+        goneNames.push(meta.name);
       } else {
         // A stranger's file: Slice & print never offers it if it is a machine
         // file (lib/quote-form-intake.js `offeredToPrinter`).
         attachedFiles.push({ ...r.attached, fromVisitor: true });
       }
     }
+    const meta = metas[0] || null;
     const clientId = clientFromIntake(p);
     const notes = [
       p.description || '',
@@ -2726,10 +2777,14 @@ function trackShipment(trackingNumber, carrier) {
       p.material ? `Material: ${p.material}` : '',
       p.link ? `Model: ${p.link}` : '',
       p.contact ? `Contact: ${p.contact}` : '',
-      fileGone ? t('intake.file_gone_note', { name: meta.name }) : '',
+      ...goneNames.map((name) => t('intake.file_gone_note', { name })),
+      // The customer's choice beyond the offered list (khayt-cloud #237): a colour or a material of
+      // their own words, which no part can carry.
+      ...intakeChoiceNotes(p),
       intakeQuoteNote(p.quote),
     ].filter(Boolean).join('\n');
-    const quotedPart = intakeQuotePart(p);
+    const quotedParts = intakeQuoteParts(p);
+    const quotedPart = quotedParts[0] || null;
     // NOT a quote-form request: read its lines with the one matching rule
     // (lib/shelf-sale.js — SKU, then exact name, else unmatched) and build the
     // matched products' parts the way a job from the catalogue does
@@ -2744,8 +2799,8 @@ function trackShipment(trackingNumber, carrier) {
       clientId: clientId || null,
       material: (quotedPart && quotedPart.material) || p.material || '',
       // Per piece, as lib/order-new.js sums a job's parts.
-      printTime: quotedPart ? +quotedPart.printTime.toFixed(1) : 0,
-      price: intakeQuotePrice(quotedPart),
+      printTime: quotedParts.length ? +quotedParts.reduce((s, x) => s + (+x.printTime || 0), 0).toFixed(1) : 0,
+      price: intakeQuotePrice(quotedParts.length ? { baseCost: quotedParts.reduce((s, x) => s + (+x.baseCost || 0), 0) } : null),
       status: 'quote',
       statusHistory: [{ status: 'quote', at: now.toISOString() }],
       paymentStatus: 'unpaid',
@@ -2758,7 +2813,7 @@ function trackShipment(trackingNumber, carrier) {
       intakeId: it.id,
       ...((Q && Q.filedAt(it)) ? { intakeAt: Q.filedAt(it) } : {}),
       attachedFiles,
-      parts: quotedPart ? [quotedPart] : [],
+      parts: quotedParts,
       tags: ['portal'],
       quoteSentAt: null,
       quoteExpiresAt: null,
@@ -2827,7 +2882,19 @@ function trackShipment(trackingNumber, carrier) {
     // deletes.
     if (saved !== true) return { ok: false, code: saved === false ? 'write' : 'unconfirmed', jobId: order.id };
     rememberImported(it);
-    return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true) };
+    // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
+    // several-file request at level 4, which only this path sends (khayt-cloud #237).
+    return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
+  }
+
+  /**
+   * The files an import already saved, removed when a later one fails (#2948 read): nothing is
+   * created, so nothing refers to them, and each retry would otherwise leave another copy behind.
+   */
+  async function discardTaken(attached) {
+    for (const f of attached || []) {
+      try { if (f && f.filename && window.hubAPI && window.hubAPI.deleteOrderFile) await window.hubAPI.deleteOrderFile(f.filename); } catch (_) { /* best effort */ }
+    }
   }
 
   /** The pending save, written now: true (confirmed), false (failed) or undefined (this Khayt's save cannot say). */
@@ -2838,9 +2905,9 @@ function trackShipment(trackingNumber, carrier) {
   }
 
   /** True when Khayt Cloud deleted the request. */
-  async function dismissIntake(id, c, silent) {
+  async function dismissIntake(id, c, silent, fileLevel) {
     try {
-      const r = await window.hubAPI.cloudIntakeDelete({ url: c.url, shopId: c.shopId, token: c.token, id });
+      const r = await window.hubAPI.cloudIntakeDelete({ url: c.url, shopId: c.shopId, token: c.token, id, ...(fileLevel === 4 ? { fileLevel: 4 } : {}) });
       if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
       // A request the automatic pass could not delete is deleted now: its warning goes.
       if (typeof global.quoteFormAutoImportDeleted === 'function') global.quoteFormAutoImportDeleted(id);

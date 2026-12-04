@@ -100,7 +100,9 @@ struct OrderDetailPage: View {
         api.canAddJobPhoto && PrintedOutside.offered(status: order.status) && !order.voided
             && !PrintedOutside.printers(machines).isEmpty
     }
-    private var canRecordPayment: Bool { payment.map { $0.status != "paid" } ?? false }
+    /// Not on an operator's phone: a payment is the owner's book or a
+    /// manager's `invoicing:write` route (#2975 read).
+    private var canRecordPayment: Bool { api.mayTakePayment && (payment.map { $0.status != "paid" } ?? false) }
 
     /// The customer page link for this job, when there is one to send.
     private var customerLink: URL? {

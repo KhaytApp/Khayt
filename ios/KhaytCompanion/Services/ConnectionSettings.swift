@@ -384,6 +384,8 @@ final class ConnectionSettings: ObservableObject {
     /// sign-out does not reach, and stays on its shop; one paired with the
     /// Mac alone has no shop left and goes back to pairing.
     func forgetMac(keepShop: Bool) {
+        // A manager's unanswered route actions were this Mac's.
+        PendingRoutes.clearAll()
         pin = ""
         macIdentityKey = ""
         device = nil
@@ -394,6 +396,7 @@ final class ConnectionSettings: ObservableObject {
     }
 
     func unpair() {
+        PendingRoutes.clearAll()
         isPaired = false
         isSampleShop = false
         serviceName = ""
@@ -505,6 +508,14 @@ enum KeychainHelper {
     /// at Unpair. Returns how many went.
     @discardableResult
     static func deleteAll(prefix: String) -> Int {
+        let found = accounts(prefix: prefix)
+        found.forEach(delete)
+        return found.count
+    }
+
+    /// The names of every item whose account starts with `prefix`. Names
+    /// only: no value is read.
+    static func accounts(prefix: String) -> [String] {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -513,13 +524,10 @@ enum KeychainHelper {
         ]
         var items: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess,
-              let rows = items as? [[String: Any]] else { return 0 }
-        var removed = 0
-        for row in rows {
-            guard let account = row[kSecAttrAccount as String] as? String, account.hasPrefix(prefix) else { continue }
-            delete(account)
-            removed += 1
+              let rows = items as? [[String: Any]] else { return [] }
+        return rows.compactMap { row in
+            guard let account = row[kSecAttrAccount as String] as? String, account.hasPrefix(prefix) else { return nil }
+            return account
         }
-        return removed
     }
 }

@@ -15,8 +15,33 @@ struct PaperSheet: View {
     @State private var paper: InvoicePaper?
     @State private var problem: String?
     @State private var saved: String?
+    /// A statement's period, once chosen: the sheet asks first (Figma 279:221).
+    @State private var chosen: KhaytEngine.StatementRange?
+
+    /// A statement whose period has not been chosen yet.
+    private var asking: Bool {
+        if case .statement(_, nil) = request.subject { return chosen == nil }
+        return false
+    }
+
+    /// What is drawn: the request, with the period the shop chose.
+    private var drawn: PaperRequest {
+        guard case .statement(let clientId, nil) = request.subject, let chosen else { return request }
+        return PaperRequest(subject: .statement(clientId: clientId, range: chosen), title: request.title,
+                            subtitle: request.subtitle, filename: request.filename)
+    }
 
     var body: some View {
+        if asking {
+            StatementPeriodForm(shop: shop, name: request.subtitle,
+                                cancel: { shop.pendingPaper = nil },
+                                print: { chosen = $0 })
+        } else {
+            paperBody
+        }
+    }
+
+    private var paperBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.title).font(.headline)
@@ -60,11 +85,11 @@ struct PaperSheet: View {
             }
             .padding(16)
         }
-        .task(id: request.id) { await build() }
+        .task(id: drawn.subject) { await build() }
     }
 
     private func build() async {
-        switch await shop.paperDocument(request) {
+        switch await shop.paperDocument(drawn) {
         case .refused(let why):
             problem = why
         case .paper(let doc, _):

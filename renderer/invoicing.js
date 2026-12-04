@@ -487,7 +487,7 @@ function reminderMessage(order, client) {
   const code = typeof orderCurrency === 'function' ? orderCurrency(order) : settings.currency;
   const owed = typeof orderOwedRaw === 'function'
     ? orderOwedRaw(order) : Math.max(0, (+order.price || 0) - (+order.paidAmount || 0));
-  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client) : { amount: owed };
+  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client, printLog) : { amount: owed };
   const symbol = ((typeof CURRENCIES !== 'undefined' && CURRENCIES[code]) || {}).symbol || code;
   const name = client ? localName(client) : (order.project || '');
   const tpl = waTemplates.find(w => w.id === 'tpl-payment');
@@ -1192,7 +1192,7 @@ async function voidInvoice(orderId) {
         <span>${escapeHtml(t('waste.voided_order'))} (${voidTotalWeight.toFixed(0)}g ${escapeHtml(voidMaterial)})</span>
       </label>` : ''}
     `,
-    onMount(modal) { setTimeout(() => modal.querySelector('#voidReasonInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#voidReasonInput'), 40); },
     onSave(modal) {
       // The stamps, the status history and the optional waste row are
       // lib/invoice-reversal.js `voidInvoice`; the status itself is kept.

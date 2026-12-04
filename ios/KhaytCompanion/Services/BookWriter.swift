@@ -847,13 +847,13 @@ struct BookWriter {
             String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(max))
         }
         func pos(_ v: Double) -> Double { v.isFinite ? max(0, v) : 0 }
-        let failure = text(entry.failureType, 60)
+        let failure = FailureType.canonical(text(entry.failureType, 60))
         let machine = text(entry.machineId ?? "", 128)
         let record: [String: JSONValue] = [
             "id": .string(Self.lanId("w", now: now)),
             "date": .string(Self.localDay(now)),
             "material": .string(material),
-            "failureType": .string(failure.isEmpty ? "other" : failure),
+            "failureType": .string(failure),
             "weight": .number(pos(entry.weight)),
             "cost": .number(pos(entry.cost)),
             "reason": .string(text(entry.reason)),
@@ -1047,7 +1047,8 @@ struct BookWriter {
 
         let day = Self.localDay(now)
         let done = try await engine.recordPayment(order: order, amount: max(0, totalPaid), method: method,
-                                                  paidAt: day, today: day, settings: settings)
+                                                  paidAt: day, today: day, settings: settings,
+                                                  orders: rows)
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read

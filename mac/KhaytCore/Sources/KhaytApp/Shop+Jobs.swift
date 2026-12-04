@@ -2093,7 +2093,7 @@ extension Shop {
         pendingCompletion = nil
         pendingPayment = nil
         pendingRefundAfterVoid = nil
-        pendingReinvoice = nil
+        pendingCarry = nil
         pendingBnpl = nil
         pendingShipment = nil
         pendingSend = nil

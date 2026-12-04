@@ -37,7 +37,9 @@ test('public pricing on: the sheet lib/quote-sheet.js builds is sent, exactly, w
   const st = await w.p.publish();
   assert.equal(st.said, 'published');
   assert.equal(w.sent.length, 1);
-  assert.deepEqual(w.sent[0].sheet, QuoteSheet.build(store.current, { now: NOW, staleAfterHours: STALE_AFTER_HOURS, estimatorOpts: publicEstimatorOpts(store.current) }));
+  assert.deepEqual(w.sent[0].sheet, QuoteSheet.build(store.current, { now: NOW, staleAfterHours: STALE_AFTER_HOURS, estimatorOpts: publicEstimatorOpts(store.current), intakeFileLevel: QuoteSheet.INTAKE_FILE_LEVEL }));
+  // This desktop saves every file of a several-file request (khayt-cloud #237), and says so.
+  assert.equal(w.sent[0].sheet.intakeFileLevel, 4);
   assert.equal(w.sent[0].sheet.staleAfterHours, 168);
   assert.deepEqual([w.sent[0].url, w.sent[0].shopId, w.sent[0].token], ['https://cloud.example', 'shop1', 'tok']);
 });

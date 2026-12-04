@@ -97,17 +97,18 @@ test('a range opens on the balance brought forward; brought forward + lines = cl
   assert.equal(N.closing, owing(orders, c));
 });
 
-test('#2960: a voided job owes 0; what came in after the void is owed back beside the balance, not in it', () => {
+test('#2960 + Turki Dec 4: a voided job owes 0; what was paid on it, before the void or after, is owed back beside the balance', () => {
   const c = ctx();
   const orders = book();
   const L = SD.statementLedger('C1', orders, c, { from: '2026-11-01' });
-  const C = L.lines.find((l) => l.order.id === 'C');
-  assert.equal(C.kind, 'void');
-  assert.equal(C.amount, -(120 - 40), 'the void takes off what was still owed when it was voided');
+  const C = L.lines.filter((l) => l.order.id === 'C');
+  // The 40 paid before the void leaves the balance on the void's day; the void takes the whole invoice.
+  assert.deepEqual(C.map((l) => [l.kind, l.amount]), [['owed_back', 40], ['void', -120]]);
   assert.ok(!L.lines.some((l) => l.order.id === 'D' && l.kind === 'payment'), 'money after the void is not a payment on the invoice');
-  assert.equal(L.owedBack, 50, '70 received after the void, 20 refunded');
+  assert.equal(L.owedBack, 90, "C's 40 paid before its void, and D's 70 after its void less 20 refunded");
+  assert.equal(L.totals.toOwedBack, 40);
   const html = SD.clientStatementHtml(c.clients[0], orders, Object.assign(c, { range: { from: '2026-11-01' } }));
-  assert.match(html, /\[cl\.stmt_owed_back:50\.00 SAR\]/);
+  assert.match(html, /\[cl\.stmt_owed_back:90\.00 SAR\]/);
   assert.match(html, /\[cl\.stmt_brought_forward\]/);
 });
 
@@ -252,7 +253,7 @@ test('MED: a void, a credit note and a payment saved with a time land on the SHO
       creditNotes: [{ amount: 50, issuedAt: '2026-02-28T22:10:00.000Z' }], voidedAt: '2026-03-01T22:30:00.000Z' };
     process.stdout.write(JSON.stringify(SD.jobLedgerLines(o, c).map((l) => [l.kind, l.date])));`;
   const out = JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: 'Asia/Riyadh' } }).toString());
-  assert.deepEqual(out, [['invoice', '2026-02-20'], ['credit', '2026-03-01'], ['payment', '2026-02-28'], ['void', '2026-03-02']],
+  assert.deepEqual(out, [['invoice', '2026-02-20'], ['credit', '2026-03-01'], ['payment', '2026-02-28'], ['owed_back', '2026-03-02'], ['void', '2026-03-02']],
     '22:30 UTC on 1 March is 01:30 on 2 March in Riyadh; likewise the credit and the payment');
 });
 
@@ -265,7 +266,7 @@ test('LOW: a voided job with no log dates its pre-void payment no later than the
   assert.deepEqual(pay.map((l) => [l.date, l.amount]), [['2026-03-05', -50]], 'the 50 before the void, by the void day; the 70 after is owed back, not here');
 });
 
-test('LOW: a voided job paid beyond its bill: the void never turns into a charge; the excess is its own line', () => {
+test('LOW: a voided job paid beyond its bill: the void never turns into a charge; all it was paid is owed back (Turki, Dec 4)', () => {
   const c = ctx();
   const o = { id: 'VO', clientId: 'C1', status: 'completed', date: '2026-03-01', price: 100 };
   P.recordPayment(o, { amount: 100, paidAt: '2026-03-02' }, { settings: c.settings });
@@ -274,8 +275,46 @@ test('LOW: a voided job paid beyond its bill: the void never turns into a charge
   o.voidedAt = '2026-03-04';
   const lines = SD.jobLedgerLines(o, c);
   assert.ok(!lines.some((l) => (l.kind === 'void' || l.kind === 'credited') && l.amount > 0), 'no void as a charge');
-  assert.deepEqual(lines.filter((l) => l.kind === 'over').map((l) => l.amount), [20]);
+  assert.deepEqual(lines.filter((l) => l.kind === 'over').map((l) => l.amount), [], 'not "paid beyond the bill": owed back');
+  assert.deepEqual(lines.filter((l) => l.kind === 'owed_back').map((l) => l.amount), [120]);
+  assert.deepEqual(lines.filter((l) => l.kind === 'void').map((l) => l.amount), [-100]);
   const L = SD.statementLedger('C1', [o], c, {});
   assert.ok(L.totals.voids >= 0, 'the Voided card is never negative');
   assert.equal(L.closing, owing([o], c));
 });
+
+test('#2981: money carried onto a job is a dated "Carried from" line on it; it closes on Owing; nothing is owed back twice', () => {
+  const c = ctx();
+  const V = { id: 'V', clientId: 'C1', status: 'completed', date: '2026-11-01', price: 300, currency: 'SAR', paidAmount: 300, paidAt: '2026-11-01', voidedAt: '2026-11-02', paidAtVoid: 300 };
+  const N = { id: 'N', clientId: 'C1', status: 'completed', date: '2026-11-05', price: 500, currency: 'SAR' };
+  const orders = [V, N];
+  assert.equal(P.carryAfterVoid(V, N, { id: 'c1', amount: 300, at: '2026-11-06' }, { orders, settings: c.settings }).carried, 300);
+  const L = SD.statementLedger('C1', orders, Object.assign({}, c, { orderOwedBase: (o) => M.orderOwedBase(o, { settings: c.settings, clients: [], orders }) }), {});
+  const N1 = L.lines.filter((l) => l.order.id === 'N');
+  assert.deepEqual(N1.map((l) => [l.kind, l.amount, l.date]), [['invoice', 500, '2026-11-05'], ['carry', -300, '2026-11-06']]);
+  assert.equal(N1[1].from.id, 'V');
+  assert.equal(L.totals.carried, 300);
+  assert.equal(L.owedBack, 0, 'carried, so no longer owed back');
+  assert.equal(L.closing, 200, 'N still owes 200');
+  const html = SD.clientStatementHtml(c.clients[0], orders, Object.assign(c, { range: {}, orderOwedBase: (o) => M.orderOwedBase(o, { settings: c.settings, clients: [], orders }) }));
+  assert.match(html, /\[cl\.stmt_line_carry:V\]|\[cl\.stmt_line_carry\]/);
+});
+
+test('LOW: money paid before a void is dated on the day it came in (paidAtVoidAt), even after a receipt moved paidAt', () => {
+  const c = ctx();
+  const R = require('../lib/invoice-reversal.js');
+  // 400 paid 1 Nov on a 500 job (no payment log), voided 2 Nov, 300 more received online 3 Dec.
+  const o = { id: 'PV', clientId: 'C1', status: 'completed', date: '2026-10-25', price: 500, currency: 'SAR', paidAmount: 400, paidAt: '2026-11-01' };
+  R.voidInvoice(o, { now: '2026-11-02T10:00:00' });
+  P.recordPayment(o, { amount: 700, paidAt: '2026-12-03' }, { settings: c.settings, received: true, orders: [o] });
+  delete o.paymentLog;
+  assert.equal(o.paidAt, '2026-12-03');
+  const pay = SD.jobLedgerLines(o, c).filter((l) => l.kind === 'payment');
+  assert.deepEqual(pay.map((l) => [l.date, l.amount]), [['2026-11-01', -400]]);
+  // A statement ending the day before the void: 500 invoiced, 400 paid, 100 owing (it read 500).
+  const L = SD.statementLedger('C1', [o], c, { to: '2026-11-01' });
+  assert.equal(L.closing, 100);
+  // And all time still closes on Owing.
+  assert.equal(SD.statementLedger('C1', [o], c, {}).closing, owing([o], c));
+});
+

@@ -65,7 +65,7 @@
     if (!isObj(c.order)) return null;
     const OM = orderMoney();
     if (!OM) return null;
-    const mctx = { settings: isObj(c.settings) ? c.settings : undefined, clients: isObj(c.customer) ? [c.customer] : [] };
+    const mctx = { settings: isObj(c.settings) ? c.settings : undefined, clients: isObj(c.customer) ? [c.customer] : [], orders: c.orders };
     const currency = OM.orderCurrency(c.order, mctx);
     const exp = minorExponent(currency);
     const owed = Number(OM.orderOwedRaw(c.order, mctx)) || 0;

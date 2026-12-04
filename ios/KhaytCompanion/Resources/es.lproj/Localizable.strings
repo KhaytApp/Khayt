@@ -159,11 +159,15 @@
 "waste.save" = "Registrar";
 "waste.deduct" = "Descontar de la bobina";
 "waste.deduct.footer" = "Resta los gramos desperdiciados de la bobina correspondiente. Desactívalo si ya la has ajustado.";
+"waste.ft.bed_adhesion" = "Adhesión a la cama";
+"waste.ft.nozzle_jam" = "Atasco de boquilla";
 "waste.ft.warping" = "Deformación";
-"waste.ft.adhesion" = "Adherencia a la cama";
-"waste.ft.clog" = "Obstrucción";
+"waste.ft.stringing" = "Filamento en exceso";
+"waste.ft.operator_error" = "Error del operador";
+"waste.ft.design_issue" = "Problema de diseño";
+"waste.ft.power_failure" = "Corte de luz";
+"waste.ft.material_quality" = "Calidad del material";
 "waste.ft.layer_shift" = "Desplazamiento de capa";
-"waste.ft.power" = "Corte de energía";
 "waste.ft.other" = "Otro";
 
 /* Expenses */
@@ -642,6 +646,24 @@
 "pay.owed" = "%@ pendientes";
 "pay.billed" = "Facturado";
 "pay.total_hint" = "Todo lo pagado en este trabajo hasta ahora, no solo el dinero de hoy.";
+"pay.received_now" = "Recibido ahora";
+"pay.received_hint" = "El dinero que cobras ahora. Se suma a lo ya pagado en este trabajo.";
+"pay.over_balance" = "Es más de lo que se debe. El saldo es %@.";
+"pay.positive_only" = "Introduce el dinero recibido. Un reembolso lo registra el propietario.";
+"pay.not_payable" = "Este trabajo está cancelado o abonado, así que no admite pagos.";
+"route.pending_differs" = "Puede que tu último intento ya esté guardado en el Mac. Envía lo mismo otra vez o comprueba primero.";
+"route.in_flight" = "Todavía se está guardando en el Mac. Inténtalo de nuevo en un momento.";
+"route.mac_update" = "Actualiza Khayt en el Mac para hacer esto desde el teléfono de un gerente.";
+"route.saved_not_shown" = "Guardado en el Mac. Desliza para actualizar y verlo aquí.";
+"pay.pending_note" = "Puede que un pago de %@ ya esté guardado en el Mac. Comprueba primero.";
+"pay.check" = "Comprobar";
+"pay.resend_same" = "Reenviar el mismo pago";
+"pay.not_landed" = "El Mac aún no lo muestra: %@ pagado en este trabajo. Puedes reenviar el mismo pago.";
+"pay.check_unreachable" = "No se pudo contactar con el Mac. Si reenvías y ya estaba guardado, se registrará dos veces.";
+"pay.discard_saved" = "Está guardado: descartar";
+"pay.already_saved" = "Ya guardado en el Mac ✓";
+"route.discard" = "Está guardado: descartar mi último intento";
+"route.pending_note" = "Puede que tu último intento ya esté guardado en el Mac. Envía exactamente lo mismo otra vez o descártalo si lo ves allí.";
 "pay.save" = "Guardar pago";
 "pay.refused" = "Registrar este pago enviaría %@, algo que este iPhone no puede hacer. Regístralo en el Mac.";
 "pay.reach.email" = "un correo con el recibo";
