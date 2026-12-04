@@ -7069,6 +7069,11 @@ final class Words {
         // "Looks like <customer>?" on a typed request (#2961, Figma page 32).
         "intake.looks_like_badge", "intake.looks_like_email", "intake.looks_like_phone", "intake.looks_like_both", "intake.looks_like_gave",
         "intake.looks_like_kept_used", "intake.looks_like_kept_edited",
+        // The statement's period sheet (#2980, Figma 279:221): the desktop's
+        // "Statement · <customer>" dialog, in its own words.
+        "cl.stmt_range_title", "cl.stmt_print", "cl.stmt_period", "cl.stmt_this_month", "cl.stmt_last_3m",
+        "cl.stmt_this_year", "cl.stmt_all_time", "cl.stmt_from", "cl.stmt_to", "cl.stmt_range_hint",
+        "cl.stmt_bad_range",
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
@@ -7081,7 +7086,18 @@ final class Words {
         "inv.paid_after_void", "jp.pav_line", "jp.pav_sub", "jp.pav_refund", "jp.pav_new_invoice",
         "log.paid_after_void", "an.owed_back", "pav.refund_title", "pav.refund_save", "pav.refund_note",
         "pav.refund_amount", "pav.refund_date", "pav.refund_method", "pav.refund_saved", "pav.bad_amount",
-        "pav.nothing_owed", "pav.reinvoice_stays", "jp.owed_back",
+        "pav.nothing_owed", "jp.owed_back",
+        // …and the carry (#2981): the picker, its refusals, the excess and Fix,
+        // the carried-in row, and New invoice's pointer to it.
+        "jp.pav_line_many", "pav.carry_btn", "pav.carry_title", "pav.carry_note", "pav.carry_to",
+        "pav.carry_none", "pav.carry_bad", "pav.carry_already", "pav.carry_not_open", "pav.carry_currency",
+        "pav.carried", "pav.carry_excess", "pav.carry_fix", "pav.carry_fixed", "pav.carried_from",
+        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry",
+        // …and the second read's: a carry over what the job still owes, and
+        // why a carry counts for less (`carryProblemOf`).
+        "pav.carry_over_due", "pav.carry_cant_capped", "pav.carry_cant_old_missing",
+        "pav.carry_cant_old_not_voided", "pav.carry_cant_currency", "pav.carry_cant_no_book",
+        "jp.pav_before_line", "pay.clear_voided",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form

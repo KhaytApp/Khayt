@@ -1208,6 +1208,7 @@ function renderCashFlowChart() {
         <svg width="${chartW}" height="${H}" style="display:block;min-width:200px;">${bars}</svg>
       </div>
       ${flow.totals.undated > 0 ? `<p style="color:var(--text-muted);font-size:12px;margin:6px 0 0;">${escapeHtml(t('an.cf_undated', { amount: fmtPrice(flow.totals.undated) }))}</p>` : ''}
+      ${flow.totals.undatedOut > 0 ? `<p style="color:var(--text-muted);font-size:12px;margin:4px 0 0;">${escapeHtml(t('an.cf_undated_out', { amount: fmtPrice(flow.totals.undatedOut) }))}</p>` : ''}
     </div>`;
 }
 
@@ -3571,12 +3572,12 @@ function renderAgedReceivables() {
   const aged = Rec.aged(printLog, { settings, clients, currencies: CURRENCIES, now: new Date() });
   // Owed BACK: money paid after a void, not yet refunded (lib/order-payment.js owedBackOf; Figma 220:151).
   const OP = globalThis.KhaytOrderPayment;
-  const backRows = OP && OP.owedBackOf ? printLog.filter((o) => o && OP.owedBackOf(o) > 0) : [];
+  const backRows = OP && OP.owedBackOf ? printLog.filter((o) => o && (OP.owedBackOf(o, printLog) > 0 || OP.carryExcessOf(o, printLog) > 0)) : [];
   const backHtml = backRows.length ? `<div class="aged-owed-back" style="margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--danger);font-weight:600;">
         <span>${escapeHtml(t('an.owed_back'))}</span>
-        <span>${fmtPrice(backRows.reduce((s, o) => s + KhaytOrderMoney.orderToBase(OP.owedBackOf(o), o, { settings, clients }), 0))}</span></div>
-      ${backRows.map((o) => `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(jobRef(o))} · ${escapeHtml(o.project || '—')} · ${escapeHtml(fmtMoneyIn ? fmtMoneyIn(OP.owedBackOf(o), o.currency || settings.currency) : String(OP.owedBackOf(o)))} · ${escapeHtml(String((o.paidAfterVoid && o.paidAfterVoid.at) || ''))}</div>`).join('')}
+        <span>${fmtPrice(backRows.reduce((s, o) => s + KhaytOrderMoney.orderToBase(OP.owedBackOf(o, printLog), o, { settings, clients }), 0))}</span></div>
+      ${backRows.map((o) => `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(jobRef(o))} · ${escapeHtml(o.project || '—')} · ${escapeHtml(fmtMoneyIn ? fmtMoneyIn(OP.owedBackOf(o, printLog), o.currency || settings.currency) : String(OP.owedBackOf(o, printLog)))} · ${escapeHtml(String((o.paidAfterVoid && o.paidAfterVoid.at) || ''))}</div>`).join('')}
     </div>` : '';
   if (aged.rows.length === 0) {
     el.innerHTML = `${backHtml}<p style="color:var(--success);margin:0;">✅ ${escapeHtml(t('an.aged_none'))}</p>`;

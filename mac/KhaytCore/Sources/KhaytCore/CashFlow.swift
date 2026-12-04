@@ -56,6 +56,19 @@ public enum CashFlow {
         return n.isFinite ? n : 0
     }
 
+    /// `KhaytOrderPayment.paidBeforeVoidOf`, in the job's own currency: what
+    /// was paid when the invoice was voided (`paidAtVoid`), or on an older
+    /// record what was paid less what came in after the void. Used when the
+    /// host hands no converted figure (`beforeIn`); the engine always does.
+    static func paidBeforeVoid(_ o: [String: JSONValue]) -> Double {
+        guard JSSemantics.truthy(o["voidedAt"]) || JSSemantics.truthy(o["creditedAt"]) else { return 0 }
+        let cents = { (v: Double) in (v * 100).rounded() / 100 }
+        if let at = o["paidAtVoid"], at != .null { return max(0, cents(num(at))) }
+        var after = 0.0
+        if case .object(let pav)? = o["paidAfterVoid"] { after = num(pav["amount"]) }
+        return max(0, cents(num(o["paidAmount"]) - after))
+    }
+
     /// The `YYYY-MM` a stored date falls in — the first seven UTF-16 units of
     /// it, and nothing at all if it is shorter than that. No clock and no
     /// parsing, so a timezone cannot move a month.
@@ -98,6 +111,7 @@ public enum CashFlow {
                               billed: [Double]? = nil,
                               receiptsIn: [[Double]]? = nil,
                               refundsOut: [[Double]]? = nil,
+                              beforeIn: [Double]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
                               countsForBusiness: (JSONValue) -> Bool = {
@@ -126,8 +140,30 @@ public enum CashFlow {
             return list[index][k]
         }
         for (index, order) in orders.enumerated() {
-            guard case .object(let o) = order, case .object(let pav)? = o["paidAfterVoid"],
-                  countsForBusiness(order) else { continue }
+            guard case .object(let o) = order, countsForBusiness(order) else { continue }
+            // MONEY PAID BEFORE THE VOID (Turki, Dec 4: owed back too) really
+            // was collected: cash in on the day it came in (`paidAtVoidAt`,
+            // kept by the void; on an older record `paidAt`, unless a receipt
+            // after the void has moved it). The main loop skips a voided job
+            // and nets a credited one to nothing, so without this a refund of
+            // it read as cash out of money that never came in. lib/cash-flow.js.
+            if JSSemantics.truthy(o["voidedAt"]) || JSSemantics.truthy(o["creditedAt"]) {
+                let before = (beforeIn.flatMap { index < $0.count && $0[index].isFinite ? $0[index] : nil })
+                    ?? paidBeforeVoid(o)
+                if before > 0 {
+                    var movedByReceipt = false
+                    if case .object(let p0)? = o["paidAfterVoid"], num(p0["amount"]) > 0 { movedByReceipt = true }
+                    let at: JSONValue? = JSSemantics.truthy(o["paidAtVoidAt"]) ? o["paidAtVoidAt"]
+                        : (movedByReceipt ? nil : o["paidAt"])
+                    if let at, JSSemantics.truthy(at) {
+                        let month = monthOf(at)
+                        if collected[month] != nil { collected[month]! += before }
+                    } else {
+                        undated += before
+                    }
+                }
+            }
+            guard case .object(let pav)? = o["paidAfterVoid"] else { continue }
             // EACH RECEIPT in its own month; a record from before receipts is
             // its one receipt ({ at, amount }).
             let receipts: [JSONValue] = {

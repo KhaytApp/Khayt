@@ -326,6 +326,31 @@ final class KhaytAPIClient: ObservableObject {
     private func noteMacSettings(at date: Date = Date()) {
         macSettingsAt = date
         UserDefaults.standard.set(date, forKey: Self.macSettingsAtKey)
+        pruneConnectorTraces(now: date)
+    }
+
+    #if DEBUG
+    /// Tests only: the time a Mac settings read is stamped with.
+    var testNow: Date?
+    #endif
+
+    private var settingsNow: Date {
+        #if DEBUG
+        if let testNow { return testNow }
+        #endif
+        return Date()
+    }
+
+    /// After the Mac's settings land (a settings read or a whole pull), the
+    /// keys and confirmations of a connector the Mac removed go too, once it
+    /// has stayed missing long enough (`ConnectorTraces.prune`). Only
+    /// then: the cloud never hands settings down, so a cloud round says
+    /// nothing about which connectors the shop has. Never in the sample shop,
+    /// whose book is not the shop's.
+    func pruneConnectorTraces(now: Date = Date()) {
+        guard !isSampleShop, let book, book.exists, let store = try? book.read(),
+              case .object(let settings)? = store["settings"] else { return }
+        ConnectorTraces.prune(settings: settings, shop: self.settings.macIdentityKey, now: now)
     }
 
     /// Changes whenever a sync lands — a round home, or the Mac's settings
@@ -793,7 +818,7 @@ final class KhaytAPIClient: ObservableObject {
         book.writeMacHours(envelope.recentMonthlyHours)
         refreshHoldsBook()
         // The whole book carries the Mac's settings: as good as a settings read.
-        noteMacSettings()
+        noteMacSettings(at: settingsNow)
         let count = Self.recordCount(in: store)
         SyncDiagnostics.record(.macStore, records: count)
         // The Mac's copy is shown now, with whatever a manager saved by route.
@@ -1083,7 +1108,7 @@ final class KhaytAPIClient: ObservableObject {
         guard let fetched = try? JSONDecoder().decode(MacSettingsReply.self, from: data).settings,
               !fetched.isEmpty else { return done(.empty) }
         guard (try? await OffMain.run({ try book.adoptSettings(fetched) })) == true else { return done(.unwritten) }
-        noteMacSettings()
+        noteMacSettings(at: settingsNow)
         SyncDiagnostics.record(.macSettings)
         return done(.ok)
     }
@@ -1989,7 +2014,7 @@ final class KhaytAPIClient: ObservableObject {
         var settings: [String: JSONValue] = [:]
         if case .object(let st)? = try? book.read()["settings"] { settings = st }
         guard let engine = try? await reader.sharedEngine(),
-              let due = try? await engine.cashDue(order: .object(order), settings: settings) else { return nil }
+              let due = try? await engine.cashDue(order: .object(order), settings: settings, orders: rows) else { return nil }
         return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash)
     }
 
