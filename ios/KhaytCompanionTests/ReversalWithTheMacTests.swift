@@ -196,6 +196,52 @@ final class ReversalWithTheMacTests: XCTestCase {
         XCTAssertEqual(state?.voided, true, "the sheet shows the void next")
     }
 
+    /// Re-review Dec 4, nit 1: the Mac did not answer and the phone could
+    /// not put the job back (it moved meanwhile). The note is still pending:
+    /// a typed error, so the sheet closes instead of offering a retry against
+    /// a room that already holds the note.
+    func testAStuckNoteIsSaidAsStuckNotRetried() async throws {
+        let api = client()
+        let held = book!
+        ReversalMac.failPosts = true
+        ReversalMac.onPost = {
+            try? held.update { root in
+                guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
+                o["notes"] = .string("moved"); rows[0] = .object(o); root["printLog"] = .array(rows)
+            }
+        }
+        do {
+            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
+            XCTFail("a stuck note read as taken")
+        } catch {
+            XCTAssertTrue(error is KhaytAPIClient.ReversalStuck, "\(error)")
+        }
+        XCTAssertEqual(try credits().count, 1, "the note stays: it is pending, and said so")
+    }
+
+    /// Re-review Dec 4: turned back into a quote (or cancelled) on the Mac
+    /// after the sheet opened. No invoice is left to credit.
+    func testAJobNoLongerInvoicedOnTheMacIsNotCredited() async throws {
+        for status in ["quote", "cancelled"] {
+            ReversalMac.reset()
+            ReversalMac.store = Self.macJob(["status": .string(status)])
+            try book.replace(with: Self.shop(), scope: nil)
+            let api = client()
+            L10n.setLanguage(.en)
+            defer { L10n.setLanguage(.system) }
+            do {
+                _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
+                XCTFail("\(status): credited with no invoice")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.credit.no_invoice_meanwhile"), status)
+            }
+            XCTAssertEqual(ReversalMac.posts, 0, status)
+            XCTAssertEqual(try credits(), [], status)
+            let state = await api.reversalState(orderId: "J-1")
+            XCTAssertEqual(state?.hasInvoice, false, "\(status): the sheet shows it next")
+        }
+    }
+
     /// Item 3: credited on the Mac after the sheet opened. A typed 40 is
     /// not silently issued as less; it is refused, the room said.
     func testACreditOnTheMacMeanwhileIsNotSilentlyLowered() async throws {

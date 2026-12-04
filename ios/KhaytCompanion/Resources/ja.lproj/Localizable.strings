@@ -1815,6 +1815,7 @@
 "reversal.credit.nothing_left" = "この注文にはこれ以上クレジットできる金額がありません。";
 "reversal.credit.changed" = "開いてから Mac でこの仕事が変更されました。現在クレジットできるのは %@ です。何も発行されていません。金額を確認して、もう一度お試しください。";
 "reversal.credit.voided_meanwhile" = "この請求書は Mac で無効にされたため、クレジットできません。何も発行されていません。";
+"reversal.credit.no_invoice_meanwhile" = "この仕事は Mac 上で請求書がなくなりました（キャンセルされたか、見積もりに戻されました）。そのためクレジットできません。何も発行されていません。";
 "reversal.void.menu" = "請求書を無効にする…";
 "reversal.void.menu.sub" = "%@ の請求書を完全に取り消します";
 "reversal.void.title" = "請求書を無効にする";

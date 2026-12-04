@@ -1815,6 +1815,7 @@
 "reversal.credit.nothing_left" = "Il ne reste rien à créditer sur cette commande.";
 "reversal.credit.changed" = "Ce travail a changé sur le Mac depuis que vous l’avez ouvert : %@ peuvent encore être crédités. Rien n’a été émis. Vérifiez le montant et réessayez.";
 "reversal.credit.voided_meanwhile" = "Cette facture a été annulée sur le Mac, elle ne peut donc pas être créditée. Rien n’a été émis.";
+"reversal.credit.no_invoice_meanwhile" = "Ce travail n’a plus de facture sur le Mac (il a été annulé ou est redevenu un devis), il ne peut donc pas être crédité. Rien n’a été émis.";
 "reversal.void.menu" = "Annuler la facture…";
 "reversal.void.menu.sub" = "Retire la facture de %@, définitivement";
 "reversal.void.title" = "Annuler la facture";

@@ -116,6 +116,9 @@ extension BookWriter {
     enum CreditChanged: Error, Equatable {
         case voided
         case room(Double)
+        /// Cancelled, turned back into a quote, or no longer priced: no
+        /// invoice left to credit (the Mac's `Shop.hasInvoice`).
+        case noInvoice
     }
 
     /// Issue a credit note (`lib/invoice-reversal.js creditNote`): no more
@@ -129,7 +132,10 @@ extension BookWriter {
                          now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
         var issued: JSONValue?
         let written = try await reverse(orderId) { order in
-            if case .object(let o) = order, let v = o["voidedAt"], v != .null { throw CreditChanged.voided }
+            if case .object(let o) = order {
+                if let v = o["voidedAt"], v != .null { throw CreditChanged.voided }
+                guard InvoiceReversalState.hasInvoice(o) else { throw CreditChanged.noInvoice }
+            }
             if let seenRoom {
                 let room = try await engine.creditRoom(order)
                 if abs(room - seenRoom) > 0.005 { throw CreditChanged.room(room) }
@@ -358,12 +364,21 @@ extension KhaytAPIClient {
             }
         } catch BookWriter.CreditChanged.voided {
             throw KhaytAPIError.server(L10n.tr("reversal.credit.voided_meanwhile"))
+        } catch BookWriter.CreditChanged.noInvoice {
+            throw KhaytAPIError.server(L10n.tr("reversal.credit.no_invoice_meanwhile"))
         } catch BookWriter.CreditChanged.room(let room) {
             throw KhaytAPIError.server(room < 0.01 ? L10n.tr("reversal.credit.nothing_left")
                                                    : L10n.format("reversal.credit.changed", Money.text(room, currency)))
         }
         if case .object(let n)? = note, case .string(let id)? = n["id"] { return id }
         return nil
+    }
+
+    /// The Mac did not take the change and the phone could not put the job
+    /// back: it is still pending, and will travel. The sheet closes rather
+    /// than offer a retry against a job that already holds it (review Dec 4).
+    struct ReversalStuck: Error, LocalizedError {
+        var errorDescription: String? { L10n.tr("reversal.undo_failed") }
     }
 
     private func withTheMac(_ change: (CompanionBook, KhaytEngine) async throws -> BookWriter.Reversed?) async throws {
@@ -409,7 +424,7 @@ extension KhaytAPIClient {
                 } catch {
                     undoFailed = true
                     await refreshPendingCount()
-                    throw KhaytAPIError.server(L10n.tr("reversal.undo_failed"))
+                    throw ReversalStuck()
                 }
                 await refreshPendingCount()
                 throw KhaytAPIError.server(L10n.tr(refused ? "reversal.mac_refused" : "reversal.mac_no_answer"))

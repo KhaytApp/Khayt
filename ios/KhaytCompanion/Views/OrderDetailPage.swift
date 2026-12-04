@@ -202,7 +202,11 @@ struct OrderDetailPage: View {
         }
         .sheet(isPresented: $crediting) {
             if let reversal {
-                CreditNoteSheet(order: order, state: reversal, currency: currency) { id in
+                CreditNoteSheet(order: order, state: reversal, currency: currency, onStuck: { said in
+                    errorMessage = said
+                    await loadPayment()
+                    await onChanged()
+                }) { id in
                     await loadPayment()
                     await onChanged()
                     if let id { creditPaper = CreditPaperSubject(noteId: id) }

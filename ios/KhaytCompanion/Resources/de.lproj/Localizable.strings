@@ -1815,6 +1815,7 @@
 "reversal.credit.nothing_left" = "Für diesen Auftrag ist nichts mehr gutzuschreiben.";
 "reversal.credit.changed" = "Dieser Auftrag hat sich auf dem Mac geändert, seit du ihn geöffnet hast: Jetzt können noch %@ gutgeschrieben werden. Es wurde nichts ausgestellt. Prüfe den Betrag und versuche es erneut.";
 "reversal.credit.voided_meanwhile" = "Diese Rechnung wurde auf dem Mac storniert und kann nicht gutgeschrieben werden. Es wurde nichts ausgestellt.";
+"reversal.credit.no_invoice_meanwhile" = "Dieser Auftrag hat auf dem Mac keine Rechnung mehr (er wurde storniert oder wieder zum Angebot gemacht) und kann nicht gutgeschrieben werden. Es wurde nichts ausgestellt.";
 "reversal.void.menu" = "Rechnung stornieren…";
 "reversal.void.menu.sub" = "Nimmt die Rechnung von %@ endgültig zurück";
 "reversal.void.title" = "Rechnung stornieren";

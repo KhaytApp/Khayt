@@ -12,6 +12,8 @@ struct CreditNoteSheet: View {
     let currency: String?
     /// Called with the new note's id, to show its paper.
     let onIssued: (String?) async -> Void
+    /// Called with what to say when the note is stuck pending (the sheet has closed).
+    let onStuck: (String) async -> Void
 
     /// The job as the sheet shows it: read again when the Mac's copy turned
     /// out different (a note it took, a lost reply's included; a void), so
@@ -23,10 +25,12 @@ struct CreditNoteSheet: View {
     @State private var error: String?
 
     init(order: QueueOrder, state: InvoiceReversalState, currency: String?,
+         onStuck: @escaping (String) async -> Void = { _ in },
          onIssued: @escaping (String?) async -> Void) {
         self.order = order
         self.currency = currency
         self.onIssued = onIssued
+        self.onStuck = onStuck
         _state = State(initialValue: state)
     }
 
@@ -44,6 +48,8 @@ struct CreditNoteSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if state.voided {
                         V2Note(text: L10n.tr("reversal.credit.voided_meanwhile"))
+                    } else if !state.hasInvoice {
+                        V2Note(text: L10n.tr("reversal.credit.no_invoice_meanwhile"))
                     } else if state.room < 0.01 {
                         V2Note(text: L10n.tr("reversal.credit.nothing_left"))
                     } else {
@@ -97,6 +103,12 @@ struct CreditNoteSheet: View {
             CompanionHaptics.success()
             dismiss()
             await onIssued(id)
+        } catch let stuck as KhaytAPIClient.ReversalStuck {
+            // The note is in the book and will travel: no retry against a
+            // room that already holds it. Closed, and said on the job.
+            CompanionHaptics.warning()
+            dismiss()
+            await onStuck(stuck.localizedDescription)
         } catch {
             self.error = error.localizedDescription
             CompanionHaptics.warning()

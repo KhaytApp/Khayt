@@ -1815,6 +1815,7 @@
 "reversal.credit.nothing_left" = "Bu işte alacak kaydedilecek bir şey kalmadı.";
 "reversal.credit.changed" = "Bu iş, siz açtığınızdan beri Mac’te değişti: şimdi en fazla %@ alacak dekontu kesilebilir. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.";
 "reversal.credit.voided_meanwhile" = "Bu fatura Mac’te iptal edildi, bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
+"reversal.credit.no_invoice_meanwhile" = "Bu işin Mac’te artık faturası yok (iptal edildi ya da yeniden teklife döndü), bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
 "reversal.void.menu" = "Faturayı iptal et…";
 "reversal.void.menu.sub" = "%@ faturasını kalıcı olarak geri alır";
 "reversal.void.title" = "Faturayı iptal et";

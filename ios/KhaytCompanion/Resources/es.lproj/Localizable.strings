@@ -1815,6 +1815,7 @@
 "reversal.credit.nothing_left" = "No queda nada por abonar en este trabajo.";
 "reversal.credit.changed" = "Este trabajo cambió en el Mac desde que lo abriste: ahora aún se pueden abonar %@. No se emitió nada. Revisa el importe e inténtalo de nuevo.";
 "reversal.credit.voided_meanwhile" = "Esta factura se anuló en el Mac, así que no se puede abonar. No se emitió nada.";
+"reversal.credit.no_invoice_meanwhile" = "Este trabajo ya no tiene factura en el Mac (se canceló o volvió a ser un presupuesto), así que no se puede abonar. No se emitió nada.";
 "reversal.void.menu" = "Anular factura…";
 "reversal.void.menu.sub" = "Retira la factura de %@ para siempre";
 "reversal.void.title" = "Anular factura";

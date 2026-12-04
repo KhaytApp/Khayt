@@ -1815,6 +1815,7 @@
 "reversal.credit.nothing_left" = "Não resta nada a creditar neste pedido.";
 "reversal.credit.changed" = "Este trabalho mudou no Mac desde que você o abriu: agora ainda podem ser creditados %@. Nada foi emitido. Confira o valor e tente de novo.";
 "reversal.credit.voided_meanwhile" = "Esta fatura foi anulada no Mac, então não pode ser creditada. Nada foi emitido.";
+"reversal.credit.no_invoice_meanwhile" = "Este trabalho não tem mais fatura no Mac (foi cancelado ou voltou a ser orçamento), então não pode ser creditado. Nada foi emitido.";
 "reversal.void.menu" = "Cancelar nota…";
 "reversal.void.menu.sub" = "Retira a nota de %@, de vez";
 "reversal.void.title" = "Cancelar nota";
