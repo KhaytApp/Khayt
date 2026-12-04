@@ -920,8 +920,15 @@ row pointing at a file that does not exist.
 **The `date` is set by the desktop** using the shop's calendar day, as everywhere
 else.
 
+**Never into a filed VAT return** (`lib/expense-book.js addRefusal`, Dec 2026). The
+expense's day (today) is judged against the settings on disk, inside the same write: an
+expense the shop's filed return already covers, or one while the settings are defaults that
+replaced lost ones, is refused and nothing is saved (a receipt already written is removed).
+
 **Response 201:** `{ "ok": true, "entry": { ... } }`
 **Response 400/413/415:** no amount / too large / not an accepted file type.
+**Response 409:** `{ "error": "expense_refused", "reason": "filed_period" | "settings_lost" | "no_settings", "period": "2026-Q4" | null }`.
+On the desktop only, for now; the Mac's route follows (it calls the same rule).
 
 An open desktop is notified over `lan-expense-added`.
 

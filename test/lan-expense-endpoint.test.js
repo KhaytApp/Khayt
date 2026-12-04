@@ -212,3 +212,38 @@ test('the type sniffer reads headers, and rejects everything else', () => {
   assert.equal(sniffReceiptType(null), null);
   assert.equal(sniffReceiptType('a string'), null);
 });
+
+// ── #3000 read (Dev Hub, Dec 4): never into a VAT return already filed ─────────────────────────
+const todayQuarter = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+};
+
+test('a phone expense into a FILED VAT return is refused (409), nothing is saved, and its receipt is not left behind', async () => {
+  store = freshStore();
+  store.settings = { vatFilingFrequency: 'quarterly', vatFiledPeriods: [{ period: todayQuarter(), filedAt: new Date().toISOString() }] };
+  const before = fs.readdirSync(RECEIPTS).length;
+  const res = await post({ amount: 40, category: 'materials', receiptBase64: JPEG.toString('base64') });
+  assert.equal(res.status, 409);
+  const body = await res.json();
+  assert.deepEqual([body.error, body.reason, body.period], ['expense_refused', 'filed_period', todayQuarter()]);
+  assert.equal(store.expenses.length, 0, 'not added');
+  assert.equal(fs.readdirSync(RECEIPTS).length, before, 'the receipt it wrote is removed');
+});
+
+test('a phone expense while the settings are defaults that replaced lost ones is refused (settings_lost)', async () => {
+  store = freshStore();
+  store.settings = { settingsLostAt: '2026-12-04T08:00:00.000Z' };
+  const res = await post({ amount: 40, category: 'materials' });
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).reason, 'settings_lost');
+  assert.equal(store.expenses.length, 0);
+});
+
+test('an open period still takes the phone expense', async () => {
+  store = freshStore();
+  store.settings = { vatFilingFrequency: 'quarterly', vatFiledPeriods: [{ period: '2001-Q1', filedAt: '2001-04-20T00:00:00.000Z' }] };
+  const res = await post({ amount: 40, category: 'materials' });
+  assert.equal(res.status, 201);
+  assert.equal(store.expenses.length, 1);
+});

@@ -418,7 +418,8 @@ test('every field writer (updateStoreOnDisk / persistLanStoreUpdate) that touche
   const LISTED = {
     'main.js': ['connectorUpdates.applyPrepared'],                    // connector updates (settings.connectorUpdates…)
     'lib/lan-server.js': ['ApiTokens.markUsed',                       // an API token's lastUsedAt
-      'LanOwed.'],                                                    // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
+      'LanOwed.',                                                     // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
+      'EB.addRefusal'],                                               // READS settings only (filed VAT returns) to refuse a phone expense; writes expenses
     'lib/main/quote-link-keys-ipc.js': ['settings.quoteLinkKey'],
     'lib/main/quote-pay-link-sign.js': ['settings.quotePayLink'],
   };
