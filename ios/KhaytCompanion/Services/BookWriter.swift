@@ -847,13 +847,13 @@ struct BookWriter {
             String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(max))
         }
         func pos(_ v: Double) -> Double { v.isFinite ? max(0, v) : 0 }
-        let failure = text(entry.failureType, 60)
+        let failure = FailureType.canonical(text(entry.failureType, 60))
         let machine = text(entry.machineId ?? "", 128)
         let record: [String: JSONValue] = [
             "id": .string(Self.lanId("w", now: now)),
             "date": .string(Self.localDay(now)),
             "material": .string(material),
-            "failureType": .string(failure.isEmpty ? "other" : failure),
+            "failureType": .string(failure),
             "weight": .number(pos(entry.weight)),
             "cost": .number(pos(entry.cost)),
             "reason": .string(text(entry.reason)),

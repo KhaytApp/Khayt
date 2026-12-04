@@ -159,11 +159,15 @@
 "waste.save" = "Kaydet";
 "waste.deduct" = "Makaradan düş";
 "waste.deduct.footer" = "Boşa giden gramı eşleşen makaradan düşer. Zaten düzelttiyseniz kapatın.";
-"waste.ft.warping" = "Kıvrılma";
-"waste.ft.adhesion" = "Tabla yapışması";
-"waste.ft.clog" = "Tıkanma";
+"waste.ft.bed_adhesion" = "Tabla Yapışması";
+"waste.ft.nozzle_jam" = "Nozül Tıkanması";
+"waste.ft.warping" = "Çarpılma";
+"waste.ft.stringing" = "İplenme";
+"waste.ft.operator_error" = "Operatör Hatası";
+"waste.ft.design_issue" = "Tasarım Sorunu";
+"waste.ft.power_failure" = "Elektrik Kesintisi";
+"waste.ft.material_quality" = "Malzeme Kalitesi";
 "waste.ft.layer_shift" = "Katman kayması";
-"waste.ft.power" = "Elektrik kesintisi";
 "waste.ft.other" = "Diğer";
 
 /* Expenses */

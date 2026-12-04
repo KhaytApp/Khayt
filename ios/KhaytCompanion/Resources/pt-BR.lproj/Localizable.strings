@@ -159,11 +159,15 @@
 "waste.save" = "Registrar";
 "waste.deduct" = "Descontar do carretel";
 "waste.deduct.footer" = "Subtrai os gramas desperdiçados do carretel correspondente. Desative se você já o ajustou.";
+"waste.ft.bed_adhesion" = "Aderência à mesa";
+"waste.ft.nozzle_jam" = "Entupimento do bico";
 "waste.ft.warping" = "Empenamento";
-"waste.ft.adhesion" = "Aderência à mesa";
-"waste.ft.clog" = "Entupimento";
+"waste.ft.stringing" = "Fiapos";
+"waste.ft.operator_error" = "Erro do operador";
+"waste.ft.design_issue" = "Problema de projeto";
+"waste.ft.power_failure" = "Falta de energia";
+"waste.ft.material_quality" = "Qualidade do material";
 "waste.ft.layer_shift" = "Deslocamento de camada";
-"waste.ft.power" = "Queda de energia";
 "waste.ft.other" = "Outro";
 
 /* Expenses */

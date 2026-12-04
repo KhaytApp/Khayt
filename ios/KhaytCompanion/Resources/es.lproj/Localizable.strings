@@ -159,11 +159,15 @@
 "waste.save" = "Registrar";
 "waste.deduct" = "Descontar de la bobina";
 "waste.deduct.footer" = "Resta los gramos desperdiciados de la bobina correspondiente. Desactívalo si ya la has ajustado.";
+"waste.ft.bed_adhesion" = "Adhesión a la cama";
+"waste.ft.nozzle_jam" = "Atasco de boquilla";
 "waste.ft.warping" = "Deformación";
-"waste.ft.adhesion" = "Adherencia a la cama";
-"waste.ft.clog" = "Obstrucción";
+"waste.ft.stringing" = "Filamento en exceso";
+"waste.ft.operator_error" = "Error del operador";
+"waste.ft.design_issue" = "Problema de diseño";
+"waste.ft.power_failure" = "Corte de luz";
+"waste.ft.material_quality" = "Calidad del material";
 "waste.ft.layer_shift" = "Desplazamiento de capa";
-"waste.ft.power" = "Corte de energía";
 "waste.ft.other" = "Otro";
 
 /* Expenses */

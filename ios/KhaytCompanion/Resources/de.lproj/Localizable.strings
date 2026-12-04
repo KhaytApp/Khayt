@@ -159,11 +159,15 @@
 "waste.save" = "Erfassen";
 "waste.deduct" = "Von der Spule abziehen";
 "waste.deduct.footer" = "Zieht die verschwendeten Gramm von der passenden Spule ab. Ausschalten, falls du sie bereits angepasst hast.";
-"waste.ft.warping" = "Verzug";
-"waste.ft.adhesion" = "Bett-Haftung";
-"waste.ft.clog" = "Verstopfung";
+"waste.ft.bed_adhesion" = "Bett-Haftung";
+"waste.ft.nozzle_jam" = "Düsenverstopfung";
+"waste.ft.warping" = "Verziehen";
+"waste.ft.stringing" = "Fadenziehen";
+"waste.ft.operator_error" = "Bedienfehler";
+"waste.ft.design_issue" = "Designproblem";
+"waste.ft.power_failure" = "Stromausfall";
+"waste.ft.material_quality" = "Materialqualität";
 "waste.ft.layer_shift" = "Schichtversatz";
-"waste.ft.power" = "Stromausfall";
 "waste.ft.other" = "Sonstiges";
 
 /* Expenses */
