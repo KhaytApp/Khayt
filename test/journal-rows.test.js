@@ -98,10 +98,10 @@ test('tax-on-top shop, a credit note is grossed up to the due: A/R is what the j
 test('a carry REMOVED later: the transfer stays, and a reversal is appended on the removal day', () => {
   const { V, N, book } = scenario();
   const before = journalRowsFor(N, ctxOf(book));
-  const out = P.removeCarry(N, Object.assign(ctxOf(book), { now: '2026-11-25T10:00:00Z' }));
+  const out = P.removeCarry(N, Object.assign(ctxOf(book), { now: '2026-11-25T10:00:00' }));
   assert.ok(out.removed);
   assert.equal(N.carriesRemoved.length, 1);
-  assert.equal(N.carriesRemoved[0].removedAt, '2026-11-25T10:00:00Z');
+  assert.equal(N.carriesRemoved[0].removedAt, '2026-11-25T10:00:00');
   const after = journalRowsFor(N, ctxOf(book));
   for (const r of before) assert.ok(after.some((x) => JSON.stringify(x) === JSON.stringify(r)), 'no earlier row changed or vanished: ' + r.join('|'));
   const rev = after.filter((r) => r[2] === 'Transfer reversal');
@@ -122,7 +122,7 @@ test('removeCarry needs a time: without ctx.now nothing is removed', () => {
 test('the job carried ONTO is voided: the transfer stays, a reversal is appended on the void day', () => {
   const { V, N, book } = scenario();
   const before = journalRowsFor(N, ctxOf(book)).filter((r) => r[2] === 'Transfer');
-  N.voidedAt = '2026-11-28T12:00:00Z';
+  N.voidedAt = '2026-11-28T12:00:00';
   const rows = journalRowsFor(N, ctxOf(book));
   assert.deepEqual(rows.filter((r) => r[2] === 'Transfer'), before);
   assert.deepEqual(rows.filter((r) => r[2] === 'Transfer reversal').map((r) => [r[0], r[4], r[5]]), [['2026-11-28', 'Accounts Receivable', '300.00'], ['2026-11-28', 'Customer Credit', '']]);
@@ -136,7 +136,7 @@ test('a job holding a carry cannot be deleted; one whose carry was removed count
   const { N, book } = scenario();
   delete N.invoiceNum; delete N.invoiceNumber;
   assert.deepEqual(R.canDeleteOrder(N), { ok: false, reason: 'carried' });
-  P.removeCarry(N, Object.assign(ctxOf(book), { now: '2026-11-25T10:00:00Z' }));
+  P.removeCarry(N, Object.assign(ctxOf(book), { now: '2026-11-25T10:00:00' }));
   assert.deepEqual(R.canDeleteOrder(N), { ok: false, reason: 'paid' }, 'its dated rows would vanish otherwise');
   const out = R.deleteOrders({ printLog: [Object.assign({}, N, { carriedFrom: { jobId: 'V', amount: 1 } })] }, ['N']);
   assert.equal(out.deleted.length, 0);
@@ -176,7 +176,7 @@ function invariant(book, label) {
   assert.equal(r2(net(rows, 'Customer Credit') + credits), owed, `${label}: Customer Credit + A/R credits = owed back`);
   return { rows, owed, cc: net(rows, 'Customer Credit'), nCredit: arCredit(book, 'N') };
 }
-const cutTo200 = (N) => { N.price = 200; N.editHistory = [{ at: '2026-11-20T09:00:00Z', fields: { price: { from: 500, to: 200 } } }]; };
+const cutTo200 = (N) => { N.price = 200; N.editHistory = [{ at: '2026-11-20T09:00:00', fields: { price: { from: 500, to: 200 } } }]; };
 
 test('a later price cut adds NO row: the excess stays as a credit on N\'s A/R; the invariant holds', () => {
   const { V, N, book } = scenario();

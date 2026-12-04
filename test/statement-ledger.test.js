@@ -41,11 +41,11 @@ const owing = (orders, c) => Math.round(orders.filter((o) => o.clientId === 'C1'
 function book() {
   return [
     // Invoiced in August, part-paid in September (one running total, latest day).
-    { id: 'A', clientId: 'C1', status: 'completed', date: '2026-08-10', price: 300, paidAmount: 200, paidAt: '2026-09-05T10:00:00Z' },
+    { id: 'A', clientId: 'C1', status: 'completed', date: '2026-08-10', price: 300, paidAmount: 200, paidAt: '2026-09-05T10:00:00' },
     // Invoiced in September, a credit note issued in OCTOBER.
-    { id: 'B', clientId: 'C1', status: 'completed', date: '2026-09-20', price: 200, creditNotes: [{ id: 'CN1', amount: 50, issuedAt: '2026-10-02T09:00:00Z' }] },
+    { id: 'B', clientId: 'C1', status: 'completed', date: '2026-09-20', price: 200, creditNotes: [{ id: 'CN1', amount: 50, issuedAt: '2026-10-02T09:00:00' }] },
     // Invoiced in October, voided in November with 40 paid before the void.
-    { id: 'C', clientId: 'C1', status: 'completed', date: '2026-10-05', price: 120, paidAmount: 40, paidAt: '2026-10-06', voidedAt: '2026-11-03T08:00:00Z' },
+    { id: 'C', clientId: 'C1', status: 'completed', date: '2026-10-05', price: 120, paidAmount: 40, paidAt: '2026-10-06', voidedAt: '2026-11-03T08:00:00' },
     // Voided, then 70 received online after the void, 20 of it refunded (#2960).
     { id: 'D', clientId: 'C1', status: 'completed', date: '2026-10-15', price: 70, voidedAt: '2026-10-20', paidAmount: 70, paidAt: '2026-11-10',
       paidAfterVoid: { at: '2026-11-10', amount: 70, receipts: [{ at: '2026-11-10', amount: 70 }], refunds: [{ amount: 20, at: '2026-11-12' }], refunded: 20 } },
