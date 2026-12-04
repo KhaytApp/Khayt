@@ -723,12 +723,24 @@ actor BookReader {
                     }
                     next[collection] = .array(rows)
                 }
+                // A delete of it waiting here goes too: the Mac's copy stands
+                // (a stale delete is a stale edit, review Dec 4).
+                if theirs != nil, case .array(let stones)? = next["tombstones"] {
+                    next["tombstones"] = .array(stones.filter {
+                        guard case .object(let t) = $0 else { return true }
+                        return !(t["collection"] == .string(collection) && t["id"] == .string(id))
+                    })
+                }
                 dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? theirs, id: id),
                                        deleted: theirs == nil))
             }
             let unchanged = next == local
             if try unchanged || book.swap(from: local, to: next) {
-                var revs = held
+                // From the revs AS THE PULL LEFT THEM, not the snapshot: the
+                // pull noted every other edit's base, and only the named
+                // records' bases go (their copy is the Mac's now, so a later
+                // edit is based on the Mac's rev). Review Dec 4, #3014.
+                var revs = book.baseRevs()
                 for key in keys { revs[key] = nil }
                 book.writeBaseRevs(revs)
                 return dropped
@@ -757,9 +769,17 @@ actor BookReader {
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
-        for case .object(let d) in outbox.deltas {
-            guard case .string(let collection)? = d["collection"], case .object(let r)? = d["record"],
-                  case .string(let id)? = r["id"] else { continue }
+        // An edit's record, and a delete's tombstone: both are judged against
+        // the base they were made from (the Mac checks tombstones too).
+        let edited: [(String, String)] = outbox.deltas.compactMap {
+            guard case .object(let d) = $0, case .string(let c)? = d["collection"], case .object(let r)? = d["record"],
+                  case .string(let id)? = r["id"] else { return nil }
+            return (c, id)
+        } + outbox.tombstones.compactMap {
+            guard case .object(let t) = $0, case .string(let c)? = t["collection"], case .string(let id)? = t["id"] else { return nil }
+            return (c, id)
+        }
+        for (collection, id) in edited {
             let key = collection + "/" + id
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
@@ -783,7 +803,13 @@ actor BookReader {
             d["baseRev"] = .number(rev)
             return .object(d)
         }
-        return KhaytEngine.Outbox(deltas: deltas, tombstones: outbox.tombstones,
+        let tombstones: [JSONValue] = outbox.tombstones.map { stone in
+            guard case .object(var t) = stone, case .string(let collection)? = t["collection"],
+                  case .string(let id)? = t["id"], let rev = baseRevs[collection + "/" + id] else { return stone }
+            t["baseRev"] = .number(rev)
+            return .object(t)
+        }
+        return KhaytEngine.Outbox(deltas: deltas, tombstones: tombstones,
                                   cursor: outbox.cursor, settingsDiffer: outbox.settingsDiffer)
     }
 

@@ -175,6 +175,88 @@ final class StaleDeltaTests: XCTestCase {
         XCTAssertNil(UserDefaults.standard.stringArray(forKey: KhaytAPIClient.notKeptNamesKey)?.first)
     }
 
+    /// What the Mac was sent, read back: each delta's and tombstone's base rev.
+    private func bases(_ posted: String) -> (edits: [String: Double?], deletes: [String: Double?]) {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: Data(posted.utf8)) else { return ([:], [:]) }
+        func rev(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n }; return nil }
+        var edits: [String: Double?] = [:], deletes: [String: Double?] = [:]
+        if case .array(let ds)? = o["deltas"] {
+            for case .object(let d) in ds {
+                if case .object(let r)? = d["record"], case .string(let id)? = r["id"] { edits[id] = rev(d["baseRev"]) }
+            }
+        }
+        if case .array(let ts)? = o["tombstones"] {
+            for case .object(let t) in ts { if case .string(let id)? = t["id"] { deletes[id] = rev(t["baseRev"]) } }
+        }
+        return (edits, deletes)
+    }
+
+    /// Review Dec 4 (#3014) item 1: the named record's HELD base rev goes, or
+    /// every later edit of it would go at the old base and be refused for
+    /// good; every other edit keeps the base it was made on.
+    func testAfterAStaleRoundTheBasesAreRight() async throws {
+        try phoneWithEdits()
+        try macHolds([Self.client("C-1", "Sara", notes: "paid on the Mac", rev: 2),
+                      Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, Self.stale409), (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        XCTAssertEqual(bases(StaleMac.posted.first ?? "").edits.count, 0, "nothing sent yet")
+        _ = try? await api.sendPendingChanges()
+        let first = bases(StaleMac.posted[0]).edits, resent = bases(StaleMac.posted[1]).edits
+        XCTAssertEqual(first["C-1"], .some(1), "sent at the base it was edited on")
+        XCTAssertNil(resent["C-1"] ?? nil, "not resent")
+        XCTAssertEqual(resent["C-2"], .some(1), "Omar's edit keeps its own base")
+        XCTAssertEqual(resent["C-3"], .some(nil), "a record created here has no base")
+    }
+
+    /// The held base outlives a send that fails (a success clears every held
+    /// base, so only a failed resend shows it): a stale round, then the resend
+    /// fails, then the person redoes Sara's change. It must go at the MAC'S
+    /// rev, or it is refused for good.
+    func testARedoneEditGoesAtTheMacsRevEvenAfterAFailedResend() async throws {
+        try phoneWithEdits()
+        try macHolds([Self.client("C-1", "Sara", notes: "paid on the Mac", rev: 2),
+                      Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, Self.stale409), (503, #"{"error":"busy"}"#)]
+        let api = client()
+        _ = try? await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted.count, 2)
+        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("redone") }
+        StaleMac.replies = [(200, #"{"applied":3,"skipped":0,"removed":0,"dropped":0}"#)]
+        _ = try await api.sendPendingChanges()
+        let sent = bases(StaleMac.posted.last ?? "").edits
+        XCTAssertEqual(sent["C-1"], .some(2), "based on the Mac's copy")
+        XCTAssertEqual(sent["C-2"], .some(1), "Omar's edit still at its own base")
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// Item 2: a delete carries the base rev it deleted from, and a stale
+    /// delete is a stale edit: the Mac's copy comes back, named.
+    func testAStaleDeleteTakesTheMacsCopyBack() async throws {
+        try phoneWithEdits()
+        try book.update { root in
+            guard case .array(var rows)? = root["clients"] else { return }
+            rows.removeAll { if case .object(let o) = $0 { return o["id"] == .string("C-1") }; return false }
+            root["clients"] = .array(rows)
+        }
+        try macHolds([Self.client("C-1", "Sara", notes: "paid on the Mac", rev: 2),
+                      Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"clients","id":"C-1","baseRev":1,"rev":2}]}"#),
+                            (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("a dropped delete must be said")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.format("sync.mac_newer.named", "Sara"))
+        }
+        XCTAssertEqual(bases(StaleMac.posted[0]).deletes["C-1"], .some(1), "the delete names its base")
+        XCTAssertEqual(try local("C-1")?["notes"], .string("paid on the Mac"), "the Mac's copy is back")
+        XCTAssertNil(bases(StaleMac.posted[1]).deletes["C-1"] ?? nil, "the delete is not sent again")
+        XCTAssertFalse(bases(StaleMac.posted[1]).deletes.keys.contains("C-1"))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
     func testTheReplyIsReadSafely() {
         let ok = Data(Self.stale409.utf8)
         XCTAssertEqual(KhaytAPIClient.staleRecords(ok, status: 409),
