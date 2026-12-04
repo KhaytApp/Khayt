@@ -276,7 +276,8 @@ test('gift-card redemption is a tender, NOT a reduction of revenue', () => {
   assert.equal(P.statusOf({ price: 1000, giftCardDiscount: 1000 }), 'paid',
     'a gift card settles the order');
   assert.equal(P.statusOf({ price: 1000, giftCardDiscount: 400 }), 'partial');
-  const integrations = read('renderer/integrations.js');
+  // The journal's per-job rows live in lib/journal-rows.js (#2981 read), built by the export.
+  const integrations = read('lib/journal-rows.js');
   assert.match(integrations, /Gift Card Liability/,
     'the journal clears gift-card settlement against a liability, i.e. it is a tender');
 });
@@ -322,7 +323,7 @@ test('the client statement and the journal keep the GROSS figure on purpose', ()
   assert.match(inv, /totalCharges: rows\.reduce\(\(s, r\) => s \+ r\.charge, 0\)/);
   assert.match(inv, /totalCredit: list\.reduce/, 'and the credit line must still exist');
 
-  const integrations = read('renderer/integrations.js');
+  const integrations = read('lib/journal-rows.js');
   assert.match(integrations, /'Credit Note'.*'Revenue'/,
     'the journal reverses credit notes as their own double-entry rows');
 });

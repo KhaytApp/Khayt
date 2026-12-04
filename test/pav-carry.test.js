@@ -238,9 +238,11 @@ test('the desktop: payment dialog, journal transfer, reminders and the job page 
   const of = read('renderer/order-flows.js');
   assert.match(of, /KhaytOrderPayment\.cashDue\(order, \{ settings, orders: printLog \}\)\.cash/);
   assert.match(of, /\}, \{ today: localDateStr\(\), settings, orders: printLog \}\);/);
-  const ig = read('renderer/integrations.js');
-  assert.match(ig, /KhaytOrderPayment\.effectiveCarry\(o, printLog, \{ settings, clients \}\)/);
-  assert.match(ig, /'Transfer', what, 'Customer Credit', carried\.toFixed\(2\)[\s\S]*'Transfer', what, 'Accounts Receivable', '', carried\.toFixed\(2\)/);
+  // The journal: lib/journal-rows.js, fed the book by the export (test/journal-rows.test.js balances it).
+  assert.match(read('renderer/integrations.js'), /KhaytJournalRows\.journalRowsFor\(o, \{[^}]*orders: printLog/);
+  const jr = read('lib/journal-rows.js');
+  assert.match(jr, /OP\.effectiveCarry\(o, book, c\)/);
+  assert.match(jr, /'Transfer', desc, 'Customer Credit', booked, 0\)[\s\S]*'Transfer', desc, 'Accounts Receivable', 0, booked\)/);
   assert.match(read('lib/payment-reminder.js'), /function paidTowards\(order, orders\)[\s\S]*OP\.effectiveCarry\(order, orders\)/);
   assert.match(read('renderer/invoicing.js'), /R\.reminderAmount\(order, owed, settings, Date\.now\(\), client, printLog\)/);
   const jp = read('renderer/job-page.js');

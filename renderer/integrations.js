@@ -922,54 +922,16 @@ function exportAccountingCSV() {
   const rowCur = (o) => (typeof orderCurrency === 'function' ? orderCurrency(o) : currencySymbol());
   const cur = currencySymbol(); // base currency — used by the expense rows below
 
-  // Revenue entries (completed invoices)
+  // Each finished job's entries: lib/journal-rows.js (invoice, credit notes, cash, gift cards, the
+  // void, money after a void as the customer's credit, refunds of it, and a carry onto this job with
+  // its later adjustment), so every job balances and Customer Credit / A/R net to what the book says.
   printLog.filter(o => KhaytOrderStatus.isFinished(o)).forEach(o => {
-    // A journal must balance, so the split has to match how the shop prices:
-    // under exclusive pricing the debit to receivables is price + tax, not price.
-    const _t = KhaytTax.computeTax(+o.price || 0, KhaytTax.profileFromSettings(settings));
-    const subtotal = _t.subtotal;
-    const vat = _t.taxTotal;
-    // Debit Accounts Receivable
-    const oc = rowCur(o);
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Accounts Receivable', (+o.price||0).toFixed(2), '', vat.toFixed(2), oc]);
-    // Credit Revenue
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Revenue', '', subtotal.toFixed(2), '', oc]);
-    // Credit VAT Payable. The VAT column is left BLANK here: it is already carried on the
-    // A/R row above, and repeating it made a sum of that column double-count the VAT.
-    if (vat > 0) rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', 'VAT Payable', 'VAT Payable', '', vat.toFixed(2), '', oc]);
-    // Credit notes: a credited or voided invoice used to stay fully booked as revenue,
-    // with its A/R never clearing.
-    for (const cn of (o.creditNotes || [])) {
-      const amt = +cn.amount || 0;
-      if (!(amt > 0)) continue;
-      const cnDate = (cn.date || cn.at || o.date || '').slice(0, 10);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Revenue', amt.toFixed(2), '', '', oc]);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Accounts Receivable', '', amt.toFixed(2), '', oc]);
-    }
-    // Payment entries
-    if (o.paidAmount > 0) {
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Cash / Bank', (+o.paidAmount||0).toFixed(2), '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', (+o.paidAmount||0).toFixed(2), '', oc]);
-    }
-    if ((+o.giftCardDiscount || 0) > 0) {
-      // Clear the gift-card-settled portion from A/R against the gift-card liability,
-      // otherwise the exported ledger leaves that portion open forever.
-      const gd = (+o.giftCardDiscount).toFixed(2);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Gift Card Liability', gd, '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', gd, '', oc]);
-    }
-    // Money carried onto this job from a voided invoice (#2981): a TRANSFER, not cash. The customer's
-    // credit (what the voided invoice owed back) goes down; this job's A/R clears by the same amount.
-    // Only what counts (lib/order-payment.js effectiveCarry), dated the day of the carry.
-    const carried = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.effectiveCarry)
-      ? KhaytOrderPayment.effectiveCarry(o, printLog, { settings, clients }) : 0;
-    if (carried > 0) {
-      const cd = String((o.carriedFrom && o.carriedFrom.at) || o.date || '').slice(0, 10);
-      const from = printLog.find((x) => x && o.carriedFrom && x.id === o.carriedFrom.jobId);
-      const what = `Carried from ${escapeHtml(from ? jobRef(from) : String(o.carriedFrom.jobId || ''))} to ${escapeHtml(jobRef(o))}`;
-      rows.push([cd, o.id, 'Transfer', what, 'Customer Credit', carried.toFixed(2), '', '', oc]);
-      rows.push([cd, o.id, 'Transfer', what, 'Accounts Receivable', '', carried.toFixed(2), '', oc]);
-    }
+    const profile = KhaytTax.profileFromSettings(settings);
+    for (const r of KhaytJournalRows.journalRowsFor(o, {
+      orders: printLog, settings, clients, currency: rowCur(o), today: localDateStr(),
+      docText: escapeHtml, jobRef,
+      net: (p) => { const t = KhaytTax.computeTax(p, profile); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; },
+    })) rows.push(r);
   });
 
   // Expense entries
