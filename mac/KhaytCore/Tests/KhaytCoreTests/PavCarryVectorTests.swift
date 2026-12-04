@@ -68,9 +68,9 @@ struct PavCarryVectorTests {
                     continue
                 }
                 guard let id = action.clearPayment else { continue }
-                guard let row = c.jobs.first(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }) else {
-                    Issue.record("\(c.name): no job \(id)"); continue
-                }
+                // The book AS THE EARLIER ACTIONS LEFT IT (Fable read of #3003).
+                guard let i = index(id) else { Issue.record("\(c.name): no job \(id)"); continue }
+                let row = book[i]
                 let out = try await engine.clearPayment(order: row)
                 #expect(out.refused == action.refused, Comment(rawValue: "\(c.name): clearPayment \(id) \(out.refused ?? "nil")"))
                 if action.refused != nil { #expect(out.order == row, Comment(rawValue: "\(c.name): a refused clear changed the job")) }
@@ -95,10 +95,9 @@ struct PavCarryVectorTests {
                 #expect(abs((facts[id]?.carriedIn ?? 0) - want) < 0.005, Comment(rawValue: "\(c.name): carriedIn \(id)"))
             }
             for (id, want) in c.expect.undo ?? [:] {
-                guard let row = c.jobs.first(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }) else {
-                    Issue.record("\(c.name): no job \(id)"); continue
-                }
-                let undo = try await engine.carriesToUndo(row, orders: c.jobs)
+                // After the actions, as the desktop's runner reads it.
+                guard let i = index(id) else { Issue.record("\(c.name): no job \(id)"); continue }
+                let undo = try await engine.carriesToUndo(book[i], orders: book)
                 #expect(undo == want, Comment(rawValue: "\(c.name): undo \(id) \(undo)"))
             }
             for (id, want) in c.expect.carriesRemoved ?? [:] {
