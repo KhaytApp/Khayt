@@ -2875,8 +2875,9 @@ final class LanServer {
         let rows = seenSignatures.map { SeenEntry(k: $0.signature, u: $0.until.timeIntervalSince1970) }
         guard let data = try? JSONEncoder().encode(rows) else { return }
         // Not fatal: a Mac that cannot write here still refuses replays in
-        // memory, as it always did.
-        try? data.write(to: file, options: .atomic)
+        // memory, as it always did. Owner-only (0600), as every file of this
+        // Mac's beside the book: `.atomic` made it 0644.
+        try? StoreWriter.writePrivate(data, to: file)
     }
 
     func sweepWebhookFailures(now: Date) {

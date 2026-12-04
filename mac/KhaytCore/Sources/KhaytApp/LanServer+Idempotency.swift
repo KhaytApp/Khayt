@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import KhaytCore
 
 // ── IDEMPOTENCY-KEY: A RETRY THAT CREATES NOTHING NEW ────────────────────
 //
@@ -101,7 +102,9 @@ final class LanIdempotencyStore {
                         at: at.timeIntervalSince1970)
         }
         guard let data = try? JSONEncoder().encode(rows) else { return }
-        try? data.write(to: file, options: .atomic)
+        // Owner-only (0600), as the book: the bodies replayed are answers —
+        // a job's carries its customer, phone and price.
+        try? StoreWriter.writePrivate(data, to: file)
     }
 
     /// Whether an id (`scope|METHOD path key`) is a money write's.

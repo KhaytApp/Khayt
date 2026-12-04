@@ -171,6 +171,10 @@ struct LanIdempotencyTests {
         let running = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A3/payment", "pay-2")
         _ = before.begin(running, fingerprint: "f", now: paidAt)
         #expect(FileManager.default.fileExists(atPath: file.path))
+        // Owner-only, as the book (#2987 read): the bodies are answers, and a
+        // job's carries its customer, phone and price.
+        let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+        #expect(mode == 0o600, "the replay file is \(String(mode ?? 0, radix: 8)), readable by others")
 
         // The Mac restarts 49 h after t0, 2 h after the payment.
         let after = LanIdempotencyStore()
