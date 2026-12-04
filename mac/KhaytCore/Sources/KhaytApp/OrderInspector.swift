@@ -405,6 +405,16 @@ struct JobDetail: View {
             // a 100 USD job as "Owed 375.00 USD".
             DetailLine(shop.words.callIt("flow.owed"), Money.text(job.owedInOwnCurrency, job.currency), strong: !job.isSettled)
             }
+            // Money that came in after the invoice was voided or credited (a
+            // pay-later or portal payment already taken): recorded, never
+            // refused (#2960), and the shop told to refund or re-invoice it.
+            if let amount = job.paidAfterVoid {
+                Label(shop.words.callIt("inv.paid_after_void") + " (" + Money.text(amount, job.currency) + ")",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if shop.canMoveJobs {
                 // Where somebody is already reading what is owed. ⇧⌘P does the
                 // same thing from anywhere; this is the one place the question

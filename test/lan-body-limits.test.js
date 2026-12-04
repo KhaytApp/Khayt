@@ -80,10 +80,10 @@ after(async () => { const stop = handlers.get('hub:stop-lan-server'); if (stop) 
 function raw({ method = 'POST', p = '/api/orders', headers = {}, length = null, send = 0, waitMs = 400 }) {
   return new Promise((resolve) => {
     const sock = net.connect(PORT, '127.0.0.1');
-    let text = '', closed = false;
+    let text = '', closed = false, reset = false;
     sock.on('data', (d) => { text += d; });
     sock.on('close', () => { closed = true; });
-    sock.on('error', () => {});
+    sock.on('error', (e) => { if (e && (e.code === 'ECONNRESET' || e.code === 'EPIPE')) reset = true; });
     sock.on('connect', () => {
       const h = Object.assign({ Host: `127.0.0.1:${PORT}` }, headers,
         length != null ? { 'Content-Length': String(length) } : { 'Transfer-Encoding': 'chunked' });
@@ -101,7 +101,7 @@ function raw({ method = 'POST', p = '/api/orders', headers = {}, length = null, 
     });
     setTimeout(() => {
       const code = (/^HTTP\/1\.1 (\d{3})/.exec(text) || [])[1] || 'none';
-      resolve({ code, closed, sock });
+      resolve({ code, closed, reset, sock });
     }, waitMs);
   });
 }
@@ -113,9 +113,13 @@ test('an Idempotency-Key create over 1 MB is refused (413) from its Content-Leng
 });
 
 test('a body that GROWS past 1 MB (chunked, no length) is refused the moment it does, and the connection closed', async () => {
+  // The server used to destroy the socket as soon as the 413 was written while the client was
+  // still sending: a TCP reset, and the client dropped the unread 413 (~1 run in 3 read 'none').
+  // It now half-closes and drains (lib/lan-server.js lingerClose): the 413 always arrives.
   const r = await raw({ headers: { 'Idempotency-Key': 'big-2' }, length: null, send: 1200 * 1024, waitMs: 600 });
-  assert.equal(r.code, '413');
+  assert.equal(r.code, '413', 'the refusal reaches the client');
   assert.equal(r.closed, true, 'not read to the end');
+  assert.equal(r.reset, false, 'closed, not reset');
 });
 
 test('the expense route keeps its photo limit: 2 MB is read, not refused as too large', async () => {

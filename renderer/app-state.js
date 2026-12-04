@@ -193,7 +193,11 @@ function defaultSettings() {
     supplierPhone:   '',
     // v2.0 — worldwide
     currency:        (typeof document !== 'undefined' && document.documentElement?.dataset.app === 'bedready') ? 'USD' : 'SAR',
-    enableZatca:     true,
+    // OFF for a new book (Dec 3 review, item 10): ZATCA invoices are for a VAT-registered Saudi
+    // shop, and on by default every new shop — a hobbyist in Riyadh or a shop in Ohio — printed
+    // "ZATCA compliant" tax invoices with a 0% VAT QR. The setup asks (renderer/app-boot.js), and
+    // a book saved before this, which never stored the key, keeps the old default on load.
+    enableZatca:     false,
     zatcaPhase2:     { enabled: false, environment: 'sandbox', csid: '', pcsid: '', cn: '', invoiceCounter: 0, lastInvoiceHash: 'NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI4NjJhNGRhNjM3NWQ2OGM5', org: '', city: 'Riyadh', industry: '3D Printing', autoSubmit: true, emailAfterSubmit: false, submissions: [] },
     bnpl: {
       tabby:  { enabled: false, apiKey: '', merchantCode: '', currency: 'SAR' },
@@ -726,7 +730,12 @@ function applyStoreFromSnapshot(store) {
   if (store.auditLog)            auditLog            = store.auditLog.filter(isObj);
   if (store.printFiles)          printFiles          = store.printFiles.filter(isValidRecord);
   if (store.filamentDryLog)      filamentDryLog      = store.filamentDryLog.filter(isValidRecord);
-  if (store.settings)            settings            = Object.assign({}, defaultSettings(), sanitiseForAssign(store.settings));
+  if (store.settings) {
+    const saved = sanitiseForAssign(store.settings);
+    // A book from before the default changed never stored enableZatca and was ON: it stays on.
+    if (saved && typeof saved === 'object' && !Object.prototype.hasOwnProperty.call(saved, 'enableZatca')) saved.enableZatca = true;
+    settings = Object.assign({}, defaultSettings(), saved);
+  }
   migrateLanApiSettings();
   migrateLegacyDesignTheme();
   migrateDesign2026();
@@ -840,6 +849,7 @@ function _doSave(snapshot) {
       // order saved and the shop lost the work at next launch.
       if (res && res.ok === false) throw new Error(res.error || 'save failed');
       _saveRefusedBanner(false);   // a save landed: the book is being written again
+      if (res && res.diskLow) warnDiskLowOnce(res.freeBytes);
       if (res && Array.isArray(res.refused) && res.refused.length) _saveRefused(res.refused);
       return true;
     })
@@ -859,6 +869,21 @@ function _doSave(snapshot) {
   // must not go on unless the book is on disk (the LAN owed drain marking a deduction done)
   // reads it. Correctness review, Dec 1.
   return _saveChain;
+}
+
+/**
+ * The disk is nearly full (Dec 3 review, item 16): said ONCE a session. The book goes on saving;
+ * the daily backup skips itself until there is room (main.js hub:save-store / hub:write-backup).
+ */
+let _diskLowSaid = false;
+function warnDiskLowOnce(freeBytes) {
+  if (_diskLowSaid) return;
+  _diskLowSaid = true;
+  const n = Number(freeBytes);
+  const free = Number.isFinite(n) && n >= 0
+    ? (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + ' GB' : Math.round(n / 1024 ** 2) + ' MB')
+    : '';
+  try { toast(t('disk.low', { free }), 'warning', 15000); } catch (_) { /* toast not up yet */ }
 }
 
 function saveAll() {
@@ -933,12 +958,14 @@ async function loadAll() {
     // back and when it was written, so the shop knows whether to check its work.
     const at = Number(store.__recoveredAt) || 0;
     const when = at ? new Date(at).toLocaleString() : '';
-    const msg = store.__recovered === 'prev'
-      ? (when
-          ? `${t('store.recovered_prev')} (${when})`
-          : t('store.recovered_prev'))
+    // 'older': .prev would not read either, so an older rollback came back (lib/store-io.js
+    // rotateGenerations) — more than one save is gone, and the time says how much.
+    const lost = store.__recovered === 'prev' || store.__recovered === 'older';
+    const key = store.__recovered === 'older' ? 'store.recovered_older' : 'store.recovered_prev';
+    const msg = lost
+      ? (when ? `${t(key)} (${when})` : t(key))
       : t('store.recovered');
-    const tone = store.__recovered === 'prev' ? 'error' : 'success';
+    const tone = lost ? 'error' : 'success';
     setTimeout(() => toast(msg, tone, 12000), 1500);
   }
 
@@ -1126,6 +1153,7 @@ function pruneExpiredNotifs() {
 }
 
   const api = {
+    warnDiskLowOnce,
     defaultSettings,
     defaultWaTemplates,
     fillWaTemplate,

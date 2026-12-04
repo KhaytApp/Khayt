@@ -40,7 +40,9 @@ function getFilteredLogs() {
   const filtered = printLog.filter(log => {
     if (!showArchivedOrders && log.archived) return false;
     if (logStatusFilter && log.status !== logStatusFilter) return false;
-    if (logPayFilter    && payStatus(log) !== logPayFilter) return false;
+    // "Paid after void": money in after a void, not yet refunded (lib/order-payment.js owedBackOf).
+    if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log) > 0)) return false; }
+    else if (logPayFilter && payStatus(log) !== logPayFilter) return false;
     if (!inRange(log.date, logRangeFilter, 'log')) return false;
     if (logTagFilter && !(log.tags || []).includes(logTagFilter)) return false;
     if (logClientFilter && log.clientId !== logClientFilter) return false;
@@ -260,7 +262,7 @@ function renderLogs() {
         <div style="font-family: var(--font-num); font-size: 11.5px; color: var(--text-muted);">${escapeHtml(jobRef(log))}${photoCount ? ` · ${photoCount}📷` : ''}${fileCount ? ` · ${fileCount}📎` : ''}${log.notes ? ' · 📝' : ''}</div>
       </td>
       <td>
-        <span class="badge ${escapeHtml(log.status)}">${escapeHtml(t('queue.' + log.status))}</span>${log.deliveredAt ? ` <span style="font-size:10px; color:var(--st-done-ink);">✓ ${escapeHtml(t('queue.delivered'))}</span>` : ''}
+        <span class="badge ${escapeHtml(log.status)}">${escapeHtml(t('queue.' + log.status))}</span>${globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log) > 0 ? ` <span class="pav-pill">${escapeHtml(t('log.paid_after_void'))}</span>` : ''}${log.deliveredAt ? ` <span style="font-size:10px; color:var(--st-done-ink);">✓ ${escapeHtml(t('queue.delivered'))}</span>` : ''}
         ${KhaytOrderStatus.isFinished(log) && log.completedAt ? `<div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">✓ ${escapeHtml(t('ord.completed_at'))}: ${escapeHtml(formatPrintDate(log.completedAt))}</div>` : ''}
         ${log.qcPassedAt ? `<div style="margin-top:2px;"><span class="qc-badge">✅ ${escapeHtml(t('ord.qc_passed'))}</span>${log.qcNotes ? `<span style="font-size:11px;color:var(--text-muted);margin-inline-start:5px;">${escapeHtml(log.qcNotes)}</span>` : ''}</div>` : ''}
         ${(log.milestoneInvoices && log.milestoneInvoices.length > 0) ? `<div style="margin-top:2px;font-size:10.5px;color:var(--primary);">📄 ${log.milestoneInvoices.length} ${escapeHtml(t('ord.milestone_invoices'))}</div>` : ''}

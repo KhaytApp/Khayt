@@ -71,6 +71,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         /// The customer the import made for this request.
         let madeClientId: String?
     }
+    /// Money already received after the invoice was voided or credited —
+    /// recorded, never refused (`lib/order-payment.js`, #2960) — and how much.
+    /// The shop owes the customer a refund or a new invoice.
+    var paidAfterVoid: Double? = nil
     let paidAmount: Double
     let costBasis: Double
     /// What the product's components (a box, magnets) cost when the job was
@@ -230,7 +234,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
-        case voidedAt, creditedAt, contactSuggestion
+        case voidedAt, creditedAt, contactSuggestion, paidAfterVoid
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum
         case materialDrawn
@@ -333,6 +337,15 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         voided = Self.truthy(c, .voidedAt)
         contactSuggestion = try? c.decodeIfPresent(ContactSuggestion.self, forKey: .contactSuggestion)
         credited = Self.truthy(c, .creditedAt)
+        // What is still OWED BACK (`owedBackOf`: amount − refunded): a refund
+        // the shop recorded takes it down, and at nothing the line goes.
+        if let flag = try? c.decodeIfPresent([String: JSONValue].self, forKey: .paidAfterVoid),
+           case .number(let amount)? = flag["amount"] {
+            var refunded = 0.0
+            if case .number(let r)? = flag["refunded"] { refunded = r }
+            let owed = (amount - refunded) * 100
+            if owed.rounded() / 100 > 0.004 { paidAfterVoid = owed.rounded() / 100 }
+        }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0
         costBasis = try c.decodeIfPresent(Double.self, forKey: .costBasis) ?? 0

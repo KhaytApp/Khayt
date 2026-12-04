@@ -1,0 +1,9 @@
+- **Setup now asks a Saudi shop whether it is VAT-registered, instead of assuming it.** New shops used to start with ZATCA invoices on and VAT off, in every country, so a hobbyist in Riyadh or a shop in Ohio printed "ZATCA compliant" tax invoices with a 0% VAT QR code. Now:
+  - A new book starts with both off.
+  - When the currency is SAR, setup asks "My shop is VAT-registered in Saudi Arabia". Ticking it turns on 15% VAT and ZATCA invoices together.
+  - **Shops already set up are not changed.**
+- **The ZATCA Phase 2 steps are in plain words.** "Generate CSR & Get CSID" and "ECDSA secp256k1 key pair" now read as:
+  - create this computer's signing key;
+  - register this computer with ZATCA, using a one-time code from the Fatoora portal;
+  - switch to live invoicing.
+- **ZATCA Phase 2 settings save the same way as the rest of the Invoices page.** Its own Save button wrote them separately, so pressing the page's Save could drop Phase 2 changes, and the other way round. Both buttons now save everything on the page by the same rules. Turning ZATCA invoices off also turns Phase 2 off, which can't send without them.

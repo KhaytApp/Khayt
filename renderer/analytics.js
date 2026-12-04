@@ -3569,8 +3569,17 @@ function renderAgedReceivables() {
   const Rec = (typeof globalThis !== 'undefined' && globalThis.KhaytReceivables)
     || require('../lib/receivables.js');
   const aged = Rec.aged(printLog, { settings, clients, currencies: CURRENCIES, now: new Date() });
+  // Owed BACK: money paid after a void, not yet refunded (lib/order-payment.js owedBackOf; Figma 220:151).
+  const OP = globalThis.KhaytOrderPayment;
+  const backRows = OP && OP.owedBackOf ? printLog.filter((o) => o && OP.owedBackOf(o) > 0) : [];
+  const backHtml = backRows.length ? `<div class="aged-owed-back" style="margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--danger);font-weight:600;">
+        <span>${escapeHtml(t('an.owed_back'))}</span>
+        <span>${fmtPrice(backRows.reduce((s, o) => s + KhaytOrderMoney.orderToBase(OP.owedBackOf(o), o, { settings, clients }), 0))}</span></div>
+      ${backRows.map((o) => `<div style="font-size:12px;color:var(--text-muted);margin-top:3px;">${escapeHtml(jobRef(o))} · ${escapeHtml(o.project || '—')} · ${escapeHtml(fmtMoneyIn ? fmtMoneyIn(OP.owedBackOf(o), o.currency || settings.currency) : String(OP.owedBackOf(o)))} · ${escapeHtml(String((o.paidAfterVoid && o.paidAfterVoid.at) || ''))}</div>`).join('')}
+    </div>` : '';
   if (aged.rows.length === 0) {
-    el.innerHTML = `<p style="color:var(--success);margin:0;">✅ ${escapeHtml(t('an.aged_none'))}</p>`;
+    el.innerHTML = `${backHtml}<p style="color:var(--success);margin:0;">✅ ${escapeHtml(t('an.aged_none'))}</p>`;
     return;
   }
   // The screen's own labels keep their en dash; the module's are ASCII because
@@ -3592,7 +3601,7 @@ function renderAgedReceivables() {
   // never right here — nothing owed is "done".
   const bucketTone = { '0–30': 'wait', '31–60': 'move', '61–90': 'late', '90+': 'late' };
 
-  let html = `
+  let html = `${backHtml}
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
       ${Object.entries(buckets).map(([label, items]) => {
         const total = items.reduce((s, i) => s + i.owed, 0);
