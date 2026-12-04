@@ -7,7 +7,7 @@ import XCTest
 /// call in the app must say which book it nets against.
 final class CarryBookGuardTests: XCTestCase {
     static let calls = ["owedRaw", "cashDue", "owedByOrder", "orderFigures", "billedAndPaidByOrder",
-                        "recordPayment", "removeCarry", "invoiceHtml"]
+                        "recordPayment", "removeCarry", "invoiceHtml", "paymentStatus"]
 
     /// Each `engine.<name>(` call's whole argument list, to the matching
     /// parenthesis, so a call broken over lines is read whole.
