@@ -1115,6 +1115,10 @@
 "printphotos.why.not_found" = "この注文はMacにもうありません。";
 "printphotos.why.old_mac" = "iPhoneから写真を追加するには、MacのKhaytをアップデートしてください。";
 "expense.needs_mac" = "この Mac は、まだ iPhone からのレシート写真付きの経費を受け取れません。何も保存されておらず、経費はこのまま残っています。";
+"expense.refused.filed_period" = "この VAT 期間（%@）はコンピュータで申告済みです。何も保存されておらず、経費はこのまま残っています。";
+"expense.refused.filed" = "この VAT 期間はコンピュータで申告済みです。何も保存されておらず、経費はこのまま残っています。";
+"expense.refused.settings" = "経費を追加する前に、コンピュータの設定を確認する必要があります。何も保存されておらず、経費はこのまま残っています。";
+"expense.refused.other" = "コンピュータがこの経費を受け付けませんでした。何も保存されておらず、経費はこのまま残っています。";
 "quote.needs_mac" = "この Mac は、まだ iPhone 向けに見積もりを計算できません。何も送信されていません。この iPhone の計算機は Mac なしで使えます。";
 "printphotos.why.read_only" = "Macのショップは現在読み取り専用のため、写真を受け取れません。";
 "printphotos.why.too_large" = "この写真はMacには大きすぎます。小さい写真をお試しください。";

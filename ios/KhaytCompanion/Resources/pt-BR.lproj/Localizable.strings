@@ -1115,6 +1115,10 @@
 "printphotos.why.not_found" = "O Mac não tem mais este pedido.";
 "printphotos.why.old_mac" = "Atualize o Khayt no Mac para adicionar fotos pelo telefone.";
 "expense.needs_mac" = "Este Mac ainda não pode receber uma despesa com foto do recibo pelo telefone. Nada foi salvo, e sua despesa continua aqui.";
+"expense.refused.filed_period" = "Este período de IVA (%@) já foi declarado no computador. Nada foi salvo, e sua despesa continua aqui.";
+"expense.refused.filed" = "Este período de IVA já foi declarado no computador. Nada foi salvo, e sua despesa continua aqui.";
+"expense.refused.settings" = "As configurações do computador precisam ser verificadas antes de adicionar despesas. Nada foi salvo, e sua despesa continua aqui.";
+"expense.refused.other" = "O computador recusou esta despesa. Nada foi salvo, e sua despesa continua aqui.";
 "quote.needs_mac" = "Este Mac ainda não pode calcular um orçamento para o telefone. Nada foi enviado. A calculadora deste telefone funciona sem ele.";
 "printphotos.why.read_only" = "A oficina está somente leitura no Mac agora, então ele não pode receber uma foto.";
 "printphotos.why.too_large" = "Essa foto é grande demais para o Mac. Tente uma menor.";
