@@ -924,6 +924,313 @@
    }
   },
   {
+   "name": "Arabic-Indic digits are not \\d to JS: one print in parts, not two versions",
+   "files": [
+    {
+     "path": "تنين/تنين ١.stl",
+     "size": 100000
+    },
+    {
+     "path": "تنين/تنين ٢.stl",
+     "size": 100000
+    }
+   ],
+   "plan": {
+    "groups": [
+     {
+      "key": "تنين",
+      "name": "تنين",
+      "unit": "تنين",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "تنين/تنين ١.stl",
+       "تنين/تنين ٢.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [],
+      "leftInFolder": [],
+      "confidence": "sure",
+      "why": "folder-name"
+     }
+    ],
+    "leftInFolder": [],
+    "needsReview": true,
+    "modelCount": 1
+   }
+  },
+  {
+   "name": "a folder named only in Arabic-Indic digits names something",
+   "files": [
+    {
+     "path": "٢٠٢٤/head.stl",
+     "size": 100000
+    },
+    {
+     "path": "٢٠٢٤/body.stl",
+     "size": 100000
+    }
+   ],
+   "plan": {
+    "groups": [
+     {
+      "key": "٢٠٢٤",
+      "name": "٢٠٢٤",
+      "unit": "٢٠٢٤",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "٢٠٢٤/body.stl",
+       "٢٠٢٤/head.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [],
+      "leftInFolder": [],
+      "confidence": "sure",
+      "why": "part-words"
+     }
+    ],
+    "leftInFolder": [],
+    "needsReview": true,
+    "modelCount": 1
+   }
+  },
+  {
+   "name": "Arabic-Indic digits in a leading number and a site id stay",
+   "files": [
+    {
+     "path": "٠١ - قلعة-١٢٣٤٥٦٧/برج.stl",
+     "size": 100000
+    },
+    {
+     "path": "٠١ - قلعة-١٢٣٤٥٦٧/سور.stl",
+     "size": 100000
+    }
+   ],
+   "plan": {
+    "groups": [
+     {
+      "key": "٠١ - قلعة-١٢٣٤٥٦٧",
+      "name": "٠١ - قلعة-١٢٣٤٥٦٧",
+      "unit": "٠١ - قلعة-١٢٣٤٥٦٧",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "٠١ - قلعة-١٢٣٤٥٦٧/برج.stl",
+       "٠١ - قلعة-١٢٣٤٥٦٧/سور.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [],
+      "leftInFolder": [],
+      "confidence": "unsure",
+      "why": "no-signal"
+     }
+    ],
+    "leftInFolder": [],
+    "needsReview": true,
+    "modelCount": 2
+   }
+  },
+  {
+   "name": "a case-only tie sorts lowercase first, as localeCompare does",
+   "files": [
+    {
+     "path": "Kit/Part.stl",
+     "size": 100000
+    },
+    {
+     "path": "Kit/part.stl",
+     "size": 100000
+    },
+    {
+     "path": "Kit/PART.stl",
+     "size": 100000
+    }
+   ],
+   "plan": {
+    "groups": [
+     {
+      "key": "Kit",
+      "name": "Kit",
+      "unit": "Kit",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "Kit/part.stl",
+       "Kit/Part.stl",
+       "Kit/PART.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [],
+      "leftInFolder": [],
+      "confidence": "sure",
+      "why": "shared-stem"
+     }
+    ],
+    "leftInFolder": [],
+    "needsReview": true,
+    "modelCount": 1
+   }
+  },
+  {
+   "name": "Windows paths with backslashes and leading slashes",
+   "files": [
+    {
+     "path": "\\\\Gift Box\\lid.stl",
+     "size": 100000
+    },
+    {
+     "path": "/Gift Box\\base.stl",
+     "size": 100000
+    },
+    {
+     "path": "Gift Box\\note.txt",
+     "size": 120
+    }
+   ],
+   "plan": {
+    "groups": [
+     {
+      "key": "Gift Box",
+      "name": "Gift Box",
+      "unit": "Gift Box",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "Gift Box/base.stl",
+       "Gift Box/lid.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [
+       "Gift Box/note.txt"
+      ],
+      "leftInFolder": [],
+      "confidence": "sure",
+      "why": "part-words"
+     }
+    ],
+    "leftInFolder": [],
+    "needsReview": true,
+    "modelCount": 1
+   }
+  },
+  {
+   "name": "sizes that are not numbers",
+   "files": [
+    {
+     "path": "Lamp/shade.stl",
+     "size": "abc"
+    },
+    {
+     "path": "Lamp/base.stl",
+     "size": null
+    },
+    {
+     "path": "Lamp/readme.txt",
+     "size": "200"
+    },
+    {
+     "path": "Lamp/long.txt",
+     "size": "x"
+    }
+   ],
+   "plan": {
+    "groups": [
+     {
+      "key": "Lamp",
+      "name": "Lamp",
+      "unit": "Lamp",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "Lamp/base.stl",
+       "Lamp/shade.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [
+       "Lamp/readme.txt"
+      ],
+      "leftInFolder": [
+       "Lamp/long.txt"
+      ],
+      "confidence": "sure",
+      "why": "part-words"
+     }
+    ],
+    "leftInFolder": [],
+    "needsReview": true,
+    "modelCount": 1
+   }
+  },
+  {
+   "name": "U+FEFF counts as space to JS, U+0085 does not",
+   "files": [
+    {
+     "path": "﻿Frog﻿/leg.stl",
+     "size": 100000
+    },
+    {
+     "path": "﻿Frog﻿/body.stl",
+     "size": 100000
+    },
+    {
+     "path": "Toad/leg.stl",
+     "size": 100000
+    },
+    {
+     "path": "Toad/body.stl",
+     "size": 100000
+    }
+   ],
+   "plan": {
+    "groups": [
+     {
+      "key": "﻿Frog﻿",
+      "name": "Frog",
+      "unit": "﻿Frog﻿",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "﻿Frog﻿/body.stl",
+       "﻿Frog﻿/leg.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [],
+      "leftInFolder": [],
+      "confidence": "sure",
+      "why": "part-words"
+     },
+     {
+      "key": "Toad",
+      "name": "Toad",
+      "unit": "Toad",
+      "groupPath": null,
+      "kind": "parts",
+      "files": [
+       "Toad/body.stl",
+       "Toad/leg.stl"
+      ],
+      "whole": [],
+      "pictures": [],
+      "notes": [],
+      "leftInFolder": [],
+      "confidence": "sure",
+      "why": "part-words"
+     }
+    ],
+    "leftInFolder": [],
+    "needsReview": true,
+    "modelCount": 2
+   }
+  },
+  {
    "name": "decorated folder names are cleaned",
    "files": [
     {

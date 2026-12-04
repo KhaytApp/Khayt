@@ -27,6 +27,34 @@ public enum ImportPlanner {
         public let path: String
         public let size: Double
         public init(path: String, size: Double) { self.path = path; self.size = size }
+
+        /// A size is read as the lib reads it, `Number(f.size) || 0`, from
+        /// whatever JSON a caller sent: a number, a numeric string, null, junk.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            path = try c.decode(String.self, forKey: .path)
+            let raw = try c.decodeIfPresent(JSONValue.self, forKey: .size) ?? .null
+            size = ImportPlanner.jsNumberOrZero(raw)
+        }
+    }
+
+    /// `Number(x) || 0` for a JSON value (NaN and 0 both give 0).
+    static func jsNumberOrZero(_ v: JSONValue) -> Double {
+        switch v {
+        case .number(let n): return n.isNaN ? 0 : n
+        case .bool(let b): return b ? 1 : 0
+        case .string(let s):
+            let t = s.trimmingCharacters(in: Re.jsSpace)
+            if t.isEmpty || !Re.jsNumber.matches(t) { return 0 }
+            let lower = t.lowercased()
+            for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] where lower.hasPrefix(prefix) {
+                return Double(UInt64(lower.dropFirst(2), radix: radix) ?? 0)
+            }
+            if t.hasSuffix("Infinity") { return t.hasPrefix("-") ? -.infinity : .infinity }
+            let n = Double(t) ?? 0
+            return n.isNaN ? 0 : n
+        default: return 0   // null, an object, an array (close enough: a size is never one)
+        }
     }
 
     public struct Group: Codable, Sendable, Equatable {
@@ -114,7 +142,7 @@ public enum ImportPlanner {
         "stand", "mount", "bracket", "clip", "pin", "pins", "hinge", "knob", "handle", "part", "piece",
         "underbody", "chassis", "line", "insert", "plate", "frame", "panel", "a", "b", "c", "l", "r"]
     static let wholeWords: Set<String> = ["complete", "assembled", "assembly", "full", "whole", "combined", "merged"]
-    static let variant = Re(#"^(?:v\d+|ver\d+|\d+(?:\.\d+)?(?:mm|cm|in|inch|inches|%|x)?|scaled?|small|medium|large|xl|mini|presupported|supported|unsupported|hollow|hollowed|solid)$"#)
+    static let variant = Re(#"^(?:v[0-9]+|ver[0-9]+|[0-9]+(?:\.[0-9]+)?(?:mm|cm|in|inch|inches|%|x)?|scaled?|small|medium|large|xl|mini|presupported|supported|unsupported|hollow|hollowed|solid)$"#)
 
     // MARK: - Names
 
@@ -377,10 +405,13 @@ public enum ImportPlanner {
     static func jsSorted(_ a: [String]) -> [String] {
         a.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
     }
-    /// `a.localeCompare(b, undefined, { numeric: true })`, near enough for
-    /// file names: digit runs compare as numbers, case-insensitively first.
+    /// `a.localeCompare(b, undefined, { numeric: true })`: ICU collation in the
+    /// root locale with numeric runs (Arabic-Indic digits too, ٢ = 2), where a
+    /// case-only difference puts lowercase first (`part` < `Part` < `PART`).
+    /// Measured against node on 34 names (#3011 review): this matched all of
+    /// them; `.caseInsensitive` and `localizedStandardCompare` did not.
     static func numericLess(_ a: String, _ b: String) -> Bool {
-        let r = a.compare(b, options: [.numeric, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+        let r = a.compare(b, options: [.numeric], range: nil, locale: Locale(identifier: ""))
         if r != .orderedSame { return r == .orderedAscending }
         return a.utf16.lexicographicallyPrecedes(b.utf16)
     }
@@ -428,24 +459,25 @@ public enum ImportPlanner {
 
         static let extTail = Re(#"\.([A-Za-z0-9]+)$"#)
         static let brackets = Re(#"\[[^\]]*\]|\([^)]*\)"#)
-        static let leadingNumber = Re(#"^\s*\d+(?:\s+|\s*[-._)]+\s*)"#)
+        static let leadingNumber = Re(#"^[\t\n\x{0B}\f\r\p{Zs}\x{2028}\x{2029}\x{FEFF}]*[0-9]+(?:[\t\n\x{0B}\f\r\p{Zs}\x{2028}\x{2029}\x{FEFF}]+|[\t\n\x{0B}\f\r\p{Zs}\x{2028}\x{2029}\x{FEFF}]*[-._)]+[\t\n\x{0B}\f\r\p{Zs}\x{2028}\x{2029}\x{FEFF}]*)"#)
         static let edgeSeparators = Re(#"^[ \-_.]+|[ \-_.]+$"#)
         static let nonWord = Re(#"[^\p{L}\p{N}]+"#)
         static let nonToken = Re(#"[^\p{L}\p{N}.%]+"#)
         static let edgeDots = Re(#"^\.+|\.+$"#)
-        static let objPrefixI = Re(#"^obj_\d+_"#, [.caseInsensitive])
-        static let objPrefix = Re(#"^obj_\d+_"#)
+        static let objPrefixI = Re(#"^obj_[0-9]+_"#, [.caseInsensitive])
+        static let objPrefix = Re(#"^obj_[0-9]+_"#)
         static let camel = Re(#"([a-z])([A-Z])"#)
         static let formatTail = Re(#"[-_](?:model[-_])?files$|[-_]stls?$"#, [.caseInsensitive])
         static let underscoreBeforeCapital = Re(#"(?<=\p{L})_(?=\p{Lu})"#)
-        static let siteId = Re(#"[-_ ]\d{5,}$"#)
-        static let formatWord = Re(#"\s+(?:stls?|3mfs?|objs?|files|models?)$"#, [.caseInsensitive])
-        static let spaces = Re(#"\s+"#)
+        static let siteId = Re(#"[-_ ][0-9]{5,}$"#)
+        static let formatWord = Re(#"[\t\n\x{0B}\f\r\p{Zs}\x{2028}\x{2029}\x{FEFF}]+(?:stls?|3mfs?|objs?|files|models?)$"#, [.caseInsensitive])
+        static let spaces = Re(#"[\t\n\x{0B}\f\r\p{Zs}\x{2028}\x{2029}\x{FEFF}]+"#)
         /// JavaScript's `\b(stls?|files)\b` with an ASCII word boundary.
         static let stlsOrFiles = Re(#"(?<![A-Za-z0-9_])(?:stls?|files)(?![A-Za-z0-9_])"#, [.caseInsensitive])
         /// What `Number()` accepts once trimmed (decimal, exponent, 0x/0o/0b, Infinity).
-        static let jsNumber = Re(#"^(?:[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|[+-]?Infinity)$"#)
+        static let jsNumber = Re(#"^(?:[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+|[+-]?Infinity)$"#)
         /// JavaScript's `\s` / `trim()` set (Unicode spaces and line ends).
-        static let jsSpace = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
+        static let jsSpace = CharacterSet.whitespaces   // Zs and tab
+            .union(CharacterSet(charactersIn: "\n\r\u{0B}\u{0C}\u{2028}\u{2029}\u{FEFF}"))   // not U+0085
     }
 }

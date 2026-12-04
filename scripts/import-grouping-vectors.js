@@ -62,6 +62,20 @@ const CASES = [
   { name: 'one loose file: no review', files: [f('Downloads/benchy.stl')] },
   { name: 'many unrelated files in a named folder: unsure', files: Array.from({ length: 45 },
     (_, i) => f(`Big Folder/${['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india'][i % 9]}${i}.stl`)) },
+  { name: 'Arabic-Indic digits are not \\d to JS: one print in parts, not two versions', files: [
+    f('تنين/تنين ١.stl'), f('تنين/تنين ٢.stl')] },
+  { name: 'a folder named only in Arabic-Indic digits names something', files: [
+    f('٢٠٢٤/head.stl'), f('٢٠٢٤/body.stl')] },
+  { name: 'Arabic-Indic digits in a leading number and a site id stay', files: [
+    f('٠١ - قلعة-١٢٣٤٥٦٧/برج.stl'), f('٠١ - قلعة-١٢٣٤٥٦٧/سور.stl')] },
+  { name: 'a case-only tie sorts lowercase first, as localeCompare does', files: [
+    f('Kit/Part.stl'), f('Kit/part.stl'), f('Kit/PART.stl')] },
+  { name: 'Windows paths with backslashes and leading slashes', files: [
+    f('\\\\Gift Box\\lid.stl'), f('/Gift Box\\base.stl'), f('Gift Box\\note.txt', 120)] },
+  { name: 'sizes that are not numbers', files: [
+    f('Lamp/shade.stl', 'abc'), f('Lamp/base.stl', null), f('Lamp/readme.txt', '200'), f('Lamp/long.txt', 'x')] },
+  { name: 'U+FEFF counts as space to JS, U+0085 does not', files: [
+    f('\ufeffFrog\ufeff/leg.stl'), f('\ufeffFrog\ufeff/body.stl'), f('Toad\u0085/leg.stl'), f('Toad\u0085/body.stl')] },
   { name: 'decorated folder names are cleaned', files: [
     f('[FDM] 01 - Dragon+Rider-1234567/Dragon_body.stl'), f('[FDM] 01 - Dragon+Rider-1234567/Dragon_wing_left.stl')] },
 ];
