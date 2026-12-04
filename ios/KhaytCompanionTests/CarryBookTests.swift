@@ -124,4 +124,35 @@ final class CarryBookTests: XCTestCase {
         let after = try XCTUnwrap(read)
         XCTAssertEqual(after.owed, 0, accuracy: 0.001)
     }
+
+    /// A void keeps what was paid before it (`paidAtVoid`, #2981): the phone
+    /// rewrites jobs as their whole raw record, so a key it does not know
+    /// survives every write. Dropping it would lose money owed back.
+    func testAPaidAtVoidSurvivesThePhonesWrites() async throws {
+        let kept: JSONValue = .number(30)
+        try book.update { store in
+            guard case .array(var rows)? = store["printLog"] else { return }
+            for i in rows.indices {
+                guard case .object(var o) = rows[i] else { continue }
+                o["paidAtVoid"] = kept   // V as a void writes it; N to prove a rewrite keeps it
+                rows[i] = .object(o)
+            }
+            store["printLog"] = .array(rows)
+        }
+        let engine = try await BookReader(book: book).sharedEngine()
+        let writer = BookWriter(book: book)
+        let now = ISO8601DateFormatter().date(from: "2026-09-18T12:00:00Z")!
+        try await writer.recordPayment(orderId: "N", totalPaid: 20, method: "cash", engine: engine, now: now)
+        _ = try await writer.setOrderStatus(orderId: "N", to: "printing", engine: engine, now: now)
+        try writer.assignMachine(orderId: "N", machineId: nil, machines: [])
+
+        guard case .array(let rows)? = try book.read()["printLog"] else { return XCTFail("no printLog") }
+        for case .object(let o) in rows {
+            XCTAssertEqual(o["paidAtVoid"], kept, "\(String(describing: o["id"])) lost paidAtVoid")
+        }
+        guard case .object(let n)? = rows.first(where: { if case .object(let o) = $0 { return o["id"] == .string("N") }; return false })
+        else { return XCTFail("N is gone") }
+        XCTAssertEqual(n["status"], .string("printing"), "the move happened")
+        XCTAssertEqual(n["paidAmount"], .number(20), "the payment happened")
+    }
 }
