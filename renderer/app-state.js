@@ -742,6 +742,15 @@ function applyStoreFromSnapshot(store) {
     if (saved && typeof saved === 'object' && !Object.prototype.hasOwnProperty.call(saved, 'enableZatca')) saved.enableZatca = true;
     settings = Object.assign({}, defaultSettings(), saved);
   }
+  // SETTINGS LOST ON LOAD (#3000 read): a book that holds records but brings no usable settings
+  // (corrupt, or missing from what was restored) runs on DEFAULTS, which do not know which VAT
+  // returns were filed. Marked on the settings, so it survives the next save and a restart, until
+  // the shop saves its settings again (settings.js); lib/expense-book.js refuses money edits till then.
+  {
+    const usable = store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings);
+    const holdsRecords = ['printLog', 'expenses', 'clients', 'inventory'].some((k) => Array.isArray(store[k]) && store[k].length > 0);
+    if (!usable && holdsRecords && settings && !settings.settingsLostAt) settings.settingsLostAt = new Date().toISOString();
+  }
   migrateLanApiSettings();
   migrateLegacyDesignTheme();
   migrateDesign2026();

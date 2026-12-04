@@ -1,0 +1,2 @@
+- Mac: a converted model keeps what you put on the original — its photo, tags, group, category, material, favourite mark, tested notes, source and licence — for one model, by plate and in a batch. The converted file's own details (size, colours, figures, print history) stay its own, and anything already on the copy is kept.
+- Shared `lib/conversion-carry.js` decides what comes across, so the desktop can keep the same fields.

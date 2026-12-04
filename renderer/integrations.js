@@ -728,11 +728,16 @@ function ensureLanNetworkAccess() {
   };
 }
 
-async function startLanServer() {
+async function startLanServer(opts) {
   syncLanApiFromFormIfPresent();
   ensureLanNetworkAccess();
   const lan = settings.lanApi || {};
   const bindLan = lan.bindLan || settings.onlineEnabled;
+  // Windows, once: say Windows is about to ask, and what to tick (renderer/connect-help.js, A).
+  // The start at launch passes { boot: true }: that server has opened before, so it is not said.
+  if (bindLan && typeof window !== 'undefined' && window.KhaytConnectHelp) {
+    try { await window.KhaytConnectHelp.beforeOpening(opts); } catch (_) { /* a notice never stops the server */ }
+  }
   // Main reads the book from disk and will not start on one without settings
   // (#2592: it used to write an empty book over one it could not read). A save
   // still waiting out saveAll's 300 ms would not be there yet, so write it now.

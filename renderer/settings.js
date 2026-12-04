@@ -4607,6 +4607,7 @@ function renderLanApiSettings() {
       <div id="lanPairedPhones" style="font-size:13px;"></div>
       <div id="lanPairedPhonesFoot"></div>
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('lan.phones_hint'))}</div>
+      ${global.KhaytConnectHelp ? `<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
     </div>
     <div id="lanWebhookSection" style="display:${lan.enabled && lan.webhookToken ? 'block' : 'none'};margin:10px 0;">
       <label data-i18n="lan.printer_webhook">Printer Webhook URL</label>
@@ -6241,6 +6242,8 @@ function applySettingsReadOnly() {
 }
 
 function saveSettingsFromPanel() {
+  // The shop has looked at its settings again: no longer 'lost on load' (lib/expense-book.js).
+  if (settings && settings.settingsLostAt) delete settings.settingsLostAt;
   if (settingsReadOnly()) { toast(t('set.readonly_note'), 'error'); return; }
   const onlineCb = document.getElementById('online_enabled');
   if (onlineCb) settings.onlineEnabled = onlineCb.checked;
@@ -6320,6 +6323,8 @@ function readSettingsForm() {
 }
 
 function saveSettingsFromForm() {
+  // The shop has looked at its settings again: no longer 'lost on load' (lib/expense-book.js).
+  if (settings && settings.settingsLostAt) delete settings.settingsLostAt;
   // The rule is lib/settings-edit.js, so the Mac app writes the same record by
   // the same clamps and defaults. It was a 240-line literal here, which is why
   // only this window could change a setting. The legacy webhook secrets are

@@ -4457,5 +4457,6 @@
  "mac.prod_line_cost": "Custo",
  "mac.prod_line_per_piece": "Por peça",
  "mac.rc_markup_bad": "Essa margem não é um número. Digite um valor, por exemplo 30.",
- "mac.rc_not_saved": "O novo preço não foi salvo. Tente de novo."
+ "mac.rc_not_saved": "O novo preço não foi salvo. Tente de novo.",
+ "mac.cv_carry_failed": "O modelo foi convertido, mas não foi possível copiar a foto e os detalhes do original."
 }
