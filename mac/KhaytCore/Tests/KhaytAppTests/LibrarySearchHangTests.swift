@@ -226,7 +226,9 @@ extension LibraryEditPerfTests {
 /// presentation modifiers is an ancestor of every tile, and each view a
 /// search brings on screen pays for all of them (1.2–1.6 s of layout a
 /// keystroke on a 17,794-model book; 0.4 s once moved).
-@Suite("Window sheets are not around the content")
+// Serialized: this file also sets `Secrets.keySource`/`keyMaker` (in
+// `LibraryEditPerfTests`, serial too) — `SharedStateIsSerializedTests`.
+@Suite(.serialized)
 struct WindowSheetsPlacementTests {
 
     static func appSources() throws -> [(name: String, text: String)] {
