@@ -383,6 +383,22 @@ function openOperatorEditor(opId = null) {
    ============================================================ */
 
 /** Render the PIN lock settings sub-section inside settings tab */
+/**
+ * Focus `el` a moment after a dialog step is drawn, UNLESS focus has already moved into the dialog
+ * by then (e2e-pin-recovery flake, Dec 3). The bare `setTimeout(() => a.focus(), 30)` fired after a
+ * person (or a password manager, or the test) had already moved to the second field and started
+ * typing: focus jumped back to the first mid-entry and "12 / 12" became "1212 / ''" — the PIN the
+ * person typed twice was not the one saved, or "not the same" for no reason they could see.
+ */
+function focusUnlessMoved(overlay, el, ms) {
+  setTimeout(() => {
+    if (!el || !el.isConnected) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && overlay && overlay.contains(active)) return;   // already there: leave it
+    el.focus();
+  }, ms);
+}
+
 function openPinPadModal(afterUnlock) {
   const opList = operators.filter(o => o.active !== false);
   if (opList.length === 0) { toast(t('shift.no_operators'), 'info'); return; }
@@ -565,7 +581,7 @@ function openPinPadModal(afterUnlock) {
           </div>
         </div>`;
     const input = overlay.querySelector('#pinRecoveryInput');
-    setTimeout(() => input?.focus(), 30);
+    focusUnlessMoved(overlay, input, 30);
     overlay.querySelector('[data-act="pin-back"]').addEventListener('click', () => { step = 'pad'; enteredPin = ''; render(); });
     overlay.querySelector('[data-act="pin-recover"]').addEventListener('click', async () => {
       const err = overlay.querySelector('#pinRecoveryError');
@@ -612,7 +628,7 @@ function openPinPadModal(afterUnlock) {
           </div>
         </div>`;
     const a = overlay.querySelector('#pinNewA'), b = overlay.querySelector('#pinNewB');
-    setTimeout(() => a?.focus(), 30);
+    focusUnlessMoved(overlay, a, 30);
     overlay.querySelector('[data-act="pin-new-save"]').addEventListener('click', async () => {
       const err = overlay.querySelector('#pinNewError');
       const sec = SEC();
@@ -688,6 +704,7 @@ function applyOperatorPermissions() {
 
 (function (global) {
   const api = {
+    focusUnlessMoved,
     hashPin,
     isLegacyPin,
     ensureDefaultLocation,

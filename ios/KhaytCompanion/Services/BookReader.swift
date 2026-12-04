@@ -148,14 +148,14 @@ actor BookReader {
     /// deleted, but nothing only this phone holds is thrown away. The cost is
     /// re-sending records upstream already has, which it skips.
     ///
-    /// Returns how many of this phone's unsent edits upstream's copy outranked
-    /// and does not carry (`notKept`): the fold keeps upstream's copy, so those
+    /// Returns which of this phone's unsent edits (`collection/id`) upstream's
+    /// copy outranked and does not carry (`notKeptKeys`): the fold keeps upstream's copy, so those
     /// edits are gone from the phone, and the caller says so.
     @discardableResult
-    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Int {
+    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Set<String> {
         guard book.exists else {
             try book.replace(with: upstream, scope: scope)
-            return 0
+            return []
         }
         let baseline: [String: JSONValue]
         switch book.readBaseline() {
@@ -179,8 +179,8 @@ actor BookReader {
             // With no baseline every record looks edited: only the records
             // this phone noted as edited are counted (#2914 N1).
             let only = Self.countable(baseline: baseline, held: book.baseRevs())
-            let lost = only?.isEmpty == true ? 0
-                : Self.notKept(outbox, baseline: baseline, result: merged, only: only)
+            let lost: Set<String> = only?.isEmpty == true ? []
+                : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
             if try book.swap(from: local, to: merged) {
                 book.writeBaseRevs(revs)
                 book.writeScope(scope)
@@ -209,27 +209,37 @@ actor BookReader {
     /// known to have edited (`CompanionBook.baseRevs`).
     nonisolated static func notKept(_ outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                     result: [String: JSONValue], only: Set<String>? = nil) -> Int {
+        notKeptKeys(outbox, baseline: baseline, result: result, only: only).count
+    }
+
+    /// `notKept`, as the `collection/id` of each edit not kept, so a loss
+    /// already said for a record is not said again by a second comparison
+    /// (#2933 follow-up).
+    nonisolated static func notKeptKeys(_ outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
+                                        result: [String: JSONValue], only: Set<String>? = nil) -> Set<String> {
         func row(_ store: [String: JSONValue], _ collection: String, _ id: String) -> [String: JSONValue]? {
             guard case .array(let rows)? = store[collection] else { return nil }
             for case .object(let o) in rows where o["id"] == .string(id) { return o }
             return nil
         }
         let stamps: Set<String> = ["rev", "updatedAt"]
-        var lost = 0
+        var lost: Set<String> = []
         for case .object(let d) in outbox.deltas {
             guard case .string(let collection)? = d["collection"], case .object(let sent)? = d["record"],
                   case .string(let id)? = sent["id"] else { continue }
-            if let only, !only.contains(collection + "/" + id) { continue }
-            guard let kept = row(result, collection, id) else { lost += 1; continue }
+            let key = collection + "/" + id
+            if let only, !only.contains(key) { continue }
+            guard let kept = row(result, collection, id) else { lost.insert(key); continue }
             let before = row(baseline, collection, id) ?? [:]
             let changed = sent.keys.filter { !stamps.contains($0) && sent[$0] != before[$0] }
                 + before.keys.filter { !stamps.contains($0) && sent[$0] == nil }
-            if changed.contains(where: { sent[$0] != kept[$0] }) { lost += 1 }
+            if changed.contains(where: { sent[$0] != kept[$0] }) { lost.insert(key) }
         }
         for case .object(let t) in outbox.tombstones {
             guard case .string(let collection)? = t["collection"], case .string(let id)? = t["id"] else { continue }
-            if let only, !only.contains(collection + "/" + id) { continue }
-            if row(result, collection, id) != nil { lost += 1 }
+            let key = collection + "/" + id
+            if let only, !only.contains(key) { continue }
+            if row(result, collection, id) != nil { lost.insert(key) }
         }
         return lost
     }

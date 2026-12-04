@@ -20,7 +20,13 @@
 (function (global) {
 
   const FAILURE_TYPES = ['bed_adhesion', 'nozzle_jam', 'warping', 'stringing', 'operator_error',
-                         'design_issue', 'power_failure', 'material_quality', 'other'];
+                         'design_issue', 'power_failure', 'material_quality', 'layer_shift', 'other'];
+  // The canonical failure type (lib/qc-failure.js canonicalFailureType: the phone's older words
+  // mapped, anything unknown 'other'). Where that module is not loaded, the key as stored.
+  const canonFT = (t) => {
+    const Q = global.KhaytQcFailure || (typeof require === 'function' ? (() => { try { return require('./qc-failure.js'); } catch (_) { return null; } })() : null);
+    return Q && Q.canonicalFailureType ? Q.canonicalFailureType(t) : (typeof t === 'string' && t ? t : 'other');
+  };
 
   const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
   const trim = (v) => String(v == null ? '' : v).trim();
@@ -80,7 +86,7 @@
       id: c.id,
       date: i.date || c.today,
       material,
-      failureType: FAILURE_TYPES.includes(i.failureType) ? i.failureType : 'other',
+      failureType: canonFT(i.failureType),
       weight,
       cost: Math.max(0, num(i.cost)),
       reason: trim(i.reason),
@@ -134,7 +140,7 @@
       orderId: (order && order.id) || null,
       material,
       weight,
-      failureType: FAILURE_TYPES.includes(i.failureType) ? i.failureType : 'other',
+      failureType: canonFT(i.failureType),
       notes: trim(i.notes),
       cost: Math.round(costOf(material, weight, c.inventory, c.reclaimsTax) * 100) / 100,
     };
@@ -201,7 +207,7 @@
       count++;
       grams += num(w.weight);
       cost += num(w.cost);
-      const ft = w.failureType || 'other';
+      const ft = canonFT(w.failureType);
       byFailureType[ft] = (byFailureType[ft] || 0) + 1;
     }
     return { count, grams, cost, byFailureType };

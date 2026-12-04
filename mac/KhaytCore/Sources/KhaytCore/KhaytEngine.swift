@@ -17346,6 +17346,46 @@ public actor KhaytEngine {
                           [order], as: PaymentRecorded.self)
     }
 
+    // MARK: - Money paid after a void (#2960, Figma 220:151)
+
+    /// What a recorded refund of money paid after a void made the order, or
+    /// why it was refused (`nothing_owed_back`, `bad_amount`, with `owed`).
+    public struct RefundAfterVoid: Decodable, Sendable {
+        public let order: JSONValue
+        public let refused: String?
+        public let owed: Double?
+    }
+
+    /// RECORD a refund the shop has already made of money paid after a void —
+    /// `KhaytOrderPayment.recordRefundAfterVoid`, the desktop's own rule. It
+    /// never moves money; the voided invoice is not touched.
+    public func recordRefundAfterVoid(order: JSONValue, amount: Double, at: String,
+                                      method: String) throws -> RefundAfterVoid {
+        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefundAfterVoid(o,"
+                        + " {amount: ARG1, at: ARG2, method: ARG3});"
+                        + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
+                          [order, .number(amount), .string(at), .string(method)], as: RefundAfterVoid.self)
+    }
+
+    /// What every job owes back, each in the SHOP's currency and summed: the
+    /// desktop's Owing row (`renderer/analytics.js`, `owedBackOf` through
+    /// `orderToBase`, at the job's own saved rate).
+    public func owedBackInBase(orders: [JSONValue], settings: [String: JSONValue],
+                               clients: [JSONValue]) throws -> Double {
+        try runtime.call2(#"""
+            (function (rows, ctx) {
+              var M = globalThis.KhaytOrderMoney, P = globalThis.KhaytOrderPayment, sum = 0;
+              rows.forEach(function (o) {
+                var back = P.owedBackOf(o);
+                if (!(back > 0)) return;
+                var b = Number(M.orderToBase(back, o, ctx));
+                if (isFinite(b)) sum += b;
+              });
+              return Math.round(sum * 100) / 100;
+            })(ARG0, {settings: ARG1, clients: ARG2})
+            """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: Double.self)
+    }
+
     // MARK: - Pay-later links (Tabby, Tamara)
     //
     // `lib/bnpl-confirm.js` (what a link on a job is, and what each provider's
