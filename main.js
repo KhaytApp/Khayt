@@ -693,6 +693,26 @@ ipcMain.handle('hub:delete-product-image', async (_e, filename) => {
 });
 ipcMain.handle('hub:reveal-products-folder', async () => shell.openPath(productsDir()));
 
+/**
+ * "Open firewall settings" (Phone can't connect?, Figma 217:151, signed off by Dev Hub Dec 3):
+ * Windows' own Allowed apps panel. WINDOWS ONLY, and a FIXED command: nothing the window sends
+ * reaches the arguments, and it only OPENS the panel. Khayt never changes a firewall rule (no
+ * netsh); the shop ticks Private itself.
+ */
+const FIREWALL_PANEL = Object.freeze(['/name', 'Microsoft.WindowsFirewall', '/page', 'pageConfigureApps']);
+ipcMain.handle('hub:open-firewall-settings', async () => {
+  if (process.platform !== 'win32') return { ok: false, error: 'not_windows' };
+  try {
+    const { spawn } = require('node:child_process');
+    const child = spawn('control.exe', [...FIREWALL_PANEL], { detached: true, stdio: 'ignore', shell: false });
+    child.on('error', () => { /* said below only if it throws now; a late failure has no window to tell */ });
+    child.unref();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'spawn_failed' };
+  }
+});
+
 // --- Order print photos (new in 1.3) ---
 /* ── Fitting an image under an upload limit ─────────────────────────────────
  *
