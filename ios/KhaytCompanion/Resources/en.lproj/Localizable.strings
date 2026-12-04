@@ -158,11 +158,15 @@
 "waste.save" = "Log it";
 "waste.deduct" = "Take it off the spool";
 "waste.deduct.footer" = "Subtracts the wasted grams from your matching spool. Turn off if you have already adjusted it.";
+"waste.ft.bed_adhesion" = "Bed Adhesion";
+"waste.ft.nozzle_jam" = "Nozzle Jam";
 "waste.ft.warping" = "Warping";
-"waste.ft.adhesion" = "Bed adhesion";
-"waste.ft.clog" = "Clog";
-"waste.ft.layer_shift" = "Layer shift";
-"waste.ft.power" = "Power loss";
+"waste.ft.stringing" = "Stringing";
+"waste.ft.operator_error" = "Operator Error";
+"waste.ft.design_issue" = "Design Issue";
+"waste.ft.power_failure" = "Power Failure";
+"waste.ft.material_quality" = "Material Quality";
+"waste.ft.layer_shift" = "Layer Shift";
 "waste.ft.other" = "Other";
 
 /* Expenses */

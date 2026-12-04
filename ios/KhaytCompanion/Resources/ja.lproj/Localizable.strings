@@ -158,11 +158,15 @@
 "waste.save" = "記録";
 "waste.deduct" = "スプールから差し引く";
 "waste.deduct.footer" = "廃棄したグラム数を該当するスプールから差し引きます。すでに調整済みの場合はオフにしてください。";
+"waste.ft.bed_adhesion" = "ベッド密着不良";
+"waste.ft.nozzle_jam" = "ノズル詰まり";
 "waste.ft.warping" = "反り";
-"waste.ft.adhesion" = "ベッド密着不良";
-"waste.ft.clog" = "ノズル詰まり";
+"waste.ft.stringing" = "ストリンギング";
+"waste.ft.operator_error" = "オペレーターエラー";
+"waste.ft.design_issue" = "デザイン問題";
+"waste.ft.power_failure" = "停電";
+"waste.ft.material_quality" = "素材品質";
 "waste.ft.layer_shift" = "レイヤーずれ";
-"waste.ft.power" = "停電";
 "waste.ft.other" = "その他";
 
 /* Expenses */

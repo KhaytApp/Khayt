@@ -158,11 +158,15 @@
 "waste.save" = "سجّل";
 "waste.deduct" = "اخصمها من البكرة";
 "waste.deduct.footer" = "يخصم الغرامات المهدرة من البكرة المطابقة. أوقفه إن كنت قد عدّلتها.";
-"waste.ft.warping" = "التواء";
-"waste.ft.adhesion" = "التصاق المنصة";
-"waste.ft.clog" = "انسداد";
-"waste.ft.layer_shift" = "إزاحة طبقات";
-"waste.ft.power" = "انقطاع كهرباء";
+"waste.ft.bed_adhesion" = "التصاق بالطابق";
+"waste.ft.nozzle_jam" = "انسداد الفوهة";
+"waste.ft.warping" = "التقوس";
+"waste.ft.stringing" = "التخيط";
+"waste.ft.operator_error" = "خطأ المشغّل";
+"waste.ft.design_issue" = "مشكلة في التصميم";
+"waste.ft.power_failure" = "انقطاع الكهرباء";
+"waste.ft.material_quality" = "جودة المادة";
+"waste.ft.layer_shift" = "انزياح الطبقات";
 "waste.ft.other" = "أخرى";
 
 /* Expenses */

@@ -158,11 +158,15 @@
 "waste.save" = "Consigner";
 "waste.deduct" = "Déduire de la bobine";
 "waste.deduct.footer" = "Soustrait les grammes gaspillés de la bobine correspondante. Désactivez si vous l’avez déjà ajustée.";
+"waste.ft.bed_adhesion" = "Adhérence au plateau";
+"waste.ft.nozzle_jam" = "Buse bouchée";
 "waste.ft.warping" = "Gauchissement";
-"waste.ft.adhesion" = "Adhérence au plateau";
-"waste.ft.clog" = "Bouchage";
+"waste.ft.stringing" = "Filaments parasites";
+"waste.ft.operator_error" = "Erreur opérateur";
+"waste.ft.design_issue" = "Problème de conception";
+"waste.ft.power_failure" = "Coupure de courant";
+"waste.ft.material_quality" = "Qualité du matériau";
 "waste.ft.layer_shift" = "Décalage de couche";
-"waste.ft.power" = "Coupure de courant";
 "waste.ft.other" = "Autre";
 
 /* Expenses */

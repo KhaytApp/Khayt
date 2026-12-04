@@ -158,11 +158,15 @@
 "waste.save" = "记录";
 "waste.deduct" = "从线轴中扣除";
 "waste.deduct.footer" = "从匹配的线轴中扣除浪费的克数。如果你已手动调整过，请关闭此项。";
+"waste.ft.bed_adhesion" = "热床附着";
+"waste.ft.nozzle_jam" = "喷嘴堵塞";
 "waste.ft.warping" = "翘曲";
-"waste.ft.adhesion" = "热床附着不良";
-"waste.ft.clog" = "堵料";
+"waste.ft.stringing" = "拉丝";
+"waste.ft.operator_error" = "操作员失误";
+"waste.ft.design_issue" = "设计问题";
+"waste.ft.power_failure" = "停电";
+"waste.ft.material_quality" = "耗材质量";
 "waste.ft.layer_shift" = "层偏移";
-"waste.ft.power" = "断电";
 "waste.ft.other" = "其他";
 
 /* Expenses */
