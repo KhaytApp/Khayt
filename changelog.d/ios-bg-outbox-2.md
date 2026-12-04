@@ -1,0 +1,1 @@
+- iPhone: waiting changes keep being retried in the background at the right pace after the app is relaunched, and closing one screen no longer stops a send another change is waiting on.

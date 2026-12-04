@@ -122,12 +122,34 @@ final class PrintedOutsideTests: XCTestCase {
         XCTAssertEqual(Set(sent.keys), ["machineId", "historyId", "finish"], "no paths, no time-lapse: the server matches it")
     }
 
+    /// Review Dec 2, L15: Keep again after an answer that did not count
+    /// (unsigned) is the same request with the same key; once the Mac has
+    /// answered, a later Keep is a new one.
+    func testKeepAgainAfterNoAnswerSendsTheSameKey() async {
+        let api = client()
+        OutsideMac.keep = (200, #"{"ok":true}"#, false)
+        let first = await api.keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "7", finish: true)
+        XCTAssertEqual(first, .unreachable)
+        OutsideMac.keep = (200, #"{"ok":true}"#, true)
+        _ = await api.keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "7", finish: true)
+        _ = await api.keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "7", finish: true)
+        XCTAssertEqual(OutsideMac.keys.count, 3)
+        XCTAssertNotNil(OutsideMac.keys[0])
+        XCTAssertEqual(OutsideMac.keys[0], OutsideMac.keys[1], "a retry is the same request")
+        XCTAssertNotEqual(OutsideMac.keys[1], OutsideMac.keys[2], "answered: the next Keep is new")
+    }
+
     func testTheServersRefusalIsShownInItsWords() async {
         OutsideMac.keep = (409, #"{"ok":false,"error":"That job is a quote."}"#, true)
         let kept = await client().keepPrintedOutside(orderId: "J-1", machineId: "u1", historyId: "1", finish: false)
         XCTAssertEqual(kept, .refused("That job is a quote."))
         XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Order not found"}"#.utf8), signed: true),
                        .refused("Order not found"), "a 404 naming the job is an answer, not a missing route")
+        // Review Dec 2, L14: an unsigned 404 puts no words of its own on screen.
+        XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Call +966 now"}"#.utf8), signed: false),
+                       .unreachable)
+        XCTAssertEqual(PrintedOutside.readKept(status: 404, body: Data(#"{"error":"Not found"}"#.utf8), signed: false),
+                       .notServed, "a plain missing route signs nothing and has nothing to forge")
     }
 
     // ── Who is offered what ──────────────────────────────────────────
@@ -263,10 +285,11 @@ final class OutsideMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private(set) static var asked: [String] = []
     nonisolated(unsafe) private(set) static var signedRequests: [Bool] = []
     nonisolated(unsafe) private(set) static var lastBody: Data?
+    nonisolated(unsafe) private(set) static var keys: [String?] = []
 
     static func reset() {
         lock.withLock {
-            asked = []; signedRequests = []; lastBody = nil
+            asked = []; signedRequests = []; lastBody = nil; keys = []
             history = (404, #"{"error":"Not found"}"#, true); keep = (404, #"{"error":"Not found"}"#, true)
         }
     }
@@ -283,7 +306,10 @@ final class OutsideMac: URLProtocol, @unchecked Sendable {
                 Self.asked.append("\(method) \(path)")
                 Self.signedRequests.append(request.value(forHTTPHeaderField: "x-khayt-device") != nil)
             }
-            if path.hasSuffix("/printed-outside") { Self.lastBody = body }
+            if path.hasSuffix("/printed-outside") {
+                Self.lastBody = body
+                Self.keys.append(request.value(forHTTPHeaderField: "Idempotency-Key"))
+            }
             if path.hasSuffix("/history") { return Self.history }
             if path.hasSuffix("/printed-outside") { return Self.keep }
             return (404, #"{"error":"Not found"}"#, true)

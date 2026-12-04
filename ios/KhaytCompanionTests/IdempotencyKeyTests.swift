@@ -107,6 +107,28 @@ final class IdempotencyKeyTests: XCTestCase {
         XCTAssertEqual(api.idempotency(form: "E-1", body: body), api.idempotency(form: "E-1", body: Data(again.jpeg.base64EncodedString().utf8)))
     }
 
+    /// Review Dec 2, L11: a field edited and changed back sends its first
+    /// key again (that attempt may have landed); a body is kept as a hash.
+    func testAFormChangedBackSendsItsFirstKeyAgain() {
+        let (api, restore) = client()
+        defer { restore() }
+        let a = api.idempotency(form: "F", body: Data("a".utf8))
+        let b = api.idempotency(form: "F", body: Data("b".utf8))
+        XCTAssertNotEqual(a, b)
+        XCTAssertEqual(api.idempotency(form: "F", body: Data("a".utf8)), a, "changed back: the first key")
+    }
+
+    /// Once the create has landed the form's keys are let go: the same form
+    /// saving again later is a new request.
+    func testALandedCreateLetsItsKeyGo() async throws {
+        let (api, restore) = client()
+        defer { restore() }
+        try await api.createOrder(draft("Bracket"), form: "F-9")
+        try await api.createOrder(draft("Bracket"), form: "F-9")
+        XCTAssertEqual(KeyedMac.keys.count, 2)
+        XCTAssertNotEqual(KeyedMac.keys[0], KeyedMac.keys[1])
+    }
+
     func testAFormEditedSinceGetsANewKeyAndAnotherFormItsOwn() async throws {
         let (api, restore) = client()
         defer { restore() }

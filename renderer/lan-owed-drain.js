@@ -73,6 +73,7 @@
    *   { ok:false, status }                               the provider's answer → status
    *   WhatsApp { ok:false, res:{ retryable } }           false → permanent (400), true → network
    *   { ok:false, error:'Missing …'|'Invalid …'|'Host is blocked' }   the shop's settings → permanent
+   *   { ok:false, error:'5xx …' }                        an email server's refusal for good → permanent
    *   any other failure                                  → network
    */
   function outcomeOfSend(res) {
@@ -83,7 +84,59 @@
     if (typeof r.status === 'number' && r.status > 0) return { kind: 'status', status: r.status };
     if (r.retryable === false) return { kind: 'status', status: 400 };
     if (typeof r.error === 'string' && /^(Missing|Invalid|Host is blocked)/.test(r.error)) return { kind: 'status', status: 400 };
+    // An email server's refusal, by where it came (#2937 read; lib/custom-smtp.js `stage`): at its
+    // greeting, EHLO, STARTTLS, AUTH or MAIL FROM it refuses the shop's SETTINGS (a password that
+    // expired: 535), every message alike, so it is held until they change ('config', no try used);
+    // at RCPT, DATA or after the message it refuses THIS message for good (550: no such address).
+    // A 4xx is a try-again, as a network failure is (#2922 read, LOW 2).
+    const smtp5xx = typeof r.error === 'string' && /^5\d\d[ -]/.test(r.error.trim());
+    if (r.configError || (smtp5xx && CONFIG_STAGES.includes(r.stage))) return { kind: 'config', error: String(r.error || '').slice(0, 200) };
+    if (smtp5xx) return { kind: 'status', status: 400, error: String(r.error).trim().slice(0, 200) };
     return { kind: 'network' };
+  }
+
+  /** lib/custom-smtp.js CONFIG_STAGES (main's module; the window has its own copy of the list). */
+  const CONFIG_STAGES = ['greeting', 'ehlo', 'starttls', 'auth', 'mail'];
+
+  /**
+   * The email settings as they are now, in MEMORY only (the typed password included, so it is never
+   * written anywhere): a message held for the settings is tried again once this changes, and once
+   * per launch (nothing held yet in this window), which also catches a change made on another
+   * computer. `configHeldAt`: the settings it was last refused with.
+   */
+  let configHeldAt = null;
+  let configHeldMs = 0;
+  let configTold = false;
+  /** Held for the settings: tried again after this long even unchanged (a daily quota resets). */
+  const CONFIG_RETRY_MS = 6 * 3600000;
+  /**
+   * A digest of the email settings (SHA-256 where the window has Web Crypto; else FNV-1a), so the
+   * settings themselves, password and keys included, are never kept even in memory (#2937 read).
+   */
+  async function emailSettingsKey() {
+    let raw = '';
+    try { raw = JSON.stringify((typeof settings !== 'undefined' && settings && settings.emailConfig) || {}); } catch (_) { raw = ''; }
+    const subtle = global.crypto && global.crypto.subtle;
+    if (subtle && typeof TextEncoder === 'function') {
+      try {
+        const buf = await subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+      } catch (_) { /* fall through */ }
+    }
+    let h = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return 'fnv' + h.toString(16);
+  }
+  /** "Try now", and a save of the email settings: whatever is held for them is tried at the next drain. */
+  function retryConfigHeld() { configHeldAt = null; }
+
+  /** Told once per hold (#2937 read): the messages wait, and will go once the settings are fixed. */
+  function tellConfigHeld(outcome) {
+    if (configTold) return;
+    configTold = true;
+    if (typeof toast === 'function' && typeof t === 'function') {
+      toast(t('owed.email_config_held', { error: (outcome && outcome.error) || '' }), 'warning', 9000);
+    }
   }
 
   let timer = null;
@@ -202,6 +255,17 @@
           // Held by the switch, and the switch still on: not tried at all (review of #2895).
           const waiting = typeof L.isWaitingOnGate === 'function' && L.isWaitingOnGate(e);
           if (waiting && gateShut()) { gateWaiting = true; continue; }
+          // Held for the email settings, and they are what it was refused with: not tried.
+          const configWaiting = typeof L.isWaitingOnConfig === 'function' && L.isWaitingOnConfig(e);
+          if (configWaiting) {
+            // Not tried while the settings are what was refused, for six hours; then once more (a
+            // daily quota at MAIL FROM resets), and at once when they change or Try now is pressed.
+            const soon = (configHeldMs || Date.now()) + CONFIG_RETRY_MS;
+            if (configHeldAt !== null && configHeldAt === await emailSettingsKey() && Date.now() < soon) {
+              if (nextDue == null || soon < nextDue) nextDue = soon;
+              continue;
+            }
+          }
           if (!waiting && typeof L.isDue === 'function' && !L.isDue(e, now)) continue;   // waiting on a clock, or given up
           let outcome = null;
           let inFlight = false;
@@ -225,6 +289,17 @@
           // Refused again by a gate it was already waiting on: nothing changed, nothing to tell
           // main (no write), nothing to save; looked at again when the switch turns off.
           if (outcome && outcome.kind === 'blocked' && waiting) { gateWaiting = true; continue; }
+          // Refused for the settings: held (no try used) until they change; the shop is told once.
+          // Already held: nothing changed, nothing to write.
+          if (outcome && outcome.kind === 'config') {
+            configHeldAt = await emailSettingsKey();
+            configHeldMs = Date.now();
+            const soon = configHeldMs + CONFIG_RETRY_MS;
+            if (nextDue == null || soon < nextDue) nextDue = soon;
+            tellConfigHeld(outcome);
+            if (configWaiting) continue;
+          }
+          if (!outcome && configWaiting) { configHeldAt = null; configTold = false; }
           if (outcome && outcome.kind === 'blocked') gateWaiting = true;
           ranAny = true;
           if (outcome && api.lanOwedFailed) failed.push([e.id, outcome]);
@@ -273,5 +348,5 @@
 
   global.drainLanOwed = drainLanOwed;
   global.settleOwedFromEvent = settleOwedFromEvent;
-  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect, outcomeOfSend, settleOwedFromEvent };
+  global.KhaytLanOwedDrain = { drainLanOwed, runOwedEffect, outcomeOfSend, settleOwedFromEvent, retryConfigHeld, CONFIG_RETRY_MS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

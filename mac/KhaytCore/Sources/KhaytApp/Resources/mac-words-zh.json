@@ -2708,6 +2708,7 @@
  "mac.sample": "示例数据",
  "mac.sample_read_only": "这是示例店铺，供你随意看看。请打开你自己的账本再添加内容。",
  "mac.save_pdf": "保存 PDF",
+ "mac.owed_for_desktop": "有 {n} 条更新在等待 Windows 应用：仅由它发送的 Webhook、耗材扣减和状态页。它们会被保留，并在它下次打开此店铺时发出。",
  "mac.save_quote": "保存为报价",
  "mac.save_zero_do": "以 0 保存",
  "mac.save_zero_new": "此产品将以零价格销售和报价。",

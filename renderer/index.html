@@ -843,6 +843,7 @@
             <option value="unpaid" data-i18n="pay.unpaid">Unpaid</option>
             <option value="partial" data-i18n="pay.partial">Partial</option>
             <option value="paid" data-i18n="pay.paid">Paid</option>
+            <option value="after_void" data-i18n="log.paid_after_void">Paid after void</option>
           </select>
           <select id="logRangeFilter" class="toolbar-select">
             <option value="all" data-i18n="an.range.all">All time</option>
@@ -2846,9 +2847,14 @@
         <label for="wizMachine"><span data-i18n="wiz.first_machine">Your first printer (optional)</span>
           <input id="wizMachine" type="text" data-i18n-placeholder="wiz.first_machine_ph" placeholder="e.g. Bambu P1S" class="form-control">
         </label>
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px;">
-          <input type="checkbox" id="wizEnableZatca" style="width:auto;margin:0;" checked>
-          <span data-i18n="onboard.zatca">ZATCA e-invoicing fields on invoices</span>
+        <!-- Asked, not assumed (Dec 3 review, item 10): Saudi shops only, unticked. Ticked turns on VAT
+             at 15% and ZATCA invoices together (renderer/app-boot.js). -->
+        <label id="wizVatRow" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:10px;">
+          <input type="checkbox" id="wizEnableZatca" style="width:auto;margin:3px 0 0;">
+          <span>
+            <span data-i18n="wiz.vat_registered">My shop is VAT-registered in Saudi Arabia</span>
+            <span style="display:block;font-size:12px;color:var(--text-muted);font-weight:400;margin-top:4px;" data-i18n="wiz.vat_registered_desc">Invoices then show 15% VAT and the ZATCA QR code. Leave it unticked if you aren’t registered; you can change it in Settings.</span>
+          </span>
         </label>
         <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-top:14px;">
           <input type="checkbox" id="wizEnableOnline" style="width:auto;margin:3px 0 0;">
