@@ -458,6 +458,10 @@ struct SpoolReviewForm: View {
                             .frame(maxWidth: .infinity)
                     }
                     .disabled(missingMaterial)
+                } footer: {
+                    // A roll being booked in has no id yet, so a tag written
+                    // here cannot carry its link (Dev Hub, Dec 3).
+                    Text(L10n.tr("spool.add.nfc_after"))
                 }
             }
         }

@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "iPhoneをフィラメントスプールのタグに近づけてください。";
 "nfc.read.success" = "タグを読み取りました。";
 "nfc.write.title" = "NFCタグに書き込む";
+"spool.add.nfc_after" = "保存後にスプールのページから NFC タグを書き込むと、タグをタップしてそのスプールを開けます。";
 "nfc.write.intro" = "このスプールのデータを空のNTAG213以上のステッカーに書き込みます。プリンターが対応する形式を選んでください。";
 "nfc.write.standard" = "タグ規格";
 "nfc.write.preview" = "書き込むデータ";

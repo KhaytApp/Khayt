@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "iPhone’unuzu filament makarasının etiketine yaklaştırın.";
 "nfc.read.success" = "Etiket okundu.";
 "nfc.write.title" = "NFC etiketine yaz";
+"spool.add.nfc_after" = "Kaydettikten sonra NFC etiketini makaranın sayfasından yazın; etikete dokunmak makarayı açar.";
 "nfc.write.intro" = "Bu makara verilerini boş bir NTAG213+ çıkartmasına kodlayın. Yazıcınızın beklediği biçimi seçin.";
 "nfc.write.standard" = "Etiket standardı";
 "nfc.write.preview" = "Yazılacak veri";
