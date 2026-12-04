@@ -4458,5 +4458,11 @@
  "mac.prod_line_per_piece": "每件",
  "mac.rc_markup_bad": "该加价不是数字。请输入数值，例如 30。",
  "mac.rc_not_saved": "新价格未保存。请重试。",
- "mac.cv_carry_failed": "模型已转换，但无法复制原模型的照片和详细信息。"
+ "mac.cv_carry_failed": "模型已转换，但无法复制原模型的照片和详细信息。",
+ "mac.inv_no_mail": "这台 Mac 上没有设置邮件应用。请保存 PDF 后自行附加。",
+ "mac.inv_issued": "{day} 开具",
+ "mac.inv_void_stamp": "作废",
+ "mac.inv_email": "电子邮件",
+ "mac.inv_print_again": "重新打印",
+ "mac.inv_credit_up_to": "{title}（最多 {amount}）"
 }

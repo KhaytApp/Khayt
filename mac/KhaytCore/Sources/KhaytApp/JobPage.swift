@@ -217,14 +217,25 @@ struct JobPage: View {
 
     /// A stored day or timestamp as "14 Nov", in the shop's language; nil
     /// when there is none or it cannot be read.
+    ///
+    /// A full TIMESTAMP is an instant, shown on the shop's local day
+    /// (`timeZone`). It was cut to its first ten characters — the UTC day — so
+    /// a credit note issued at 00:30 in Riyadh (21:30Z the day before) read a
+    /// day early beside the paper, which prints the local day (#2954 read). A
+    /// bare day ("2026-11-14") is a calendar day and stays that day.
     @MainActor
-    static func dayText(_ stored: String?, words: Words) -> String? {
+    static func dayText(_ stored: String?, words: Words, timeZone: TimeZone = .current) -> String? {
         guard let stored, !stored.isEmpty else { return nil }
-        let date = Order.day(String(stored.prefix(10)))
-            ?? (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(stored))
-            ?? (try? Date.ISO8601FormatStyle().parse(stored))
-        guard let date else { return nil }
-        return words.say(date, .dateTime.day().month(.abbreviated))
+        var style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        style.calendar = .book  // `say` sets it too; named here for the calendar guard
+        if stored.count > 10,
+           let instant = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(stored))
+            ?? (try? Date.ISO8601FormatStyle().parse(stored)) {
+            style.timeZone = timeZone
+            return words.say(instant, style)
+        }
+        guard let date = Order.day(String(stored.prefix(10))) else { return nil }
+        return words.say(date, style)
     }
 
     /// A status as the shop reads it: the stage's own word where there is one.
