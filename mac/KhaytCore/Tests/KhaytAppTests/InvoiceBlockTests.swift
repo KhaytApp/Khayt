@@ -24,6 +24,35 @@ struct InvoiceBlockTests {
         #expect(inspector.contains("if shop.canMoveJobs, !job.voided {"))
     }
 
+    /// #2954 read (LOW): a credit note issued at 00:30 in Riyadh is stored as
+    /// 21:30Z the day before. The block read the UTC day; the paper prints the
+    /// local day (`Shop.creditNoteDay`). Both must say the 15th.
+    @Test("a timestamp shows on the shop's local day, not UTC's (TZ=Asia/Riyadh)")
+    func localDay() throws {
+        let riyadh = try #require(TimeZone(identifier: "Asia/Riyadh"))
+        let words = Words()
+        let issued = "2026-11-14T21:30:00.000Z"
+        let shown = JobPage.dayText(issued, words: words, timeZone: riyadh)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = riyadh
+        let fifteenth = try #require(cal.date(from: DateComponents(year: 2026, month: 11, day: 15, hour: 12)))
+        var style = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        style.timeZone = riyadh
+        #expect(shown == words.say(fifteenth, style), "read the UTC day: \(shown ?? "nil")")
+        // UTC itself still says the 14th — the instant is read, not shifted.
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        var utcStyle = style
+        utcStyle.timeZone = utc
+        #expect(JobPage.dayText(issued, words: words, timeZone: utc) == words.say(fifteenth.addingTimeInterval(-86_400), utcStyle))
+        // A bare calendar day is that day, whatever the zone.
+        let bare = try #require(Order.day("2026-11-14"))
+        #expect(JobPage.dayText("2026-11-14", words: words, timeZone: riyadh)
+                == words.say(bare, .dateTime.day().month(.abbreviated)))
+        // The block passes the note's stored timestamp through dayText.
+        let block = try Self.source("InvoiceBlock.swift")
+        #expect(block.contains("JobPage.dayText(issued, words: w)"))
+    }
+
     @Test("the block: reversals only for a role that may reverse, never on a voided job; Print again prints the note as stored")
     func block() throws {
         let block = try Self.source("InvoiceBlock.swift")
