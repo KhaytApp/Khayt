@@ -8055,6 +8055,11 @@ public actor KhaytEngine {
             /// and a total that included an unplaceable figure would disagree
             /// with the chart printed above it.
             public let undated: Double
+            /// Refunds after a void with no day — money out no month holds.
+            /// Optional on the wire: a report from before #2960 (a cached
+            /// one, the JS rule's, a fixture) has no such key, and must
+            /// still decode — as nothing refunded undated.
+            public var undatedOut: Double = 0
         }
     }
 
@@ -8080,13 +8085,30 @@ public actor KhaytEngine {
           return ARG0.map(function (o) {
             var n = Number(M.orderNetRevenueBase(o, ctx));
             var g = Number(M.orderGrossRaw(o, { settings: ARG1 }));
-            return [isFinite(n) ? n : 0, isFinite(g) ? g : 0];
+            // Money received after a void, and refunds of it, each in the
+            // shop's currency — what lib/cash-flow.js's default `toBase` gives
+            // (#2960). Row: [net, gross, k, k receipts…, refunds…], in the
+            // order the record holds them (a pre-receipts record is one).
+            var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? o.paidAfterVoid : null;
+            var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
+            var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
+              : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length];
+            receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
+            (pav && Array.isArray(pav.refunds) ? pav.refunds : []).forEach(function (rf) { out.push(base(rf && rf.amount)); });
+            return out;
           });
         })()
         """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [[Double]].self)
 
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
                                                billed: money.map { $0[1] },
+                                               receiptsIn: money.map { row in
+                                                   let k = row.count > 2 ? Int(row[2]) : 0
+                                                   return Array(row.dropFirst(3).prefix(k)) },
+                                               refundsOut: money.map { row in
+                                                   let k = row.count > 2 ? Int(row[2]) : 0
+                                                   return Array(row.dropFirst(3 + k)) },
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(
@@ -8095,7 +8117,8 @@ public actor KhaytEngine {
             totals: CashFlow.Totals(collected: report.totals.collected,
                                     paidOut: report.totals.paidOut, net: report.totals.net,
                                     anyMovement: report.totals.anyMovement,
-                                    undated: report.totals.undated))
+                                    undated: report.totals.undated,
+                                    undatedOut: report.totals.undatedOut))
     }
 
     // MARK: - Cost and revenue trends
@@ -8926,6 +8949,9 @@ public actor KhaytEngine {
     public static let lanRestWrites: Set<String> = [
         "orderCreate", "orderPatch", "orderApprove", "inventoryCreate", "inventoryPatch",
         "inventoryDelete", "waitingListPatch", "wasteCreate", "printerEvent", "printedOutside",
+        // The manager phone's routes (manager-routes-contract.md, Dec 3).
+        "orderPayment", "orderQuoteShared", "orderShip", "orderShipped", "careTask", "supplierCreate",
+        "waitingTake",
     ]
 
     /// A printer's recent ENDED prints from its own history and camera folder
@@ -11755,6 +11781,9 @@ public actor KhaytEngine {
         public let order: JSONValue
         public let effects: [String]
         public let webhookEffects: [WebhookEffect]?
+        /// The money came in on a voided or credited invoice: recorded, and
+        /// the job flagged `paidAfterVoid` for a refund or a new invoice.
+        public var paidAfterVoid: Bool? = nil
 
         /// The book changed: anything but `none` and `already`.
         public var changesTheJob: Bool { outcome != "none" && outcome != "already" }
@@ -11806,7 +11835,8 @@ public actor KhaytEngine {
               return { outcome: r.outcome, amount: r.amount || 0, key: r.key || '',
                 currency: KhaytOrderMoney.orderCurrency(order, ctx),
                 order: order, effects: (r.effects || []).map(function (e) { return e.type; }),
-                webhookEffects: webhookEffects };
+                webhookEffects: webhookEffects,
+                paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }) };
             })()
             """,
             [items, .string(pubToken), order, .string(today), .object(settings), .array(clients)],
@@ -17299,10 +17329,11 @@ public actor KhaytEngine {
     /// without them a $108.25 payment on a $100 job was clamped to $100.
     public func recordPayment(order: JSONValue, amount: Double, method: String,
                               paidAt: String, today: String,
-                              settings: [String: JSONValue] = [:]) throws -> PaymentRecorded {
+                              settings: [String: JSONValue] = [:],
+                              received: Bool = false) throws -> PaymentRecorded {
         try runtime.call2(PAYMENT_SCRIPT,
                           [order, .number(amount), .string(method), .string(paidAt), .string(today),
-                           .object(settings)],
+                           .object(settings), .bool(received)],
                           as: PaymentRecorded.self)
     }
 
@@ -17973,8 +18004,10 @@ private let QC_FAILURE_SCRIPT = """
 private let PAYMENT_SCRIPT = """
 (function () {
   var order = ARG0, amount = ARG1, method = ARG2, paidAt = ARG3, today = ARG4;
+  // `received`: money already in hand (a provider confirmed it). On a voided
+  // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
   var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
-                                          { today: today, settings: ARG5 || {} });
+                                          { today: today, settings: ARG5 || {}, received: ARG6 === true });
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -17996,6 +18029,7 @@ private let PAYMENT_SCRIPT = """
     refused: r.refused || null,
     refusedKey: said ? said.key : null,
     floor: typeof r.floor === 'number' && isFinite(r.floor) ? r.floor : null,
+    paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
   };
 })()
 """

@@ -31,6 +31,31 @@ test('applies: the four create routes, POST only', () => {
   assert.equal(I.applies('PATCH', '/api/orders'), false);
 });
 
+test('applies: the keyed actions, on ANY write method; never a read, an empty id or another path (Dec 3)', () => {
+  const keyed = ['/api/orders/A1', '/api/orders/A1/payment', '/api/orders/A1/shared', '/api/orders/A1/ship',
+    '/api/orders/A1/shipped', '/api/orders/A1/printed-outside', '/api/orders/A1/edit', '/api/orders/A1/revise',
+    '/api/waiting-list/W1/take', '/api/machines/care/T1/done', '/api/machines/care/T1/defer', '/api/suppliers'];
+  for (const p of keyed) {
+    for (const m of ['POST', 'PATCH', 'PUT', 'DELETE']) assert.equal(I.applies(m, p), true, `${m} ${p}`);
+    for (const m of ['GET', 'HEAD', 'OPTIONS']) assert.equal(I.applies(m, p), false, `${m} ${p}`);
+  }
+  for (const p of ['/api/orders//payment', '/api/orders/A1/approve', '/api/orders/A1/payment/x', '/api/waiting-list/W1',
+    '/api/machines/care/T1/other', '/api/machines/care//done', '/api/supplier', '/api/orders/A1/quote-url']) {
+    assert.equal(I.applies('POST', p), false, p);
+  }
+  // The method is in the key: a PATCH and a POST with one key are two entries.
+  assert.notEqual(I.keyOf('PATCH', '/api/orders/A1', 'k'), I.keyOf('POST', '/api/orders/A1', 'k'));
+});
+
+test('a payment sent again with its key and another amount is refused, never replayed as the first', () => {
+  const s = I.createStore({ now: () => 1000 });
+  const key = I.keyOf('POST', '/api/orders/A1/payment', 'pay-1');
+  assert.equal(s.begin('device:d', key, 'sha-of-70').state, 'new');
+  s.finish('device:d', key, 200, '{"ok":true}');
+  assert.equal(s.begin('device:d', key, 'sha-of-70').state, 'replay');
+  assert.equal(s.begin('device:d', key, 'sha-of-90').state, 'mismatch', 'a different body is refused (422)');
+});
+
 test('the store: new, in flight, replay, mismatch; scopes apart; 5xx and abort keep nothing; 10 minutes from the finish', () => {
   let t = 1000;
   const s = I.createStore({ now: () => t });

@@ -1478,6 +1478,15 @@ final class LanServer {
                 return .json(500, #"{"error":"The book could not be prepared to send"}"#)
             }
             let whole = request.query["scope"] == "whole"
+            // ── THE WHOLE BOOK IS THE OWNER'S (Dec 3, #2934 read) ─────────
+            // `book:read` (a manager) opens the working-set cut, which leaves
+            // staff hours and pay behind. `?scope=whole` sent everything —
+            // the time log included — to any device holding `book:read`; the
+            // app never asks for it, but a manager's key could. The owner PIN
+            // or an owner's phone only; anyone else is told what it lacked.
+            if whole, await restActor(request).ownerRole != true {
+                return signedForPhone(.json(403, #"{"reason":"role-scope","required":"owner"}"#), request)
+            }
             // OFF THE MAIN ACTOR. Cutting the book and encoding it ran right
             // here, on the main actor — and `?scope=whole` on a 15 MB book is
             // seconds of JSON with the window frozen, repeatable by any paired
@@ -1719,7 +1728,13 @@ final class LanServer {
             guard !request.tokenScoped, LanDevices.isSigned(request.headers) else {
                 return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
             }
-            return signedForPhone(await printedOutsideKeep(request, orderId: Self.printedOutsidePath(path)!), request)
+            // Through `once`, after the gate: the phone sends an Idempotency-Key
+            // with it (iPhone L15), and a retry replays the first answer.
+            let orderId = Self.printedOutsidePath(path)!
+            let answer = await once(request, path: Self.routePath(request.path)) {
+                await printedOutsideKeep(request, orderId: orderId)
+            }
+            return signedForPhone(answer, request)
 
         // ── A PHONE TELLS A PRINTER WHAT TO DO ───────────────────────────
         //
@@ -2539,7 +2554,8 @@ final class LanServer {
         // operator with no PIN and the `owner` role, promote one, strip a PIN
         // by sending the record without it, or tombstone a staff member: on a
         // desktop with the operator lock on, owner rights from a phone. The
-        // companion writes these seven and nothing else (BookWriter.swift), so
+        // companion writes the collections in `phoneWritable` and nothing else
+        // (BookWriter.swift; PhoneWritableContractTests keeps the two equal), so
         // anything else is dropped and counted as skipped — and, since Nov
         // 2026, as `dropped` on its own, so a phone can tell "refused, will
         // never land" from "the Mac had a newer copy". Dropped, not

@@ -83,7 +83,19 @@ test('the window takes every LAN write it used to save over', () => {
     const s = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     for (const m of s.matchAll(/channel: '(lan-[a-z-]+)'/g)) sent.add(m[1]);
   }
+  // Channels a shared rule emits that the DESKTOP does not serve yet, so no
+  // window can save over them: the manager-phone routes (#2941) are served
+  // by the Mac's LanServer only. The desktop serves these from
+  // desktop-manager-routes-v2, which adds the preload and window wiring and
+  // removes the entry here.
+  const notServedByTheDesktopYet = new Set(['lan-book-updated']);
   for (const ch of sent) {
+    if (notServedByTheDesktopYet.has(ch)) {
+      const served = fs.readFileSync(path.join(__dirname, '..', 'lib', 'lan-server.js'), 'utf8');
+      assert.doesNotMatch(served, /LanRest\.(careTask|supplierCreate)\(/,
+        `${ch} is allow-listed as not served, but lib/lan-server.js now calls the rule that emits it: wire the window`);
+      continue;
+    }
     const m = preload.match(new RegExp(`(onLan[A-Za-z]+):\\s*\\(\\(\\) => \\{[^\\n]*'${ch}'`));
     assert.ok(m, `${ch} reaches the window`);
     assert.match(boot, new RegExp(`hubAPI\\??\\.${m[1]}\\b`), `${ch} (${m[1]}) is taken by the window`);
