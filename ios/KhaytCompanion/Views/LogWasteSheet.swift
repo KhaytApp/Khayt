@@ -33,9 +33,10 @@ struct LogWasteSheet: View {
     @State private var isSaving = false
     @State private var error: String?
 
-    // The desktop's own vocabulary. Free text here would make the failure-type
+    // The shop's own vocabulary (`FailureType.all`, the same list as the Mac's
+    // and the desktop's). Free text here would make the failure-type
     // breakdown — the whole reason to categorise — unusable.
-    private let failureTypes = ["warping", "adhesion", "clog", "layer_shift", "power", "other"]
+    private let failureTypes = FailureType.all
 
     private var materials: [String] {
         Array(Set(spools.compactMap { $0.material }.filter { !$0.isEmpty })).sorted()

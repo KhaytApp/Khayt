@@ -197,6 +197,11 @@ final class LanServer {
         /// (tests). This Mac's own file beside the book, never in the book:
         /// what one machine has received is not something to sync.
         var replayFile: URL?
+        /// Where a money write's `Idempotency-Key` answers are kept, so a
+        /// phone's retry after a Mac restart still replays (LanServer+
+        /// Idempotency). This Mac's own file beside the book; nil (tests)
+        /// keeps them in memory only.
+        var idempotencyFile: URL?
         /// What a customer's upload is priced from — `Shop.pricingBook`:
         /// settings, presets, the shelf and the log. Separate from `store`,
         /// which is the phone's book and has no presets or shelf in it.
@@ -530,7 +535,11 @@ final class LanServer {
     /// Per-server, it is not shared and there is nothing to restore.
     var readTimeout: TimeInterval { host.readTimeout }
 
-    init(host: Host) { self.host = host }
+    init(host: Host) {
+        self.host = host
+        idempotency.file = host.idempotencyFile
+        idempotency.load(now: host.now())
+    }
 
     /// What a phone sees in the list.
     ///
@@ -2866,8 +2875,9 @@ final class LanServer {
         let rows = seenSignatures.map { SeenEntry(k: $0.signature, u: $0.until.timeIntervalSince1970) }
         guard let data = try? JSONEncoder().encode(rows) else { return }
         // Not fatal: a Mac that cannot write here still refuses replays in
-        // memory, as it always did.
-        try? data.write(to: file, options: .atomic)
+        // memory, as it always did. Owner-only (0600), as every file of this
+        // Mac's beside the book: `.atomic` made it 0644.
+        try? StoreWriter.writePrivate(data, to: file)
     }
 
     func sweepWebhookFailures(now: Date) {
@@ -3811,6 +3821,8 @@ extension Shop {
         host.carrierSecrets = carrierSecrets
         host.replayFile = source.build?.storeURL.deletingLastPathComponent()
             .appending(path: "khayt-mac-webhook-seen.json")
+        host.idempotencyFile = source.build?.storeURL.deletingLastPathComponent()
+            .appending(path: "khayt-mac-idempotency.json")
         host.carrierEvent = { [weak self] event, at in
             guard let self else { throw CocoaError(.fileWriteUnknown) }
             return try await self.recordCarrierEvent(event, at: at)

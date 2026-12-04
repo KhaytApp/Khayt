@@ -145,6 +145,16 @@ extension Shop {
         moveNotices = []
         let ids = await invoicesToExport(for: person)
         guard !ids.isEmpty else { moveProblem = words.callIt("cl.no_invoices"); return }
+        await exportInvoices(ids: ids)
+    }
+
+    /// Each job's invoice (or quotation) as a PDF, into a folder the shop
+    /// picks — a customer's invoices, or the jobs chosen in the table (the
+    /// bulk bar's Save PDFs). Reads only; one that will not print is named.
+    func exportInvoices(ids: [Order.ID]) async {
+        moveProblem = nil
+        moveNotices = []
+        guard !ids.isEmpty else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false

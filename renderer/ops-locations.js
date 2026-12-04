@@ -219,7 +219,7 @@ function pauseProduction() {
     bodyHtml: `
       <label>${escapeHtml(t('prod.pause_reason'))}</label>
       <input type="text" id="pauseReasonInput" placeholder="${escapeHtml(t('prod.pause_reason'))}" style="width:100%;">`,
-    onMount(modal) { setTimeout(() => modal.querySelector('#pauseReasonInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#pauseReasonInput'), 40); },
     onSave(modal) {
       const reason = modal.querySelector('#pauseReasonInput').value.trim();
       settings.productionPaused = true;
@@ -383,22 +383,6 @@ function openOperatorEditor(opId = null) {
    ============================================================ */
 
 /** Render the PIN lock settings sub-section inside settings tab */
-/**
- * Focus `el` a moment after a dialog step is drawn, UNLESS focus has already moved into the dialog
- * by then (e2e-pin-recovery flake, Dec 3). The bare `setTimeout(() => a.focus(), 30)` fired after a
- * person (or a password manager, or the test) had already moved to the second field and started
- * typing: focus jumped back to the first mid-entry and "12 / 12" became "1212 / ''" — the PIN the
- * person typed twice was not the one saved, or "not the same" for no reason they could see.
- */
-function focusUnlessMoved(overlay, el, ms) {
-  setTimeout(() => {
-    if (!el || !el.isConnected) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && overlay && overlay.contains(active)) return;   // already there: leave it
-    el.focus();
-  }, ms);
-}
-
 function openPinPadModal(afterUnlock) {
   const opList = operators.filter(o => o.active !== false);
   if (opList.length === 0) { toast(t('shift.no_operators'), 'info'); return; }
@@ -704,7 +688,6 @@ function applyOperatorPermissions() {
 
 (function (global) {
   const api = {
-    focusUnlessMoved,
     hashPin,
     isLegacyPin,
     ensureDefaultLocation,

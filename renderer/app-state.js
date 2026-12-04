@@ -383,6 +383,12 @@ let machMaintLog  = loadJSON(K.MAINT, []);
 // (init / reset / loadStore) without having to touch each assignment site.
 Object.defineProperty(globalThis, 'settings', { get: () => settings, set: (v) => { settings = v; }, configurable: true });
 Object.defineProperty(globalThis, 'clients',  { get: () => clients,  set: (v) => { clients = v; },  configurable: true });
+// The same for the book and the spools: job-page.js reads `global.printLog` (its "Record a refund
+// you made…" and "New invoice" on a voided job found nothing and did nothing, #2960) and
+// hueforge.js reads `global.inventory`. test/global-let-accessors.test.js holds every such read
+// to an accessor here.
+Object.defineProperty(globalThis, 'printLog',  { get: () => printLog,  set: (v) => { printLog = v; },  configurable: true });
+Object.defineProperty(globalThis, 'inventory', { get: () => inventory, set: (v) => { inventory = v; }, configurable: true });
 let consumables   = loadJSON(K.CONSUMABLES, []);
 let suppliers     = loadJSON(K.SUPPLIERS, []);
 let purchaseOrders = loadJSON(K.PURCHASE_ORDERS, []);
