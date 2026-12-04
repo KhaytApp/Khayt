@@ -38,9 +38,12 @@ import KhaytCore
  *
  * ── TWO CONSENTS ──────────────────────────────────────────────────────────
  *
- * The book's: `settings.plugins[].granted`, decided on the Mac. If the
- * manifest now asks for more (`pluginCheckEntry(...).paused`), the connector is
- * PAUSED and sends nothing until the Mac agrees again.
+ * The book's: `settings.plugins[].granted`, decided on the Mac. A manifest
+ * that asks for more than the grant (`pluginCheckEntry(...).paused`) is not
+ * run: an update asking for more waits on the Mac as `pendingVersion`, and the
+ * version the shop agreed to keeps running until the Mac agrees to the new one
+ * (`lib/plugin-update.js`). Only an entry whose own grant is narrower than its
+ * own manifest shows PAUSED here, and sends nothing.
  *
  * This phone's: before the first send from this iPhone, the person sees what
  * goes where (`pluginConsentRows`) and agrees once. Remembered per connector
@@ -136,10 +139,33 @@ enum ConnectorLaunch {
     /// screenshots) always hold the sample connectors.
     static let launched = false
 
+    /// Whether connectors exist on this phone at all: no list, no Settings
+    /// row, no button, no field and no send before launch. Every way in
+    /// (`KhaytAPIClient.connectors()`, `runConnector`, `setConnectorFields`)
+    /// asks this first, so a connector the Mac puts in the book before launch
+    /// day reaches no screen and no network from a release build.
+    /// DEBUG builds are open, for the tests and screenshots, unless a test
+    /// closes them (`debugClosed`) to see the release behaviour.
+    static var isOpen: Bool {
+        #if DEBUG
+        return launched || !debugClosed
+        #else
+        return launched
+        #endif
+    }
+
+    #if DEBUG
+    /// Tests only: behave as a release build before launch.
+    nonisolated(unsafe) static var debugClosed = false
+    #endif
+
     /// Settings' one line where the connectors would be, for a phone that
     /// reads its book from Khayt Cloud and has never read the Mac's settings
-    /// (`KhaytAPIClient.macSettingsAt`): the cloud carries no settings, so a
-    /// connector set up on the Mac reaches this phone only from the Mac.
+    /// (`KhaytAPIClient.macSettingsAt`). Khayt Cloud does hold the shop's
+    /// settings, connectors' config and consent included, sealed with the
+    /// shop's key and with every key stripped, but no device ever takes
+    /// settings down from it (`lib/cloud-inbox.js`), so a connector set up on
+    /// the Mac reaches this phone only from the Mac.
     /// Never before launch, never over a connector list, never without a book.
     static func showsMacHint(launched: Bool = launched, cloud: Bool, macSettingsAt: Date?,
                              connectorsEmpty: Bool, holdsBook: Bool) -> Bool {
@@ -783,6 +809,7 @@ extension KhaytAPIClient {
 
     /// The book's connectors, with their status. Empty without a book.
     func connectors() async -> [Connector] {
+        guard ConnectorLaunch.isOpen else { return [] }
         guard let book, book.exists, let reader, let store = try? book.read(),
               case .object(let settings)? = store["settings"] else { return [] }
         let entries = ConnectorRules.entries(settings: settings)
@@ -838,6 +865,7 @@ extension KhaytAPIClient {
 
     /// Run one button. The caller has already had this phone's confirmation.
     func runConnector(_ c: Connector, action: Connector.Action, at place: ConnectorPlace) async -> ConnectorOutcome {
+        guard ConnectorLaunch.isOpen else { return .failed(L10n.tr("connectors.error.build")) }
         if let why = ConnectorRules.disabledReason(c) { return .failed(why) }
         guard action.placement == place.placement else { return .failed(L10n.tr("connectors.error.build")) }
         guard let reader, let engine = try? await reader.sharedEngine() else { return .failed(L10n.tr("connectors.error.build")) }
@@ -1027,6 +1055,7 @@ extension KhaytAPIClient {
     /// (`BookWriter.setConnectorValues`), and send them on with the phone's
     /// other edits. Only an active connector's, on a phone that may edit.
     func setConnectorFields(_ c: Connector, at place: ConnectorPlace, values: [String: JSONValue]) async throws {
+        guard ConnectorLaunch.isOpen else { throw KhaytAPIError.server(L10n.tr("connectors.error.build")) }
         guard ConnectorRules.canEditFields(c, canWrite: canWrite) else {
             throw KhaytAPIError.server(ConnectorRules.disabledReason(c) ?? L10n.tr("connectors.error.build"))
         }
