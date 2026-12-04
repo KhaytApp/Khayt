@@ -101,14 +101,14 @@ struct ShopWindow: View {
                 // them there is no window title bar to put one in. See
                 // `ScreenActions`.
                 .environment(\.classicShell, false)
-                .modifier(WindowSheets(shop: shop))
+                .windowSheets(shop)
                 .overlay { goTo }
                 .overlay { jump }
         } else {
             classic
                 .environment(\.classicShell, true)
                 .windowTitleBar(hidden: false)
-                .modifier(WindowSheets(shop: shop))
+                .windowSheets(shop)
                 .overlay { goTo }
                 .overlay { jump }
         }
@@ -647,6 +647,28 @@ private struct OwedSummary: View {
 /// So the chain lives here and both shells apply it. Adding a sheet to one
 /// window and not the other is the same bug again, and there is now exactly
 /// one place to add one.
+extension View {
+    /// The window's sheets and dialogs, hung BESIDE the window's content
+    /// rather than around it.
+    ///
+    /// THE LIBRARY-SEARCH HANG (Dec 4, beta.44). `WindowSheets` is a chain of
+    /// some eighty presentation modifiers. Applied to the content, every one
+    /// of them is an ancestor of every view in the window, and SwiftUI makes
+    /// each new view by looking its inputs up in a list that grows with that
+    /// ancestry — the sample of the hang is mostly that lookup
+    /// (`PropertyList` `find`). A search that brings a screenful of new
+    /// tiles paid for the whole chain once per view in every tile: on a
+    /// 17,794-model book, 1.2–1.6 s of layout a keystroke in debug, and the
+    /// cost grew with each sheet added (half the chain removed, half the
+    /// cost; all of it removed, a quarter).
+    ///
+    /// On a background view the sheets present on the same window, read the
+    /// same environment, and are an ancestor of nothing.
+    func windowSheets(_ shop: Shop) -> some View {
+        background { Color.clear.modifier(WindowSheets(shop: shop)) }
+    }
+}
+
 struct WindowSheets: ViewModifier {
     @Bindable var shop: Shop
     @Bindable var webInbox = WebSaveInbox.shared
