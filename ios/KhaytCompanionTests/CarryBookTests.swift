@@ -130,11 +130,19 @@ final class CarryBookTests: XCTestCase {
     /// survives every write. Dropping it would lose money owed back.
     func testAPaidAtVoidSurvivesThePhonesWrites() async throws {
         let kept: JSONValue = .number(30)
+        // And the carry log (`carriesRemoved`, journal-append-only): every
+        // carry taken off, appended and never rewritten. The phone writes
+        // none, and must keep the Mac's through its own writes.
+        let removedLog: JSONValue = .array([.object([
+            "jobId": .string("V"), "amount": .number(10), "currency": .string("SAR"), "id": .string("CR-1"),
+            "at": .string("2026-09-10T09:00:00.000Z"), "removedAt": .string("2026-09-12T09:00:00.000Z"),
+        ])])
         try book.update { store in
             guard case .array(var rows)? = store["printLog"] else { return }
             for i in rows.indices {
                 guard case .object(var o) = rows[i] else { continue }
                 o["paidAtVoid"] = kept   // V as a void writes it; N to prove a rewrite keeps it
+                o["carriesRemoved"] = removedLog
                 rows[i] = .object(o)
             }
             store["printLog"] = .array(rows)
@@ -149,6 +157,7 @@ final class CarryBookTests: XCTestCase {
         guard case .array(let rows)? = try book.read()["printLog"] else { return XCTFail("no printLog") }
         for case .object(let o) in rows {
             XCTAssertEqual(o["paidAtVoid"], kept, "\(String(describing: o["id"])) lost paidAtVoid")
+            XCTAssertEqual(o["carriesRemoved"], removedLog, "\(String(describing: o["id"])) lost carriesRemoved")
         }
         guard case .object(let n)? = rows.first(where: { if case .object(let o) = $0 { return o["id"] == .string("N") }; return false })
         else { return XCTFail("N is gone") }

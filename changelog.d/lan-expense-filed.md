@@ -1,0 +1,1 @@
+- **A receipt sent from your phone can no longer land in a VAT return you've already filed.** If you filed the current period early, or your settings were reset after a problem loading them, the phone's expense is refused and nothing is saved.

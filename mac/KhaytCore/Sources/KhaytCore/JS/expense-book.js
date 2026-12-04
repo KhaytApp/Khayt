@@ -233,6 +233,21 @@
     return mark ? { refused: 'filed_period', period: mark.period } : null;
   }
 
+  /**
+   * May an expense dated `day` be ADDED (#3000 read, Dev Hub, Dec 4)? A phone's capture over the
+   * LAN, or any other add, must not land inside a VAT return already filed, or the books drift
+   * from what was filed. → null, or `{ refused: 'filed_period', period }`, `'settings_lost'`,
+   * `'no_settings'` (fails closed, as editExpense does).
+   */
+  function addRefusal(day, ctx) {
+    const c = ctx || {};
+    const settings = c.settings;
+    if (!settings || typeof settings !== 'object' || !vatPeriodsModule()) return { refused: 'no_settings' };
+    if (settingsLost(settings, c)) return { refused: 'settings_lost' };
+    const mark = filedMarkOn(settings, day);
+    return mark ? { refused: 'filed_period', period: mark.period } : null;
+  }
+
   function editExpense(expense, input, ctx) {
     const c = ctx || {};
     if (!expense || typeof expense !== 'object') return { refused: 'gone' };
@@ -387,7 +402,7 @@
     });
   }
 
-  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, editExpense, deleteRefusal, recurrence, comeRound, due, overBudget, totals, budgetProgress };
+  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, editExpense, deleteRefusal, addRefusal, recurrence, comeRound, due, overBudget, totals, budgetProgress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   // The file is named for the global it assigns, which is the rule KhaytCore's
   // loader checks. Both this and the Expenses TAB wanted the obvious name, and

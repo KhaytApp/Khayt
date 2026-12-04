@@ -449,12 +449,13 @@
   /** Take a carry off the job it was carried onto: the money is owed back again. With an undo. */
   function uncarry(job, msgKey) {
     const OP = global.KhaytOrderPayment;
-    const out = OP.removeCarry(job, { settings: global.settings });
+    const out = OP.removeCarry(job, { settings: global.settings, orders: global.printLog, now: new Date().toISOString() });
     if (!out.removed) return;
     if (typeof global.saveAll === 'function') global.saveAll();
     const removed = out.removed;
     global.toast(t(msgKey || 'pav.carry_removed'), 'success', 8000, {
-      undo: () => { job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings, orders: global.printLog }); if (typeof global.saveAll === 'function') global.saveAll(); render(); },
+      // Undone at once, so it never happened: the dated removal it wrote goes too.
+      undo: () => { const log = job.carriesRemoved; if (Array.isArray(log) && log.length && log[log.length - 1].id === removed.id) { log.pop(); if (!log.length) delete job.carriesRemoved; } job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings, orders: global.printLog }); if (typeof global.saveAll === 'function') global.saveAll(); render(); },
     });
     render();
   }

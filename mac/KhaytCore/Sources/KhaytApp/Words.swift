@@ -7069,6 +7069,9 @@ final class Words {
         // "Looks like <customer>?" on a typed request (#2961, Figma page 32).
         "intake.looks_like_badge", "intake.looks_like_email", "intake.looks_like_phone", "intake.looks_like_both", "intake.looks_like_gave",
         "intake.looks_like_kept_used", "intake.looks_like_kept_edited",
+        // A connector's maker's own privacy policy and terms (v1.1, Figma
+        // 283:221 A/D): the desktop shows the same lines.
+        "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",
         // The statement's period sheet (#2980, Figma 279:221): the desktop's
         // "Statement · <customer>" dialog, in its own words.
         "cl.stmt_range_title", "cl.stmt_print", "cl.stmt_period", "cl.stmt_this_month", "cl.stmt_last_3m",
@@ -7092,7 +7095,7 @@ final class Words {
         "jp.pav_line_many", "pav.carry_btn", "pav.carry_title", "pav.carry_note", "pav.carry_to",
         "pav.carry_none", "pav.carry_bad", "pav.carry_already", "pav.carry_not_open", "pav.carry_currency",
         "pav.carried", "pav.carry_excess", "pav.carry_fix", "pav.carry_fixed", "pav.carried_from",
-        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry",
+        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry", "pav.carry_remove_first",
         // …and the second read's: a carry over what the job still owes, and
         // why a carry counts for less (`carryProblemOf`).
         "pav.carry_over_due", "pav.carry_cant_capped", "pav.carry_cant_old_missing",
