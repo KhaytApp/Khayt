@@ -1,0 +1,1 @@
+- Shared `lib/import-grouping.js`: decides from file and folder names which files of an import are one print (parts in an `STLs/` folder, a kit of numbered parts, a folder of several prints as a collection, versions as a stack), what becomes its pictures and notes, and what stays in the folder. The Mac and desktop import screens are built on it next.

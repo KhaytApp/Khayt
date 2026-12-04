@@ -1314,6 +1314,10 @@ public actor KhaytEngine {
         // sizes or print history. The desktop converts into the library too,
         // and the two must keep the same fields. Reads nothing else.
         "conversion-carry",
+        // Which files of an import are ONE print, from names alone (Turki,
+        // Dec 4: a 60-part Charmander imported as 60 models). The desktop's
+        // folder and zip import run the same plan. Reads nothing else.
+        "import-grouping",
     ]
 
     /// The languages whose strings are bundled: all nine the other app speaks.
