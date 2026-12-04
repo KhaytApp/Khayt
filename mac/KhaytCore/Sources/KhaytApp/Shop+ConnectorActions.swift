@@ -181,6 +181,7 @@ extension Shop {
         case .declined(let said):
             return (false, Self.declinedText(entry: entry, said: said, words: words))
         case .sent(let values):
+            noteConnectorSent(button.entryId)
             if case .object(let v) = values, !v.isEmpty {
                 let id = attach == "order" ? jobId : clientKey
                 guard let id, await writeConnectorValues(entry: entry, attach: attach, recordId: id, values: values) else {
@@ -552,6 +553,7 @@ extension Shop {
                                                now: Date(), delivery: item.delivery)
         // v1.1: an event whose manifest gives it a `response` fills the job's
         // own fields from the reply, as a button's does.
+        if case .sent = outcome { noteConnectorSent(item.id) }
         if case .sent(let values) = outcome, case .object(let v) = values, !v.isEmpty {
             _ = await writeConnectorReplies(entry: entry, replies: [ConnectorReply(jobId: item.orderId, values: values)])
         }

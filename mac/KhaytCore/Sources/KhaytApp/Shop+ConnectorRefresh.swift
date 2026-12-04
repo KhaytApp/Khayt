@@ -86,6 +86,7 @@ extension Shop {
             // A key or setting not filled in: every other job would be refused
             // the same way. The next run tries again.
             if case .refused = outcome { break }
+            if case .sent = outcome { noteConnectorSent(id) }
             if case .sent(let values) = outcome, case .object(let v) = values, !v.isEmpty {
                 replies.append(ConnectorReply(jobId: jobId, values: values))
             }
