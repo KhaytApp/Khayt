@@ -4459,6 +4459,12 @@
  "mac.rc_markup_bad": "Essa margem não é um número. Digite um valor, por exemplo 30.",
  "mac.rc_not_saved": "O novo preço não foi salvo. Tente de novo.",
  "mac.cv_carry_failed": "O modelo foi convertido, mas não foi possível copiar a foto e os detalhes do original.",
+ "mac.inv_no_mail": "Não há app de e-mail configurado neste Mac. Salve o PDF e anexe-o você mesmo.",
+ "mac.inv_issued": "emitida em {day}",
+ "mac.inv_void_stamp": "CANCELADA",
+ "mac.inv_email": "E-mail",
+ "mac.inv_print_again": "Imprimir de novo",
+ "mac.inv_credit_up_to": "{title} (até {amount})",
  "mac.plg_sends_key": "Seu {name} (a chave em si nunca é exibida)",
  "mac.plg_what_unavailable": "Os detalhes deste conector não estão disponíveis agora."
 }

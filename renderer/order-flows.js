@@ -1052,6 +1052,11 @@ async function deleteLog(id) {
       toast(t('oe.delete_refused_cancelled', { id }), 'info', 7000);
       return;
     }
+    if (verdict.reason === 'carried') {
+      // Removing the carry is dated and reversible in the books; deleting the job would not be.
+      toast(t('pav.carry_remove_first'), 'warning', 7000);
+      return;
+    }
     const cancel = await confirmModal(
       t(verdict.reason === 'paid' ? 'oe.delete_refused_paid' : 'oe.delete_refused_invoiced', { id }),
       { okText: t('oe.cancel_job') },

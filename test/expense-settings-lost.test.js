@@ -82,3 +82,11 @@ test('saving the settings (either form) clears the mark; the desktop says it wit
   assert.match(ex, /held\.refused === 'settings_lost' \? 'exp\.settings_lost'/);
   assert.match(read('renderer/locales/en.js'), /"exp\.settings_lost": "Your settings were reset after a problem loading them/);
 });
+
+test('addRefusal: filed period, lost settings, no settings; an open day is fine', () => {
+  const filed = { vatFilingFrequency: 'quarterly', vatFiledPeriods: [{ period: '2026-Q4', filedAt: '2027-01-20T00:00:00.000Z' }] };
+  assert.deepEqual(EB.addRefusal('2026-11-05', { settings: filed }), { refused: 'filed_period', period: '2026-Q4' });
+  assert.equal(EB.addRefusal('2027-01-05', { settings: filed }), null);
+  assert.deepEqual(EB.addRefusal('2027-01-05', { settings: { settingsLostAt: 'x' } }), { refused: 'settings_lost' });
+  assert.deepEqual(EB.addRefusal('2027-01-05', {}), { refused: 'no_settings' });
+});

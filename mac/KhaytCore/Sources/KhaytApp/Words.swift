@@ -6490,6 +6490,12 @@ final class Words {
         "mac.bulk_wa_hint": ["en": "WhatsApp opens once for each customer, one after another, and each message is logged on them.", "ar": "يُفتح واتساب مرة لكل عميل، واحدًا تلو الآخر، وتُسجَّل كل رسالة عنده."],
         "mac.bulk_wa_send": ["en": "Send to {n}", "ar": "إرسال إلى {n}"],
         "mac.bulk_wa_sent": ["en": "WhatsApp opened for {n} customers.", "ar": "فُتح واتساب لـ{n} عملاء."],
+        "mac.inv_no_mail": ["en": "No mail app is set up on this Mac to write the email. Save the PDF and attach it instead.", "ar": "لا يوجد تطبيق بريد مُعدّ على هذا الماك لكتابة الرسالة. احفظ ملف PDF وأرفقه بدلًا من ذلك."],
+        "mac.inv_issued": ["en": "issued {day}", "ar": "صدرت {day}"],
+        "mac.inv_void_stamp": ["en": "VOID", "ar": "ملغاة"],
+        "mac.inv_email": ["en": "Email", "ar": "بريد إلكتروني"],
+        "mac.inv_print_again": ["en": "Print again", "ar": "اطبع مجددًا"],
+        "mac.inv_credit_up_to": ["en": "{title} (up to {amount})", "ar": "{title} (حتى {amount})"],
         "mac.owed_for_desktop": ["en": "{n} updates are waiting for the Windows app: webhooks, filament deductions and status pages that only it sends. They are kept, and go out the next time it opens this shop.", "ar": "{n} تحديثات بانتظار تطبيق ويندوز: إشعارات الويب وخصم الفلامنت وصفحات الحالة التي يرسلها هو فقط. محفوظة، وتُرسل عند فتحه هذا المتجر في المرة القادمة."],
         "mac.saved_to":      ["en": "Saved as",     "ar": "حُفظ باسم"],
         "mac.no_document":   ["en": "This job's invoice could not be built.",
@@ -7091,7 +7097,7 @@ final class Words {
         "jp.pav_line_many", "pav.carry_btn", "pav.carry_title", "pav.carry_note", "pav.carry_to",
         "pav.carry_none", "pav.carry_bad", "pav.carry_already", "pav.carry_not_open", "pav.carry_currency",
         "pav.carried", "pav.carry_excess", "pav.carry_fix", "pav.carry_fixed", "pav.carried_from",
-        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry",
+        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry", "pav.carry_remove_first",
         // …and the second read's: a carry over what the job still owes, and
         // why a carry counts for less (`carryProblemOf`).
         "pav.carry_over_due", "pav.carry_cant_capped", "pav.carry_cant_old_missing",

@@ -4459,6 +4459,12 @@
  "mac.rc_markup_bad": "Cette marge n’est pas un nombre. Saisissez un chiffre, par exemple 30.",
  "mac.rc_not_saved": "Le nouveau prix n’a pas été enregistré. Réessayez.",
  "mac.cv_carry_failed": "Le modèle a été converti, mais la photo et les détails de l'original n'ont pas pu être copiés.",
+ "mac.inv_no_mail": "Aucune app de messagerie n’est configurée sur ce Mac. Enregistrez le PDF et joignez-le vous-même.",
+ "mac.inv_issued": "émise le {day}",
+ "mac.inv_void_stamp": "ANNULÉE",
+ "mac.inv_email": "E-mail",
+ "mac.inv_print_again": "Réimprimer",
+ "mac.inv_credit_up_to": "{title} (jusqu’à {amount})",
  "mac.plg_sends_key": "Votre {name} (la clé elle-même n'est jamais affichée)",
  "mac.plg_what_unavailable": "Les détails de ce connecteur ne sont pas disponibles pour le moment."
 }

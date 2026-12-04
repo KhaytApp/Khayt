@@ -1626,8 +1626,35 @@ final class KhaytAPIClient: ObservableObject {
         // The native Mac serves no /api/expense yet: say so, and the sheet
         // keeps the draft (it closes only on success).
         if (response as? HTTPURLResponse)?.statusCode == 404 { throw KhaytAPIError.server(L10n.tr("expense.needs_mac")) }
+        if let refused = Self.expenseRefusal(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0) {
+            throw refused
+        }
         try ensureOK(data, response)
         forgetIdempotency(form: form)
+    }
+
+    /// The computer's 409 `expense_refused` (#3006), in this app's words: the
+    /// day falls in a VAT return it has already filed, or its settings were
+    /// reset after a load problem. Nothing was saved, and the sheet keeps the
+    /// draft. The period is shown only when it looks like one (`2026-Q4`,
+    /// `2026-11`, `2026`), never as whatever text came back.
+    nonisolated static func expenseRefusal(_ data: Data, status: Int) -> KhaytAPIError? {
+        guard status == 409, errorCode(data) == "expense_refused",
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        var reason = ""
+        if case .string(let r)? = o["reason"] { reason = r }
+        switch reason {
+        case "filed_period":
+            if case .string(let period)? = o["period"],
+               period.range(of: #"^\d{4}(-(Q[1-4]|H[12]|\d{2}))?$"#, options: .regularExpression) != nil {
+                return .server(L10n.format("expense.refused.filed_period", period))
+            }
+            return .server(L10n.tr("expense.refused.filed"))
+        case "settings_lost", "no_settings":
+            return .server(L10n.tr("expense.refused.settings"))
+        default:
+            return .server(L10n.tr("expense.refused.other"))
+        }
     }
 
     /// Keep a receipt's seller as a supplier, in the book, and send it on like

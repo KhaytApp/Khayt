@@ -4459,6 +4459,12 @@
  "mac.rc_markup_bad": "Dieser Aufschlag ist keine Zahl. Gib eine Zahl ein, zum Beispiel 30.",
  "mac.rc_not_saved": "Der neue Preis wurde nicht gespeichert. Versuche es erneut.",
  "mac.cv_carry_failed": "Das Modell wurde konvertiert, aber Foto und Angaben des Originals konnten nicht übernommen werden.",
+ "mac.inv_no_mail": "Auf diesem Mac ist keine Mail-App eingerichtet. Sichere das PDF und hänge es selbst an.",
+ "mac.inv_issued": "ausgestellt am {day}",
+ "mac.inv_void_stamp": "STORNIERT",
+ "mac.inv_email": "E-Mail",
+ "mac.inv_print_again": "Erneut drucken",
+ "mac.inv_credit_up_to": "{title} (bis {amount})",
  "mac.plg_sends_key": "Ihr {name} (der Schlüssel selbst wird nie angezeigt)",
  "mac.plg_what_unavailable": "Die Details dieses Connectors sind gerade nicht verfügbar."
 }
