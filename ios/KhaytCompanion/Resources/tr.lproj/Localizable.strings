@@ -1115,6 +1115,10 @@
 "printphotos.why.not_found" = "Bu iş artık Mac’te yok.";
 "printphotos.why.old_mac" = "Telefondan fotoğraf eklemek için Mac’teki Khayt’ı güncelleyin.";
 "expense.needs_mac" = "Bu Mac, telefondan fiş fotoğraflı bir gideri henüz alamıyor. Hiçbir şey kaydedilmedi; gideriniz hâlâ burada.";
+"expense.refused.filed_period" = "Bu KDV dönemi (%@) bilgisayarda zaten beyan edildi. Hiçbir şey kaydedilmedi; gideriniz hâlâ burada.";
+"expense.refused.filed" = "Bu KDV dönemi bilgisayarda zaten beyan edildi. Hiçbir şey kaydedilmedi; gideriniz hâlâ burada.";
+"expense.refused.settings" = "Gider eklemeden önce bilgisayarın ayarlarının kontrol edilmesi gerekiyor. Hiçbir şey kaydedilmedi; gideriniz hâlâ burada.";
+"expense.refused.other" = "Bilgisayar bu gideri reddetti. Hiçbir şey kaydedilmedi; gideriniz hâlâ burada.";
 "quote.needs_mac" = "Bu Mac, telefon için henüz teklif hesaplayamıyor. Hiçbir şey gönderilmedi. Bu telefondaki hesap makinesi onsuz da çalışır.";
 "printphotos.why.read_only" = "Atölye şu anda Mac’te salt okunur, bu yüzden fotoğraf alamıyor.";
 "printphotos.why.too_large" = "Bu fotoğraf Mac için çok büyük. Daha küçük bir tane deneyin.";
