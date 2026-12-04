@@ -250,6 +250,22 @@
     return ok;
   }
 
+  /**
+   * Focus `el` a moment after a dialog step is drawn, UNLESS focus has already moved into the dialog
+   * by then (e2e-pin-recovery flake, Dec 3; every dialog since #2974). The bare `setTimeout(() => a.focus(), 30)` fired after a
+   * person (or a password manager, or the test) had already moved to the second field and started
+   * typing: focus jumped back to the first mid-entry and "12 / 12" became "1212 / ''" — the PIN the
+   * person typed twice was not the one saved, or "not the same" for no reason they could see.
+   */
+  function focusUnlessMoved(overlay, el, ms) {
+    setTimeout(() => {
+      if (!el || !el.isConnected) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && overlay && overlay.contains(active)) return;   // already there: leave it
+      el.focus();
+    }, ms);
+  }
+
   const api = {
     $,
     $$,
@@ -273,6 +289,7 @@
     safeCssColor,
     initials,
     parseCsvString,
+    focusUnlessMoved,
   };
 
   Object.assign(global, api);
