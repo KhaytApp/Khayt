@@ -7086,7 +7086,7 @@ final class Words {
         "jp.pav_line_many", "pav.carry_btn", "pav.carry_title", "pav.carry_note", "pav.carry_to",
         "pav.carry_none", "pav.carry_bad", "pav.carry_already", "pav.carry_not_open", "pav.carry_currency",
         "pav.carried", "pav.carry_excess", "pav.carry_fix", "pav.carry_fixed", "pav.carried_from",
-        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry",
+        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry", "pav.carry_remove_first",
         // …and the second read's: a carry over what the job still owes, and
         // why a carry counts for less (`carryProblemOf`).
         "pav.carry_over_due", "pav.carry_cant_capped", "pav.carry_cant_old_missing",

@@ -17510,13 +17510,25 @@ public actor KhaytEngine {
     public struct CarryRemoved: Decodable, Sendable {
         public let order: JSONValue
         public let removed: JSONValue?
+        /// `no_time` when no moment was given: an undated removal cannot be
+        /// placed in the books (journal follow-up, Dec 4), so nothing moved.
+        public let error: String?
     }
 
+    /// `lib/order-payment.js removeCarry`: the carry comes off the job and is
+    /// APPENDED to its `carriesRemoved` with `removedAt = now` — never
+    /// rewritten, so the books can place it. No `now`: nothing is removed.
     public func removeCarry(_ job: JSONValue, settings: [String: JSONValue],
-                            orders: [JSONValue] = []) throws -> CarryRemoved {
-        try runtime.call2("(function (j, s, b) { var r = KhaytOrderPayment.removeCarry(j, {settings: s, orders: b});"
-                        + " return { order: j, removed: r.removed || null }; })(ARG0, ARG1, ARG2)",
-                          [job, .object(ruleSettings(settings)), .array(orders)], as: CarryRemoved.self)
+                            orders: [JSONValue] = [], now: String) throws -> CarryRemoved {
+        try runtime.call2("(function (j, s, b, n) { var r = KhaytOrderPayment.removeCarry(j, {settings: s, orders: b, now: n});"
+                        + " return { order: j, removed: r.removed || null, error: r.error || null }; })(ARG0, ARG1, ARG2, ARG3)",
+                          [job, .object(ruleSettings(settings)), .array(orders), now.isEmpty ? .null : .string(now)],
+                          as: CarryRemoved.self)
+    }
+
+    /// `lib/record-delete.js canDeleteOrder(order).reason`: nil when it may go.
+    public func deleteReason(order: JSONValue) throws -> String? {
+        try runtime.call2("KhaytRecordDelete.canDeleteOrder(ARG0).reason || null", [order], as: String?.self)
     }
 
     /// The jobs whose carries Fix takes off, newest first — `carriesToUndo`.
