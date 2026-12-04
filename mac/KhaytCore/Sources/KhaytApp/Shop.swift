@@ -1928,7 +1928,7 @@ final class Shop {
         if case .array(let people)? = root["clients"] { clients = people } else { clients = [] }
         guard let owed = try? await engine.owedByOrder(
             rows, settings: Self.settings(root), clients: clients,
-            currencies: Invoice.currencyTable(self)), ticket == loadGeneration else { return }
+            currencies: Invoice.currencyTable(self), orders: rows), ticket == loadGeneration else { return }
         patchOrders { if let amount = owed[$0.id] { $0.owedResolved = amount } }
         // Kept whole, not just on the rows: `payment-reminder` asks what each
         // order still owes, converted, and this is the converted answer.
@@ -1937,13 +1937,14 @@ final class Shop {
         // Billed − Paid is the Owed beside it (`Customer.billed`).
         if let billedPaid = try? await engine.billedAndPaidByOrder(
             rows, settings: Self.settings(root), clients: clients,
-            currencies: Invoice.currencyTable(self)), ticket == loadGeneration {
+            currencies: Invoice.currencyTable(self), orders: rows), ticket == loadGeneration {
             patchOrders { $0.billedPaidResolved = billedPaid[$0.id] }
         }
         // And each job's figures in its OWN currency, for the rows that print
         // money beside the job's currency mark — owed, billed, and the price
         // net of tax a margin is worked on. Same crossing pattern: once a load.
-        let figures = try? await engine.orderFigures(rows, settings: Self.settings(root), clients: clients)
+        let figures = try? await engine.orderFigures(rows, settings: Self.settings(root), clients: clients,
+                                                     orders: rows)
         guard ticket == loadGeneration else { return }
         if let figures {
             patchOrders { $0.figures = figures[$0.id] }

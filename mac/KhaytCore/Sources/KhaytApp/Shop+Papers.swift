@@ -91,7 +91,7 @@ extension Shop {
             settings: settingsDict, clients: clientRows, machines: machineRows,
             inventory: inventoryRows, currencies: Invoice.currencyTable(self),
             language: words.language, shopName: shopName,
-            today: Calendar.book.dayString(Date()), docs: docs)
+            today: Calendar.book.dayString(Date()), docs: docs, orders: orderRows)
     }
 
     /// The paper itself, or why there is none.

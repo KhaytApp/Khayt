@@ -125,7 +125,11 @@ extension Shop {
             let clients = Self.rows(root, "clients")
             // A carry that settles the job owes its "paid" webhook, as a payment
             // does — so it asks what a payment asks, before anything is written.
-            let reaches = (try? await engine.paymentOutbound(order: order, settings: settings, clients: clients)) ?? []
+            // But NOT about email (#2981 read): no money was received today, it
+            // moved, and a carry sends no "payment received" email — a shop
+            // whose mail the Mac cannot send must still be able to carry.
+            let reaches = ((try? await engine.paymentOutbound(order: order, settings: settings, clients: clients)) ?? [])
+                .filter { $0.channel != "email" }
             let cannotSend = await Self.channelsThisAppCannotSend(reaches, settings: settings, engine: engine)
             if !cannotSend.isEmpty { throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend)) }
 
@@ -180,9 +184,43 @@ extension Shop {
 
     /// Fix a voided job carried beyond what it owed back: the NEWEST carries
     /// come off until it is within (`carriesToUndo`), each its own undoable edit.
+    ///
+    /// ONE write and ONE Undo for all of them, and one notice (#2981 read): a
+    /// Fix that took three carries off was three Edit ▸ Undo steps to put back.
+    /// Which carries come off is decided against the book ON DISK.
     func fixCarryExcess(_ id: Order.ID) async {
-        guard permitted("invoicing", "edit"), let engine, let row = orderRow(id) else { return }
-        let jobs = (try? await engine.carriesToUndo(row, orders: orderRows)) ?? []
-        for job in jobs { _ = await removeCarry(job, notice: "pav.carry_fixed") }
+        moveProblem = nil
+        guard permitted("invoicing", "edit"), let engine else { return }
+        guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
+        var undo: [ChangedRecord] = []
+        var removed = 0
+        do {
+            try await StoreWriter.update(
+                storeURL: build.storeURL,
+                owns: { StoreLock.weOwnIt(build) },
+                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
+            ) { root in
+                undo = []; removed = 0   // the book moved and this runs again: one entry
+                let book = Self.rows(root, "printLog")
+                guard let voided = book.first(where: { Self.recordId($0) == id }) else { return }
+                let settings = Self.settings(root)
+                var changed: [JSONValue] = []
+                for jobId in try await engine.carriesToUndo(voided, orders: book) {
+                    guard let job = book.first(where: { Self.recordId($0) == jobId }) else { continue }
+                    let out = try await engine.removeCarry(job, settings: settings)
+                    if out.removed != nil { changed.append(out.order); removed += 1 }
+                }
+                guard !changed.isEmpty else { return }
+                Self.write(&root, "printLog", changed: changed, before: book, into: &undo)
+            }
+        } catch let refusal as MoveRefused {
+            moveProblem = refusal.sentence; return
+        } catch {
+            moveProblem = self.said(error); return
+        }
+        guard removed > 0 else { return }
+        registerMoveUndo(undo, named: words.callIt("pav.carry_fix"))
+        await load(source)
+        moveNotices = [words.callIt("pav.carry_fixed")]
     }
 }
