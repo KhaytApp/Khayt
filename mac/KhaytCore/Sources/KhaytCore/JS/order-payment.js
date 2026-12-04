@@ -626,9 +626,19 @@
   }
 
   /** Take a carry off a job (Fix, or the shop's own undo). The money returns to "owed back". */
+  // A removed carry is REMEMBERED, dated: `carriesRemoved` [{ ...carriedFrom, removedAt }], newest
+  // last, capped. The accounting export reverses it on that day instead of the transfer vanishing
+  // from periods a shop has already imported (Dev Hub, Dec 4). `ctx.now` (ISO) is REQUIRED: this
+  // file has no clock, and an undated removal is one the journal cannot place, so none is made.
+  const CARRIES_REMOVED_CAP = 50;
   function removeCarry(job, ctx) {
     if (!job || !job.carriedFrom) return { removed: null, effects: [] };
+    const now = ctx && typeof ctx.now === 'string' && ctx.now.trim() ? ctx.now : null;
+    if (!now) return { removed: null, error: 'no_time', effects: [] };
     const removed = job.carriedFrom;
+    const log = Array.isArray(job.carriesRemoved) ? job.carriesRemoved : [];
+    log.push(Object.assign({}, removed, { removedAt: now }));
+    job.carriesRemoved = log.length > CARRIES_REMOVED_CAP ? log.slice(-CARRIES_REMOVED_CAP) : log;
     delete job.carriedFrom;
     job.paymentStatus = statusOf(job, ctx);
     return { removed, effects: [{ type: 'save' }, { type: 'render' }] };

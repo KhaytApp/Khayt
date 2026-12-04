@@ -946,6 +946,8 @@ function exportAccountingCSV() {
   });
 
   downloadBlob(new Blob([rows.map(r => r.map(csvEsc).join(',')).join('\n')], { type: 'text/csv' }), 'khayt-accounting-journal.csv');
+  // Not inside the CSV (a free-text row breaks an accounting import): said once, as it downloads.
+  toast(t('an.accounting_reimport_note'), 'info', 9000);
   toast(t('notify.journal_exported'), 'success');
 }
 
