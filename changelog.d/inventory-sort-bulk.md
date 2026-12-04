@@ -1,0 +1,5 @@
+- **Inventory: search more, sort, and act on several spools at once (Windows/Linux).**
+  - **Search.** The stock list's search now also finds a spool by brand, location, lot and notes, and shows how many match.
+  - **Sort.** A Sort menu orders the list by material, what's left, low stock first, value, newest, or opened longest ago. The choice is remembered on this computer.
+  - **Bulk actions.** Tick spools, or "Select N shown" for those the search found, to move them all to a location, print all their labels in one go, set one reorder point, or delete them.
+  - **Deleting several.** A spool that a job has reserved is kept unless you also tick "Also delete reserved spools", and Undo brings the whole batch back. Deleting a single spool is unchanged.
