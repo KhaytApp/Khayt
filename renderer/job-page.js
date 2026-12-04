@@ -97,11 +97,15 @@
           <button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}
           ${excess > 0 ? `<button type="button" class="btn small" data-jp="pav-fix">${escapeHtml(t('pav.carry_fix'))}</button>` : ''}</div>
       </div>` : '';
-    // On the job money was carried ONTO: said, with its way back.
-    const cf = o.carriedFrom && OP && OP.carriedInOf && OP.carriedInOf(o) > 0 ? o.carriedFrom : null;
+    // On the job money was carried ONTO: what COUNTS (lib/order-payment.js effectiveCarry), with its
+    // way back; and when it counts for less than its amount, or nothing, why (#2981 second read).
+    const cf = o.carriedFrom && !o.voidedAt && !o.creditedAt && o.status !== 'quote' && o.status !== 'cancelled' ? o.carriedFrom : null;
+    const counts = cf && OP && OP.effectiveCarry ? OP.effectiveCarry(o, book, { settings: global.settings, clients: global.clients }) : 0;
+    const problem = cf && OP && OP.carryProblemOf ? OP.carryProblemOf(o, book, { settings: global.settings, clients: global.clients }) : null;
     const fromJob = cf ? book.find((x) => x && x.id === cf.jobId) : null;
     const carryRow = cf ? `<div class="jp-row is-muted"><span>${escapeHtml(t('pav.carried_from', { ref: fromJob ? jobRef(fromJob) : String(cf.jobId || '') }))}</span>
-        <span class="jp-num">${escapeHtml(money(o, +cf.amount || 0))} <button type="button" class="btn ghost small" data-jp="pav-uncarry">${escapeHtml(t('pav.carry_remove'))}</button></span></div>` : '';
+        <span class="jp-num">${escapeHtml(money(o, counts))} <button type="button" class="btn ghost small" data-jp="pav-uncarry">${escapeHtml(t('pav.carry_remove'))}</button></span></div>`
+      + (problem ? `<p class="jp-note jp-pav-excess">${escapeHtml(t('pav.carry_cant_' + problem.reason, { amount: money(o, +cf.amount || 0), counts: money(o, problem.counts || 0) }))}</p>` : '') : '';
     return pav + row(t('jp.price'), money(o, +o.price || 0))
       + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
       + carryRow
@@ -444,7 +448,7 @@
     if (typeof global.saveAll === 'function') global.saveAll();
     const removed = out.removed;
     global.toast(t(msgKey || 'pav.carry_removed'), 'success', 8000, {
-      undo: () => { job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings }); if (typeof global.saveAll === 'function') global.saveAll(); render(); },
+      undo: () => { job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings, orders: global.printLog }); if (typeof global.saveAll === 'function') global.saveAll(); render(); },
     });
     render();
   }

@@ -82,7 +82,7 @@ test('the desktop hosts: Tabby/Tamara and the portal pass received, and say the 
   assert.match(r('renderer/bnpl-watch.js'), /\{ today: localDateStr\(\), settings, received: true \}/);
   assert.match(r('renderer/bnpl-watch.js'), /n\.type === 'paid_after_void'\)\) toast\(t\('inv\.paid_after_void'\)/);
   assert.match(r('renderer/integrations.js'), /n\.type === 'paid_after_void'\)\) toast\(t\('inv\.paid_after_void'\)/);
-  assert.match(r('lib/portal-owner.js'), /settings: c\.settings, received: true \}/);
+  assert.match(r('lib/portal-owner.js'), /settings: c\.settings, orders: c\.orders, received: true \}/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) assert.ok(r(`renderer/locales/${l}.js`).includes('"inv.paid_after_void"'), l);
 });
 

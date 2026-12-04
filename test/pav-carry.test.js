@@ -35,7 +35,7 @@ test('the shared vectors: owed back, excess, carried in and what Fix removes', (
     const by = (id) => book.find((j) => j.id === id);
     for (const [id, v] of Object.entries(c.expect.owedBack)) assert.equal(P.owedBackOf(by(id), book, { settings }), v, `${c.name}: owedBack ${id}`);
     for (const [id, v] of Object.entries(c.expect.excess)) assert.equal(P.carryExcessOf(by(id), book, { settings }), v, `${c.name}: excess ${id}`);
-    for (const [id, v] of Object.entries(c.expect.carriedIn)) assert.equal(P.carriedInOf(by(id), { settings }), v, `${c.name}: carriedIn ${id}`);
+    for (const [id, v] of Object.entries(c.expect.carriedIn)) assert.equal(P.carriedInOf(by(id), { settings, orders: book }), v, `${c.name}: carriedIn ${id}`);
     for (const [id, ids] of Object.entries(c.expect.undo)) assert.deepEqual(P.carriesToUndo(by(id), book, { settings }).map((j) => j.id), ids, `${c.name}: undo ${id}`);
   }
 });
@@ -57,8 +57,9 @@ test('a carry writes ONE fact on the picked job; the voided job is untouched; th
   assert.deepEqual(N.carriedFrom, { jobId: 'V', amount: 300, currency: 'SAR', id: 'c1', at: '2026-11-06' });
   assert.equal(N.paidAmount, undefined, 'not a payment: paidAmount is cash only');
   assert.equal(P.owedBackOf(V, book), 0);
-  assert.equal(M.orderOwedBase(N, { settings }), 200, '500 less the 300 carried');
-  assert.equal(P.statusOf(N, { settings }), 'partial');
+  assert.equal(M.orderOwedBase(N, { settings, orders: book }), 200, '500 less the 300 carried');
+  assert.equal(P.statusOf(N, { settings, orders: book }), 'partial');
+  assert.equal(M.orderOwedBase(N, { settings }), 500, 'without the book the carry counts 0: over-asks, never creates money');
   assert.equal(P.carryAfterVoid(V, N, { id: 'c1', amount: 300 }, ctxOf(book)).already, true, 'a retry changes nothing');
 });
 
@@ -115,9 +116,9 @@ test('HIGH: two computers each carry the same 300 (merged through lib/sync): "ca
   assert.deepEqual(undo.map((j) => j.id), ['N2'], 'the newer carry');
   for (const j of undo) P.removeCarry(j, { settings });
   assert.equal(P.carryExcessOf(V, A.printLog), 0);
-  assert.equal(P.carriedInOf(A.printLog.find((j) => j.id === 'N1')), 300);
-  assert.equal(P.carriedInOf(A.printLog.find((j) => j.id === 'N2')), 0);
-  assert.equal(M.orderOwedBase(A.printLog.find((j) => j.id === 'N2'), { settings }), 400, 'N2 owes its whole price again');
+  assert.equal(P.carriedInOf(A.printLog.find((j) => j.id === 'N1'), { settings, orders: A.printLog }), 300);
+  assert.equal(P.carriedInOf(A.printLog.find((j) => j.id === 'N2'), { settings, orders: A.printLog }), 0);
+  assert.equal(M.orderOwedBase(A.printLog.find((j) => j.id === 'N2'), { settings, orders: A.printLog }), 400, 'N2 owes its whole price again');
 });
 
 test('HIGH: a refund recorded on one computer and a carry on the other: detected', () => {
@@ -148,8 +149,8 @@ test('MED: clearPayment keeps the carry (it is not a payment); removeCarry is th
   P.carryAfterVoid(V, N, { id: 'c1', amount: 300, at: '2026-11-06' }, ctxOf([V, N]));
   P.clearPayment(N, { settings });
   assert.equal(N.paidAmount, 0);
-  assert.equal(P.carriedInOf(N), 300, 'the carry stays');
-  assert.equal(M.orderOwedBase(N, { settings }), 200);
+  assert.equal(P.carriedInOf(N, { settings, orders: [V, N] }), 300, 'the carry stays');
+  assert.equal(M.orderOwedBase(N, { settings, orders: [V, N] }), 200);
   const r = P.removeCarry(N, { settings });
   assert.equal(r.removed.amount, 300);
   assert.equal(P.owedBackOf(V, [V, N]), 300, 'the money is owed back again');
@@ -189,4 +190,87 @@ test('a duplicate of a job never copies its carry (nor any money): the copy star
   const D = require('../lib/record-duplicate.js');
   const copy = D.job({ id: 'N', status: 'completed', price: 500, carriedFrom: { jobId: 'V', amount: 300, id: 'c' }, paidAmount: 100, paidAfterVoid: { amount: 5 } });
   assert.deepEqual(Object.keys(copy).filter((k) => /carr|paid/i.test(k)), []);
+});
+
+// ── #2981 second read (Dev Hub, Dec 4): ONE rule, effectiveCarry, for both sides ────────────────
+test('creation refuses a carry above what the picked job still owes', () => {
+  const V = voided();
+  const small = open('S', { price: 100 });
+  const out = P.carryAfterVoid(V, small, { id: 'c1', amount: 300 }, ctxOf([V, small]));
+  assert.deepEqual([out.refused, out.room], ['over_due', 100]);
+  assert.equal(small.carriedFrom, undefined);
+  // (A job with no currency field is read in the shop's: both such jobs match. A missing currency on
+  // the CARRY itself counts on neither side: the vectors.)
+});
+
+test('MED: record the full bill on a job with a carry: the cash is capped at bill − carry; nothing is lost', () => {
+  const V = voided(), N = open('N', { price: 500 });
+  const book = [V, N];
+  P.carryAfterVoid(V, N, { id: 'c1', amount: 200 }, ctxOf(book));
+  assert.equal(P.cashDue(N, ctxOf(book)).cash, 300, 'the payment dialog asks for 300');
+  P.recordPayment(N, { amount: 500, paidAt: '2026-11-07' }, { settings, orders: book });
+  assert.equal(N.paidAmount, 300, 'cash taken: 300, not 500');
+  assert.equal(P.carriedInOf(N, ctxOf(book)), 200, 'the carry still counts in full');
+  assert.equal(M.orderOwedBase(N, ctxOf(book)), 0);
+  assert.equal(P.owedBackOf(V, book), 100, '300 received after the void, 200 carried: 100 still owed back');
+});
+
+test('a price cut after the carry shrinks what counts; the rest is owed back again, never lost', () => {
+  const V = voided(), N = open('N', { price: 500 });
+  const book = [V, N];
+  P.carryAfterVoid(V, N, { id: 'c1', amount: 300 }, ctxOf(book));
+  N.price = 200;
+  assert.equal(P.effectiveCarry(N, book, { settings }), 200);
+  assert.deepEqual(P.carryProblemOf(N, book, { settings }), { reason: 'capped', counts: 200 });
+  assert.equal(P.owedBackOf(V, book), 100);
+  assert.equal(M.orderOwedBase(N, ctxOf(book)), 0);
+});
+
+test('without the book a carry counts 0 everywhere it is read (over-asks, never creates money)', () => {
+  const V = voided(), N = open('N');
+  P.carryAfterVoid(V, N, { id: 'c1', amount: 300 }, ctxOf([V, N]));
+  assert.equal(P.carriedInOf(N, { settings }), 0);
+  assert.equal(P.cashDue(N, { settings }).cash, 500);
+  assert.equal(P.statusOf(N, { settings }), 'unpaid');
+});
+
+test('the desktop: payment dialog, journal transfer, reminders and the job page read the effective carry with the book', () => {
+  const of = read('renderer/order-flows.js');
+  assert.match(of, /KhaytOrderPayment\.cashDue\(order, \{ settings, orders: printLog \}\)\.cash/);
+  assert.match(of, /\}, \{ today: localDateStr\(\), settings, orders: printLog \}\);/);
+  const ig = read('renderer/integrations.js');
+  assert.match(ig, /KhaytOrderPayment\.effectiveCarry\(o, printLog, \{ settings, clients \}\)/);
+  assert.match(ig, /'Transfer', what, 'Customer Credit', carried\.toFixed\(2\)[\s\S]*'Transfer', what, 'Accounts Receivable', '', carried\.toFixed\(2\)/);
+  assert.match(read('lib/payment-reminder.js'), /function paidTowards\(order, orders\)[\s\S]*OP\.effectiveCarry\(order, orders\)/);
+  assert.match(read('renderer/invoicing.js'), /R\.reminderAmount\(order, owed, settings, Date\.now\(\), client, printLog\)/);
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /OP\.effectiveCarry\(o, book, /);
+  assert.match(jp, /t\('pav\.carry_cant_' \+ problem\.reason/);
+});
+
+test('milestones count the effective carry (payment-reminder paidTowards with the book)', () => {
+  const R = require('../lib/payment-reminder.js');
+  const V = voided(), N = open('N', { price: 500, milestoneInvoices: [{ id: 'm1', amount: 250, dueDate: '2026-11-01' }, { id: 'm2', amount: 250, dueDate: '2026-11-02' }] });
+  const book = [V, N];
+  P.carryAfterVoid(V, N, { id: 'c1', amount: 300 }, ctxOf(book));
+  const due = R.milestonesDue(N, Date.parse('2026-12-01'), undefined, book);
+  assert.deepEqual(due.map((m) => [m.id, m.unpaid]), [['m2', 200]], 'the carry paid m1 and 50 of m2');
+});
+
+test('guard: no money call or money ctx in the desktop is built without the book', () => {
+  const FN = /(statusOf|cashDue|clearPayment|orderOwedRaw|orderOwedBase|carriedInOf|payStatus)\(\s*[^,()]+?,\s*(\{[^{}]*\})/g;
+  const VAR = /(?:const|let|var)\s+(\w*[cC]tx\w*)\s*=\s*(\{[^{}]*\bsettings\b[^{}]*\})/g;
+  // Contexts that never read what is owed (cost, revenue, inventory): no carry to count.
+  const ALLOW = new Set(['lib/lan-library.js ctx', 'lib/lan-rest.js costCtx', 'lib/loyalty.js ctx', 'lib/reprint.js ctx', 'lib/simple-screens.js topCtx']);
+  const files = [...fs.readdirSync(path.join(ROOT, 'lib')).filter((f) => f.endsWith('.js')).map((f) => 'lib/' + f),
+    ...fs.readdirSync(path.join(ROOT, 'lib/main')).filter((f) => f.endsWith('.js')).map((f) => 'lib/main/' + f),
+    ...fs.readdirSync(path.join(ROOT, 'renderer')).filter((f) => f.endsWith('.js')).map((f) => 'renderer/' + f), 'main.js'];
+  const missing = [];
+  for (const f of files) {
+    if (f === 'lib/order-payment.js' || f === 'lib/order-money.js') continue;
+    const s = read(f);
+    for (const m of s.matchAll(FN)) if (!m[2].includes('orders')) missing.push(`${f}: ${m[0].slice(0, 70)}`);
+    for (const m of s.matchAll(VAR)) if (!m[2].includes('orders') && !ALLOW.has(`${f} ${m[1]}`)) missing.push(`${f}: ${m[1]}`);
+  }
+  assert.deepEqual(missing, [], 'pass the book as ctx.orders (lib/order-payment.js effectiveCarry)');
 });

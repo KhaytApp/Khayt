@@ -1416,7 +1416,7 @@ function openPaymentModal(orderId) {
             // that adds it on top, less any credit or gift card
             // (lib/order-payment.js cashDue). The field is the TOTAL paid.
             const cap = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.cashDue)
-              ? KhaytOrderPayment.cashDue(order, { settings }).cash
+              ? KhaytOrderPayment.cashDue(order, { settings, orders: printLog }).cash
               : (+order.price || 0);
             draft.paidAmount = Math.min(Math.max(0, rawVal), cap);
           } else {
@@ -1454,7 +1454,7 @@ function openPaymentModal(orderId) {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
         paidAt: draft.paidAt,
-      }, { today: localDateStr(), settings });   // the cap is price + tax for a tax-added shop
+      }, { today: localDateStr(), settings, orders: printLog });   // the cap: price + tax, less what a carry covers
       runPaymentEffects(order, out.effects);
       // Refused (below what the job's payment plan recorded): nothing changed,
       // the toast says why, and the dialog stays open to correct the figure.
@@ -2417,7 +2417,7 @@ function openOrderEditor(orderId) {
         discountPct: draft.discountPct,
         shippingCost: draft.shippingCost,
         extraLines: draft.extraLines,
-      }, { settings });
+      }, { settings, orders: printLog });
       // A typed total is the last word, after the arithmetic above. The shared
       // rule writes it, how the price was reached, and what follows for the
       // money — lib/order-edit.js.

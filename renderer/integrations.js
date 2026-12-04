@@ -958,6 +958,18 @@ function exportAccountingCSV() {
       rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Gift Card Liability', gd, '', '', oc]);
       rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', gd, '', oc]);
     }
+    // Money carried onto this job from a voided invoice (#2981): a TRANSFER, not cash. The customer's
+    // credit (what the voided invoice owed back) goes down; this job's A/R clears by the same amount.
+    // Only what counts (lib/order-payment.js effectiveCarry), dated the day of the carry.
+    const carried = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.effectiveCarry)
+      ? KhaytOrderPayment.effectiveCarry(o, printLog, { settings, clients }) : 0;
+    if (carried > 0) {
+      const cd = String((o.carriedFrom && o.carriedFrom.at) || o.date || '').slice(0, 10);
+      const from = printLog.find((x) => x && o.carriedFrom && x.id === o.carriedFrom.jobId);
+      const what = `Carried from ${escapeHtml(from ? jobRef(from) : String(o.carriedFrom.jobId || ''))} to ${escapeHtml(jobRef(o))}`;
+      rows.push([cd, o.id, 'Transfer', what, 'Customer Credit', carried.toFixed(2), '', '', oc]);
+      rows.push([cd, o.id, 'Transfer', what, 'Accounts Receivable', '', carried.toFixed(2), '', oc]);
+    }
   });
 
   // Expense entries
@@ -1377,7 +1389,7 @@ async function aiDraftReply(orderId) {
  *  it reads, and the five timeline words. */
 function buildPortalPayload(order) {
   return KhaytPortalRefresh.payloadFor(order, {
-    settings, clients,
+    settings, clients, orders: printLog,
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1690,7 +1702,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
     toast(t('cloud.portal_deposit_recorded', { amount }), 'success', 10000, {
       undo: () => {
         const back = KhaytPortalOwner.undoPortalPayment(order, out.key,
-          { settings, clients, now: new Date().toISOString() });
+          { settings, clients, orders: printLog, now: new Date().toISOString() });
         if (!back.ok) return;
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();

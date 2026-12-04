@@ -95,7 +95,7 @@
     const credited = creditedOf(order, ctx);
     const giftCard = numberOf(order && order.giftCardDiscount);
     // A carry from a voided invoice (#2981) is tendered like a gift card: never cash taken here.
-    const carried = carriedInOf(order, ctx);
+    const carried = order ? carriedInOf(order, ctx) : 0;
     const round = (n) => Math.round(n * 100) / 100;
     const out = {
       gross: round(gross), credited: round(credited), giftCard: round(giftCard),
@@ -201,9 +201,12 @@
 
     // Money RECEIVED on a voided or credited invoice is never capped at the bill (#2960 read,
     // HIGH 2): 400 of 500 paid, then 300 online, is 700 in, and all 300 is owed back.
+    // Capped at the bill less what a carry already covers (#2981 second read): 500 billed with 200
+    // carried takes 300 in cash at most, so recording "500" cannot squeeze the carry out.
+    const carriedHere = voided ? 0 : carriedInOf(order, c);
     order.paidAmount = (voided && c.received === true)
       ? Math.max(0, numberOf(p.amount))
-      : Math.min(Math.max(0, numberOf(p.amount)), billed);
+      : Math.min(Math.max(0, numberOf(p.amount)), Math.max(0, billed - carriedHere));
     // JUDGED AGAINST THE GROSS, and said so on the record. An order settled
     // before this rule had its payment capped at the price, and is
     // grandfathered as settled (`KhaytOrderMoney.settledBeforeTaxOnTop`); one
@@ -361,30 +364,83 @@
     return Math.max(0, cents(numberOf(pav.amount) - numberOf(pav.refunded)));
   }
 
-  /** Does this job's carry count? It still stands (not voided, credited, a quote or cancelled)
-   *  and is in THIS job's currency. carriedOutOf also checks it against the job it came from, so a
-   *  carry whose currency matches only one side counts on NEITHER: money never appears or vanishes. */
-  function carryStands(job, ctx) {
+  // ── ONE RULE FOR BOTH SIDES: effectiveCarry (#2981 second read, Dev Hub, Dec 4) ─────────────
+  //
+  // How much of a job's carry COUNTS, read the same way by the job it was carried onto (what it
+  // has paid) and by the voided job (what it still owes back), so the two can never disagree:
+  //   0 unless the carrying job still stands (not voided, credited, a quote or cancelled), the job
+  //     it came from is in the book and is voided or credited, and the old job, the carry and the
+  //     new job are in the SAME, non-empty currency (a carry whose currency is missing, or that
+  //     came by sync onto a job in another currency, counts on neither side);
+  //   then no more than the new job still has to cover WITHOUT it (its bill less credit notes,
+  //     cash paid and gift cards, never below 0): a price cut, or cash paid after, shrinks it, and
+  //     what it no longer covers is owed back again. Nothing is lost.
+  // Without the book (`orders`) it is 0: the new job shows the money as still owed. That can
+  // over-ask, never under-ask; every screen that has the book passes it (ctx.orders).
+
+  /** The carry's own status checks: its job still stands and the carry has an amount. */
+  function carryStands(job) {
     if (!job || typeof job !== 'object') return false;
     const c = job.carriedFrom;
     if (!c || typeof c !== 'object' || !(numberOf(c.amount) > 0)) return false;
     if (job.voidedAt || job.creditedAt) return false;
     if (job.status === 'quote' || job.status === 'cancelled') return false;
-    const mine = currencyOf(job, ctx);
-    if (c.currency && mine && c.currency !== mine) return false;
     return true;
   }
 
-  /** The live carries out of job `jobId`, oldest first (at, then id): `{ job, amount, at, id }`. */
+  /** What the job still has to cover WITHOUT its carry, in its own currency (never below 0). */
+  function roomForCarry(job, ctx) {
+    const due = Math.max(0, dueOf(job, ctx) - creditedOf(job, ctx));
+    return Math.max(0, cents(due - numberOf(job.paidAmount) - numberOf(job.giftCardDiscount)));
+  }
+
+  /**
+   * Why a job's carry counts for less than its amount, or null when it counts in full:
+   * 'no_book' | 'old_missing' | 'old_not_voided' | 'currency' | 'capped' (with `counts`).
+   */
+  function carryProblemOf(job, orders, ctx) {
+    if (!carryStands(job)) return null;
+    const c = job.carriedFrom;
+    if (!Array.isArray(orders)) return { reason: 'no_book', counts: 0 };
+    const old = orders.find((o) => o && o.id === c.jobId);
+    if (!old) return { reason: 'old_missing', counts: 0 };
+    if (!(old.voidedAt || old.creditedAt)) return { reason: 'old_not_voided', counts: 0 };
+    const oc = currencyOf(old, ctx), nc = currencyOf(job, ctx);
+    if (!c.currency || !oc || !nc || oc !== c.currency || nc !== c.currency) return { reason: 'currency', counts: 0 };
+    const counts = Math.min(cents(c.amount), roomForCarry(job, ctx));
+    return counts + 0.005 < cents(c.amount) ? { reason: 'capped', counts: cents(counts) } : null;
+  }
+
+  // The book comes ONLY from ctx.orders, passed explicitly by every caller (Dev Hub, Dec 4): never
+  // a global, which on a device serving several books (the phone's paired, sample and cloud shops)
+  // would go stale after a switch, and would leak between tests. Without it a carry counts 0
+  // (over-asks, never creates money); a dev or test run says so once.
+  let warnedNoBook = false;
+  function noteNoBook(job) {
+    if (warnedNoBook || !job || !job.carriedFrom) return;
+    // Read through globalThis: the Mac bundles this file into JavaScriptCore, which has no process.
+    const proc = typeof globalThis !== 'undefined' ? globalThis['process'] : undefined;
+    const env = (proc && proc['env']) || {};
+    if (env.NODE_ENV === 'test' || env.NODE_ENV === 'development' || env.KHAYT_DEV) {
+      warnedNoBook = true;
+      console.warn('[order-payment] a job with carriedFrom was read without ctx.orders: its carry counts 0');
+    }
+  }
+
+  /** How much of this job's carry counts (see above). `orders` is the book; without it, 0. */
+  function effectiveCarry(job, orders, ctx) {
+    if (!carryStands(job)) return 0;
+    const p = carryProblemOf(job, orders, ctx);
+    return p ? p.counts : cents(job.carriedFrom.amount);
+  }
+
+  /** The carries out of job `jobId` that count, oldest first (at, then id): `{ job, amount, at, id }`. */
   function carriedOutOf(jobId, orders, ctx) {
     needBook(orders);
-    const from = orders.find((o) => o && o.id === jobId) || null;
-    const cur = from ? currencyOf(from, ctx) : null;
     return orders
-      .filter((o) => carryStands(o, ctx) && o.carriedFrom.jobId === jobId
-        && (!cur || !o.carriedFrom.currency || o.carriedFrom.currency === cur)
-        && (!cur || currencyOf(o, ctx) === cur))
-      .map((o) => ({ job: o, amount: cents(o.carriedFrom.amount), at: String(o.carriedFrom.at || ''), id: String(o.carriedFrom.id || '') }))
+      .filter((o) => carryStands(o) && o.carriedFrom.jobId === jobId)
+      .map((o) => ({ job: o, amount: effectiveCarry(o, orders, ctx), at: String(o.carriedFrom.at || ''), id: String(o.carriedFrom.id || '') }))
+      .filter((x) => x.amount > 0)
       .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   }
 
@@ -417,9 +473,12 @@
     return out;
   }
 
-  /** The carry a job counts towards what is paid, in its OWN currency: 0 when it does not stand. */
+  /** The carry a job counts towards what is paid, in its OWN currency: effectiveCarry with the
+   *  book from ctx.orders (0 without it). */
   function carriedInOf(job, ctx) {
-    return carryStands(job, ctx) ? cents(job.carriedFrom.amount) : 0;
+    const book = ctx && Array.isArray(ctx.orders) ? ctx.orders : null;
+    if (!book) noteNoBook(job);
+    return effectiveCarry(job, book, ctx);
   }
 
   /**
@@ -463,11 +522,15 @@
     if (toOrder.carriedFrom) return no('already_carries', 'pav.carry_already');
     if (toOrder.voidedAt || toOrder.creditedAt || toOrder.status === 'quote' || toOrder.status === 'cancelled') return no('not_open', 'pav.carry_not_open');
     const fromCur = currencyOf(fromOrder, c), toCur = currencyOf(toOrder, c);
-    if (fromCur && toCur && fromCur !== toCur) return no('currency', 'pav.carry_currency', { from: fromCur, to: toCur });
+    if (!fromCur || !toCur || fromCur !== toCur) return no('currency', 'pav.carry_currency', { from: fromCur || '?', to: toCur || '?' });
     const owed = owedBackOf(fromOrder, c.orders, c);
     const amount = cents(o.amount);
     if (!(owed > 0)) return no('nothing_owed_back', 'pav.nothing_owed');
     if (!(amount > 0) || amount > owed + 0.005) return no('bad_amount', 'pav.bad_amount', { owed });
+    // No more than the picked job still has to cover: carrying 300 onto a job billed 100 would
+    // count 100 there and leave 200 owed back, so it is refused as typed (#2981 second read).
+    const room = roomForCarry(toOrder, c);
+    if (amount > room + 0.005) return no('over_due', 'pav.carry_over_due', { room });
     toOrder.carriedFrom = { jobId: fromOrder.id, amount, currency: fromCur || null, id: String(o.id), at: o.at || null };
     toOrder.paymentStatus = statusOf(toOrder, c);
     // The normal effects a job that became paid owes (the paid webhook); never an email "payment
@@ -488,7 +551,7 @@
   }
 
   const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries,
-    carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, recordRefundAfterVoid, carryAfterVoid, removeCarry };
+    carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
