@@ -5056,7 +5056,7 @@
   "calc.save_quote_title": "Cria um pedido numerado e o envia para a fila de produção",
   "an.export_report_title": "Exportar relatório em PDF",
   "an.accounting_title": "Exportar lançamento contábil (CSV)",
-  "an.accounting_reimport_note": "Diário exportado. Importe períodos inteiros: um ajuste de valor transportado pode passar para uma data posterior quando algo novo acontece no trabalho.",
+  "an.accounting_reimport_note": "Diário exportado. As linhas já exportadas não mudam; só editar uma fatura depois de exportá-la muda as linhas dela, então reimporte esse período.",
   "an.accounting_btn": "Contabilidade",
   "an.aged_none": "Nada em aberto.",
   "an.aged_receivables": "Contas a receber por idade",

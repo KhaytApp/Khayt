@@ -43,22 +43,6 @@ test('every job balances; Customer Credit nets to what is owed back; each A/R to
   assert.equal(net(rows(V), 'Revenue'), 0, 'a voided invoice is not revenue');
 });
 
-test('a later price cut is an ADJUSTMENT row: the carry\'s first row is never rewritten', () => {
-  const { V, N, book } = scenario();
-  const before = journalRowsFor(N, ctxOf(book)).filter((r) => r[2] === 'Transfer');
-  N.price = 200;
-  N.editHistory = [{ at: '2026-11-20T09:00:00Z', fields: { price: { from: 500, to: 200 } } }];
-  N.updatedAt = '2026-12-01T09:00:00Z';   // a later unrelated save: NOT what dates it
-  const rows = journalRowsFor(N, ctxOf(book));
-  assert.deepEqual(rows.filter((r) => r[2] === 'Transfer'), before, 'the transfer as first booked');
-  const adj = rows.filter((r) => r[2] === 'Transfer adjustment');
-  assert.deepEqual(adj.map((r) => [r[0], r[4], r[5], r[6]]), [['2026-11-20', 'Accounts Receivable', '100.00', ''], ['2026-11-20', 'Customer Credit', '', '100.00']]);
-  assert.ok(balanced(rows));
-  const all = [...journalRowsFor(V, ctxOf(book)), ...rows];
-  assert.equal(net(all, 'Customer Credit'), P.owedBackOf(V, book), '100 back in owed back');
-  assert.equal(0 - net(rows, 'Accounts Receivable'), M.orderOwedBase(N, ctxOf(book)));
-});
-
 test('a voided invoice with tax: reversed in the invoice\'s own proportion; still balances', () => {
   const o = { id: 'T', status: 'completed', date: '2026-11-01', price: 115, currency: 'SAR', voidedAt: '2026-11-03', creditNotes: [{ amount: 23, issuedAt: '2026-11-02' }] };
   const rows = journalRowsFor(o, { orders: [o], net: (p) => ({ subtotal: r2(p / 1.15), taxTotal: r2(p - p / 1.15) }) });
@@ -147,15 +131,6 @@ test('the job carried ONTO is voided: the transfer stays, a reversal is appended
   assert.equal(net([...journalRowsFor(V, ctxOf(book)), ...rows], 'Customer Credit'), P.owedBackOf(V, book));
 });
 
-test('the adjustment is dated by a stored event, never today: with none it takes the carry\'s day', () => {
-  const { N, book } = scenario();
-  N.price = 200;   // no editHistory, no payment, no credit note after the carry
-  const a1 = journalRowsFor(N, Object.assign(ctxOf(book), { today: '2026-12-04' })).filter((r) => r[2] === 'Transfer adjustment');
-  const a2 = journalRowsFor(N, Object.assign(ctxOf(book), { today: '2027-01-31' })).filter((r) => r[2] === 'Transfer adjustment');
-  assert.equal(a1[0][0], '2026-11-06');
-  assert.deepEqual(a1, a2, 'the same rows on any day the export is run');
-});
-
 test('a job holding a carry cannot be deleted; one whose carry was removed counts as paid', () => {
   const R = require('../lib/record-delete.js');
   const { N, book } = scenario();
@@ -179,3 +154,170 @@ test('cash paid BEFORE a void is owed back (Turki, Dec 4): the voided job\'s A/R
   assert.equal(net(rows, 'Customer Credit'), P.owedBackOf(V, [V]));
   assert.equal(net(rows, 'Customer Credit'), 700);
 });
+
+
+// ── #3003 Fable read (Dev Hub, Dec 4): APPEND-ONLY. An exported period never moves. ───────────────
+// Every row comes from a fact stored when it happened; a later event only adds rows on its own day.
+// The exception, named: editing a job's OWN price rewrites its own invoice row (pre-existing).
+
+const allRows = (book) => book.filter((o) => o && (o.status === 'completed' || o.status === 'delivered')).flatMap((o) => journalRowsFor(o, ctxOf(book)));
+const monthOf = (rows, m, except) => JSON.stringify(rows.filter((r) => r[0].startsWith(m) && !(except && except(r))));
+const notNsInvoice = (r) => r[1] === 'N' && r[2] === 'Invoice';
+const arCredit = (rows, id) => Math.max(0, net(rows.filter((r) => r[1] === id), 'Accounts Receivable'));
+/** Customer Credit + every job's A/R credit balance = what is owed back, in all; each job balances. */
+function invariant(book, label) {
+  const rows = allRows(book);
+  for (const o of book) assert.ok(balanced(rows.filter((r) => r[1] === o.id)), `${label}: ${o.id} balances`);
+  const owed = r2(book.reduce((x, o) => x + P.owedBackOf(o, book), 0));
+  const credits = r2(book.reduce((x, o) => x + arCredit(rows, o.id), 0));
+  assert.equal(r2(net(rows, 'Customer Credit') + credits), owed, `${label}: Customer Credit + A/R credits = owed back`);
+  return { rows, owed, cc: net(rows, 'Customer Credit'), nCredit: arCredit(rows, 'N') };
+}
+const cutTo200 = (N) => { N.price = 200; N.editHistory = [{ at: '2026-11-20T09:00:00Z', fields: { price: { from: 500, to: 200 } } }]; };
+
+test('a later price cut adds NO row: the excess stays as a credit on N\'s A/R; the invariant holds', () => {
+  const { V, N, book } = scenario();
+  const nov = monthOf(allRows(book), '2026-11', notNsInvoice);
+  cutTo200(N);
+  const st = invariant(book, 'cut');
+  assert.equal(monthOf(st.rows, '2026-11', notNsInvoice), nov, 'November unchanged (but N\'s own invoice row, which its price edit rewrites)');
+  assert.ok(!st.rows.some((r) => /adjustment/i.test(r[2])), 'no adjustment row');
+  assert.equal(st.nCredit, 100, 'N holds 100 in credit');
+  assert.equal(P.owedBackOf(V, book), 150, '400 in − 50 refunded − 200 that still counts');
+});
+
+test('(1) price cut 20 Nov, then the carry removed 2 Dec: November does not move; a 300 reversal on 2 Dec', () => {
+  const { N, book } = scenario();
+  cutTo200(N);
+  const nov = monthOf(allRows(book), '2026-11');
+  P.removeCarry(N, Object.assign(ctxOf(book), { now: '2026-12-02T10:00:00' }));
+  const st = invariant(book, '(1)');
+  assert.equal(monthOf(st.rows, '2026-11'), nov);
+  assert.deepEqual(st.rows.filter((r) => r[2] === 'Transfer reversal').map((r) => [r[0], r[4], r[5], r[6]]),
+    [['2026-12-02', 'Accounts Receivable', '300.00', ''], ['2026-12-02', 'Customer Credit', '', '300.00']]);
+});
+
+test('(2) a payment on N on 10 Dec moves nothing already dated', () => {
+  const { N, book } = scenario();
+  cutTo200(N);
+  const before = allRows(book);
+  P.recordPayment(N, { amount: 100, paidAt: '2026-12-10' }, { settings, orders: book });
+  const after = invariant(book, '(2)').rows;
+  assert.equal(monthOf(after, '2026-11'), monthOf(before, '2026-11'));
+  assert.ok(after.filter((r) => r[0].startsWith('2026-11')).every((r) => before.some((b) => JSON.stringify(b) === JSON.stringify(r))));
+});
+
+test('(3) N voided 28 Nov, then 250 received on N 5 Dec: the 28 Nov reversal stays 300, nothing added to November', () => {
+  const { N, book } = scenario();
+  N.voidedAt = '2026-11-28';
+  const nov = monthOf(allRows(book), '2026-11');
+  P.recordPayment(N, { amount: 250, paidAt: '2026-12-05' }, { settings, received: true, orders: book });
+  const st = invariant(book, '(3)');
+  assert.equal(monthOf(st.rows, '2026-11'), nov);
+  assert.deepEqual(st.rows.filter((r) => r[2] === 'Transfer reversal').map((r) => [r[0], r[5] || r[6]]), [['2026-11-28', '300.00'], ['2026-11-28', '300.00']]);
+});
+
+test('(4) N voided 28 Nov, then the carry removed 2 Dec: the reversal stays on 28 Nov; December gains no carry row', () => {
+  const { N, book } = scenario();
+  N.voidedAt = '2026-11-28';
+  const nov = monthOf(allRows(book), '2026-11');
+  const out = P.removeCarry(N, Object.assign(ctxOf(book), { now: '2026-12-02T10:00:00' }));
+  assert.ok(out.removed, 'removing a carry from a voided job is allowed: it changes no row');
+  const st = invariant(book, '(4)');
+  assert.equal(monthOf(st.rows, '2026-11'), nov);
+  assert.ok(!st.rows.some((r) => r[0].startsWith('2026-12') && /Transfer/.test(r[2])));
+});
+
+test('(b) the carry removed 20 Nov (exported), N voided 3 Dec: the reversal stays on 20 Nov; December gains no carry row', () => {
+  const { N, book } = scenario();
+  P.removeCarry(N, Object.assign(ctxOf(book), { now: '2026-11-20T10:00:00' }));
+  const nov = monthOf(allRows(book), '2026-11');
+  N.voidedAt = '2026-12-03';
+  const st = invariant(book, '(b)');
+  assert.equal(monthOf(st.rows, '2026-11'), nov);
+  assert.ok(!st.rows.some((r) => r[0].startsWith('2026-12') && /Transfer/.test(r[2])));
+});
+
+test('(a) after the excess lands on N: refund it, raise N back, or void N; the invariant holds and November never moves', () => {
+  // a1: the shop refunds the 150 V still owes back. Customer Credit goes into DEBIT (−100) while
+  // N's A/R holds the 100 credit: the total is right, each account alone looks wrong (PR body).
+  let { V, N, book } = scenario();
+  cutTo200(N);
+  let nov = monthOf(allRows(book), '2026-11', notNsInvoice);
+  P.recordRefundAfterVoid(V, { amount: 150, at: '2026-12-05', method: 'cash' }, book);
+  let st = invariant(book, 'a1 refund');
+  assert.equal(monthOf(st.rows, '2026-11', notNsInvoice), nov);
+  assert.deepEqual([st.cc, st.nCredit, st.owed], [-100, 100, 0]);
+  // a2: N's price raised back to 500: no credit on N; Customer Credit 50 = owed back 50.
+  ({ V, N, book } = scenario());
+  cutTo200(N);
+  nov = monthOf(allRows(book), '2026-11', notNsInvoice);
+  N.price = 500;
+  st = invariant(book, 'a2 raised');
+  assert.equal(monthOf(st.rows, '2026-11', notNsInvoice), nov);
+  assert.deepEqual([st.cc, st.nCredit, st.owed], [50, 0, 50]);
+  // a3: N voided 3 Dec: the 300 comes back to Customer Credit; N's A/R closes.
+  ({ V, N, book } = scenario());
+  cutTo200(N);
+  nov = monthOf(allRows(book), '2026-11', notNsInvoice);
+  N.voidedAt = '2026-12-03';
+  st = invariant(book, 'a3 voided');
+  assert.equal(monthOf(st.rows, '2026-11', notNsInvoice), nov);
+  assert.deepEqual([st.cc, st.nCredit, st.owed], [350, 0, 350]);
+});
+
+test('a carry onto a job finished LATER is booked when the job enters the export, never backdated', () => {
+  const { N, book } = scenario();
+  N.statusHistory = [{ status: 'printing', at: '2026-11-05T09:00:00' }, { status: 'completed', at: '2026-12-10T09:00:00' }];
+  const t = allRows(book).filter((r) => r[2] === 'Transfer');
+  assert.deepEqual(t.map((r) => r[0]), ['2026-12-10', '2026-12-10']);
+});
+
+test('carriesRemoved is never trimmed: an old reversal cannot vanish', () => {
+  const J = { id: 'J', carriedFrom: { jobId: 'V', amount: 1, currency: 'SAR', id: 'x0', at: '2026-01-01' } };
+  for (let i = 0; i < 60; i++) {
+    P.removeCarry(J, { settings, orders: [J], now: `2026-02-01T00:00:${String(i % 60).padStart(2, '0')}` });
+    J.carriedFrom = { jobId: 'V', amount: 1, currency: 'SAR', id: 'x' + (i + 1), at: '2026-01-01' };
+  }
+  assert.equal(J.carriesRemoved.length, 60);
+});
+
+test('every date is the SHOP\'s day: 00:30 and 23:30 in Riyadh land on the local day (a removal, a credit note)', () => {
+  const { execFileSync } = require('node:child_process');
+  const script = `
+    require(${JSON.stringify(require.resolve('../lib/order-money.js'))});
+    const P = require(${JSON.stringify(require.resolve('../lib/order-payment.js'))});
+    const { journalRowsFor } = require(${JSON.stringify(require.resolve('../lib/journal-rows.js'))});
+    const V = { id: 'V', status: 'completed', date: '2026-11-01', price: 300, currency: 'SAR', voidedAt: '2026-11-02', paidAtVoid: 300, paidAmount: 300 };
+    const N = { id: 'N', status: 'completed', date: '2026-11-05', price: 500, currency: 'SAR', creditNotes: [{ id: 'CN', amount: 10, issuedAt: '2026-12-31T22:00:00.000Z' }],
+      carriesRemoved: [{ jobId: 'V', amount: 100, currency: 'SAR', id: 'c1', at: '2026-11-06', removedAt: '2026-11-30T21:30:00.000Z' },
+                       { jobId: 'V', amount: 50, currency: 'SAR', id: 'c2', at: '2026-11-06', removedAt: '2026-11-30T20:30:00.000Z' }] };
+    const rows = journalRowsFor(N, { orders: [V, N] });
+    process.stdout.write(JSON.stringify({
+      reversals: rows.filter((r) => r[2] === 'Transfer reversal' && r[4] === 'Customer Credit').map((r) => [r[0], r[6]]),
+      credit: rows.filter((r) => r[2] === 'Credit Note').map((r) => r[0]),
+    }));`;
+  const out = JSON.parse(execFileSync(process.execPath, ['-e', script], { env: { ...process.env, TZ: 'Asia/Riyadh' } }).toString());
+  assert.deepEqual(out.reversals, [['2026-12-01', '100.00'], ['2026-11-30', '50.00']], '00:30 on 1 Dec is 1 Dec; 23:30 on 30 Nov is 30 Nov');
+  assert.ok(out.credit.every((d) => d === '2027-01-01'), '01:00 on 1 Jan is in the new quarter');
+});
+
+test('the shared vectors: every job balances, and Customer Credit + A/R credits = owed back (unless carried beyond it)', () => {
+  const V = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/pav-carry-vectors.json'), 'utf8'));
+  let checked = 0;
+  for (const c of V.cases) {
+    const book = JSON.parse(JSON.stringify(c.jobs));
+    const by = (id) => book.find((j) => j.id === id);
+    for (const a of (c.actions || [])) {
+      if (a.removeCarry) P.removeCarry(by(a.removeCarry), Object.assign({ settings, orders: book }, a.now ? { now: a.now } : {}));
+    }
+    const excess = book.some((o) => (o.voidedAt || o.creditedAt) && P.carryExcessOf(o, book) > 0.005);
+    const rows = allRows(book);
+    for (const o of book) assert.ok(balanced(rows.filter((r) => r[1] === o.id)), `${c.name}: ${o.id} balances`);
+    if (excess) continue;   // carried beyond what was owed back: flagged in the app (Fix), not a journal state
+    invariant(book, c.name);
+    checked++;
+  }
+  assert.ok(checked >= 18, `${checked} cases checked for the invariant`);
+});
+

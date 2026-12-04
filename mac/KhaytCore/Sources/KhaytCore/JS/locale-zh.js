@@ -5055,7 +5055,7 @@
   "calc.save_quote_title": "创建带编号的订单并送入生产队列",
   "an.export_report_title": "导出报表为 PDF",
   "an.accounting_title": "导出记账凭证 (CSV)",
-  "an.accounting_reimport_note": "日记账已导出。请按整个期间导入：当订单有新的变化时，转入款项的调整可能移到较晚的日期。",
+  "an.accounting_reimport_note": "日记账已导出。之前导出的行保持不变；只有在导出后编辑发票才会改变其行，请重新导入该期间。",
   "an.accounting_btn": "会计",
   "an.aged_none": "没有未收款项。",
   "an.aged_receivables": "应收账款账龄",

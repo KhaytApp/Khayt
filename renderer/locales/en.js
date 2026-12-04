@@ -5056,7 +5056,7 @@
   "calc.save_quote_title": "Creates a numbered order and sends it to the production queue",
   "an.export_report_title": "Export report as PDF",
   "an.accounting_title": "Export accounting journal (CSV)",
-  "an.accounting_reimport_note": "Journal exported. Import whole periods: a carried-money adjustment can move to a later date when something new happens to its job.",
+  "an.accounting_reimport_note": "Journal exported. Rows you exported before stay the same; only editing an invoice after exporting it changes its own rows, so re-import that period.",
   "an.accounting_btn": "Accounting",
   "an.aged_none": "Nothing outstanding.",
   "an.aged_receivables": "Aged Receivables",

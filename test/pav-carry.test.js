@@ -261,7 +261,8 @@ test('the desktop: payment dialog, journal transfer, reminders and the job page 
   // The journal: lib/journal-rows.js, fed the book by the export (test/journal-rows.test.js balances it).
   assert.match(read('renderer/integrations.js'), /KhaytJournalRows\.journalRowsFor\(o, \{[^}]*orders: printLog/);
   const jr = read('lib/journal-rows.js');
-  assert.match(jr, /OP\.effectiveCarry\(asMade, book, c\)/);
+  assert.match(jr, /OP\.carryProblemOf\(asMade, book, c\)/);
+  assert.doesNotMatch(jr, /effectiveCarry\(/, 'the journal never derives a row from what counts NOW (#3003 Fable read)');
   assert.match(jr, /'Transfer', desc, 'Customer Credit', booked, 0\)[\s\S]*'Transfer', desc, 'Accounts Receivable', 0, booked\)/);
   assert.match(read('lib/payment-reminder.js'), /function paidTowards\(order, orders\)[\s\S]*OP\.effectiveCarry\(order, orders\)/);
   assert.match(read('renderer/invoicing.js'), /R\.reminderAmount\(order, owed, settings, Date\.now\(\), client, printLog\)/);
