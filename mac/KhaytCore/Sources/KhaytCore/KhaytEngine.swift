@@ -9034,6 +9034,19 @@ public actor KhaytEngine {
     }
 
     /// The consent screen: one row per host, with the fields that go there.
+    /// The maker's own privacy policy and terms (v1.1, Figma 283:221 A/D):
+    /// `KhaytPluginManifest.policyLinks`, each an https URL or nil. `given`
+    /// false for a manifest signed before the fields existed.
+    public struct PolicyLinks: Decodable, Sendable, Equatable {
+        public let privacy: String?
+        public let terms: String?
+        public let given: Bool
+    }
+
+    public func pluginPolicyLinks(_ manifest: JSONValue) throws -> PolicyLinks {
+        try runtime.call2("globalThis.KhaytPluginManifest.policyLinks(ARG0)", [manifest], as: PolicyLinks.self)
+    }
+
     public func pluginConsentRows(_ manifest: JSONValue) throws -> [JSONValue] {
         try runtime.call2("globalThis.KhaytPluginManifest.consentRows(ARG0)", [manifest], as: [JSONValue].self)
     }

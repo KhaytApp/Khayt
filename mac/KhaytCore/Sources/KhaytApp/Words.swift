@@ -7063,6 +7063,9 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // A connector's maker's own privacy policy and terms (v1.1, Figma
+        // 283:221 A/D): the desktop shows the same lines.
+        "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",
         // The statement's period sheet (#2980, Figma 279:221): the desktop's
         // "Statement · <customer>" dialog, in its own words.
         "cl.stmt_range_title", "cl.stmt_print", "cl.stmt_period", "cl.stmt_this_month", "cl.stmt_last_3m",

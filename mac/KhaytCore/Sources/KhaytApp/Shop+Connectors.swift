@@ -181,7 +181,10 @@ extension Shop {
             replacing: installed.flatMap { Shop.plainString(Self.object($0)["version"]) },
             dev: dev,
             refreshLine: Self.refreshLine((try? await engine.pluginRefreshConsent(manifest, lang: words.language)) ?? .null,
-                                          words: words))
+                                          words: words),
+            // The maker's own privacy policy and terms, linked above what is
+            // sent (v1.1); none on a manifest signed before they existed.
+            policies: try? await engine.pluginPolicyLinks(manifest))
         return nil
     }
 
@@ -376,6 +379,9 @@ struct ConnectorOffer: Identifiable, Equatable {
     /// "Every 30 min … checks api.example.com …" (`plg.consent_refresh`), for
     /// a connector that checks open jobs on its own; nil when it never does.
     var refreshLine: String? = nil
+    /// The maker's own privacy policy and terms, linked above what is sent
+    /// (v1.1). Nil links on a manifest signed before they existed.
+    var policies: KhaytEngine.PolicyLinks? = nil
 
     struct Row: Equatable, Identifiable {
         var id: String { host }
