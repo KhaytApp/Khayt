@@ -17392,6 +17392,10 @@ public actor KhaytEngine {
         public let excess: Double
         public let carriedIn: Double
         public let carriedFrom: String?
+        /// On a job carried onto: what was carried, and why it counts for less
+        /// (`carryProblemOf`: old_missing, old_not_voided, currency, capped).
+        public let carriedAmount: Double?
+        public let problem: String?
     }
 
     /// Every job that holds money paid after a void or a carry, in ONE
@@ -17407,15 +17411,18 @@ public actor KhaytEngine {
                 var cf = o.carriedFrom && typeof o.carriedFrom === 'object';
                 if (!pav && !cf) return;
                 var inn = P.carriedInOf(o, ctx);
+                var why = cf ? P.carryProblemOf(o, rows, ctx) : null;
                 out[String(o.id)] = {
                   owedBack: pav ? P.owedBackOf(o, rows, ctx) : 0,
                   excess: pav ? P.carryExcessOf(o, rows, ctx) : 0,
                   carriedIn: inn,
-                  carriedFrom: inn > 0 ? String(o.carriedFrom.jobId) : null
+                  carriedFrom: cf ? String(o.carriedFrom.jobId) : null,
+                  carriedAmount: cf ? (Number(o.carriedFrom.amount) || 0) : null,
+                  problem: why ? String(why.reason) : null
                 };
               });
               return out;
-            })(ARG0, {settings: ARG1, clients: ARG2})
+            })(ARG0, {settings: ARG1, clients: ARG2, orders: ARG0})
             """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [String: CarryFacts].self)
     }
 
@@ -17429,6 +17436,8 @@ public actor KhaytEngine {
         public let owed: Double?
         public let from: String?
         public let to: String?
+        /// `over_due`: what the picked job still has to cover.
+        public let room: Double?
         /// Its effects by type (save, render, order_webhook, accounting).
         public let effects: [String]
         /// The webhook a job made paid by the carry owes (`event: 'paid'`).
@@ -17446,7 +17455,7 @@ public actor KhaytEngine {
               var notice = (r.notices || [])[0];
               return { order: to, refused: r.refused || null, refusedKey: notice ? notice.key : null,
                        carried: r.carried == null ? null : r.carried, owed: r.owed == null ? null : r.owed,
-                       from: r.from || null, to: r.to || null,
+                       from: r.from || null, to: r.to || null, room: r.room == null ? null : r.room,
                        effects: (r.effects || []).map(function (e) { return e.type; }),
                        webhookEffects: (r.effects || []).filter(function (e) { return e.type === 'order_webhook'; })
                          .map(function (e) { return { kind: e.type, event: e.event, newStatus: null }; }) };
@@ -17462,15 +17471,16 @@ public actor KhaytEngine {
         public let removed: JSONValue?
     }
 
-    public func removeCarry(_ job: JSONValue, settings: [String: JSONValue]) throws -> CarryRemoved {
-        try runtime.call2("(function (j, s) { var r = KhaytOrderPayment.removeCarry(j, {settings: s});"
-                        + " return { order: j, removed: r.removed || null }; })(ARG0, ARG1)",
-                          [job, .object(ruleSettings(settings))], as: CarryRemoved.self)
+    public func removeCarry(_ job: JSONValue, settings: [String: JSONValue],
+                            orders: [JSONValue] = []) throws -> CarryRemoved {
+        try runtime.call2("(function (j, s, b) { var r = KhaytOrderPayment.removeCarry(j, {settings: s, orders: b});"
+                        + " return { order: j, removed: r.removed || null }; })(ARG0, ARG1, ARG2)",
+                          [job, .object(ruleSettings(settings)), .array(orders)], as: CarryRemoved.self)
     }
 
     /// The jobs whose carries Fix takes off, newest first — `carriesToUndo`.
     public func carriesToUndo(_ order: JSONValue, orders: [JSONValue]) throws -> [String] {
-        try runtime.call2("KhaytOrderPayment.carriesToUndo(ARG0, ARG1).map(function (j) { return String(j.id); })",
+        try runtime.call2("KhaytOrderPayment.carriesToUndo(ARG0, ARG1, {orders: ARG1}).map(function (j) { return String(j.id); })",
                           [order, .array(orders)], as: [String].self)
     }
 

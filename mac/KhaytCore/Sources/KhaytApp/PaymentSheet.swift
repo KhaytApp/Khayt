@@ -205,7 +205,11 @@ struct PaymentSheet: View {
 
     private func commit() {
         let id = subject.id
-        let paid = min(max(0, amount), price)
+        // Capped at the CASH the order can take — the bill less credit notes,
+        // gift cards and a carry onto it (`cashDue`, #2981 read) — the figure
+        // the Owed line measures against, not the bill: a job a carry half
+        // settled would otherwise take its full price in cash on top.
+        let paid = min(max(0, amount), cashDue)
         let when = paidAt
         let how = method
         // The sheet closes when the payment is IN the book. It used to close

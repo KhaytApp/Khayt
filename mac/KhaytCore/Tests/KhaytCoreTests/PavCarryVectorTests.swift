@@ -91,6 +91,71 @@ struct PavCarryVectorTests {
         #expect(back["V"]?.owedBack == 300)
     }
 
+    // MARK: - #2981 second read
+
+    static let voidedV: JSONValue = .object([
+        "id": .string("V"), "status": .string("completed"), "price": .number(300), "currency": .string("SAR"),
+        "voidedAt": .string("2026-11-02"), "paidAmount": .number(300),
+        "paidAfterVoid": .object(["amount": .number(300), "refunded": .number(0)])])
+
+    @Test("a carry above what the picked job still owes is refused (over_due) with its room")
+    func overDue() async throws {
+        let engine = try KhaytEngine()
+        let small: JSONValue = .object(["id": .string("N"), "status": .string("pending"), "price": .number(100),
+                                        "currency": .string("SAR"), "paidAmount": .number(0)])
+        let done = try await engine.carryAfterVoid(from: Self.voidedV, to: small, id: "c", amount: 300, at: "2026-11-05",
+                                                   orders: [Self.voidedV, small], settings: ["currency": .string("SAR")],
+                                                   clients: [])
+        #expect(done.refused == "over_due" && done.refusedKey == "pav.carry_over_due")
+        #expect(done.room == 100)
+    }
+
+    @Test("a carry whose voided invoice left the book counts nothing, and says why")
+    func problemFacts() async throws {
+        let engine = try KhaytEngine()
+        let carried: JSONValue = .object([
+            "id": .string("N"), "status": .string("completed"), "price": .number(500), "currency": .string("SAR"),
+            "carriedFrom": .object(["jobId": .string("V"), "amount": .number(300), "currency": .string("SAR"),
+                                    "id": .string("c1"), "at": .string("2026-11-05")])])
+        let gone = try await engine.carryFacts([carried], settings: ["currency": .string("SAR")], clients: [])
+        #expect(gone["N"]?.carriedIn == 0)
+        #expect(gone["N"]?.problem == "old_missing")
+        #expect(gone["N"]?.carriedAmount == 300)
+        let fine = try await engine.carryFacts([Self.voidedV, carried], settings: ["currency": .string("SAR")], clients: [])
+        #expect(fine["N"]?.carriedIn == 300 && fine["N"]?.problem == nil)
+    }
+
+    @Test("cash due nets the carry ONLY when the book is handed in")
+    func cashDueNetsTheCarry() async throws {
+        let engine = try KhaytEngine()
+        let carried: JSONValue = .object([
+            "id": .string("N"), "status": .string("pending"), "price": .number(500), "currency": .string("SAR"),
+            "paidAmount": .number(0),
+            "carriedFrom": .object(["jobId": .string("V"), "amount": .number(300), "currency": .string("SAR"),
+                                    "id": .string("c1"), "at": .string("2026-11-05")])])
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        let withBook = try await engine.cashDue(order: carried, settings: settings, orders: [Self.voidedV, carried])
+        #expect(withBook.cash == 200, "the carry was not netted: \(withBook.cash)")
+        // No book: the carry counts 0 — the job over-asks, it never under-asks.
+        let without = try await engine.cashDue(order: carried, settings: settings)
+        #expect(without.cash == 500)
+        let owed = try await engine.owedByOrder([carried], settings: settings, clients: [], currencies: [:],
+                                                orders: [Self.voidedV, carried])
+        #expect(owed["N"] == 200)
+    }
+
+    @Test("a job a carry stamped paid does not read as owing")
+    func bookScopeCarryIsPaid() {
+        let carried: JSONValue = .object([
+            "id": .string("N"), "status": .string("completed"), "price": .number(500), "paidAmount": .number(200),
+            "paymentStatus": .string("paid"),
+            "carriedFrom": .object(["jobId": .string("V"), "amount": .number(300)])])
+        #expect(!BookScope.mayOwe(carried))
+        guard case .object(var short) = carried else { return }
+        short["carriedFrom"] = .object(["jobId": .string("V"), "amount": .number(100)])
+        #expect(BookScope.mayOwe(.object(short)), "a 'paid' its own figures contradict must still travel")
+    }
+
     @Test("a carry onto a job in another currency is refused and names both")
     func carryCurrency() async throws {
         let engine = try KhaytEngine()

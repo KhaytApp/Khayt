@@ -75,6 +75,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// (`carriedInOf`), and the job it came from. 0 / nil otherwise.
     var carriedIn: Double = 0
     var carriedFromJob: String? = nil
+    /// What was carried onto this job, and — when it counts for less
+    /// (`carryProblemOf`) — why: old_missing, old_not_voided, currency, capped.
+    var carriedAmount: Double = 0
+    var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double
     /// What the product's components (a box, magnets) cost when the job was

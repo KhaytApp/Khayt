@@ -450,18 +450,30 @@ struct JobDetail: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            // On the job money was CARRIED ONTO: said, with its way back.
-            if job.carriedIn > 0.004 {
-                HStack {
-                    Text(shop.words.callIt("pav.carried_from", [
-                        "ref": .string(job.carriedFromJob.map { shop.reference(ofJob: $0) } ?? ""),
-                    ]))
-                    .font(.callout).foregroundStyle(.secondary)
-                    Spacer()
-                    Text(Money.text(job.carriedIn, job.currency)).monospacedDigit().foregroundStyle(.secondary)
-                    if shop.canReverseInvoices {
-                        Button(shop.words.callIt("pav.carry_remove")) { Task { await shop.removeCarry(job.id) } }
-                            .controlSize(.small)
+            // On the job money was CARRIED ONTO: said, with its way back — and,
+            // when it counts for less than was carried (#2981 second read,
+            // `carryProblemOf`), why, in the desktop's words.
+            if job.carriedFromJob != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(shop.words.callIt("pav.carried_from", [
+                            "ref": .string(job.carriedFromJob.map { shop.reference(ofJob: $0) } ?? ""),
+                        ]))
+                        .font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(Money.text(job.carriedIn, job.currency)).monospacedDigit().foregroundStyle(.secondary)
+                        if shop.canReverseInvoices {
+                            Button(shop.words.callIt("pav.carry_remove")) { Task { await shop.removeCarry(job.id) } }
+                                .controlSize(.small)
+                        }
+                    }
+                    if let problem = job.carryProblem {
+                        Text(shop.words.callIt("pav.carry_cant_" + problem, [
+                            "amount": .string(Money.text(job.carriedAmount, job.currency)),
+                            "counts": .string(Money.text(job.carriedIn, job.currency)),
+                        ]))
+                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

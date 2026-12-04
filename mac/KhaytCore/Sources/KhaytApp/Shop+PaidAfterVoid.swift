@@ -174,7 +174,8 @@ extension Shop {
         guard permitted("invoicing", "edit") else { return false }
         let wrote = await writeToOneOrder(id, named: words.callIt("pav.carry_remove"),
                                           as: .person("invoicing", "edit")) { order, engine, root in
-            let out = try await engine.removeCarry(order, settings: Self.settings(root))
+            let out = try await engine.removeCarry(order, settings: Self.settings(root),
+                                                   orders: Self.rows(root, "printLog"))
             guard out.removed != nil else { throw MoveRefused(sentence: self.words.callIt("pav.carry_bad")) }
             return OneOrderEdit(order: out.order)
         }
@@ -207,7 +208,7 @@ extension Shop {
                 var changed: [JSONValue] = []
                 for jobId in try await engine.carriesToUndo(voided, orders: book) {
                     guard let job = book.first(where: { Self.recordId($0) == jobId }) else { continue }
-                    let out = try await engine.removeCarry(job, settings: settings)
+                    let out = try await engine.removeCarry(job, settings: settings, orders: book)
                     if out.removed != nil { changed.append(out.order); removed += 1 }
                 }
                 guard !changed.isEmpty else { return }

@@ -7042,6 +7042,10 @@ final class Words {
         "pav.carry_none", "pav.carry_bad", "pav.carry_already", "pav.carry_not_open", "pav.carry_currency",
         "pav.carried", "pav.carry_excess", "pav.carry_fix", "pav.carry_fixed", "pav.carried_from",
         "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry",
+        // …and the second read's: a carry over what the job still owes, and
+        // why a carry counts for less (`carryProblemOf`).
+        "pav.carry_over_due", "pav.carry_cant_capped", "pav.carry_cant_old_missing",
+        "pav.carry_cant_old_not_voided", "pav.carry_cant_currency", "pav.carry_cant_no_book",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form

@@ -1973,6 +1973,8 @@ final class Shop {
             job.carryExcess = f.excess
             job.carriedIn = f.carriedIn
             job.carriedFromJob = f.carriedFrom
+            job.carriedAmount = f.carriedAmount ?? 0
+            job.carryProblem = f.problem
         }
     }
 
