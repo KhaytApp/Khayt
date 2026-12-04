@@ -100,6 +100,45 @@ test('the store: at most `max`, the oldest finished dropped first, one in flight
   assert.equal(s.begin('pin', 'c', 'h').state, 'replay');
 });
 
+test('money writes: the shared vectors, and keptFor', () => {
+  for (const v of V.money) {
+    assert.equal(I.isMoney(v.method, v.path), v.money, `${v.method} ${v.path}`);
+    assert.equal(I.keptFor(v.method, v.path), v.money ? I.MONEY_TTL_MS : I.TTL_MS);
+  }
+  assert.equal(I.MONEY_TTL_MS, 48 * 60 * 60 * 1000);
+});
+
+test('the store: a payment key is kept 48 h, an ordinary one 10 minutes (#2975 read)', () => {
+  let t = 0;
+  const s = I.createStore({ now: () => t });
+  const pay = I.keyOf('POST', '/api/orders/A1/payment', 'pay-1');
+  const exp = I.keyOf('POST', '/api/expense', 'exp-1');
+  const job = I.keyOf('POST', '/api/orders', 'job-1');
+  for (const k of [pay, exp, job]) { s.begin('device:d', k, 'h'); s.finish('device:d', k, 201, k); }
+  // 11 minutes on, after an app restart: the payment and the expense replay; the job's key is gone
+  t = 11 * 60 * 1000;
+  assert.equal(s.begin('device:d', pay, 'h').state, 'replay', 'a payment retried at 11 minutes ran again');
+  assert.equal(s.begin('device:d', exp, 'h').state, 'replay');
+  assert.equal(s.begin('device:d', job, 'h').state, 'new');
+  t = I.MONEY_TTL_MS - 1;
+  assert.equal(s.begin('device:d', pay, 'h').state, 'replay');
+  t = I.MONEY_TTL_MS + 1;
+  assert.equal(s.begin('device:d', pay, 'h').state, 'new', 'kept past 48 h');
+});
+
+test('the store: money keys are their own pool, so ordinary traffic cannot push one out', () => {
+  const s = I.createStore({ now: () => 0, max: 3, moneyMax: 2 });
+  const pay = (n) => I.keyOf('POST', `/api/orders/J${n}/payment`, `p${n}`);
+  s.begin('pin', pay(1), 'h'); s.finish('pin', pay(1), 201, '1');
+  for (const k of ['a', 'b', 'c', 'd', 'e']) { s.begin('pin', k, 'h'); s.finish('pin', k, 201, k); }
+  assert.equal(s.begin('pin', pay(1), 'h').state, 'replay', 'five ordinary keys evicted a payment');
+  assert.equal(s.begin('pin', 'b', 'h').state, 'new', 'the ordinary pool kept more than its cap');
+  // and the money pool has its own cap, oldest finished first
+  for (const n of [2, 3]) { s.begin('pin', pay(n), 'h'); s.finish('pin', pay(n), 201, String(n)); }
+  assert.equal(s.begin('pin', pay(1), 'h').state, 'new', 'the money pool kept more than its cap');
+  assert.equal(s.begin('pin', pay(3), 'h').state, 'replay');
+});
+
 // ── over HTTP, on the real server ──
 
 const { registerLanServer } = require(path.join(ROOT, 'lib/lan-server.js'));

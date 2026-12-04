@@ -198,6 +198,47 @@ final class MacDeltaReplyTests: XCTestCase {
         XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer", 1))
     }
 
+    /// #2933 follow-up: per record. Two edits: the cloud's copy outranks the
+    /// first (said by the round), and only the Mac's copy outranks the
+    /// second (the cloud took it). A loss said for one does not hide the
+    /// other: both are said, neither twice.
+    func testSignedInALossTheCloudSaidDoesNotHideAnother() async throws {
+        func row(_ id: String, _ notes: String, rev: Double, at: String? = nil) -> [String: JSONValue] {
+            var r: [String: JSONValue] = ["id": .string(id), "name": .string("Sara"), "notes": .string(notes),
+                                          "rev": .number(rev)]
+            if let at { r["updatedAt"] = .string(at) }
+            return r
+        }
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR")]),
+            "clients": .array([.object(row("C-1", "blue", rev: 1)), .object(row("C-2", "blue", rev: 1))]),
+        ], scope: nil)
+        for id in ["C-1", "C-2"] { try book.updateRecord(collection: "clients", id: id) { $0["notes"] = .string("red") } }
+        let firstNewer = row("C-1", "green", rev: 9)
+        let secondOnMac = row("C-2", "green", rev: 1, at: "2099-01-01T00:00:00.000Z")
+        let taken = BookScope.take(from: ["settings": .object(["currency": .string("SAR")]),
+                                          "clients": .array([.object(firstNewer), .object(secondOnMac)])])
+        DeltaMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+        DeltaMac.reply = #"{"applied":0,"skipped":2,"removed":0,"dropped":0}"#
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        let fake = CloudSyncTests.FakeCloud(dek: key)
+        try fake.setBase(["settings": .object(["currency": .string("SAR")]),
+                          "clients": .array([.object(firstNewer), .object(row("C-2", "blue", rev: 1))])], rev: 1)
+        let api = client()
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: "owner", seenRev: nil))
+        api.cloudFetchForTesting = { try fake.answer($0) }
+        defer { api.setCloudForTesting(nil); restore() }
+        do {
+            try await api.sendPendingChanges()
+            XCTFail("two edits the Mac outranked read as delivered")
+        } catch {}
+        XCTAssertTrue(DeltaMac.asked.contains("GET /api/store"))
+        XCTAssertEqual(api.notKeptCount, 2, "the cloud's loss hid the Mac's, or one was counted twice")
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
     /// #2933 D1: the Mac's newer copy has not reached the cloud yet (the Mac
     /// merges about every 15 minutes). The cloud round takes the edit and
     /// marks it delivered; the Mac's pull then shows it was outranked: said,

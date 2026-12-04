@@ -71,7 +71,9 @@ final class OutboxDelivery {
     var defaults: UserDefaults = .standard
 
     private var watch: AnyCancellable?
-    private var lastCount = 0
+    /// Nil until the outbox has been counted for real: the 0 a cold launch
+    /// starts with, and the launch count itself, are not "a new edit" (N4).
+    private var lastCount: Int?
     /// Bumped whenever the outbox grows: a new edit (N2).
     private var grew = 0
 
@@ -79,8 +81,9 @@ final class OutboxDelivery {
         deliver = { [weak api] in await api?.deliverPending() }
         waiting = { [weak api] in api?.sendablePending ?? 0 }
         recount = { [weak api] in await api?.refreshPendingCount() }
-        // The count is real from launch on, not only after a first edit (N1).
-        Task { await recount() }
+        // The count is real from launch on, not only after a first edit (N1),
+        // and is where "grew" is measured from.
+        Task { await seed() }
         watch = api.$pendingCount.removeDuplicates().sink { [weak self] count in
             MainActor.assumeIsolated { self?.countChanged(count) }
         }
@@ -135,20 +138,27 @@ final class OutboxDelivery {
     /// backoff starts again and the refresh is withdrawn; grown (a new edit),
     /// the backoff starts again too.
     func countChanged(_ count: Int) {
-        defer { lastCount = count }
+        guard let last = lastCount else { return }
+        lastCount = count
         if count == 0 {
             defaults.set(0, forKey: Self.stepKey)
-            if lastCount > 0 { cancel() }
-        } else if count > lastCount {
+            if last > 0 { cancel() }
+        } else if count > last {
             grew += 1
             defaults.set(0, forKey: Self.stepKey)
         }
     }
 
+    /// Counts the outbox and, the first time, takes that as the starting point.
+    func seed() async {
+        await recount()
+        if lastCount == nil { lastCount = waiting() }
+    }
+
     /// The background refresh. SwiftUI cancels it when iOS's time runs out,
     /// and the cancellation reaches the round's requests (`deliverPending`).
     func backgroundRefresh(now: Date = Date()) async {
-        await recount()
+        await seed()
         guard waiting() > 0 else { cancel(); return }
         askForRefresh(now: now)
         await sendAndSettle(now: now)

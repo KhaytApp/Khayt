@@ -149,8 +149,10 @@ final class OutboxDeliveryTests: XCTestCase {
 
     /// #2942 read, N2: the backoff starts again when the outbox drains from
     /// any path, and when a new edit is made.
-    func testTheBackoffStartsAgainOnADrainOrANewEdit() {
+    func testTheBackoffStartsAgainOnADrainOrANewEdit() async {
         let d = delivery()
+        left = 1
+        await d.seed()
         defaults.set(3, forKey: OutboxDelivery.stepKey)
         d.countChanged(2)
         XCTAssertEqual(defaults.integer(forKey: OutboxDelivery.stepKey), 0, "a new edit")
@@ -160,6 +162,18 @@ final class OutboxDeliveryTests: XCTestCase {
         d.countChanged(0)
         XCTAssertEqual(defaults.integer(forKey: OutboxDelivery.stepKey), 0, "drained in the foreground")
         XCTAssertEqual(withdrawn, 1)
+    }
+
+    /// #2942 read, N4: a cold launch's first count is where growth is
+    /// measured from, not a new edit — the backoff keeps its step.
+    func testTheLaunchCountIsNotANewEdit() async {
+        let d = delivery()
+        defaults.set(3, forKey: OutboxDelivery.stepKey)
+        d.countChanged(0)   // the published 0 before anything was counted
+        left = 4
+        await d.seed()
+        d.countChanged(4)
+        XCTAssertEqual(defaults.integer(forKey: OutboxDelivery.stepKey), 3)
     }
 
     /// N2: an edit made while a round runs is not "nothing went".
@@ -310,6 +324,38 @@ final class DeliverOnceTests: XCTestCase {
         _ = await (b, c)
         await first.value
         XCTAssertEqual(OnceMac.attempts, 2, "a round each instead of one follow-up")
+    }
+
+    /// #2942 read, N4: a failed read of the outbox is not an empty one.
+    func testAFailedCountKeepsTheLastCount() async throws {
+        let api = try client()
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 1)
+        try Data("not json".utf8).write(to: dir.appending(path: "khayt-store.json"))
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 1, "a failed read published 0")
+    }
+
+    /// #2942 read, N5: one caller giving up (a screen's task torn down)
+    /// does not cancel the round another is waiting on.
+    func testOneCallerCancelledLeavesTheRoundForTheOthers() async throws {
+        let api = try client()
+        OnceMac.delay = 0.3
+        OnceMac.failNext = 1
+        // A round in flight (it will fail); the screen and the save both join
+        // the one follow-up queued behind it.
+        let first = Task { await api.deliverPending() }
+        try await Task.sleep(for: .milliseconds(50))
+        let screen = Task { await api.deliverPending() }
+        try await Task.sleep(for: .milliseconds(20))
+        let save = Task { await api.deliverPending() }
+        try await Task.sleep(for: .milliseconds(20))
+        screen.cancel()
+        await save.value
+        await screen.value
+        await first.value
+        XCTAssertEqual(OnceMac.sends, 1, "the follow-up the save waited on was cancelled with the screen")
+        XCTAssertEqual(api.pendingCount, 0)
     }
 
     /// D2: cancelling the caller cancels the request and ends the round.

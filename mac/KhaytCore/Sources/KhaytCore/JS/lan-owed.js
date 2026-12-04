@@ -318,6 +318,7 @@
   function outcomeClass(outcome) {
     var o = outcome || {};
     if (o.kind === 'blocked') return 'blocked';
+    if (o.kind === 'config') return 'config';
     if (o.kind === 'status' && SendRetry.isPermanentStatus(Number(o.status))) return 'permanent';
     return 'retry';
   }
@@ -332,8 +333,11 @@
 
   function lastOf(outcome, nowMs) {
     var o = outcome || {};
-    var last = { kind: o.kind === 'status' || o.kind === 'network' || o.kind === 'blocked' ? o.kind : 'network', at: iso(nowMs) };
+    var last = { kind: o.kind === 'status' || o.kind === 'network' || o.kind === 'blocked' || o.kind === 'config' ? o.kind : 'network', at: iso(nowMs) };
     if (last.kind === 'status' && isFinite(Number(o.status))) last.status = Number(o.status);
+    // The server's own short line (an email server's "550 5.1.1 no such user"), so the shop is shown
+    // why it was not sent (#2937 read). At most 200 characters; never a secret (a reply line).
+    if (typeof o.error === 'string' && o.error.trim()) last.error = o.error.trim().slice(0, 200);
     return last;
   }
 
@@ -369,11 +373,25 @@
         // Waits on the gate: no try used, no clock started, no due time.
         r.last = last;
         r.waitingOnGate = true;
+        delete r.waitingOnConfig;
+        delete r.nextAt;
+        e.retry = r;
+        return e;
+      }
+      if (cls === 'config') {
+        // Refused for the shop's settings (an email server's 5xx at its greeting, EHLO, STARTTLS,
+        // AUTH or MAIL FROM: a password that expired): every message alike, until they are fixed.
+        // Waits as the gate does: no try used, no clock started, no due time; the window tries
+        // again when the settings change, and once at launch (#2937 read).
+        r.last = last;
+        r.waitingOnConfig = true;
+        delete r.waitingOnGate;
         delete r.nextAt;
         e.retry = r;
         return e;
       }
       delete r.waitingOnGate;
+      delete r.waitingOnConfig;
       if (cls === 'permanent') {
         e.failed = { at: iso(now), reason: 'permanent', last: last };
         delete e.retry;
@@ -398,6 +416,11 @@
     return !!(effect && !effect.failed && effect.retry && effect.retry.waitingOnGate);
   }
 
+  /** Held for the shop's settings (see recordFailure): tried again when they change. */
+  function isWaitingOnConfig(effect) {
+    return !!(effect && !effect.failed && effect.retry && effect.retry.waitingOnConfig);
+  }
+
   /** A send (a customer message or a webhook): what must never be sent twice. */
   function isSendEffect(effect) {
     return !!(effect && isSend(effect.type));
@@ -416,7 +439,7 @@
     var best = null;
     pending(settings).forEach(function (en) {
       en.effects.forEach(function (e) {
-        if (!e || e.failed || !e.retry || e.retry.waitingOnGate) return;   // the gate, not a clock
+        if (!e || e.failed || !e.retry || e.retry.waitingOnGate || e.retry.waitingOnConfig) return;   // the gate or the settings, not a clock
         var t = msOf(e.retry.nextAt);
         if (t != null && (best == null || t < best)) best = t;
       });
@@ -435,6 +458,39 @@
     return out;
   }
 
+  /**
+   * What the shop is shown of the outbox (#2937 read; Settings › Internet use): the messages held for
+   * the email settings (one count, with the server's last line), and every send given up, newest
+   * first: [{ id, orderId, transition, type, status, reason, at, error, httpStatus }].
+   */
+  function owedReport(settingsOrPending) {
+    var list = Array.isArray(settingsOrPending) ? settingsOrPending
+      : pending(settingsOrPending);
+    var held = { count: 0, error: '' };
+    var failed = [];
+    list.forEach(function (en) {
+      if (!en || !Array.isArray(en.effects)) return;
+      en.effects.forEach(function (e) {
+        if (!e || !isSend(e.type)) return;
+        if (isWaitingOnConfig(e)) {
+          held.count++;
+          var le = e.retry && e.retry.last && e.retry.last.error;
+          if (le && !held.error) held.error = String(le);
+          return;
+        }
+        if (!e.failed) return;
+        var last = e.failed.last || {};
+        failed.push({
+          id: e.id, orderId: en.orderId, transition: en.transition, type: e.type, status: e.status || null,
+          reason: e.failed.reason || 'permanent', at: e.failed.at || null,
+          error: last.error ? String(last.error) : '', httpStatus: last.kind === 'status' && isFinite(Number(last.status)) ? Number(last.status) : null,
+        });
+      });
+    });
+    failed.sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+    return { configHeld: held, failed: failed };
+  }
+
   /** The shop's "Send again": the failure and the retry state cleared, so it is due now. */
   function sendAgain(settings, id) {
     return mapEffect(settings, id, function (e) { delete e.failed; delete e.retry; return e; });
@@ -444,7 +500,8 @@
     RETRY_DELAYS_MS: RETRY_DELAYS_MS, RETRY_EVERY_MS: RETRY_EVERY_MS, GIVE_UP_MS: GIVE_UP_MS,
     outcomeClass: outcomeClass, retryDelayMs: retryDelayMs, recordFailure: recordFailure,
     isDue: isDue, nextDueAt: nextDueAt, failedList: failedList, sendAgain: sendAgain,
-    isWaitingOnGate: isWaitingOnGate, isSendEffect: isSendEffect, entryIdOf: entryIdOf, recordOwed: recordOwed,
+    isWaitingOnGate: isWaitingOnGate, isWaitingOnConfig: isWaitingOnConfig, isSendEffect: isSendEffect, owedReport: owedReport,
+    entryIdOf: entryIdOf, recordOwed: recordOwed,
     MESSAGES_AT_LEAST_ONCE: MESSAGES_AT_LEAST_ONCE, CAP: CAP,
     isOwed: isOwed, transitionOf: transitionOf, kindOf: kindOf, effectId: effectId,
     record: record, markDone: markDone, pending: pending, markBeforeSend: markBeforeSend,

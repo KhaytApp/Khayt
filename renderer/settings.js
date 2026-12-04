@@ -143,6 +143,10 @@ function renderEmailNotificationSettings() {
       triggers:   [...el.querySelectorAll('.email-trigger-cb:checked')].map(cb => cb.dataset.trigger),
     };
     saveAll();
+    // Emails held because the server refused the old settings go now, not at the next phone move or
+    // launch (#2937 read): the changed settings are what the drain tries them with.
+    if (typeof KhaytLanOwedDrain !== 'undefined' && KhaytLanOwedDrain.retryConfigHeld) KhaytLanOwedDrain.retryConfigHeld();
+    if (typeof drainLanOwed === 'function') drainLanOwed();
     toast(t('common.save'), 'success');
   });
 
