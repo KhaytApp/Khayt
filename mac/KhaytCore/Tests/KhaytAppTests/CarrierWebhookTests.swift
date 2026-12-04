@@ -153,6 +153,9 @@ struct CarrierWebhookTests {
         let signature = LanServer.webhookSignature(Data(body.utf8), secret: CarrierWebhookTests.secret)
         #expect(!saved.contains(signature), "the file stores a replayable signature")
         #expect(saved.contains(LanServer.seenKey(signature)))
+        // Owner-only, as the book (#2987 read): `.atomic` made it 0644.
+        let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+        #expect(mode == 0o600, "the seen file is \(String(mode ?? 0, radix: 8)), readable by others")
     }
 
     @Test("the window is thirty days and ten thousand deliveries")
