@@ -24,7 +24,7 @@ struct LibraryInspector: View {
     let shop: Shop
     @State private var setups: KhaytEngine.PrintSetups?
     @State private var versions: KhaytEngine.PrintVersions?
-    @State private var parts: KhaytEngine.PrintParts?
+    @State private var parts: PrintFileParts.Summary?
     @State private var summary: ModelSummary?
     /// The model whose bought-licence proof is being edited.
     @State private var proofFor: LibraryFile?
@@ -1331,7 +1331,7 @@ struct VersionsSection: View {
 /// modelled a record as exactly one file, so a kit downloaded as ten STLs read
 /// as a single entry with nine files quietly missing from it.
 struct PartsSection: View {
-    let parts: KhaytEngine.PrintParts
+    let parts: PrintFileParts.Summary
     let shop: Shop
 
     var body: some View {
