@@ -546,7 +546,9 @@
         lines.push({ date: dayOf(e.at) || dayOf(o.paidAt) || date, kind: 'payment', order: o, amount: -amt, combined: e.combined });
       }
     } else if (paidRaw > 0.005) {
-      let d = dayOf(o.paidAt) || date;
+      // On a voided job, the day the money before the void came in (paidAtVoidAt, kept by the void),
+      // since a receipt after the void moves paidAt; an older record falls back as before.
+      let d = (reversed && dayOf(o.paidAtVoidAt)) || dayOf(o.paidAt) || date;
       if (reversedDay && d > reversedDay) d = reversedDay;
       lines.push({ date: d, kind: 'payment', order: o, amount: -base(paidRaw), combined: true });
     }

@@ -300,3 +300,21 @@ test('#2981: money carried onto a job is a dated "Carried from" line on it; it c
   assert.match(html, /\[cl\.stmt_line_carry:V\]|\[cl\.stmt_line_carry\]/);
 });
 
+test('LOW: money paid before a void is dated on the day it came in (paidAtVoidAt), even after a receipt moved paidAt', () => {
+  const c = ctx();
+  const R = require('../lib/invoice-reversal.js');
+  // 400 paid 1 Nov on a 500 job (no payment log), voided 2 Nov, 300 more received online 3 Dec.
+  const o = { id: 'PV', clientId: 'C1', status: 'completed', date: '2026-10-25', price: 500, currency: 'SAR', paidAmount: 400, paidAt: '2026-11-01' };
+  R.voidInvoice(o, { now: '2026-11-02T10:00:00' });
+  P.recordPayment(o, { amount: 700, paidAt: '2026-12-03' }, { settings: c.settings, received: true, orders: [o] });
+  delete o.paymentLog;
+  assert.equal(o.paidAt, '2026-12-03');
+  const pay = SD.jobLedgerLines(o, c).filter((l) => l.kind === 'payment');
+  assert.deepEqual(pay.map((l) => [l.date, l.amount]), [['2026-11-01', -400]]);
+  // A statement ending the day before the void: 500 invoiced, 400 paid, 100 owing (it read 500).
+  const L = SD.statementLedger('C1', [o], c, { to: '2026-11-01' });
+  assert.equal(L.closing, 100);
+  // And all time still closes on Owing.
+  assert.equal(SD.statementLedger('C1', [o], c, {}).closing, owing([o], c));
+});
+
