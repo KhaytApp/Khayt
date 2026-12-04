@@ -285,6 +285,18 @@ struct JobTitleCell: View {
                     .lineLimit(1).fixedSize()
                     .help(shop.words.callIt("oe.non_business"))
             }
+            // MONEY PAID AFTER A VOID, still owed back (Figma 220:151 B): the
+            // desktop's red flag, in its words, so the row says it before the
+            // job is opened. Never truncated, like "Own print".
+            if job.paidAfterVoid != nil {
+                Text(shop.words.callIt("log.paid_after_void"))
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Capsule().fill(Khayt.late.opacity(0.15)))
+                    .foregroundStyle(Khayt.late)
+                    .lineLimit(1).fixedSize()
+                    .help(shop.words.callIt("inv.paid_after_void"))
+            }
             if let matchedLot {
                 Text(shop.words.callIt("mac.lot_label", ["lot": .string(matchedLot)]))
                     .font(.caption2).foregroundStyle(.secondary)
@@ -474,6 +486,17 @@ struct NewJobButton: ToolbarContent {
                 Button(shop.words.callIt("waiting.title") + " (\(shop.intakeOpenCount))",
                        systemImage: "tray.full") { shop.showingIntake = true }
                     .help(shop.words.callIt("waiting.title"))
+            }
+        }
+        // "Paid after void" (Figma 220:151 B, the desktop's log filter): every
+        // job with money received after a void still owed back. Only while
+        // there is one — or while it is on, so it can always be turned off.
+        if shop.paidAfterVoidOnly || shop.orders.contains(where: { $0.paidAfterVoid != nil }) {
+            ToolbarItem {
+                Toggle(isOn: Binding(get: { shop.paidAfterVoidOnly }, set: { shop.paidAfterVoidOnly = $0 })) {
+                    Label(shop.words.callIt("log.paid_after_void"), systemImage: "arrow.uturn.backward.circle")
+                }
+                .help(shop.words.callIt("inv.paid_after_void"))
             }
         }
     }

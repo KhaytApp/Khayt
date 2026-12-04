@@ -38,10 +38,11 @@ struct CloudSync {
     let book: CompanionBook
     let engine: KhaytEngine
     var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
-    /// Told how many of this phone's unsent edits a pull replaced with the
-    /// cloud's copy (`BookReader.notKept`), so the phone can say so as it does
-    /// for the Mac's pull (#2914 follow-up).
-    var notKept: (Int) -> Void = { _ in }
+    /// Told which of this phone's unsent edits (`collection/id`) a pull
+    /// replaced with the cloud's copy (`BookReader.notKeptKeys`), so the phone
+    /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
+    /// the same record twice (#2933 follow-up).
+    var notKept: (Set<String>) -> Void = { _ in }
     /// Called when a whole pull adopted ANOTHER shop over the book.
     var switchedShop: () -> Void = {}
 
@@ -242,7 +243,7 @@ struct CloudSync {
             // "Use this shop instead": the book is another shop's now. Edits
             // the old shop did not keep are not this shop's to report, and
             // the count so far goes with it (#2933 D3).
-            if override { switchedShop() } else if lost > 0 { notKept(lost) }
+            if override { switchedShop() } else if !lost.isEmpty { notKept(lost) }
             let book = book
             _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
             s.seenRev = reply.rev
@@ -277,19 +278,19 @@ struct CloudSync {
         // swapped in only if nothing was written here while the engine folded.
         // See `CompanionBook.swap`.
         var folded: KhaytEngine.Folded?
-        var lost = 0
+        var lost: Set<String> = []
         let before = book.baseline() ?? [:]
         for _ in 1...3 {
             let local = try book.read()
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
             // This phone's unsent edits that the cloud's newer copy replaced in
             // the fold. With no baseline, only those noted as edited (N1).
-            var replaced = 0
+            var replaced: Set<String> = []
             let only = BookReader.countable(baseline: before, held: book.baseRevs())
             if only?.isEmpty != true {
                 let outbox = try await BookReader.outbox(engine, local: local, server: before)
                 if !outbox.isEmpty {
-                    replaced = BookReader.notKept(outbox, baseline: before, result: attempt.store, only: only)
+                    replaced = BookReader.notKeptKeys(outbox, baseline: before, result: attempt.store, only: only)
                 }
             }
             // A change carries the whole record, file paths and all: off again.
@@ -298,7 +299,7 @@ struct CloudSync {
             }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
-        if lost > 0 { notKept(lost) }
+        if !lost.isEmpty { notKept(lost) }
         // …and into the baseline, so none of it reads as pending.
         if let baseline = book.baseline() {
             let seen = try await engine.foldDeltas(base: baseline, deltas: forBook)

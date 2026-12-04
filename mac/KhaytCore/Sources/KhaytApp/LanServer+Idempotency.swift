@@ -26,6 +26,11 @@ import Foundation
 //   in flight   409 idempotency_in_flight, Retry-After: 1
 //   kept        10 minutes from the first answer; memory only (a restart
 //               forgets); 2000 at most, the oldest FINISHED one goes first
+//   money       (Dec 4, #2975 read) a write that adds money each time it
+//               runs — a job's payment, a new expense (`lib/lan-idempotency.js
+//               MONEY_ACTIONS`) — is kept 48 h, in its own pool of 500: a phone
+//               that lost a payment's answer and retried after an app
+//               restart, 11 minutes on, ran it again
 
 /// One server's keys. Main actor, as the server is.
 @MainActor
@@ -34,18 +39,31 @@ final class LanIdempotencyStore {
         let fingerprint: String
         var answer: LanServer.Response?
         var finishedAt: Date?
+        /// A money write's key: kept `moneyKeep`, counted against `moneyCap`.
+        var money = false
     }
 
     static let keep: TimeInterval = 600
     static let cap = 2000
+    /// `lib/lan-idempotency.js MONEY_TTL_MS` and `MONEY_MAX`.
+    static let moneyKeep: TimeInterval = 48 * 3600
+    static let moneyCap = 500
 
     private(set) var entries: [String: Entry] = [:]
     private var order: [String] = []
 
-    /// Forget what has outlived `keep`.
+    /// Whether an id (`scope|METHOD path key`) is a money write's.
+    static func isMoneyId(_ id: String) -> Bool {
+        let tail = id.split(separator: "|", maxSplits: 1).last.map(String.init) ?? id
+        let parts = tail.split(separator: " ", omittingEmptySubsequences: false)
+        guard parts.count >= 3 else { return false }
+        return LanServer.isMoneyWrite(method: String(parts[0]), path: String(parts[1]))
+    }
+
+    /// Forget what has outlived its keep: 48 h for money, 10 minutes else.
     func sweep(now: Date) {
         for (id, e) in entries {
-            if let done = e.finishedAt, now.timeIntervalSince(done) > Self.keep {
+            if let done = e.finishedAt, now.timeIntervalSince(done) > (e.money ? Self.moneyKeep : Self.keep) {
                 entries[id] = nil
                 order.removeAll { $0 == id }
             }
@@ -61,17 +79,23 @@ final class LanIdempotencyStore {
             if let answer = e.answer { return .replay(answer) }
             return .inFlight
         }
-        entries[id] = Entry(fingerprint: fingerprint, answer: nil, finishedAt: nil)
+        let money = Self.isMoneyId(id)
+        entries[id] = Entry(fingerprint: fingerprint, answer: nil, finishedAt: nil, money: money)
         order.append(id)
-        // Over the cap: the oldest FINISHED entries go, never one in flight.
-        var i = 0
-        while entries.count > Self.cap, i < order.count {
-            let old = order[i]
-            if entries[old]?.finishedAt != nil, old != id {
-                entries[old] = nil
-                order.remove(at: i)
-            } else {
-                i += 1
+        // Each pool over its cap: the oldest FINISHED entries of THAT pool go,
+        // never one in flight — so ordinary traffic cannot push a payment out.
+        for (pool, cap) in [(false, Self.cap), (true, Self.moneyCap)] {
+            var count = entries.values.filter { $0.money == pool }.count
+            var i = 0
+            while count > cap, i < order.count {
+                let old = order[i]
+                if let e = entries[old], e.money == pool, e.finishedAt != nil, old != id {
+                    entries[old] = nil
+                    order.remove(at: i)
+                    count -= 1
+                } else {
+                    i += 1
+                }
             }
         }
         return .run
@@ -113,6 +137,15 @@ extension LanServer {
         if let (id, rest) = restSegment(path, under: "/api/machines/care/"), !id.isEmpty {
             return rest == "done" || rest == "defer"
         }
+        return false
+    }
+
+    /// `lib/lan-idempotency.js isMoney`: a write that adds money each time it
+    /// runs — a job's payment, or a new expense. Its key is kept 48 h.
+    nonisolated static func isMoneyWrite(method: String, path: String) -> Bool {
+        guard ["POST", "PATCH", "PUT", "DELETE"].contains(method.uppercased()) else { return false }
+        if path == "/api/expense" { return true }
+        if let (id, rest) = restSegment(path, under: "/api/orders/"), !id.isEmpty { return rest == "payment" }
         return false
     }
 

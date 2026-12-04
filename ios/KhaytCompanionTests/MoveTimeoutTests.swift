@@ -7,7 +7,12 @@ import XCTest
 /// asks the Mac what the job says now, and never calls a saved move a failure.
 @MainActor
 final class MoveTimeoutTests: XCTestCase {
-    override func setUp() { SlowMac.reset() }
+    override func setUp() {
+        SlowMac.reset()
+        KhaytAPIClient.moveRecheckPause = .milliseconds(10)
+    }
+
+    override func tearDown() { KhaytAPIClient.moveRecheckPause = .milliseconds(1500) }
 
     private func client() -> (KhaytAPIClient, () -> Void) {
         let s = ConnectionSettings()
@@ -33,6 +38,19 @@ final class MoveTimeoutTests: XCTestCase {
         SlowMac.log = #"[{"id":"J-1","status":"completed"}]"#
         try await api.updateOrderStatus(orderId: "J-1", status: "completed")
         XCTAssertEqual(SlowMac.paths.last, "GET /api/orders")
+    }
+
+    /// Review Dec 2, L18: the re-read answered before the slow write saved.
+    /// Asked again a moment later, the move is found.
+    func testAMoveSavedJustAfterTheFirstReadIsFound() async throws {
+        let (api, restore) = client()
+        defer { restore() }
+        SlowMac.queue = #"[{"id":"J-1","status":"printing"}]"#
+        SlowMac.queueLater = #"[{"id":"J-1","status":"post"}]"#
+        let notes = try await api.updateOrderStatus(orderId: "J-1", status: "post")
+        XCTAssertEqual(notes, [])
+        XCTAssertEqual(SlowMac.paths.filter { $0 == "GET /api/queue" }.count, 2)
+        XCTAssertEqual(SlowMac.paths.filter { $0.hasPrefix("PATCH") }.count, 1, "never sent twice")
     }
 
     func testAMoveThatDidNotLandSaysSo() async throws {
@@ -87,7 +105,9 @@ final class SlowMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var paths: [String] = []
     nonisolated(unsafe) static var queue: String?
     nonisolated(unsafe) static var log: String?
-    static func reset() { paths = []; queue = nil; log = nil }
+    /// The queue from the second read on, when set.
+    nonisolated(unsafe) static var queueLater: String?
+    static func reset() { paths = []; queue = nil; log = nil; queueLater = nil }
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-slow.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -95,7 +115,7 @@ final class SlowMac: URLProtocol, @unchecked Sendable {
         let path = request.url?.path ?? ""
         Self.paths.append("\(request.httpMethod ?? "GET") \(path)")
         let body: String? = request.httpMethod == "PATCH" ? nil
-            : path == "/api/queue" ? Self.queue
+            : path == "/api/queue" ? ((Self.paths.filter { $0 == "GET /api/queue" }.count > 1 ? Self.queueLater : nil) ?? Self.queue)
             : path == "/api/orders" ? Self.log : nil
         guard let body else {
             client?.urlProtocol(self, didFailWithError: URLError(request.httpMethod == "PATCH" ? .timedOut : .networkConnectionLost))

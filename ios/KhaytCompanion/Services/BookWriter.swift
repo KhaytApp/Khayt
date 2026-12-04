@@ -537,9 +537,12 @@ struct BookWriter {
         case careHoursUnknown
         /// A job or customer this book does not hold, for a connector's field.
         case noSuchRecord
+        /// A waiting-list request already taken or declined.
+        case notWaiting
 
         var errorDescription: String? {
             switch self {
+            case .notWaiting: return L10n.tr("intake.take.already")
             case .noSuchMachine:
                 return L10n.tr("error.no_such_machine")
             case .noMaterial:
@@ -710,13 +713,20 @@ struct BookWriter {
             }
             return
         }
-        try book.update { root in
+        try book.update { root in _ = Self.moveOutOfWaiting(&root, id: id, status: status, now: now) }
+    }
+
+    /// The request off the waiting list and into its history as `status`
+    /// (declined or converted), with the tombstone that carries it home.
+    /// False when it is no longer waiting.
+    @discardableResult
+    static func moveOutOfWaiting(_ root: inout [String: JSONValue], id: String, status: String, now: Date) -> Bool {
             guard case .array(var queue)? = root["waitingList"],
                   let at = queue.firstIndex(where: {
                       if case .object(let o) = $0, o["id"] == .string(id) { return true }
                       return false
                   }),
-                  case .object(let item) = queue[at] else { return }   // gone already: nothing to decline
+                  case .object(let item) = queue[at] else { return false }   // gone already: nothing to decline
             let when = StoreWriter.iso(now)
 
             var entry = item
@@ -740,7 +750,40 @@ struct BookWriter {
             tombs.append(.object(["id": .string(id), "collection": .string("waitingList"),
                                   "rev": .number(rev), "deletedAt": .string(when)]))
             root["tombstones"] = .array(tombs)
+        return true
+    }
+
+    /// Take a request off the waiting list as a job: the job written and the
+    /// request converted in ONE write, refused if it is no longer waiting
+    /// (review Dec 2, L12). Two writes left a job whose request still read
+    /// as waiting when the second failed, and a second Take made a second job.
+    @discardableResult
+    func takeWaiting(id: String, draft: NewOrderDraft, machines: [MachineInfo], now: Date = Date()) throws -> [String: JSONValue] {
+        struct NotWaiting: Error {}
+        var made: [String: JSONValue] = [:]
+        do {
+            try book.update { root in
+                guard case .array(let queue)? = root["waitingList"],
+                      queue.contains(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false })
+                else { throw NotWaiting() }
+                var settings: [String: JSONValue] = [:]
+                if case .object(let st)? = root["settings"] { settings = st }
+                var clients: [JSONValue] = []
+                if case .array(let c)? = root["clients"] { clients = c }
+                var rows: [JSONValue] = []
+                if case .array(let r)? = root["printLog"] { rows = r }
+                var order = try Self.orderRecord(from: draft, settings: settings, machines: machines,
+                                                 existing: rows, clients: clients, now: now)
+                StoreWriter.stamp(&order)
+                made = order
+                rows.insert(.object(order), at: 0)
+                root["printLog"] = .array(rows)
+                Self.moveOutOfWaiting(&root, id: id, status: "converted", now: now)
+            }
+        } catch is NotWaiting {
+            throw Refusal.notWaiting
         }
+        return made
     }
 
     // MARK: - Taking a roll off the shelf

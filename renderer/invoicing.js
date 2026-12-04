@@ -394,6 +394,7 @@ async function sendStatusWhatsApp(orderId) {
 async function sendPaymentReminder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return false;
+  sendPaymentReminder.lastBlocked = false;
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const channel = R ? R.reminderChannel(settings, client) : (client?.phone ? 'whatsapp' : 'none');
@@ -411,7 +412,9 @@ async function sendPaymentReminder(orderId) {
       // A mailto fallback opened the shop's mail app with it written: as sent as
       // WhatsApp opened with it typed in.
       sent = !!(result && (result.ok || (result.fallback && result.mailtoUrl)));
-      if (!sent) toast((result && result.error) || t('notify.email_failed') || 'Email failed', 'warning', 4000);
+      // The shop's internet-off switch stopped it: said as such (Dev Hub, Dec 3), never "failed".
+      sendPaymentReminder.lastBlocked = !!(result && result.error === 'outbound.blocked');
+      if (!sent) toast(sendPaymentReminder.lastBlocked ? t('pay.remind_blocked') : ((result && result.error) || t('notify.email_failed') || 'Email failed'), 'warning', 4000);
     } else if (window.hubAPI?.shareWhatsApp) {
       await window.hubAPI.shareWhatsApp({ phone: client.phone, message: text, pdfPath: null });
       sent = true;
