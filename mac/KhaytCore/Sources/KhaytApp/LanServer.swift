@@ -3990,44 +3990,58 @@ extension Shop {
         }
     }
 
-    /// The deltas in a phone's batch that were made from an older copy than
-    /// the book holds — `lib/sync.js staleDeltas`, in Swift (no engine call),
-    /// held to `test/fixtures/sync-baserev-vectors.json`:
-    /// - only a delta WITH a `baseRev` is checked: a record the phone created,
-    ///   or an older phone, folds as before;
-    /// - the record is in the book: stale when `Number(rev ?? 0)` is not
-    ///   `Number(baseRev)` (a string rev compares as its number; NaN never
-    ///   equals anything);
-    /// - the record is not in the book (deleted since the pull): stale, rev nil.
+    /// The writes in a phone's batch made from an older copy than the book
+    /// holds — `lib/sync.js staleDeltas`, in Swift (no engine call), held to
+    /// `test/fixtures/sync-baserev-vectors.json`:
+    /// - only an entry WITH a `baseRev` (not null) is checked: a record the
+    ///   phone created, or an older phone, folds as before;
+    /// - the book's rev is `revOf`: a positive number, anything else 0 (a
+    ///   string "7" or a negative rev is 0);
+    /// - a phone `baseRev` that is not a number is stale, echoed as null;
+    /// - a DELTA whose record is gone from the book is stale, rev nil (it was
+    ///   deleted since the pull); a TOMBSTONE whose record is gone is not —
+    ///   the delete already happened (Dev Hub, Dec 4);
+    /// - deltas in payload order, then tombstones in payload order.
     nonisolated static func staleJobWrites(_ payload: [String: JSONValue], root: [String: JSONValue]) -> [StalePhoneWrite.Record] {
-        guard case .array(let deltas)? = payload["deltas"] else { return [] }
-        var out: [StalePhoneWrite.Record] = []
-        for delta in deltas {
-            guard case .object(let d) = delta, let base = d["baseRev"], base != .null,
-                  case .string(let collection)? = d["collection"],
-                  case .object(let rec)? = d["record"], case .string(let id)? = rec["id"] else { continue }
-            var current: [String: JSONValue]?
-            if case .array(let rows)? = root[collection] {
-                for row in rows {
-                    if case .object(let o) = row, o["id"] == .string(id) { current = o; break }
-                }
-            }
-            guard let current else {
-                let asked = jsNumber(base)
-                out.append(.init(collection: collection, id: id, baseRev: asked.isNaN ? .null : .number(asked), rev: nil))
-                continue
-            }
-            // The BOOK's rev reads as a number, anything else as 0 (a missing
-            // rev is rev 0). The phone's baseRev that is not a number is stale
-            // and echoed as null: JSON has no NaN (desktop vectors, Dec 4).
-            let held = jsNumber(current["rev"] ?? .null)
-            let rev = held.isNaN ? 0 : held
+        func held(_ collection: String, _ id: String) -> [String: JSONValue]? {
+            guard case .array(let rows)? = root[collection] else { return nil }
+            for row in rows { if case .object(let o) = row, o["id"] == .string(id) { return o } }
+            return nil
+        }
+        func check(_ collection: String, _ id: String, _ base: JSONValue, goneIsStale: Bool) -> StalePhoneWrite.Record? {
             let asked = jsNumber(base)
-            if asked.isNaN || rev != asked {
-                out.append(.init(collection: collection, id: id, baseRev: asked.isNaN ? .null : .number(asked), rev: rev))
+            let echoed: JSONValue = asked.isNaN ? .null : .number(asked)
+            guard let current = held(collection, id) else {
+                return goneIsStale ? .init(collection: collection, id: id, baseRev: echoed, rev: nil) : nil
+            }
+            let rev = revOf(current["rev"])
+            return (asked.isNaN || rev != asked) ? .init(collection: collection, id: id, baseRev: echoed, rev: rev) : nil
+        }
+        var out: [StalePhoneWrite.Record] = []
+        if case .array(let deltas)? = payload["deltas"] {
+            for delta in deltas {
+                guard case .object(let d) = delta, let base = d["baseRev"], base != .null,
+                      case .string(let collection)? = d["collection"],
+                      case .object(let rec)? = d["record"], case .string(let id)? = rec["id"] else { continue }
+                if let r = check(collection, id, base, goneIsStale: true) { out.append(r) }
+            }
+        }
+        if case .array(let tombstones)? = payload["tombstones"] {
+            for tomb in tombstones {
+                guard case .object(let t) = tomb, let base = t["baseRev"], base != .null,
+                      case .string(let collection)? = t["collection"],
+                      case .string(let id)? = t["id"] else { continue }
+                if let r = check(collection, id, base, goneIsStale: false) { out.append(r) }
             }
         }
         return out
+    }
+
+    /// `revOf` in lib/sync.js: a record's rev when it is a positive number,
+    /// otherwise 0.
+    nonisolated static func revOf(_ v: JSONValue?) -> Double {
+        if case .number(let n)? = v, n > 0 { return n }
+        return 0
     }
 
     /// `Number(x ?? 0)` as JavaScript reads it, for a rev.

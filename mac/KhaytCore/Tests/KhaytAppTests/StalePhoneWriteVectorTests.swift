@@ -14,6 +14,7 @@ struct StalePhoneWriteVectorTests {
         let name: String
         let book: [String: JSONValue]
         let deltas: [JSONValue]
+        let tombstones: [JSONValue]?
         let expect: Expect
         struct Expect: Decodable { let stale: [JSONValue]; let refuse: Bool }
     }
@@ -26,9 +27,10 @@ struct StalePhoneWriteVectorTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "test/fixtures/sync-baserev-vectors.json")
         let cases = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url)).cases
-        #expect(cases.count >= 14)
+        #expect(cases.count >= 24)
         for c in cases {
-            let got = Shop.staleJobWrites(["deltas": .array(c.deltas)], root: c.book)
+            let got = Shop.staleJobWrites(["deltas": .array(c.deltas), "tombstones": .array(c.tombstones ?? [])],
+                                          root: c.book)
             let asJSON: [JSONValue] = got.map {
                 .object(["collection": .string($0.collection), "id": .string($0.id),
                          "baseRev": $0.baseRev, "rev": $0.rev.map(JSONValue.number) ?? .null])

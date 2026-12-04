@@ -63,6 +63,30 @@ struct StalePhoneWriteTests {
             d["baseRev"] = .string("8"); ds[0] = .object(d); asText["deltas"] = .array(ds)
         }
         #expect(Shop.staleJobWrites(asText, root: root).isEmpty)
+        // The book's rev is revOf: a string "7" is 0, so baseRev 7 does not match it.
+        let textRev: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J-1"), "rev": .string("7")])])]
+        #expect(Shop.staleJobWrites(Self.phoneVoid(baseRev: 7, rev: 8), root: textRev)
+                == [.init(collection: "printLog", id: "J-1", baseRev: .number(7), rev: 0)])
+        // Tombstones carry baseRev too. A stale delete is refused; a delete of a
+        // record already gone is not (it happened). Deltas first, then tombstones.
+        let both: [String: JSONValue] = [
+            "deltas": .array([.object(["collection": .string("printLog"), "baseRev": .number(7),
+                                       "record": .object(["id": .string("J-1"), "rev": .number(8)])])]),
+            "tombstones": .array([
+                .object(["collection": .string("clients"), "id": .string("C-1"), "rev": .number(5), "baseRev": .number(3)]),
+                .object(["collection": .string("clients"), "id": .string("C-gone"), "rev": .number(2), "baseRev": .number(1)]),
+                .object(["collection": .string("clients"), "id": .string("C-2"), "rev": .number(5)]),
+            ]),
+        ]
+        let withClients: [String: JSONValue] = [
+            "printLog": .array([Self.job(rev: 8)]),
+            "clients": .array([.object(["id": .string("C-1"), "rev": .number(4)]),
+                               .object(["id": .string("C-2"), "rev": .number(9)])]),
+        ]
+        #expect(Shop.staleJobWrites(both, root: withClients) == [
+            .init(collection: "printLog", id: "J-1", baseRev: .number(7), rev: 8),
+            .init(collection: "clients", id: "C-1", baseRev: .number(3), rev: 4),
+        ], "a stale delete is listed after the deltas; a delete of a gone record, or one with no baseRev, is not")
         // The reply both apps send.
         let body = Shop.StalePhoneWrite(records: [.init(collection: "printLog", id: "J-1", baseRev: .number(7), rev: 8),
                                                   .init(collection: "printLog", id: "J-2", baseRev: .number(3), rev: nil)]).body
