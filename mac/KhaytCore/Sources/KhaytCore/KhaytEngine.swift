@@ -1309,6 +1309,10 @@ public actor KhaytEngine {
         "plugin-host",
         "plugin-update",
         "plugin-update-sheet",
+        // Which files of an import are ONE print, from names alone (Turki,
+        // Dec 4: a 60-part Charmander imported as 60 models). The desktop's
+        // folder and zip import run the same plan. Reads nothing else.
+        "import-grouping",
     ]
 
     /// The languages whose strings are bundled: all nine the other app speaks.
