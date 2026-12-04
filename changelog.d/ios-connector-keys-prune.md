@@ -1,0 +1,1 @@
+- iPhone: when a connector is removed on the Mac, the iPhone deletes that connector's keys from its Keychain the next time it reads the Mac's settings, and forgets your agreement to send to it. Before, they stayed until you signed out.

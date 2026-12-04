@@ -490,6 +490,29 @@ enum ConnectorRules {
         defaults.set(grantFingerprint(c.granted), forKey: consentKey(pluginId: c.id))
     }
 
+    /// The ids of the connectors a book's settings hold, or nil when the
+    /// settings do not say: `plugins` missing is not "none" (a whole pull
+    /// from the cloud brings settings without it), only an array is.
+    static func liveIds(settings: [String: JSONValue]) -> Set<String>? {
+        guard case .array(let rows)? = settings["plugins"] else { return nil }
+        var ids: Set<String> = []
+        for case .object(let e) in rows {
+            if let id = text(e["id"]) { ids.insert(id) }
+            if case .object(let m)? = e["manifest"], let id = text(m["id"]) { ids.insert(id) }
+        }
+        return ids
+    }
+
+    /// The connector a Keychain item is a key of: `plugin.<id>.<secret>`,
+    /// where a secret's name has no dot (`lib/plugin-manifest.js` KEY_RE) and
+    /// an id does. Nil for any other name.
+    static func keyOwner(_ account: String) -> String? {
+        guard account.hasPrefix("plugin.") else { return nil }
+        let rest = account.dropFirst("plugin.".count)
+        guard let dot = rest.lastIndex(of: "."), dot > rest.startIndex else { return nil }
+        return String(rest[..<dot])
+    }
+
     /// Every confirmation on this phone — Unpair.
     static func forgetConfirmations(defaults: UserDefaults = .standard) {
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(consentPrefix) {
@@ -630,6 +653,26 @@ enum ConnectorTraces {
     static func forget(defaults: UserDefaults = .standard) {
         ConnectorKeys.forgetAll()
         ConnectorRules.forgetConfirmations(defaults: defaults)
+    }
+
+    /// A connector removed on the Mac takes its keys and this phone's
+    /// confirmation with it: everything here for an id the book's settings
+    /// no longer hold. Nothing when they do not say (`liveIds` nil).
+    /// Returns how many keys went.
+    @discardableResult
+    static func prune(settings: [String: JSONValue], defaults: UserDefaults = .standard) -> Int {
+        guard let live = ConnectorRules.liveIds(settings: settings) else { return 0 }
+        var removed = 0
+        for account in KeychainHelper.accounts(prefix: "plugin.") {
+            guard let owner = ConnectorRules.keyOwner(account), !live.contains(owner) else { continue }
+            KeychainHelper.delete(account)
+            removed += 1
+        }
+        let prefix = ConnectorRules.consentPrefix
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            if !live.contains(String(key.dropFirst(prefix.count))) { defaults.removeObject(forKey: key) }
+        }
+        return removed
     }
 }
 

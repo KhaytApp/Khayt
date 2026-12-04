@@ -126,6 +126,84 @@ final class MacSettingsReadTests: XCTestCase {
         XCTAssertEqual(after.first { $0.id == SampleShop.lamhaId }?.isActive, false)
     }
 
+    // MARK: A connector removed on the Mac takes its keys
+
+    private let slackId = "app.khayt.samples.slack"
+
+    private func plantKeys() {
+        ConnectorKeys.set(SampleShop.lamhaId, "apiKey", "one")
+        ConnectorKeys.set(slackId, "webhook", "two")
+        UserDefaults.standard.set("fp", forKey: ConnectorRules.consentKey(pluginId: SampleShop.lamhaId))
+        UserDefaults.standard.set("fp", forKey: ConnectorRules.consentKey(pluginId: slackId))
+    }
+
+    private func clearKeys() {
+        for (id, name) in [(SampleShop.lamhaId, "apiKey"), (slackId, "webhook")] { ConnectorKeys.delete(id, name) }
+        for id in [SampleShop.lamhaId, slackId] {
+            UserDefaults.standard.removeObject(forKey: ConnectorRules.consentKey(pluginId: id))
+        }
+    }
+
+    func testAConnectorRemovedOnTheMacTakesItsKeysAndConfirmation() async throws {
+        defer { clearKeys() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        plantKeys()
+        SettingsMac.settings = .reply(200, try reply(macSettings(plugins: [.object(try entry(slackId))])))
+        let api = client()
+        let landed = await api.refreshMacSettings(into: book)
+        XCTAssertTrue(landed)
+        XCTAssertFalse(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"), "Lamha left the book: its key goes")
+        XCTAssertNil(UserDefaults.standard.string(forKey: ConnectorRules.consentKey(pluginId: SampleShop.lamhaId)))
+        XCTAssertTrue(ConnectorKeys.isSet(slackId, "webhook"), "Slack is still there: its key stays")
+        XCTAssertNotNil(UserDefaults.standard.string(forKey: ConnectorRules.consentKey(pluginId: slackId)))
+    }
+
+    func testTheLastConnectorRemovedTakesEveryKey() async throws {
+        defer { clearKeys() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        plantKeys()
+        SettingsMac.settings = .reply(200, try reply(macSettings(plugins: [])))
+        let api = client()
+        await api.refreshMacSettings(into: book)
+        XCTAssertFalse(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"))
+        XCTAssertFalse(ConnectorKeys.isSet(slackId, "webhook"))
+    }
+
+    /// Settings with no `plugins` at all do not say the connectors went
+    /// (a whole cloud pull brings such settings): every key stays.
+    func testSettingsThatDoNotMentionConnectorsKeepEveryKey() async throws {
+        defer { clearKeys() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        plantKeys()
+        SettingsMac.settings = .reply(200, try reply(["shopName": .string("Ward"), "currency": .string("SAR")]))
+        let api = client()
+        await api.refreshMacSettings(into: book)
+        XCTAssertTrue(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"))
+        XCTAssertTrue(ConnectorKeys.isSet(slackId, "webhook"))
+    }
+
+    /// The sample shop's book is not the shop's: it never removes a key.
+    func testTheSampleShopNeverRemovesAKey() throws {
+        defer { clearKeys() }
+        var s = shop(); s["settings"] = .object(macSettings(plugins: []))
+        try book.replace(with: s, scope: nil)
+        plantKeys()
+        let api = client()
+        settings?.isSampleShop = true
+        api.pruneConnectorTraces()
+        XCTAssertTrue(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"))
+        XCTAssertTrue(ConnectorKeys.isSet(slackId, "webhook"))
+    }
+
+    func testAKeysConnectorIsReadFromItsName() {
+        XCTAssertEqual(ConnectorRules.keyOwner("plugin.app.khayt.samples.lamha.apiKey"), "app.khayt.samples.lamha")
+        XCTAssertEqual(ConnectorRules.keyOwner("plugin.com.example.x.signingKey"), "com.example.x")
+        XCTAssertNil(ConnectorRules.keyOwner("khayt.device"))
+        XCTAssertNil(ConnectorRules.keyOwner("plugin.nodot"))
+        XCTAssertNil(ConnectorRules.liveIds(settings: ["shopName": .string("Ward")]), "no plugins key: unknown")
+        XCTAssertEqual(ConnectorRules.liveIds(settings: ["plugins": .array([])]), [])
+    }
+
     // MARK: Failures leave the book alone
 
     func testA404A500AndNoAnswerLeaveTheBookByteIdentical() async throws {

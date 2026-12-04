@@ -133,6 +133,18 @@ final class KhaytAPIClient: ObservableObject {
     private func noteMacSettings(at date: Date = Date()) {
         macSettingsAt = date
         UserDefaults.standard.set(date, forKey: Self.macSettingsAtKey)
+        pruneConnectorTraces()
+    }
+
+    /// After the Mac's settings land (a settings read or a whole pull), the
+    /// keys and confirmations of a connector the Mac removed go too. Only
+    /// then: the cloud never hands settings down, so a cloud round says
+    /// nothing about which connectors the shop has. Never in the sample shop,
+    /// whose book is not the shop's.
+    func pruneConnectorTraces() {
+        guard !isSampleShop, let book, book.exists, let store = try? book.read(),
+              case .object(let settings)? = store["settings"] else { return }
+        ConnectorTraces.prune(settings: settings)
     }
 
     /// Changes whenever a sync lands — a round home, or the Mac's settings
