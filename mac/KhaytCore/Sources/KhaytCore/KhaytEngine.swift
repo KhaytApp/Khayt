@@ -10309,11 +10309,39 @@ public actor KhaytEngine {
 
     /// A customer's account statement: every job of theirs, oldest first,
     /// charged, paid and still owed — all in the shop's own currency.
-    public func statementHtml(client: JSONValue, orders: [JSONValue], _ inputs: PaperInputs) throws -> String {
+    /// `range`: the period, as the desktop's "Statement · <customer>" asks
+    /// for it (#2980, `statementLedger`): the balance brought forward on its
+    /// first day, then the range's lines each on its own day. Nil: all time.
+    public func statementHtml(client: JSONValue, orders: [JSONValue], _ inputs: PaperInputs,
+                              range: StatementRange? = nil) throws -> String {
         ensureLocale(inputs.language)
+        var context = Self.paperContext(inputs)
+        if let range, case .object(var o) = context {
+            var r: [String: JSONValue] = [:]
+            if let from = range.from, !from.isEmpty { r["from"] = .string(from) }
+            if let to = range.to, !to.isEmpty { r["to"] = .string(to) }
+            o["range"] = .object(r)
+            context = .object(o)
+        }
         return try runtime.call2(SHOP_PAPER_SCRIPT, [
-            .string("statement"), .null, Self.paperContext(inputs), client, .array(orders),
+            .string("statement"), .null, context, client, .array(orders),
         ], as: String.self)
+    }
+
+    /// A statement's period: 'YYYY-MM-DD' days, inclusive; either nil for open.
+    public struct StatementRange: Codable, Sendable, Equatable {
+        public var from: String?
+        public var to: String?
+        public init(from: String? = nil, to: String? = nil) { self.from = from; self.to = to }
+    }
+
+    /// What a preset (`month`, `3m`, `year`, `all`) means on `today` (the
+    /// shop's LOCAL day, 'YYYY-MM-DD'): `statementRangeFor`, the desktop's own
+    /// rule, so both apps print the same days. `all` is no range at all.
+    public func statementRange(preset: String, today: String) throws -> StatementRange {
+        try runtime.call2("(function(){ var r = KhaytShopDocuments.statementRangeFor(ARG0, ARG1) || {};"
+                          + " return { from: r.from || null, to: r.to || null }; })()",
+                          [.string(preset), .string(today)], as: StatementRange.self)
     }
 
     private static func paperContext(_ i: PaperInputs) -> JSONValue {
@@ -17938,6 +17966,8 @@ private let SHOP_PAPER_SCRIPT = """
     },
     formatPrintDate: function (iso) { return D ? D.printDate(iso, tag) : String(iso || ''); },
     today: inp.today,
+    // The statement's period (`statementLedger`); absent for every other paper.
+    range: inp.range || undefined,
     localeTag: tag,
     fmtPrice: fmtPrice,
     orderRevenueBase: function (o) { return M.orderRevenueBase(o, mctx, known); },
