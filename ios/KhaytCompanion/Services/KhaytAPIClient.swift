@@ -155,8 +155,11 @@ final class KhaytAPIClient: ObservableObject {
     var notKeptOnMac: String? { notKeptCount > 0 ? L10n.format("sync.mac_newer", notKeptCount) : nil }
     func noteNotKept(_ lost: Int) { if lost > 0 { notKeptCount = min(notKeptCount + lost, Self.notKeptCeiling) } }
     /// The records (`collection/id`) whose loss was said, by pull or cloud
-    /// round, since the stale-on-Mac branch last started listening: that
+    /// round, since the current send started listening: the stale-on-Mac
     /// branch then says only the records not said already (#2933 follow-up).
+    /// Listening starts at the top of `sendPendingChanges`, so a loss a cloud
+    /// round (the live channel's, say) says while the deltas are on their way
+    /// is in it too (#2965 read). Nil: no send is listening.
     private var saidNotKept: Set<String>?
     func noteNotKept(_ keys: Set<String>) {
         saidNotKept?.formUnion(keys)
@@ -634,6 +637,12 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func sendPendingChanges() async throws -> Int? {
         guard let book, let reader else { return nil }
+        // Listening from here, nested: a send inside another (a round that
+        // sends again) sees what the outer one heard, and hands back what it
+        // heard, rather than clearing it.
+        let outer = saidNotKept
+        saidNotKept = outer ?? []
+        defer { saidNotKept = outer.map { $0.union(saidNotKept ?? []) } }
         guard let pending = try await reader.pendingSnapshot(), !pending.outbox.isEmpty else { return nil }
         let (outbox, measured, baseRevs) = pending
 
@@ -695,8 +704,6 @@ final class KhaytAPIClient: ObservableObject {
         if Self.staleOnMac(data) > 0 {
             let before = notKeptCount
             let baselineSent = book.baseline() ?? [:]
-            saidNotKept = []
-            defer { saidNotKept = nil }
             var round: CloudSync.Pushed?
             if cloud != nil { round = await syncThroughCloud() }
             var macStore: [String: JSONValue] = [:]
