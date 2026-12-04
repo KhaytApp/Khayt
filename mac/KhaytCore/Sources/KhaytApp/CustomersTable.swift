@@ -163,6 +163,15 @@ struct CustomersTable: View {
         // which goes once the first customer exists. The navy strip had its
         // "+" (`ScreenActions`), the default window had none (Nov 10).
         .screenToolbar {
+            // Only those who still owe money (the desktop's "Owes money"
+            // filter, item 17 part 2).
+            ToolbarItem {
+                Toggle(isOn: $shop.customersOwingOnly) {
+                    Label(shop.words.callIt("mac.bulk_owes_money"), systemImage: "creditcard")
+                }
+                .toggleStyle(.button)
+                .help(shop.words.callIt("mac.bulk_owes_money"))
+            }
             ToolbarItem {
                 Button {
                     shop.editingCustomer = Shop.newCustomer()
@@ -175,7 +184,7 @@ struct CustomersTable: View {
         }
         .overlay {
             if rows.isEmpty {
-                if !shop.search.isEmpty {
+                if !shop.search.isEmpty || shop.customersOwingOnly {
                     NothingMatched(shop: shop, mark: .clients)
                 } else {
                     // The way in, on the screen that is empty — not only in
@@ -196,6 +205,12 @@ struct CustomersTable: View {
             }
         }
         .background(Khayt.ground)
+        // Two or more chosen: what applies to all of them (Figma page 33, C).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if shop.customerSelections.count > 1 {
+                CustomersBulkBar(shop: shop, ids: rows.map(\.id).filter { shop.customerSelections.contains($0) })
+            }
+        }
     }
 }
 
