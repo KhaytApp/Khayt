@@ -527,6 +527,45 @@
     return rec.id + '~' + originOf(rec).toString(36);
   }
 
+  /**
+   * WHICH OF A PHONE'S WHOLE-RECORD WRITES ARE STALE (Dev Hub, Dec 4; the reference rule).
+   *
+   * The phone puts `baseRev` on each delta of a record it edited: the record's rev when it pulled
+   * (ios BookReader.annotated). If the book has moved on since (a payment recorded on the computer
+   * between the phone's pull and its write), applying the phone's whole record would undo it:
+   * equal revs settle by updatedAt, and a phone clock running ahead wins. So a write whose
+   * baseRev is not the record's rev NOW is stale, and the route refuses the WHOLE batch
+   * (409 { error: 'stale', stale: [...] }, nothing applied) for the phone to pull and redo.
+   *
+   * Pure: reads, never writes. Returns [{ collection, id, baseRev, rev }] in payload order:
+   *   - a delta with no baseRev (a record the phone made, or one sent before baseRev): never stale;
+   *   - the record is in the book: stale when its rev (as a number; missing = 0) is not baseRev;
+   *   - the record is NOT in the book (deleted since the pull, tombstoned or not): stale, rev null.
+   * Revs compare as numbers, so "9" and 9 are the same rev.
+   *
+   * The desktop routes no whole-record phone writes (its phones use the field routes,
+   * lib/lan-rest.js); this is the rule the Mac's foldFromPhone implements in Swift and proves
+   * against test/fixtures/sync-baserev-vectors.json (generated from here: scripts/
+   * write-sync-baserev-vectors.js).
+   */
+  function staleDeltas(snapshot, payload) {
+    const out = [];
+    const num = (v) => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null; };
+    for (const d of (payload && Array.isArray(payload.deltas) ? payload.deltas : [])) {
+      if (!d || d.baseRev === undefined || d.baseRev === null) continue;
+      const coll = d.collection;
+      const id = d.record && typeof d.record.id === 'string' ? d.record.id : null;
+      if (!coll || !id) continue;
+      const baseRev = num(d.baseRev);
+      const arr = snapshot && Array.isArray(snapshot[coll]) ? snapshot[coll] : [];
+      const cur = arr.find((r) => r && r.id === id);
+      if (!cur) { out.push({ collection: coll, id, baseRev, rev: null }); continue; }
+      const rev = num(cur.rev) === null ? 0 : num(cur.rev);
+      if (baseRev === null || rev !== baseRev) out.push({ collection: coll, id, baseRev, rev });
+    }
+    return out;
+  }
+
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
     const appendOnly = new Set(opts.appendOnly || []);
@@ -870,6 +909,7 @@
     stampChanges,
     extractDeltas,
     applyDeltas,
+    staleDeltas,
     markSynced,
     summarizeOverwrittenEdits,
     syncedRevOf,
