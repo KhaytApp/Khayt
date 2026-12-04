@@ -766,8 +766,11 @@ final class KhaytAPIClient: ObservableObject {
     /// `store`, when given, is handed the Mac's working set once it is known
     /// to be a book (a stale skip measures edits the cloud took against it).
     @discardableResult
-    func pullBook(into book: CompanionBook,
+    func pullBook(into book: CompanionBook, holder: UUID? = nil,
                   store seen: (([String: JSONValue]) -> Void)? = nil) async throws -> Int {
+        guard mayUseBook(holder) else { throw KhaytAPIError.server(L10n.tr("reversal.busy")) }
+        bookTraffic += 1
+        defer { bookTraffic -= 1 }
         // A floor phone (operator or viewer, D-P6 a) keeps no book and does
         // not ask for one: the Mac would answer 403 role-scope anyway.
         guard settings.mayHoldBook else {
@@ -857,7 +860,10 @@ final class KhaytAPIClient: ObservableObject {
     /// never be sent again. A write that is silently dropped is worse than one
     /// that visibly fails.
     @discardableResult
-    func sendPendingChanges() async throws -> Int? {
+    func sendPendingChanges(holder: UUID? = nil, strict: Bool = false) async throws -> Int? {
+        guard mayUseBook(holder) else { return nil }
+        bookTraffic += 1
+        defer { bookTraffic -= 1 }
         guard let book, let reader else { return nil }
         // Listening from here, nested: a send inside another (a round that
         // sends again) sees what the outer one heard, and hands back what it
@@ -889,7 +895,7 @@ final class KhaytAPIClient: ObservableObject {
         // as skipped), and marking those synced lost them without a word. So
         // nothing is marked delivered unless the Mac says it took everything;
         // otherwise it stays pending for the next send or the cloud.
-        let refused = Self.refusedByMac(data)
+        let refused = Self.refusedByMac(data, strict: strict)
         guard refused == 0 else {
             macRefused = L10n.format("sync.mac_refused", refused)
             await refreshPendingCount()
@@ -929,7 +935,7 @@ final class KhaytAPIClient: ObservableObject {
             var round: CloudSync.Pushed?
             if cloud != nil { round = await syncThroughCloud() }
             var macStore: [String: JSONValue] = [:]
-            do { _ = try await pullBook(into: book, store: { macStore = $0 }) } catch {
+            do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
                 await refreshPendingCount()
                 throw error
             }
@@ -977,13 +983,57 @@ final class KhaytAPIClient: ObservableObject {
         Int(min(max(n, 0), 1_000_000_000).rounded(.down))
     }
 
-    nonisolated static func refusedByMac(_ reply: Data) -> Int {
-        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return 0 }
+    ///
+    /// `strict`: every change NOT applied counts, skipped included (the Mac's
+    /// `skipped` is a stale record its newer copy outranked, plus `dropped`).
+    /// A void or credit note must land as sent or not at all (review Dec 2,
+    /// #2854): a skipped job means the Mac kept its own copy, and the next
+    /// pull would take the note back after its paper was shared.
+    nonisolated static func refusedByMac(_ reply: Data, strict: Bool = false) -> Int {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return strict ? 1 : 0 }
         func count(_ key: String) -> Int? {
             if case .number(let n)? = o[key], n.isFinite { return Self.count(n) }
             return nil
         }
+        if strict { return max(count("dropped") ?? 0, count("skipped") ?? 0) }
         return count("dropped") ?? count("skipped") ?? 0
+    }
+
+    // ── ONE WAY THROUGH THE BOOK WHILE A VOID OR CREDIT RUNS ───────────────
+    //
+    // A void or credit reads the Mac's copy, writes, sends and judges the
+    // Mac's answer (`withTheMac`). A background send, pull or cloud round in
+    // between would send its change for it (so its own send finds nothing
+    // and reads "no answer", and undoes a change that landed) or carry it to
+    // the Mac by the cloud later. So while one holds the book, the others
+    // pass (a send or round does nothing, a pull is refused), and it waits
+    // for any already under way before it starts.
+
+    /// Who holds the book's traffic, if anyone.
+    private(set) var bookHolder: UUID?
+    /// Sends, pulls and cloud rounds under way.
+    private(set) var bookTraffic = 0
+
+    func mayUseBook(_ holder: UUID?) -> Bool { bookHolder == nil || bookHolder == holder }
+
+    /// A refused send that was then undone leaves nothing refused to say.
+    func forgetMacRefusal() { macRefused = nil }
+
+    /// Hold the book's traffic for `body`, once what is under way has finished.
+    /// Nil (nothing run) if it does not finish within `wait`.
+    func holdingTheBook<T>(wait: Duration = .seconds(15),
+                           _ body: (UUID) async throws -> T) async throws -> T? {
+        guard bookHolder == nil else { return nil }
+        let me = UUID()
+        bookHolder = me
+        defer { bookHolder = nil }
+        let clock = ContinuousClock(), until = clock.now.advanced(by: wait)
+        while bookTraffic > 0 {
+            guard clock.now < until else { return nil }
+            // Cancelled (the screen went): not done, and no spinning on the main actor.
+            do { try await Task.sleep(for: .milliseconds(50)) } catch { return nil }
+        }
+        return try await body(me)
     }
 
     // MARK: - Two ways home: the Mac, then the cloud
@@ -1202,6 +1252,8 @@ final class KhaytAPIClient: ObservableObject {
         // A floor phone (operator or viewer) keeps no book, from the cloud
         // either (D-P6 a). Every caller comes through here.
         guard settings.mayHoldBook else { return nil }
+        // A void or credit holds the book (`holdingTheBook`): no round now.
+        guard mayUseBook(nil) else { return nil }
         // The caller's cancellation (iOS ending the background time) reaches
         // the round's requests (#2942 read, N3).
         if let running = cloudRound { return await running.join() }
@@ -1216,6 +1268,10 @@ final class KhaytAPIClient: ObservableObject {
     private var cloudRound: SharedRound<CloudSync.Pushed?>?
 
     private func oneCloudRound() async -> CloudSync.Pushed? {
+        // The round's Task may start after a hold began (`holdingTheBook`).
+        guard mayUseBook(nil) else { return nil }
+        bookTraffic += 1
+        defer { bookTraffic -= 1 }
         guard var session = cloud, let book, let reader else { return nil }
         // "Use this shop instead" is for a phone with no Mac: a paired phone
         // takes the Mac's shop or none, whatever was stored.

@@ -1801,6 +1801,43 @@
 "move.unconfirmed.unknown" = "Le Mac n’a pas répondu à temps. Le changement a peut-être été enregistré ; tirez pour actualiser et vérifier.";
 "move.already_on_mac" = "Le Mac avait déjà déplacé ce travail : rien de plus n’a été retiré du stock.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Note de crédit…";
+"reversal.credit.title" = "Note de crédit";
+"reversal.credit.paper" = "Note de crédit";
+"reversal.credit.ref" = "Commande référencée: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Montant du crédit (%@)";
+"reversal.credit.amount.plain" = "Montant du crédit";
+"reversal.credit.reason" = "Motif";
+"reversal.credit.reason.placeholder" = "ex. Pièce défectueuse, annulation";
+"reversal.credit.room" = "Jusqu’à %@ peuvent encore être crédités.";
+"reversal.credit.generate" = "Générer la note de crédit";
+"reversal.credit.nothing_left" = "Il ne reste rien à créditer sur cette commande.";
+"reversal.credit.changed" = "Ce travail a changé sur le Mac depuis que vous l’avez ouvert : %@ peuvent encore être crédités. Rien n’a été émis. Vérifiez le montant et réessayez.";
+"reversal.credit.voided_meanwhile" = "Cette facture a été annulée sur le Mac, elle ne peut donc pas être créditée. Rien n’a été émis.";
+"reversal.credit.no_invoice_meanwhile" = "Ce travail n’a plus de facture sur le Mac (il a été annulé ou est redevenu un devis), il ne peut donc pas être crédité. Rien n’a été émis.";
+"reversal.void.menu" = "Annuler la facture…";
+"reversal.void.menu.sub" = "Retire la facture de %@, définitivement";
+"reversal.void.title" = "Annuler la facture";
+"reversal.void.confirm" = "Annuler la facture pour la commande %@ ? Cette action est irréversible.";
+"reversal.void.reason" = "Motif (optionnel)";
+"reversal.void.reason.placeholder" = "ex. client annulé, facture en doublon…";
+"reversal.void.waste" = "Matériau de commande annulée";
+"reversal.void.waste.amount" = "%1$@ g de %2$@ vont au journal des rebuts";
+"reversal.void.waste_note" = "Matériau de commande annulée";
+"reversal.void.note" = "La facture reste dans le registre, marquée annulée, et sort du chiffre d’affaires de l’atelier.";
+"reversal.void.button" = "Annuler la facture";
+"reversal.void.already" = "Cette facture est déjà annulée.";
+"reversal.money.voided" = "Annulée";
+"reversal.money.reason" = "Motif";
+"reversal.pill.void" = "Annulée";
+"reversal.needs_book" = "Il faut le registre de l’atelier sur ce téléphone : associez-le à l’app Khayt sur le Mac.";
+"reversal.needs_mac" = "Annuler ou émettre un avoir se fait avec le Mac : soyez sur le Wi-Fi de l’atelier, Khayt ouvert sur le Mac. Rien n’a été modifié.";
+"reversal.mac_refused" = "Le Mac ne l’a pas accepté, donc rien n’a été modifié. Réessayez.";
+"reversal.mac_no_answer" = "Le Mac n’a pas répondu, donc ce téléphone n’a rien modifié. Le Mac l’a peut-être accepté : vérifiez la commande avant de réessayer.";
+"reversal.busy" = "Le téléphone se synchronise avec le Mac. Réessayez dans un instant. Rien n’a été modifié.";
+"reversal.undo_failed" = "Le Mac ne l’a pas accepté, et ce téléphone n’a pas pu remettre la commande comme avant. Ne partagez rien pour l’instant : actualisez la commande et vérifiez-la sur le Mac.";
+"reversal.walk_in" = "Client sans rendez-vous";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Connectez-vous à Khayt Cloud pour voir le Vault de l’atelier.";
