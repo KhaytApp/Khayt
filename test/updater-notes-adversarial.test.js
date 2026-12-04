@@ -29,7 +29,7 @@ test('looksLikeHtml: 1 MB of <a with no > is fast', () => {
   let r;
   const t = ms(() => { r = looksLikeHtml(s); });
   assert.equal(r, false);
-  assert.ok(t < 200, `${t.toFixed(1)} ms`);
+  assert.ok(t < ceiling(200), `${t.toFixed(1)} ms`);
 });
 
 test('notesSince: 8 MB of <a with no > stays linear', () => {
@@ -38,8 +38,8 @@ test('notesSince: 8 MB of <a with no > stays linear', () => {
   const big = feed(8 << 20);
   const one = Math.max(ms(() => notesSince(small, '8.9.9')), 1);
   const eight = ms(() => notesSince(big, '8.9.9'));
-  assert.ok(eight < 1000, `8 MB took ${eight.toFixed(1)} ms`);
-  assert.ok(eight < one * 8 * 6 + 50, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
+  assert.ok(eight < EIGHT_MB_CEILING_MS, `8 MB took ${eight.toFixed(1)} ms`);
+  assert.ok(eight < one * 8 * 6 + RATIO_SLACK_MS, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
 });
 
 // The notes go on into lib/major-changes.js parseMajorChanges, which had the
@@ -67,14 +67,15 @@ for (const [name, make] of Object.entries(NOTES)) {
     const big = make(8 << 20);
     const one = Math.max(ms(() => parseMajorChanges(small)), 1);
     const eight = ms(() => parseMajorChanges(big));
-    assert.ok(eight < 1500, `8 MB took ${eight.toFixed(1)} ms`);
-    assert.ok(eight < one * 8 * 6 + 50, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
+    assert.ok(eight < EIGHT_MB_CEILING_MS, `8 MB took ${eight.toFixed(1)} ms`);
+    assert.ok(eight < one * 8 * 6 + RATIO_SLACK_MS, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
   });
 }
 
 // The update dialog formats the same notes (lib/release-notes.js), with the
 // same HTML check and the same script-block regex.
 const { formatReleaseNotesText, sanitizeReleaseNotesHtml } = require('../lib/release-notes.js');
+const { FIFTY_KB_CEILING_MS, EIGHT_MB_CEILING_MS, RATIO_SLACK_MS, ceiling } = require('./helpers/timing-ceilings');
 for (const [name, make] of Object.entries({
   '<a with no >': (b) => repeatTo('<a', b),
   'HTML then <script with no closer': (b) => '<p>x</p>' + repeatTo('<script></script><script', b),
@@ -82,8 +83,8 @@ for (const [name, make] of Object.entries({
   test(`formatReleaseNotesText: ${name}: 8 MB stays linear`, () => {
     const one = Math.max(ms(() => formatReleaseNotesText(make(1 << 20))), 1);
     const eight = ms(() => formatReleaseNotesText(make(8 << 20)));
-    assert.ok(eight < 1500, `8 MB took ${eight.toFixed(1)} ms`);
-    assert.ok(eight < one * 8 * 6 + 50, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
+    assert.ok(eight < EIGHT_MB_CEILING_MS, `8 MB took ${eight.toFixed(1)} ms`);
+    assert.ok(eight < one * 8 * 6 + RATIO_SLACK_MS, `1 MB ${one.toFixed(1)} ms, 8 MB ${eight.toFixed(1)} ms`);
   });
 }
 
@@ -140,14 +141,14 @@ test('formatReleaseNotesText: 200 KB of whitespace after a tag is fast', () => {
   const { formatReleaseNotesText } = require('../lib/release-notes.js');
   const s = '<p>x</p>' + ' '.repeat(200 * 1024) + '>';
   const t = ms(() => formatReleaseNotesText(s));
-  assert.ok(t < 1000, `took ${t} ms`);
+  assert.ok(t < ceiling(1000), `took ${t} ms`);
 });
 
 test('sanitizeReleaseNotesHtml: many unclosed quoted handlers are fast', () => {
   const { sanitizeReleaseNotesHtml } = require('../lib/release-notes.js');
   const s = '<p'.concat(' onx="a'.repeat(30000));
   const t = ms(() => sanitizeReleaseNotesHtml(s));
-  assert.ok(t < 1000, `took ${t} ms`);
+  assert.ok(t < ceiling(1000), `took ${t} ms`);
   assert.doesNotMatch(sanitizeReleaseNotesHtml(s), /\son\w+\s*=/i);
 });
 
@@ -173,7 +174,7 @@ test('parseMajorChanges: one long line of punctuation is fast', () => {
   const { parseMajorChanges } = require('../lib/major-changes.js');
   for (const s of [':'.repeat(80 * 1024) + 'x', '# ' + ':'.repeat(80 * 1024) + 'x', '*'.repeat(80 * 1024) + 'x']) {
     const t = ms(() => parseMajorChanges(s));
-    assert.ok(t < 500, `took ${t} ms`);
+    assert.ok(t < ceiling(500), `took ${t} ms`);
   }
 });
 
@@ -181,7 +182,7 @@ test('sanitizeReleaseNotesHtml: 80 K spaces or newlines are fast', () => {
   const { formatReleaseNotesText } = require('../lib/release-notes.js');
   for (const ws of [' ', '\n']) {
     const t = ms(() => formatReleaseNotesText('<p>x</p>' + ws.repeat(80 * 1024) + '>'));
-    assert.ok(t < 500, `took ${t} ms`);
+    assert.ok(t < ceiling(500), `took ${t} ms`);
   }
 });
 
@@ -210,5 +211,5 @@ test('sanitizeReleaseNotesHtml: a strip that joins a new handler or scheme is st
   const out = sanitizeReleaseNotesHtml(deep);
   assert.doesNotMatch(out, /<p/, 'escaped');
   const t = ms(() => sanitizeReleaseNotesHtml('<p' + ' o'.repeat(50000) + '>'));
-  assert.ok(t < 1000, `took ${t} ms`);
+  assert.ok(t < ceiling(1000), `took ${t} ms`);
 });

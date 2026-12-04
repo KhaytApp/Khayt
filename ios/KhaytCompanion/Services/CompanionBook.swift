@@ -262,6 +262,26 @@ struct CompanionBook {
     /// book or push a phantom record to the cloud.
     var scopeURL: URL { directory.appending(path: "book-scope.json") }
 
+    /// What each machine has printed a month lately, as the Mac worked it out
+    /// from its WHOLE history (`lib/depreciation.js recentMonthlyHours`, 90
+    /// days): the phone's cut book cannot. Sent with a pull by a Mac new
+    /// enough to (`/api/store`'s `recentMonthlyHours`); its absence is "this
+    /// Mac does not say", and Profit then stays on the Mac.
+    var macHoursURL: URL { directory.appending(path: "mac-machine-hours.json") }
+
+    func macHours() -> [String: Double]? {
+        guard let data = try? Data(contentsOf: macHoursURL) else { return nil }
+        return try? JSONDecoder().decode([String: Double].self, from: data)
+    }
+
+    /// Kept from each pull from the Mac; nil (an older Mac) forgets it.
+    func writeMacHours(_ hours: [String: Double]?) {
+        guard let hours, let data = try? JSONEncoder().encode(hours) else {
+            try? FileManager.default.removeItem(at: macHoursURL); return
+        }
+        try? data.write(to: macHoursURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
     /// What this phone was told it has — and, more usefully, has not.
     ///
     /// `nil` when no pull has recorded one. Callers must treat that as "I do not
@@ -589,9 +609,14 @@ struct CompanionBook {
         try? FileManager.default.removeItem(at: libraryURL)
         try? FileManager.default.removeItem(at: oldLibraryURL)
         try? FileManager.default.removeItem(at: scopeURL)
+        try? FileManager.default.removeItem(at: macHoursURL)
         try? FileManager.default.removeItem(at: baseRevsURL)
         try? FileManager.default.removeItem(at: url)
         try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
+        // The notification extension's index (job id → stage, up to 2,000
+        // jobs) is written beside the book from it, and goes with it (privacy
+        // audit Dec 2: it outlived Sign out until the app was deleted).
+        try? FileManager.default.removeItem(at: AlertIndex.url(in: directory))
     }
 }
 

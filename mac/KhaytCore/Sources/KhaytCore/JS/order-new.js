@@ -320,12 +320,38 @@
    * `invNumNext` would print one number on two invoices. `orders`, the book,
    * moves the counter past numbers already in it (`allocateInvoiceNumber`).
    */
-  function ensureInvoiceNumber(order, settings, year, orders) {
+  function ensureInvoiceNumber(order, settings, year, orders, clients) {
     if (!invoiceNumberOwed(order, settings)) return null;
     const n = allocateInvoiceNumber(settings, year, orders);
     order.invoiceNum = n;
     order.invoiceNumber = n;
+    stampIssued(order, settings, clients);
     return n;
+  }
+
+  /**
+   * An invoice was just issued to `order` (its number given): stamp what it says about the buyer
+   * and its kind (lib/invoice-document.js stampInvoiceParty), so a reprint prints what was issued
+   * (#2930 read). Called by every way a number is given here: ensureInvoiceNumber, newOrder,
+   * renumber, and lib/recurring-orders.js. With `clients` (the book's customers) the buyer's numbers
+   * are stamped; without them only the kind is, and the buyer is read from the record as before.
+   * Stamps once.
+   */
+  function stampIssued(order, settings, clients) {
+    if (!order || typeof order !== 'object') return order;
+    const Doc = global.KhaytInvoiceDocument
+      || (typeof require === 'function' ? (() => { try { return require('./invoice-document.js'); } catch (_) { return null; } })() : null);
+    // The buyer only from the customer FOUND: no customers given, an empty list, or a job whose
+    // customer is not in it stamps the kind alone, never an empty buyer that would hide the
+    // customer's numbers for good (#2930 third read). The buyer is then read live, as before.
+    const client = Array.isArray(clients) && order.clientId
+      ? clients.find((c) => c && c.id === order.clientId) : null;
+    if (client && Doc && typeof Doc.stampInvoiceParty === 'function') {
+      Doc.stampInvoiceParty(order, client, settings || {});
+    } else if (settings && settings.enableZatca && !order.invoiceType) {
+      order.invoiceType = 'simplified';
+    }
+    return order;
   }
 
   /**
@@ -727,7 +753,7 @@
     const PI = sibling('KhaytPartIds', './part-ids.js');
     if (PI && typeof PI.assignOrder === 'function') PI.assignOrder({ id, parts });
 
-    return {
+    const created = {
       id,
       jobNumber,
       invoiceNum,
@@ -814,6 +840,11 @@
       // and on a shop that adds tax on top, judged against price + tax — see
       // `depositFields`. `paidGross` is ABSENT on a job taken without one.
       ...depositFields(deposit, finalPrice, settings),
+      // The deposit is the first entry of the job's payment log (lib/order-payment.js), dated the
+      // day the job was taken. ABSENT on a job taken without one, as `paidGross` is.
+      ...(depositFields(deposit, finalPrice, settings).paidAmount > 0
+        ? { paymentLog: [{ at: localDateStr(now), amount: depositFields(deposit, finalPrice, settings).paidAmount, method: null }] }
+        : {}),
       paymentMethod: null,
       paidAt: null,
       // Empty for a job taken fresh. A COPY of a job (`lib/record-duplicate.js`)
@@ -883,6 +914,9 @@
       // otherwise, so every other record keeps its shape.
       ...(slicerOrigin(i.fromSlicer) ? { fromSlicer: slicerOrigin(i.fromSlicer) } : {}),
     };
+    // Issued here (a real invoice, not a quote): stamped (stampIssued).
+    if (invoice) stampIssued(created, settings, c.clients);
+    return created;
   }
 
   /**
@@ -910,7 +944,7 @@
    * so this January's sequence is not reset to 2025's. When it does move,
    * `settings` IS MUTATED, as by `newOrder`, and the caller writes both.
    */
-  function renumber(order, settings, orders, year) {
+  function renumber(order, settings, orders, year, clients) {
     if (!order || typeof order !== 'object') return null;
     const live = settings || {};
     const quote = order.status === 'quote';
@@ -938,6 +972,7 @@
       order.invoiceNumber = inv.number;
       given = order.jobNumber = `${s.invPrefix || 'INV'}-${year}-${inv.seq4}`;
     }
+    if (order.status !== 'quote') stampIssued(order, s, clients);
     if (before && before !== given) order.renumberedFrom = before;
     return given;
   }
@@ -985,7 +1020,7 @@
     costedShare, TOKEN_BYTES,
     allocateInvoice, allocateInvoiceNumber, allocateQuoteSeq, mintOrderId, jobRef, renumber, renumberSnapshot, undoRenumber, avgDailyWorkingHours,
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, inShopCurrency, overheadHours, isAgreed,
-    invoiceNumberOwed, ensureInvoiceNumber, beganAsQuote, awaitingApproval,
+    invoiceNumberOwed, stampIssued, ensureInvoiceNumber, beganAsQuote, awaitingApproval,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderNew = api;

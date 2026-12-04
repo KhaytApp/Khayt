@@ -49,12 +49,13 @@ struct BookWriter {
     let book: CompanionBook
 
     /// Collections this phone writes that are NOT in `BookScope.workingSet`:
-    /// the waste log, the service log and the waiting list's history. A cloud
+    /// the service log and the waiting list's history (the waste log travels
+    /// since Dec 2026, for Profit). A cloud
     /// change to one of them is still folded in (`CloudSync.pull`), so the
     /// phone's own rows and the shop's agree; every other collection outside
     /// the working set is left on the Mac. A writer here to a new collection
     /// outside the working set is added to this list.
-    static let writesOutsideWorkingSet: Set<String> = ["wasteLog", "machMaintLog", "waitingListHistory"]
+    static let writesOutsideWorkingSet: Set<String> = ["machMaintLog", "waitingListHistory"]
 
     /// Advance or set a job's stage, by the shop's own status rule.
     ///
@@ -128,6 +129,48 @@ struct BookWriter {
             }
         }
         throw StoreWriter.Refusal.unreadable("the book kept changing while this change was being made; try again")
+    }
+
+    /// What `setOrderStatus` would do, worked out and NOT written (H3 step A).
+    ///
+    /// `deducts`: the move takes stock (filament off a spool, a consumable
+    /// used). Such a move is the Mac's to make while it answers: two phones
+    /// each writing the same spool's new weight as a delta is how a shop's
+    /// filament came off twice. A move the rule refuses throws its sentence,
+    /// exactly as `setOrderStatus` does, so the refusal stays on the phone.
+    struct MovePlan: Equatable {
+        let notices: [Notice]
+        let deducts: Bool
+        /// `collection/id` of every record the move would change: the job,
+        /// and the spools and consumables it takes from.
+        var touches: Set<String> = []
+    }
+
+    func planOrderStatus(orderId: String, to status: String,
+                         engine: KhaytEngine, now: Date = Date()) async throws -> MovePlan {
+        let store = try book.read()
+        let orders = Self.rows(store, "printLog")
+        guard let order = orders.first(where: { Self.rowId($0) == orderId }) else { throw Refusal.noSuchOrder }
+        var settings: [String: JSONValue] = [:]
+        if case .object(let s)? = store["settings"] { settings = s }
+        let move = try await engine.moveJob(
+            order: order, to: status, orders: orders, settings: settings,
+            inventory: Self.rows(store, "inventory"), consumables: Self.rows(store, "consumables"),
+            machines: Self.rows(store, "machines"),
+            now: now, today: Self.localDay(now))
+        guard move.ok else { throw MoveRefused(gate: move.gate) }
+        var next = store
+        Self.putBack(&next, "inventory", changed: move.inventory ?? [])
+        Self.putBack(&next, "consumables", changed: move.consumables ?? [])
+        let deducts = next["inventory"] != store["inventory"] || next["consumables"] != store["consumables"]
+        var touches: Set<String> = ["printLog/" + orderId]
+        for collection in ["inventory", "consumables"] {
+            let before = Self.rows(store, collection), after = Self.rows(next, collection)
+            for (old, new) in zip(before, after) where old != new {
+                if let id = Self.rowId(new) { touches.insert(collection + "/" + id) }
+            }
+        }
+        return MovePlan(notices: move.notices ?? [], deducts: deducts, touches: touches)
     }
 
     // MARK: - Quotes: revisions and follow-ups
@@ -494,9 +537,12 @@ struct BookWriter {
         case careHoursUnknown
         /// A job or customer this book does not hold, for a connector's field.
         case noSuchRecord
+        /// A waiting-list request already taken or declined.
+        case notWaiting
 
         var errorDescription: String? {
             switch self {
+            case .notWaiting: return L10n.tr("intake.take.already")
             case .noSuchMachine:
                 return L10n.tr("error.no_such_machine")
             case .noMaterial:
@@ -667,13 +713,20 @@ struct BookWriter {
             }
             return
         }
-        try book.update { root in
+        try book.update { root in _ = Self.moveOutOfWaiting(&root, id: id, status: status, now: now) }
+    }
+
+    /// The request off the waiting list and into its history as `status`
+    /// (declined or converted), with the tombstone that carries it home.
+    /// False when it is no longer waiting.
+    @discardableResult
+    static func moveOutOfWaiting(_ root: inout [String: JSONValue], id: String, status: String, now: Date) -> Bool {
             guard case .array(var queue)? = root["waitingList"],
                   let at = queue.firstIndex(where: {
                       if case .object(let o) = $0, o["id"] == .string(id) { return true }
                       return false
                   }),
-                  case .object(let item) = queue[at] else { return }   // gone already: nothing to decline
+                  case .object(let item) = queue[at] else { return false }   // gone already: nothing to decline
             let when = StoreWriter.iso(now)
 
             var entry = item
@@ -697,7 +750,40 @@ struct BookWriter {
             tombs.append(.object(["id": .string(id), "collection": .string("waitingList"),
                                   "rev": .number(rev), "deletedAt": .string(when)]))
             root["tombstones"] = .array(tombs)
+        return true
+    }
+
+    /// Take a request off the waiting list as a job: the job written and the
+    /// request converted in ONE write, refused if it is no longer waiting
+    /// (review Dec 2, L12). Two writes left a job whose request still read
+    /// as waiting when the second failed, and a second Take made a second job.
+    @discardableResult
+    func takeWaiting(id: String, draft: NewOrderDraft, machines: [MachineInfo], now: Date = Date()) throws -> [String: JSONValue] {
+        struct NotWaiting: Error {}
+        var made: [String: JSONValue] = [:]
+        do {
+            try book.update { root in
+                guard case .array(let queue)? = root["waitingList"],
+                      queue.contains(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false })
+                else { throw NotWaiting() }
+                var settings: [String: JSONValue] = [:]
+                if case .object(let st)? = root["settings"] { settings = st }
+                var clients: [JSONValue] = []
+                if case .array(let c)? = root["clients"] { clients = c }
+                var rows: [JSONValue] = []
+                if case .array(let r)? = root["printLog"] { rows = r }
+                var order = try Self.orderRecord(from: draft, settings: settings, machines: machines,
+                                                 existing: rows, clients: clients, now: now)
+                StoreWriter.stamp(&order)
+                made = order
+                rows.insert(.object(order), at: 0)
+                root["printLog"] = .array(rows)
+                Self.moveOutOfWaiting(&root, id: id, status: "converted", now: now)
+            }
+        } catch is NotWaiting {
+            throw Refusal.notWaiting
         }
+        return made
     }
 
     // MARK: - Taking a roll off the shelf
@@ -761,13 +847,13 @@ struct BookWriter {
             String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(max))
         }
         func pos(_ v: Double) -> Double { v.isFinite ? max(0, v) : 0 }
-        let failure = text(entry.failureType, 60)
+        let failure = FailureType.canonical(text(entry.failureType, 60))
         let machine = text(entry.machineId ?? "", 128)
         let record: [String: JSONValue] = [
             "id": .string(Self.lanId("w", now: now)),
             "date": .string(Self.localDay(now)),
             "material": .string(material),
-            "failureType": .string(failure.isEmpty ? "other" : failure),
+            "failureType": .string(failure),
             "weight": .number(pos(entry.weight)),
             "cost": .number(pos(entry.cost)),
             "reason": .string(text(entry.reason)),
@@ -961,7 +1047,8 @@ struct BookWriter {
 
         let day = Self.localDay(now)
         let done = try await engine.recordPayment(order: order, amount: max(0, totalPaid), method: method,
-                                                  paidAt: day, today: day, settings: settings)
+                                                  paidAt: day, today: day, settings: settings,
+                                                  orders: rows)
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read

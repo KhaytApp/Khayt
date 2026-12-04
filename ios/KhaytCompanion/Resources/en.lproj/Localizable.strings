@@ -19,6 +19,7 @@
 "connection.banner.pin" = "LAN PIN rejected. Update PIN in Settings to match desktop.";
 "sync.pending" = "%d change(s) on this phone, waiting for the Mac.";
 "sync.mac_refused" = "The Mac did not take %d of them. They stay on this phone and are sent again.";
+"sync.mac_newer" = "Changed on the Mac first, so this phone's changes there were not kept (%d). The Mac's version is shown now.";
 "connection.error.reach_status" = "Cannot reach %@. Same Wi‑Fi? Desktop → Settings → LAN API: enabled, listen on all interfaces, note the IP and port.";
 "settings.host_required" = "Enter your computer's IP address.";
 "settings.host_invalid" = "Invalid address. Use e.g. 192.168.1.42 (not a full URL with http://).";
@@ -90,6 +91,7 @@
 "nfc.read.prompt" = "Hold your iPhone near the filament spool tag.";
 "nfc.read.success" = "Tag read successfully.";
 "nfc.write.title" = "Write to NFC tag";
+"spool.add.nfc_after" = "Write its NFC tag from the spool's page once it's saved, and a tap on the tag opens the spool.";
 "nfc.write.intro" = "Encode this spool data onto a blank NTAG213+ sticker. Pick the format your printer expects.";
 "nfc.write.standard" = "Tag standard";
 "nfc.write.preview" = "Data to write";
@@ -157,11 +159,15 @@
 "waste.save" = "Log it";
 "waste.deduct" = "Take it off the spool";
 "waste.deduct.footer" = "Subtracts the wasted grams from your matching spool. Turn off if you have already adjusted it.";
+"waste.ft.bed_adhesion" = "Bed Adhesion";
+"waste.ft.nozzle_jam" = "Nozzle Jam";
 "waste.ft.warping" = "Warping";
-"waste.ft.adhesion" = "Bed adhesion";
-"waste.ft.clog" = "Clog";
-"waste.ft.layer_shift" = "Layer shift";
-"waste.ft.power" = "Power loss";
+"waste.ft.stringing" = "Stringing";
+"waste.ft.operator_error" = "Operator Error";
+"waste.ft.design_issue" = "Design Issue";
+"waste.ft.power_failure" = "Power Failure";
+"waste.ft.material_quality" = "Material Quality";
+"waste.ft.layer_shift" = "Layer Shift";
 "waste.ft.other" = "Other";
 
 /* Expenses */
@@ -640,6 +646,24 @@
 "pay.owed" = "%@ owed";
 "pay.billed" = "Billed";
 "pay.total_hint" = "Everything paid on this job so far, not only today's money.";
+"pay.received_now" = "Received now";
+"pay.received_hint" = "The money you're taking now. It's added to what's already been paid on this job.";
+"pay.over_balance" = "That's more than is owed. The balance is %@.";
+"pay.positive_only" = "Enter the money received. A refund is recorded by the owner.";
+"pay.not_payable" = "This job is cancelled or credited, so it takes no payment.";
+"route.pending_differs" = "Your last try may already be saved on the Mac. Send the same again, or check first.";
+"route.in_flight" = "Still saving on the Mac. Try again in a moment.";
+"route.mac_update" = "Update Khayt on the Mac to do this from a manager's phone.";
+"route.saved_not_shown" = "Saved on the Mac. Pull to refresh to see it here.";
+"pay.pending_note" = "A payment of %@ may already be saved on the Mac. Check first.";
+"pay.check" = "Check";
+"pay.resend_same" = "Resend the same payment";
+"pay.not_landed" = "The Mac doesn't show it yet: %@ paid on this job. You can resend the same payment.";
+"pay.check_unreachable" = "Couldn't reach the Mac. If you resend and it was already saved, it will be recorded twice.";
+"pay.discard_saved" = "It's saved — discard";
+"pay.already_saved" = "Already saved on the Mac ✓";
+"route.discard" = "It's saved — discard my last try";
+"route.pending_note" = "Your last try may already be saved on the Mac. Send exactly the same again, or discard it if you can see it there.";
 "pay.save" = "Save payment";
 "pay.refused" = "Recording this payment would send %@, which this phone cannot do. Record it on the Mac.";
 "pay.reach.email" = "a receipt email";
@@ -1771,6 +1795,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "The Mac did not answer in time, and the job is still at its old stage. Try again.";
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
+"move.already_on_mac" = "The Mac had already moved this job, so nothing more was taken off the shelf.";
 
 /* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
 "reversal.credit.menu" = "Credit note…";
@@ -1806,6 +1831,66 @@
 "reversal.busy" = "The phone is syncing with the Mac. Try again in a moment. Nothing was changed.";
 "reversal.undo_failed" = "The Mac did not take it, and this phone could not put the job back. Share nothing yet: refresh the job, and check it on the Mac.";
 "reversal.walk_in" = "Walk-in customer";
+/* Khayt Vault (iPhone parity phase 7a). */
+"vault.title" = "Khayt Vault";
+"vault.signed_out" = "Sign in to Khayt Cloud to see the shop’s Vault.";
+"vault.off" = "Khayt Vault is not turned on for this shop. Turn it on in Khayt on the Mac (Settings › Online storage).";
+"vault.empty" = "Nothing in the Vault yet. The Mac puts the library’s files here.";
+"vault.no_match" = "No files matching “%@”.";
+"vault.search" = "Search files and folders";
+"vault.links.title" = "Links";
+"vault.sealed" = "Sealed with your shop’s key before it leaves the Mac";
+"vault.usage" = "%1$@ of %2$@ · %3$d files";
+"vault.versions.one" = "%d version";
+"vault.versions" = "%d versions";
+"vault.versions.title" = "Versions";
+"vault.version" = "Version %d";
+"vault.current" = "Current";
+"vault.share_file" = "Share the file";
+"vault.save" = "Save to Files";
+"vault.share_link" = "Share link…";
+"vault.sample" = "This is the sample shop’s Vault: nothing here downloads or makes a link.";
+"vault.link.title" = "Share link";
+"vault.link.ready" = "Link ready";
+"vault.link.expires" = "Expires";
+"vault.link.days1" = "1 day";
+"vault.link.days7" = "7 days";
+"vault.link.days30" = "30 days";
+"vault.link.never" = "Never";
+"vault.link.downloads" = "Downloads";
+"vault.link.any" = "Any";
+"vault.link.password" = "Password";
+"vault.link.password.hint" = "Ask for a password";
+"vault.link.create" = "Create link";
+"vault.link.ready.note" = "The link is kept on this phone, so you can copy it again later. Anyone with it can download the file until it expires or runs out.";
+"vault.link.copy" = "Copy link";
+"vault.link.copied" = "Copied";
+"vault.link.whatsapp" = "Send on WhatsApp";
+"vault.links.none" = "No links yet.";
+"vault.links.ended" = "Ended";
+"vault.links.copy" = "Copy";
+"vault.links.turn_off" = "Turn off";
+"vault.links.used_of" = "%1$d of %2$d downloads";
+"vault.links.used" = "%d downloads";
+"vault.links.used_up" = "used up";
+"vault.links.expired" = "expired";
+"vault.links.off" = "turned off";
+"vault.links.expires" = "expires %@";
+"vault.links.made_here" = "made here";
+"vault.links.made_elsewhere" = "made on another device — copy it there";
+"vault.err.off" = "Khayt Vault is not available on this shop’s plan.";
+"vault.err.read_only" = "The Vault is read-only on this plan: files can be downloaded, not shared.";
+"vault.err.over" = "The Vault holds more than this plan allows: new links are paused until it is trimmed.";
+"vault.err.weak_password" = "Choose a longer password: at least %d characters.";
+"vault.err.other_device" = "This link was made on another device. Copy it there.";
+"vault.err.other" = "Khayt Cloud did not answer as expected. Try again.";
+"vault.download.failed" = "The file could not be downloaded.";
+"vault.link.failed" = "The link could not be made.";
+"vault.links.turn_off.title" = "Turn off this link?";
+"vault.links.turn_off.explain" = "Nobody can open it or download from it again. A download already under way may finish within 15 minutes. This cannot be undone.";
+"vault.links.half_made" = "half-made: turn it off";
+"vault.err.incomplete" = "Not every file could be added, so the link was cancelled. Nothing was shared. Try again.";
+"vault.err.incomplete_live" = "Not every file could be added, and the half-made link could not be cancelled. Open Links and turn it off.";
 /* MakerRun (iPhone parity phase 7b). Most MakerRun words are the shared catalogue’s (mr.*). */
 "makerrun.title" = "MakerRun";
 "makerrun.sub" = "Browse designs; this phone’s link";
@@ -1849,3 +1934,6 @@
 "reports.paper.title" = "Profit and loss";
 "reports.paper.failed" = "The statement could not be made.";
 "reports.paper.partial" = "This phone holds the newest work only: periods before it are not on this statement. Share the full statement from the Mac.";
+
+/* Sync H1 (Dec 2026): an edit only the owner's book carries. */
+"role.needs_owner_phone" = "Only the owner’s phone can do this: the Mac takes it from the owner’s phone, or do it on the Mac. Nothing was changed.";

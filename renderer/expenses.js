@@ -2,6 +2,13 @@
  * Expense tracker, recurring expenses, profitability, tax CSV export.
  */
 let expRangeFilter = 'all';
+// Drawn a page at a time (Dec 3 review, item 9: every expense was a table row at once); the
+// totals below the table still count every expense in the range.
+const EXP_PAGE = 100;
+let expDisplayLimit = EXP_PAGE;
+/** "Show N more": the next page. A range change starts again from the first (resetExpensePages). */
+function showMoreExpenses() { expDisplayLimit += EXP_PAGE; renderExpenses(); }
+function resetExpensePages() { expDisplayLimit = EXP_PAGE; }
 let _expReceiptPath = null;
 const EXP_CATEGORIES = ['filament','electricity','maintenance','tools','equipment','shipping','other'];
 
@@ -379,12 +386,105 @@ function populateExpOrderDatalist() {
   ).join('');
 }
 
+/**
+ * Edit an expense (Dec 3 review; Figma 215:151, signed off by Dev Hub): the Add form's own fields,
+ * filled in. The rule is lib/expense-book.js editExpense, so the Mac edits alike: the amount must be
+ * more than 0, a receipt filed on another expense is refused, a changed repeat moves the next date,
+ * and inside a FILED VAT period only the note, receipt, linked job, repeat and location may change.
+ */
+function openExpenseEditor(id) {
+  const expense = expenses.find((e) => e && e.id === id);
+  if (!expense) return;
+  let receiptPath = expense.receiptPath || null;
+  let receiptRef = expense.receiptRef || null;
+  const opts = (sel, value) => {
+    const src = document.querySelector(sel);
+    if (!src) return '';
+    const list = Array.from(src.options).map((o) => ({ value: o.value, label: o.textContent }));
+    // A value the form does not list (an old or imported category, `marketing`) is offered as
+    // itself and selected, so a note-only edit does not refile it (#2951 read).
+    if (value && !list.some((o) => o.value === value)) list.push({ value, label: (typeof expCatLabel === 'function' && expCatLabel(value)) || value });
+    return list.map((o) => `<option value="${escapeHtml(o.value)}"${o.value === (value || '') ? ' selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+  };
+  const reclaims = receiptReclaimsTax();
+  const filedMark = KhaytVatPeriods.coveringMark(settings, expense.date);
+  const filed = filedMark ? filedMark.period : null;
+  // In the shop's chosen language (format.js localeTag), never the computer's.
+  const fmtDay = (iso) => { try { return iso ? new Date(iso).toLocaleDateString(localeTag()) : ''; } catch (_) { return ''; } };
+  const receiptHtml = () => receiptPath
+    ? `📎 ${escapeHtml(t('exp.receipt_named', { name: String(receiptPath).split(/[\\/]/).pop() }))}
+       <button type="button" class="btn small" data-exp-edit="replace">${escapeHtml(t('exp.receipt_replace'))}</button>
+       <button type="button" class="btn small ghost" data-exp-edit="remove">${escapeHtml(t('exp.receipt_remove'))}</button>`
+    : `<button type="button" class="btn small ghost" data-exp-edit="replace">📎 ${escapeHtml(t('exp.attach_receipt'))}</button>`;
+  openFormModal({
+    title: t('exp.edit_title'),
+    saveLabel: t('exp.edit_save'),
+    sizeLg: false,
+    bodyHtml: `
+      ${filed ? `<p class="exp-edit-filed" role="note">${escapeHtml(t('exp.edit_filed', { period: filed }))}</p>` : ''}
+      ${expense.recurring ? `<p class="exp-edit-recurring" role="note">${escapeHtml(t('exp.edit_recurring', { next: expense.nextDue || '' }))}</p>` : ''}
+      <div class="exp-edit-grid">
+        <label>${escapeHtml(t('exp.date'))}<input type="date" id="eeDate" value="${escapeHtml(expense.date || '')}"${filed ? ' disabled' : ''}></label>
+        <label>${escapeHtml(t('exp.category'))}<select id="eeCategory"${filed ? ' disabled' : ''}>${opts('#expCategory', expense.category && !ExpenseBook.CATEGORIES.includes(ExpenseBook.categoryOf(expense)) ? expense.category : ExpenseBook.categoryOf(expense))}</select></label>
+        <label>${escapeHtml(t('exp.amount'))}<input type="number" id="eeAmount" min="0" step="0.01" value="${escapeHtml(String(expense.amount ?? ''))}"${filed ? ' disabled' : ''}></label>
+        ${reclaims ? `<label>${escapeHtml(t('exp.vat_paid'))}<input type="number" id="eeVat" min="0" step="0.01" value="${escapeHtml(String(expense.vatAmount ?? ''))}"${filed ? ' disabled' : ''}></label>` : ''}
+      </div>
+      <label>${escapeHtml(t('exp.note'))}<input type="text" id="eeNote" value="${escapeHtml(expense.note || '')}"></label>
+      <div class="exp-edit-grid">
+        <label>${escapeHtml(t('exp.order_ref'))}<input type="text" id="eeOrder" list="expOrderList" value="${escapeHtml(expense.orderId || '')}"></label>
+        <label>${escapeHtml(t('exp.recurring'))}<select id="eeRecurring">${opts('#expRecurring', expense.recurring || '')}</select></label>
+        ${document.querySelector('#exp_locationId') ? `<label>${escapeHtml(t('mach.location'))}<select id="eeLocation">${opts('#exp_locationId', expense.locationId || '')}</select></label>` : ''}
+      </div>
+      <div class="exp-edit-receipt" id="eeReceipt">${receiptHtml()}</div>
+      <p class="exp-edit-stamp">${escapeHtml([expense.createdAt ? t('exp.added_on', { date: fmtDay(expense.createdAt) }) : '', expense.editedAt ? t('exp.edited_on', { date: fmtDay(expense.editedAt) }) : ''].filter(Boolean).join(' · '))}</p>`,
+    onMount(modal) {
+      modal.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-exp-edit]');
+        if (!b) return;
+        if (b.dataset.expEdit === 'remove') { receiptPath = null; receiptRef = null; }
+        if (b.dataset.expEdit === 'replace') {
+          if (!window.hubAPI?.pickReceipt) return;
+          const r = await window.hubAPI.pickReceipt();
+          if (!r) return;
+          if (!r.ok) { toast(t('oe.attach_failed'), 'error'); return; }
+          receiptPath = r.path; receiptRef = null;
+        }
+        modal.querySelector('#eeReceipt').innerHTML = receiptHtml();
+      });
+    },
+    onSave(modal) {
+      const v = (s) => (modal.querySelector(s) ? modal.querySelector(s).value : undefined);
+      const out = ExpenseBook.editExpense(expense, {
+        amount: v('#eeAmount'), vatAmount: reclaims ? v('#eeVat') : expense.vatAmount, date: v('#eeDate'),
+        category: v('#eeCategory'), note: v('#eeNote'), orderId: v('#eeOrder'), recurring: v('#eeRecurring'),
+        receiptPath, receiptRef, locationId: v('#eeLocation') !== undefined ? v('#eeLocation') : expense.locationId,
+      }, { now: new Date().toISOString(), today: localDateStr(), expenses, settings });
+      if (out.refused === 'amount_required') { toast(t('exp.amount_required'), 'error'); return false; }
+      if (out.refused === 'receipt_duplicate') { toast(t('exp.receipt_duplicate'), 'error'); return false; }
+      if (out.refused === 'filed_period') { toast(t('exp.edit_filed', { period: out.period }), 'error', 7000); return false; }
+      if (out.refused === 'no_settings') { toast(t('exp.no_settings'), 'error'); return false; }
+      if (out.refused === 'settings_lost') { toast(t('exp.settings_lost'), 'error', 9000); return false; }
+      if (out.refused) return false;
+      const at = expenses.findIndex((e) => e && e.id === id);
+      if (at < 0) return true;   // deleted meanwhile (a sync): nothing to save over
+      expenses[at] = out.expense;
+      saveAll();
+      renderExpenses();
+      toast(t('exp.edited'), 'success');
+      return true;
+    },
+  });
+}
+
 async function deleteExpense(id) {
   const expense = expenses.find(e => e.id === id);
   const label = expense ? (expense.note || expCatLabel(expense.category) || expense.category) : '';
   const msg = expense
     ? `${t('common.delete')} "${escapeHtml(label)}" — ${fmtPrice(expense.amount)}?`
     : t('common.delete') + '?';
+  // A filed VAT return's expense stays: deleting and re-adding it would get round the edit guard.
+  const held = expense ? ExpenseBook.deleteRefusal(expense, { settings }) : null;
+  if (held) { toast(held.period ? t('exp.delete_filed', { period: held.period }) : t(held.refused === 'settings_lost' ? 'exp.settings_lost' : 'exp.no_settings'), 'error', 9000); return; }
   const ok = await confirmModal(msg, { danger: true });
   if (!ok) return;
   expenses = expenses.filter(e => e.id !== id);
@@ -412,7 +512,9 @@ function renderExpenses() {
   } else if (filtered.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${escapeHtml(t('exp.empty_filter'))}</td></tr>`;
   } else {
-    tbody.innerHTML = filtered.map(e => `
+    const page = filtered.slice(0, expDisplayLimit);
+    const more = filtered.length - page.length;
+    tbody.innerHTML = page.map(e => `
       <tr data-expense-id="${escapeHtml(e.id)}">
         <td style="font-family:var(--font-num); font-size:12px; color:var(--text-dim); white-space:nowrap;">${escapeHtml(e.date)}</td>
         <td><span class="exp-cat-badge cat-${escapeHtml(expCategory(e))}">${escapeHtml(expCatLabel(e.category))}</span></td>
@@ -420,12 +522,15 @@ function renderExpenses() {
         <td style="color:var(--text-muted); font-size:12.5px;">
           ${escapeHtml(e.note)}
           ${e.recurring ? `<span class="rec-badge" style="font-size:10px;">🔁 ${escapeHtml(t('exp.recurring_' + e.recurring))}${e.nextDue ? ' · ' + escapeHtml(e.nextDue) : ''}</span>` : ''}
+          ${e.editedAt ? `<span class="exp-edited">${escapeHtml(t('exp.edited_short', { date: String(e.editedAt).slice(0, 10) }))}</span>` : ''}
         </td>
         <td style="white-space:nowrap;">
           ${e.receiptPath ? `<button class="btn small ghost" data-act="open-receipt" data-path="${escapeHtml(e.receiptPath)}" title="${escapeHtml(t('exp.open_receipt'))}" aria-label="${escapeHtml(t('exp.open_receipt'))}"><span aria-hidden="true">📎</span></button>` : ''}
+          <button class="btn small" data-act="edit-exp" data-id="${escapeHtml(e.id)}">${escapeHtml(t('common.edit'))}</button>
           <button class="btn danger small" data-act="del-exp" data-id="${e.id}">${escapeHtml(t('common.delete'))}</button>
         </td>
-      </tr>`).join('');
+      </tr>`).join('') + (more > 0 ? `<tr><td colspan="5" style="text-align:center;padding:12px;">
+        <button class="btn small ghost" data-act="exp-show-more">${escapeHtml(t('cl.show_more', { n: more }))}</button></td></tr>` : '');
   }
 
   // Summary
@@ -665,10 +770,16 @@ function orderToInvoiceRow(o) {
  * WHEN and WHAT are `lib/accounting-push.js`, shared with the Mac app: the
  * switch, "push when paid", paid-and-not-pushed, an address; the payload; and
  * what the order records afterwards. This is the renderer's transport only. */
+/**
+ * Push a paid order's invoice to the shop's accounting app, when it is set up and not pushed yet.
+ * Resolves what happened, for a caller that waits (the owed drain, #2946 read): undefined when there
+ * was nothing to push, { ok: true } when pushed, { ok: false, error } when it failed (recorded on the
+ * order, and told). The payment dialog does not wait, as before.
+ */
 function maybePushAccounting(order) {
   const P = (typeof KhaytAccountingPush !== 'undefined') ? KhaytAccountingPush : null;
-  if (!P || !P.wouldPush(order, settings).push) return;
-  if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return;
+  if (!P || !P.wouldPush(order, settings).push) return Promise.resolve(undefined);
+  if (typeof KhaytAccountingExport === 'undefined' || !window.hubAPI?.accountingPush) return Promise.resolve(undefined);
   const cfg = settings.accountingSync;
   const payload = P.payloadFor(orderToInvoiceRow(order), order, settings);
   const record = (ok, error) => {
@@ -677,9 +788,9 @@ function maybePushAccounting(order) {
     for (const k of out.clear) delete order[k];
     saveAll();
   };
-  window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
+  return window.hubAPI.accountingPush({ url: cfg.webhookUrl, secret: cfg.secret, payload })
     .then((r) => {
-      if (r && r.ok) { record(true); return; }
+      if (r && r.ok) { record(true); return { ok: true }; }
       // This fires on exactly one event — the unpaid→paid transition — so a failure here
       // is never retried: the order is already paid and the transition cannot recur. The
       // invoice silently never reaches the books. Record the failure so the boot-time
@@ -687,11 +798,13 @@ function maybePushAccounting(order) {
       record(false, String((r && r.error) || 'unknown error'));
       toast('⚠ ' + (t('acct.push_failed') || 'Could not send this invoice to your accounting system') +
         ' — ' + order.accountingPushError, 'error', 7000);
+      return { ok: false, error: String((r && r.error) || 'unknown error'), ...(r && typeof r.status === 'number' ? { status: r.status } : {}) };
     })
     .catch((e) => {
       console.error('accounting push:', e);
       record(false, String(e && e.message || e));
       toast('⚠ ' + (t('acct.push_failed') || 'Could not send this invoice to your accounting system'), 'error', 7000);
+      return { ok: false, error: String(e && e.message || e) };
     });
 }
 
@@ -971,6 +1084,9 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
   toast(t('an.tax_exported'), 'success');
 }
   const api = {
+    openExpenseEditor,
+    showMoreExpenses,
+    resetExpensePages,
     retryFailedAccountingPushes,
     calcNextDueDate,
     checkRecurringExpenses,

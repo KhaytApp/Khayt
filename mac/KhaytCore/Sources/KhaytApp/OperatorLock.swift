@@ -227,6 +227,7 @@ extension Shop {
         pendingJobDelete = nil; pendingCustomerDelete = nil; pendingMachineAsk = nil; erasingCustomer = nil
         pendingQcFail = nil; pendingSend = nil; pendingShipment = nil
         pendingDetails = nil; pendingVoid = nil; pendingCredit = nil; creditPaper = nil
+        pendingRefundAfterVoid = nil; pendingCarry = nil
         pendingRma = nil; pendingReprint = nil; pendingHistory = nil; showingIntake = false
         importingCsv = nil; namingFilter = false
         pendingConvert = nil; pendingBatchConvert = nil

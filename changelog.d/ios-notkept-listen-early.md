@@ -1,0 +1,1 @@
+- **(Maintainers)** iPhone: a replaced edit the cloud reports while the phone is still sending is no longer counted a second time when the Mac's copy is checked (#2965 review).

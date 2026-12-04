@@ -77,13 +77,17 @@ const SCOPES = Object.freeze([
   'queue:read', 'machines:read', 'orders:read', 'inventory:read',
   'orders:write', 'inventory:write', 'waste:write', 'machines:control',
   'clients:read', 'clients:write', 'expense:write', 'quote:write', 'book:read',
-  'book:write',
+  'book:write', 'invoicing:write',
 ]);
 
 /** D-P4, as decided: each role is the one below it plus its own row. */
 const VIEWER = ['queue:read', 'machines:read', 'orders:read', 'inventory:read'];
 const OPERATOR = VIEWER.concat(['orders:write', 'inventory:write', 'waste:write', 'machines:control']);
-const MANAGER = OPERATOR.concat(['clients:read', 'clients:write', 'expense:write', 'quote:write', 'book:read']);
+// `invoicing:write` (Dec 3): recording a payment on a job, separate from
+// pricing it (quote:write). A manager has invoicing at the computer
+// (lib/rbac.js); refunds stay the owner's (positive amounts only).
+const MANAGER = OPERATOR.concat(['clients:read', 'clients:write', 'expense:write', 'quote:write', 'book:read',
+  'invoicing:write']);
 const OWNER = SCOPES.slice();
 const BY_ROLE = Object.freeze({
   viewer: Object.freeze(VIEWER.slice()),
@@ -200,6 +204,21 @@ const ROUTES = Object.freeze([
   { path: ['orders', 'id', 'printed-outside'], write: 'orders:write' },
   { path: ['orders', 'id', 'quote-url'], read: 'quote:write' },
   { path: ['orders', 'id', 'approve'], write: 'quote:write' },
+  // The manager phone's routes (Dec 3, manager-routes-contract.md): edits a
+  // phone without book:write used to make in the book, each by its own rule
+  // in lib/lan-rest.js. Money is invoicing:write; sending a quote is pricing.
+  { path: ['orders', 'id', 'payment'], write: 'invoicing:write' },
+  { path: ['orders', 'id', 'shared'], write: 'quote:write' },
+  { path: ['orders', 'id', 'ship'], write: 'orders:write' },
+  { path: ['orders', 'id', 'shipped'], write: 'orders:write' },
+  // Printer care is done at the machine: whoever runs the printers.
+  { path: ['machines', 'care', 'id', 'done'], write: 'machines:control' },
+  { path: ['machines', 'care', 'id', 'defer'], write: 'machines:control' },
+  // A receipt's seller, added from the expense sheet.
+  { path: ['suppliers'], write: 'expense:write' },
+  // A customer's request becoming a job: the waiting list is customers'
+  // names, so taking from it is clients:write (a manager), as editing it is.
+  { path: ['waiting-list', 'id', 'take'], write: 'clients:write' },
   // Stock and the shop floor's logs.
   { path: ['inventory'], read: 'inventory:read', write: 'inventory:write' },
   { path: ['inventory', 'id'], read: 'inventory:read', write: 'inventory:write' },

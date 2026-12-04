@@ -2514,8 +2514,11 @@ final class Words {
         "mac.pane_rates": ["en": "Rates", "ar": "الأسعار"],
         "mac.pane_sync": ["en": "Sync", "ar": "المزامنة"],
         "set.appearance": ["en": "Appearance", "ar": "المظهر"],
-        "set.new_shell": ["en": "Use the redesigned window", "ar": "استخدم النافذة الجديدة"],
-        "set.new_shell_why": ["en": "A new sidebar, title bar and Dashboard. The other screens are unchanged for now, and you can switch back at any time.", "ar": "شريط جانبي وشريط عنوان ولوحة معلومات جديدة. بقية الشاشات كما هي حاليًا، ويمكنك الرجوع في أي وقت."],
+        // The switch turns ON the OLD navy window (`ShellChoice.key`). It was
+        // labelled "Use the redesigned window", the opposite of what it did
+        // (Dec 3 feature review) — new keys, so no stale translation survives.
+        "set.classic_shell": ["en": "Use the classic navy window", "ar": "استخدم النافذة الكحلية الكلاسيكية"],
+        "set.classic_shell_why": ["en": "The navy title bar and sidebar from before the redesign. Off uses the system sidebar and toolbar. You can switch at any time.", "ar": "شريط العنوان والشريط الجانبي الكحليان من قبل التصميم الجديد. عند الإيقاف يُستخدم الشريط الجانبي وشريط الأدوات الخاصان بالنظام. يمكنك التبديل في أي وقت."],
         // A tile is a hundred points wide. "Khayt cannot ask this machine" is
         // true and does not fit; this is the same fact at tile size, and the
         // Machines screen carries the sentence.
@@ -6449,6 +6452,44 @@ final class Words {
                                  "ar": "تُطبع الفواتير وعروض الأسعار بدونه."],
         // The document a customer is handed
         "mac.save_pdf":      ["en": "Save PDF",     "ar": "حفظ PDF"],
+        "mac.bulk_wa_next_is": ["en": "Next: {name} ({ref})", "ar": "التالي: {name} ({ref})"],
+        "mac.bulk_wa_open": ["en": "Open chat ({k} of {n})", "ar": "فتح المحادثة ({k} من {n})"],
+        "mac.bulk_wa_skip": ["en": "Skip", "ar": "تخطٍّ"],
+        "mac.bulk_wa_stop": ["en": "Stop", "ar": "إيقاف"],
+        "mac.bulk_jobs_selected": ["en": "{n} jobs selected", "ar": "{n} طلبات محددة"],
+        "mac.bulk_customers_selected": ["en": "{n} customers selected", "ar": "{n} عملاء محددون"],
+        "mac.bulk_move_to": ["en": "Move to", "ar": "نقل إلى"],
+        "mac.bulk_assign_printer": ["en": "Assign printer", "ar": "تعيين طابعة"],
+        "mac.bulk_no_printer": ["en": "No printer", "ar": "بلا طابعة"],
+        "mac.bulk_add_to_kit": ["en": "Add to kit", "ar": "إضافة إلى مجموعة"],
+        "mac.bulk_save_pdfs": ["en": "Save PDFs", "ar": "حفظ PDF"],
+        "mac.bulk_whatsapp": ["en": "WhatsApp", "ar": "واتساب"],
+        "mac.bulk_delete": ["en": "Delete", "ar": "حذف"],
+        "mac.bulk_add_tag": ["en": "Add tag", "ar": "إضافة وسم"],
+        "mac.bulk_tag_prompt": ["en": "Tag", "ar": "الوسم"],
+        "mac.bulk_export_csv": ["en": "Export CSV", "ar": "تصدير CSV"],
+        "mac.bulk_owes_money": ["en": "Owes money", "ar": "عليه مبلغ"],
+        "mac.bulk_move_title": ["en": "Move {n} jobs to {stage}?", "ar": "نقل {n} طلبات إلى {stage}؟"],
+        "mac.bulk_will_move": ["en": "{n} will move: {ids}.", "ar": "سيُنقل {n}: {ids}."],
+        "mac.bulk_move_notes": ["en": "Customers are told as for a single move. Edit ▸ Undo takes the whole move back.", "ar": "يُبلَّغ العملاء كما في النقل الفردي. تحرير ▸ تراجع يعيد النقل كله."],
+        "mac.bulk_move_n": ["en": "Move {n}", "ar": "نقل {n}"],
+        "mac.bulk_already_there": ["en": "already there", "ar": "موجود هناك بالفعل"],
+        "mac.bulk_none_moved": ["en": "None of the chosen jobs could move.", "ar": "لم يُمكن نقل أي من الطلبات المحددة."],
+        "mac.bulk_moved": ["en": "{n} jobs moved.", "ar": "نُقل {n} طلبات."],
+        "mac.bulk_skipped": ["en": "{n} skipped: {ids}.", "ar": "تُخطّي {n}: {ids}."],
+        "mac.bulk_move_action": ["en": "Move Jobs", "ar": "نقل الطلبات"],
+        "mac.bulk_assign_action": ["en": "Assign Printer", "ar": "تعيين طابعة"],
+        "mac.bulk_assigned": ["en": "{n} jobs now on {printer}.", "ar": "{n} طلبات الآن على {printer}."],
+        "mac.bulk_no_records": ["en": "None of the chosen customers has a saved record yet.", "ar": "لا يوجد سجل محفوظ لأي من العملاء المحددين بعد."],
+        "mac.bulk_tag_action": ["en": "Add Tag", "ar": "إضافة وسم"],
+        "mac.bulk_tagged": ["en": "“{tag}” added to {n} customers.", "ar": "أُضيف «{tag}» إلى {n} عملاء."],
+        "mac.bulk_exported": ["en": "{n} customers exported.", "ar": "صُدّر {n} عملاء."],
+        "mac.bulk_wa_title": ["en": "WhatsApp to {n} customers", "ar": "واتساب إلى {n} عملاء"],
+        "mac.bulk_wa_template": ["en": "Message", "ar": "الرسالة"],
+        "mac.bulk_wa_hint": ["en": "WhatsApp opens once for each customer, one after another, and each message is logged on them.", "ar": "يُفتح واتساب مرة لكل عميل، واحدًا تلو الآخر، وتُسجَّل كل رسالة عنده."],
+        "mac.bulk_wa_send": ["en": "Send to {n}", "ar": "إرسال إلى {n}"],
+        "mac.bulk_wa_sent": ["en": "WhatsApp opened for {n} customers.", "ar": "فُتح واتساب لـ{n} عملاء."],
+        "mac.owed_for_desktop": ["en": "{n} updates are waiting for the Windows app: webhooks, filament deductions and status pages that only it sends. They are kept, and go out the next time it opens this shop.", "ar": "{n} تحديثات بانتظار تطبيق ويندوز: إشعارات الويب وخصم الفلامنت وصفحات الحالة التي يرسلها هو فقط. محفوظة، وتُرسل عند فتحه هذا المتجر في المرة القادمة."],
         "mac.saved_to":      ["en": "Saved as",     "ar": "حُفظ باسم"],
         "mac.no_document":   ["en": "This job's invoice could not be built.",
                               "ar": "تعذّر إنشاء فاتورة هذا الطلب."],
@@ -7022,9 +7063,38 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // A connector's maker's own privacy policy and terms (v1.1, Figma
+        // 283:221 A/D): the desktop shows the same lines.
+        "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",
+        // The statement's period sheet (#2980, Figma 279:221): the desktop's
+        // "Statement · <customer>" dialog, in its own words.
+        "cl.stmt_range_title", "cl.stmt_print", "cl.stmt_period", "cl.stmt_this_month", "cl.stmt_last_3m",
+        "cl.stmt_this_year", "cl.stmt_all_time", "cl.stmt_from", "cl.stmt_to", "cl.stmt_range_hint",
+        "cl.stmt_bad_range",
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
+        // The first-run setup's tax question, the desktop's (#2958): a Saudi
+        // shop is asked, never assumed, whether it is VAT-registered.
+        "wiz.vat_registered", "wiz.vat_registered_desc",
+        // Money paid after a void (Shop+PaidAfterVoid, Figma 220:151): the
+        // desktop's job-page line and actions, its refund sheet, its log
+        // filter and its Owing row, in its own words.
+        "inv.paid_after_void", "jp.pav_line", "jp.pav_sub", "jp.pav_refund", "jp.pav_new_invoice",
+        "log.paid_after_void", "an.owed_back", "pav.refund_title", "pav.refund_save", "pav.refund_note",
+        "pav.refund_amount", "pav.refund_date", "pav.refund_method", "pav.refund_saved", "pav.bad_amount",
+        "pav.nothing_owed", "jp.owed_back",
+        // …and the carry (#2981): the picker, its refusals, the excess and Fix,
+        // the carried-in row, and New invoice's pointer to it.
+        "jp.pav_line_many", "pav.carry_btn", "pav.carry_title", "pav.carry_note", "pav.carry_to",
+        "pav.carry_none", "pav.carry_bad", "pav.carry_already", "pav.carry_not_open", "pav.carry_currency",
+        "pav.carried", "pav.carry_excess", "pav.carry_fix", "pav.carry_fixed", "pav.carried_from",
+        "pav.carry_remove", "pav.carry_removed", "pav.reinvoice_then_carry", "pav.carry_remove_first",
+        // …and the second read's: a carry over what the job still owes, and
+        // why a carry counts for less (`carryProblemOf`).
+        "pav.carry_over_due", "pav.carry_cant_capped", "pav.carry_cant_old_missing",
+        "pav.carry_cant_old_not_voided", "pav.carry_cant_currency", "pav.carry_cant_no_book",
+        "jp.pav_before_line", "pay.clear_voided",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form

@@ -65,7 +65,9 @@ function reportRecords(orders, deps = {}) {
   if (!money || !payment) return [];
   const clients = Array.isArray(deps.clients) ? deps.clients : [];
   const machines = Array.isArray(deps.machines) ? deps.machines : [];
-  const ctx = deps.ctx || {};
+  // The book, for a carry from a voided invoice (lib/order-payment.js effectiveCarry).
+  const ctx = Object.assign({}, deps.ctx || {});
+  if (!Array.isArray(ctx.orders)) ctx.orders = list;
   const localName = deps.localName;
 
   return list

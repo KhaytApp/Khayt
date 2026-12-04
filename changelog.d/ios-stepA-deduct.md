@@ -1,0 +1,1 @@
+- iPhone: finishing a job that takes filament or consumables off the shelf is done by the Mac while the phone can reach it, and the phone then shows the Mac's figures, so two phones finishing jobs against the same spool no longer take its filament off twice. Offline, or with only Khayt Cloud, the phone records the move as before and sends it later.

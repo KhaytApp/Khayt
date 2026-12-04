@@ -227,6 +227,18 @@ final class PrinterTraysTests: XCTestCase {
         XCTAssertEqual(PrinterTrays.words("something-new"), "That did not go through. Nothing was changed.")
     }
 
+    /// Review Dec 2, L17: an id with `/` never reaches another route.
+    @MainActor
+    func testAnIdWithASlashIsNotPutInAPath() async {
+        let api = KhaytAPIClient(settings: ConnectionSettings(), protocols: [], withBook: false)
+        let outcome = await api.setTraySpool(machineId: "u1/../../orders", head: 0, seen: "k", .create)
+        XCTAssertEqual(outcome, .refused("not-found"))
+        let rows = await api.printerTrays(machineId: "a/b")
+        XCTAssertEqual(rows, [])
+        let lapse = await api.jobTimelapseAnswer(orderId: "J-1/keep")
+        XCTAssertNil(lapse)
+    }
+
     /// The role gate is one line (`PrinterTrays.mayLink`): owner and manager
     /// phones (page 29 frame 3: "a floor phone sees the heads only").
     func testWhoMayLink() {

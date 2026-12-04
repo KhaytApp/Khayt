@@ -147,10 +147,15 @@ actor BookReader {
     /// rev, so a newer upstream copy still wins and a deleted record stays
     /// deleted, but nothing only this phone holds is thrown away. The cost is
     /// re-sending records upstream already has, which it skips.
-    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws {
+    ///
+    /// Returns which of this phone's unsent edits (`collection/id`) upstream's
+    /// copy outranked and does not carry (`notKeptKeys`): the fold keeps upstream's copy, so those
+    /// edits are gone from the phone, and the caller says so.
+    @discardableResult
+    func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Set<String> {
         guard book.exists else {
             try book.replace(with: upstream, scope: scope)
-            return
+            return []
         }
         let baseline: [String: JSONValue]
         switch book.readBaseline() {
@@ -171,14 +176,80 @@ actor BookReader {
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
             let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
+            // With no baseline every record looks edited: only the records
+            // this phone noted as edited are counted (#2914 N1).
+            let only = Self.countable(baseline: baseline, held: book.baseRevs())
+            let lost: Set<String> = only?.isEmpty == true ? []
+                : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
             if try book.swap(from: local, to: merged) {
                 book.writeBaseRevs(revs)
                 book.writeScope(scope)
                 try book.replaceBaseline(with: upstream)
-                return
+                return lost
             }
         }
         throw CompanionBook.Failure.busy
+    }
+
+    /// Edits in `outbox` that did not survive a fold onto upstream's copy:
+    /// `result` is the book the fold made, so whichever side won is in it.
+    ///
+    /// The rev alone cannot tell (audit Dec 2, #2914 D2): the Mac skips a
+    /// record it holds at an EQUAL rev, which is also what a resend looks like
+    /// after a lost reply, or the absent-baseline resend, or the next send
+    /// after a partial skip — the edit is there. So only the fields this
+    /// phone changed (against the baseline; every field for a record the
+    /// baseline lacks) are compared, `rev` and `updatedAt` aside.
+    ///
+    /// Not kept (#2914 N1): an edit whose fields the result does not hold;
+    /// an edit to a record the result no longer has (deleted upstream); a
+    /// delete here whose record the result still has (edited upstream later,
+    /// so it came back). `only`, when given, limits the count to those
+    /// `collection/id` keys: with no baseline, the records this phone is
+    /// known to have edited (`CompanionBook.baseRevs`).
+    nonisolated static func notKept(_ outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
+                                    result: [String: JSONValue], only: Set<String>? = nil) -> Int {
+        notKeptKeys(outbox, baseline: baseline, result: result, only: only).count
+    }
+
+    /// `notKept`, as the `collection/id` of each edit not kept, so a loss
+    /// already said for a record is not said again by a second comparison
+    /// (#2933 follow-up).
+    nonisolated static func notKeptKeys(_ outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
+                                        result: [String: JSONValue], only: Set<String>? = nil) -> Set<String> {
+        func row(_ store: [String: JSONValue], _ collection: String, _ id: String) -> [String: JSONValue]? {
+            guard case .array(let rows)? = store[collection] else { return nil }
+            for case .object(let o) in rows where o["id"] == .string(id) { return o }
+            return nil
+        }
+        let stamps: Set<String> = ["rev", "updatedAt"]
+        var lost: Set<String> = []
+        for case .object(let d) in outbox.deltas {
+            guard case .string(let collection)? = d["collection"], case .object(let sent)? = d["record"],
+                  case .string(let id)? = sent["id"] else { continue }
+            let key = collection + "/" + id
+            if let only, !only.contains(key) { continue }
+            guard let kept = row(result, collection, id) else { lost.insert(key); continue }
+            let before = row(baseline, collection, id) ?? [:]
+            let changed = sent.keys.filter { !stamps.contains($0) && sent[$0] != before[$0] }
+                + before.keys.filter { !stamps.contains($0) && sent[$0] == nil }
+            if changed.contains(where: { sent[$0] != kept[$0] }) { lost.insert(key) }
+        }
+        for case .object(let t) in outbox.tombstones {
+            guard case .string(let collection)? = t["collection"], case .string(let id)? = t["id"] else { continue }
+            let key = collection + "/" + id
+            if let only, !only.contains(key) { continue }
+            if row(result, collection, id) != nil { lost.insert(key) }
+        }
+        return lost
+    }
+
+    /// Which edits `notKept` may count: all of them against a baseline; with
+    /// none, only the records this phone noted a base rev for (it edited
+    /// them), since every record would otherwise look edited. Nil = all; an
+    /// empty set = none known.
+    nonisolated static func countable(baseline: [String: JSONValue], held: [String: Double]) -> Set<String>? {
+        baseline.isEmpty ? Set(held.keys) : nil
     }
 
     /// The jobs behind Home's Owed figure, most owed first: the same jobs
@@ -199,7 +270,7 @@ actor BookReader {
             return o
         }
         let owedBy = try await engine.owedByOrder(open.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies, orders: orders)
         func text(_ v: JSONValue?) -> String {
             if case .string(let s)? = v { return s }
             return ""
@@ -277,7 +348,8 @@ actor BookReader {
         }
         let canOwe = theirs.filter { !["quote", "cancelled"].contains(text($0["status"])) }
         let owedBy = try await engine.owedByOrder(canOwe.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies,
+                                                  orders: rows("printLog"))
         let finished: Set<String> = ["completed", "delivered", "shipped", "cancelled"]
         func job(_ o: [String: JSONValue]) -> CustomerSummary.Job {
             let jid = text(o["id"])
@@ -369,7 +441,8 @@ actor BookReader {
             if case .object(let o) = $0 { return PaymentTerms.owesAtAll(o) }
             return false
         }
-        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies)
+        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies,
+                                                  orders: orders)
         let owing = owedBy.values.filter { $0 > 0.005 }
 
         // How far back the book reaches: from the SCOPE, not from the oldest

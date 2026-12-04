@@ -57,6 +57,32 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// money owed — see `owesAtAll`.
     let voided: Bool
     let credited: Bool
+    /// Money already received after the invoice was voided or credited —
+    /// recorded, never refused (`lib/order-payment.js`, #2960) — and how much.
+    /// The shop owes the customer a refund or a new invoice.
+    var paidAfterVoid: Double? = nil
+    /// While anything is owed back: all that came in after the void (before
+    /// refunds), and the day it first did — the job page's line.
+    var paidAfterVoidReceived: Double? = nil
+    var paidAfterVoidAt: String? = nil
+    /// How many payments came in after the void (the line says "2 payments").
+    var paidAfterVoidReceipts = 1
+    /// Carried out of this voided job beyond what it owed back (two computers,
+    /// or a carry and a refund) — `carryExcessOf`, from the load's pass over
+    /// the whole book (#2981). 0 when within.
+    var carryExcess: Double = 0
+    /// On a job money was carried ONTO: how much counts towards what is paid
+    /// (`carriedInOf`), and the job it came from. 0 / nil otherwise.
+    var carriedIn: Double = 0
+    var carriedFromJob: String? = nil
+    /// What was carried onto this job, and — when it counts for less
+    /// (`carryProblemOf`) — why: old_missing, old_not_voided, currency, capped.
+    var carriedAmount: Double = 0
+    /// What the customer had paid when the invoice was voided (or credited
+    /// in full) - owed back too, Turki's decision (Dec 4, #2981):
+    /// `KhaytOrderPayment.paidBeforeVoidOf`, set by `Shop.resolveCarries`.
+    var paidBeforeVoid: Double = 0
+    var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double
     /// What the product's components (a box, magnets) cost when the job was
@@ -216,7 +242,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
-        case voidedAt, creditedAt
+        case voidedAt, creditedAt, paidAfterVoid
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum
         case materialDrawn
@@ -318,6 +344,31 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         nonBusiness = (try? c.decodeIfPresent(Bool.self, forKey: .nonBusiness)) ?? nil
         voided = Self.truthy(c, .voidedAt)
         credited = Self.truthy(c, .creditedAt)
+        // What is still OWED BACK (`owedBackOf`: amount − refunded): a refund
+        // the shop recorded takes it down, and at nothing the line goes.
+        if let flag = try? c.decodeIfPresent([String: JSONValue].self, forKey: .paidAfterVoid),
+           case .number(let amount)? = flag["amount"] {
+            var refunded = 0.0
+            if case .number(let r)? = flag["refunded"] { refunded = r }
+            // Before carries (`owedBackBeforeCarries`); the load's pass over
+            // the whole book nets the live carries (#2981, `Shop.resolveCarries`).
+            let owed = (amount - refunded) * 100
+            if owed.rounded() / 100 > 0.004 { paidAfterVoid = owed.rounded() / 100 }
+            // What came in, and when — the job page's line, as the desktop's
+            // `pavLine`: one receipt with its day, several with how many and
+            // the LAST day. Kept whatever is owed back: a job carried beyond
+            // what it owed back still shows its line.
+            if amount > 0.004 {
+                paidAfterVoidReceived = amount
+                var days: [String] = []
+                if case .array(let receipts)? = flag["receipts"] {
+                    for case .object(let r) in receipts { if case .string(let at)? = r["at"] { days.append(at) } }
+                    paidAfterVoidReceipts = max(1, receipts.count)
+                }
+                if case .string(let at)? = flag["at"], days.isEmpty { days.append(at) }
+                paidAfterVoidAt = days.sorted().last
+            }
+        }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0
         costBasis = try c.decodeIfPresent(Double.self, forKey: .costBasis) ?? 0

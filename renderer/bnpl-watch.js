@@ -48,10 +48,13 @@ async function checkBnplLinks() {
       if (r.state === 'paid') {
         KhaytBnplConfirm.settle(live, 'paid', r.remoteStatus);
         if (r.step === 'authorised') live.authorisedAt = live.checkedAt;   // Tamara's 21 days run from here
+        // `received`: Tabby or Tamara has the customer's money, so it is recorded even on a voided
+        // invoice and the job flagged for a refund (lib/order-payment.js).
         const out = PaymentRules().recordPayment(order,
           KhaytBnplConfirm.paymentFor(order, live, localDateStr()),
-          { today: localDateStr(), settings });
+          { today: localDateStr(), settings, received: true });
         runPaymentEffects(order, out.effects);   // saves, renders, receipt email, webhooks, accounting
+        if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
         const name = link.provider === 'tamara' ? 'Tamara' : 'Tabby';
         toast(t('bnpl.confirmed', { service: name, project: order.project || jobRef(order) }), 'success', 6000);
       } else if (r.state === 'closed') {

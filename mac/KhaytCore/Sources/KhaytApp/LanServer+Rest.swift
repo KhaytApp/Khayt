@@ -130,6 +130,25 @@ extension LanServer {
             if rest.isEmpty && m == "PATCH" {
                 return await restWrite(request, "orderPatch") { [.string(id), $0, self.restContext()] }
             }
+            // ── THE MANAGER PHONE'S ROUTES (manager-routes-contract.md) ──
+            // Gated by `lib/device-roles.js` in `pinGate`, decided by
+            // `lib/lan-rest.js`. The actor is the verified device, for the
+            // payment's audit line; never anything the body says.
+            if m == "POST" {
+                switch rest {
+                case "payment":
+                    let actor = await restActor(request)
+                    return await restWrite(request, "orderPayment") { [.string(id), $0, self.restContext(actor: actor)] }
+                case "shared":
+                    return await restWrite(request, "orderQuoteShared") { _ in [.string(id), self.restContext()] }
+                case "ship":
+                    return await restWrite(request, "orderShip") { [.string(id), $0, self.restContext()] }
+                case "shipped":
+                    return await restWrite(request, "orderShipped") { _ in [.string(id), self.restContext()] }
+                default:
+                    break
+                }
+            }
             if rest == "quote-url" && isGet {
                 let base = "http://" + (request.headers["host"] ?? "localhost")
                 return await restRead(request, "orderQuoteUrl", [.string(id), .string(base), restContext()])
@@ -144,6 +163,18 @@ extension LanServer {
         }
         if let (id, rest) = Self.restSegment(path, under: "/api/waiting-list/"), rest.isEmpty, m == "PATCH" {
             return await restWrite(request, "waitingListPatch") { [.string(id), $0, self.restContext()] }
+        }
+        if let (id, rest) = Self.restSegment(path, under: "/api/waiting-list/"), rest == "take", m == "POST" {
+            // The job and the request leaving the list, in one write; a
+            // request already taken is 409, so two phones make one job.
+            return await restWrite(request, "waitingTake") { _ in [.string(id), self.restContext(withTokens: true)] }
+        }
+        if let (taskId, action) = Self.restSegment(path, under: "/api/machines/care/"), m == "POST",
+           action == "done" || action == "defer" {
+            return await restWrite(request, "careTask") { _ in [.string(taskId), .string(action), self.restContext()] }
+        }
+        if path == "/api/suppliers" && m == "POST" {
+            return await restWrite(request, "supplierCreate") { [$0, self.restContext()] }
         }
         if let (id, _) = Self.restSegment(path, under: "/api/webhook/printer/"), m == "POST" {
             return await printerHook(request, machineId: id)
@@ -160,7 +191,7 @@ extension LanServer {
     /// tracking link, 16 for the quote approval and 4 for the id tag. With
     /// `tokens.id` present, `orderCreate` tags the id from those bytes rather
     /// than from `rand`, as it does on the desktop.
-    func restContext(withTokens: Bool = false) -> JSONValue {
+    func restContext(withTokens: Bool = false, actor: JSONValue? = nil) -> JSONValue {
         let now = host.now()
         var ctx: [String: JSONValue] = [
             "nowMs": .number((now.timeIntervalSince1970 * 1000).rounded()),
@@ -172,8 +203,35 @@ extension LanServer {
             let bytes = { (n: Int) in JSONValue.array(self.host.randomBytes(n).map { .number(Double($0)) }) }
             ctx["tokens"] = .object(["tracking": bytes(16), "quoteApproval": bytes(16), "id": bytes(4)])
         }
+        if let actor { ctx["actor"] = actor }
         return .object(ctx)
     }
+
+    /// Who made this request, as the gate verified it: a signed phone's
+    /// device id and its role from this Mac's own device record, the owner
+    /// for the PIN, a token for an API token. Read only after `pinGate`
+    /// passed (the route's closure runs after it). Never from the body.
+    func restActor(_ request: Request) async -> JSONValue {
+        if let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) {
+            let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
+                                                  rolesVersion: stored["rolesVersion"].flatMap(Int.init))
+            let role = (try? await host.engine.deviceRole(device)) ?? "viewer"
+            return .object(["device": .string(id), "role": .string(role)])
+        }
+        if request.tokenScoped { return .object(["device": .string("api-token"), "role": .string("token")]) }
+        return .object(["device": .string("pin"), "role": .string("owner")])
+    }
+}
+
+extension JSONValue {
+    /// For `restActor`'s answer: true when the verified requester is the owner.
+    var ownerRole: Bool? {
+        guard case .object(let o) = self, case .string(let role)? = o["role"] else { return nil }
+        return role == "owner"
+    }
+}
+
+extension LanServer {
 
     private var restBookNow: JSONValue { .object(host.restBook?() ?? host.store()) }
 
@@ -344,7 +402,9 @@ extension Shop {
     /// The collections the REST rules read and write: the phone's book plus
     /// the clients, the shelf, the waste log and the declined requests.
     nonisolated static let lanRestKeys = ["printLog", "waitingList", "waitingListHistory", "settings",
-                                          "machines", "clients", "inventory", "wasteLog"]
+                                          "machines", "clients", "inventory", "wasteLog",
+                                          // The manager phone's routes (Dec 3): printer care and suppliers.
+                                          "machMaintTasks", "machMaintLog", "suppliers"]
 
     nonisolated static func lanRestBook(from root: [String: JSONValue]) -> [String: JSONValue] {
         var out: [String: JSONValue] = [:]
@@ -376,6 +436,7 @@ extension Shop {
         var outcome: KhaytEngine.LanRestOutcome?
         var moved: LanRestMove?
         var approved: JSONValue?
+        var owed: LanOwed?
         do {
             // lock: system — a LAN REST write; the LAN server gated it with the owner LAN PIN or a scoped API token.
             try await StoreWriter.update(
@@ -388,6 +449,7 @@ extension Shop {
                 outcome = done.outcome
                 moved = done.move
                 approved = done.approved
+                owed = done.owed
                 // Refused on the book as it is now: nothing to write.
                 if done.outcome.changed == nil { throw LanRestUnchanged() }
             }
@@ -408,6 +470,8 @@ extension Shop {
             }
         }
         if approved != nil { sendLanOutward { shop in await shop.afterLanApproval(approved) } }
+        // A payment or a parcel from a phone: the owner path's sends (#2941 D1).
+        if let owed { sendLanOutward { shop in await shop.deliverLanOwed(owed) } }
         return outcome
     }
 
@@ -452,6 +516,103 @@ extension Shop {
         let outcome: KhaytEngine.LanRestOutcome
         var move: LanRestMove? = nil
         var approved: JSONValue? = nil
+        var owed: LanOwed? = nil
+    }
+
+    /// What a payment or a parcel recorded from a phone owes outward (#2941's
+    /// read, D1) — the owner path's own sends (`recordPayment`, `ship`,
+    /// `markShipped`): built INSIDE the write from the job as recorded, sent
+    /// after it commits. Built only when the write changed the book, so a
+    /// refused or repeated request owes nothing, and a retried one (the same
+    /// Idempotency-Key) is replayed without reaching here: once per payment
+    /// (`paymentId`) or parcel.
+    struct LanOwed {
+        let jobId: String
+        var paymentId: String? = nil
+        var webhooks: [KhaytEngine.WebhookDelivery] = []
+        var mail: OrderEmail? = nil
+        /// The job before the write, for the WhatsApp milestone a parcel owes.
+        var before: JSONValue? = nil
+        var whatsApp = false
+        var accounting = false
+        var portal = false
+    }
+
+    /// The owed sends, in the owner path's order. Run by `sendLanOutward`.
+    func deliverLanOwed(_ owed: LanOwed) async {
+        if let mail = owed.mail { _ = await post(mail) }
+        if owed.whatsApp { _ = await sendOwedWhatsApp(before: owed.before, jobId: owed.jobId) }
+        if !owed.webhooks.isEmpty { await fire(owed.webhooks) }
+        if owed.accounting { await pushAccountingIfOwed(owed.jobId) }
+        if owed.portal { await republishPortalIfPublished(owed.jobId) }
+    }
+
+    /// `POST /api/orders/:id/payment`, `/ship` and `/shipped` inside the write.
+    ///
+    /// The rule is `lib/lan-rest.js`'s (the limits, the audit, the live
+    /// balance). Around it, what the owner path does: a payment that owes a
+    /// channel this Mac cannot carry is refused (`channelsThisAppCannotSend`),
+    /// and what it owes — the payment's webhooks and receipt email, a parcel's
+    /// `order_shipped` on the edge into shipped, its WhatsApp milestone, the
+    /// accounting push and the customer's page — is built here and sent after.
+    static func applyLanOwedWrite(into root: inout [String: JSONValue], engine: KhaytEngine, words: Words,
+                                  op: String, args: [JSONValue]) async throws -> LanRestApplied {
+        guard case .string(let id)? = args.first,
+              let before = rows(root, "printLog").first(where: { recordId($0) == id }) else {
+            return LanRestApplied(outcome: try await applyLanRest(into: &root, engine: engine, op: op, args: args))
+        }
+        let settings = Self.settings(root)
+        let clients = rows(root, "clients")
+        if op == "orderPayment" {
+            let reaches = (try? await engine.paymentOutbound(order: before, settings: settings, clients: clients)) ?? []
+            let cannot = await channelsThisAppCannotSend(reaches, settings: settings, engine: engine)
+            if !cannot.isEmpty {
+                let body: JSONValue = .object(["error": .string(words.outboundRefusal(cannot)),
+                                               "code": .string("cannot_send")])
+                return LanRestApplied(outcome: KhaytEngine.LanRestOutcome(status: 409, body: body, store: nil))
+            }
+        }
+        let out = try await applyLanRest(into: &root, engine: engine, op: op, args: args)
+        guard out.changed != nil, let after = rows(root, "printLog").first(where: { recordId($0) == id }) else {
+            return LanRestApplied(outcome: out)
+        }
+        var owed = LanOwed(jobId: id)
+        switch op {
+        case "orderPayment":
+            if case .object(let b) = out.body, case .string(let pid)? = b["paymentId"] { owed.paymentId = pid }
+            // The shared rule's own answer for THIS payment, on the job as it
+            // was, at the total now recorded: what the owner path builds its
+            // webhooks and receipt from (`Shop.recordPayment`).
+            var total = 0.0
+            if case .object(let o) = after, case .number(let n)? = o["paidAmount"] { total = n }
+            var method = ""
+            if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
+            let today = localDay()
+            let done = try await engine.recordPayment(order: before, amount: total, method: method,
+                                                      paidAt: today, today: today, settings: settings,
+                                                      orders: rows(root, "printLog"))
+            if let asked = done.webhookEffects, !asked.isEmpty {
+                owed.webhooks = (try? await engine.webhookDeliveries(
+                    order: after, effects: asked, settings: DevConnectors.withDev(settings),
+                    shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
+                    clientName: emailClientName(for: asObject(after) ?? [:], in: clients),
+                    currency: shopCurrencyOf(settings),
+                    at: ISO8601DateFormatter().string(from: Date()),
+                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+            }
+            owed.mail = await paymentEmail(after: done, settings: settings, clients: clients, engine: engine,
+                                           statusLabel: words.callIt("mac.payment_received_label"))
+            owed.accounting = true
+            owed.portal = true
+        case "orderShip", "orderShipped":
+            owed.webhooks = await shippedDeliveries(before: before, after: after, root: root, engine: engine)
+            owed.before = before
+            owed.whatsApp = true
+            owed.portal = op == "orderShip"
+        default:
+            break
+        }
+        return LanRestApplied(outcome: out, owed: owed)
     }
 
     /// A LAN REST write, as `lanRestWrite` runs it inside the write.
@@ -492,6 +653,9 @@ extension Shop {
     static func applyLanRestWrite(into root: inout [String: JSONValue], engine: KhaytEngine, words: Words,
                                   op: String, args: [JSONValue]) async throws -> LanRestApplied {
         if op == "orderApprove" { return try await applyLanRestApproval(into: &root, engine: engine, args: args) }
+        if op == "orderPayment" || op == "orderShip" || op == "orderShipped" {
+            return try await applyLanOwedWrite(into: &root, engine: engine, words: words, op: op, args: args)
+        }
         if op == "printedOutside" {
             return try await applyLanPrintedOutside(into: &root, engine: engine, words: words, args: args)
         }

@@ -49,7 +49,7 @@ test('the customer portal calls a tax-added order paid only once the tax is paid
 test('every desktop call site passes the settings (#1718 follow-ups)', () => {
   const r = (f) => fs.readFileSync(path.join(__dirname, '..', 'renderer', f), 'utf8');
   assert.match(r('app-helpers.js'), /rules\.statusOf\(order, \{ settings:/, 'payStatus');
-  assert.match(r('order-flows.js'), /\{ today: localDateStr\(\), settings \}\);/, 'recordPayment cap');
+  assert.match(r('order-flows.js'), /\{ today: localDateStr\(\), settings(, orders: printLog)? \}\);/, 'recordPayment cap');
   assert.match(r('currency.js'), /M\(\)\.orderOwedRaw\(o, ctx\(\)\)/, 'orderOwedRaw');
   assert.match(r('wire-events.js'), /A\.restoreDeposit\(entry, \{ settings \}\)/, 'restoreDeposit');
   assert.match(r('order-flows.js'), /applyEdit\(order, \{ price: [^\n]*settings \}\)/, 'price edit');

@@ -193,7 +193,7 @@
     order.priceSource = 'override';
     order.priceOverride = order.price;
     const paid = optional(order.paidAmount) || 0;
-    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings } : undefined;
+    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, orders: ctx.orders } : { orders: ctx && ctx.orders };
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
@@ -387,7 +387,7 @@
     }
     if (typedSource) order.priceOverride = newPrice;
     // Billed, not priced: a shop that adds tax on top can hold price + tax.
-    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings } : undefined;
+    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, orders: ctx.orders } : { orders: ctx && ctx.orders };
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
@@ -1368,7 +1368,7 @@
   /** What the customer is billed for this job: the price, plus tax where the
    *  shop adds it on top (`order-money` orderGrossRaw). */
   function billedOf(order, ctx) {
-    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings } : undefined;
+    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, orders: ctx.orders } : { orders: ctx && ctx.orders };
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     return (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : (+order.price || 0);

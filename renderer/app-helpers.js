@@ -78,7 +78,7 @@ function payStatus(order) {
     || (() => { try { return require('../lib/order-payment.js'); } catch (e) { return null; } })();
   // With the shop's settings, so a shop that adds tax on top is paid when the
   // customer has paid the price AND the tax (lib/order-money.js orderGrossRaw).
-  return rules ? rules.statusOf(order, { settings: (typeof settings !== 'undefined') ? settings : undefined }) : 'unpaid';
+  return rules ? rules.statusOf(order, { settings: (typeof settings !== 'undefined') ? settings : undefined, orders: (typeof printLog !== 'undefined') ? printLog : undefined }) : 'unpaid';
 }
 /* csvFormulaNeutralize — renderer/format.js */
 /** Escape a value for CSV (RFC 4180). */
@@ -614,24 +614,11 @@ function toArabicNumerals(s) {
 }
 // Converts an ISO date string to a Saudi Hijri (Umm al-Qura) display string,
 // e.g. "٤ ذو القعدة ١٤٤٧" or "1447/11/04". Defaults to short numeric.
+// The rule is lib/hijri-date.js, shared with the Mac's invoice engine.
 function hijriDate(isoDate, format = 'short') {
-  if (!isoDate) return '';
-  try {
-    const d = new Date(isoDate);
-    if (format === 'long') {
-      return d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', {
-        day: 'numeric', month: 'long', year: 'numeric'
-      });
-    }
-    // Compact YYYY/MM/DD style
-    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      day: '2-digit', month: '2-digit', year: 'numeric'
-    }).formatToParts(d);
-    const y = parts.find(p => p.type === 'year')?.value || '';
-    const m = parts.find(p => p.type === 'month')?.value || '';
-    const dd = parts.find(p => p.type === 'day')?.value || '';
-    return `${y}/${m}/${dd}`;
-  } catch { return ''; }
+  const rules = (typeof globalThis !== 'undefined' && globalThis.KhaytHijriDate)
+    || (() => { try { return require('../lib/hijri-date.js'); } catch (e) { return null; } })();
+  return rules ? rules.format(isoDate, format) : '';
 }
 
 

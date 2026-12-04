@@ -94,11 +94,15 @@
     const gross = dueOf(order, ctx);
     const credited = creditedOf(order, ctx);
     const giftCard = numberOf(order && order.giftCardDiscount);
+    // A carry from a voided invoice (#2981) is tendered like a gift card: never cash taken here.
+    const carried = order ? carriedInOf(order, ctx) : 0;
     const round = (n) => Math.round(n * 100) / 100;
-    return {
+    const out = {
       gross: round(gross), credited: round(credited), giftCard: round(giftCard),
-      cash: round(Math.max(0, gross - credited - giftCard)),
+      cash: round(Math.max(0, gross - credited - giftCard - carried)),
     };
+    if (carried > 0) out.carried = round(carried);   // said only when there is one: the shape stays
+    return out;
   }
 
   /**
@@ -121,7 +125,7 @@
 
     const credited = creditedOf(order, ctx);
     const due = Math.max(0, dueOf(order, ctx) - credited);
-    const paid = numberOf(order.paidAmount) + numberOf(order.giftCardDiscount);
+    const paid = numberOf(order.paidAmount) + numberOf(order.giftCardDiscount) + carriedInOf(order, ctx);
 
     if (due <= 0) return 'paid';
     if (paid <= 0) return 'unpaid';
@@ -154,6 +158,25 @@
     const c = ctx || {};
     const billed = grossOf(order, c);
 
+    // ── NOT ON A VOIDED OR CREDITED INVOICE (Mac lane via Dev Hub, Dec 3) ─────
+    //
+    // statusOf already reads one as 'voided'; a payment typed against it was
+    // still recorded, so a reversed invoice could read as paid again. Refused,
+    // with nothing changed — EXCEPT money already RECEIVED (`ctx.received`: a
+    // portal or BNPL payment the customer has made). That is never dropped: it
+    // is recorded, and the job is flagged `paidAfterVoid` with a notice
+    // (`inv.paid_after_void`) so the shop refunds or re-invoices it.
+    const voided = !!order && statusOf(order, c) === 'voided';
+    if (voided && c.received !== true) {
+      return {
+        refused: 'voided',
+        notices: [{ type: 'refused', key: 'inv.already_voided' }],
+        effects: [{ type: 'toast_refused', key: 'inv.already_voided' }],
+      };
+    }
+    const paidBefore = numberOf(order && order.paidAmount);
+    const paidAtBefore = order ? order.paidAt : null;   // the day the money ALREADY held was paid
+
     // ── NOT BELOW WHAT A PAYMENT PLAN RECORDED ─────────────────────────────
     //
     // A plan's rows paid by their own recorded payment (recorded, not merely
@@ -177,7 +200,14 @@
       }
     }
 
-    order.paidAmount = Math.min(Math.max(0, numberOf(p.amount)), billed);
+    // Money RECEIVED on a voided or credited invoice is never capped at the bill (#2960 read,
+    // HIGH 2): 400 of 500 paid, then 300 online, is 700 in, and all 300 is owed back.
+    // Capped at the bill less what a carry already covers (#2981 second read): 500 billed with 200
+    // carried takes 300 in cash at most, so recording "500" cannot squeeze the carry out.
+    const carriedHere = voided ? 0 : carriedInOf(order, c);
+    order.paidAmount = (voided && c.received === true)
+      ? Math.max(0, numberOf(p.amount))
+      : Math.min(Math.max(0, numberOf(p.amount)), Math.max(0, billed - carriedHere));
     // JUDGED AGAINST THE GROSS, and said so on the record. An order settled
     // before this rule had its payment capped at the price, and is
     // grandfathered as settled (`KhaytOrderMoney.settledBeforeTaxOnTop`); one
@@ -185,6 +215,7 @@
     order.paidGross = true;
     order.paymentMethod = p.method || null;
     order.paidAt = p.paidAt || c.today || null;
+    if (!voided) logPaymentChange(order, paidBefore, order.paidAmount, order.paidAt, order.paymentMethod, paidAtBefore);
     // Derived, never taken from the caller: a stored status that disagrees with
     // the arithmetic is how an order sits in receivables after it was settled.
     order.paymentStatus = statusOf(order, c);
@@ -199,7 +230,26 @@
     if (order.paidAmount > 0) effects.push({ type: 'email', status: 'payment_received' });
     effects.push({ type: 'accounting' });
 
-    return { notices: [], effects };
+    const notices = [];
+    if (voided) {
+      // Received after the invoice was voided or credited: kept, and said.
+      // ONE DATED ENTRY PER RECEIPT, everything else kept (#2960 second read, HIGH): rebuilding
+      // the record dropped the refunds recorded against it and moved its date, so 300 in, 300
+      // refunded, then 100 more read as 400 owed back. `amount` is the receipts' sum; `at` stays
+      // the first receipt's day; a record from before receipts is read as its one receipt.
+      const added = Math.round((numberOf(order.paidAmount) - paidBefore) * 100) / 100;
+      const prev = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : {};
+      const had = Array.isArray(prev.receipts) ? prev.receipts
+        : (numberOf(prev.amount) > 0 ? [{ at: prev.at || null, amount: numberOf(prev.amount) }] : []);
+      const receipts = had.concat([{ at: order.paidAt || null, amount: added }]);
+      order.paidAfterVoid = Object.assign({}, prev, {
+        receipts,
+        amount: Math.round(receipts.reduce((s, r) => s + numberOf(r && r.amount), 0) * 100) / 100,
+        at: prev.at || order.paidAt || null,
+      });
+      notices.push({ type: 'paid_after_void', key: 'inv.paid_after_void' });
+    }
+    return { notices, effects };
   }
 
   /**
@@ -211,6 +261,18 @@
    * reading as paid — and somebody clearing a payment means the order is owed.
    */
   function clearPayment(order) {
+    // ── NOT ON A VOIDED OR CREDITED INVOICE (Dev Hub, Dec 4) ───────────────
+    //
+    // Money it received is owed back to the customer (owedBackOf). It leaves only through a
+    // refund the shop records: clearing it would make owed back depend on which record the job
+    // has (paidAtVoid, or an older paidAmount-based one), and would hide money that came in.
+    if (order && (order.voidedAt || order.creditedAt)) {
+      return {
+        refused: 'voided',
+        notices: [{ type: 'refused', key: 'pay.clear_voided' }],
+        effects: [{ type: 'toast_refused', key: 'pay.clear_voided' }],
+      };
+    }
     // ── NOT WHILE A PAYMENT PLAN SAYS MONEY WAS COLLECTED ──────────────────
     //
     // A plan's collected rows are records of money received, each with its own
@@ -234,6 +296,8 @@
     order.paymentMethod = null;
     order.paidAt = null;
     order.paymentStatus = 'unpaid';
+    // "Never received, or on the wrong job": nothing to date on a statement either.
+    if (Array.isArray(order.paymentLog)) order.paymentLog = [];
     // The plan's base is the cash the order held when the plan was made. That
     // is the cash being cleared, so it is cleared too — or the next collection
     // adds it back (`instalmentBase + collected`).
@@ -285,7 +349,313 @@
     return out;
   }
 
-  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor };
+  // ── MONEY AFTER A VOID: OWED BACK, REFUNDED, CARRIED (#2981 redesign, Dev Hub, Dec 4) ──────
+  //
+  // A CARRY is ONE fact on ONE job: the NEW job's `carriedFrom = { jobId, amount, currency, id, at }`.
+  // The voided job is never written by it. What the voided job still owes back is DERIVED:
+  //   receipts after the void − refunds recorded − the carries LIVE jobs point at it.
+  // A carry is live while its job is in the book, is not voided, credited, a quote or cancelled,
+  // and is in the voided job's currency. So voiding or deleting the new job gives the money back
+  // to "owed back" by itself, and a sync that keeps whole jobs can never leave half a transfer.
+  //
+  // Two computers carrying the same money (or a carry here and a refund there) can point more at a
+  // job than it had owed back. That is never hidden: carryExcessOf says how much, every screen that
+  // shows the voided job says "Carried more than was owed back", and carriesToUndo names the newest
+  // carries (by at, then id) whose removal brings it back within the limit.
+
+  const moneyOf = () => global.KhaytOrderMoney;
+  const currencyOf = (o, ctx) => {
+    const M = moneyOf();
+    return M && typeof M.orderCurrency === 'function' ? M.orderCurrency(o, ctx) : (o && o.currency) || null;
+  };
+  const cents = (n) => Math.round(numberOf(n) * 100) / 100;
+  const needBook = (orders) => {
+    if (!Array.isArray(orders)) throw new TypeError('owed back needs the book: pass every job (orders)');
+  };
+
+  // ── THE PAYMENT LOG (Dev Hub, Dec 3: statements for a date range) ───────
+  //
+  // `paidAmount` is one running total and `paidAt` only the LATEST day, so a job paid 100 in
+  // January and 100 in March could not say January's. `order.paymentLog` keeps each change:
+  // `{ at, amount, method }`, an amount below 0 when a total was corrected down. On a job that
+  // already held money from before the log (or from a path that does not log), that money is
+  // written first as ONE entry, `combined: true`, on the last day known for it.
+  //
+  // It is a RECORD, never the money: many paths still set `paidAmount` directly (a split, an
+  // edit that lowers the bill, a portal payment taken back, the deposit check). So a reader uses
+  // the log only while it ADDS UP to `paidAmount` (`paymentLogFor`); otherwise it reads the job
+  // as one combined payment, as before. A wrong date is never printed; at worst a combined one.
+
+  // The shop's own day: a value with a time is converted, not cut at UTC's (#2980 read).
+  const dayOnly = (v) => {
+    if (v == null || v === '') return null;
+    const s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s.slice(0, 10);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
+
+  function logPaymentChange(order, before, after, at, method, beforeAt) {
+    if (!order || typeof order !== 'object') return;
+    const delta = Math.round((numberOf(after) - numberOf(before)) * 100) / 100;
+    if (Math.abs(delta) < 0.005) return;
+    if (!Array.isArray(order.paymentLog)) {
+      order.paymentLog = numberOf(before) > 0.005
+        ? [{ at: dayOnly(beforeAt !== undefined ? beforeAt : order.paidAt) || dayOnly(order.date), amount: Math.round(numberOf(before) * 100) / 100, method: null, combined: true }]
+        : [];
+    }
+    order.paymentLog.push({ at: dayOnly(at), amount: delta, method: method || null });
+  }
+
+  /**
+   * The job's payments as dated entries, or null when there is no log or it does not add up to
+   * what the job holds (`paidAmount`, less money received after a void). Never a guess.
+   */
+  function paymentLogFor(order) {
+    const log = order && Array.isArray(order.paymentLog) ? order.paymentLog : null;
+    if (!log || !log.length) return null;
+    const afterVoid = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? numberOf(order.paidAfterVoid.amount) : 0;
+    const held = Math.max(0, numberOf(order.paidAmount) - afterVoid);
+    const sum = log.reduce((s, e) => s + numberOf(e && e.amount), 0);
+    if (Math.abs(sum - held) >= 0.005) return null;
+    return log.map((e) => ({ at: dayOnly(e.at), amount: numberOf(e.amount), combined: e.combined === true }));
+  }
+
+  /**
+   * What the customer had paid when the invoice was voided or credited in full: OWED BACK to them
+   * too (Turki, Dec 4). `paidAtVoid`, kept by lib/invoice-reversal.js at the void; a job voided
+   * before that field existed reads it as what was paid less the receipts after the void (those
+   * are in paidAmount as well), so each sum is counted ONCE. 0 on a job that is not voided.
+   */
+  function paidBeforeVoidOf(order) {
+    if (!order || typeof order !== 'object' || !(order.voidedAt || order.creditedAt)) return 0;
+    if (order.paidAtVoid != null) return Math.max(0, cents(order.paidAtVoid));
+    const pav = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : null;
+    return Math.max(0, cents(numberOf(order.paidAmount) - (pav ? numberOf(pav.amount) : 0)));
+  }
+
+  /**
+   * Everything received on a voided job, before the void and after it, less the refunds recorded:
+   * what was owed back BEFORE any carry. A credit note does not reduce it: only a refund the shop
+   * RECORDED does (a credit note that was refunded is in `refunds`, so it is never taken twice).
+   */
+  function owedBackBeforeCarries(order) {
+    const pav = order && order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : null;
+    const received = paidBeforeVoidOf(order) + (pav ? numberOf(pav.amount) : 0);
+    return Math.max(0, cents(received - (pav ? numberOf(pav.refunded) : 0)));
+  }
+
+  // ── ONE RULE FOR BOTH SIDES: effectiveCarry (#2981 second read, Dev Hub, Dec 4) ─────────────
+  //
+  // How much of a job's carry COUNTS, read the same way by the job it was carried onto (what it
+  // has paid) and by the voided job (what it still owes back), so the two can never disagree:
+  //   0 unless the carrying job still stands (not voided, credited, a quote or cancelled), the job
+  //     it came from is in the book and is voided or credited, and the old job, the carry and the
+  //     new job are in the SAME, non-empty currency (a carry whose currency is missing, or that
+  //     came by sync onto a job in another currency, counts on neither side);
+  //   then no more than the new job still has to cover WITHOUT it (its bill less credit notes,
+  //     cash paid and gift cards, never below 0): a price cut, or cash paid after, shrinks it, and
+  //     what it no longer covers is owed back again. Nothing is lost.
+  // Without the book (`orders`) it is 0: the new job shows the money as still owed. That can
+  // over-ask, never under-ask; every screen that has the book passes it (ctx.orders).
+
+  /** The carry's own status checks: its job still stands and the carry has an amount. */
+  function carryStands(job) {
+    if (!job || typeof job !== 'object') return false;
+    const c = job.carriedFrom;
+    if (!c || typeof c !== 'object' || !(numberOf(c.amount) > 0)) return false;
+    if (job.voidedAt || job.creditedAt) return false;
+    if (job.status === 'quote' || job.status === 'cancelled') return false;
+    return true;
+  }
+
+  /** What the job still has to cover WITHOUT its carry, in its own currency (never below 0). */
+  function roomForCarry(job, ctx) {
+    const due = Math.max(0, dueOf(job, ctx) - creditedOf(job, ctx));
+    return Math.max(0, cents(due - numberOf(job.paidAmount) - numberOf(job.giftCardDiscount)));
+  }
+
+  /**
+   * Why a job's carry counts for less than its amount, or null when it counts in full:
+   * 'no_book' | 'old_missing' | 'old_not_voided' | 'currency' | 'capped' (with `counts`).
+   */
+  function carryProblemOf(job, orders, ctx) {
+    if (!carryStands(job)) return null;
+    const c = job.carriedFrom;
+    if (!Array.isArray(orders)) return { reason: 'no_book', counts: 0 };
+    const old = orders.find((o) => o && o.id === c.jobId);
+    if (!old) return { reason: 'old_missing', counts: 0 };
+    if (!(old.voidedAt || old.creditedAt)) return { reason: 'old_not_voided', counts: 0 };
+    const oc = currencyOf(old, ctx), nc = currencyOf(job, ctx);
+    if (!c.currency || !oc || !nc || oc !== c.currency || nc !== c.currency) return { reason: 'currency', counts: 0 };
+    const counts = Math.min(cents(c.amount), roomForCarry(job, ctx));
+    return counts + 0.005 < cents(c.amount) ? { reason: 'capped', counts: cents(counts) } : null;
+  }
+
+  // The book comes ONLY from ctx.orders, passed explicitly by every caller (Dev Hub, Dec 4): never
+  // a global, which on a device serving several books (the phone's paired, sample and cloud shops)
+  // would go stale after a switch, and would leak between tests. Without it a carry counts 0
+  // (over-asks, never creates money); a dev or test run says so once.
+  let warnedNoBook = false;
+  function noteNoBook(job) {
+    if (warnedNoBook || !job || !job.carriedFrom) return;
+    // Read through globalThis: the Mac bundles this file into JavaScriptCore, which has no process.
+    const proc = typeof globalThis !== 'undefined' ? globalThis['process'] : undefined;
+    const env = (proc && proc['env']) || {};
+    if (env.NODE_ENV === 'test' || env.NODE_ENV === 'development' || env.KHAYT_DEV) {
+      warnedNoBook = true;
+      console.warn('[order-payment] a job with carriedFrom was read without ctx.orders: its carry counts 0');
+    }
+  }
+
+  /** How much of this job's carry counts (see above). `orders` is the book; without it, 0. */
+  function effectiveCarry(job, orders, ctx) {
+    if (!carryStands(job)) return 0;
+    const p = carryProblemOf(job, orders, ctx);
+    return p ? p.counts : cents(job.carriedFrom.amount);
+  }
+
+  /** The carries out of job `jobId` that count, oldest first (at, then id): `{ job, amount, at, id }`. */
+  function carriedOutOf(jobId, orders, ctx) {
+    needBook(orders);
+    return orders
+      .filter((o) => carryStands(o) && o.carriedFrom.jobId === jobId)
+      .map((o) => ({ job: o, amount: effectiveCarry(o, orders, ctx), at: String(o.carriedFrom.at || ''), id: String(o.carriedFrom.id || '') }))
+      .filter((x) => x.amount > 0)
+      .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+  }
+
+  /** What is still owed back to the customer: never below 0. `orders` is REQUIRED. */
+  function owedBackOf(order, orders, ctx) {
+    needBook(orders);
+    const before = owedBackBeforeCarries(order);
+    if (!order || !order.id) return before;
+    const carried = carriedOutOf(order.id, orders, ctx).reduce((s, c) => s + c.amount, 0);
+    return Math.max(0, cents(before - carried));
+  }
+
+  /** How much MORE was carried out of this job than it had owed back (0 when within). */
+  function carryExcessOf(order, orders, ctx) {
+    needBook(orders);
+    if (!order || !order.id) return 0;
+    const carried = carriedOutOf(order.id, orders, ctx).reduce((s, c) => s + c.amount, 0);
+    return Math.max(0, cents(carried - owedBackBeforeCarries(order)));
+  }
+
+  /** The newest carries whose removal brings the job back within what it owed back. */
+  function carriesToUndo(order, orders, ctx) {
+    let over = carryExcessOf(order, orders, ctx);
+    const out = [];
+    for (const c of carriedOutOf(order.id, orders, ctx).reverse()) {
+      if (over < 0.005) break;
+      out.push(c.job);
+      over = cents(over - c.amount);
+    }
+    return out;
+  }
+
+  /** The carry a job counts towards what is paid, in its OWN currency: effectiveCarry with the
+   *  book from ctx.orders (0 without it). */
+  function carriedInOf(job, ctx) {
+    const book = ctx && Array.isArray(ctx.orders) ? ctx.orders : null;
+    if (!book) noteNoBook(job);
+    return effectiveCarry(job, book, ctx);
+  }
+
+  /**
+   * RECORD a refund the shop has ALREADY made of money paid after a void (it only records; it never
+   * moves money or calls a payment provider). `refund`: `{ amount, at, method }`; `orders`: the book,
+   * REQUIRED (what is owed back nets the live carries). Refused, nothing changed, when nothing is
+   * owed back or the amount is not a positive figure no larger than what is.
+   */
+  function recordRefundAfterVoid(order, refund, orders, ctx) {
+    const r = refund || {};
+    const owed = owedBackOf(order, orders, ctx);
+    const amount = cents(r.amount);
+    if (!(owed > 0)) return { refused: 'nothing_owed_back', notices: [{ type: 'refused', key: 'pav.nothing_owed' }], effects: [] };
+    if (!(amount > 0) || amount > owed + 0.005) {
+      return { refused: 'bad_amount', owed, notices: [{ type: 'refused', key: 'pav.bad_amount' }], effects: [] };
+    }
+    // A job paid only BEFORE its void has no paidAfterVoid record yet: the refund starts one.
+    const pav = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : { amount: 0 };
+    // An older record can say `refunded` beyond its dated refunds (#3003 Fable read): that money
+    // WAS refunded, on a day nobody recorded. It becomes an undated first entry before the new one,
+    // so `refunded` never falls (it used to reset to the dated sum, and owed back ROSE: 100 could be
+    // refunded twice) and the journal's "no date recorded" row stays exactly as it was.
+    const had = Array.isArray(pav.refunds) ? pav.refunds : [];
+    const datedSum = cents(had.reduce((s, x) => s + numberOf(x && x.amount), 0));
+    const undated = cents(numberOf(pav.refunded) - datedSum);
+    const before = undated > 0.005 ? [{ amount: undated, at: null, method: null, undated: true }].concat(had) : had;
+    const refunds = before.concat([{ amount, at: r.at || null, method: r.method || null }]);
+    order.paidAfterVoid = Object.assign({}, pav, {
+      refunds,
+      refunded: cents(refunds.reduce((s, x) => s + numberOf(x && x.amount), 0)),
+    });
+    return { notices: [], effects: [{ type: 'save' }, { type: 'render' }] };
+  }
+
+  /**
+   * CARRY money received after a void onto ANOTHER job the shop picked (never guessed). Writes ONLY
+   * `toOrder.carriedFrom`; the voided job is not touched. `opts`: `{ id, amount, at }`; `ctx`:
+   * `{ orders (REQUIRED), settings }`. Refused, nothing changed: the same job, a job that is voided,
+   * credited, a quote or cancelled, one that already carries, a different currency, nothing owed
+   * back, or more than is owed back right now.
+   */
+  function carryAfterVoid(fromOrder, toOrder, opts, ctx) {
+    const o = opts || {};
+    const c = ctx || {};
+    needBook(c.orders);
+    const no = (refused, key, extra) => Object.assign({ refused, notices: [{ type: 'refused', key }], effects: [] }, extra || {});
+    if (!fromOrder || !toOrder || !o.id) return no('bad_carry', 'pav.carry_bad');
+    if (fromOrder.id === toOrder.id) return no('same_job', 'pav.carry_bad');
+    if (toOrder.carriedFrom && toOrder.carriedFrom.id === o.id) return { already: true, notices: [], effects: [] };
+    if (toOrder.carriedFrom) return no('already_carries', 'pav.carry_already');
+    if (toOrder.voidedAt || toOrder.creditedAt || toOrder.status === 'quote' || toOrder.status === 'cancelled') return no('not_open', 'pav.carry_not_open');
+    const fromCur = currencyOf(fromOrder, c), toCur = currencyOf(toOrder, c);
+    if (!fromCur || !toCur || fromCur !== toCur) return no('currency', 'pav.carry_currency', { from: fromCur || '?', to: toCur || '?' });
+    const owed = owedBackOf(fromOrder, c.orders, c);
+    const amount = cents(o.amount);
+    if (!(owed > 0)) return no('nothing_owed_back', 'pav.nothing_owed');
+    if (!(amount > 0) || amount > owed + 0.005) return no('bad_amount', 'pav.bad_amount', { owed });
+    // No more than the picked job still has to cover: carrying 300 onto a job billed 100 would
+    // count 100 there and leave 200 owed back, so it is refused as typed (#2981 second read).
+    const room = roomForCarry(toOrder, c);
+    if (amount > room + 0.005) return no('over_due', 'pav.carry_over_due', { room });
+    toOrder.carriedFrom = { jobId: fromOrder.id, amount, currency: fromCur || null, id: String(o.id), at: o.at || null };
+    toOrder.paymentStatus = statusOf(toOrder, c);
+    // The normal effects a job that became paid owes (the paid webhook); never an email "payment
+    // received": no money was received today, it moved.
+    const effects = [{ type: 'save' }, { type: 'render' }];
+    if (toOrder.paymentStatus === 'paid') effects.push({ type: 'order_webhook', event: 'paid' });
+    effects.push({ type: 'accounting' });
+    return { carried: amount, notices: [], effects };
+  }
+
+  /** Take a carry off a job (Fix, or the shop's own undo). The money returns to "owed back". */
+  // A removed carry is REMEMBERED, dated: `carriesRemoved` [{ ...carriedFrom, removedAt }], newest
+  // last, never trimmed. The accounting export reverses it on that day instead of the transfer vanishing
+  // from periods a shop has already imported (Dev Hub, Dec 4). `ctx.now` (ISO) is REQUIRED: this
+  // file has no clock, and an undated removal is one the journal cannot place, so none is made.
+  function removeCarry(job, ctx) {
+    if (!job || !job.carriedFrom) return { removed: null, effects: [] };
+    const now = ctx && typeof ctx.now === 'string' && ctx.now.trim() ? ctx.now : null;
+    if (!now) return { removed: null, error: 'no_time', effects: [] };
+    const removed = job.carriedFrom;
+    const log = Array.isArray(job.carriesRemoved) ? job.carriesRemoved : [];
+    log.push(Object.assign({}, removed, { removedAt: now }));
+    // Never capped (#3003 Fable read): dropping the oldest entry would erase a reversal from a
+    // period already exported.
+    job.carriesRemoved = log;
+    delete job.carriedFrom;
+    job.paymentStatus = statusOf(job, ctx);
+    return { removed, effects: [{ type: 'save' }, { type: 'render' }] };
+  }
+
+  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
+    carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
+    logPaymentChange, paymentLogFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

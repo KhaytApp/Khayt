@@ -1,0 +1,1 @@
+- **Mac: a phone payment retried after the Mac restarts is still not recorded twice.** For 48 hours, the Mac now saves the answers it gave to payments and expenses in its own file next to the book, and reads them back when it starts.

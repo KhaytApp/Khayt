@@ -27,6 +27,16 @@ function nextInvoiceNumber() {
    menu or the batch bar, kept no number and its invoice printed the quote's id.
    A number already there (either spelling) is kept, so calling it again never
    uses up a second one. Returns true when it took a new number. */
+/**
+ * The moment an invoice is issued (its number given): stamp what it says about the buyer and its
+ * kind on the job (lib/invoice-document.js stampInvoiceParty), so a reprint prints what was issued.
+ */
+function stampIssuedInvoice(order) {
+  if (!order || typeof KhaytInvoiceDocument === 'undefined' || !KhaytInvoiceDocument.stampInvoiceParty) return;
+  const client = order.clientId && typeof clients !== 'undefined' ? clients.find((c) => c && c.id === order.clientId) : null;
+  KhaytInvoiceDocument.stampInvoiceParty(order, client, typeof settings !== 'undefined' ? settings : {});
+}
+
 function ensureOrderInvoiceNumber(order, newStatus) {
   if (!order || order.status !== 'quote' || newStatus === 'quote' || newStatus === 'cancelled') return false;
   const had = order.invoiceNum || order.invoiceNumber;
@@ -37,6 +47,7 @@ function ensureOrderInvoiceNumber(order, newStatus) {
   }
   order.invoiceNum = nextInvoiceNumber();
   order.invoiceNumber = order.invoiceNum;
+  stampIssuedInvoice(order);
   return true;
 }
 /* Separate quote sequence so two quotes never collide on id (Bug A).
@@ -52,15 +63,54 @@ function nextQuoteSeq() {
 }
 
 /* --- extracted 6543-6682 --- */
-function generateClientStatement(clientId) {
+function generateClientStatement(clientId, range) {
   const c = clients.find(x => x.id === clientId);
   if (!c) return;
-  // The statement is lib/shop-documents.js, which the Mac app prints as well.
-  // Every figure on it is in the shop's BASE currency, so a multi-currency
-  // customer's rows and totals reconcile (orderRevenueBase/orderOwedBase).
+  // FOR A DATE RANGE (Dec 3 review, item 17; Figma 221:151): asked first, then printed. The
+  // statement is lib/shop-documents.js (statementLedger), which the Mac app prints as well: a
+  // dated ledger in the shop's BASE currency opening on the balance brought forward.
+  if (!range) { openStatementRange(c); return; }
   const area = $('#invoice-print-area');
-  area.innerHTML = KhaytShopDocuments.clientStatementHtml(c, printLog, shopDocumentContext(null));
+  area.innerHTML = KhaytShopDocuments.clientStatementHtml(c, printLog, Object.assign(shopDocumentContext(null), { range }));
   setTimeout(() => window.print(), 80);
+}
+
+/** "Statement · <customer>": This month / Last 3 months / This year / All time, or From and To. */
+function openStatementRange(c) {
+  const today = localDateStr();
+  const SD = KhaytShopDocuments;
+  const presets = [['month', 'cl.stmt_this_month'], ['3m', 'cl.stmt_last_3m'], ['year', 'cl.stmt_this_year'], ['all', 'cl.stmt_all_time']];
+  const start = SD.statementRangeFor('3m', today);
+  openFormModal({
+    title: t('cl.stmt_range_title', { name: localName(c) || c.id }),
+    saveLabel: t('cl.stmt_print'),
+    bodyHtml: `
+      <div class="stmt-presets" role="group" aria-label="${escapeHtml(t('cl.stmt_period'))}">
+        ${presets.map(([k, label]) => `<button type="button" class="chip${k === '3m' ? ' is-on' : ''}" data-stmt-preset="${k}" aria-pressed="${k === '3m'}">${escapeHtml(t(label))}</button>`).join('')}
+      </div>
+      <div class="row gap8" style="margin-top:10px; align-items:end;">
+        <div><label for="stmtFrom">${escapeHtml(t('cl.stmt_from'))}</label><input type="date" id="stmtFrom" value="${escapeHtml(start.from || '')}"></div>
+        <div><label for="stmtTo">${escapeHtml(t('cl.stmt_to'))}</label><input type="date" id="stmtTo" value="${escapeHtml(start.to || today)}"></div>
+      </div>
+      <p class="stmt-range-hint">${escapeHtml(t('cl.stmt_range_hint'))}</p>`,
+    onMount(modal) {
+      modal.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-stmt-preset]');
+        if (!b) return;
+        const r = SD.statementRangeFor(b.dataset.stmtPreset, today);
+        modal.querySelector('#stmtFrom').value = r.from || '';
+        modal.querySelector('#stmtTo').value = r.to || '';
+        modal.querySelectorAll('[data-stmt-preset]').forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    },
+    onSave(modal) {
+      const from = modal.querySelector('#stmtFrom').value || '';
+      const to = modal.querySelector('#stmtTo').value || '';
+      if (from && to && from > to) { toast(t('cl.stmt_bad_range'), 'warning'); return false; }
+      setTimeout(() => generateClientStatement(c.id, { from, to }), 0);
+      return true;
+    },
+  });
 }
 
 /* ============================================================
@@ -128,6 +178,7 @@ function approveQuote(orderId) {
   if (!order.invoiceNum) {
     order.invoiceNum = nextInvoiceNumber();
     order.invoiceNumber = order.invoiceNum;
+    stampIssuedInvoice(order);
   }
   if (!order.statusHistory) order.statusHistory = [];
   order.statusHistory.push({ status: 'pending', at: new Date().toISOString() });
@@ -145,6 +196,7 @@ async function rejectQuote(orderId) {
   if (!order || !R) return;
   const verdict = R.canDeleteOrder(order);
   if (!verdict.ok) {
+    if (verdict.reason === 'carried') { toast(t('pav.carry_remove_first'), 'warning', 7000); return; }
     const cancel = await confirmModal(
       t(verdict.reason === 'paid' ? 'oe.delete_refused_paid' : 'oe.delete_refused_invoiced', { id: orderId }),
       { okText: t('oe.cancel_job') },
@@ -382,6 +434,7 @@ async function sendStatusWhatsApp(orderId) {
 async function sendPaymentReminder(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return false;
+  sendPaymentReminder.lastBlocked = false;
   const R = typeof KhaytPaymentReminder !== 'undefined' ? KhaytPaymentReminder : null;
   const client = order.clientId ? clients.find(c => c.id === order.clientId) : null;
   const channel = R ? R.reminderChannel(settings, client) : (client?.phone ? 'whatsapp' : 'none');
@@ -399,7 +452,9 @@ async function sendPaymentReminder(orderId) {
       // A mailto fallback opened the shop's mail app with it written: as sent as
       // WhatsApp opened with it typed in.
       sent = !!(result && (result.ok || (result.fallback && result.mailtoUrl)));
-      if (!sent) toast((result && result.error) || t('notify.email_failed') || 'Email failed', 'warning', 4000);
+      // The shop's internet-off switch stopped it: said as such (Dev Hub, Dec 3), never "failed".
+      sendPaymentReminder.lastBlocked = !!(result && result.error === 'outbound.blocked');
+      if (!sent) toast(sendPaymentReminder.lastBlocked ? t('pay.remind_blocked') : ((result && result.error) || t('notify.email_failed') || 'Email failed'), 'warning', 4000);
     } else if (window.hubAPI?.shareWhatsApp) {
       await window.hubAPI.shareWhatsApp({ phone: client.phone, message: text, pdfPath: null });
       sent = true;
@@ -433,7 +488,7 @@ function reminderMessage(order, client) {
   const code = typeof orderCurrency === 'function' ? orderCurrency(order) : settings.currency;
   const owed = typeof orderOwedRaw === 'function'
     ? orderOwedRaw(order) : Math.max(0, (+order.price || 0) - (+order.paidAmount || 0));
-  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client) : { amount: owed };
+  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client, printLog) : { amount: owed };
   const symbol = ((typeof CURRENCIES !== 'undefined' && CURRENCIES[code]) || {}).symbol || code;
   const name = client ? localName(client) : (order.project || '');
   const tpl = waTemplates.find(w => w.id === 'tpl-payment');
@@ -1138,7 +1193,7 @@ async function voidInvoice(orderId) {
         <span>${escapeHtml(t('waste.voided_order'))} (${voidTotalWeight.toFixed(0)}g ${escapeHtml(voidMaterial)})</span>
       </label>` : ''}
     `,
-    onMount(modal) { setTimeout(() => modal.querySelector('#voidReasonInput')?.focus(), 40); },
+    onMount(modal) { focusUnlessMoved(modal, modal.querySelector('#voidReasonInput'), 40); },
     onSave(modal) {
       // The stamps, the status history and the optional waste row are
       // lib/invoice-reversal.js `voidInvoice`; the status itself is kept.
@@ -1201,24 +1256,38 @@ function generateCreditNote(order, creditAmount, reason) {
   // are lib/invoice-reversal.js, and so is the document, so the Mac prints
   // the same credit note.
   const R = Reversal();
-  const out = R.creditNote(order, {
-    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36),
-  });
-  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
-  saveAll();
-  const area = $('#invoice-print-area');
   const linkedClient = order.clientId ? clients.find(c => c.id === order.clientId) : null;
-  const doc = R.creditNoteHtml(order, out.note, {
-    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
-    shopName: shopName(), logo: safeBizLogo(), BRAND_MARK_SVG,
-    currencySymbol: escapeHtml(orderCurrencySymbol(order)),
-    jobRef: jobRef(order), invoiceNumber: invoiceDocNumber(order),
+  // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
+  // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
+  // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
+  const issued = {
     // The customer, as the invoice it reverses names them (lib/invoice-document.js billToName):
     // the linked client's name in the shop's language, else the job's own text, else walk-in.
     // It named the JOB, even for a linked customer (release-notes check, Dec 2; the Mac's fix).
     clientName: (linkedClient && typeof localName === 'function' ? String(localName(linkedClient) || '').trim() : '')
       || (order.project || '').trim() || t('inv.walk_in'),
     clientSub: linkedClient ? [linkedClient.phone, linkedClient.email].filter(Boolean).join(' · ') : '',
+    invoiceNumber: invoiceDocNumber(order) || '',
+    jobRef: jobRef(order) || '',
+    currencySymbol: String(orderCurrencySymbol(order) || ''),
+    titleKey: R.creditNoteTitleKey(order, settings),
+    project: String(order.project || ''),
+    shopName: String(shopName() || ''),
+    invoiceDate: String(order.date || ''),
+    secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+  };
+  const out = R.creditNote(order, {
+    amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+  });
+  if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  saveAll();
+  const area = $('#invoice-print-area');
+  const doc = R.creditNoteHtml(order, out.note, {
+    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
+    shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
+    currencySymbol: escapeHtml(issued.currencySymbol),
+    jobRef: issued.jobRef, invoiceNumber: issued.invoiceNumber,
+    clientName: issued.clientName, clientSub: issued.clientSub,
     today: localDateStr(),
   });
   area.innerHTML = doc.html;
@@ -1350,11 +1419,15 @@ function formatPrintDate(isoDate) {
 const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true"><rect x="497" y="130" width="30" height="60" rx="12"/><rect x="420" y="176" width="184" height="118" rx="26"/><rect x="452" y="294" width="120" height="22" rx="8"/><path d="M466 316H558L528 362H496Z"/><circle cx="512" cy="396" r="30"/><path d="M368 512C350 480 380 452 424 458C520 472 612 464 688 460C560 488 362 566 354 694C346 816 470 860 690 810" fill="none" stroke="currentColor" stroke-width="64" stroke-linecap="round"/></svg>`;;
 
   const api = {
+    // Called from app-boot.js, clients.js and lan-owed-drain.js: private to this file, every one
+    // of those calls was skipped by its typeof guard and the buyer was never stamped there (CI).
+    stampIssuedInvoice,
     nextInvoiceNumber,
     ensureOrderInvoiceNumber,
     invoiceDocNumber,
     nextQuoteSeq,
     generateClientStatement,
+    openStatementRange,
     exportClientInvoices,
     approveQuote,
     rejectQuote,

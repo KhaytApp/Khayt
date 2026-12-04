@@ -87,8 +87,11 @@
     const c = ctx || {};
     const settings = c.settings || {};
     if (provider !== 'tabby' && provider !== 'tamara') return { refused: 'unknown_provider' };
+    // A voided or fully credited invoice is not one to pay: no link, said as such (the Mac hides the
+    // button too). It also owes nothing, but 'nothing_owed' told the shop the wrong reason.
+    if (o.voidedAt || o.creditedAt) return { refused: 'voided' };
     const M = money();
-    const owed = Math.round((M ? M.orderOwedRaw(o, { settings }) : 0) * 100) / 100;
+    const owed = Math.round((M ? M.orderOwedRaw(o, { settings, orders: c.orders }) : 0) * 100) / 100;
     if (!(owed > 0)) return { refused: 'nothing_owed' };
     const cfg = ((settings.bnpl || {})[provider]) || {};
     const client = o.clientId ? (c.clients || []).find((x) => x && x.id === o.clientId) : null;

@@ -10,7 +10,10 @@ import Testing
 @MainActor
 struct CashFlowParityTests {
 
-    private func js() throws -> JSModule { try JSModule(["cash-flow", "business-scope"]) }
+    /// `order-payment` because the lib asks it what was paid before a void
+    /// (`paidBeforeVoidOf`, #2981); without it the JS side skips that money,
+    /// as the desktop never does.
+    private func js() throws -> JSModule { try JSModule(["cash-flow", "business-scope", "order-payment"]) }
 
     /// The same `revenueOf` on both sides — the real one is `order-money`,
     /// which has not moved, so the harness hands each a per-order figure from
@@ -51,7 +54,8 @@ struct CashFlowParityTests {
             paidOut: JSSemantics.number(t["paidOut"]),
             net: JSSemantics.number(t["net"]),
             anyMovement: anyMovement,
-            undated: JSSemantics.number(t["undated"])))
+            undated: JSSemantics.number(t["undated"]),
+            undatedOut: JSSemantics.number(t["undatedOut"])))
         #expect(mine == theirs, Comment(rawValue: """
             \(what)
               swift \(mine)
@@ -156,6 +160,86 @@ struct CashFlowParityTests {
                    order(price: 1000, paid: 1000, paidAt: .string("2026-09-01"),
                          scope: "business")],
                   [], endMonth: "2026-09", "excluded", js)
+    }
+
+    /// #2981 short read (MED): 400 paid 1 Nov, voided, 400 refunded 5 Nov
+    /// netted November to −400, because the money paid before the void was
+    /// skipped while its refund counted. Both sides now count it in.
+    @Test("money paid before a void is cash in on its day; its refund nets it to 0 (both sides)")
+    func paidBeforeVoid() throws {
+        let js = try js()
+        let refunded: JSONValue = .object([
+            "id": .string("V"), "status": .string("completed"), "price": .number(300), "currency": .string("SAR"),
+            "paidAmount": .number(400), "paidAt": .string("2026-11-01"), "voidedAt": .string("2026-11-02"),
+            "paidAtVoid": .number(400), "paidAtVoidAt": .string("2026-11-01"),
+            "paidAfterVoid": .object(["amount": .number(0), "refunded": .number(400),
+                                      "refunds": .array([.object(["amount": .number(400), "at": .string("2026-11-05")])])])])
+        try check([refunded], [], endMonth: "2026-11", months: 1, "pre-void refunded", js)
+        let mine = CashFlow.report(orders: [refunded], revenues: [300], expenses: [], endMonth: "2026-11", months: 1)
+        #expect(mine.rows.first?.collected == 400 && mine.rows.first?.paidOut == 400)
+        // An older record: no paidAtVoid(At) — paidAmount less after, on paidAt;
+        // a receipt after the void moved paidAt, so that one is undated.
+        let legacy: JSONValue = .object(["id": .string("L"), "price": .number(300), "paidAmount": .number(250),
+                                         "paidAt": .string("2026-11-03"), "creditedAt": .string("2026-11-04")])
+        let moved: JSONValue = .object(["id": .string("M"), "price": .number(300), "paidAmount": .number(350),
+                                        "paidAt": .string("2026-11-09"), "voidedAt": .string("2026-11-04"),
+                                        "paidAfterVoid": .object(["amount": .number(50), "at": .string("2026-11-09")])])
+        try check([legacy, moved], [], endMonth: "2026-11", months: 1, "pre-void older records", js)
+    }
+
+    @Test("money received after a void is cash in its month, the same on both sides (#2960)")
+    func paidAfterVoid() throws {
+        let js = try js()
+        func afterVoid(_ amount: Double, at: JSONValue) -> JSONValue {
+            guard case .object(var o) = order(price: 500, paid: 500 + amount, paidAt: .string("2026-09-20"), voided: true)
+            else { return .null }
+            var flag: [String: JSONValue] = ["amount": .number(amount)]
+            if case .null = at {} else { flag["at"] = at }
+            o["paidAfterVoid"] = .object(flag)
+            return .object(o)
+        }
+        try check([afterVoid(300, at: .string("2026-09-20")),
+                   afterVoid(50, at: .null),
+                   order(price: 1000, paid: 1000, paidAt: .string("2026-08-02"))],
+                  [], endMonth: "2026-09", "paid after void: in its month, undated apart", js)
+    }
+
+    @Test("a refund recorded of it is money out in its own month; one with no day is counted apart (#2960)")
+    func refundAfterVoid() throws {
+        let js = try js()
+        guard case .object(var o) = order(price: 500, paid: 800, paidAt: .string("2026-08-20"), voided: true)
+        else { return }
+        o["paidAfterVoid"] = .object([
+            "amount": .number(300), "at": .string("2026-08-20"), "refunded": .number(250),
+            "refunds": .array([
+                .object(["amount": .number(200), "at": .string("2026-09-05")]),
+                .object(["amount": .number(50)]),
+            ]),
+        ])
+        try check([.object(o), order(price: 1000, paid: 1000, paidAt: .string("2026-09-02"))],
+                  [.object(["amount": .number(40), "date": .string("2026-09-10")])],
+                  endMonth: "2026-09", "refunds after a void", js)
+    }
+
+    @Test("two receipts after a void, each in its own month; a carried entry is neither in nor out (#2960)")
+    func receiptsAcrossMonths() throws {
+        let js = try js()
+        guard case .object(var o) = order(price: 500, paid: 900, paidAt: .string("2026-07-20"), voided: true)
+        else { return }
+        o["paidAfterVoid"] = .object([
+            "amount": .number(425), "at": .string("2026-08-03"), "refunded": .number(180),
+            "receipts": .array([
+                .object(["at": .string("2026-08-03"), "amount": .number(100)]),
+                .object(["at": .string("2026-09-14"), "amount": .number(300)]),
+                .object(["amount": .number(25)]),
+            ]),
+            "refunds": .array([
+                .object(["amount": .number(100), "at": .string("2026-09-20")]),
+                .object(["amount": .number(50), "kind": .string("carried"), "at": .string("2026-09-21")]),
+                .object(["amount": .number(30)]),
+            ]),
+        ])
+        try check([.object(o)], [], endMonth: "2026-09", "receipts across months, carried and undated refunds", js)
     }
 
     @Test("money paid on a day nobody recorded is counted apart, never dropped")

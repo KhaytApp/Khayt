@@ -40,7 +40,9 @@ function getFilteredLogs() {
   const filtered = printLog.filter(log => {
     if (!showArchivedOrders && log.archived) return false;
     if (logStatusFilter && log.status !== logStatusFilter) return false;
-    if (logPayFilter    && payStatus(log) !== logPayFilter) return false;
+    // "Paid after void": money in after a void, not yet refunded (lib/order-payment.js owedBackOf).
+    if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog) > 0)) return false; }
+    else if (logPayFilter && payStatus(log) !== logPayFilter) return false;
     if (!inRange(log.date, logRangeFilter, 'log')) return false;
     if (logTagFilter && !(log.tags || []).includes(logTagFilter)) return false;
     if (logClientFilter && log.clientId !== logClientFilter) return false;
@@ -252,7 +254,7 @@ function renderLogs() {
         <div style="font-family: var(--font-num); font-size: 11.5px; color: var(--text-muted);">${escapeHtml(jobRef(log))}${photoCount ? ` · ${photoCount}📷` : ''}${fileCount ? ` · ${fileCount}📎` : ''}${log.notes ? ' · 📝' : ''}</div>
       </td>
       <td>
-        <span class="badge ${escapeHtml(log.status)}">${escapeHtml(t('queue.' + log.status))}</span>${log.deliveredAt ? ` <span style="font-size:10px; color:var(--st-done-ink);">✓ ${escapeHtml(t('queue.delivered'))}</span>` : ''}
+        <span class="badge ${escapeHtml(log.status)}">${escapeHtml(t('queue.' + log.status))}</span>${globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog) > 0 ? ` <span class="pav-pill">${escapeHtml(t('log.paid_after_void'))}</span>` : ''}${log.deliveredAt ? ` <span style="font-size:10px; color:var(--st-done-ink);">✓ ${escapeHtml(t('queue.delivered'))}</span>` : ''}
         ${KhaytOrderStatus.isFinished(log) && log.completedAt ? `<div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">✓ ${escapeHtml(t('ord.completed_at'))}: ${escapeHtml(formatPrintDate(log.completedAt))}</div>` : ''}
         ${log.qcPassedAt ? `<div style="margin-top:2px;"><span class="qc-badge">✅ ${escapeHtml(t('ord.qc_passed'))}</span>${log.qcNotes ? `<span style="font-size:11px;color:var(--text-muted);margin-inline-start:5px;">${escapeHtml(log.qcNotes)}</span>` : ''}</div>` : ''}
         ${(log.milestoneInvoices && log.milestoneInvoices.length > 0) ? `<div style="margin-top:2px;font-size:10.5px;color:var(--primary);">📄 ${log.milestoneInvoices.length} ${escapeHtml(t('ord.milestone_invoices'))}</div>` : ''}
@@ -458,19 +460,66 @@ function batchWaSend() {
     async onSave(modal) {
       const tpl = waTemplates[+modal.querySelector('#batchWaTplSelect').value];
       if (!tpl) return true;
-      for (const id of ids) {
-        const order = printLog.find(o => o.id === id);
-        if (!order) continue;
-        const client = order.clientId ? clientById(order.clientId) : null;
-        const msg = fillWaTemplate(tpl.body, order, client);
-        if (window.hubAPI?.shareWhatsApp) {
-          await window.hubAPI.shareWhatsApp({ phone: client?.phone || '', message: msg, pdfPath: null });
-          await new Promise(r => setTimeout(r, 250));
-        }
-      }
+      // ONE AT A TIME (Dec 3 review, item 17; Figma 221:151): every chat used to open at once, a
+      // tab per job. Now one opens per press, with the message filled in; Khayt sends nothing.
+      setTimeout(() => openWaStepper(ids, tpl), 0);
       return true;
     }
   });
+}
+
+/** Step through the chosen jobs' WhatsApp chats: Open (one chat), Skip, Stop. */
+function openWaStepper(ids, tpl) {
+  const jobs = ids.map((id) => printLog.find((o) => o.id === id)).filter(Boolean);
+  if (!jobs.length) return;
+  const state = jobs.map(() => '');   // '' | 'opened' | 'skipped'
+  let at = 0;
+  const ov = document.createElement('div');
+  ov.className = 'modal-backdrop confirm-modal-overlay';
+  ov.id = 'waStepper';
+  (document.getElementById('modalMount') || document.body).appendChild(ov);
+  const nameOf = (o) => { const c = o.clientId ? clientById(o.clientId) : null; return c ? localName(c) : (o.project || ''); };
+  const draw = () => {
+    if (at >= jobs.length) {
+      const n = state.filter((s) => s === 'opened').length;
+      ov.remove();
+      toast(t('wa.step_done', { n }), 'success');
+      return;
+    }
+    const o = jobs[at];
+    const client = o.clientId ? clientById(o.clientId) : null;
+    const msg = fillWaTemplate(tpl.body, o, client);
+    const canOpen = !!(client && client.phone);
+    ov.innerHTML = `<div class="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="waStepTitle" style="max-width:520px;">
+      <div class="modal-header"><h3 id="waStepTitle">${escapeHtml(t('wa.step_title', { i: at + 1, n: jobs.length }))}</h3></div>
+      <div class="modal-body">
+        <ul class="wa-step-list">${jobs.map((j, i) => `<li class="${i === at ? 'is-now' : ''}"><span aria-hidden="true">${state[i] === 'opened' ? '✓' : (i === at ? '→' : '·')}</span>
+          ${escapeHtml(nameOf(j))} <small>${escapeHtml(jobRef(j))}${state[i] ? ' · ' + escapeHtml(t('wa.step_' + state[i])) : ''}</small></li>`).join('')}</ul>
+        <div class="wa-step-msg">${escapeHtml(msg)}</div>
+        ${canOpen ? '' : `<p class="wa-step-nophone">${escapeHtml(t('wa.step_no_phone'))}</p>`}
+      </div>
+      <div class="modal-footer"><span style="flex:1"></span>
+        <button type="button" class="btn" data-wa="stop">${escapeHtml(t('wa.step_stop'))}</button>
+        <button type="button" class="btn" data-wa="skip">${escapeHtml(t('wa.step_skip'))}</button>
+        <button type="button" class="btn primary" data-wa="open"${canOpen ? '' : ' disabled'}>${escapeHtml(t('wa.step_open', { name: nameOf(o) }))}</button>
+      </div></div>`;
+  };
+  ov.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-wa]');
+    if (!b || b.disabled) return;
+    const act = b.getAttribute('data-wa');
+    if (act === 'stop') { at = jobs.length; draw(); return; }
+    if (act === 'skip') { state[at] = 'skipped'; at++; draw(); return; }
+    if (act === 'open') {
+      b.disabled = true;   // one press, one chat
+      const o = jobs[at];
+      const client = o.clientId ? clientById(o.clientId) : null;
+      try { if (window.hubAPI?.shareWhatsApp) await window.hubAPI.shareWhatsApp({ phone: client?.phone || '', message: fillWaTemplate(tpl.body, o, client), pdfPath: null }); }
+      catch (err) { console.warn('[wa stepper]', err); }
+      state[at] = 'opened'; at++; draw();
+    }
+  });
+  draw();
 }
 
 async function batchMoveStatus() {
@@ -813,6 +862,7 @@ function exportOrdersCsv() {
     renderBatchBar,
     batchExportPDFs,
     batchWaSend,
+    openWaStepper,
     batchMoveStatus,
     batchAssignMachine,
     batchArchiveOrders,

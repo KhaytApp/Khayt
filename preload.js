@@ -87,7 +87,8 @@ const hubAPI = {
   revealOrderFilesFolder: () => ipcRenderer.invoke('hub:reveal-order-files-folder'),
 
   // Backups (local)
-  writeBackup:        (json) => ipcRenderer.invoke('hub:write-backup', json),
+  // opts.kind: 'daily' (default; keeps the day's first good copy) or 'manual' (always a new file).
+  writeBackup:        (json, opts) => ipcRenderer.invoke('hub:write-backup', json, opts && typeof opts === 'object' ? { kind: String(opts.kind || 'daily') } : undefined),
   lastBackupDate:     () => ipcRenderer.invoke('hub:last-backup-date'),
   revealBackupsFolder:() => ipcRenderer.invoke('hub:reveal-backups-folder'),
   listBackups:        () => ipcRenderer.invoke('hub:list-backups'),
@@ -190,6 +191,7 @@ const hubAPI = {
   printLibOpenSlicerAll: (filePaths, slicerPath) => ipcRenderer.invoke('hub:printlib-open-in-slicer', { filePaths, slicerPath }),
   printLibReadBytes:  (fullPath)          => ipcRenderer.invoke('hub:printlib-read-bytes', fullPath),
   printLibMesh:       (fullPath)          => ipcRenderer.invoke('hub:printlib-mesh', fullPath),
+  printLibFacts:      (fullPath)          => ipcRenderer.invoke('hub:printlib-facts', fullPath),
   convertMesh:        (opts)              => ipcRenderer.invoke('hub:convert-mesh', opts),
   extractThumbnail:   (filePath)          => ipcRenderer.invoke('hub:extract-thumbnail', filePath),
   printColours:       (filePath)          => ipcRenderer.invoke('hub:print-colours', filePath),
@@ -294,6 +296,8 @@ const hubAPI = {
   cloudGetSlug:    (opts) => ipcRenderer.invoke('hub:cloud-get-slug', opts),
   cloudSetSlug:    (opts) => ipcRenderer.invoke('hub:cloud-set-slug', opts),
   cloudPortalSettings: (opts) => ipcRenderer.invoke('hub:cloud-portal-settings', opts),
+  quoteSheetStatus:    () => ipcRenderer.invoke('hub:quote-sheet-status'),
+  quoteSheetPublish:   () => ipcRenderer.invoke('hub:quote-sheet-publish'),
   cloudEmbed: (opts) => ipcRenderer.invoke('hub:cloud-embed', opts),
   cloudCustomers: (opts) => ipcRenderer.invoke('hub:cloud-customers', opts),
   cloudPayLink:    (opts) => ipcRenderer.invoke('hub:cloud-paylink', opts),
@@ -313,6 +317,8 @@ const hubAPI = {
   cloudPublishedList: (opts) => ipcRenderer.invoke('hub:cloud-published-list', opts),
   cloudIntakeList: (opts) => ipcRenderer.invoke('hub:cloud-intake-list', opts),
   cloudIntakeDelete: (opts) => ipcRenderer.invoke('hub:cloud-intake-delete', opts),
+  cloudIntakeClaim: (opts) => ipcRenderer.invoke('hub:cloud-intake-claim', opts),
+  cloudIntakeRelease: (opts) => ipcRenderer.invoke('hub:cloud-intake-release', opts),
   cloudIntakeTakeFile: (opts) => ipcRenderer.invoke('hub:cloud-intake-take-file', opts),
   cloudStorefrontStats: (opts) => ipcRenderer.invoke('hub:cloud-storefront-stats', opts),
   cloudPortalMessages: (opts) => ipcRenderer.invoke('hub:cloud-portal-messages', opts),
@@ -414,6 +420,9 @@ const hubAPI = {
   startLanServer: (config) => ipcRenderer.invoke('hub:start-lan-server', config),
   stopLanServer:  ()       => ipcRenderer.invoke('hub:stop-lan-server'),
   getLanUrl:      ()       => ipcRenderer.invoke('hub:get-lan-url'),
+  // Phone can't connect? (renderer/connect-help.js): which OS this is, and Windows' own firewall panel.
+  platform: process.platform,
+  openFirewallSettings: () => ipcRenderer.invoke('hub:open-firewall-settings'),
   listLanDevices: ()       => ipcRenderer.invoke('hub:lan-devices-list'),
   removeLanDevice: (id)    => ipcRenderer.invoke('hub:lan-device-remove', id),
   // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). No
@@ -460,6 +469,7 @@ const hubAPI = {
   // What LAN moves still owe (lib/lan-owed.js): the window drains them.
   lanOwedList: () => ipcRenderer.invoke('hub:lan-owed-list'),
   lanOwedDone: (ids) => ipcRenderer.invoke('hub:lan-owed-done', { ids }),
+  lanOwedClaim: (id) => ipcRenderer.invoke('hub:lan-owed-claim', { id }),
   lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
   lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),
   onLanOrderUpdated:    (() => { let _cb=null; ipcRenderer.on('lan-order-updated',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),

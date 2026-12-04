@@ -221,6 +221,7 @@ extension Shop {
         let keptProblem = moveProblem
         let keptNotices = moveNotices
         var outcome = ""
+        var afterVoid = false
         var owed: [KhaytEngine.WebhookDelivery] = []
         var mail: OrderEmail?
         // Not on Undo: putting the link back to open would have the next look
@@ -243,9 +244,14 @@ extension Shop {
             if !cannotSend.isEmpty {
                 throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend))
             }
+            // The provider has the customer's money: RECEIVED. On an invoice
+            // voided since the link was made it is recorded and flagged, never
+            // refused (#2960) — refusing would drop money already taken.
             let done = try await engine.recordPayment(
                 order: checked.order, amount: pay.amount, method: pay.method,
-                paidAt: pay.paidAt ?? today, today: today, settings: settings)
+                paidAt: pay.paidAt ?? today, today: today, settings: settings, received: true,
+                orders: Self.rows(root, "printLog"))
+            afterVoid = done.paidAfterVoid == true
             try Self.throwIfRefused(done, words: self.words, settings: settings)
             if let asked = done.webhookEffects, !asked.isEmpty {
                 owed = (try? await engine.webhookDeliveries(
@@ -268,6 +274,7 @@ extension Shop {
         moveNotices = keptNotices
         guard outcome == "paid" else { return }
         moveNotices.append(words.callIt("bnpl.confirmed", ["service": .string(name), "project": .string(project)]))
+        if afterVoid { moveNotices.append(words.callIt("inv.paid_after_void")) }
         if let mail { await post(mail) }
         if !owed.isEmpty { await fire(owed) }
         await republishPortalIfPublished(link.orderId)

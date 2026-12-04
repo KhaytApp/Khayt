@@ -88,17 +88,25 @@
    * date in UTC, advance it in UTC, then format it locally — and west of UTC
    * those disagree by a day, so every cycle lost one: an expense anchored on
    * the 15th went 14th, 13th, 12th. Invisible in CI, which runs in UTC.
+   *
+   * A day the next month does not have is CLAMPED to its last day (#2951 read): the 31st monthly
+   * falls on 28 Feb, not 3 Mar. `anchor` (a `YYYY-MM-DD`, the expense's own date) says which day of
+   * the month the schedule is ON, so after 28 Feb it goes back to 31 Mar instead of staying on the
+   * 28th; without one, `fromDate`'s own day is the day.
    */
-  function nextDueDate(fromDate, recurring) {
+  function nextDueDate(fromDate, recurring, anchor) {
     if (!fromDate || !recurring) return null;
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fromDate).trim());
     if (!m) return null;
-    const d = new Date(+m[1], +m[2] - 1, +m[3]);
-    if (recurring === 'monthly') d.setMonth(d.getMonth() + 1);
-    else if (recurring === 'quarterly') d.setMonth(d.getMonth() + 3);
-    else if (recurring === 'annually') d.setFullYear(d.getFullYear() + 1);
-    else return null;
-    return localDay(d);
+    const step = { monthly: 1, quarterly: 3, annually: 12 }[recurring];
+    if (!step) return null;
+    const a = /^\d{4}-\d{2}-(\d{2})$/.exec(String(anchor || '').trim());
+    const want = a ? +a[1] : +m[3];
+    const months = (+m[2] - 1) + step;
+    const y = +m[1] + Math.floor(months / 12);
+    const mo = months % 12;
+    const last = new Date(y, mo + 1, 0).getDate();
+    return localDay(new Date(y, mo, Math.min(want, last)));
   }
 
   /**
@@ -153,6 +161,138 @@
   }
 
   /**
+   * An expense CHANGED (Dec 3 review; Figma 215:151): the same fields and the same refusals as
+   * `newExpense`, applied to one already in the book, so both apps edit it alike.
+   *
+   * `expense`: the record as it is. `input`: the form's fields, as `newExpense` reads them.
+   * `ctx`: `{ now, today, expenses, settings }` — `today`, the shop's local day (YYYY-MM-DD); `expenses`, the book, so a receipt already filed on
+   * ANOTHER expense is refused (`receipt_duplicate`) as Add refuses it; `settings`, the shop's, for
+   * its filed VAT returns. When a filed return covers the expense's date now or the one it would
+   * move to (`filedMarkOn`: by the MARK's own dates, so a monthly return filed before the shop
+   * went quarterly still counts), the date, amount, VAT and category are refused
+   * (`{ refused: 'filed_period', period }`, Dev Hub, Dec 3): the return sent to ZATCA must keep the
+   * figures it was filed with. A note, a receipt, a linked job, a repeat or a location may still
+   * change.
+   * A category the app does not list (an old or imported one, `marketing`) is KEPT when the form
+   * sends it back unchanged, so a note-only edit does not refile it as `other`.
+   * Returns `{ expense }` (a new record, the id and anything the form does not edit kept), or
+   * `{ refused }`. An unchanged repeat keeps the schedule where it stands. A changed one keeps a
+   * cycle that is already due and unanswered (`nextDue` on or before today) as it is, and
+   * otherwise counts forward on the new repeat to the first day after today (`nextAfter`), so no
+   * past cycle is asked again. A repeating expense is the one that holds the schedule; the
+   * copies it filed are records of their own, and this never touches them.
+   */
+  /** lib/vat-periods.js, where it is loaded (the window's global, or required in Node). */
+  function vatPeriodsModule() {
+    if (typeof global !== 'undefined' && global.KhaytVatPeriods) return global.KhaytVatPeriods;
+    if (typeof require === 'function') {
+      try { return require('./vat-periods.js'); } catch (e) { return null; }
+    }
+    return null;
+  }
+
+  /**
+   * The filed VAT return that covers `day` (`{ period, from, to }`), or null: lib/vat-periods.js
+   * `coveringMark`, read by the mark's OWN dates, so a return filed monthly before the shop went
+   * quarterly still protects its month.
+   */
+  function filedMarkOn(settings, day) {
+    const VP = vatPeriodsModule();
+    return VP && settings ? VP.coveringMark(settings, day) : null;
+  }
+
+  /** The first cycle day after `today`, counted on `recurring` from `from`, on `anchor`'s day of the month. */
+  function nextAfter(from, recurring, today, anchor) {
+    let d = nextDueDate(from, recurring, anchor);
+    for (let i = 0; i < 1200 && d && d <= today; i++) d = nextDueDate(d, recurring, anchor);
+    return d;
+  }
+
+  /**
+   * May this expense be deleted? Not when a filed VAT return covers its date (Dev Hub, Dec 3):
+   * deleting it and adding it again would get round editExpense's guard. → null, or
+   * `{ refused: 'filed_period', period }`. FAILS CLOSED (#2951 read): with no settings to read the
+   * filed returns from, or no lib/vat-periods.js to read them with, `{ refused: 'no_settings' }`.
+   */
+  /**
+   * The shop's settings are DEFAULTS that replaced ones lost on load (corrupt, or missing from a
+   * book that holds records): which VAT returns were filed is unknown (#3000 read, Dev Hub, Dec 4).
+   * `settings.settingsLostAt` is set by the app that saw the loss and cleared when the shop saves
+   * its settings again; `ctx.settingsLoaded === false` says the same for this run only.
+   */
+  function settingsLost(settings, ctx) {
+    return (ctx && ctx.settingsLoaded === false) || !!(settings && settings.settingsLostAt);
+  }
+
+  function deleteRefusal(expense, ctx) {
+    if (!expense) return null;
+    const settings = (ctx || {}).settings;
+    if (!settings || typeof settings !== 'object' || !vatPeriodsModule()) return { refused: 'no_settings' };
+    if (settingsLost(settings, ctx)) return { refused: 'settings_lost' };
+    const mark = filedMarkOn(settings, expense.date);
+    return mark ? { refused: 'filed_period', period: mark.period } : null;
+  }
+
+  /**
+   * May an expense dated `day` be ADDED (#3000 read, Dev Hub, Dec 4)? A phone's capture over the
+   * LAN, or any other add, must not land inside a VAT return already filed, or the books drift
+   * from what was filed. → null, or `{ refused: 'filed_period', period }`, `'settings_lost'`,
+   * `'no_settings'` (fails closed, as editExpense does).
+   */
+  function addRefusal(day, ctx) {
+    const c = ctx || {};
+    const settings = c.settings;
+    if (!settings || typeof settings !== 'object' || !vatPeriodsModule()) return { refused: 'no_settings' };
+    if (settingsLost(settings, c)) return { refused: 'settings_lost' };
+    const mark = filedMarkOn(settings, day);
+    return mark ? { refused: 'filed_period', period: mark.period } : null;
+  }
+
+  function editExpense(expense, input, ctx) {
+    const c = ctx || {};
+    if (!expense || typeof expense !== 'object') return { refused: 'gone' };
+    const made = newExpense(input, { id: expense.id, today: expense.date });
+    if (made.refused) return made;
+    const e = made.expense;
+    const was = expense.category;
+    if (typeof was === 'string' && was && trim(input && input.category) === was && !CATEGORIES.includes(normaliseCategory(was))) {
+      e.category = was;
+    }
+    if (e.receiptRef && Array.isArray(c.expenses)
+      && c.expenses.some((x) => x && x.id !== expense.id && x.receiptRef === e.receiptRef)) {
+      return { refused: 'receipt_duplicate' };
+    }
+    const moneyMoved = e.date !== expense.date
+      || Math.round(num(e.amount) * 100) !== Math.round(num(expense.amount) * 100)
+      || Math.round(num(e.vatAmount) * 100) !== Math.round(num(expense.vatAmount) * 100)
+      || e.category !== categoryOf(expense);
+    if (moneyMoved) {
+      // Fails closed (#2951 read): a caller that cannot say which returns are filed may not move money.
+      if (!c.settings || typeof c.settings !== 'object' || !vatPeriodsModule()) return { refused: 'no_settings' };
+      if (settingsLost(c.settings, c)) return { refused: 'settings_lost' };
+      const mark = filedMarkOn(c.settings, expense.date) || filedMarkOn(c.settings, e.date);
+      if (mark) return { refused: 'filed_period', period: mark.period };
+    }
+    // The SHOP's day, as the caller keeps it (`ctx.today`, YYYY-MM-DD): a UTC slice of `now` is
+    // still yesterday at 00:30 in Riyadh, and a cycle due today would be counted past (#2951 read).
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(String(c.today || '')) ? c.today : localDay(new Date());
+    const sameRepeat = (expense.recurring || null) === e.recurring;
+    let nextDue = null;
+    if (e.recurring) {
+      if (sameRepeat && expense.nextDue) nextDue = expense.nextDue;
+      else if (expense.recurring && expense.nextDue && expense.nextDue <= today) nextDue = expense.nextDue;   // due, unanswered: stays due
+      else nextDue = nextAfter(expense.nextDue || e.date, e.recurring, today, e.date);
+    }
+    const next = Object.assign({}, expense, e, {
+      nextDue,
+      createdAt: expense.createdAt,
+      editedAt: typeof c.now === 'string' ? c.now : new Date().toISOString(),
+    });
+    if (next.createdAt === undefined) delete next.createdAt;
+    return { expense: next };
+  }
+
+  /**
    * The copy a recurring expense spawns when it comes round: today's date, the
    * same amount and note, and NOT itself recurring — the original keeps the
    * schedule. Returns the copy; the caller advances the original's `nextDue`.
@@ -194,7 +334,7 @@
     if (at < 0) return null;
     const original = list[at];
     if (!due([original], c.today).length) return null;
-    const advanced = { ...original, nextDue: nextDueDate(original.nextDue || c.today, original.recurring) };
+    const advanced = { ...original, nextDue: nextDueDate(original.nextDue || c.today, original.recurring, original.date) };
     const out = list.slice();
     out[at] = advanced;
     if (!c.add) return out;
@@ -262,7 +402,7 @@
     });
   }
 
-  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, recurrence, comeRound, due, overBudget, totals, budgetProgress };
+  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, editExpense, deleteRefusal, addRefusal, recurrence, comeRound, due, overBudget, totals, budgetProgress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   // The file is named for the global it assigns, which is the rule KhaytCore's
   // loader checks. Both this and the Expenses TAB wanted the obvious name, and

@@ -418,7 +418,8 @@ test('every field writer (updateStoreOnDisk / persistLanStoreUpdate) that touche
   const LISTED = {
     'main.js': ['connectorUpdates.applyPrepared'],                    // connector updates (settings.connectorUpdates…)
     'lib/lan-server.js': ['ApiTokens.markUsed',                       // an API token's lastUsedAt
-      'LanOwed.'],                                                    // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
+      'LanOwed.',                                                     // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
+      'EB.addRefusal'],                                               // READS settings only (filed VAT returns) to refuse a phone expense; writes expenses
     'lib/main/quote-link-keys-ipc.js': ['settings.quoteLinkKey'],
     'lib/main/quote-pay-link-sign.js': ['settings.quotePayLink'],
   };
@@ -536,7 +537,8 @@ test('a save main put back says so, and the window reloads what was kept (MED2)'
   const g = fnBody(main, 'guardWindowStore');
   assert.match(g, /return \{ store: merged, refused \};/);
   const body = handlerBody(main, main.indexOf("ipcMain.handle('hub:save-store'"));
-  assert.match(body, /return guarded\.refused && guarded\.refused\.length \? \{ ok: true, refused: guarded\.refused \} : \{ ok: true \};/);
+  // The answer may also carry diskLow (Dec 3 review, item 16); `refused` is still said.
+  assert.match(body, /const out = guarded\.refused && guarded\.refused\.length \? \{ ok: true, refused: guarded\.refused \} : \{ ok: true \};[\s\S]{0,400}return out;/);
   const st = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-state.js'), 'utf8');
   assert.match(st, /if \(res && Array\.isArray\(res\.refused\) && res\.refused\.length\) _saveRefused\(res\.refused\);/);
   const sr = st.slice(st.indexOf('function _saveRefused('), st.indexOf('function _doSave('));
