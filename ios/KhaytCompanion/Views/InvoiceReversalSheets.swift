@@ -9,15 +9,26 @@ struct CreditNoteSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let order: QueueOrder
-    let state: InvoiceReversalState
     let currency: String?
     /// Called with the new note's id, to show its paper.
     let onIssued: (String?) async -> Void
 
+    /// The job as the sheet shows it: read again when the Mac's copy turned
+    /// out different (a note it took, a lost reply's included; a void), so
+    /// the room the next tap is judged against is the one on screen.
+    @State private var state: InvoiceReversalState
     @State private var amount = ""
     @State private var reason = ""
     @State private var isSaving = false
     @State private var error: String?
+
+    init(order: QueueOrder, state: InvoiceReversalState, currency: String?,
+         onIssued: @escaping (String?) async -> Void) {
+        self.order = order
+        self.currency = currency
+        self.onIssued = onIssued
+        _state = State(initialValue: state)
+    }
 
     private var typed: Double? { SpoolDraft.price(amount) }
     private var valid: Bool { (typed ?? 0) > 0 && (typed ?? 0) <= state.room + 0.005 }
@@ -27,11 +38,13 @@ struct CreditNoteSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(L10n.format("reversal.credit.ref", order.reference, order.displayTitle,
-                                     Money.text(state.room + state.credits.reduce(0) { $0 + $1.amount }, currency)))
+                                     Money.text(state.price, currency)))
                         .font(.khayt(13.5, relativeTo: .subheadline))
                         .foregroundStyle(KhaytDesign.note)
                         .fixedSize(horizontal: false, vertical: true)
-                    if state.room < 0.01 {
+                    if state.voided {
+                        V2Note(text: L10n.tr("reversal.credit.voided_meanwhile"))
+                    } else if state.room < 0.01 {
                         V2Note(text: L10n.tr("reversal.credit.nothing_left"))
                     } else {
                         V2FieldCard {
@@ -79,13 +92,20 @@ struct CreditNoteSheet: View {
         defer { isSaving = false }
         do {
             let id = try await api.issueCreditNote(orderId: order.id, amount: min(max(0.01, typed), state.room),
-                                                   reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
+                                                   reason: reason.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                   seenRoom: state.room, currency: currency)
             CompanionHaptics.success()
             dismiss()
             await onIssued(id)
         } catch {
             self.error = error.localizedDescription
             CompanionHaptics.warning()
+            // The job as the book holds it now. A different room clears the
+            // amount: the next note is typed against what is really left.
+            if let now = await api.reversalState(orderId: order.id), now != state {
+                if abs(now.room - state.room) > 0.005 { amount = "" }
+                state = now
+            }
         }
     }
 }

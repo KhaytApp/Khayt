@@ -36,6 +36,9 @@ struct InvoiceReversalState: Equatable {
     let fullyCredited: Bool
     /// The most a new credit note can be for (`creditRoom`).
     let room: Double
+    /// The job's price: the invoice total a credit note references (not
+    /// room + credits, which overstates a legacy over-credited job).
+    var price: Double = 0
 
     var voided: Bool { voidedAt != nil }
     /// A credit note may be issued: an invoice, not voided, something left.
@@ -74,9 +77,11 @@ struct InvoiceReversalState: Equatable {
             }
         }()
         let credited: Bool = { if let v = order["creditedAt"], v != .null { return true } else { return false } }()
+        var price = 0.0
+        if case .number(let n)? = order["price"], n.isFinite { price = n }
         return InvoiceReversalState(hasInvoice: hasInvoice(order), voidedAt: voidedAt,
                                     voidedReason: text(order["voidedReason"]) ?? "", credits: credits,
-                                    fullyCredited: credited, room: room)
+                                    fullyCredited: credited, room: room, price: price)
     }
 }
 
@@ -104,12 +109,31 @@ extension BookWriter {
         }
     }
 
+    /// The job is not what the sheet showed (review Dec 4, #2854 item 3):
+    /// voided meanwhile (the rule's `creditNote` does not refuse one), or
+    /// what is left to credit moved (a note the Mac took, a lost reply's
+    /// note included). Nothing is issued; the sheet shows the job again.
+    enum CreditChanged: Error, Equatable {
+        case voided
+        case room(Double)
+    }
+
     /// Issue a credit note (`lib/invoice-reversal.js creditNote`): no more
     /// than what is left uncredited. Returns the note, for its paper.
+    ///
+    /// `seenRoom`: what was left to credit when the amount was typed. Judged
+    /// against the job as it is now (after the Mac's copy came down), so a
+    /// typed 40 is never silently issued as 30, nor issued twice.
     func issueCreditNote(orderId: String, amount: Double, reason: String, engine: KhaytEngine,
-                         nothingLeft: String, now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
+                         nothingLeft: String, seenRoom: Double? = nil,
+                         now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
         var issued: JSONValue?
         let written = try await reverse(orderId) { order in
+            if case .object(let o) = order, let v = o["voidedAt"], v != .null { throw CreditChanged.voided }
+            if let seenRoom {
+                let room = try await engine.creditRoom(order)
+                if abs(room - seenRoom) > 0.005 { throw CreditChanged.room(room) }
+            }
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
                                                   id: Self.creditNoteId(now))
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
@@ -132,6 +156,8 @@ extension BookWriter {
     /// not take the change — only if the row is still the one written (a
     /// pull since has its own say). Nothing is then left pending to land
     /// later, over an edit the Mac made meanwhile (review Dec 2, #2854 MED-2).
+    struct NotPutBack: Error {}
+
     func undo(_ w: Reversed) throws {
         // A swap, not an edit: an edit would stamp the old row as newer than
         // the Mac's and record the waste row's removal as a delete, both of
@@ -140,7 +166,7 @@ extension BookWriter {
             let store = try book.read()
             guard case .array(var rows)? = store["printLog"],
                   let at = rows.firstIndex(where: { if case .object(let o) = $0, o["id"] == .string(w.orderId) { return true }; return false }),
-                  rows[at] == w.after else { return }
+                  rows[at] == w.after else { throw NotPutBack() }
             var next = store
             rows[at] = w.before
             next["printLog"] = .array(rows)
@@ -150,6 +176,7 @@ extension BookWriter {
             }
             if try book.swap(from: store, to: next) { return }
         }
+        throw NotPutBack()
     }
 
 
@@ -318,13 +345,22 @@ extension KhaytAPIClient {
     }
 
     /// Issue a credit note, with the Mac, and return its id.
-    func issueCreditNote(orderId: String, amount: Double, reason: String) async throws -> String? {
+    func issueCreditNote(orderId: String, amount: Double, reason: String, seenRoom: Double,
+                         currency: String? = nil) async throws -> String? {
         var note: JSONValue?
-        try await withTheMac { book, engine in
-            let out = try await BookWriter(book: book).issueCreditNote(orderId: orderId, amount: amount, reason: reason,
-                                                                       engine: engine, nothingLeft: L10n.tr("reversal.credit.nothing_left"))
-            note = out.note
-            return out.written
+        do {
+            try await withTheMac { book, engine in
+                let out = try await BookWriter(book: book).issueCreditNote(orderId: orderId, amount: amount, reason: reason,
+                                                                           engine: engine, nothingLeft: L10n.tr("reversal.credit.nothing_left"),
+                                                                           seenRoom: seenRoom)
+                note = out.note
+                return out.written
+            }
+        } catch BookWriter.CreditChanged.voided {
+            throw KhaytAPIError.server(L10n.tr("reversal.credit.voided_meanwhile"))
+        } catch BookWriter.CreditChanged.room(let room) {
+            throw KhaytAPIError.server(room < 0.01 ? L10n.tr("reversal.credit.nothing_left")
+                                                   : L10n.format("reversal.credit.changed", Money.text(room, currency)))
         }
         if case .object(let n)? = note, case .string(let id)? = n["id"] { return id }
         return nil
@@ -352,6 +388,10 @@ extension KhaytAPIClient {
                 await refreshPendingCount()
                 if pendingCount > 0 { _ = try await sendPendingChanges(holder: me) }
                 _ = try await pullBook(into: book, holder: me)
+            } catch KhaytAPIError.server(let said) where !said.isEmpty {
+                // The Mac answered and said why (a refused send, a role): its
+                // words, not "be on the shop's Wi-Fi".
+                throw KhaytAPIError.server(said)
             } catch {
                 throw KhaytAPIError.server(L10n.tr("reversal.needs_mac"))
             }

@@ -595,7 +595,7 @@ struct OrderDetailPage: View {
             case "credit": crediting = true
             case "void": voiding = true
             case "credited", "paper":
-                if let id = try? await api.issueCreditNote(orderId: order.id, amount: 40, reason: "One arm cracked in delivery") {
+                if let room = await api.reversalState(orderId: order.id)?.room, let id = try? await api.issueCreditNote(orderId: order.id, amount: 40, reason: "One arm cracked in delivery", seenRoom: room) {
                     await loadPayment()
                     if ask == "paper" { creditPaper = CreditPaperSubject(noteId: id) }
                 }

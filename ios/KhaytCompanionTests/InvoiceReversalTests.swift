@@ -230,7 +230,20 @@ final class InvoiceReversalTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let en = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "KhaytCompanion/Resources/en.lproj/Localizable.strings")) as? [String: String])
         let keys = en.keys.filter { $0.hasPrefix("reversal.") }
-        XCTAssertEqual(keys.count, 33)
+        // Every reversal key the app's code names is in English (no count to
+        // keep in step: the check follows the code).
+        let sources = root.appending(path: "KhaytCompanion")
+        var used = Set<String>()
+        let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
+        let pattern = try NSRegularExpression(pattern: #"L10n\.(?:tr|format)\("(reversal\.[A-Za-z0-9_.]+)""#)
+        while let url = files?.nextObject() as? URL {
+            guard url.pathExtension == "swift", let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            for m in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                if let r = Range(m.range(at: 1), in: text) { used.insert(String(text[r])) }
+            }
+        }
+        XCTAssertTrue(used.contains("reversal.credit.changed"), "the scan finds the code's keys")
+        for key in used { XCTAssertNotNil(en[key], "en \(key)") }
         for lang in ["ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)

@@ -1809,6 +1809,8 @@
 "reversal.credit.room" = "Up to %@ can still be credited.";
 "reversal.credit.generate" = "Generate credit note";
 "reversal.credit.nothing_left" = "Nothing is left to credit on this job.";
+"reversal.credit.changed" = "This job changed on the Mac since you opened it: %@ can still be credited now. Nothing was issued. Check the amount and try again.";
+"reversal.credit.voided_meanwhile" = "This invoice was voided on the Mac, so it can’t be credited. Nothing was issued.";
 "reversal.void.menu" = "Void invoice…";
 "reversal.void.menu.sub" = "Takes %@’s invoice back, for good";
 "reversal.void.title" = "Void invoice";

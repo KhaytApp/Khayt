@@ -1809,6 +1809,8 @@
 "reversal.credit.room" = "Jusqu’à %@ peuvent encore être crédités.";
 "reversal.credit.generate" = "Générer la note de crédit";
 "reversal.credit.nothing_left" = "Il ne reste rien à créditer sur cette commande.";
+"reversal.credit.changed" = "Ce travail a changé sur le Mac depuis que vous l’avez ouvert : %@ peuvent encore être crédités. Rien n’a été émis. Vérifiez le montant et réessayez.";
+"reversal.credit.voided_meanwhile" = "Cette facture a été annulée sur le Mac, elle ne peut donc pas être créditée. Rien n’a été émis.";
 "reversal.void.menu" = "Annuler la facture…";
 "reversal.void.menu.sub" = "Retire la facture de %@, définitivement";
 "reversal.void.title" = "Annuler la facture";

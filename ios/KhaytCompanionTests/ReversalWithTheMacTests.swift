@@ -63,7 +63,7 @@ final class ReversalWithTheMacTests: XCTestCase {
         L10n.setLanguage(.en)
         defer { L10n.setLanguage(.system) }
         do {
-            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "")
+            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
             XCTFail("a job the Mac skipped read as taken")
         } catch {
             XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.mac_refused"))
@@ -78,7 +78,7 @@ final class ReversalWithTheMacTests: XCTestCase {
     func testANoteTheMacTookIsKept() async throws {
         ReversalMac.deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
         let api = client()
-        let id = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "")
+        let id = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
         XCTAssertNotNil(id)
         XCTAssertEqual(try credits().count, 1)
         XCTAssertEqual(api.pendingCount, 0)
@@ -125,6 +125,94 @@ final class ReversalWithTheMacTests: XCTestCase {
         _ = try? await send.value
     }
 
+    /// The Mac's copy of J-1 with `extra` on it, newer than the phone's.
+    private static func macJob(_ extra: [String: JSONValue]) -> [String: JSONValue] {
+        var store = shop()
+        guard case .array(var rows)? = store["printLog"], case .object(var job)? = rows.first else { return store }
+        job["rev"] = .number(5)
+        for (k, v) in extra { job[k] = v }
+        rows[0] = .object(job)
+        store["printLog"] = .array(rows)
+        return store
+    }
+
+    private func note(_ id: String, _ amount: Double) -> JSONValue {
+        .object(["id": .string(id), "amount": .number(amount), "reason": .string(""),
+                 "issuedAt": .string("2026-12-04T09:00:00.000Z")])
+    }
+
+    /// Review Dec 4, #2854 item 1: the Mac folds the note but its reply is
+    /// lost. The phone puts its copy back and says the Mac may have it; the
+    /// next tap, typed against the room the sheet showed, pulls the Mac's
+    /// copy, finds the note there, and issues nothing more (40, never 80).
+    func testALostReplyIsNotCreditedTwice() async throws {
+        let api = client()
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        ReversalMac.failPosts = true
+        ReversalMac.onPost = { ReversalMac.store = Self.macJob(["creditNotes": .array([self.note("CN-mac", 40)])]) }
+        do {
+            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
+            XCTFail("a lost reply read as taken")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.mac_no_answer"))
+        }
+        XCTAssertEqual(try credits(), [], "put back on the phone")
+        let sent = ReversalMac.posts
+        XCTAssertGreaterThan(sent, 0)
+        ReversalMac.failPosts = false
+        ReversalMac.onPost = nil
+        do {
+            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
+            XCTFail("credited twice")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.format("reversal.credit.changed", Money.text(140, nil)))
+        }
+        XCTAssertEqual(ReversalMac.posts, sent, "nothing more was sent")
+        let ids = try credits().compactMap { n -> String? in
+            if case .object(let o) = n, case .string(let id)? = o["id"] { return id }; return nil
+        }
+        XCTAssertEqual(ids, ["CN-mac"], "the one note, the Mac's")
+        let state = await api.reversalState(orderId: "J-1")
+        XCTAssertEqual(state?.room ?? 0, 140, accuracy: 0.001, "what the sheet shows next")
+    }
+
+    /// Item 3: voided on the Mac after the sheet opened. The rule's
+    /// creditNote does not refuse a voided job, so the phone must.
+    func testAJobVoidedOnTheMacMeanwhileIsNotCredited() async throws {
+        ReversalMac.store = Self.macJob(["voidedAt": .string("2026-12-04T08:00:00.000Z"), "paymentStatus": .string("voided")])
+        let api = client()
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        do {
+            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
+            XCTFail("a voided invoice was credited")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.credit.voided_meanwhile"))
+        }
+        XCTAssertEqual(ReversalMac.posts, 0)
+        XCTAssertEqual(try credits(), [])
+        let state = await api.reversalState(orderId: "J-1")
+        XCTAssertEqual(state?.voided, true, "the sheet shows the void next")
+    }
+
+    /// Item 3: credited on the Mac after the sheet opened. A typed 40 is
+    /// not silently issued as less; it is refused, the room said.
+    func testACreditOnTheMacMeanwhileIsNotSilentlyLowered() async throws {
+        ReversalMac.store = Self.macJob(["creditNotes": .array([note("CN-mac", 150)])])
+        let api = client()
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        do {
+            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
+            XCTFail("issued against a room that moved")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.format("reversal.credit.changed", Money.text(30, nil)))
+        }
+        XCTAssertEqual(ReversalMac.posts, 0)
+        XCTAssertEqual(try credits().count, 1, "only the Mac's note")
+    }
+
     func testTheStrictReadCountsEverySkip() {
         let skipped = Data(#"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#.utf8)
         XCTAssertEqual(KhaytAPIClient.refusedByMac(skipped), 0, "the everyday read: a stale edit goes at the next pull")
@@ -141,7 +229,13 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var posts = 0
     /// A delta POST that never answers (until the request is cancelled).
     nonisolated(unsafe) static var hangPosts = false
-    static func reset() { store = [:]; asked = []; posts = 0; hangPosts = false; deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"# }
+    /// A delta POST the Mac takes, but whose reply is lost (a timeout).
+    nonisolated(unsafe) static var failPosts = false
+    nonisolated(unsafe) static var onPost: (() -> Void)?
+    static func reset() {
+        store = [:]; asked = []; posts = 0; hangPosts = false; failPosts = false; onPost = nil
+        deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
+    }
 
     private struct Pull: Encodable {
         let whole: Bool
@@ -164,6 +258,11 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
         } else if method == "POST", path == "/api/store/deltas" {
             Self.posts += 1
             if Self.hangPosts { return }
+            Self.onPost?()
+            if Self.failPosts {
+                client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                return
+            }
             body = Data(Self.deltaReply.utf8); status = 200
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
