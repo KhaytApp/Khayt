@@ -20,6 +20,9 @@
 "sync.pending" = "このiPhoneにある%d件の変更がMacへの送信待ちです。";
 "sync.mac_refused" = "Macは%d件を受け取りませんでした。このiPhoneに残り、再送信されます。";
 "sync.mac_newer" = "先に Mac で変更されたため、この iPhone の変更は保持されませんでした（%d）。Mac の内容を表示しています。";
+"sync.mac_newer.named" = "Mac で先に変更されたため、次の項目へのこの iPhone の変更は保持されませんでした：%@。Mac の内容を表示しています。必要ならもう一度行ってください。";
+"sync.deleted_on_mac" = "%@（Mac で削除済み）";
+"sync.mac_stale_cap" = "送信中に Mac でこれらの記録が変更され続けたため、いったん送信を止めました。ほかの変更はこの iPhone に残っており、あとで再送されます。";
 "connection.error.reach_status" = "%@ に接続できません。同じWi‑Fiですか？デスクトップ版の「設定」→「LAN API」で、有効にし、すべてのインターフェースで待ち受けるよう設定して、IPアドレスとポートを確認してください。";
 "settings.host_required" = "コンピュータのIPアドレスを入力してください。";
 "settings.host_invalid" = "アドレスが正しくありません。192.168.1.42 のように入力してください(http:// 付きのURLは不可)。";

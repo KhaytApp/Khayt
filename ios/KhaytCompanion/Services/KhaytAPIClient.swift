@@ -370,7 +370,31 @@ final class KhaytAPIClient: ObservableObject {
         didSet { UserDefaults.standard.set(notKeptCount, forKey: Self.notKeptKey) }
     }
     nonisolated static let notKeptKey = "khayt.notKeptCount"
-    var notKeptOnMac: String? { notKeptCount > 0 ? L10n.format("sync.mac_newer", notKeptCount) : nil }
+    var notKeptOnMac: String? {
+        guard notKeptCount > 0 else { return nil }
+        // By name when the Mac said which (a stale send, 409): what to redo.
+        if !notKeptNames.isEmpty {
+            return L10n.format("sync.mac_newer.named", notKeptNames.formatted(.list(type: .and).locale(L10n.locale)))
+        }
+        return L10n.format("sync.mac_newer", notKeptCount)
+    }
+    /// What the person calls each record a stale send dropped an edit from
+    /// (review Dec 4: a count alone sends them hunting). Kept with the count,
+    /// on disk, until dismissed; the newest few.
+    @Published private(set) var notKeptNames: [String] = UserDefaults.standard.stringArray(forKey: KhaytAPIClient.notKeptNamesKey) ?? [] {
+        didSet { UserDefaults.standard.set(notKeptNames, forKey: Self.notKeptNamesKey) }
+    }
+    nonisolated static let notKeptNamesKey = "khayt.notKeptNames"
+    nonisolated static let notKeptNamesCeiling = 12
+    /// Named, every one; counted only where not already counted (the
+    /// pull's own fold counts the records it took the Mac's copy of).
+    func noteNotKept(_ dropped: [BookReader.Dropped]) {
+        guard !dropped.isEmpty else { return }
+        let named = dropped.map { $0.deleted ? L10n.format("sync.deleted_on_mac", $0.name) : $0.name }
+        notKeptNames = Array((notKeptNames + named).suffix(Self.notKeptNamesCeiling))
+        let counted = saidNotKept ?? []
+        noteNotKept(Set(dropped.map(\.key)).subtracting(counted))
+    }
     func noteNotKept(_ lost: Int) { if lost > 0 { notKeptCount = min(notKeptCount + lost, Self.notKeptCeiling) } }
     /// The records (`collection/id`) whose loss was said, by pull or cloud
     /// round, since the current send started listening: the stale-on-Mac
@@ -390,7 +414,7 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static func storedNotKept(_ defaults: UserDefaults = .standard) -> Int {
         min(max(defaults.integer(forKey: notKeptKey), 0), notKeptCeiling)
     }
-    func dismissNotKept() { notKeptCount = 0 }
+    func dismissNotKept() { notKeptCount = 0; notKeptNames = [] }
 
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
@@ -858,6 +882,35 @@ final class KhaytAPIClient: ObservableObject {
     /// that visibly fails.
     @discardableResult
     func sendPendingChanges() async throws -> Int? {
+        try await sendPendingChanges(staleRound: 0)
+    }
+
+    /// Rounds of "stale, take the Mac's copy, send the rest" one send makes
+    /// before it stops and says so: each round drops only what the Mac named,
+    /// so it always moves, but a Mac being edited all the while must not keep
+    /// this phone sending forever.
+    nonisolated static let staleRoundsCap = 2
+
+    /// The records a 409 `stale` names (`lib/sync.js staleDeltas`, the Mac's
+    /// delta route): `collection/id`, and whether the Mac no longer has it.
+    struct StaleRecord: Equatable, Sendable {
+        let key: String
+        let gone: Bool
+    }
+
+    nonisolated static func staleRecords(_ data: Data, status: Int) -> [StaleRecord]? {
+        guard status == 409, errorCode(data) == "stale",
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .array(let rows)? = o["stale"] else { return nil }
+        var out: [StaleRecord] = []
+        for case .object(let r) in rows {
+            guard case .string(let c)? = r["collection"], case .string(let id)? = r["id"], !c.isEmpty, !id.isEmpty else { continue }
+            out.append(StaleRecord(key: c + "/" + id, gone: r["rev"] == nil || r["rev"] == .null))
+        }
+        return out
+    }
+
+    private func sendPendingChanges(staleRound: Int) async throws -> Int? {
         guard let book, let reader else { return nil }
         // Listening from here, nested: a send inside another (a round that
         // sends again) sees what the outer one heard, and hands back what it
@@ -873,6 +926,14 @@ final class KhaytAPIClient: ObservableObject {
                                                  body: body, requiresPin: true)
         guard let http = response as? HTTPURLResponse else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
+        }
+        // STALE (409): the Mac applied NOTHING, because records in the batch
+        // changed there since this phone's base (a payment taken on the Mac
+        // after the pull). The same batch would be refused forever. The Mac's
+        // copy comes down; each named record takes it (this phone's edit to it
+        // dropped, and said by name); the rest goes again.
+        if let stale = Self.staleRecords(data, status: http.statusCode) {
+            return try await rebaseStale(stale, in: book, reader: reader, round: staleRound)
         }
         guard (200...299).contains(http.statusCode) else {
             // The Mac says this phone's role cannot write the book: said, not
@@ -952,6 +1013,28 @@ final class KhaytAPIClient: ObservableObject {
         try book.markSynced(measured)
         await refreshPendingCount()
         return outbox.count
+    }
+
+    private func rebaseStale(_ stale: [StaleRecord], in book: CompanionBook, reader: BookReader,
+                             round: Int) async throws -> Int? {
+        guard round < Self.staleRoundsCap else {
+            let said = L10n.tr("sync.mac_stale_cap")
+            macRefused = said
+            await refreshPendingCount()
+            throw KhaytAPIError.server(said)
+        }
+        let before = try await reader.beforePull()
+        var macStore: [String: JSONValue] = [:]
+        do { _ = try await pullBook(into: book, store: { macStore = $0 }) } catch {
+            await refreshPendingCount()
+            throw error
+        }
+        let dropped = try await reader.takeUpstream(Set(stale.map(\.key)), from: macStore, before: before)
+        noteNotKept(dropped)
+        await refreshPendingCount()
+        let sent = try await sendPendingChanges(staleRound: round + 1)
+        if !dropped.isEmpty, let said = notKeptOnMac { throw KhaytAPIError.server(said) }
+        return sent
     }
 
     /// How many of the changes sent the Mac's delta reply says it did not

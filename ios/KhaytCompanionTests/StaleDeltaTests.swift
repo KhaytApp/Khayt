@@ -1,0 +1,219 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// The Mac refuses a whole batch as STALE (409 `{error:'stale', stale:[…]}`,
+/// `lib/sync.js staleDeltas`) when a record in it changed there since this
+/// phone's base: a payment taken on the Mac after the pull would otherwise be
+/// replaced by the phone's whole job. Nothing in the batch was applied. The
+/// phone pulls, takes the Mac's copy of each named record (its own edit to it
+/// dropped, and said BY NAME), and sends the rest, a bounded number of times.
+@MainActor
+final class StaleDeltaTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var settings: ConnectionSettings?
+    private var saved: (String, Int, String, Bool, Bool, Bool, String?)?
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory
+            .appending(path: "stale-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        StaleMac.reset()
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey] { UserDefaults.standard.removeObject(forKey: key) }
+        L10n.setLanguage(.en)
+    }
+
+    override func tearDownWithError() throws {
+        if let saved, let s = settings {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
+        }
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey] { UserDefaults.standard.removeObject(forKey: key) }
+        L10n.setLanguage(.system)
+        StaleMac.reset()
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    private func client() -> KhaytAPIClient {
+        let s = ConnectionSettings()
+        settings = s
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        s.host = StaleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, protocols: [StaleMac.self], book: book)
+        api.setCloudForTesting(nil)
+        return api
+    }
+
+    private static func client(_ id: String, _ name: String, notes: String, rev: Double) -> JSONValue {
+        .object(["id": .string(id), "name": .string(name), "notes": .string(notes), "rev": .number(rev)])
+    }
+
+    /// The phone's book: Sara and Omar from the Mac (rev 1), both edited
+    /// here, and Lina created here (never on the Mac, no base rev).
+    private func phoneWithEdits() throws {
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR")]),
+            "clients": .array([Self.client("C-1", "Sara", notes: "blue", rev: 1),
+                               Self.client("C-2", "Omar", notes: "blue", rev: 1)]),
+        ], scope: nil)
+        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
+        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.appendRecord(collection: "clients", record: ["id": .string("C-3"), "name": .string("Lina")])
+    }
+
+    private func macHolds(_ clients: [JSONValue]) throws {
+        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]), "clients": .array(clients)]
+        let taken = BookScope.take(from: store)
+        StaleMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+    }
+
+    private func local(_ id: String) throws -> [String: JSONValue]? {
+        guard case .array(let rows)? = try book.read()["clients"] else { return nil }
+        for case .object(let r) in rows where r["id"] == .string(id) { return r }
+        return nil
+    }
+
+    private static let stale409 = #"{"error":"stale","stale":[{"collection":"clients","id":"C-1","baseRev":1,"rev":2},{"collection":"clients","id":"C-3","baseRev":null,"rev":null}]}"#
+
+    /// 409 on Sara (changed on the Mac): her edit is dropped and NAMED, the
+    /// Mac's copy kept; Omar's edit and Lina (created here, listed too, as a
+    /// Mac might wrongly) go on the resend, which the Mac takes.
+    func testAStaleRecordTakesTheMacsCopyAndTheRestIsSent() async throws {
+        try phoneWithEdits()
+        try macHolds([Self.client("C-1", "Sara", notes: "paid on the Mac", rev: 2),
+                      Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, Self.stale409), (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("a dropped edit must be said")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.format("sync.mac_newer.named", "Sara"))
+        }
+        XCTAssertEqual(try local("C-1")?["notes"], .string("paid on the Mac"), "the Mac's copy, not the phone's")
+        XCTAssertEqual(try local("C-2")?["notes"], .string("phone"))
+        XCTAssertNotNil(try local("C-3"), "a record created here is never dropped")
+        XCTAssertEqual(StaleMac.posted.count, 2)
+        let resent = StaleMac.posted.last ?? ""
+        XCTAssertFalse(resent.contains("\"C-1\""), "the stale record is not sent again")
+        XCTAssertTrue(resent.contains("\"C-2\"") && resent.contains("\"C-3\""), "the rest is")
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(api.notKeptNames, ["Sara"])
+        XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer.named", "Sara"))
+        // Kept across a relaunch, cleared with the count.
+        let relaunched = client()
+        XCTAssertEqual(relaunched.notKeptNames, ["Sara"])
+        relaunched.dismissNotKept()
+        XCTAssertNil(relaunched.notKeptOnMac)
+        XCTAssertEqual(UserDefaults.standard.stringArray(forKey: KhaytAPIClient.notKeptNamesKey) ?? [], [])
+    }
+
+    /// Deleted on the Mac since the pull (rev null): the edit goes with it,
+    /// said as deleted.
+    func testAnEditToARecordDeletedOnTheMacIsDroppedAndSaid() async throws {
+        try phoneWithEdits()
+        try macHolds([Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"clients","id":"C-1","baseRev":1,"rev":null}]}"#),
+                            (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("a dropped edit must be said")
+        } catch {
+            let named = L10n.format("sync.deleted_on_mac", "Sara")
+            XCTAssertEqual(error.localizedDescription, L10n.format("sync.mac_newer.named", named))
+        }
+        XCTAssertNil(try local("C-1"), "gone, as on the Mac")
+        XCTAssertFalse((StaleMac.posted.last ?? "").contains("\"C-1\""))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// A Mac answering stale every time: the phone stops after the cap and
+    /// says so. What was not named stays pending, to go again later.
+    func testTheReBaseStopsAtTheCap() async throws {
+        try phoneWithEdits()
+        try macHolds([Self.client("C-1", "Sara", notes: "paid on the Mac", rev: 2),
+                      Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = Array(repeating: (409, Self.stale409), count: 10)
+        let api = client()
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("a send refused every time read as done")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("sync.mac_stale_cap"))
+        }
+        XCTAssertEqual(StaleMac.posted.count, KhaytAPIClient.staleRoundsCap + 1, "bounded, not a loop")
+        XCTAssertEqual(api.macRefused, L10n.tr("sync.mac_stale_cap"))
+        XCTAssertGreaterThan(api.pendingCount, 0, "Omar's edit and Lina stay, to go again")
+        XCTAssertEqual(try local("C-2")?["notes"], .string("phone"))
+        XCTAssertNotNil(try local("C-3"))
+        XCTAssertEqual(api.notKeptNames, ["Sara"], "named once, not once a round")
+    }
+
+    func testTheReplyIsReadSafely() {
+        let ok = Data(Self.stale409.utf8)
+        XCTAssertEqual(KhaytAPIClient.staleRecords(ok, status: 409),
+                       [.init(key: "clients/C-1", gone: false), .init(key: "clients/C-3", gone: true)])
+        XCTAssertNil(KhaytAPIClient.staleRecords(ok, status: 400))
+        XCTAssertNil(KhaytAPIClient.staleRecords(Data(#"{"error":"idempotency_in_flight"}"#.utf8), status: 409))
+        XCTAssertEqual(KhaytAPIClient.staleRecords(Data(#"{"error":"stale","stale":[{"id":"x"},7]}"#.utf8), status: 409), [])
+    }
+
+    func testTheWordsAreInEveryLanguage() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
+            let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
+            let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)
+            XCTAssertFalse((table["sync.mac_stale_cap"] ?? "").isEmpty, lang)
+            for key in ["sync.mac_newer.named", "sync.deleted_on_mac"] {
+                XCTAssertEqual(table[key]?.components(separatedBy: "%@").count, 2, "\(lang) \(key)")
+            }
+        }
+    }
+}
+
+private struct Pull: Encodable {
+    let whole: Bool
+    let scope: BookScope.Taken
+    let store: [String: JSONValue]
+}
+
+/// A Mac whose delta route answers from a queue, and records what it was sent.
+final class StaleMac: URLProtocol, @unchecked Sendable {
+    static let host = "khayt-stale.invalid"
+    nonisolated(unsafe) static var store: Data?
+    nonisolated(unsafe) static var replies: [(Int, String)] = []
+    nonisolated(unsafe) static var posted: [String] = []
+    static func reset() { store = nil; replies = []; posted = [] }
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        var status = 404, body = Data(#"{"error":"Not found"}"#.utf8)
+        let path = request.url?.path ?? ""
+        if path == "/api/store", let store = Self.store {
+            status = 200; body = store
+        } else if path == "/api/store/deltas" {
+            Self.posted.append(Self.bodyText(request))
+            let (s, b) = Self.replies.isEmpty ? (200, #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#) : Self.replies.removeFirst()
+            status = s; body = Data(b.utf8)
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func bodyText(_ request: URLRequest) -> String {
+        if let d = request.httpBody { return String(decoding: d, as: UTF8.self) }
+        guard let stream = request.httpBodyStream else { return "" }
+        stream.open(); defer { stream.close() }
+        var data = Data(), buf = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+        return String(decoding: data, as: UTF8.self)
+    }
+}

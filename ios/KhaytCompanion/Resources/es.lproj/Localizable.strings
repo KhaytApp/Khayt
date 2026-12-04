@@ -20,6 +20,9 @@
 "sync.pending" = "%d cambio(s) en este iPhone en espera del Mac.";
 "sync.mac_refused" = "El Mac no aceptó %d de ellos. Se quedan en este iPhone y se vuelven a enviar.";
 "sync.mac_newer" = "Se cambió antes en el Mac, así que no se conservaron los cambios de este iPhone (%d). Ahora se muestra la versión del Mac.";
+"sync.mac_newer.named" = "Se cambiaron primero en el Mac, así que no se conservaron los cambios de este teléfono en: %@. Ahora se muestra la versión del Mac; vuelve a hacerlos si aún los necesitas.";
+"sync.deleted_on_mac" = "%@ (eliminado en el Mac)";
+"sync.mac_stale_cap" = "El Mac siguió cambiando estos registros mientras este teléfono enviaba, así que dejó de intentarlo por ahora. Tus otros cambios siguen en este teléfono y se enviarán de nuevo.";
 "connection.error.reach_status" = "No se puede acceder a %@. ¿Misma red Wi‑Fi? Ordenador → Ajustes → API de red local: activada, escuchando en todas las interfaces; anota la IP y el puerto.";
 "settings.host_required" = "Introduce la dirección IP de tu ordenador.";
 "settings.host_invalid" = "Dirección no válida. Usa, por ejemplo, 192.168.1.42 (no una URL completa con http://).";
