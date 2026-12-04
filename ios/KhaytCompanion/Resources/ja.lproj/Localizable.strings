@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "iPhoneをフィラメントスプールのタグに近づけてください。";
 "nfc.read.success" = "タグを読み取りました。";
 "nfc.write.title" = "NFCタグに書き込む";
+"spool.add.nfc_after" = "保存後にスプールのページから NFC タグを書き込むと、タグをタップしてそのスプールを開けます。";
 "nfc.write.intro" = "このスプールのデータを空のNTAG213以上のステッカーに書き込みます。プリンターが対応する形式を選んでください。";
 "nfc.write.standard" = "タグ規格";
 "nfc.write.preview" = "書き込むデータ";
@@ -1772,6 +1773,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Mac が時間内に応答せず、ジョブは前の段階のままです。もう一度お試しください。";
 "move.unconfirmed.unknown" = "Mac が時間内に応答しませんでした。移動は保存された可能性があります。引き下げて更新し、確認してください。";
+"move.already_on_mac" = "このジョブは Mac で既に移動済みのため、在庫からはこれ以上差し引かれていません。";
 
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";

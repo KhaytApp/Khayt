@@ -2514,8 +2514,11 @@ final class Words {
         "mac.pane_rates": ["en": "Rates", "ar": "الأسعار"],
         "mac.pane_sync": ["en": "Sync", "ar": "المزامنة"],
         "set.appearance": ["en": "Appearance", "ar": "المظهر"],
-        "set.new_shell": ["en": "Use the redesigned window", "ar": "استخدم النافذة الجديدة"],
-        "set.new_shell_why": ["en": "A new sidebar, title bar and Dashboard. The other screens are unchanged for now, and you can switch back at any time.", "ar": "شريط جانبي وشريط عنوان ولوحة معلومات جديدة. بقية الشاشات كما هي حاليًا، ويمكنك الرجوع في أي وقت."],
+        // The switch turns ON the OLD navy window (`ShellChoice.key`). It was
+        // labelled "Use the redesigned window", the opposite of what it did
+        // (Dec 3 feature review) — new keys, so no stale translation survives.
+        "set.classic_shell": ["en": "Use the classic navy window", "ar": "استخدم النافذة الكحلية الكلاسيكية"],
+        "set.classic_shell_why": ["en": "The navy title bar and sidebar from before the redesign. Off uses the system sidebar and toolbar. You can switch at any time.", "ar": "شريط العنوان والشريط الجانبي الكحليان من قبل التصميم الجديد. عند الإيقاف يُستخدم الشريط الجانبي وشريط الأدوات الخاصان بالنظام. يمكنك التبديل في أي وقت."],
         // A tile is a hundred points wide. "Khayt cannot ask this machine" is
         // true and does not fit; this is the same fact at tile size, and the
         // Machines screen carries the sentence.
@@ -6449,6 +6452,7 @@ final class Words {
                                  "ar": "تُطبع الفواتير وعروض الأسعار بدونه."],
         // The document a customer is handed
         "mac.save_pdf":      ["en": "Save PDF",     "ar": "حفظ PDF"],
+        "mac.owed_for_desktop": ["en": "{n} updates are waiting for the Windows app: webhooks, filament deductions and status pages that only it sends. They are kept, and go out the next time it opens this shop.", "ar": "{n} تحديثات بانتظار تطبيق ويندوز: إشعارات الويب وخصم الفلامنت وصفحات الحالة التي يرسلها هو فقط. محفوظة، وتُرسل عند فتحه هذا المتجر في المرة القادمة."],
         "mac.saved_to":      ["en": "Saved as",     "ar": "حُفظ باسم"],
         "mac.no_document":   ["en": "This job's invoice could not be built.",
                               "ar": "تعذّر إنشاء فاتورة هذا الطلب."],
@@ -7025,6 +7029,13 @@ final class Words {
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
+        // Money paid after a void (Shop+PaidAfterVoid, Figma 220:151): the
+        // desktop's job-page line and actions, its refund sheet, its log
+        // filter and its Owing row, in its own words.
+        "inv.paid_after_void", "jp.pav_line", "jp.pav_sub", "jp.pav_refund", "jp.pav_new_invoice",
+        "log.paid_after_void", "an.owed_back", "pav.refund_title", "pav.refund_save", "pav.refund_note",
+        "pav.refund_amount", "pav.refund_date", "pav.refund_method", "pav.refund_saved", "pav.bad_amount",
+        "pav.nothing_owed", "pav.reinvoice_stays", "jp.owed_back",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form

@@ -1205,8 +1205,22 @@ struct Reports: View {
         let shop: Shop
         let owed: Receivables?
         @State private var order: [KeyPathComparator<Receivables.Row>] = [.init(\.days, order: .reverse)]
+        /// What is owed BACK, in the shop's currency (`Shop.owedBackTotal`).
+        @State private var owedBack: Double?
 
         var body: some View {
+            VStack(spacing: 0) {
+                OwedBack(shop: shop, total: owedBack)
+                owing
+            }
+            // Asked again whenever the jobs change: a refund recorded takes
+            // the figure down, and the row goes at nothing.
+            .task(id: shop.owedBackJobs.map { "\($0.id):\($0.paidAfterVoid ?? 0)" }) {
+                owedBack = await shop.owedBackTotal()
+            }
+        }
+
+        @ViewBuilder private var owing: some View {
             if let owed, !owed.rows.isEmpty {
                 VStack(spacing: 0) {
                     HStack(spacing: 10) {
@@ -1284,6 +1298,39 @@ struct Reports: View {
             } else {
                 EmptyHere(title: shop.words.callIt("an.aged_none"), mark: .reports)
                     .frame(maxHeight: .infinity)
+            }
+        }
+
+        /// "Owed back to customers" (Figma 220:151 C, the desktop's Owing
+        /// row): money in after a void, not yet refunded — the total in the
+        /// shop's currency, then each job in its own. Nothing when none is.
+        private struct OwedBack: View {
+            let shop: Shop
+            let total: Double?
+
+            var body: some View {
+                let jobs = shop.owedBackJobs
+                if !jobs.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(shop.words.callIt("an.owed_back"))
+                            Spacer()
+                            Text(total.map { Money.text($0, shop.currency) } ?? "—")
+                                .monospacedDigit().fontWeight(.semibold)
+                                .foregroundStyle(Khayt.late)
+                        }
+                        ForEach(jobs) { job in
+                            Text([job.reference, shop.shownTitle(of: job),
+                                  Money.text(job.paidAfterVoid ?? 0, job.currency),
+                                  JobPage.dayText(job.paidAfterVoidAt, words: shop.words) ?? ""]
+                                .filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    .card(rail: Khayt.late, padding: 10)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 8)
+                }
             }
         }
 

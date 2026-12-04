@@ -26,6 +26,7 @@ struct OrderDetailPage: View {
     @EnvironmentObject private var printers: LivePrinters
 
     @State private var order: QueueOrder
+    @State private var scanningLabel = false
     let facts: OrderFacts?
     /// The quote's own record, from the Quotes list: its price and last day.
     /// Read again after a revision moves its price.
@@ -229,6 +230,8 @@ struct OrderDetailPage: View {
         .background(KhaytDesign.ground.ignoresSafeArea())
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
+            // Frame A: the label scanner from the job, as Home's +.
+            ToolbarItem(placement: .topBarTrailing) { ScanLabelToolbarButton(scanning: $scanningLabel) }
             ToolbarItem(placement: .primaryAction) {
                 if api.holdsBook, !settings.isFloorPhone, !isCancelled {
                     Button(L10n.tr("edit.title")) { Task { await startEditing() } }
@@ -236,6 +239,7 @@ struct OrderDetailPage: View {
                 }
             }
         }
+        .labelScanning(isPresented: $scanningLabel)
         .sheet(item: Binding(get: { editing.map(EditingJob.init) }, set: { if $0 == nil { editing = nil } })) { e in
             EditOrderSheet(orderId: order.id, start: e.state, currency: currency) {
                 // The price moved: the money card and its margin read again.

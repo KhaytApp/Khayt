@@ -72,7 +72,7 @@ function stubApp(takeFile) {
   Object.assign(global, {
     printLog: [], clients: [], settings: {}, saveAll() {}, toast() {}, switchTab() {},
     t: (k) => k, uid: (p) => `${p}-1`, localDateStr: () => '2026-10-29', nextQuoteSeq: () => '0001',
-    flushSave: undefined,
+    flushSave: async () => true,   // a save that landed (renderer/app-state.js since #2895)
   });
   require('../lib/quote-form-intake.js'); // as index.html loads it
   require('../renderer/currency.js'); // stampJobCurrency, as index.html loads it
@@ -285,28 +285,27 @@ test('the automatic pass labels its quote and reports a delete that did not go t
   assert.equal(global.printLog[0].internalNotes, '↳ intake.requests · qfe.auto_imported');
 });
 
-test('the automatic pass deletes only on a CONFIRMED save; a save that cannot say keeps the request (the button still deletes)', async () => {
-  let calls = stubApp(TAKEN);
-  global.flushSave = async () => { calls.push(['save']); return undefined; };   // main before lan-owed-retry
+test('a save that cannot say (undefined: no hubAPI.saveStore) keeps the request, by the pass AND the button', async () => {
+  const calls = stubApp(TAKEN);
+  global.flushSave = async () => { calls.push(['save']); return undefined; };
   const { takeIntakeAsQuote, importIntakeAsQuote } = require('../renderer/integrations.js');
   const r = await takeIntakeAsQuote(REQ, CLOUD, true);
-  assert.equal(r.ok, false);
-  assert.equal(r.code, 'unconfirmed');
+  assert.deepEqual([r.ok, r.code], [false, 'unconfirmed']);
   assert.deepEqual(calls, [['take', 'IN1'], ['save']], 'never deleted');
   assert.equal(global.printLog.length, 1, 'the quote is made');
   assert.equal(r.jobId, global.printLog[0].id);
-  // A second automatic pass: the quote is found, and still not deleted.
+  // The button finds the quote and still does not delete: undefined is not "saved".
   calls.length = 0;
-  assert.equal((await takeIntakeAsQuote(REQ, CLOUD, true)).code, 'unconfirmed');
+  assert.equal(await importIntakeAsQuote(REQ, CLOUD), false);
   assert.deepEqual(calls, [['save']]);
-  // The button, with a person watching, finds it and deletes (undefined is not a failure).
+  // A brand-new request by the button on that Khayt: made, and kept on the cloud.
+  calls.length = 0;
+  assert.equal(await importIntakeAsQuote({ ...REQ, id: 'IN9' }, CLOUD), false);
+  assert.deepEqual(calls, [['take', 'IN9'], ['save']]);
+  // Once a save lands, Import finds both quotes and only deletes.
+  global.flushSave = async () => { calls.push(['save']); return true; };
   calls.length = 0;
   assert.equal(await importIntakeAsQuote(REQ, CLOUD), true);
   assert.deepEqual(calls, [['save'], ['delete', 'IN1']]);
-  assert.equal(global.printLog.length, 1);
-  // And a brand-new request by the button on that Khayt is deleted as before.
-  calls = stubApp(TAKEN);
-  global.flushSave = async () => undefined;
-  assert.equal(await importIntakeAsQuote({ ...REQ, id: 'IN9' }, CLOUD), true);
-  assert.deepEqual(calls, [['take', 'IN9'], ['delete', 'IN9']]);
+  assert.equal(global.printLog.length, 2, 'no second quote for either');
 });

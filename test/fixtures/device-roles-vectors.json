@@ -36,7 +36,8 @@
    "clients:write",
    "expense:write",
    "quote:write",
-   "book:read"
+   "book:read",
+   "invoicing:write"
   ]
  },
  "roleOf": [
@@ -731,6 +732,160 @@
     "required": "owner",
     "role": "manager"
    }
+  },
+  {
+   "why": "a manager records a payment (invoicing:write)",
+   "role": "manager",
+   "path": "/api/orders/o1/payment",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "invoicing:write",
+    "role": "manager"
+   }
+  },
+  {
+   "why": "an operator cannot record a payment",
+   "role": "operator",
+   "path": "/api/orders/o1/payment",
+   "method": "POST",
+   "want": {
+    "ok": false,
+    "required": "invoicing:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "an operator ships a finished job",
+   "role": "operator",
+   "path": "/api/orders/o1/ship",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "orders:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "an operator marks a job shipped",
+   "role": "operator",
+   "path": "/api/orders/o1/shipped",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "orders:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "an operator cannot mark a quote shared (pricing)",
+   "role": "operator",
+   "path": "/api/orders/q1/shared",
+   "method": "POST",
+   "want": {
+    "ok": false,
+    "required": "quote:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "a manager marks a quote shared",
+   "role": "manager",
+   "path": "/api/orders/q1/shared",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "quote:write",
+    "role": "manager"
+   }
+  },
+  {
+   "why": "an operator marks printer care done",
+   "role": "operator",
+   "path": "/api/machines/care/t1/done",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "machines:control",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "an operator defers printer care",
+   "role": "operator",
+   "path": "/api/machines/care/t1/defer",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "machines:control",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "a viewer cannot do printer care",
+   "role": "viewer",
+   "path": "/api/machines/care/t1/done",
+   "method": "POST",
+   "want": {
+    "ok": false,
+    "required": "machines:control",
+    "role": "viewer"
+   }
+  },
+  {
+   "why": "a manager adds a supplier",
+   "role": "manager",
+   "path": "/api/suppliers",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "expense:write",
+    "role": "manager"
+   }
+  },
+  {
+   "why": "an operator cannot add a supplier",
+   "role": "operator",
+   "path": "/api/suppliers",
+   "method": "POST",
+   "want": {
+    "ok": false,
+    "required": "expense:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "a manager takes a request from the waiting list",
+   "role": "manager",
+   "path": "/api/waiting-list/w1/take",
+   "method": "POST",
+   "want": {
+    "ok": true,
+    "required": "clients:write",
+    "role": "manager"
+   }
+  },
+  {
+   "why": "an operator cannot take from the waiting list",
+   "role": "operator",
+   "path": "/api/waiting-list/w1/take",
+   "method": "POST",
+   "want": {
+    "ok": false,
+    "required": "clients:write",
+    "role": "operator"
+   }
+  },
+  {
+   "why": "reading the payment route is the owner's",
+   "role": "manager",
+   "path": "/api/orders/o1/payment",
+   "method": "GET",
+   "want": {
+    "ok": false,
+    "required": "owner",
+    "role": "manager"
+   }
   }
  ],
  "phonePaths": [
@@ -918,6 +1073,46 @@
    "POST",
    "/api/orders/o1/printed-outside",
    "orders:write"
+  ],
+  [
+   "POST",
+   "/api/orders/o1/payment",
+   "invoicing:write"
+  ],
+  [
+   "POST",
+   "/api/orders/o1/shared",
+   "quote:write"
+  ],
+  [
+   "POST",
+   "/api/orders/o1/ship",
+   "orders:write"
+  ],
+  [
+   "POST",
+   "/api/orders/o1/shipped",
+   "orders:write"
+  ],
+  [
+   "POST",
+   "/api/machines/care/t1/done",
+   "machines:control"
+  ],
+  [
+   "POST",
+   "/api/machines/care/t1/defer",
+   "machines:control"
+  ],
+  [
+   "POST",
+   "/api/suppliers",
+   "expense:write"
+  ],
+  [
+   "POST",
+   "/api/waiting-list/w1/take",
+   "clients:write"
   ]
  ],
  "requests": [

@@ -11,6 +11,7 @@ struct SpoolDetailPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var remaining: Int
     @State private var showWriteNFC = false
+    @State private var scanningLabel = false
     @State private var showAdjust = false
     @State private var adjustText = ""
     @State private var showDeleteConfirm = false
@@ -65,8 +66,11 @@ struct SpoolDetailPage: View {
         .toolbar(.visible, for: .navigationBar)
         .navigationTitle([spool.brand, spool.material].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
         .navigationBarTitleDisplayMode(.inline)
+        // Frame B: the label scanner from the spool.
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { ScanLabelToolbarButton(scanning: $scanningLabel) } }
+        .labelScanning(isPresented: $scanningLabel)
         .sheet(isPresented: $showWriteNFC) {
-            WriteNFCTagSheet(draft: SpoolDraft.from(spool: spool))
+            WriteNFCTagSheet(draft: SpoolDraft.from(spool: spool), spoolId: spool.id)
         }
         .alert(L10n.tr("spool.detail.adjust"), isPresented: $showAdjust) {
             TextField(L10n.tr("spool.detail.grams"), text: $adjustText)

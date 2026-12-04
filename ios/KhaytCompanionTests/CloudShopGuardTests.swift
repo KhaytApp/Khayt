@@ -222,9 +222,17 @@ final class CloudShopGuardTests: XCTestCase {
         try cloud.setBase(shop(orders: 2), rev: 6)
         var chosen = session(Self.otherShop)
         chosen.adoptOtherShop = true
-        let (s, pulled) = try await sync().pull(chosen)
+        // #2933 D3: the book is another shop's now — said as a switch, and
+        // nothing the old shop did not keep is reported against this one.
+        var switched = 0, reported = 0
+        var adopting = sync()
+        adopting.switchedShop = { switched += 1 }
+        adopting.notKept = { reported += $0.count }
+        let (s, pulled) = try await adopting.pull(chosen)
         guard case .whole = pulled else { return XCTFail("the override was ignored: \(pulled)") }
         XCTAssertFalse(s.adoptOtherShop, "the override outlived its pull")
+        XCTAssertEqual(switched, 1)
+        XCTAssertEqual(reported, 0)
 
         // The same choice is not there for the next sign-in's first pull.
         try macBook()

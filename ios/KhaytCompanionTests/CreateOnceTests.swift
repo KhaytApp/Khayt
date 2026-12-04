@@ -107,6 +107,25 @@ final class CreateOnceTests: XCTestCase {
             XCTAssertFalse((table["intake.take.already"] ?? "").isEmpty, lang)
         }
     }
+
+    /// Review Dec 2, L12: the job and the conversion are one write, refused
+    /// once the request is no longer waiting.
+    func testTakingIsOneWriteAndRefusedOnceTaken() throws {
+        var draft = NewOrderDraft()
+        draft.project = "Desk tidy"
+        let writer = BookWriter(book: book)
+        let made = try writer.takeWaiting(id: "WL-1", draft: draft, machines: [])
+        XCTAssertEqual(made["project"], .string("Desk tidy"))
+        let store = try book.read()
+        XCTAssertFalse(KhaytAPIClient.stillWaiting("WL-1", in: store))
+        guard case .array(let jobs)? = store["printLog"] else { return XCTFail("no jobs") }
+        XCTAssertEqual(jobs.count, 1)
+        XCTAssertThrowsError(try writer.takeWaiting(id: "WL-1", draft: draft, machines: [])) {
+            XCTAssertEqual($0 as? BookWriter.Refusal, .notWaiting)
+        }
+        guard case .array(let after)? = try book.read()["printLog"] else { return XCTFail("no jobs") }
+        XCTAssertEqual(after.count, 1, "no second job")
+    }
 }
 
 /// A Mac that takes every delta it is sent.

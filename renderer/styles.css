@@ -6096,6 +6096,16 @@ body.khayt-workbench .wb-glist li.is-openable { cursor: pointer; }
 .iu-desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.45; }
 .iu-cons { font-size: 12px; margin-top: 3px; line-height: 1.45; }
 .iu-cons.iu-red { color: var(--danger); }
+/* Messages that didn't go (#2937 read; Figma 111:1041 frame I) */
+.iu-owed-held { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warning) 35%, transparent); padding: 15px 17px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.iu-owed { padding: 0; overflow: hidden; }
+.iu-owed-head { padding: 14px 16px 10px; }
+.iu-owed-row { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-top: 1px solid var(--border-soft); }
+.iu-owed-row .iu-what { flex: 1; min-width: 0; }
+.iu-owed-row .iu-name a { color: inherit; text-decoration: none; }
+.iu-owed-row .iu-name a:hover { text-decoration: underline; }
+.iu-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+[dir="rtl"] .iu-mono { font-family: inherit; }
 .iu-when { font-size: 12px; color: var(--text-muted); }
 .iu-state { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
 .iu-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-muted); }
@@ -6375,6 +6385,15 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .pout-check > span { display: flex; flex-direction: column; gap: 2px; }
 .pout-hint { font-size: 11.5px; color: var(--text-muted); }
 
+/* ── How it prints, in the Edit print file dialog (renderer/printfiles.js fillPrintFacts; Figma 190:151) ── */
+.pf-facts { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, var(--border)); }
+.pf-facts-title { font-weight: 600; font-size: 13px; margin-bottom: 6px; color: var(--ink, var(--text)); }
+.pf-facts-line { display: grid; grid-template-columns: 132px 1fr; column-gap: 12px; font-size: 12px; line-height: 1.7; }
+.pf-facts-label { color: var(--ink-3, var(--text-muted)); font-weight: 500; }
+.pf-facts-value { color: var(--ink, var(--text)); overflow-wrap: anywhere; }
+.pf-facts-dim .pf-facts-value { color: var(--ink-4, var(--text-muted)); }
+.pf-facts-note { font-size: 12px; color: var(--ink-3, var(--text-muted)); }
+
 /* ── The next 48 hours on the machines (renderer/machine-band-view.js; Figma 170:151) ──────────
    Known (printing) solid in the thread colour; projected (queued) dashed; blocked on stock hatched
    red with no fill; maintenance purple. Placed with inset-inline-start, so Arabic mirrors. */
@@ -6460,3 +6479,34 @@ button.mnoz:focus-visible { outline: 2px solid var(--primary); outline-offset: 2
 .cc-none-yet b { font-size: 13px; font-weight: 600; }
 .cc-link { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; font-size: 12.5px; cursor: pointer; text-align: start; }
 .cc-link:hover, .cc-link:focus-visible { text-decoration: underline; }
+/* Payment reminders due (Dec 3 review, item 17; Figma 221:151). */
+.reminders-due { margin-bottom: 14px; padding: 16px 18px; }
+.reminders-due-head { margin: 0 0 10px; font-size: 15px; }
+.reminders-due-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 6px; }
+.reminders-due-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.reminders-due-text span { color: var(--text-muted); font-size: 12px; }
+/* Bulk WhatsApp, one chat at a time (Figma 221:151). */
+.wa-step-list { list-style: none; margin: 0 0 10px; padding: 0; font-size: 12.5px; }
+.wa-step-list li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
+.wa-step-list li.is-now { font-weight: 600; }
+.wa-step-list small { color: var(--text-muted); font-weight: 400; }
+.wa-step-msg { padding: 10px 12px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-dim); white-space: pre-wrap; max-height: 160px; overflow-y: auto; }
+.wa-step-nophone { color: var(--warning, #8c5405); font-size: 12px; margin: 8px 0 0; }
+
+/* Paid after void (lib/order-payment.js paidAfterVoid; Figma 220:151) */
+.jp-pav { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 12.5px; }
+.jp-pav b { font-size: 13px; font-weight: 600; }
+.jp-pav .jp-actions { margin-top: 6px; }
+.pav-pill { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 10.5px; font-weight: 600; }
+
+/* Board: a column a job from another column is dragged over (renderer/kanban.js setupKanbanDrag). */
+.kanban-col-drop { outline: 2px dashed var(--kh-thread, var(--accent)); outline-offset: -4px; border-radius: 8px; background: color-mix(in srgb, var(--kh-thread, var(--accent)) 6%, transparent); }
+
+/* Customers: Owes money chip, tick column, bulk bar; statement range (Figma 221:151). */
+#clientOwesChip.is-on, .stmt-presets .chip.is-on { background: var(--primary-soft, #e6effe); border-color: var(--primary); color: var(--primary); }
+#clientsTable .cl-sel { width: 28px; text-align: center; }
+.cl-bulk-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 0 0 10px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 600; }
+.cl-bulk-bar[hidden] { display: none; }
+.stmt-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.stmt-range-hint { color: var(--text-muted); font-size: 12px; margin: 10px 0 0; }
+#clientOwesChip, .stmt-presets .chip { display: inline-flex; align-items: center; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 12px; cursor: pointer; white-space: nowrap; }

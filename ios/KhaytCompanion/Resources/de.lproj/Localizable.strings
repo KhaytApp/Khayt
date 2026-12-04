@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "Halte das iPhone an den Tag der Filamentspule.";
 "nfc.read.success" = "Tag erfolgreich gelesen.";
 "nfc.write.title" = "NFC-Tag beschreiben";
+"spool.add.nfc_after" = "Schreibe das NFC-Tag nach dem Speichern auf der Seite der Spule, dann öffnet ein Antippen die Spule.";
 "nfc.write.intro" = "Diese Spulendaten auf einen leeren NTAG213+-Sticker codieren. Wähle das Format, das dein Drucker erwartet.";
 "nfc.write.standard" = "Tag-Standard";
 "nfc.write.preview" = "Zu schreibende Daten";
@@ -1772,6 +1773,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "Der Mac hat nicht rechtzeitig geantwortet, und der Auftrag ist noch in seiner alten Phase. Versuche es erneut.";
 "move.unconfirmed.unknown" = "Der Mac hat nicht rechtzeitig geantwortet. Die Änderung wurde vielleicht gespeichert; zum Prüfen nach unten ziehen.";
+"move.already_on_mac" = "Der Mac hatte diesen Auftrag schon verschoben, daher wurde nichts weiter vom Lager genommen.";
 
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";

@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "Hold your iPhone near the filament spool tag.";
 "nfc.read.success" = "Tag read successfully.";
 "nfc.write.title" = "Write to NFC tag";
+"spool.add.nfc_after" = "Write its NFC tag from the spool's page once it's saved, and a tap on the tag opens the spool.";
 "nfc.write.intro" = "Encode this spool data onto a blank NTAG213+ sticker. Pick the format your printer expects.";
 "nfc.write.standard" = "Tag standard";
 "nfc.write.preview" = "Data to write";
@@ -1772,6 +1773,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "The Mac did not answer in time, and the job is still at its old stage. Try again.";
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
+"move.already_on_mac" = "The Mac had already moved this job, so nothing more was taken off the shelf.";
 
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";

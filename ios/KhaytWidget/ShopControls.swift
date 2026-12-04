@@ -18,15 +18,16 @@ struct LogWasteIntent: AppIntent {
     }
 }
 
-/// Open the app on booking in a spool.
+/// Open the app on the label scanner: a spool's or a job's label opens it
+/// (Dec 3 review). Booking a new roll in is a step inside Khayt, not this.
 struct ScanSpoolIntent: AppIntent {
     static let title: LocalizedStringResource = "Scan a spool"
-    static let description = IntentDescription("Opens Khayt on booking in a spool.")
+    static let description = IntentDescription("Opens Khayt on the label scanner.")
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        PendingAction.ask("addspool")
+        PendingAction.ask("scan")
         return .result()
     }
 }

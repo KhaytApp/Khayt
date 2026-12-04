@@ -91,6 +91,7 @@
 "nfc.read.prompt" = "Acerca el iPhone a la etiqueta de la bobina de filamento.";
 "nfc.read.success" = "Etiqueta leída correctamente.";
 "nfc.write.title" = "Escribir en etiqueta NFC";
+"spool.add.nfc_after" = "Escribe la etiqueta NFC desde la página de la bobina cuando esté guardada, y al tocarla se abrirá la bobina.";
 "nfc.write.intro" = "Codifica los datos de esta bobina en una pegatina NTAG213+ en blanco. Elige el formato que espera tu impresora.";
 "nfc.write.standard" = "Estándar de etiqueta";
 "nfc.write.preview" = "Datos que escribir";
@@ -1772,6 +1773,7 @@
 /* A stage move the Mac did not answer, after re-reading the job */
 "move.unconfirmed.not_moved" = "El Mac no respondió a tiempo y el trabajo sigue en su etapa anterior. Inténtalo de nuevo.";
 "move.unconfirmed.unknown" = "El Mac no respondió a tiempo. Puede que el cambio se haya guardado; desliza hacia abajo para comprobarlo.";
+"move.already_on_mac" = "El Mac ya había movido este trabajo, así que no se descontó nada más del inventario.";
 
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
