@@ -128,7 +128,10 @@ struct PaymentSheet: View {
             }
 
             HStack {
-                if (job?.paidAmount ?? 0) > 0 {
+                // Not on a voided or credited invoice: what was paid there is
+                // owed back now (Turki, Dec 4), and clearing it would erase
+                // that debt; the shared rule refuses it too (#2981 read).
+                if (job?.paidAmount ?? 0) > 0, job?.voided != true, job?.credited != true {
                     Button(shop.words.callIt("mac.clear_payment") + "\u{2026}", role: .destructive) {
                         clearing = job
                     }

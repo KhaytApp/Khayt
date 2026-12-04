@@ -11,13 +11,23 @@ struct PavCarryVectorTests {
     struct Case: Decodable {
         let name: String
         let jobs: [JSONValue]
+        let actions: [Action]?
         let expect: Expect
     }
+    /// Run IN ORDER before the expectations. `clearPayment` with `refused`:
+    /// the rule refuses it with that reason and the job is unchanged.
+    struct Action: Decodable {
+        let clearPayment: String?
+        let refused: String?
+    }
+    struct Month: Decodable { let collected: Double; let paidOut: Double }
     struct Expect: Decodable {
         let owedBack: [String: Double]?
         let excess: [String: Double]?
         let carriedIn: [String: Double]?
         let undo: [String: [String]]?
+        /// The cash flow of these jobs alone, by month (lib/cash-flow.js).
+        let cashFlow: [String: Month]?
     }
     struct File: Decodable { let cases: [Case] }
 
@@ -35,6 +45,24 @@ struct PavCarryVectorTests {
         let all = try Self.cases()
         #expect(all.count >= 8, "the shared vectors went missing")
         for c in all {
+            for action in c.actions ?? [] {
+                guard let id = action.clearPayment else { continue }
+                guard let row = c.jobs.first(where: { if case .object(let o) = $0 { return o["id"] == .string(id) }; return false }) else {
+                    Issue.record("\(c.name): no job \(id)"); continue
+                }
+                let out = try await engine.clearPayment(order: row)
+                #expect(out.refused == action.refused, Comment(rawValue: "\(c.name): clearPayment \(id) \(out.refused ?? "nil")"))
+                if action.refused != nil { #expect(out.order == row, Comment(rawValue: "\(c.name): a refused clear changed the job")) }
+            }
+            for (month, want) in c.expect.cashFlow ?? [:] {
+                let flow = try await engine.cashFlow(orders: c.jobs, expenses: [], endMonth: month, months: 1,
+                                                     settings: settings, clients: [])
+                let row = flow.rows.first { $0.month == month }
+                #expect(abs((row?.collected ?? -1) - want.collected) < 0.005,
+                        Comment(rawValue: "\(c.name): collected \(month) \(row?.collected ?? -1)"))
+                #expect(abs((row?.paidOut ?? -1) - want.paidOut) < 0.005,
+                        Comment(rawValue: "\(c.name): paidOut \(month) \(row?.paidOut ?? -1)"))
+            }
             let facts = try await engine.carryFacts(c.jobs, settings: settings, clients: [])
             for (id, want) in c.expect.owedBack ?? [:] {
                 #expect(abs((facts[id]?.owedBack ?? 0) - want) < 0.005, Comment(rawValue: "\(c.name): owedBack \(id)"))

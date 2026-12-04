@@ -1657,6 +1657,11 @@ extension Shop {
     func clearPayment(_ id: Order.ID) async {
         let wrote = await writeToOneOrder(id, named: words.callIt("mac.clear_payment"), as: .person("invoicing", "edit")) { order, engine, _ in
             let out = try await engine.clearPayment(order: order)
+            // A voided or credited invoice (#2981 read): what was paid there
+            // is owed back, so clearing it would erase that debt.
+            if out.refused == "voided" {
+                throw MoveRefused(sentence: self.words.callIt("pay.clear_voided"))
+            }
             if out.refused != nil {
                 throw MoveRefused(sentence: self.words.callIt("pay.clear_plan_first"))
             }

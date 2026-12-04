@@ -8088,13 +8088,16 @@ public actor KhaytEngine {
             var g = Number(M.orderGrossRaw(o, { settings: ARG1 }));
             // Money received after a void, and refunds of it, each in the
             // shop's currency — what lib/cash-flow.js's default `toBase` gives
-            // (#2960). Row: [net, gross, k, k receipts…, refunds…], in the
-            // order the record holds them (a pre-receipts record is one).
+            // (#2960). Row: [net, gross, k, before, k receipts…, refunds…], in
+            // the order the record holds them (a pre-receipts record is one).
+            // `before`: money paid before a void (`paidBeforeVoidOf`, Turki,
+            // Dec 4), in the shop's currency — cash in on its own day.
             var pav = o && o.paidAfterVoid && typeof o.paidAfterVoid === 'object' ? o.paidAfterVoid : null;
             var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
             var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
               : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
-            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length];
+            var before = base(globalThis.KhaytOrderPayment.paidBeforeVoidOf(o));
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before];
             receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
             (pav && Array.isArray(pav.refunds) ? pav.refunds : []).forEach(function (rf) { out.push(base(rf && rf.amount)); });
             return out;
@@ -8106,10 +8109,11 @@ public actor KhaytEngine {
                                                billed: money.map { $0[1] },
                                                receiptsIn: money.map { row in
                                                    let k = row.count > 2 ? Int(row[2]) : 0
-                                                   return Array(row.dropFirst(3).prefix(k)) },
+                                                   return Array(row.dropFirst(4).prefix(k)) },
                                                refundsOut: money.map { row in
                                                    let k = row.count > 2 ? Int(row[2]) : 0
-                                                   return Array(row.dropFirst(3 + k)) },
+                                                   return Array(row.dropFirst(4 + k)) },
+                                               beforeIn: money.map { $0.count > 3 ? $0[3] : 0 },
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(

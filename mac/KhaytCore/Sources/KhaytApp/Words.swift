@@ -7046,7 +7046,7 @@ final class Words {
         // why a carry counts for less (`carryProblemOf`).
         "pav.carry_over_due", "pav.carry_cant_capped", "pav.carry_cant_old_missing",
         "pav.carry_cant_old_not_voided", "pav.carry_cant_currency", "pav.carry_cant_no_book",
-        "jp.pav_before_line",
+        "jp.pav_before_line", "pay.clear_voided",
         // Partial delivery and the spool switch (`PartTrackingSheets.swift`).
         "ord.partial_delivery", "ord.parts_delivered", "ord.spool_switch", "ord.add_spool",
         // The desktop-parity reports (`ParityReportCards.swift`), the box-form
