@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <!-- features css: renderer/css/*.css, alphabetical (renderer/css/README.md) -->
+  <link rel="stylesheet" href="css/quote-form-materials.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
@@ -2548,6 +2549,8 @@
              Both save themselves as they are switched, like the Mac; the pane's Save
              is not theirs. Figma 7Iqw0GcrLLRW7CLDEhTa1P, page 160:151. -->
         <div class="card settings-card" id="quoteFormEmbedSection"></div>
+        <!-- Materials on your quote form (renderer/quote-form-materials.js; page 160:151 frame F). -->
+        <div class="card settings-card" id="quoteFormMaterialsSection"></div>
         <div class="card settings-card" id="customerRecordsSection"></div>
 
         <div class="card settings-card pro-only">
@@ -3128,6 +3131,7 @@
      above it, which decides which spools are low. -->
 <script src="../lib/low-stock-alert.js"></script>
 <script src="../lib/order-payment.js"></script>
+<script src="../lib/journal-rows.js"></script>
 <!-- The Hijri (Umm al-Qura) date an invoice prints; app-helpers.js hijriDate reads it. -->
 <script src="../lib/hijri-date.js"></script>
 <script src="../lib/bnpl-confirm.js"></script>
@@ -3317,6 +3321,9 @@
 <script src="../lib/quote-form-embed.js"></script>
 <script src="../lib/quote-form-intake.js"></script>
 <script src="quote-form-embed.js"></script>
+<script src="../lib/public-quote.js"></script>
+<script src="../lib/quote-sheet.js"></script>
+<script src="quote-form-materials.js"></script>
 <script src="quote-form-auto-import.js"></script>
 <script src="../lib/customer-records.js"></script>
 <script src="../lib/customer-records-send.js"></script>

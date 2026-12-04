@@ -589,7 +589,8 @@ extension Shop {
             if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
             let today = localDay()
             let done = try await engine.recordPayment(order: before, amount: total, method: method,
-                                                      paidAt: today, today: today, settings: settings)
+                                                      paidAt: today, today: today, settings: settings,
+                                                      orders: rows(root, "printLog"))
             if let asked = done.webhookEffects, !asked.isEmpty {
                 owed.webhooks = (try? await engine.webhookDeliveries(
                     order: after, effects: asked, settings: DevConnectors.withDev(settings),

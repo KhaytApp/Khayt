@@ -4458,6 +4458,7 @@
  "mac.prod_line_per_piece": "Por pieza",
  "mac.rc_markup_bad": "Ese margen no es un número. Escribe una cifra, por ejemplo 30.",
  "mac.rc_not_saved": "El nuevo precio no se guardó. Inténtalo de nuevo.",
+ "mac.cv_carry_failed": "El modelo se convirtió, pero no se pudieron copiar la foto ni los datos del original.",
  "mac.inv_no_mail": "No hay ninguna app de correo configurada en este Mac. Guarda el PDF y adjúntalo tú.",
  "mac.inv_issued": "emitida el {day}",
  "mac.inv_void_stamp": "ANULADA",

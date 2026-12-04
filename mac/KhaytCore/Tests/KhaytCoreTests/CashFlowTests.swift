@@ -65,14 +65,18 @@ import Testing
         #expect(august.collected != 20000)
     }
 
-    @Test("a voided order is not cash, however much was paid on it")
-    func voidedIsNotCash() async throws {
+    /// It used to read "a voided order is not cash": the 5000 was skipped,
+    /// and a refund of it then counted as cash out of money that never came
+    /// in (#2981 short read). It DID come in, before the void, and is owed
+    /// back now (Turki, Dec 4): cash in on the day it was paid.
+    @Test("money paid on an order later voided is cash in on the day it was paid")
+    func voidedPaidIsCash() async throws {
         let engine = try KhaytEngine()
         let flow = try await Self.run(engine, orders: [
             Self.order("A", price: 5000, paid: 5000, on: "2026-08-01", voided: true),
             Self.order("B", price: 1000, paid: 1000, on: "2026-08-03"),
         ])
-        #expect(flow.totals.collected == 1000)
+        #expect(flow.totals.collected == 6000)
     }
 
     @Test("what went out is counted on the day it was paid")

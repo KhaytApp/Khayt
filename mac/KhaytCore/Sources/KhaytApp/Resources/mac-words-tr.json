@@ -4458,6 +4458,7 @@
  "mac.prod_line_per_piece": "Parça başına",
  "mac.rc_markup_bad": "Bu kâr payı bir sayı değil. Bir sayı yazın, örneğin 30.",
  "mac.rc_not_saved": "Yeni fiyat kaydedilmedi. Yeniden deneyin.",
+ "mac.cv_carry_failed": "Model dönüştürüldü ancak orijinalin fotoğrafı ve ayrıntıları kopyalanamadı.",
  "mac.inv_no_mail": "Bu Mac’te ayarlı bir e-posta uygulaması yok. PDF’i kaydedip kendin ekle.",
  "mac.inv_issued": "{day} tarihinde düzenlendi",
  "mac.inv_void_stamp": "İPTAL",

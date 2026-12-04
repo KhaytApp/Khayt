@@ -279,6 +279,8 @@
       load();
     } else if (ui.pane && ui.pane.kind === 'needs-cloud' && connected()) load();
     render();
+    // The materials the form offers, drawn with the page (renderer/quote-form-materials.js).
+    if (typeof global.renderQuoteFormMaterials === 'function') global.renderQuoteFormMaterials();
   }
 
   Object.assign(global, { renderQuoteFormEmbedSettings, redrawQuoteFormEmbed: render, __quoteFormEmbedUi: ui });

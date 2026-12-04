@@ -253,7 +253,8 @@ extension Shop {
             // refused (#2960) — refusing would drop money already taken.
             let done = try await engine.recordPayment(
                 order: checked.order, amount: pay.amount, method: pay.method,
-                paidAt: pay.paidAt ?? today, today: today, settings: settings, received: true)
+                paidAt: pay.paidAt ?? today, today: today, settings: settings, received: true,
+                orders: Self.rows(root, "printLog"))
             afterVoid = done.paidAfterVoid == true
             try Self.throwIfRefused(done, words: self.words, settings: settings)
             if let asked = done.webhookEffects, !asked.isEmpty {

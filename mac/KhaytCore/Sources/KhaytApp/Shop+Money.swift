@@ -960,7 +960,8 @@ extension Shop {
             // one, so neither does this.
             let done = try await engine.recordPayment(
                 order: order, amount: amount, method: method,
-                paidAt: Self.localDay(paidAt), today: Self.localDay(), settings: settings)
+                paidAt: Self.localDay(paidAt), today: Self.localDay(), settings: settings,
+                orders: Self.rows(root, "printLog"))
             // Refused by the rule: nothing is written, and the shop is told why.
             try Self.throwIfRefused(done, words: self.words, settings: settings)
 
@@ -1666,6 +1667,11 @@ extension Shop {
     func clearPayment(_ id: Order.ID) async {
         let wrote = await writeToOneOrder(id, named: words.callIt("mac.clear_payment"), as: .person("invoicing", "edit")) { order, engine, _ in
             let out = try await engine.clearPayment(order: order)
+            // A voided or credited invoice (#2981 read): what was paid there
+            // is owed back, so clearing it would erase that debt.
+            if out.refused == "voided" {
+                throw MoveRefused(sentence: self.words.callIt("pay.clear_voided"))
+            }
             if out.refused != nil {
                 throw MoveRefused(sentence: self.words.callIt("pay.clear_plan_first"))
             }
@@ -1786,7 +1792,8 @@ extension Shop {
     /// given, and one built on the gross price bills the deposit twice.
     func makePlan(_ id: Order.ID) async {
         await writeToOneOrder(id, named: words.callIt("inst.generate"), as: .person("invoicing", "edit")) { order, engine, root in
-            let owed = try await engine.owedRaw(order: order, settings: Self.settings(root))
+            let owed = try await engine.owedRaw(order: order, settings: Self.settings(root),
+                                                orders: Self.rows(root, "printLog"))
             guard case .object(var record) = order else {
                 throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
             }
@@ -1901,13 +1908,13 @@ extension Shop {
     func cashDue(_ id: Order.ID) async -> KhaytEngine.CashDue? {
         guard let engine,
               let raw = orderRows.first(where: { Self.recordId($0) == id }) else { return nil }
-        return try? await engine.cashDue(order: raw, settings: settingsDict)
+        return try? await engine.cashDue(order: raw, settings: settingsDict, orders: orderRows)
     }
 
     func owedOn(_ id: Order.ID) async -> Double? {
         guard let engine,
               let raw = orderRows.first(where: { Self.recordId($0) == id }) else { return nil }
-        return try? await engine.owedRaw(order: raw, settings: settingsDict)
+        return try? await engine.owedRaw(order: raw, settings: settingsDict, orders: orderRows)
     }
 
     // MARK: - Gift cards
