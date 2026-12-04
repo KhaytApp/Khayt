@@ -28,6 +28,7 @@ final class MacSettingsReadTests: XCTestCase {
 
     override func tearDownWithError() throws {
         if let saved, let s = settings { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = saved }
+        if let savedIdentity, let s = settings { s.macIdentityKey = savedIdentity }
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.macSettingsAtKey)
         SyncDiagnostics.forget()
         SettingsMac.reset()
@@ -38,6 +39,7 @@ final class MacSettingsReadTests: XCTestCase {
         let s = ConnectionSettings()
         settings = s
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop)
+        savedIdentity = savedIdentity ?? s.macIdentityKey
         s.host = SettingsMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
         return KhaytAPIClient(settings: s, protocols: [SettingsMac.self], book: book)
     }
@@ -126,73 +128,188 @@ final class MacSettingsReadTests: XCTestCase {
         XCTAssertEqual(after.first { $0.id == SampleShop.lamhaId }?.isActive, false)
     }
 
-    // MARK: A connector removed on the Mac takes its keys
+    // MARK: A connector removed on the Mac takes its keys, in time
 
     private let slackId = "app.khayt.samples.slack"
+    private let day: TimeInterval = 86_400
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func plantKeys() {
-        ConnectorKeys.set(SampleShop.lamhaId, "apiKey", "one")
-        ConnectorKeys.set(slackId, "webhook", "two")
-        UserDefaults.standard.set("fp", forKey: ConnectorRules.consentKey(pluginId: SampleShop.lamhaId))
-        UserDefaults.standard.set("fp", forKey: ConnectorRules.consentKey(pluginId: slackId))
-    }
-
-    private func clearKeys() {
+    private func clearTraces() {
         for (id, name) in [(SampleShop.lamhaId, "apiKey"), (slackId, "webhook")] { ConnectorKeys.delete(id, name) }
         for id in [SampleShop.lamhaId, slackId] {
             UserDefaults.standard.removeObject(forKey: ConnectorRules.consentKey(pluginId: id))
         }
+        UserDefaults.standard.removeObject(forKey: ConnectorTraces.shopsKey)
+        UserDefaults.standard.removeObject(forKey: ConnectorTraces.absentKey)
     }
 
-    func testAConnectorRemovedOnTheMacTakesItsKeysAndConfirmation() async throws {
-        defer { clearKeys() }
-        try book.replace(with: shop(plugins: try entries()), scope: nil)
-        plantKeys()
-        SettingsMac.settings = .reply(200, try reply(macSettings(plugins: [.object(try entry(slackId))])))
+    /// A client paired with `shop` (its pinned Mac identity).
+    private func client(shop: String) -> KhaytAPIClient {
         let api = client()
+        settings?.macIdentityKey = shop
+        return api
+    }
+    private var savedIdentity: String?
+
+    /// Keys and confirmations made while paired with `shop`.
+    private func plantTraces() {
+        ConnectorKeys.set(SampleShop.lamhaId, "apiKey", "one")
+        ConnectorKeys.set(slackId, "webhook", "two")
+        for id in [SampleShop.lamhaId, slackId] {
+            let c = Connector(id: id, name: id, publisher: "", version: "1.0.0", manifest: .object([:]),
+                              granted: .object(["version": .string("1.0.0")]), entry: .object([:]), status: .active,
+                              reviewed: true, secrets: [], fields: [], actions: [], domains: [])
+            ConnectorRules.confirm(c)
+        }
+    }
+
+    private var lamhaHeld: Bool { ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey") }
+    private var slackHeld: Bool { ConnectorKeys.isSet(slackId, "webhook") }
+    private var lamhaConfirmed: Bool {
+        UserDefaults.standard.string(forKey: ConnectorRules.consentKey(pluginId: SampleShop.lamhaId)) != nil
+    }
+
+    /// One settings read from the Mac at `t0 + days`, listing `plugins`.
+    private func read(_ api: KhaytAPIClient, day days: Double, plugins: [JSONValue]) async throws {
+        api.testNow = t0.addingTimeInterval(days * day)
+        SettingsMac.settings = .reply(200, try reply(macSettings(plugins: plugins)))
         let landed = await api.refreshMacSettings(into: book)
         XCTAssertTrue(landed)
-        XCTAssertFalse(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"), "Lamha left the book: its key goes")
-        XCTAssertNil(UserDefaults.standard.string(forKey: ConnectorRules.consentKey(pluginId: SampleShop.lamhaId)))
-        XCTAssertTrue(ConnectorKeys.isSet(slackId, "webhook"), "Slack is still there: its key stays")
-        XCTAssertNotNil(UserDefaults.standard.string(forKey: ConnectorRules.consentKey(pluginId: slackId)))
     }
 
-    func testTheLastConnectorRemovedTakesEveryKey() async throws {
-        defer { clearKeys() }
+    private func slackOnly() throws -> [JSONValue] { [.object(try entry(slackId))] }
+
+    func testOneFakeEmptyListDeletesNothing() async throws {
+        defer { clearTraces() }
         try book.replace(with: shop(plugins: try entries()), scope: nil)
-        plantKeys()
-        SettingsMac.settings = .reply(200, try reply(macSettings(plugins: [])))
-        let api = client()
-        await api.refreshMacSettings(into: book)
-        XCTAssertFalse(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"))
-        XCTAssertFalse(ConnectorKeys.isSet(slackId, "webhook"))
+        let api = client(shop: "shop-a")
+        plantTraces()
+        try await read(api, day: 0, plugins: [])
+        XCTAssertTrue(lamhaHeld); XCTAssertTrue(slackHeld); XCTAssertTrue(lamhaConfirmed)
+        // Anyone on the Wi-Fi can answer once: the next real read clears it.
+        try await read(api, day: 1, plugins: try entries())
+        try await read(api, day: 8, plugins: [])
+        try await read(api, day: 9, plugins: [])
+        XCTAssertTrue(lamhaHeld, "a read that listed it cleared the mark: two absent reads since")
+    }
+
+    func testAConnectorMissingFromThreeReadsOverSevenDaysTakesItsTraces() async throws {
+        defer { clearTraces() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        let api = client(shop: "shop-a")
+        plantTraces()
+        try await read(api, day: 0, plugins: try slackOnly())
+        try await read(api, day: 1, plugins: try slackOnly())
+        try await read(api, day: 2, plugins: try slackOnly())
+        XCTAssertTrue(lamhaHeld, "three reads, but within two days")
+        try await read(api, day: 6.9, plugins: try slackOnly())
+        XCTAssertTrue(lamhaHeld, "not yet seven days")
+        try await read(api, day: 7, plugins: try slackOnly())
+        XCTAssertFalse(lamhaHeld, "missing from five reads over seven days: gone")
+        XCTAssertFalse(lamhaConfirmed)
+        XCTAssertTrue(slackHeld, "Slack is still in the book")
+        let marks = UserDefaults.standard.dictionary(forKey: ConnectorTraces.absentKey) ?? [:]
+        XCTAssertTrue(marks.isEmpty, "no mark left behind: \(marks)")
+    }
+
+    func testSevenDaysButTwoReadsKeepsTheKeys() async throws {
+        defer { clearTraces() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        let api = client(shop: "shop-a")
+        plantTraces()
+        try await read(api, day: 0, plugins: [])
+        try await read(api, day: 30, plugins: [])
+        XCTAssertTrue(lamhaHeld); XCTAssertTrue(slackHeld)
+        try await read(api, day: 31, plugins: [])
+        XCTAssertFalse(lamhaHeld); XCTAssertFalse(slackHeld)
+    }
+
+    /// Pairing with another Mac never deletes the first shop's keys.
+    func testAnotherShopsListNeverDeletesThisShopsKeys() async throws {
+        defer { clearTraces() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        let a = client(shop: "shop-a")
+        plantTraces()
+        _ = a
+        let b = client(shop: "shop-b")
+        for d in [0.0, 4, 8, 12] { try await read(b, day: d, plugins: []) }
+        XCTAssertTrue(lamhaHeld); XCTAssertTrue(slackHeld); XCTAssertTrue(lamhaConfirmed)
+    }
+
+    /// Keys from before shops were recorded belong to the first shop that reads.
+    func testUnrecordedKeysAreAdoptedByTheShopThatReads() async throws {
+        defer { clearTraces() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        let api = client(shop: "shop-a")
+        plantTraces()
+        UserDefaults.standard.removeObject(forKey: ConnectorTraces.shopsKey)
+        for d in [0.0, 4, 8] { try await read(api, day: d, plugins: try slackOnly()) }
+        XCTAssertFalse(lamhaHeld)
+        XCTAssertTrue(slackHeld)
+        let shops = UserDefaults.standard.dictionary(forKey: ConnectorTraces.shopsKey) as? [String: String] ?? [:]
+        XCTAssertEqual(shops[ConnectorRules.keychainName(pluginId: slackId, secret: "webhook")], "shop-a")
+    }
+
+    /// A whole `/api/store` pull is a read of the Mac's settings too.
+    func testAWholePullCountsAsARead() async throws {
+        defer { clearTraces() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        let api = client(shop: "shop-a")
+        plantTraces()
+        var whole = shop()
+        whole["settings"] = .object(macSettings(plugins: try slackOnly()))
+        let taken = BookScope.take(from: whole)
+        SettingsMac.store = .reply(200, try JSONEncoder().encode(Pull(whole: true, scope: taken.taken, store: taken.store)))
+        for d in [0.0, 4, 8] {
+            api.testNow = t0.addingTimeInterval(d * day)
+            _ = try await api.pullBook(into: book)
+        }
+        XCTAssertFalse(lamhaHeld)
+        XCTAssertTrue(slackHeld)
+    }
+
+    /// A manager's phone reads the same masked settings, and prunes the same.
+    func testAManagersReadPrunesTheSame() async throws {
+        defer { clearTraces() }
+        try book.replace(with: shop(plugins: try entries()), scope: nil)
+        let api = client(shop: "shop-a")
+        let role = settings?.deviceRole
+        settings?.deviceRole = "manager"
+        defer { settings?.deviceRole = role }
+        plantTraces()
+        try await read(api, day: 0, plugins: try slackOnly())
+        XCTAssertTrue(lamhaHeld)
+        try await read(api, day: 4, plugins: try slackOnly())
+        try await read(api, day: 8, plugins: try slackOnly())
+        XCTAssertFalse(lamhaHeld)
+        XCTAssertTrue(slackHeld)
     }
 
     /// Settings with no `plugins` at all do not say the connectors went
-    /// (a whole cloud pull brings such settings): every key stays.
+    /// (a whole cloud pull brings such settings): nothing is even marked.
     func testSettingsThatDoNotMentionConnectorsKeepEveryKey() async throws {
-        defer { clearKeys() }
+        defer { clearTraces() }
         try book.replace(with: shop(plugins: try entries()), scope: nil)
-        plantKeys()
-        SettingsMac.settings = .reply(200, try reply(["shopName": .string("Ward"), "currency": .string("SAR")]))
-        let api = client()
-        await api.refreshMacSettings(into: book)
-        XCTAssertTrue(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"))
-        XCTAssertTrue(ConnectorKeys.isSet(slackId, "webhook"))
+        let api = client(shop: "shop-a")
+        plantTraces()
+        for d in [0.0, 4, 8] {
+            api.testNow = t0.addingTimeInterval(d * day)
+            SettingsMac.settings = .reply(200, try reply(["shopName": .string("Ward"), "currency": .string("SAR")]))
+            await api.refreshMacSettings(into: book)
+        }
+        XCTAssertTrue(lamhaHeld); XCTAssertTrue(slackHeld)
     }
 
     /// The sample shop's book is not the shop's: it never removes a key.
     func testTheSampleShopNeverRemovesAKey() throws {
-        defer { clearKeys() }
+        defer { clearTraces() }
         var s = shop(); s["settings"] = .object(macSettings(plugins: []))
         try book.replace(with: s, scope: nil)
-        plantKeys()
-        let api = client()
+        let api = client(shop: "shop-a")
+        plantTraces()
         settings?.isSampleShop = true
-        api.pruneConnectorTraces()
-        XCTAssertTrue(ConnectorKeys.isSet(SampleShop.lamhaId, "apiKey"))
-        XCTAssertTrue(ConnectorKeys.isSet(slackId, "webhook"))
+        for d in [0.0, 4, 8] { api.pruneConnectorTraces(now: t0.addingTimeInterval(d * day)) }
+        XCTAssertTrue(lamhaHeld); XCTAssertTrue(slackHeld)
     }
 
     func testAKeysConnectorIsReadFromItsName() {
