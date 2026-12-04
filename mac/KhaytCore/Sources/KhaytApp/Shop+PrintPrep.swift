@@ -269,7 +269,7 @@ extension Shop {
         let tag = String((targetId ?? "generic").filter { $0.isASCII && ($0.isLetter || $0.isNumber) }.prefix(14))
         var ok = 0
         var whyNot: String?
-        var carriedAny = false
+        var outputs: [ConversionOutput] = []
         for file in files {
             guard let source = modelFile(for: file) else { each(file.id, false); continue }
             var options = target
@@ -295,8 +295,9 @@ extension Shop {
             let destination = folder.appending(path: base + "-" + (tag.isEmpty ? "out" : tag) + ".3mf")
             do {
                 _ = try await Converter.convert(source, into: destination, options: options, engine: engine)
-                if let added = try? await LibraryImport.add(destination, shop: self, keepOriginal: true),
-                   await carryConversion(from: file, to: added.id) { carriedAny = true }
+                if let added = try? await LibraryImport.add(destination, shop: self, keepOriginal: true) {
+                    outputs.append(ConversionOutput(originalId: file.id, newId: added.id))
+                }
                 ok += 1
                 each(file.id, true)
             } catch let refusal as Converter.Failure {
@@ -308,7 +309,7 @@ extension Shop {
             }
         }
         // The originals' photos and details onto the copies, one reload for all.
-        if carriedAny { await load(self.source) }
+        if await carryConversions(outputs, retargeted: targetId != nil) { await load(self.source) }
         convertNote = words.callIt("conv.batch_done", [
             "ok": .string(Money.quantity(Double(ok), decimals: 0)),
             "total": .string(Money.quantity(Double(files.count), decimals: 0))])

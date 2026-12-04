@@ -1278,7 +1278,10 @@ extension Shop {
             // The original's photo, tags and details onto the copy, before it
             // can be superseded (`Shop+ConversionCarry`).
             var carried = false
-            if landed, let addedId { carried = await carryConversion(from: file, to: addedId) }
+            if landed, let addedId {
+                carried = await carryConversions([ConversionOutput(originalId: file.id, newId: addedId)],
+                                                 retargeted: targetId != nil)
+            }
             if replaceOriginal, landed, let addedId, addedId != file.id,
                files.contains(where: { $0.id == addedId }) {
                 await supersede(file, with: addedId)       // reloads
@@ -1334,7 +1337,7 @@ extension Shop {
             let results = try await Converter.convertPlates(source, into: folder, options: options,
                                                             bindMeshes: bindMeshes, engine: engine)
             var saved = 0
-            var carriedAny = false
+            var outputs: [ConversionOutput] = []
             var problems: [String] = []
             for result in results {
                 guard let url = result.url else {
@@ -1347,7 +1350,7 @@ extension Shop {
                 // A failed import is not a failed conversion, as for one file.
                 do {
                     let added = try await LibraryImport.add(url, shop: self, keepOriginal: true)
-                    if await carryConversion(from: file, to: added.id) { carriedAny = true }
+                    outputs.append(ConversionOutput(originalId: file.id, newId: added.id))
                 }
                 catch let refusal as LibraryImport.Failure { problems.append(refusal.said(words)) }
                 catch { problems.append(self.said(error)) }
@@ -1357,7 +1360,8 @@ extension Shop {
                 "n": .string(Money.quantity(Double(results.count), decimals: 0)),
                 "folder": .string(folder.lastPathComponent)])
             if !problems.isEmpty { convertProblem = problems.joined(separator: "\n") }
-            if carriedAny { await load(self.source) }
+            // Every plate's copy at once: one read and one write of the book.
+            if await carryConversions(outputs, retargeted: targetId != nil) { await load(self.source) }
         } catch let refusal as Converter.Failure {
             convertProblem = refusal.said(words)
         } catch {

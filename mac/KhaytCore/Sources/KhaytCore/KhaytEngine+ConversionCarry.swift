@@ -11,11 +11,15 @@ extension KhaytEngine {
         public let carried: [String]
     }
 
-    /// `carryOver(original, converted)`. Both are raw `printFiles` records;
-    /// the converted one's own values win, tags are merged.
-    public func conversionCarry(original: JSONValue, converted: JSONValue) throws -> ConversionCarry {
-        try runtime.call2("globalThis.KhaytConversionCarry.carryOver(ARG0, ARG1)",
-                          [original, converted], as: ConversionCarry.self)
+    /// `carryOver(original, converted, { retargeted })`. Both are raw
+    /// `printFiles` records; the converted one's own values win, tags are
+    /// merged. `retargeted`: converted for another printer, so the tested
+    /// notes (about the old slice) stay behind.
+    public func conversionCarry(original: JSONValue, converted: JSONValue,
+                                retargeted: Bool) throws -> ConversionCarry {
+        try runtime.call2("globalThis.KhaytConversionCarry.carryOver(ARG0, ARG1, ARG2)",
+                          [original, converted, .object(["retargeted": .bool(retargeted)])],
+                          as: ConversionCarry.self)
     }
 
     /// Every field the carry may write (`CARRIED`).

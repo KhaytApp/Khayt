@@ -82,6 +82,27 @@ test('the converted record\'s own values win; tags are merged, the copy\'s first
   assert.equal(carried.includes('group'), false);
 });
 
+test('tags compare without case: each once, the first spelling kept', () => {
+  const o = Object.assign(original(), { tags: ['Helmet', 'COSPLAY', 'helmet', 'Star Wars'] });
+  const c = Object.assign(converted(), { tags: ['cosplay', 'U1'] });
+  const { record } = carryOver(o, c);
+  assert.deepEqual(record.tags, ['cosplay', 'U1', 'Helmet', 'Star Wars']);
+  // Only differing in case from what the copy has: nothing to carry.
+  const same = carryOver(Object.assign(original(), { tags: ['U1', 'COSPLAY'] }), c);
+  assert.deepEqual(same.record.tags, ['cosplay', 'U1']);
+  assert.equal(same.carried.includes('tags'), false);
+});
+
+test('retargeted to another printer: the tested notes stay behind, the rest comes', () => {
+  const { record, carried } = carryOver(original(), converted(), { retargeted: true });
+  assert.equal('testedNotes' in record, false);
+  assert.equal(carried.includes('testedNotes'), false);
+  assert.equal(record.userPhoto, PHOTO);
+  assert.equal(record.group, 'Helmets');
+  // Not retargeted (a Generic 3MF of the same model): they come.
+  assert.equal(carryOver(original(), converted(), { retargeted: false }).record.testedNotes, '0.2 mm, no supports');
+});
+
 test('a photo that is not an inline picture is not carried', () => {
   for (const bad of ['/Users/x/photo.jpg', 'https://example.com/p.jpg', 'data:text/html;base64,PGI+', 42, null]) {
     const { record } = carryOver(Object.assign(original(), { userPhoto: bad }), converted());
