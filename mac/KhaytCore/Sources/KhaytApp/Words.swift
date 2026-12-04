@@ -433,6 +433,7 @@ final class Words {
             .merging(ShopPagesWords.table) { mine, _ in mine }
             .merging(IntegrationWords.table) { mine, _ in mine }
             .merging(PrintPrepWords.table) { mine, _ in mine }
+            .merging(ConnectorWords.table) { mine, _ in mine }
             .merging(StudioWords.table) { mine, _ in mine }
             .merging(ApiTokenWords.table) { mine, _ in mine }
             .merging(ParityWords.table) { mine, _ in mine }

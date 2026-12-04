@@ -78,9 +78,7 @@ struct ConnectorSettings: View {
             }
         }
         .shopSheet(item: $whatItSends) { row in
-            if let entry = shop.anyConnectorEntry(row.id) {
-                ConnectorWhatItSendsSheet(shop: shop, entry: entry, name: row.name, id: row.id)
-            }
+            ConnectorWhatItSendsSheet(shop: shop, entry: shop.anyConnectorEntry(row.id), name: row.name, id: row.id)
         }
         .task(id: shop.settingsValue) { await reload() }
         .onChange(of: shop.devConnectorsRev) { Task { await reload() } }
@@ -271,7 +269,10 @@ struct ConnectorSettings: View {
         return await shop.offerConnector(data, dev: dev)
     }
 
-    private func reload() async { rows = await shop.connectorRows() }
+    private func reload() async {
+        rows = await shop.connectorRows()
+        shop.pruneConnectorSent(keeping: Set(rows.map(\.id)))
+    }
 }
 
 /// What a connector will send, and where, before it is installed: one row per

@@ -4458,5 +4458,7 @@
  "mac.prod_line_per_piece": "每件",
  "mac.rc_markup_bad": "该加价不是数字。请输入数值，例如 30。",
  "mac.rc_not_saved": "新价格未保存。请重试。",
- "mac.cv_carry_failed": "模型已转换，但无法复制原模型的照片和详细信息。"
+ "mac.cv_carry_failed": "模型已转换，但无法复制原模型的照片和详细信息。",
+ "mac.plg_sends_key": "您的{name}（不会显示密钥本身）",
+ "mac.plg_what_unavailable": "此连接器的详细信息暂时不可用。"
 }

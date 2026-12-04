@@ -52,13 +52,108 @@ struct ConnectorLastSentTests {
         #expect(shop.connectorLastSent("app.khayt.lamha") == nil)
     }
 
-    @Test("a send is recorded where each kind succeeds: button, event, refresh; removal forgets")
-    func recordedAtEverySend() throws {
+    /// A shop with its own preferences suite, and the made-up courier of
+    /// `ConnectorReplyVerdictTests` sent through a stand-in for the network.
+    static func send(status: Int, reply: String, shop: Shop) async throws -> Shop.ConnectorOutcome {
+        let engine = try #require(shop.engine)
+        let entry = try await engine.pluginConsentedEntry(prev: .null, manifest: ConnectorReplyVerdictTests.manifest)
+        return await Shop.connectorSend(entry: entry, trigger: .action("book"), order: ConnectorReplyVerdictTests.job,
+                                        customer: nil, settings: nil, secrets: ["apiKey": "test-token-not-real"],
+                                        engine: engine, post: { _ in (status, Data(reply.utf8)) }, now: Date(),
+                                        delivery: "dlv_ls")
+    }
+
+    @Test("through the stand-in: failed and declined write no time; sent and unconfirmed do")
+    func onlyWhatWentIsRecorded() async throws {
+        let shop = await ConnectorInstallTests.shop()
+        let suite = "khayt.test.lastsent.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        shop.devConnectorDefaults = defaults
+        let id = "com.example.courier"
+
+        let failed = try await Self.send(status: 500, reply: "", shop: shop)
+        guard case .failed = failed else { Issue.record("not failed: \(failed)"); return }
+        shop.recordConnectorSend(failed, id: id)
+        let declined = try await Self.send(status: 200, reply: #"{"success":false,"msg":"no"}"#, shop: shop)
+        #expect(declined == .declined("no"))
+        shop.recordConnectorSend(declined, id: id)
+        #expect(shop.connectorLastSent(id) == nil, "a failed or declined send wrote a time")
+
+        let unconfirmed = try await Self.send(status: 200, reply: #"{"success":true}"#, shop: shop)
+        #expect(unconfirmed == .unconfirmed(["ref"]))
+        shop.recordConnectorSend(unconfirmed, id: id)
+        #expect(shop.connectorLastSent(id) != nil, "accepted without the field: the data still went")
+
+        shop.forgetConnectorSent(id)
+        let sent = try await Self.send(status: 200, reply: #"{"order_id":7}"#, shop: shop)
+        #expect(sent == .sent(.object(["ref": .string("7")])))
+        let rev = shop.connectorSentRev, devRev = shop.devConnectorsRev
+        shop.recordConnectorSend(sent, id: id)
+        #expect(shop.connectorLastSent(id) != nil)
+        #expect(shop.connectorSentRev == rev + 1 && shop.devConnectorsRev == devRev,
+                "a time bumps its own counter, never devConnectorsRev (which reloads the whole list)")
+    }
+
+    @Test("every send point goes through the one rule; a refresh run stamps once, after its loop")
+    func everySendPoint() throws {
         let actions = try Self.source("Shop+ConnectorActions.swift")
-        #expect(actions.contains("case .sent(let values):\n            noteConnectorSent(button.entryId)"))
-        #expect(actions.contains("if case .sent = outcome { noteConnectorSent(item.id) }"))
-        #expect(try Self.source("Shop+ConnectorRefresh.swift").contains("if case .sent = outcome { noteConnectorSent(id) }"))
+        #expect(actions.contains("recordConnectorSend(.sent(values), id: button.entryId)"))
+        #expect(actions.contains("recordConnectorSend(.unconfirmed(keys), id: button.entryId)"))
+        #expect(actions.contains("recordConnectorSend(outcome, id: item.id)"))
+        let refresh = try Self.source("Shop+ConnectorRefresh.swift")
+        #expect(refresh.contains("if Self.countsAsSent(outcome) { sentAny = true }"))
+        #expect(refresh.contains("if sentAny { noteConnectorSent(id) }"))
+        #expect(!refresh.contains("noteConnectorSent(id) }\n        }"), "a stamp inside the per-job loop")
+        // No send point writes a time directly any more.
+        #expect(!actions.contains("noteConnectorSent("))
         #expect(try Self.source("Shop+Connectors.swift").contains("if ok { forgetConnectorSent(id) }"))
+    }
+
+    @Test("What it sends names the shop's key with the host it goes to, never its value")
+    func keysAreListed() async throws {
+        let shop = await ConnectorInstallTests.shop()
+        let offer = try #require(await shop.makeConnectorOffer(ConnectorReplyVerdictTests.manifest,
+                                                               id: "com.example.courier", reviewer: nil, dev: false))
+        let lines = ConnectorWhatItSendsSheet.hostLines(offer, words: shop.words)
+        let api = try #require(lines.first { $0.host == "api.example.com" })
+        #expect(api.keys == ["API key"], "the courier's API key goes to api.example.com: \(api.keys)")
+        #expect(!api.fields.isEmpty, "and the order fields still do")
+        #expect(!lines.contains { $0.keys.contains("test-token-not-real") })
+    }
+
+    @Test("a key sent to a host no field goes to still gets a row")
+    func keyOnlyHost() async throws {
+        let shop = await ConnectorInstallTests.shop()
+        guard case .object(var m) = ConnectorReplyVerdictTests.manifest else { Issue.record("manifest"); return }
+        m["domains"] = .array([.string("api.example.com"), .string("auth.example.com")])
+        m["events"] = .array([.object(["event": .string("order_shipped"),
+                                       "url": .string("https://auth.example.com/ping/{secret.apiKey}")])])
+        let offer = try #require(await shop.makeConnectorOffer(.object(m), id: "com.example.courier", reviewer: nil, dev: false))
+        let lines = ConnectorWhatItSendsSheet.hostLines(offer, words: shop.words)
+        #expect(lines.first { $0.host == "auth.example.com" }?.keys == ["API key"], "\(lines)")
+    }
+
+    @Test("an empty list while no book is loaded prunes nothing")
+    func pruneNeedsABook() throws {
+        let shop = Shop()
+        let suite = "khayt.test.lastsent.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        shop.devConnectorDefaults = defaults
+        shop.noteConnectorSent("app.khayt.lamha")
+        shop.pruneConnectorSent(keeping: [])
+        #expect(shop.connectorLastSent("app.khayt.lamha") != nil)
+    }
+
+    @Test("What it sends opens on a missing connector and on no engine with a closable note, not a spinner")
+    func notAvailable() throws {
+        let sheet = try Self.source("Shop+ConnectorLastSent.swift")
+        #expect(sheet.contains("let entry: JSONValue?"))
+        #expect(sheet.contains("defer { loaded = true }"))
+        #expect(sheet.contains("} else if loaded {"))
+        #expect(try Self.source("ConnectorSettings.swift")
+            .contains("ConnectorWhatItSendsSheet(shop: shop, entry: shop.anyConnectorEntry(row.id), name: row.name, id: row.id)"))
     }
 
     @Test("What it sends and the consent sheet are one construction")

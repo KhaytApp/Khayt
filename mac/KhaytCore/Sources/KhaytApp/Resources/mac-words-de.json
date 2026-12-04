@@ -4458,5 +4458,7 @@
  "mac.prod_line_per_piece": "Pro Stück",
  "mac.rc_markup_bad": "Dieser Aufschlag ist keine Zahl. Gib eine Zahl ein, zum Beispiel 30.",
  "mac.rc_not_saved": "Der neue Preis wurde nicht gespeichert. Versuche es erneut.",
- "mac.cv_carry_failed": "Das Modell wurde konvertiert, aber Foto und Angaben des Originals konnten nicht übernommen werden."
+ "mac.cv_carry_failed": "Das Modell wurde konvertiert, aber Foto und Angaben des Originals konnten nicht übernommen werden.",
+ "mac.plg_sends_key": "Ihr {name} (der Schlüssel selbst wird nie angezeigt)",
+ "mac.plg_what_unavailable": "Die Details dieses Connectors sind gerade nicht verfügbar."
 }

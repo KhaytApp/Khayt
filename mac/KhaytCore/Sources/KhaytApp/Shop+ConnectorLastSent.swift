@@ -15,10 +15,42 @@ extension Shop {
         var sent = devConnectorDefaults.dictionary(forKey: Self.connectorLastSentKey) as? [String: Double] ?? [:]
         sent[id] = date.timeIntervalSince1970 * 1000
         devConnectorDefaults.set(sent, forKey: Self.connectorLastSentKey)
-        devConnectorsRev += 1
+        // Its own counter: `devConnectorsRev` means "dev connectors written"
+        // and reloads the whole list; a time only redraws the rows reading it.
+        connectorSentRev += 1
+    }
+
+    /// Whether a send counts as SENT for "Last sent": the data left this Mac
+    /// and the service took it. `.unconfirmed` counts — the reply did not fill
+    /// the field the button promised, but what was sent went (#3010 review:
+    /// decided on purpose). Failed, declined, refused or a link opened do not.
+    nonisolated static func countsAsSent(_ outcome: ConnectorOutcome) -> Bool {
+        switch outcome {
+        case .sent, .unconfirmed: return true
+        default: return false
+        }
+    }
+
+    /// The one call at each send point: a button press and an event delivery.
+    /// (A refresh run stamps once, after its loop.)
+    func recordConnectorSend(_ outcome: ConnectorOutcome, id: String) {
+        if Self.countsAsSent(outcome) { noteConnectorSent(id) }
+    }
+
+    /// Times for connectors no longer in the list (removed on another
+    /// computer) are dropped when the list loads. Only with a book loaded, so
+    /// an empty list from a book still opening wipes nothing.
+    func pruneConnectorSent(keeping ids: Set<String>) {
+        guard source.build != nil else { return }
+        let sent = devConnectorDefaults.dictionary(forKey: Self.connectorLastSentKey) as? [String: Double] ?? [:]
+        let kept = sent.filter { ids.contains($0.key) }
+        guard kept.count != sent.count else { return }
+        devConnectorDefaults.set(kept, forKey: Self.connectorLastSentKey)
+        connectorSentRev += 1
     }
 
     func connectorLastSent(_ id: String) -> Date? {
+        _ = connectorSentRev   // a view that reads a time redraws when one is written
         let sent = devConnectorDefaults.dictionary(forKey: Self.connectorLastSentKey) as? [String: Double] ?? [:]
         guard let ms = sent[id], ms.isFinite, ms > 0 else { return nil }
         return Date(timeIntervalSince1970: ms / 1000)
@@ -69,12 +101,36 @@ extension Shop {
 /// consent sheet showed, from the same construction (`makeConnectorOffer`).
 struct ConnectorWhatItSendsSheet: View {
     let shop: Shop
-    let entry: JSONValue
+    /// Nil when the connector is gone from the list (removed elsewhere): the
+    /// sheet says so and closes, rather than opening empty.
+    let entry: JSONValue?
     let name: String
     let id: String
 
     @Environment(\.dismiss) private var dismiss
     @State private var offer: ConnectorOffer?
+    /// The offer was asked for and came back, or could not be (no engine).
+    @State private var loaded = false
+
+    /// The hosts in the order the sheet shows them (the consent rows first,
+    /// then any host that is sent only a key), each with its fields and the
+    /// shop's keys that go there: named, never shown (#3010 review).
+    static func hostLines(_ offer: ConnectorOffer, words: Words) -> [HostLine] {
+        let routes = ConnectorKeyRoutes.of(offer.manifest)
+        var labels: [String: JSONValue?] = [:]
+        for s in Shop.connectorSecretsDeclared(offer.manifest) where labels[s.name] == nil { labels[s.name] = s.label }
+        func keys(_ host: String) -> [String] {
+            routes.filter { $0.host == host && !$0.key.isEmpty }
+                .map { Shop.connectorLabel(labels[$0.key] ?? nil, words.language, fallback: $0.key) }
+        }
+        var out = offer.rows.map { HostLine(host: $0.host, fields: $0.fields, keys: keys($0.host)) }
+        for host in routes.map(\.host) where !out.contains(where: { $0.host == host }) {
+            let k = keys(host)
+            if !k.isEmpty { out.append(HostLine(host: host, fields: [], keys: k)) }
+        }
+        return out
+    }
+    struct HostLine: Equatable { let host: String; let fields: [String]; let keys: [String] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -85,13 +141,17 @@ struct ConnectorWhatItSendsSheet: View {
                 ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        ForEach(offer.rows) { row in
+                        ForEach(Self.hostLines(offer, words: shop.words), id: \.host) { row in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(row.host).font(.body.monospaced().weight(.medium))
-                                if row.fields.isEmpty {
+                                if row.fields.isEmpty && row.keys.isEmpty {
                                     Text(shop.words.callIt("plg.consent_link_only")).font(.callout).foregroundStyle(.secondary)
                                 } else {
                                     ForEach(row.fields, id: \.self) { f in Text("• " + f).font(.callout) }
+                                    ForEach(row.keys, id: \.self) { k in
+                                        Label(shop.words.callIt("mac.plg_sends_key", ["name": .string(k)]), systemImage: "key")
+                                            .font(.callout)
+                                    }
                                 }
                             }
                             .padding(10)
@@ -109,6 +169,8 @@ struct ConnectorWhatItSendsSheet: View {
                 if let line = offer.refreshLine {
                     Label(line, systemImage: "arrow.triangle.2.circlepath").font(.callout)
                 }
+            } else if loaded {
+                Text(shop.words.callIt("mac.plg_what_unavailable")).font(.callout).foregroundStyle(.secondary)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -123,6 +185,8 @@ struct ConnectorWhatItSendsSheet: View {
         .padding(20)
         .frame(width: 480)
         .task {
+            defer { loaded = true }
+            guard let entry else { return }
             let manifest = Shop.object(entry)["manifest"] ?? .null
             offer = await shop.makeConnectorOffer(manifest, id: id, reviewer: nil, dev: false)
         }
