@@ -5055,7 +5055,7 @@
   "calc.save_quote_title": "Erstellt einen nummerierten Auftrag und stellt ihn in die Produktionswarteschlange",
   "an.export_report_title": "Bericht als PDF exportieren",
   "an.accounting_title": "Buchungsjournal exportieren (CSV)",
-  "an.accounting_reimport_note": "Journal exportiert. Bereits exportierte Zeilen bleiben gleich; nur wenn Sie eine Rechnung nach dem Export bearbeiten, ändern sich ihre Zeilen. Importieren Sie diesen Zeitraum dann erneut.",
+  "an.accounting_reimport_note": "Journal exportiert. Eine bereits exportierte Zeile kann sich noch ändern, wenn Sie diese Rechnung oder ihre Zahlungen später bearbeiten. Importieren Sie daher ganze Zeiträume erneut.",
   "an.accounting_btn": "Buchhaltung",
   "an.aged_none": "Nichts offen.",
   "an.aged_receivables": "Offene Posten nach Alter",

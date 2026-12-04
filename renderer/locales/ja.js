@@ -5055,7 +5055,7 @@
   "calc.save_quote_title": "番号付きの注文を作成し、生産キューに送ります",
   "an.export_report_title": "レポートを PDF で書き出す",
   "an.accounting_title": "仕訳データを書き出す (CSV)",
-  "an.accounting_reimport_note": "仕訳帳を書き出しました。以前に書き出した行は変わりません。書き出し後に請求書を編集した場合のみその行が変わるので、その期間を取り込み直してください。",
+  "an.accounting_reimport_note": "仕訳帳を書き出しました。書き出し後にその請求書や支払いを編集すると、以前に書き出した行が変わることがあります。期間ごとまとめて取り込み直してください。",
   "an.accounting_btn": "会計",
   "an.aged_none": "未回収はありません。",
   "an.aged_receivables": "売掛金年齢表",

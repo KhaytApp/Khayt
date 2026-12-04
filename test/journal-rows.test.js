@@ -160,18 +160,21 @@ test('cash paid BEFORE a void is owed back (Turki, Dec 4): the voided job\'s A/R
 // Every row comes from a fact stored when it happened; a later event only adds rows on its own day.
 // The exception, named: editing a job's OWN price rewrites its own invoice row (pre-existing).
 
-const allRows = (book) => book.filter((o) => o && (o.status === 'completed' || o.status === 'delivered')).flatMap((o) => journalRowsFor(o, ctxOf(book)));
+const finished = (o) => o && (o.status === 'completed' || o.status === 'delivered');
+const rowsOfJob = (book, o) => (finished(o) ? journalRowsFor(o, ctxOf(book)) : []);
+const allRows = (book) => book.flatMap((o) => rowsOfJob(book, o));
 const monthOf = (rows, m, except) => JSON.stringify(rows.filter((r) => r[0].startsWith(m) && !(except && except(r))));
 const notNsInvoice = (r) => r[1] === 'N' && r[2] === 'Invoice';
-const arCredit = (rows, id) => Math.max(0, net(rows.filter((r) => r[1] === id), 'Accounts Receivable'));
+// Per JOB, not per document number: a credit note's rows carry the note's own id (#3003 Fable read).
+const arCredit = (book, id) => { const o = book.find((x) => x && x.id === id); return o ? Math.max(0, net(rowsOfJob(book, o), 'Accounts Receivable')) : 0; };
 /** Customer Credit + every job's A/R credit balance = what is owed back, in all; each job balances. */
 function invariant(book, label) {
   const rows = allRows(book);
-  for (const o of book) assert.ok(balanced(rows.filter((r) => r[1] === o.id)), `${label}: ${o.id} balances`);
+  for (const o of book) assert.ok(balanced(rowsOfJob(book, o)), `${label}: ${o.id} balances`);
   const owed = r2(book.reduce((x, o) => x + P.owedBackOf(o, book), 0));
-  const credits = r2(book.reduce((x, o) => x + arCredit(rows, o.id), 0));
+  const credits = r2(book.reduce((x, o) => x + arCredit(book, o.id), 0));
   assert.equal(r2(net(rows, 'Customer Credit') + credits), owed, `${label}: Customer Credit + A/R credits = owed back`);
-  return { rows, owed, cc: net(rows, 'Customer Credit'), nCredit: arCredit(rows, 'N') };
+  return { rows, owed, cc: net(rows, 'Customer Credit'), nCredit: arCredit(book, 'N') };
 }
 const cutTo200 = (N) => { N.price = 200; N.editHistory = [{ at: '2026-11-20T09:00:00Z', fields: { price: { from: 500, to: 200 } } }]; };
 
@@ -313,11 +316,44 @@ test('the shared vectors: every job balances, and Customer Credit + A/R credits 
     }
     const excess = book.some((o) => (o.voidedAt || o.creditedAt) && P.carryExcessOf(o, book) > 0.005);
     const rows = allRows(book);
-    for (const o of book) assert.ok(balanced(rows.filter((r) => r[1] === o.id)), `${c.name}: ${o.id} balances`);
+    for (const o of book) assert.ok(balanced(rowsOfJob(book, o)), `${c.name}: ${o.id} balances`);
     if (excess) continue;   // carried beyond what was owed back: flagged in the app (Fix), not a journal state
     invariant(book, c.name);
     checked++;
   }
   assert.ok(checked >= 18, `${checked} cases checked for the invariant`);
+});
+
+test('a legacy refunded total with no dated refunds: a new refund keeps it (owed back FALLS), and the old row never moves', () => {
+  // refunded: 100 on record, no refunds[] (an older shape); then a dated refund of 50.
+  const V = { id: 'V', status: 'completed', date: '2026-10-01', price: 300, currency: 'SAR', voidedAt: '2026-10-05',
+    paidAmount: 400, paidAtVoid: 0, paidAfterVoid: { amount: 400, at: '2026-10-06', refunded: 100 } };
+  const book = [V];
+  assert.equal(P.owedBackOf(V, book), 300);
+  const oct = monthOf(allRows(book), '2026-10');
+  assert.match(oct, /no date recorded/);
+  P.recordRefundAfterVoid(V, { amount: 50, at: '2026-11-03', method: 'cash' }, book);
+  assert.equal(V.paidAfterVoid.refunded, 150, 'never falls below what was refunded');
+  assert.equal(P.owedBackOf(V, book), 250, '300 − 50, not 350');
+  assert.deepEqual(V.paidAfterVoid.refunds.map((x) => [x.amount, x.at]), [[100, null], [50, '2026-11-03']]);
+  const rows = invariant(book, 'legacy refund').rows;
+  assert.equal(monthOf(rows, '2026-10'), oct, 'October byte-identical');
+  // Owed back 250: a refund of 300 is refused; 250 empties it.
+  assert.equal(P.recordRefundAfterVoid(V, { amount: 300, at: '2026-11-04' }, book).refused, 'bad_amount');
+  P.recordRefundAfterVoid(V, { amount: 250, at: '2026-11-04' }, book);
+  assert.equal(P.owedBackOf(V, book), 0);
+  assert.equal(V.paidAfterVoid.refunds.length, 3, 'the undated entry is written once, not again');
+});
+
+test('a refund recorded with no day is booked on the void\'s day, said as undated (not the invoice day)', () => {
+  const V = { id: 'V', status: 'completed', date: '2026-10-01', price: 300, currency: 'SAR', voidedAt: '2026-10-20', paidAmount: 0,
+    paidAfterVoid: { amount: 200, at: '2026-10-21', refunds: [{ amount: 50, at: null }], refunded: 50 } };
+  const r = journalRowsFor(V, ctxOf([V])).filter((x) => x[2] === 'Refund');
+  assert.deepEqual(r.map((x) => [x[0], /no date recorded/.test(x[3])]), [['2026-10-20', true], ['2026-10-20', true]]);
+});
+
+test('the export toast does not promise more than the journal keeps (payments still move: own ticket)', () => {
+  const en = fs.readFileSync(path.join(__dirname, '..', 'renderer/locales/en.js'), 'utf8');
+  assert.match(en, /"an\.accounting_reimport_note": "Journal exported\. A row you exported before can still change if you later edit that invoice or its payments/);
 });
 

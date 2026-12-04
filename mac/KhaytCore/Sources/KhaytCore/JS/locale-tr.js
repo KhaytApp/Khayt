@@ -5055,7 +5055,7 @@
   "calc.save_quote_title": "Numaralı bir sipariş oluşturur ve üretim kuyruğuna gönderir",
   "an.export_report_title": "Raporu PDF olarak dışa aktar",
   "an.accounting_title": "Muhasebe fişini dışa aktar (CSV)",
-  "an.accounting_reimport_note": "Yevmiye dışa aktarıldı. Daha önce aktardığınız satırlar aynı kalır; yalnızca aktarımdan sonra bir faturayı düzenlemek onun satırlarını değiştirir, o dönemi yeniden içe aktarın.",
+  "an.accounting_reimport_note": "Yevmiye dışa aktarıldı. Daha önce aktardığınız bir satır, o faturayı veya ödemelerini sonradan düzenlerseniz yine değişebilir; dönemleri bütün olarak yeniden içe aktarın.",
   "an.accounting_btn": "Muhasebe",
   "an.aged_none": "Bekleyen alacak yok.",
   "an.aged_receivables": "Yaşlandırılmış alacaklar",

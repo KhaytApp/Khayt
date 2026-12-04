@@ -5055,7 +5055,7 @@
   "calc.save_quote_title": "Crea un pedido numerado y lo envía a la cola de producción",
   "an.export_report_title": "Exportar informe como PDF",
   "an.accounting_title": "Exportar asiento contable (CSV)",
-  "an.accounting_reimport_note": "Diario exportado. Las filas que ya exportaste no cambian; solo editar una factura después de exportarla cambia sus filas, así que vuelve a importar ese periodo.",
+  "an.accounting_reimport_note": "Diario exportado. Una fila que ya exportaste aún puede cambiar si después editas esa factura o sus pagos, así que vuelve a importar periodos completos.",
   "an.accounting_btn": "Contabilidad",
   "an.aged_none": "Nada pendiente.",
   "an.aged_receivables": "Antigüedad de saldos",

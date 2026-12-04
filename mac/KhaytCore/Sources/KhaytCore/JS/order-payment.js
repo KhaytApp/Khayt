@@ -580,7 +580,15 @@
     }
     // A job paid only BEFORE its void has no paidAfterVoid record yet: the refund starts one.
     const pav = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : { amount: 0 };
-    const refunds = (Array.isArray(pav.refunds) ? pav.refunds : []).concat([{ amount, at: r.at || null, method: r.method || null }]);
+    // An older record can say `refunded` beyond its dated refunds (#3003 Fable read): that money
+    // WAS refunded, on a day nobody recorded. It becomes an undated first entry before the new one,
+    // so `refunded` never falls (it used to reset to the dated sum, and owed back ROSE: 100 could be
+    // refunded twice) and the journal's "no date recorded" row stays exactly as it was.
+    const had = Array.isArray(pav.refunds) ? pav.refunds : [];
+    const datedSum = cents(had.reduce((s, x) => s + numberOf(x && x.amount), 0));
+    const undated = cents(numberOf(pav.refunded) - datedSum);
+    const before = undated > 0.005 ? [{ amount: undated, at: null, method: null, undated: true }].concat(had) : had;
+    const refunds = before.concat([{ amount, at: r.at || null, method: r.method || null }]);
     order.paidAfterVoid = Object.assign({}, pav, {
       refunds,
       refunded: cents(refunds.reduce((s, x) => s + numberOf(x && x.amount), 0)),
