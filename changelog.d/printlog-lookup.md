@@ -1,0 +1,1 @@
+- **"Record a refund you made…" and "New invoice" work on a voided job.** On a job paid after its invoice was voided, both buttons did nothing. They now open as they should.
