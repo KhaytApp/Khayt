@@ -2726,6 +2726,15 @@ final class Shop {
     // Stored for "Money received" (Shop+Money.swift).
     /// The job waiting for someone to say what was paid.
     var pendingPayment: PendingHold?
+    /// A job whose money paid after a void is having a refund RECORDED
+    /// ("Record a refund you made…", Shop+PaidAfterVoid.swift).
+    var pendingRefundAfterVoid: PendingHold?
+    /// A voided job about to be invoiced afresh — asked first, because the
+    /// money received stays owed back on the old one.
+    var pendingReinvoice: Order?
+    /// The jobs list shows only jobs with money paid after a void still owed
+    /// back (the desktop's log filter "Paid after void").
+    var paidAfterVoidOnly = false
     /// A job being handed to a carrier, or a parcel being updated by hand.
     var pendingShipment: PendingHold?
 

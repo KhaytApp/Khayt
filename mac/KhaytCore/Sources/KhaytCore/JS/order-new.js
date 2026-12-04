@@ -840,6 +840,11 @@
       // and on a shop that adds tax on top, judged against price + tax — see
       // `depositFields`. `paidGross` is ABSENT on a job taken without one.
       ...depositFields(deposit, finalPrice, settings),
+      // The deposit is the first entry of the job's payment log (lib/order-payment.js), dated the
+      // day the job was taken. ABSENT on a job taken without one, as `paidGross` is.
+      ...(depositFields(deposit, finalPrice, settings).paidAmount > 0
+        ? { paymentLog: [{ at: localDateStr(now), amount: depositFields(deposit, finalPrice, settings).paidAmount, method: null }] }
+        : {}),
       paymentMethod: null,
       paidAt: null,
       // Empty for a job taken fresh. A COPY of a job (`lib/record-duplicate.js`)

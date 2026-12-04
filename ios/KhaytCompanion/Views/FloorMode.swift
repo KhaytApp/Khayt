@@ -82,6 +82,7 @@ struct FloorTodayView: View {
     @State private var problem: String?
     @State private var openOrder: QueueOrder?
     @State private var showSettings = false
+    @State private var scanningLabel = false
 
     /// How many of the queue's next jobs are listed.
     static let nextShown = 3
@@ -109,6 +110,9 @@ struct FloorTodayView: View {
                     FloorBanner(text: L10n.tr(settings.effectiveRole == "operator" ? "floor.today.banner.operator"
                                                                                    : "floor.today.banner.viewer"))
                     if let problem { V2Note(text: problem, tone: KhaytDesign.late) }
+                    // Frame C: a floor phone scans too; it reads the label
+                    // against what the Mac sends (no book).
+                    V2PrimaryButton(title: L10n.tr("scan.label.title")) { scanningLabel = true }
                     printingNow
                     waitingAtPrinters
                     nextInQueue
@@ -125,6 +129,7 @@ struct FloorTodayView: View {
             .task { await load() }
             .watchesPrinters(when: true)
             .sheet(isPresented: $showSettings) { SettingsView(showsClose: true) }
+            .labelScanning(isPresented: $scanningLabel)
             .navigationDestination(item: $openOrder) { order in
                 OrderDetailPage(order: order, facts: nil) { await load() }
             }

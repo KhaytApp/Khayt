@@ -1,0 +1,1 @@
+- **Choosing a new PIN no longer loses what you typed.** On the "Choose a new PIN" step, and the recovery-code step before it, Khayt moved the cursor back to the first box a moment after the step opened. Digits typed into "PIN again" in that moment, by hand or by a password manager, landed in the first box instead. The cursor now stays where you are.

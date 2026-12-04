@@ -1,0 +1,5 @@
+- iPhone: a form keeps a hash of what it sent, not the body (a receipt was held for the life of the app), and a field changed back sends its first Idempotency-Key again.
+- iPhone: Take from the waiting list writes the job and the request's conversion in one write, off the main thread.
+- iPhone: Printed outside Khayt shows a refusal's words only when the Mac signed the answer.
+- iPhone: the P&L PDF prints English for a word the language lacks, never a raw key; machine and job ids with a "/" are never put in a request path; a lost stage-move answer is checked twice before it is called "not moved".
+- iPhone: Printed outside Khayt: keeping a print with a job sends an Idempotency-Key, so tapping Keep again after a lost answer does not ask the Mac to finish a job already finished.

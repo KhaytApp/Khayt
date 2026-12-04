@@ -219,7 +219,8 @@ extension PrinterTrays {
 extension KhaytAPIClient {
     /// The printer's heads, or that it is not answering.
     func printerTraysRead(machineId: String) async -> PrinterTrays.Read {
-        let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(machineId) else { return .rows([]) }
         guard let answer = await signedLanAnswer(path: "/api/printer/\(id)/trays", method: "GET") else { return .rows([]) }
         return PrinterTrays.read(status: answer.status, body: answer.body, signed: answer.signed)
     }
@@ -227,7 +228,8 @@ extension KhaytAPIClient {
     /// The printer's tagged heads, or none (no route, no tags, no answer, or
     /// an answer the Mac did not sign).
     func printerTrays(machineId: String) async -> [PrinterTray] {
-        let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(machineId) else { return [] }
         guard let answer = await signedLanAnswer(path: "/api/printer/\(id)/trays", method: "GET") else { return [] }
         return PrinterTrays.rows(status: answer.status, body: answer.body, signed: answer.signed)
     }
@@ -242,7 +244,8 @@ extension KhaytAPIClient {
     /// a later, deliberate ask is a new one.
     func setTraySpool(machineId: String, head: Int, seen: String, _ ask: PrinterTrays.Ask,
                       form: String? = nil) async -> PrinterTrays.Outcome {
-        let id = machineId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? machineId
+        // `/` would reach another route (review Dec 2, L17).
+        guard let id = try? encodeOrderIdForPath(machineId) else { return .refused("not-found") }
         let body = PrinterTrays.body(seen: seen, ask)
         let slot = form.map { "\($0)|\(machineId)|\(head)" }
         guard let answer = await signedLanAnswer(path: "/api/printer/\(id)/trays/\(head)/spool", method: "POST",

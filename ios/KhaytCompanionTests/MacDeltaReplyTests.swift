@@ -19,7 +19,7 @@ final class MacDeltaReplyTests: XCTestCase {
         book = CompanionBook(directory: dir)
         DeltaMac.reply = #"{"applied":1,"skipped":0,"removed":0}"#
         DeltaMac.store = nil
-        DeltaMac.asked = []
+        DeltaMac.asked = []; DeltaMac.duringDeltas = nil
         UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
     }
 
@@ -198,6 +198,47 @@ final class MacDeltaReplyTests: XCTestCase {
         XCTAssertEqual(api.notKeptOnMac, L10n.format("sync.mac_newer", 1))
     }
 
+    /// #2933 follow-up: per record. Two edits: the cloud's copy outranks the
+    /// first (said by the round), and only the Mac's copy outranks the
+    /// second (the cloud took it). A loss said for one does not hide the
+    /// other: both are said, neither twice.
+    func testSignedInALossTheCloudSaidDoesNotHideAnother() async throws {
+        func row(_ id: String, _ notes: String, rev: Double, at: String? = nil) -> [String: JSONValue] {
+            var r: [String: JSONValue] = ["id": .string(id), "name": .string("Sara"), "notes": .string(notes),
+                                          "rev": .number(rev)]
+            if let at { r["updatedAt"] = .string(at) }
+            return r
+        }
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR")]),
+            "clients": .array([.object(row("C-1", "blue", rev: 1)), .object(row("C-2", "blue", rev: 1))]),
+        ], scope: nil)
+        for id in ["C-1", "C-2"] { try book.updateRecord(collection: "clients", id: id) { $0["notes"] = .string("red") } }
+        let firstNewer = row("C-1", "green", rev: 9)
+        let secondOnMac = row("C-2", "green", rev: 1, at: "2099-01-01T00:00:00.000Z")
+        let taken = BookScope.take(from: ["settings": .object(["currency": .string("SAR")]),
+                                          "clients": .array([.object(firstNewer), .object(secondOnMac)])])
+        DeltaMac.store = try JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))
+        DeltaMac.reply = #"{"applied":0,"skipped":2,"removed":0,"dropped":0}"#
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        let fake = CloudSyncTests.FakeCloud(dek: key)
+        try fake.setBase(["settings": .object(["currency": .string("SAR")]),
+                          "clients": .array([.object(firstNewer), .object(row("C-2", "blue", rev: 1))])], rev: 1)
+        let api = client()
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: "owner", seenRev: nil))
+        api.cloudFetchForTesting = { try fake.answer($0) }
+        defer { api.setCloudForTesting(nil); restore() }
+        do {
+            try await api.sendPendingChanges()
+            XCTFail("two edits the Mac outranked read as delivered")
+        } catch {}
+        XCTAssertTrue(DeltaMac.asked.contains("GET /api/store"))
+        XCTAssertEqual(api.notKeptCount, 2, "the cloud's loss hid the Mac's, or one was counted twice")
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
     /// #2933 D1: the Mac's newer copy has not reached the cloud yet (the Mac
     /// merges about every 15 minutes). The cloud round takes the edit and
     /// marks it delivered; the Mac's pull then shows it was outranked: said,
@@ -222,6 +263,23 @@ final class MacDeltaReplyTests: XCTestCase {
             return XCTFail("no client")
         }
         XCTAssertEqual(shown["notes"], .string("green"), "the Mac's copy is the one shown")
+    }
+
+    /// #2965 read: a loss said while the deltas are on their way (the live
+    /// channel's cloud round) is heard by the send, and the Mac's measure
+    /// after does not say the same record again.
+    func testALossSaidMidSendIsNotSaidAgain() async throws {
+        var theirs = try bookWithOneClientEdit()
+        var base = theirs; base["notes"] = .string("blue"); base["rev"] = .number(1)
+        theirs["notes"] = .string("green")
+        theirs["updatedAt"] = .string("2099-01-01T00:00:00.000Z")
+        try macHolds(theirs)
+        DeltaMac.reply = #"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#
+        let api = try cloudClient(holding: base)
+        DeltaMac.duringDeltas = { [weak api] in api?.noteNotKept(["clients/C-1"]) }
+        defer { DeltaMac.duringDeltas = nil; api.setCloudForTesting(nil); restore() }
+        do { try await api.sendPendingChanges() } catch {}
+        XCTAssertEqual(api.notKeptCount, 1, "the loss said mid-send was counted again by the Mac's measure")
     }
 
     /// #2933 D1: a round that sends nothing (a viewer's sign-in reads only)
@@ -362,11 +420,17 @@ final class DeltaMac: URLProtocol, @unchecked Sendable {
     /// `GET /api/store`'s envelope; nil answers 404.
     nonisolated(unsafe) static var store: Data?
     nonisolated(unsafe) static var asked: [String] = []
+    /// Run on the main actor while `POST /api/store/deltas` is in flight,
+    /// before it is answered: something else saying a loss mid-send.
+    nonisolated(unsafe) static var duringDeltas: (@MainActor () -> Void)?
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-deltas.invalid" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
         Self.asked.append("\(request.httpMethod ?? "GET") \(request.url?.path ?? "")")
+        if request.url?.path == "/api/store/deltas", let during = Self.duringDeltas {
+            DispatchQueue.main.sync { MainActor.assumeIsolated { during() } }
+        }
         var status = 200, body = Data(Self.reply.utf8)
         if request.url?.path == "/api/store" {
             if let store = Self.store { body = store } else { status = 404; body = Data(#"{"error":"Not found"}"#.utf8) }

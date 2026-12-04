@@ -1,0 +1,98 @@
+import SwiftUI
+import KhaytCore
+
+/// "Record a refund you made" — money paid after a void, handed back.
+///
+/// The desktop's sheet (`renderer/job-page.js openRefundAfterVoid`, Figma
+/// 220:151): the amount (what is owed back, to start), the day it was
+/// refunded and how. It RECORDS a refund already made; it sends nothing, and
+/// says so above the fields.
+struct RefundAfterVoidSheet: View {
+    static let width: CGFloat = 380
+
+    let shop: Shop
+    let subject: Shop.PendingHold
+
+    @State private var amount: Double = 0
+    @State private var method = "transfer"
+    @State private var day = Date()
+    @State private var started = false
+    /// A save is on its way to the book; a second press waits for it.
+    @State private var saving = false
+    @FocusState private var focused: Bool
+
+    private var job: Order? { shop.orders.first { $0.id == subject.id } }
+    private var owed: Double { job?.paidAfterVoid ?? 0 }
+    private var currency: String { job?.currency ?? shop.currency }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(shop.words.callIt("pav.refund_title")).font(.headline)
+            Text(subject.project).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(shop.words.callIt("pav.refund_note"))
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
+                GridRow {
+                    Text(shop.words.callIt("pav.refund_amount")).foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                            .textFieldStyle(.roundedBorder)
+                            .monospacedDigit()
+                            .focused($focused)
+                            .onSubmit(commit)
+                        Text(Money.mark(currency)).foregroundStyle(.secondary)
+                    }
+                }
+                GridRow {
+                    Text(shop.words.callIt("pav.refund_date")).foregroundStyle(.secondary)
+                    // A refund is recorded once it is made: no day to come.
+                    DatePicker("", selection: $day, in: ...Date(), displayedComponents: .date)
+                        .labelsHidden()
+                }
+                GridRow {
+                    Text(shop.words.callIt("pav.refund_method")).foregroundStyle(.secondary)
+                    Picker("", selection: $method) {
+                        ForEach(Shop.refundMethods, id: \.self) { m in
+                            Text(shop.words.callIt("pay.method." + m)).tag(m)
+                        }
+                    }
+                    .labelsHidden()
+                }
+            }
+
+            HStack {
+                Spacer()
+                SaveProblem(text: shop.moveProblem)
+                Button(shop.words.callIt("common.cancel")) { shop.clearQuestion() }
+                    .keyboardShortcut(.cancelAction)
+                Button(shop.words.callIt("pav.refund_save"), action: commit)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(saving || job == nil || !(amount > 0))
+            }
+        }
+        .padding(18)
+        .frame(width: Self.width)
+        .onAppear {
+            guard !started else { return }
+            started = true
+            amount = owed
+            focused = true
+        }
+    }
+
+    private func commit() {
+        guard !saving, amount > 0 else { return }
+        let id = subject.id, typed = amount, how = method, when = day
+        saving = true
+        shop.moveProblem = nil
+        Task {
+            // Closes when the refund is IN the book; a refusal (more than is
+            // owed back) keeps the sheet and what was typed, and says why.
+            let wrote = await shop.recordRefundAfterVoid(id, amount: typed, method: how, on: when)
+            saving = false
+            if wrote { shop.clearQuestion() }
+        }
+    }
+}
