@@ -157,6 +157,7 @@ const SafeFilePath = require('./lib/safe-file-path');
 const { normalizeStoreSnapshot, STORE_VERSION } = require('./lib/store-validate');
 const upgradeBackup = require('./lib/upgrade-backup');
 const safeNames = require('./lib/safe-names');
+const { writePrivateSync } = require('./lib/private-file');
 const { createStoreIo, MAX_STORE_BYTES } = require('./lib/store-io');
 const webhookSend = require('./lib/webhook-send');
 const pluginSend = require('./lib/main/plugin-send');
@@ -1366,7 +1367,8 @@ ipcMain.handle('hub:create-restore-point', async (_e, { json, label } = {}) => {
   const safeLabel = sanitizeRpLabel(label);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const filename = `${stamp}__${safeLabel.replace(/\s+/g, '_')}.json`;
-  await fs.promises.writeFile(path.join(restorePointsDir(), filename), JSON.stringify(encryptForDisk(parsed)), 'utf8');
+  // A whole copy of the book: only this user may read it (lib/private-file.js, as the book is 0600).
+  writePrivateSync(fs, path.join(restorePointsDir(), filename), JSON.stringify(encryptForDisk(parsed)));
   // Keep the most recent 50 restore points.
   const all = (await fs.promises.readdir(restorePointsDir())).filter(f => f.endsWith('.json')).sort();
   for (const f of all.slice(0, Math.max(0, all.length - 50))) {
@@ -2901,7 +2903,7 @@ function enqueueTelemetry(kind, rawPayload) {
     let q = readTelemetryQueue();
     q.push({ kind, payload, at: new Date().toISOString() });
     q = Scrub.dedupeCrashes(Scrub.boundQueue(q, 200));
-    fs.writeFileSync(TELEMETRY_QUEUE_FILE(), JSON.stringify(q), 'utf8');
+    writePrivateSync(fs, TELEMETRY_QUEUE_FILE(), JSON.stringify(q));   // scrubbed, and still only this user's
   } catch (_) { /* telemetry must never break or crash the app */ }
 }
 
@@ -8467,10 +8469,10 @@ ipcMain.handle('hub:cloud-intake-take-file', async (_e, { url, shopId, token, id
     const r = await cloudClient.downloadIntakeFile(url, shopId, token, id, file || {});
     if (r.gone) return { ok: true, gone: true };
     const originalName = path.basename(String((file && file.name) || 'model')).slice(0, 200) || 'model';
-    const ext = (path.extname(originalName).slice(1).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin').slice(0, 10);
-    const safeId = path.basename(String(orderId || '')).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `${safeId}-${Date.now().toString(36)}.${ext}`;
-    await fs.promises.writeFile(path.join(orderFilesDir(), filename), r.bytes);
+    // A random tag keeps the files of one request apart (lib/safe-names.js intakeFileName), and
+    // 'wx' refuses to write over any file already there: a clash is an error, never a lost model.
+    const filename = safeNames.intakeFileName(orderId, originalName, Date.now(), crypto.randomBytes(4));
+    await fs.promises.writeFile(path.join(orderFilesDir(), filename), r.bytes, { flag: 'wx' });
     return { ok: true, gone: false, attached: { filename, originalName, size: r.bytes.length } };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });

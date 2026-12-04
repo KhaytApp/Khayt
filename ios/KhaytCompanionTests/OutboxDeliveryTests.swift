@@ -1,4 +1,5 @@
 import XCTest
+import Synchronization
 import KhaytCore
 @testable import KhaytCompanion
 
@@ -265,15 +266,31 @@ final class DeliverOnceTests: XCTestCase {
 
     /// #2942 read: an edit made while a round is sending goes in the round
     /// the next caller runs — it waits for the one in flight, then its own.
+    ///
+    /// Deterministic (merge group 47229748370 failed it 1 ≠ 2): the first
+    /// round's POST is HELD at the stub until the edit is made and the next
+    /// caller is waiting, so the edit is certainly after its snapshot. It used
+    /// to sleep 60 ms and hope the first round had sent by then; on a slow
+    /// runner it had not, and W-2 went in the first round (one send, nothing
+    /// lost: the pending count was 0 there too).
     func testAnEditMadeMidRoundGoesInTheNextRound() async throws {
         let api = try client()
+        let inFlight = expectation(description: "the first round's POST is in flight")
+        OnceMac.hold { inFlight.fulfill() }
         let first = Task { await api.deliverPending() }
-        try await Task.sleep(for: .milliseconds(60))
+        await fulfillment(of: [inFlight], timeout: 10)
         try edit("W-2")
-        await api.deliverPending()
+        let second = Task { await api.deliverPending() }
+        OnceMac.release()
         await first.value
+        await second.value
         XCTAssertEqual(OnceMac.sends, 2)
         XCTAssertEqual(api.pendingCount, 0)
+        // Which edit went in which round: W-1 alone, then W-2.
+        let rounds = OnceMac.bodies.map { String(decoding: $0, as: UTF8.self) }
+        XCTAssertEqual(rounds.count, 2)
+        XCTAssertTrue(rounds.first?.contains("W-1") == true && rounds.first?.contains("W-2") == false, "the first round")
+        XCTAssertTrue(rounds.last?.contains("W-2") == true, "the edit made mid-round was not in the next round")
     }
 
     func testAFailedRoundIsRunAgainByTheNextCaller() async throws {
@@ -379,8 +396,35 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var failNext = 0
     nonisolated(unsafe) static var attempts = 0
     nonisolated(unsafe) static var delay: TimeInterval = 0.2
-    static func reset() { sends = 0; failNext = 0; attempts = 0; delay = 0.2 }
+    static func reset() {
+        sends = 0; failNext = 0; attempts = 0; delay = 0.2
+        gate.withLock { $0 = Gate() }
+    }
     private var work: DispatchWorkItem?
+
+    /// A deterministic "round in flight" (no sleeps): while `holding`, a
+    /// deltas POST is not answered until `release()`, and `posted` is called
+    /// as it arrives — so a test knows the round has taken its snapshot.
+    struct Gate {
+        var holding = false
+        var held: [DispatchWorkItem] = []
+        var posted: (@Sendable () -> Void)?
+        var bodies: [Data] = []
+    }
+    static let gate = Mutex(Gate())
+    static func hold(posted: @escaping @Sendable () -> Void) {
+        gate.withLock { $0.holding = true; $0.posted = posted }
+    }
+    static func release() {
+        let items = gate.withLock { g -> [DispatchWorkItem] in
+            g.holding = false; g.posted = nil
+            defer { g.held = [] }
+            return g.held
+        }
+        items.forEach { DispatchQueue.global().async(execute: $0) }
+    }
+    /// The deltas bodies, in the order they came.
+    static var bodies: [Data] { gate.withLock { $0.bodies } }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -405,6 +449,21 @@ final class OnceMac: URLProtocol, @unchecked Sendable {
             client?.urlProtocolDidFinishLoading(self)
         }
         work = item
+        let isDeltas = request.httpMethod == "POST" && request.url?.path == "/api/store/deltas"
+        var payload = request.httpBody
+        if payload == nil, let stream = request.httpBodyStream {
+            stream.open(); defer { stream.close() }
+            var data = Data(); var buf = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+            payload = data
+        }
+        let (held, posted) = Self.gate.withLock { g -> (Bool, (@Sendable () -> Void)?) in
+            if isDeltas { g.bodies.append(payload ?? Data()) }
+            guard isDeltas, g.holding else { return (false, nil) }
+            g.held.append(item)
+            return (true, g.posted)
+        }
+        if held { posted?(); return }
         DispatchQueue.global().asyncAfter(deadline: .now() + Self.delay, execute: item)
     }
 }

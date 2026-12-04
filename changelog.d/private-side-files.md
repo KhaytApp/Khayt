@@ -1,0 +1,1 @@
+- **Restore points and pre-update backups are readable only by you.** Like the book itself and the daily backups, these copies of your shop's data are now saved so other accounts on the same computer can't open them. So is the queue of crash reports waiting to be sent.

@@ -171,6 +171,7 @@
       };
     }
     const paidBefore = numberOf(order && order.paidAmount);
+    const paidAtBefore = order ? order.paidAt : null;   // the day the money ALREADY held was paid
 
     // ── NOT BELOW WHAT A PAYMENT PLAN RECORDED ─────────────────────────────
     //
@@ -207,6 +208,7 @@
     order.paidGross = true;
     order.paymentMethod = p.method || null;
     order.paidAt = p.paidAt || c.today || null;
+    if (!voided) logPaymentChange(order, paidBefore, order.paidAmount, order.paidAt, order.paymentMethod, paidAtBefore);
     // Derived, never taken from the caller: a stored status that disagrees with
     // the arithmetic is how an order sits in receivables after it was settled.
     order.paymentStatus = statusOf(order, c);
@@ -275,6 +277,8 @@
     order.paymentMethod = null;
     order.paidAt = null;
     order.paymentStatus = 'unpaid';
+    // "Never received, or on the wrong job": nothing to date on a statement either.
+    if (Array.isArray(order.paymentLog)) order.paymentLog = [];
     // The plan's base is the cash the order held when the plan was made. That
     // is the cash being cleared, so it is cleared too — or the next collection
     // adds it back (`instalmentBase + collected`).
@@ -326,6 +330,56 @@
     return out;
   }
 
+  // ── THE PAYMENT LOG (Dev Hub, Dec 3: statements for a date range) ───────
+  //
+  // `paidAmount` is one running total and `paidAt` only the LATEST day, so a job paid 100 in
+  // January and 100 in March could not say January's. `order.paymentLog` keeps each change:
+  // `{ at, amount, method }`, an amount below 0 when a total was corrected down. On a job that
+  // already held money from before the log (or from a path that does not log), that money is
+  // written first as ONE entry, `combined: true`, on the last day known for it.
+  //
+  // It is a RECORD, never the money: many paths still set `paidAmount` directly (a split, an
+  // edit that lowers the bill, a portal payment taken back, the deposit check). So a reader uses
+  // the log only while it ADDS UP to `paidAmount` (`paymentLogFor`); otherwise it reads the job
+  // as one combined payment, as before. A wrong date is never printed; at worst a combined one.
+
+  // The shop's own day: a value with a time is converted, not cut at UTC's (#2980 read).
+  const dayOnly = (v) => {
+    if (v == null || v === '') return null;
+    const s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s.slice(0, 10);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
+
+  function logPaymentChange(order, before, after, at, method, beforeAt) {
+    if (!order || typeof order !== 'object') return;
+    const delta = Math.round((numberOf(after) - numberOf(before)) * 100) / 100;
+    if (Math.abs(delta) < 0.005) return;
+    if (!Array.isArray(order.paymentLog)) {
+      order.paymentLog = numberOf(before) > 0.005
+        ? [{ at: dayOnly(beforeAt !== undefined ? beforeAt : order.paidAt) || dayOnly(order.date), amount: Math.round(numberOf(before) * 100) / 100, method: null, combined: true }]
+        : [];
+    }
+    order.paymentLog.push({ at: dayOnly(at), amount: delta, method: method || null });
+  }
+
+  /**
+   * The job's payments as dated entries, or null when there is no log or it does not add up to
+   * what the job holds (`paidAmount`, less money received after a void). Never a guess.
+   */
+  function paymentLogFor(order) {
+    const log = order && Array.isArray(order.paymentLog) ? order.paymentLog : null;
+    if (!log || !log.length) return null;
+    const afterVoid = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? numberOf(order.paidAfterVoid.amount) : 0;
+    const held = Math.max(0, numberOf(order.paidAmount) - afterVoid);
+    const sum = log.reduce((s, e) => s + numberOf(e && e.amount), 0);
+    if (Math.abs(sum - held) >= 0.005) return null;
+    return log.map((e) => ({ at: dayOnly(e.at), amount: numberOf(e.amount), combined: e.combined === true }));
+  }
+
   /**
    * What is owed back to the customer for money received after a void (`paidAfterVoid`), less the
    * refunds the shop has recorded. 0 when nothing is (#2960, Figma 220:151).
@@ -359,7 +413,8 @@
     return { notices: [], effects: [{ type: 'save' }, { type: 'render' }] };
   }
 
-  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, recordRefundAfterVoid };
+  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, recordRefundAfterVoid,
+    logPaymentChange, paymentLogFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -6452,6 +6452,43 @@ final class Words {
                                  "ar": "تُطبع الفواتير وعروض الأسعار بدونه."],
         // The document a customer is handed
         "mac.save_pdf":      ["en": "Save PDF",     "ar": "حفظ PDF"],
+        "mac.bulk_wa_next_is": ["en": "Next: {name} ({ref})", "ar": "التالي: {name} ({ref})"],
+        "mac.bulk_wa_open": ["en": "Open chat ({k} of {n})", "ar": "فتح المحادثة ({k} من {n})"],
+        "mac.bulk_wa_skip": ["en": "Skip", "ar": "تخطٍّ"],
+        "mac.bulk_wa_stop": ["en": "Stop", "ar": "إيقاف"],
+        "mac.bulk_jobs_selected": ["en": "{n} jobs selected", "ar": "{n} طلبات محددة"],
+        "mac.bulk_customers_selected": ["en": "{n} customers selected", "ar": "{n} عملاء محددون"],
+        "mac.bulk_move_to": ["en": "Move to", "ar": "نقل إلى"],
+        "mac.bulk_assign_printer": ["en": "Assign printer", "ar": "تعيين طابعة"],
+        "mac.bulk_no_printer": ["en": "No printer", "ar": "بلا طابعة"],
+        "mac.bulk_add_to_kit": ["en": "Add to kit", "ar": "إضافة إلى مجموعة"],
+        "mac.bulk_save_pdfs": ["en": "Save PDFs", "ar": "حفظ PDF"],
+        "mac.bulk_whatsapp": ["en": "WhatsApp", "ar": "واتساب"],
+        "mac.bulk_delete": ["en": "Delete", "ar": "حذف"],
+        "mac.bulk_add_tag": ["en": "Add tag", "ar": "إضافة وسم"],
+        "mac.bulk_tag_prompt": ["en": "Tag", "ar": "الوسم"],
+        "mac.bulk_export_csv": ["en": "Export CSV", "ar": "تصدير CSV"],
+        "mac.bulk_owes_money": ["en": "Owes money", "ar": "عليه مبلغ"],
+        "mac.bulk_move_title": ["en": "Move {n} jobs to {stage}?", "ar": "نقل {n} طلبات إلى {stage}؟"],
+        "mac.bulk_will_move": ["en": "{n} will move: {ids}.", "ar": "سيُنقل {n}: {ids}."],
+        "mac.bulk_move_notes": ["en": "Customers are told as for a single move. Edit ▸ Undo takes the whole move back.", "ar": "يُبلَّغ العملاء كما في النقل الفردي. تحرير ▸ تراجع يعيد النقل كله."],
+        "mac.bulk_move_n": ["en": "Move {n}", "ar": "نقل {n}"],
+        "mac.bulk_already_there": ["en": "already there", "ar": "موجود هناك بالفعل"],
+        "mac.bulk_none_moved": ["en": "None of the chosen jobs could move.", "ar": "لم يُمكن نقل أي من الطلبات المحددة."],
+        "mac.bulk_moved": ["en": "{n} jobs moved.", "ar": "نُقل {n} طلبات."],
+        "mac.bulk_skipped": ["en": "{n} skipped: {ids}.", "ar": "تُخطّي {n}: {ids}."],
+        "mac.bulk_move_action": ["en": "Move Jobs", "ar": "نقل الطلبات"],
+        "mac.bulk_assign_action": ["en": "Assign Printer", "ar": "تعيين طابعة"],
+        "mac.bulk_assigned": ["en": "{n} jobs now on {printer}.", "ar": "{n} طلبات الآن على {printer}."],
+        "mac.bulk_no_records": ["en": "None of the chosen customers has a saved record yet.", "ar": "لا يوجد سجل محفوظ لأي من العملاء المحددين بعد."],
+        "mac.bulk_tag_action": ["en": "Add Tag", "ar": "إضافة وسم"],
+        "mac.bulk_tagged": ["en": "“{tag}” added to {n} customers.", "ar": "أُضيف «{tag}» إلى {n} عملاء."],
+        "mac.bulk_exported": ["en": "{n} customers exported.", "ar": "صُدّر {n} عملاء."],
+        "mac.bulk_wa_title": ["en": "WhatsApp to {n} customers", "ar": "واتساب إلى {n} عملاء"],
+        "mac.bulk_wa_template": ["en": "Message", "ar": "الرسالة"],
+        "mac.bulk_wa_hint": ["en": "WhatsApp opens once for each customer, one after another, and each message is logged on them.", "ar": "يُفتح واتساب مرة لكل عميل، واحدًا تلو الآخر، وتُسجَّل كل رسالة عنده."],
+        "mac.bulk_wa_send": ["en": "Send to {n}", "ar": "إرسال إلى {n}"],
+        "mac.bulk_wa_sent": ["en": "WhatsApp opened for {n} customers.", "ar": "فُتح واتساب لـ{n} عملاء."],
         "mac.inv_no_mail": ["en": "No mail app is set up on this Mac to write the email. Save the PDF and attach it instead.", "ar": "لا يوجد تطبيق بريد مُعدّ على هذا الماك لكتابة الرسالة. احفظ ملف PDF وأرفقه بدلًا من ذلك."],
         "mac.inv_issued": ["en": "issued {day}", "ar": "صدرت {day}"],
         "mac.inv_void_stamp": ["en": "VOID", "ar": "ملغاة"],
@@ -7035,6 +7072,9 @@ final class Words {
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
+        // The first-run setup's tax question, the desktop's (#2958): a Saudi
+        // shop is asked, never assumed, whether it is VAT-registered.
+        "wiz.vat_registered", "wiz.vat_registered_desc",
         // Money paid after a void (Shop+PaidAfterVoid, Figma 220:151): the
         // desktop's job-page line and actions, its refund sheet, its log
         // filter and its Owing row, in its own words.

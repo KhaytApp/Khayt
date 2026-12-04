@@ -228,6 +228,12 @@ struct OrdersTable: View {
             return true
         }
         .background(Khayt.ground)
+        // Two or more chosen: what applies to all of them (Figma page 33).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if shop.jobSelection.count > 1 {
+                JobsBulkBar(shop: shop, ids: rows.map(\.id).filter { shop.jobSelection.contains($0) })
+            }
+        }
         .screenToolbar { NewJobButton(shop: shop) }
     }
 }

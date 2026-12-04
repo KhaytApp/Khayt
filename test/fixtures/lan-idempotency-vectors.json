@@ -25,13 +25,26 @@
     { "device": { "ok": true, "deviceId": "" }, "scope": "pin" },
     { "device": null, "scope": "pin" }
   ],
+  "_persistedComment": "The money pool on disk (Dec 4), one file beside the book: a JSON array of FINISHED money entries {id: '<scope>|<METHOD> <path> <key>', fingerprint, status, body: base64 of the answer's bytes, at: seconds since 1970 when it finished}. On load, keep a row only if it is a money key and now - at <= 48 h. In-flight entries are never written. A file that does not parse is ignored.",
+  "persisted": {
+    "now": 1796172800,
+    "rows": [
+      { "id": "device:d|POST /api/orders/A1/payment pay-1", "fingerprint": "f1", "status": 200, "body": "eyJwYWlkIjo3MH0=", "at": 1796000000 },
+      { "id": "device:d|POST /api/orders/A2/payment pay-0", "fingerprint": "f0", "status": 200, "body": "eyJwYWlkIjo3MH0=", "at": 1795999999 },
+      { "id": "pin|POST /api/orders job-1", "fingerprint": "f2", "status": 201, "body": "eyJvayI6dHJ1ZX0=", "at": 1796100000 },
+      { "id": "pin|POST /api/inventory spool-1", "fingerprint": "f3", "status": 201, "body": "eyJvayI6dHJ1ZX0=", "at": 1796100000 }
+    ],
+    "kept": ["device:d|POST /api/orders/A1/payment pay-1", "pin|POST /api/orders job-1"],
+    "_note": "now = first payment's at + exactly 48 h: kept (<=). The second is 1 s older: dropped. The spool is not a money key: dropped."
+  },
   "_moneyComment": "Dec 4 (#2975 read): a write that adds money each time it runs keeps its key 48 h (MONEY_TTL_MS), in its own pool of 500; every other key 10 minutes.",
   "money": [
     { "method": "POST", "path": "/api/orders/A1/payment", "money": true },
     { "method": "PATCH", "path": "/api/orders/A1/payment", "money": true },
     { "method": "post", "path": "/api/orders/A1/payment", "money": true },
     { "method": "POST", "path": "/api/expense", "money": true },
-    { "method": "POST", "path": "/api/orders", "money": false },
+    { "method": "POST", "path": "/api/orders", "money": true, "_note": "a new job: a duplicate is money owed twice (Dev Hub, Dec 4)" },
+    { "method": "PATCH", "path": "/api/orders/A1", "money": false, "_note": "a job's edit sets, it does not add" },
     { "method": "POST", "path": "/api/inventory", "money": false },
     { "method": "POST", "path": "/api/orders/A1/ship", "money": false },
     { "method": "POST", "path": "/api/orders/A1/edit", "money": false },

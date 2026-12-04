@@ -478,6 +478,34 @@ public enum StoreWriter {
     /// `announce: false` is for a write nothing on another machine needs (a
     /// derived field read from a file, written unstamped): it does not tell
     /// `didWrite`, so it starts no sync. Every other write announces.
+    /// A small file of this Mac's own beside the book — the LAN server's
+    /// replay memory, its webhook signatures seen — written OWNER-ONLY and
+    /// whole: a 0600 temp (O_EXCL), fsync, rename(2). `Data.write(.atomic)`
+    /// made them 0644, readable by every account on the Mac, and they hold
+    /// what the book holds (a job's answer: customer, phone, price). No
+    /// `.prev` and no sync announcement: they are not the book.
+    public static func writePrivate(_ data: Data, to url: URL) throws {
+        let tmp = url.deletingLastPathComponent()
+            .appending(path: ".\(url.lastPathComponent).tmp.\(ProcessInfo.processInfo.processIdentifier).\(UUID().uuidString)")
+        let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do {
+            try handle.write(contentsOf: data)
+            try handle.synchronize()
+            try handle.close()
+        } catch {
+            try? handle.close()
+            try? FileManager.default.removeItem(at: tmp)
+            throw error
+        }
+        if rename(tmp.path, url.path) != 0 {
+            let code = POSIXErrorCode(rawValue: errno) ?? .EIO
+            try? FileManager.default.removeItem(at: tmp)
+            throw POSIXError(code)
+        }
+    }
+
     public static func atomicWrite(_ data: Data, to url: URL, keepingRollback: Bool = false,
                                    announce: Bool = true) throws {
         let tmp = url.deletingLastPathComponent()

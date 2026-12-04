@@ -113,9 +113,9 @@ test('the store: a payment key is kept 48 h, an ordinary one 10 minutes (#2975 r
   const s = I.createStore({ now: () => t });
   const pay = I.keyOf('POST', '/api/orders/A1/payment', 'pay-1');
   const exp = I.keyOf('POST', '/api/expense', 'exp-1');
-  const job = I.keyOf('POST', '/api/orders', 'job-1');
+  const job = I.keyOf('POST', '/api/inventory', 'spool-1');
   for (const k of [pay, exp, job]) { s.begin('device:d', k, 'h'); s.finish('device:d', k, 201, k); }
-  // 11 minutes on, after an app restart: the payment and the expense replay; the job's key is gone
+  // 11 minutes on: the payment and the expense replay; an ordinary key (a spool) is gone
   t = 11 * 60 * 1000;
   assert.equal(s.begin('device:d', pay, 'h').state, 'replay', 'a payment retried at 11 minutes ran again');
   assert.equal(s.begin('device:d', exp, 'h').state, 'replay');
@@ -124,6 +124,17 @@ test('the store: a payment key is kept 48 h, an ordinary one 10 minutes (#2975 r
   assert.equal(s.begin('device:d', pay, 'h').state, 'replay');
   t = I.MONEY_TTL_MS + 1;
   assert.equal(s.begin('device:d', pay, 'h').state, 'new', 'kept past 48 h');
+});
+
+test('the store: a new job retried at 11 minutes replays its first answer (Dev Hub, Dec 4)', () => {
+  let t = 0;
+  const s = I.createStore({ now: () => t });
+  const create = I.keyOf('POST', '/api/orders', 'job-1');
+  assert.equal(s.begin('device:d', create, 'h').state, 'new');
+  s.finish('device:d', create, 201, '{"ok":true,"order":{"id":"J1"}}');
+  t = 11 * 60 * 1000;
+  assert.deepEqual(s.begin('device:d', create, 'h'),
+    { state: 'replay', status: 201, body: '{"ok":true,"order":{"id":"J1"}}' }, 'a second job would be made');
 });
 
 test('the store: money keys are their own pool, so ordinary traffic cannot push one out', () => {
