@@ -23,7 +23,25 @@ function throwaway(id = 'test-key') {
   return { keys: [{ id, key: raw }], sign: (msg) => crypto.sign(null, Buffer.from(msg, 'utf8'), privateKey).toString('base64') };
 }
 const site = () => fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-site-'));
-const at = (v) => Object.assign(JSON.parse(JSON.stringify(LAMHA)), { version: v });
+// A review from v1.1 on needs the maker's own privacy policy and terms; the
+// test manifests carry placeholder ones (example.com, never a real maker's).
+const at = (v) => Object.assign(JSON.parse(JSON.stringify(LAMHA)), {
+  version: v, privacy: 'https://example.com/privacy', terms: 'https://example.com/terms',
+});
+
+test('Khayt signs no new review without the maker\'s privacy policy and terms (v1.1)', () => {
+  const k = throwaway(); const dir = site();
+  for (const drop of ['privacy', 'terms']) {
+    const m = at('1.2.0'); delete m[drop];
+    assert.throws(() => S.publish(dir, m, Object.assign({ nowMs: NOW }, k)), new RegExp(`${drop}: required for review`));
+    assert.throws(() => S.signManifest(m, k.sign, k.keys), /not signed/);
+  }
+  // Nothing was written by the refusals.
+  assert.equal(fs.existsSync(path.join(dir, 'connectors', 'index.json')), false);
+  // Not https: refused by the validator before review is even asked.
+  const plain = Object.assign(at('1.2.0'), { privacy: 'http://example.com/privacy' });
+  assert.throws(() => S.publish(dir, plain, Object.assign({ nowMs: NOW }, k)), /privacy: an https URL/);
+});
 
 test('publish writes the signed manifest and a signed index a device accepts', () => {
   const k = throwaway(); const dir = site();

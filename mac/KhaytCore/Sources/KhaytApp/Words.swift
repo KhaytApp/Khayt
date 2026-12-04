@@ -7063,6 +7063,9 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
+        // A connector's maker's own privacy policy and terms (v1.1, Figma
+        // 283:221 A/D): the desktop shows the same lines.
+        "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",
