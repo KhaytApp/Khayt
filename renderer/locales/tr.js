@@ -2493,6 +2493,7 @@
   "inv.void_reason_ph": "ör. müşteri iptal etti, mükerrer fatura…",
   "inv.already_voided": "Bu fatura zaten iptal edilmiş.",
   "inv.paid_after_void": "İptal edilmiş veya alacak dekontu kesilmiş bir fatura için ödeme geldi. Kaydedildi; müşteriye iade yapın veya yeni fatura kesin.",
+  "jp.pav_before_line": "Fatura iptal edilmeden önce {amount} ödendi",
   "jp.pav_line": "Bu fatura iptal edildikten sonra {amount} ödendi ({date}).",
   "jp.pav_line_many": "Bu fatura iptal edildikten sonra {amount} alındı ({n} ödeme, sonuncusu {date}).",
   "jp.pav_sub": "Müşteriye iade yapın veya iş için yeni fatura kesin.",

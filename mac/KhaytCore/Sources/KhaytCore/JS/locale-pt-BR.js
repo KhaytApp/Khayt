@@ -2494,6 +2494,7 @@
   "inv.void_reason_ph": "ex.: cliente cancelou, nota duplicada…",
   "inv.already_voided": "Esta nota já foi cancelada.",
   "inv.paid_after_void": "Chegou um pagamento para uma fatura anulada ou creditada. Ele foi registrado; reembolse o cliente ou emita uma nova fatura.",
+  "jp.pav_before_line": "{amount} pago antes de a fatura ser anulada",
   "jp.pav_line": "{amount} pagos depois que esta fatura foi anulada ({date}).",
   "jp.pav_line_many": "{amount} recebidos depois que esta fatura foi anulada ({n} pagamentos, o último em {date}).",
   "jp.pav_sub": "Reembolse o cliente ou emita uma nova fatura para o trabalho.",

@@ -2493,6 +2493,7 @@
   "inv.void_reason_ph": "z.B. Kunde hat storniert, Duplikatrechnung…",
   "inv.already_voided": "Bereits storniert",
   "inv.paid_after_void": "Für eine stornierte oder gutgeschriebene Rechnung ist eine Zahlung eingegangen. Sie wurde erfasst; erstatte dem Kunden den Betrag oder stelle eine neue Rechnung aus.",
+  "jp.pav_before_line": "{amount} vor der Stornierung der Rechnung bezahlt",
   "jp.pav_line": "{amount} wurden nach der Stornierung dieser Rechnung bezahlt ({date}).",
   "jp.pav_line_many": "{amount} nach der Stornierung dieser Rechnung erhalten ({n} Zahlungen, zuletzt {date}).",
   "jp.pav_sub": "Erstatte dem Kunden den Betrag oder stelle eine neue Rechnung für den Auftrag aus.",

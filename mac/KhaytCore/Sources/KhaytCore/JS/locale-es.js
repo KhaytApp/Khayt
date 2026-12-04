@@ -2493,6 +2493,7 @@
   "inv.void_reason_ph": "p.ej. cliente canceló, factura duplicada…",
   "inv.already_voided": "Ya anulada",
   "inv.paid_after_void": "Llegó un pago para una factura anulada o abonada. Se ha registrado; reembolsa al cliente o emite una factura nueva.",
+  "jp.pav_before_line": "{amount} pagado antes de anular la factura",
   "jp.pav_line": "Se pagaron {amount} después de anular esta factura ({date}).",
   "jp.pav_line_many": "{amount} recibidos después de anular esta factura ({n} pagos, el último el {date}).",
   "jp.pav_sub": "Reembolsa al cliente o emite una factura nueva para el trabajo.",

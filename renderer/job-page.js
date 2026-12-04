@@ -56,12 +56,18 @@
    * as the total, how many, and the LAST day ("SAR 400 received after void (2 payments, last 2 Dec)").
    */
   function pavLine(o) {
+    // Money paid BEFORE the void is owed back too (Turki, Dec 4), said first; then what came after.
+    const OP = global.KhaytOrderPayment;
+    const before = OP && OP.paidBeforeVoidOf ? OP.paidBeforeVoidOf(o) : 0;
+    const lines = before > 0 ? [t('jp.pav_before_line', { amount: money(o, before) })] : [];
     const pav = o.paidAfterVoid || {};
-    const rc = Array.isArray(pav.receipts) && pav.receipts.length ? pav.receipts : [{ at: pav.at, amount: pav.amount }];
-    const total = money(o, +pav.amount || 0);
-    if (rc.length < 2) return t('jp.pav_line', { amount: total, date: day(rc[0] && rc[0].at) || '' });
-    const last = rc.map((r) => r && r.at).filter(Boolean).sort().pop();
-    return t('jp.pav_line_many', { amount: total, n: rc.length, date: day(last) || '' });
+    if (+pav.amount > 0) {
+      const rc = Array.isArray(pav.receipts) && pav.receipts.length ? pav.receipts : [{ at: pav.at, amount: pav.amount }];
+      const total = money(o, +pav.amount || 0);
+      if (rc.length < 2) lines.push(t('jp.pav_line', { amount: total, date: day(rc[0] && rc[0].at) || '' }));
+      else lines.push(t('jp.pav_line_many', { amount: total, n: rc.length, date: day(rc.map((r) => r && r.at).filter(Boolean).sort().pop()) || '' }));
+    }
+    return lines.join(' · ');
   }
 
   function moneyHtml(o, steps) {

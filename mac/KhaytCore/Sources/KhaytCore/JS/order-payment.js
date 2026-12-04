@@ -357,11 +357,28 @@
     if (!Array.isArray(orders)) throw new TypeError('owed back needs the book: pass every job (orders)');
   };
 
-  /** Receipts after the void less the refunds recorded: what was owed back BEFORE any carry. */
+  /**
+   * What the customer had paid when the invoice was voided or credited in full: OWED BACK to them
+   * too (Turki, Dec 4). `paidAtVoid`, kept by lib/invoice-reversal.js at the void; a job voided
+   * before that field existed reads it as what was paid less the receipts after the void (those
+   * are in paidAmount as well), so each sum is counted ONCE. 0 on a job that is not voided.
+   */
+  function paidBeforeVoidOf(order) {
+    if (!order || typeof order !== 'object' || !(order.voidedAt || order.creditedAt)) return 0;
+    if (order.paidAtVoid != null) return Math.max(0, cents(order.paidAtVoid));
+    const pav = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : null;
+    return Math.max(0, cents(numberOf(order.paidAmount) - (pav ? numberOf(pav.amount) : 0)));
+  }
+
+  /**
+   * Everything received on a voided job, before the void and after it, less the refunds recorded:
+   * what was owed back BEFORE any carry. A credit note does not reduce it: only a refund the shop
+   * RECORDED does (a credit note that was refunded is in `refunds`, so it is never taken twice).
+   */
   function owedBackBeforeCarries(order) {
-    const pav = order && order.paidAfterVoid;
-    if (!pav || typeof pav !== 'object') return 0;
-    return Math.max(0, cents(numberOf(pav.amount) - numberOf(pav.refunded)));
+    const pav = order && order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : null;
+    const received = paidBeforeVoidOf(order) + (pav ? numberOf(pav.amount) : 0);
+    return Math.max(0, cents(received - (pav ? numberOf(pav.refunded) : 0)));
   }
 
   // ── ONE RULE FOR BOTH SIDES: effectiveCarry (#2981 second read, Dev Hub, Dec 4) ─────────────
@@ -495,7 +512,8 @@
     if (!(amount > 0) || amount > owed + 0.005) {
       return { refused: 'bad_amount', owed, notices: [{ type: 'refused', key: 'pav.bad_amount' }], effects: [] };
     }
-    const pav = order.paidAfterVoid;
+    // A job paid only BEFORE its void has no paidAfterVoid record yet: the refund starts one.
+    const pav = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : { amount: 0 };
     const refunds = (Array.isArray(pav.refunds) ? pav.refunds : []).concat([{ amount, at: r.at || null, method: r.method || null }]);
     order.paidAfterVoid = Object.assign({}, pav, {
       refunds,
@@ -550,7 +568,7 @@
     return { removed, effects: [{ type: 'save' }, { type: 'render' }] };
   }
 
-  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries,
+  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderPayment = api;

@@ -58,6 +58,7 @@
     if (!order) return { ok: false, error: 'gone' };
     if (order.voidedAt) return { ok: false, error: 'already_voided' };
     const at = o.now;
+    keepPaidAtVoid(order);
     order.voidedAt = at;
     order.voidedReason = String(o.reason == null ? '' : o.reason).trim() || o.defaultReason || 'Voided';
     order.paymentStatus = 'voided';
@@ -80,6 +81,18 @@
       };
     }
     return { ok: true, order, waste };
+  }
+
+  /**
+   * What the customer had paid when the invoice was voided (or credited in full) is OWED BACK to
+   * them (Turki, Dec 4: lib/order-payment.js owedBackOf). Kept on the job as `paidAtVoid`, so a
+   * later "clear payment" cannot erase it, and set ONCE: money received afterwards is a receipt
+   * after the void (paidAfterVoid), never counted here as well.
+   */
+  function keepPaidAtVoid(order) {
+    if (order.voidedAt || order.creditedAt || order.paidAtVoid != null) return;
+    const paid = Math.round(num(order.paidAmount) * 100) / 100;
+    if (paid > 0) order.paidAtVoid = paid;
   }
 
   /** What has been credited on the job so far. */
@@ -113,7 +126,7 @@
     const note = { id: o.id, amount, reason: String(o.reason == null ? '' : o.reason).trim(), issuedAt: o.now };
     order.creditNotes.push(note);
     // Credited in full reads as voided for reporting (order-payment statusOf).
-    if (credited(order) >= num(order.price)) order.creditedAt = o.now;
+    if (credited(order) >= num(order.price)) { keepPaidAtVoid(order); order.creditedAt = o.now; }
     return { ok: true, order, note };
   }
 

@@ -2493,6 +2493,7 @@
   "inv.void_reason_ph": "ex. client annulé, facture en doublon…",
   "inv.already_voided": "Déjà annulée",
   "inv.paid_after_void": "Un paiement est arrivé pour une facture annulée ou créditée. Il a été enregistré ; remboursez le client ou émettez une nouvelle facture.",
+  "jp.pav_before_line": "{amount} payé avant l'annulation de la facture",
   "jp.pav_line": "{amount} payés après l’annulation de cette facture ({date}).",
   "jp.pav_line_many": "{amount} reçus après l’annulation de cette facture ({n} paiements, le dernier le {date}).",
   "jp.pav_sub": "Remboursez le client ou émettez une nouvelle facture pour le travail.",
