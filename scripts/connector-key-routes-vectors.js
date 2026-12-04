@@ -36,6 +36,10 @@ const CASES = [
     { id: 'x', url: 'http://plain.example.com/{secret.leak}', auth: { secret: 'apiKey' } }] } },
   { name: 'a placeholder that is not a key, and a broken one', manifest: { actions: [
     { id: 'y', url: 'https://api.example.org/{now.epochMs}/{secret.}/{secret.a-b}/{secret.ok_1}' }] } },
+  { name: 'a combining mark after the closing brace: still a key (code units, not characters)', manifest: { actions: [
+    { id: 'z', url: 'https://marks.example.com/x?k={secret.apiKey}\u0301&t={secret.token}' }] } },
+  { name: 'a combining mark after the slash that ends the host', manifest: { events: [
+    { event: 'order_paid', url: 'https://slash.example.com/\u0301p', auth: { secret: 'markKey' } }] } },
   { name: 'nothing to read', manifest: {} },
 ];
 

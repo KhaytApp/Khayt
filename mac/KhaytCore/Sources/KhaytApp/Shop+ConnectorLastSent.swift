@@ -37,17 +37,11 @@ extension Shop {
         if Self.countsAsSent(outcome) { noteConnectorSent(id) }
     }
 
-    /// Times for connectors no longer in the list (removed on another
-    /// computer) are dropped when the list loads. Only with a book loaded, so
-    /// an empty list from a book still opening wipes nothing.
-    func pruneConnectorSent(keeping ids: Set<String>) {
-        guard source.build != nil else { return }
-        let sent = devConnectorDefaults.dictionary(forKey: Self.connectorLastSentKey) as? [String: Double] ?? [:]
-        let kept = sent.filter { ids.contains($0.key) }
-        guard kept.count != sent.count else { return }
-        devConnectorDefaults.set(kept, forKey: Self.connectorLastSentKey)
-        connectorSentRev += 1
-    }
+    // NO PRUNING (#3010 re-check). The times are this Mac's, across every
+    // book it opens, so one book's connector list cannot say which times are
+    // stale: the sample book, a test copy, or a list that came back empty
+    // without an engine would wipe the real book's times. A connector removed
+    // on another computer leaves one small entry here, read by nobody.
 
     func connectorLastSent(_ id: String) -> Date? {
         _ = connectorSentRev   // a view that reads a time redraws when one is written

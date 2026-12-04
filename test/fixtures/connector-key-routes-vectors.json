@@ -187,6 +187,47 @@
    ]
   },
   {
+   "name": "a combining mark after the closing brace: still a key (code units, not characters)",
+   "manifest": {
+    "actions": [
+     {
+      "id": "z",
+      "url": "https://marks.example.com/x?k={secret.apiKey}́&t={secret.token}"
+     }
+    ]
+   },
+   "routes": [
+    {
+     "host": "marks.example.com",
+     "key": "apiKey"
+    },
+    {
+     "host": "marks.example.com",
+     "key": "token"
+    }
+   ]
+  },
+  {
+   "name": "a combining mark after the slash that ends the host",
+   "manifest": {
+    "events": [
+     {
+      "event": "order_paid",
+      "url": "https://slash.example.com/́p",
+      "auth": {
+       "secret": "markKey"
+      }
+     }
+    ]
+   },
+   "routes": [
+    {
+     "host": "slash.example.com",
+     "key": "markKey"
+    }
+   ]
+  },
+  {
    "name": "nothing to read",
    "manifest": {},
    "routes": []

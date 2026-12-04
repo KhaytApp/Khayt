@@ -58,12 +58,16 @@ public enum ConnectorKeyRoutes {
         return out
     }
 
-    /// `hostOf`: `^https://([^/?#{}]+)`, or nil.
+    /// `hostOf`: `^https://([^/?#{}]+)`, or nil. Read as Unicode scalars, not
+    /// Characters: a combining mark after a "/" makes one Character of the
+    /// two, and the lib's regex still stops at the "/" (#3010 re-check).
     static func host(of url: JSONValue?) -> String? {
-        let s = text(url)
-        guard s.hasPrefix("https://") else { return nil }
-        let rest = s.dropFirst("https://".count)
-        let host = rest.prefix { !"/?#{}".contains($0) }
+        let s = Array(text(url).unicodeScalars)
+        let scheme = Array("https://".unicodeScalars)
+        guard s.count > scheme.count, Array(s[0..<scheme.count]) == scheme else { return nil }
+        let stop: Set<Unicode.Scalar> = ["/", "?", "#", "{", "}"]
+        var host = String.UnicodeScalarView()
+        for c in s[scheme.count...] { if stop.contains(c) { break }; host.append(c) }
         return host.isEmpty ? nil : String(host)
     }
 
@@ -87,15 +91,26 @@ public enum ConnectorKeyRoutes {
         }
     }
 
-    /// `placeholders`: the `{a.b_c}` names in a string (`/\{([a-zA-Z0-9_.]+)\}/g`).
+    /// `placeholders`: the `{a.b_c}` names in a string (`/\{([a-zA-Z0-9_.]+)\}/g`),
+    /// walked as Unicode scalars like the regex: a combining mark after the
+    /// "}" must not hide the placeholder in front of it (#3010 re-check).
     static func placeholders(_ s: String) -> [String] {
+        let u = Array(s.unicodeScalars)
+        func name(_ c: Unicode.Scalar) -> Bool {
+            ("a"..."z").contains(c) || ("A"..."Z").contains(c) || ("0"..."9").contains(c) || c == "_" || c == "."
+        }
         var out: [String] = []
-        var i = s.startIndex
-        while let open = s[i...].firstIndex(of: "{") {
-            let after = s.index(after: open)
-            guard let close = s[after...].firstIndex(where: { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == ".")) }) else { break }
-            if s[close] == "}", close > after { out.append(String(s[after..<close])); i = s.index(after: close) }
-            else { i = after }
+        var i = 0
+        while i < u.count {
+            guard u[i] == "{" else { i += 1; continue }
+            var j = i + 1
+            while j < u.count, name(u[j]) { j += 1 }
+            if j < u.count, u[j] == "}", j > i + 1 {
+                out.append(String(String.UnicodeScalarView(u[(i + 1)..<j])))
+                i = j + 1
+            } else {
+                i += 1
+            }
         }
         return out
     }

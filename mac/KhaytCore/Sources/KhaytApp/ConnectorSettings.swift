@@ -269,10 +269,7 @@ struct ConnectorSettings: View {
         return await shop.offerConnector(data, dev: dev)
     }
 
-    private func reload() async {
-        rows = await shop.connectorRows()
-        shop.pruneConnectorSent(keeping: Set(rows.map(\.id)))
-    }
+    private func reload() async { rows = await shop.connectorRows() }
 }
 
 /// What a connector will send, and where, before it is installed: one row per

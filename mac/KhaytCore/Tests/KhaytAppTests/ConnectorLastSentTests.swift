@@ -134,16 +134,25 @@ struct ConnectorLastSentTests {
         #expect(lines.first { $0.host == "auth.example.com" }?.keys == ["API key"], "\(lines)")
     }
 
-    @Test("an empty list while no book is loaded prunes nothing")
-    func pruneNeedsABook() throws {
-        let shop = Shop()
+    @Test("book A's time survives book B (no connectors) visiting Connectors on the same Mac")
+    func anotherBookErasesNothing() async throws {
         let suite = "khayt.test.lastsent.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        shop.devConnectorDefaults = defaults
-        shop.noteConnectorSent("app.khayt.lamha")
-        shop.pruneConnectorSent(keeping: [])
-        #expect(shop.connectorLastSent("app.khayt.lamha") != nil)
+        // Book A sends.
+        let a = Shop()
+        a.devConnectorDefaults = defaults
+        let at = Date(timeIntervalSince1970: 1_796_000_000)
+        a.noteConnectorSent("app.khayt.lamha", at: at)
+        // Book B — a book with no connectors — loads its Connectors list.
+        let b = await ConnectorInstallTests.shop()
+        b.devConnectorDefaults = defaults
+        #expect(await b.connectorRows().isEmpty)
+        #expect(b.connectorLastSent("app.khayt.lamha") == at, "book B's empty list erased book A's time")
+        // And the list's reload never prunes.
+        let settings = try Self.source("ConnectorSettings.swift")
+        #expect(settings.contains("private func reload() async { rows = await shop.connectorRows() }"))
+        #expect(!(try Self.source("Shop+ConnectorLastSent.swift")).contains("func pruneConnectorSent"))
     }
 
     @Test("What it sends opens on a missing connector and on no engine with a closable note, not a spinner")
