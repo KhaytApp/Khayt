@@ -1975,15 +1975,28 @@ final class Shop {
             job.carriedFromJob = f.carriedFrom
             job.carriedAmount = f.carriedAmount ?? 0
             job.carryProblem = f.problem
+            job.paidBeforeVoid = f.paidBeforeVoid ?? 0
         }
     }
 
-    /// Whether a job holds money paid after a void or a carry at all — so a
-    /// book with neither (most) never crosses into the engine for this.
+    /// Whether a job holds money owed back after a void, or a carry, at all —
+    /// so a book with neither (most) never crosses into the engine for this.
+    /// Money paid BEFORE the void is owed back too (Turki, Dec 4): a voided or
+    /// fully credited job with anything paid holds it, record or not.
     nonisolated static func holdsAfterVoidMoney(_ row: JSONValue) -> Bool {
         guard case .object(let o) = row else { return false }
         if case .object? = o["paidAfterVoid"] { return true }
         if case .object? = o["carriedFrom"] { return true }
+        func set(_ key: String) -> Bool {
+            switch o[key] {
+            case .string(let s)?: return !s.isEmpty
+            case .bool(true)?: return true
+            case .number(let n)?: return n != 0
+            default: return false
+            }
+        }
+        guard set("voidedAt") || set("creditedAt") else { return false }
+        for key in ["paidAmount", "paidAtVoid"] { if case .number(let n)? = o[key], n > 0.004 { return true } }
         return false
     }
 

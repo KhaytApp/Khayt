@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import KhaytCore
 @testable import KhaytApp
 
 /// #2981 read (Dev Hub): a carry onto a job counts as paid only when the money
@@ -130,6 +131,20 @@ struct CarryBookGuardTests {
         }
         #expect(checked >= 8, "the scan found only \(checked) money units: has it rotted?")
         #expect(offenders.isEmpty, Comment(rawValue: "money rules called without the book in: \(offenders.sorted())"))
+    }
+
+    /// Turki, Dec 4: a voided job paid before its void owes it back with no
+    /// paid-after-void record, so the load's pass must not skip it.
+    @Test("the load crosses for a job paid only before its void")
+    func holdsPreVoidMoney() {
+        let paid: JSONValue = .object(["id": .string("B"), "paidAmount": .number(300), "voidedAt": .string("2026-12-01")])
+        #expect(Shop.holdsAfterVoidMoney(paid))
+        let credited: JSONValue = .object(["id": .string("C"), "paidAmount": .number(50), "creditedAt": .string("2026-12-01")])
+        #expect(Shop.holdsAfterVoidMoney(credited))
+        let unpaid: JSONValue = .object(["id": .string("U"), "paidAmount": .number(0), "voidedAt": .string("2026-12-01")])
+        #expect(!Shop.holdsAfterVoidMoney(unpaid))
+        let live: JSONValue = .object(["id": .string("L"), "paidAmount": .number(300)])
+        #expect(!Shop.holdsAfterVoidMoney(live))
     }
 
     @Test("the reader takes a call broken over lines whole")

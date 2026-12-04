@@ -17399,6 +17399,8 @@ public actor KhaytEngine {
         /// (`carryProblemOf`: old_missing, old_not_voided, currency, capped).
         public let carriedAmount: Double?
         public let problem: String?
+        /// Paid before the void (`paidBeforeVoidOf`): owed back too (Dec 4).
+        public var paidBeforeVoid: Double? = nil
     }
 
     /// Every job that holds money paid after a void or a carry, in ONE
@@ -17412,12 +17414,16 @@ public actor KhaytEngine {
                 if (!o || o.id == null) return;
                 var pav = o.paidAfterVoid && typeof o.paidAfterVoid === 'object';
                 var cf = o.carriedFrom && typeof o.carriedFrom === 'object';
-                if (!pav && !cf) return;
+                // Money paid BEFORE the void is owed back too (Turki, Dec 4):
+                // a voided or credited job owes back with no record at all.
+                var before = Number(P.paidBeforeVoidOf(o)) || 0;
+                if (!pav && !cf && !(before > 0)) return;
                 var inn = P.carriedInOf(o, ctx);
                 var why = cf ? P.carryProblemOf(o, rows, ctx) : null;
                 out[String(o.id)] = {
-                  owedBack: pav ? P.owedBackOf(o, rows, ctx) : 0,
-                  excess: pav ? P.carryExcessOf(o, rows, ctx) : 0,
+                  owedBack: P.owedBackOf(o, rows, ctx),
+                  excess: P.carryExcessOf(o, rows, ctx),
+                  paidBeforeVoid: before,
                   carriedIn: inn,
                   carriedFrom: cf ? String(o.carriedFrom.jobId) : null,
                   carriedAmount: cf ? (Number(o.carriedFrom.amount) || 0) : null,
@@ -17498,7 +17504,9 @@ public actor KhaytEngine {
             (function (rows, ctx) {
               var M = globalThis.KhaytOrderMoney, P = globalThis.KhaytOrderPayment, sum = 0;
               rows.forEach(function (o) {
-                if (!o || !o.paidAfterVoid) return;
+                // No record needed: money paid before the void is owed back
+                // too (Dec 4); owedBackOf is 0 on a job never voided.
+                if (!o) return;
                 var back = P.owedBackOf(o, rows, ctx);
                 if (!(back > 0)) return;
                 var b = Number(M.orderToBase(back, o, ctx));

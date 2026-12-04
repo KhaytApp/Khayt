@@ -78,6 +78,10 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// What was carried onto this job, and — when it counts for less
     /// (`carryProblemOf`) — why: old_missing, old_not_voided, currency, capped.
     var carriedAmount: Double = 0
+    /// What the customer had paid when the invoice was voided (or credited
+    /// in full) - owed back too, Turki's decision (Dec 4, #2981):
+    /// `KhaytOrderPayment.paidBeforeVoidOf`, set by `Shop.resolveCarries`.
+    var paidBeforeVoid: Double = 0
     var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double

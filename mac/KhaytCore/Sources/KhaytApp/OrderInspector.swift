@@ -409,9 +409,15 @@ struct JobDetail: View {
             // back (two computers), it says so and offers Fix.
             if job.paidAfterVoid != nil || job.carryExcess > 0.004 {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(Self.pavLine(job, words: shop.words), systemImage: "exclamationmark.triangle.fill")
+                    // Paid before the void, then what came in after it -
+                    // the desktop's order (jp.pav_before_line, Dec 4).
+                    let lines = Self.pavLines(job, words: shop.words)
+                    Label(lines[0], systemImage: "exclamationmark.triangle.fill")
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(Khayt.late)
+                    ForEach(lines.dropFirst(), id: \.self) { line in
+                        Text(line).font(.callout.weight(.semibold)).foregroundStyle(Khayt.late)
+                    }
                     if let owedBack = job.paidAfterVoid {
                         Text(shop.words.callIt("jp.pav_sub"))
                             .font(.caption).foregroundStyle(.secondary)
@@ -833,6 +839,19 @@ struct JobMachineLine: View {
 }
 
 extension JobDetail {
+    /// The money lines over the owed-back figure: paid before the void (when
+    /// anything was), then after it (when anything came in). Never empty.
+    @MainActor
+    static func pavLines(_ job: Order, words: Words) -> [String] {
+        var out: [String] = []
+        if job.paidBeforeVoid > 0.004 {
+            out.append(words.callIt("jp.pav_before_line",
+                                    ["amount": .string(Money.text(job.paidBeforeVoid, job.currency))]))
+        }
+        if job.paidAfterVoidReceived != nil || out.isEmpty { out.append(pavLine(job, words: words)) }
+        return out
+    }
+
     /// What came in after the void, said truly — the desktop's `pavLine`
     /// (#2960 final read): one receipt with its day; several as the total,
     /// how many, and the LAST day.
