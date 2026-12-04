@@ -751,6 +751,24 @@ struct WindowSheets: ViewModifier {
             .shopSheet(item: $shop.pendingHold) { AskFirst(shop: shop, subject: $0, kind: .hold) }
             .shopSheet(item: $shop.pendingCompletion) { CompletionSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingPayment) { PaymentSheet(shop: shop, subject: $0) }
+            .shopSheet(item: $shop.pendingRefundAfterVoid) { RefundAfterVoidSheet(shop: shop, subject: $0) }
+            // "New invoice" on a voided job with money still owed back: the
+            // desktop's question, in its words — the money stays owed back on
+            // the old job, so nobody records it twice.
+            .alert(shop.words.callIt("jp.pav_new_invoice"),
+                   isPresented: Binding(get: { shop.pendingReinvoice != nil },
+                                        set: { if !$0 { shop.pendingReinvoice = nil } }),
+                   presenting: shop.pendingReinvoice) { job in
+                Button(shop.words.callIt("jp.pav_new_invoice")) {
+                    shop.pendingReinvoice = nil
+                    Task { await shop.duplicateJob(job.id) }
+                }
+                .keyboardShortcut(.defaultAction)
+                Button(shop.words.callIt("common.cancel"), role: .cancel) { shop.pendingReinvoice = nil }
+            } message: { job in
+                Text(shop.words.callIt("pav.reinvoice_stays",
+                                       ["amount": .string(Money.text(job.paidAfterVoid ?? 0, job.currency))]))
+            }
             .shopSheet(item: $shop.pendingBnpl) { BnplLinkSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingShipment) { ShipSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingSend) { SendToPrinterSheet(shop: shop, subject: $0) }

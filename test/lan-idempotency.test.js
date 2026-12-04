@@ -31,6 +31,31 @@ test('applies: the four create routes, POST only', () => {
   assert.equal(I.applies('PATCH', '/api/orders'), false);
 });
 
+test('applies: the keyed actions, on ANY write method; never a read, an empty id or another path (Dec 3)', () => {
+  const keyed = ['/api/orders/A1', '/api/orders/A1/payment', '/api/orders/A1/shared', '/api/orders/A1/ship',
+    '/api/orders/A1/shipped', '/api/orders/A1/printed-outside', '/api/orders/A1/edit', '/api/orders/A1/revise',
+    '/api/waiting-list/W1/take', '/api/machines/care/T1/done', '/api/machines/care/T1/defer', '/api/suppliers'];
+  for (const p of keyed) {
+    for (const m of ['POST', 'PATCH', 'PUT', 'DELETE']) assert.equal(I.applies(m, p), true, `${m} ${p}`);
+    for (const m of ['GET', 'HEAD', 'OPTIONS']) assert.equal(I.applies(m, p), false, `${m} ${p}`);
+  }
+  for (const p of ['/api/orders//payment', '/api/orders/A1/approve', '/api/orders/A1/payment/x', '/api/waiting-list/W1',
+    '/api/machines/care/T1/other', '/api/machines/care//done', '/api/supplier', '/api/orders/A1/quote-url']) {
+    assert.equal(I.applies('POST', p), false, p);
+  }
+  // The method is in the key: a PATCH and a POST with one key are two entries.
+  assert.notEqual(I.keyOf('PATCH', '/api/orders/A1', 'k'), I.keyOf('POST', '/api/orders/A1', 'k'));
+});
+
+test('a payment sent again with its key and another amount is refused, never replayed as the first', () => {
+  const s = I.createStore({ now: () => 1000 });
+  const key = I.keyOf('POST', '/api/orders/A1/payment', 'pay-1');
+  assert.equal(s.begin('device:d', key, 'sha-of-70').state, 'new');
+  s.finish('device:d', key, 200, '{"ok":true}');
+  assert.equal(s.begin('device:d', key, 'sha-of-70').state, 'replay');
+  assert.equal(s.begin('device:d', key, 'sha-of-90').state, 'mismatch', 'a different body is refused (422)');
+});
+
 test('the store: new, in flight, replay, mismatch; scopes apart; 5xx and abort keep nothing; 10 minutes from the finish', () => {
   let t = 1000;
   const s = I.createStore({ now: () => t });
@@ -73,6 +98,45 @@ test('the store: at most `max`, the oldest finished dropped first, one in flight
   assert.equal(s.begin('pin', 'running', 'h').state, 'in-flight', 'still there');
   assert.equal(s.begin('pin', 'a', 'h').state, 'new', 'the oldest finished went');
   assert.equal(s.begin('pin', 'c', 'h').state, 'replay');
+});
+
+test('money writes: the shared vectors, and keptFor', () => {
+  for (const v of V.money) {
+    assert.equal(I.isMoney(v.method, v.path), v.money, `${v.method} ${v.path}`);
+    assert.equal(I.keptFor(v.method, v.path), v.money ? I.MONEY_TTL_MS : I.TTL_MS);
+  }
+  assert.equal(I.MONEY_TTL_MS, 48 * 60 * 60 * 1000);
+});
+
+test('the store: a payment key is kept 48 h, an ordinary one 10 minutes (#2975 read)', () => {
+  let t = 0;
+  const s = I.createStore({ now: () => t });
+  const pay = I.keyOf('POST', '/api/orders/A1/payment', 'pay-1');
+  const exp = I.keyOf('POST', '/api/expense', 'exp-1');
+  const job = I.keyOf('POST', '/api/orders', 'job-1');
+  for (const k of [pay, exp, job]) { s.begin('device:d', k, 'h'); s.finish('device:d', k, 201, k); }
+  // 11 minutes on, after an app restart: the payment and the expense replay; the job's key is gone
+  t = 11 * 60 * 1000;
+  assert.equal(s.begin('device:d', pay, 'h').state, 'replay', 'a payment retried at 11 minutes ran again');
+  assert.equal(s.begin('device:d', exp, 'h').state, 'replay');
+  assert.equal(s.begin('device:d', job, 'h').state, 'new');
+  t = I.MONEY_TTL_MS - 1;
+  assert.equal(s.begin('device:d', pay, 'h').state, 'replay');
+  t = I.MONEY_TTL_MS + 1;
+  assert.equal(s.begin('device:d', pay, 'h').state, 'new', 'kept past 48 h');
+});
+
+test('the store: money keys are their own pool, so ordinary traffic cannot push one out', () => {
+  const s = I.createStore({ now: () => 0, max: 3, moneyMax: 2 });
+  const pay = (n) => I.keyOf('POST', `/api/orders/J${n}/payment`, `p${n}`);
+  s.begin('pin', pay(1), 'h'); s.finish('pin', pay(1), 201, '1');
+  for (const k of ['a', 'b', 'c', 'd', 'e']) { s.begin('pin', k, 'h'); s.finish('pin', k, 201, k); }
+  assert.equal(s.begin('pin', pay(1), 'h').state, 'replay', 'five ordinary keys evicted a payment');
+  assert.equal(s.begin('pin', 'b', 'h').state, 'new', 'the ordinary pool kept more than its cap');
+  // and the money pool has its own cap, oldest finished first
+  for (const n of [2, 3]) { s.begin('pin', pay(n), 'h'); s.finish('pin', pay(n), 201, String(n)); }
+  assert.equal(s.begin('pin', pay(1), 'h').state, 'new', 'the money pool kept more than its cap');
+  assert.equal(s.begin('pin', pay(3), 'h').state, 'replay');
 });
 
 // ── over HTTP, on the real server ──

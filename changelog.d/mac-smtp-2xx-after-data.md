@@ -1,0 +1,1 @@
+- **Mac: an email only counts as sent when the mail server accepts it.** After the message, the Mac took any answer short of an error as "sent", so a server that replied with something other than an acceptance left the job saying "emailed" while the customer got nothing. Now only an acceptance counts, as on Windows and Linux, and anything else is reported as a failure.

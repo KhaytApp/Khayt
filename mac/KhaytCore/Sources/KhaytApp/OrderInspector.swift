@@ -400,6 +400,45 @@ struct JobDetail: View {
             // a 100 USD job as "Owed 375.00 USD".
             DetailLine(shop.words.callIt("flow.owed"), Money.text(job.owedInOwnCurrency, job.currency), strong: !job.isSettled)
             }
+            // Money that came in after the invoice was voided or credited (a
+            // pay-later or portal payment already taken): recorded, never
+            // refused (#2960), and the shop told to refund or re-invoice it.
+            // The desktop's line and its two actions (Figma 220:151 A): what
+            // came in and when, then refund it or invoice again — until a
+            // recorded refund leaves nothing owed back.
+            if job.paidAfterVoid != nil {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(shop.words.callIt("jp.pav_line", [
+                        "amount": .string(Money.text(job.paidAfterVoidReceived ?? job.paidAfterVoid ?? 0, job.currency)),
+                        "date": .string(JobPage.dayText(job.paidAfterVoidAt, words: shop.words) ?? ""),
+                    ]), systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Khayt.late)
+                    Text(shop.words.callIt("jp.pav_sub"))
+                        .font(.caption).foregroundStyle(.secondary)
+                    // What is left to hand back after recorded refunds — the
+                    // desktop's "Owed back" row (300 in, 100 refunded: 200).
+                    DetailLine(shop.words.callIt("jp.owed_back"),
+                               Money.text(job.paidAfterVoid ?? 0, job.currency), strong: true)
+                    HStack(spacing: 8) {
+                        // Recording a refund is invoicing's (`permitted("invoicing",
+                        // "edit")`): offered only to whoever may save it, so an
+                        // operator is not handed a sheet whose Save is refused.
+                        if shop.canReverseInvoices {
+                            Button(shop.words.callIt("jp.pav_refund")) {
+                                shop.pendingRefundAfterVoid = Shop.PendingHold(id: job.id, project: job.project)
+                            }
+                        }
+                        if shop.canMoveJobs {
+                            Button(shop.words.callIt("jp.pav_new_invoice")) {
+                                Task { await shop.reinvoiceAfterVoid(job.id) }
+                            }
+                        }
+                    }
+                    .controlSize(.small)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
             if shop.canMoveJobs {
                 // Where somebody is already reading what is owed. ⇧⌘P does the
                 // same thing from anywhere; this is the one place the question

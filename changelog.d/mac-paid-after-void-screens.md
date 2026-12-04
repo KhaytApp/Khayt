@@ -1,0 +1,1 @@
+- **Mac: what to do about money paid after an invoice was voided.** The job page says how much came in and when, with **Record a refund you made…** (it only records the refund; no money moves) and **New invoice**. The jobs list flags those jobs and can show only them, and the Owing report lists what is owed back to customers. It all works as in the Windows app.

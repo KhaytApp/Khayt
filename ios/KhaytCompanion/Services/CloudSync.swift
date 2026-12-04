@@ -38,6 +38,13 @@ struct CloudSync {
     let book: CompanionBook
     let engine: KhaytEngine
     var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+    /// Told which of this phone's unsent edits (`collection/id`) a pull
+    /// replaced with the cloud's copy (`BookReader.notKeptKeys`), so the phone
+    /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
+    /// the same record twice (#2933 follow-up).
+    var notKept: (Set<String>) -> Void = { _ in }
+    /// Called when a whole pull adopted ANOTHER shop over the book.
+    var switchedShop: () -> Void = {}
 
     enum Pulled: Equatable {
         /// The shop has never pushed anything to the cloud.
@@ -218,7 +225,11 @@ struct CloudSync {
             // The cut and the library copy go over the WHOLE book, off the
             // main actor (`OffMain`); this type is @MainActor.
             let store = whole.store
-            let taken = try await OffMain.run { BookScope.take(from: store, now: now) }
+            // The time log (staff pay, `BookScope.ownerOnly`) is kept only on an
+            // OWNER's phone (#2934 read): a manager's sign-in opens the whole
+            // book too, but its phone keeps what a manager's book holds.
+            let owner = s.role == "owner"
+            let taken = try await OffMain.run { BookScope.take(from: store, now: now, owner: owner) }
             // An empty copy over a book that holds something is data loss
             // whichever shop it is, so the same shop is refused it too.
             // "Empty" is the shop's core collections only (`core`): a new
@@ -228,7 +239,11 @@ struct CloudSync {
                 SyncDiagnostics.refused(.empty, cloudShopId: s.shopId, at: now)
                 return (s, .refused(.emptyShop))
             }
-            try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            let lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            // "Use this shop instead": the book is another shop's now. Edits
+            // the old shop did not keep are not this shop's to report, and
+            // the count so far goes with it (#2933 D3).
+            if override { switchedShop() } else if !lost.isEmpty { notKept(lost) }
             let book = book
             _ = try? await OffMain.run { try book.replaceLibrary(LibraryCopy.slimAll(store["printFiles"])) }
             s.seenRev = reply.rev
@@ -249,7 +264,7 @@ struct CloudSync {
         // folded in grew the cut book by everything the shop touched. Only
         // the working set and what this phone writes itself go in. The
         // library copy below takes `printFiles` from the full payloads.
-        let forBook = payloads.map { Self.within(Self.foldable, $0) }
+        let forBook = payloads.map { Self.within(Self.foldable(owner: s.role == "owner"), $0) }
         // Checked before the book is touched: changes folded into the book but
         // not the baseline would read as this phone's own, and be sent back.
         if case .unreadable = book.readBaseline() { throw CompanionBook.Failure.baselineUnreadable }
@@ -263,13 +278,28 @@ struct CloudSync {
         // swapped in only if nothing was written here while the engine folded.
         // See `CompanionBook.swap`.
         var folded: KhaytEngine.Folded?
+        var lost: Set<String> = []
+        let before = book.baseline() ?? [:]
         for _ in 1...3 {
             let local = try book.read()
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
+            // This phone's unsent edits that the cloud's newer copy replaced in
+            // the fold. With no baseline, only those noted as edited (N1).
+            var replaced: Set<String> = []
+            let only = BookReader.countable(baseline: before, held: book.baseRevs())
+            if only?.isEmpty != true {
+                let outbox = try await BookReader.outbox(engine, local: local, server: before)
+                if !outbox.isEmpty {
+                    replaced = BookReader.notKeptKeys(outbox, baseline: before, result: attempt.store, only: only)
+                }
+            }
             // A change carries the whole record, file paths and all: off again.
-            if try book.swap(from: local, to: BookScope.trimmed(attempt.store)) { folded = attempt; break }
+            if try book.swap(from: local, to: BookScope.trimmed(attempt.store)) {
+                folded = attempt; lost = replaced; break
+            }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
+        if !lost.isEmpty { notKept(lost) }
         // …and into the baseline, so none of it reads as pending.
         if let baseline = book.baseline() {
             let seen = try await engine.foldDeltas(base: baseline, deltas: forBook)
@@ -325,8 +355,9 @@ struct CloudSync {
     }
 
     /// The collections a cloud change may fold into the phone's book.
-    nonisolated static let foldable: Set<String> =
-        Set(BookScope.workingSet.map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+    nonisolated static func foldable(owner: Bool) -> Set<String> {
+        Set(BookScope.collections(owner: owner).map(\.collection)).union(BookWriter.writesOutsideWorkingSet)
+    }
 
     /// A delta payload with only the changes and deletes to `collections`.
     nonisolated static func within(_ collections: Set<String>, _ payload: [String: JSONValue]) -> [String: JSONValue] {

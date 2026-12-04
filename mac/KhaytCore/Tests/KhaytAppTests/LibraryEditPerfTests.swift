@@ -135,6 +135,9 @@ func withPerfBook(_ root: [String: JSONValue],
     let spotlight = UserDefaults.standard.object(forKey: Spotlight.defaultsKey)
     UserDefaults.standard.set(false, forKey: Spotlight.defaultsKey)
     let shop = Shop()
+    // Never a real wake that would call the real senders (#2926 read, 5):
+    // a test that wants the wakes records them itself.
+    shop.owedWakeScheduler = { _, _ in }
     do {
         await shop.load(.store(.shipped))
         try await body(shop, StoreReader.Build.shipped.storeURL)

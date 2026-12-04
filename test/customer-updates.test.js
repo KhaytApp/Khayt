@@ -242,3 +242,63 @@ test('two moves racing for one milestone send it once', async () => {
   await Promise.all([a, b]);
   assert.equal(sent.length, 1);
 });
+
+// ── the owed drain against THIS file's real send (#2913 read, Dec 3, note c) ──
+// The drain tests stub sendOwedCustomerUpdate; here the real one runs, with its real `sending`
+// set, the real log line and the real "already sent" check, against a send held mid-flight.
+
+const L = require('../lib/lan-owed.js');
+
+function drainRig(answer) {
+  const r = rig({ answer });
+  let book = {};
+  global.flushSave = async () => true;
+  global.window = { hubAPI: Object.assign(global.hubAPI, {
+    lanOwedList: async () => ({ ok: true, pending: L.pending(book), nextDueAt: L.nextDueAt(book) }),
+    lanOwedDone: async (ids) => { book = L.markDone(book, ids); return { ok: true }; },
+    lanOwedFailed: async (id, outcome) => { book = L.recordFailure(book, id, outcome, Date.now()); return { ok: true, nextDueAt: L.nextDueAt(book) }; },
+  }) };
+  global.KhaytLanOwed = L;
+  global.KhaytCustomerUpdates = CU;
+  delete require.cache[require.resolve('../renderer/lan-owed-drain.js')];
+  require('../renderer/lan-owed-drain.js');
+  return Object.assign(r, { owe: (order) => { book = L.record({}, order, [{ type: 'save' }]); }, owed: () => L.pending(book) });
+}
+
+test('real send: a manual send of the same update in flight; the owed one waits, and is done WITHOUT a second message once it went', async () => {
+  let release;
+  const gate = new Promise((res) => { release = res; });
+  const w = drainRig(async () => { await gate; return { ok: true, messageId: 'wamid.hand' }; });
+  const o = job();
+  Status.apply(o, 'pending', { now: Date.now() });
+  global.printLog = [o];
+  w.owe(o);
+  const byHand = global.sendOwedCustomerUpdate(o, { status: 'quote' });   // the desk's send, held
+  await global.drainLanOwed();
+  assert.equal(w.owed().length, 1, 'in flight elsewhere: still owed');
+  release();
+  await byHand;
+  await global.drainLanOwed();                                           // the 5 s look, by hand
+  assert.equal(w.sent.length, 1, 'one message to the customer');
+  assert.equal(global.clients[0].commLog.length, 1);
+  assert.equal(w.owed().length, 0, 'done: the log says it went');
+});
+
+test('real send: the manual send FAILS; the owed one then sends it', async () => {
+  let release;
+  const gate = new Promise((res) => { release = res; });
+  let first = true;
+  const w = drainRig(async () => { if (first) { first = false; await gate; return { ok: false, reason: 'unavailable' }; } return { ok: true, messageId: 'wamid.owed' }; });
+  const o = job();
+  Status.apply(o, 'pending', { now: Date.now() });
+  global.printLog = [o];
+  w.owe(o);
+  const byHand = global.sendOwedCustomerUpdate(o, { status: 'quote' });
+  await global.drainLanOwed();
+  release();
+  await byHand;
+  await global.drainLanOwed();
+  assert.equal(global.clients[0].commLog.length, 1, 'the customer is told once');
+  assert.equal(global.clients[0].commLog[0].messageId, 'wamid.owed');
+  assert.equal(w.owed().length, 0);
+});

@@ -54,6 +54,63 @@ struct LanIdempotencyTests {
                 "the Mac's copy of the vectors has drifted from the shared file")
     }
 
+    /// The money writes, read from the shared fixture itself (`money`), so
+    /// the Mac and `lib/lan-idempotency.js isMoney` cannot disagree.
+    @Test("money writes are the shared fixture's, and keep their key 48 h")
+    func moneyVectors() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "test/fixtures/lan-idempotency-vectors.json")
+        let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: file))
+        guard case .array(let rows)? = root["money"] else { Issue.record("no money vectors"); return }
+        #expect(rows.count >= 10)
+        for row in rows {
+            guard case .object(let o) = row, case .string(let m)? = o["method"], case .string(let p)? = o["path"],
+                  case .bool(let money)? = o["money"] else { Issue.record("bad row"); continue }
+            #expect(LanServer.isMoneyWrite(method: m, path: p) == money, Comment(rawValue: "\(m) \(p)"))
+        }
+        #expect(LanIdempotencyStore.moneyKeep == 48 * 3600)
+    }
+
+    @Test("a payment retried 11 minutes on replays; an ordinary key is gone; 48 h is the limit")
+    func moneyKeptLonger() {
+        let store = LanIdempotencyStore()
+        let t0 = Date(timeIntervalSince1970: 1_796_000_000)
+        let pay = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A1/payment", "pay-1")
+        let job = "device:d|" + LanServer.idempotencyKeyOf("POST", "/api/orders", "job-1")
+        for id in [pay, job] {
+            _ = store.begin(id, fingerprint: "f", now: t0)
+            store.finish(id, .json(200, "{}"), now: t0)
+        }
+        let later = t0.addingTimeInterval(11 * 60)
+        guard case .replay = store.begin(pay, fingerprint: "f", now: later) else {
+            Issue.record("a payment retried at 11 minutes would run again"); return
+        }
+        guard case .run = store.begin(job, fingerprint: "f", now: later) else { Issue.record("an ordinary key outlived 10 minutes"); return }
+        guard case .replay = store.begin(pay, fingerprint: "f", now: t0.addingTimeInterval(48 * 3600 - 1)) else {
+            Issue.record("forgotten before 48 h"); return
+        }
+        guard case .run = store.begin(pay, fingerprint: "f", now: t0.addingTimeInterval(48 * 3600 + 1)) else {
+            Issue.record("kept past 48 h"); return
+        }
+    }
+
+    @Test("money keys are their own pool: a full ordinary pool never pushes a payment out")
+    func moneyPool() {
+        let store = LanIdempotencyStore()
+        let t0 = Date(timeIntervalSince1970: 1_796_000_000)
+        let pay = "pin|" + LanServer.idempotencyKeyOf("POST", "/api/orders/A1/payment", "pay-1")
+        _ = store.begin(pay, fingerprint: "f", now: t0)
+        store.finish(pay, .json(200, "{}"), now: t0)
+        for i in 0...LanIdempotencyStore.cap {
+            _ = store.begin("pin|k\(i)", fingerprint: "f", now: t0)
+            store.finish("pin|k\(i)", .json(201, "{}"), now: t0)
+        }
+        #expect(store.entries[pay] != nil, "ordinary keys evicted a payment's")
+        #expect(store.entries["pin|k0"] == nil, "the ordinary pool kept more than its cap")
+        #expect(store.entries.values.filter { !$0.money }.count <= LanIdempotencyStore.cap)
+    }
+
     // MARK: - On the wire
 
     static let pin = ["x-khayt-pin": "24682468"]

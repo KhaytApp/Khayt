@@ -24,5 +24,20 @@
     { "device": { "ok": true }, "scope": "pin" },
     { "device": { "ok": true, "deviceId": "" }, "scope": "pin" },
     { "device": null, "scope": "pin" }
+  ],
+  "_moneyComment": "Dec 4 (#2975 read): a write that adds money each time it runs keeps its key 48 h (MONEY_TTL_MS), in its own pool of 500; every other key 10 minutes.",
+  "money": [
+    { "method": "POST", "path": "/api/orders/A1/payment", "money": true },
+    { "method": "PATCH", "path": "/api/orders/A1/payment", "money": true },
+    { "method": "post", "path": "/api/orders/A1/payment", "money": true },
+    { "method": "POST", "path": "/api/expense", "money": true },
+    { "method": "POST", "path": "/api/orders", "money": false },
+    { "method": "POST", "path": "/api/inventory", "money": false },
+    { "method": "POST", "path": "/api/orders/A1/ship", "money": false },
+    { "method": "POST", "path": "/api/orders/A1/edit", "money": false },
+    { "method": "POST", "path": "/api/orders/A1/payment/x", "money": false },
+    { "method": "POST", "path": "/api/orders//payment", "money": false },
+    { "method": "GET", "path": "/api/orders/A1/payment", "money": false },
+    { "method": "GET", "path": "/api/expense", "money": false }
   ]
 }

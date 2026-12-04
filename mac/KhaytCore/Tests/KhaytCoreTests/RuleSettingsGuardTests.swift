@@ -55,7 +55,7 @@ struct RuleSettingsGuardTests {
         "contentLanguages", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderFigures", "orderNextSteps", "overhead",
-        "owedByOrder", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
+        "owedBackInBase", "owedByOrder", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
         "tradeRevenue",
     ]
 
@@ -75,6 +75,8 @@ struct RuleSettingsGuardTests {
         "profitPerHour": "on every reload, but reaches 22 modules (storefront, product pricing); not read to the end",
         "lanOwedRecord": "lib/lan-owed.js record copies settings (copySettings) and returns the copy to save, with lanOwed grown",
         "lanOwedMarkDone": "lib/lan-owed.js markDone copies settings (copySettings) and returns the copy to save, with lanOwed shrunk",
+        "lanOwedRecordFailures": "lib/lan-owed.js recordFailure copies settings (mapEffect → copySettings) and returns the copy to save, with an effect's retry/failed set",
+        "lanOwedNextDueAt": "lib/lan-owed.js nextDueAt walks settings.lanOwed (pending); answers a time, saves nothing",
     ]
 
     /// Handed the whole settings because nobody has read them for this yet.

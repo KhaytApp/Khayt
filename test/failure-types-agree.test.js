@@ -2,9 +2,10 @@
 /**
  * One list of failure types, wherever it is read.
  *
- * When a print fails QC, the shop picks why from a fixed list of nine:
+ * When a print fails QC, the shop picks why from a fixed list of ten:
  * `bed_adhesion`, `nozzle_jam`, `warping`, `stringing`, `operator_error`,
- * `design_issue`, `power_failure`, `material_quality`, `other`.
+ * `design_issue`, `power_failure`, `material_quality`, `layer_shift`, `other`
+ * (`layer_shift` joined in the Dec 3 feature review, with the iPhone lane).
  *
  * That list was written out FOUR times: in `lib/qc-failure.js`, which records
  * the failure; in `lib/waste-entry.js`, which records the filament it wasted;
@@ -38,9 +39,9 @@ const WASTE = require('../lib/waste-entry.js');
 
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('the rule and the waste entry agree on the nine types, in order', () => {
+test('the rule and the waste entry agree on the ten types, in order', () => {
   assert.deepEqual(WASTE.FAILURE_TYPES, QC.FAILURE_TYPES);
-  assert.equal(QC.FAILURE_TYPES.length, 9);
+  assert.equal(QC.FAILURE_TYPES.length, 10);
   assert.equal(QC.FAILURE_TYPES[QC.FAILURE_TYPES.length - 1], 'other',
     '"other" is the default and the last resort; it belongs at the end');
 });
