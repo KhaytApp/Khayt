@@ -1,0 +1,1 @@
+- Mac: Arabic-Indic digits on invoices and documents are now written in by the app itself, so the paper is ready as soon as it is drawn, with no script run inside the page.
