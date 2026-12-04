@@ -205,7 +205,9 @@ final class InvoiceReversalTests: XCTestCase {
         XCTAssertEqual(left.count, 0, "nothing waits to be sent")
     }
 
-    /// A pull since the write has its own say: undo leaves a row it did not write.
+    /// A pull since the write has its own say: undo leaves a row it did not
+    /// write, and SAYS it did not put it back (review Dec 4, #2854 nit): the
+    /// caller must not report "nothing was changed".
     func testUndoLeavesARowThatMovedOn() async throws {
         let issued = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "")
         let w = try XCTUnwrap(issued.written)
@@ -214,7 +216,7 @@ final class InvoiceReversalTests: XCTestCase {
             o["notes"] = .string("from the Mac"); rows[0] = .object(o); root["printLog"] = .array(rows)
         }
         let moved = try book.read()["printLog"]
-        try writer.undo(w)
+        XCTAssertThrowsError(try writer.undo(w)) { XCTAssertTrue($0 is BookWriter.NotPutBack) }
         XCTAssertEqual(try book.read()["printLog"], moved)
     }
 
