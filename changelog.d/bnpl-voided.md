@@ -1,0 +1,1 @@
+- **No pay-later link for a voided invoice.** The board no longer offers the Tabby / Tamara / Stripe button on a voided or fully credited job, and the pay-later dialog says it is voided instead of "nothing owed".
