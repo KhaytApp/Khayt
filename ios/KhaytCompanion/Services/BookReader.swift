@@ -270,7 +270,7 @@ actor BookReader {
             return o
         }
         let owedBy = try await engine.owedByOrder(open.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies, orders: orders)
         func text(_ v: JSONValue?) -> String {
             if case .string(let s)? = v { return s }
             return ""
@@ -348,7 +348,8 @@ actor BookReader {
         }
         let canOwe = theirs.filter { !["quote", "cancelled"].contains(text($0["status"])) }
         let owedBy = try await engine.owedByOrder(canOwe.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies,
+                                                  orders: rows("printLog"))
         let finished: Set<String> = ["completed", "delivered", "shipped", "cancelled"]
         func job(_ o: [String: JSONValue]) -> CustomerSummary.Job {
             let jid = text(o["id"])
@@ -440,7 +441,8 @@ actor BookReader {
             if case .object(let o) = $0 { return PaymentTerms.owesAtAll(o) }
             return false
         }
-        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies)
+        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies,
+                                                  orders: orders)
         let owing = owedBy.values.filter { $0 > 0.005 }
 
         // How far back the book reaches: from the SCOPE, not from the oldest
