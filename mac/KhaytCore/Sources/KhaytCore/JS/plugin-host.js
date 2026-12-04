@@ -34,9 +34,19 @@
    * The entry once the shop has agreed to this manifest: granted exactly what
    * it was shown (`grantFor`). Installing over an existing entry keeps its
    * settings and this device's secrets, and its on/off switch.
+   *
+   * `ext.grantedAt` (v1.1): WHEN that consent was given, an ISO instant —
+   * written here and only here, the one place both apps give consent (a first
+   * install, or agreeing to an update that asks for more). Shown as the
+   * shop's local day ("Agreed on 2 Dec"). In `ext`, not beside `granted`:
+   * checkEntry refuses an unknown top-level key, so a new one would make every
+   * older build call the connector invalid (`ext` exists for exactly this).
+   * An entry made before v1.1 has none and the apps show the version alone.
+   * `nowMs` is injected for tests.
    */
-  function consentedEntry(prev, manifest) {
+  function consentedEntry(prev, manifest, nowMs) {
     const p = isObj(prev) ? prev : {};
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
     const e = {
       id: manifest.id,
       version: manifest.version,
@@ -44,6 +54,7 @@
       manifest,
       granted: M.grantFor(manifest),
       config: isObj(p.config) ? p.config : {},
+      ext: Object.assign({}, isObj(p.ext) ? p.ext : {}, { grantedAt: new Date(now).toISOString() }),
     };
     if (isObj(p.secrets)) e.secrets = p.secrets;
     return e;
@@ -208,6 +219,30 @@
     out.push(failed);
     return out.slice(-OUTBOX_CAP);
   }
+  /**
+   * HELD: an event for a connector this computer has not confirmed yet (v1.1,
+   * Dev Hub (a): nothing leaves a computer the owner has not confirmed on).
+   * It waits in the outbox WITHOUT spending a try — `held.since` is when it
+   * was first held, kept from the outbox's own copy (the caller's item need
+   * not carry it) — and is looked at again every HOLD_RECHECK_MS. Once it has
+   * waited HOLD_MS it is not dropped: it becomes failed with the reason
+   * `not_confirmed`, so the shop sees it in the failed list and can Retry
+   * after confirming. Returns `{ list, expired }`.
+   */
+  const HOLD_MS = 48 * 3600 * 1000;
+  const HOLD_RECHECK_MS = 15 * 60 * 1000;
+  function withHeld(list, item, nowMs) {
+    const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+    const prev = (Array.isArray(list) ? list : []).find((p) => isObj(p) && p.delivery === item.delivery);
+    const kept = isObj(prev) && isObj(prev.held) && Number.isFinite(Date.parse(prev.held.since)) ? prev.held.since : null;
+    const since = kept || new Date(now).toISOString();
+    const bare = Object.assign({}, item); delete bare.held; delete bare.failed;
+    if (now - Date.parse(since) >= HOLD_MS) {
+      return { list: withFailed(list, bare, new Date(now).toISOString(), 'not_confirmed'), expired: true };
+    }
+    return { list: withQueued(list, Object.assign(bare, { held: { since } }), new Date(now + HOLD_RECHECK_MS).toISOString()), expired: false };
+  }
+
   /** The shop pressed Retry: no longer failed, and due now. */
   function withRetried(list, delivery, nowIso) {
     return (Array.isArray(list) ? list : []).map((p) => {
@@ -361,7 +396,7 @@
     consentedEntry, updatedEntry, withEntry, withoutEntry, stateOf, liveEntries,
     actionsFor, eventTargets, fieldsFor, coerceField, withFieldValues, missingSecrets, labelOf, deliveryId,
     phoneRecord, withConfig, withQueued, withoutQueued, dueQueued, OUTBOX_CAP,
-    withFailed, withRetried, failedQueued,
+    withFailed, withRetried, failedQueued, withHeld, HOLD_MS, HOLD_RECHECK_MS,
     refreshTargets, refreshDue, refreshJobs, isOpenJob,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

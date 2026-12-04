@@ -1,0 +1,100 @@
+'use strict';
+/**
+ * Connectors v1.1, gap 3 (Figma 283:221 B/E) and grantedAt:
+ *  - consent records WHEN it was given (grantedAt), at the one place both
+ *    apps give it, and keeps it through auto-updates and Revert;
+ *  - each device confirms before its own first send, on one canonical form of
+ *    the grant (grantCanonical — the string the iPhone has hashed since v1);
+ *  - an event for a connector this computer has not confirmed waits without
+ *    spending a try, and after 48 h becomes a failed `not_confirmed` entry,
+ *    never vanishing (Dev Hub (a)).
+ */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const M = require('../lib/plugin-manifest.js');
+const H = require('../lib/plugin-host.js');
+const U = require('../lib/plugin-update.js');
+
+const LAMHA = require('../plugins/samples/lamha-shipping.json');
+const T0 = Date.parse('2026-12-02T09:14:00.000Z');
+
+test('consent writes grantedAt, once, at the injected clock', () => {
+  const e = H.consentedEntry(null, LAMHA, T0);
+  assert.equal(e.ext.grantedAt, '2026-12-02T09:14:00.000Z');
+  // In `ext`, so an older build's checkEntry still accepts the entry.
+  assert.equal(M.checkEntry(e).ok, true);
+  assert.deepEqual(e.granted, M.grantFor(LAMHA));
+  // Installing over it again is a new consent: a new time.
+  const again = H.consentedEntry(e, LAMHA, T0 + 3600e3);
+  assert.equal(again.ext.grantedAt, '2026-12-02T10:14:00.000Z');
+  // An entry from before v1.1 has none, and nothing invents one.
+  const old = Object.assign({}, e); delete old.ext;
+  assert.equal(H.updatedEntry(old, LAMHA).ext, undefined);
+  // Without a clock it still records the moment (the app's own Date.now()).
+  assert.ok(Number.isFinite(Date.parse(H.consentedEntry(null, LAMHA).ext.grantedAt)));
+  // Anything else already in ext is kept.
+  assert.equal(H.consentedEntry(Object.assign({}, e, { ext: { other: 1 } }), LAMHA, T0).ext.other, 1);
+});
+
+test('grantCanonical: version, fields, domains, scopes — sorted, so order never matters', () => {
+  const g = M.grantFor(LAMHA);
+  const c = M.grantCanonical(g);
+  assert.match(c, /^v=1\.1\.1\|f=[^|]*\|d=app\.lamha\.sa\|s=fields\.write$/);
+  const shuffled = Object.assign({}, g, { fields: g.fields.slice().reverse() });
+  assert.equal(M.grantCanonical(shuffled), c);
+  // A wider grant reads differently: every device asks again.
+  const wider = Object.assign({}, g, { domains: g.domains.concat(['api.example.com']) });
+  assert.notEqual(M.grantCanonical(wider), c);
+  // No grant matches no confirmation.
+  assert.equal(M.grantCanonical(null), '');
+  assert.equal(M.grantCanonical(undefined), '');
+});
+
+test('a held event waits without spending a try, and keeps when it was first held', () => {
+  const item = { delivery: 'd1', id: LAMHA.id, event: 'order_shipped', orderId: 'J1', attempt: 1 };
+  const first = H.withHeld([], item, T0);
+  assert.equal(first.expired, false);
+  assert.equal(first.list.length, 1);
+  assert.equal(first.list[0].attempt, 1, 'a held event spent a try');
+  assert.equal(first.list[0].held.since, '2026-12-02T09:14:00.000Z');
+  assert.equal(first.list[0].nextAttemptAt, new Date(T0 + H.HOLD_RECHECK_MS).toISOString());
+  // Due again after the recheck, but not before.
+  assert.equal(H.dueQueued(first.list, T0 + 60e3).length, 0);
+  assert.equal(H.dueQueued(first.list, T0 + H.HOLD_RECHECK_MS).length, 1);
+  // Held again later: the FIRST time is kept, even though the caller's item
+  // does not carry it (the Mac's queue struct does not).
+  const later = H.withHeld(first.list, item, T0 + 6 * 3600e3);
+  assert.equal(later.list[0].held.since, '2026-12-02T09:14:00.000Z');
+  assert.equal(later.list.length, 1);
+});
+
+test('held for 48 h: failed as not_confirmed, shown, never dropped', () => {
+  const item = { delivery: 'd1', id: LAMHA.id, event: 'order_shipped', orderId: 'J1', attempt: 1 };
+  const held = H.withHeld([], item, T0).list;
+  const expired = H.withHeld(held, item, T0 + H.HOLD_MS);
+  assert.equal(expired.expired, true);
+  const failed = H.failedQueued(expired.list);
+  assert.equal(failed.length, 1);
+  assert.equal(failed[0].failed.message, 'not_confirmed');
+  assert.equal(failed[0].held, undefined);
+  assert.equal(H.dueQueued(expired.list, T0 + H.HOLD_MS * 2).length, 0, 'a failed event is never due on its own');
+  // Retry, once confirmed, makes it due again.
+  const retried = H.withRetried(expired.list, 'd1', new Date(T0 + H.HOLD_MS).toISOString());
+  assert.equal(H.dueQueued(retried, T0 + H.HOLD_MS).length, 1);
+});
+
+test('an update the shop agrees to records a new grantedAt; Revert gives back the old one', () => {
+  const v1 = H.consentedEntry(null, LAMHA, T0);
+  const wider = JSON.parse(JSON.stringify(LAMHA));
+  wider.version = '1.2.0';
+  wider.domains = wider.domains.concat(['api.example.com']);
+  const settings = { plugins: [v1], connectorUpdates: { connectors: { [LAMHA.id]: {
+    pending: { version: '1.2.0', manifest: wider, diff: {}, offeredAt: '2026-12-03T00:00:00.000Z' } } } } };
+  const agreed = U.agree(settings, LAMHA.id, { nowMs: T0 + 86400e3 });
+  assert.equal(agreed.ok, true);
+  const now = agreed.settings.plugins.find((p) => p.id === LAMHA.id);
+  assert.equal(now.ext.grantedAt, '2026-12-03T09:14:00.000Z');
+  const back = U.revert(agreed.settings, LAMHA.id);
+  assert.equal(back.ok, true);
+  assert.equal(back.settings.plugins.find((p) => p.id === LAMHA.id).ext.grantedAt, '2026-12-02T09:14:00.000Z');
+});
