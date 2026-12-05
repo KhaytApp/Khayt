@@ -29,20 +29,57 @@ struct ConnectorConfirmTests {
         try await body(shop)
     }
 
-    @Test("this Mac confirms once; a grant that asks for more asks again; removing forgets")
+    @Test("this Mac confirms once; the same grant reordered or narrowed stays confirmed; a wider one asks again; removing forgets")
     func confirmPerMac() async throws {
         try await Self.withDefaults { shop in
-            let e = Self.entry()
+            let e = Self.entry(fields: ["order.number", "customer.phone", "order.total"])
             #expect(!(await shop.connectorConfirmed(e)), "confirmed before anyone said yes")
             await shop.confirmConnector(e)
             #expect(await shop.connectorConfirmed(e))
-            // The same grant, its lists in another order: still confirmed (sorted canonical).
-            #expect(await shop.connectorConfirmed(Self.entry(fields: ["order.number"])))
+            // The same grant, its list really in another order.
+            #expect(await shop.connectorConfirmed(Self.entry(fields: ["order.total", "order.number", "customer.phone"])))
+            // An update that NARROWS (grantAfterAuto): a new version, one field fewer — still this Mac's yes.
+            #expect(await shop.connectorConfirmed(Self.entry(fields: ["order.number", "order.total"], version: "1.1.0")))
             // Widened: one more field. This Mac is asked again.
-            #expect(!(await shop.connectorConfirmed(Self.entry(fields: ["order.number", "customer.phone"]))))
+            #expect(!(await shop.connectorConfirmed(Self.entry(fields: ["order.number", "customer.phone", "order.total", "customer.email"]))))
             shop.forgetConnectorConfirmation("com.example.courier")
             #expect(!(await shop.connectorConfirmed(e)))
         }
+    }
+
+    @Test("a yes is this BOOK's: the same connector in another book on this Mac asks again")
+    func confirmPerBook() async throws {
+        let suite = "khayt.test.confirm.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let e = Self.entry()
+        try await withPerfBook(PerfBook.synthesize(models: 0)) { shop, _ in
+            shop.devConnectorDefaults = defaults
+            await shop.confirmConnector(e)
+            #expect(await shop.connectorConfirmed(e))
+        }
+        let other = Shop()                 // another book (here: none), the same Mac
+        other.devConnectorDefaults = defaults
+        #expect(!(await other.connectorConfirmed(e)), "one book's yes covered another's")
+        // Nothing in preferences names the book's path.
+        let stored = "\(defaults.dictionary(forKey: Shop.connectorConfirmedKey) ?? [:])"
+        #expect(!stored.contains("/"), Comment(rawValue: stored))
+    }
+
+    @Test("yeses: this book's for connectors it no longer has go; the newest are kept, the rest go")
+    func yesesPruned() {
+        let book = "aaaa", other = "bbbb"
+        var all: [String: [String: Any]] = [:]
+        all[book + "|kept"] = ["grant": "{}", "at": 5.0]
+        all[book + "|gone"] = ["grant": "{}", "at": 6.0]
+        all[other + "|gone"] = ["grant": "{}", "at": 1.0]        // another book's: not this book's to judge
+        let pruned = Shop.prunedYeses(all, book: book, live: ["kept"])
+        #expect(Set(pruned.keys) == [book + "|kept", other + "|gone"])
+        var many: [String: [String: Any]] = [:]
+        for i in 0..<(Shop.connectorConfirmedKept + 5) { many["\(other)|c\(i)"] = ["grant": "{}", "at": Double(i)] }
+        let capped = Shop.prunedYeses(many, book: book, live: [])
+        #expect(capped.count == Shop.connectorConfirmedKept)
+        #expect(capped[other + "|c0"] == nil && capped["\(other)|c\(Shop.connectorConfirmedKept + 4)"] != nil, "not the oldest that went")
     }
 
     @Test("an entry with no grant is never confirmed")

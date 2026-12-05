@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SwiftUI
 import KhaytCore
 
@@ -13,36 +14,77 @@ import KhaytCore
 /// failed "Not sent: this computer wasn't confirmed"; refresh does not run.
 /// Installing or agreeing on this Mac is this Mac's yes, given there and then.
 extension Shop {
-    nonisolated static let connectorConfirmedKey = "KhaytConnectorConfirmed"
+    /// Where this Mac keeps its yeses: book × connector → the grant it said
+    /// yes to and when (#3020 review 13). "2": the v1 store, keyed by connector
+    /// alone, let one book's yes cover another book's same connector; it is
+    /// not read, so each book asks once.
+    nonisolated static let connectorConfirmedKey = "KhaytConnectorConfirmed2"
+    nonisolated static let connectorConfirmedOldKey = "KhaytConnectorConfirmed"
+    /// The most yeses kept across every book, newest first.
+    nonisolated static let connectorConfirmedKept = 200
+
+    /// This book, as the key's first half: a hash of its path, so no path is
+    /// kept in preferences. Two books never share a yes.
+    var connectorBookKey: String {
+        let path = source.build?.storeURL.standardizedFileURL.path ?? ""
+        return SHA256.hash(data: Data(path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func connectorConfirmedKey(_ id: String) -> String { connectorBookKey + "|" + id }
+
+    var connectorYeses: [String: [String: Any]] {
+        devConnectorDefaults.dictionary(forKey: Self.connectorConfirmedKey) as? [String: [String: Any]] ?? [:]
+    }
 
     /// A connector's grant, in the form every device confirms.
     func connectorCanonical(_ entry: JSONValue) async -> String {
         ConnectorOutbox.grantCanonical(Self.object(entry)["granted"] ?? .null)
     }
 
-    /// Whether THIS Mac has confirmed what the connector now sends. A
+    /// Whether THIS Mac, for THIS book, has said yes to what the connector now
+    /// sends: its grant asks for no more than the one confirmed (`grantWithin`
+    /// — an update that narrows keeps the yes, one that widens asks again). A
     /// developer connector lives on this Mac only and was agreed here.
     func connectorConfirmed(_ entry: JSONValue) async -> Bool {
         guard let id = Shop.plainString(Self.object(entry)["id"]) else { return false }
         if isDevConnector(id) { return true }
-        let canonical = await connectorCanonical(entry)
-        guard !canonical.isEmpty else { return false }
-        let mine = devConnectorDefaults.dictionary(forKey: Self.connectorConfirmedKey) as? [String: String] ?? [:]
-        return mine[id] == canonical
+        let grant = Self.object(entry)["granted"] ?? .null
+        guard !ConnectorOutbox.grantCanonical(grant).isEmpty,
+              let text = connectorYeses[connectorConfirmedKey(id)]?["grant"] as? String,
+              let saved = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) else { return false }
+        return ConnectorOutbox.grantWithin(grant, saved)
     }
 
-    /// This Mac says yes to what the connector sends now.
+    /// This Mac says yes, for this book, to what the connector sends now; what
+    /// waited for it goes now. Yeses for connectors no longer in this book go,
+    /// and at most `connectorConfirmedKept` are kept.
     func confirmConnector(_ entry: JSONValue) async {
         guard let id = Shop.plainString(Self.object(entry)["id"]) else { return }
-        let canonical = await connectorCanonical(entry)
-        guard !canonical.isEmpty else { return }
-        var mine = devConnectorDefaults.dictionary(forKey: Self.connectorConfirmedKey) as? [String: String] ?? [:]
-        mine[id] = canonical
-        devConnectorDefaults.set(mine, forKey: Self.connectorConfirmedKey)
+        let grant = Self.object(entry)["granted"] ?? .null
+        guard !ConnectorOutbox.grantCanonical(grant).isEmpty,
+              let data = try? JSONEncoder().encode(grant), let text = String(data: data, encoding: .utf8) else { return }
+        var mine = connectorYeses
+        mine[connectorConfirmedKey(id)] = ["grant": text, "at": Date().timeIntervalSince1970]
+        let live = Set(await liveConnectors().compactMap { Shop.plainString(Self.object($0)["id"]) }).union([id])
+        devConnectorDefaults.set(Self.prunedYeses(mine, book: connectorBookKey, live: live), forKey: Self.connectorConfirmedKey)
+        devConnectorDefaults.removeObject(forKey: Self.connectorConfirmedOldKey)
         devConnectorsRev += 1
         // What waited for this yes goes now, not when its hold runs out.
         await releaseHeldConnectorEvents(id)
         await retryDueConnectorEvents()
+    }
+
+    /// This book's yeses for connectors it no longer has go; then the newest
+    /// `connectorConfirmedKept` of all books' are kept.
+    nonisolated static func prunedYeses(_ all: [String: [String: Any]], book: String, live: Set<String>) -> [String: [String: Any]] {
+        let mine = all.filter { key, _ in
+            guard key.hasPrefix(book + "|") else { return true }
+            return live.contains(String(key.dropFirst(book.count + 1)))
+        }
+        guard mine.count > connectorConfirmedKept else { return mine }
+        let newest = mine.sorted { ($0.value["at"] as? Double ?? 0) > ($1.value["at"] as? Double ?? 0) }
+            .prefix(connectorConfirmedKept)
+        return Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
     }
 
     /// Every event held for `id` becomes due now (`withHeldDue`). One write,
@@ -70,8 +112,8 @@ extension Shop {
     }
 
     func forgetConnectorConfirmation(_ id: String) {
-        var mine = devConnectorDefaults.dictionary(forKey: Self.connectorConfirmedKey) as? [String: String] ?? [:]
-        guard mine.removeValue(forKey: id) != nil else { return }
+        var mine = connectorYeses
+        guard mine.removeValue(forKey: connectorConfirmedKey(id)) != nil else { return }
         devConnectorDefaults.set(mine, forKey: Self.connectorConfirmedKey)
     }
 

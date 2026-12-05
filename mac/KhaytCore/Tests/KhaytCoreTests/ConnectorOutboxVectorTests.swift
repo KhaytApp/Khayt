@@ -55,8 +55,12 @@ struct ConnectorOutboxVectorTests {
         }
         // A rule added to the fixture with no Swift beside it fails here.
         let ported: Set<String> = ["withQueued", "withoutQueued", "withFailed", "withRetried", "failedQueued", "dueQueued",
-                                   "withHeld", "withHeldDue", "grantCanonical", "dateParse"]
+                                   "withHeld", "withHeldDue", "grantCanonical", "grantWithin", "dateParse"]
         #expect(Set(c.keys).subtracting(ported).isEmpty, "not ported: \(Set(c.keys).subtracting(ported))")
+        for k in c["grantWithin"] ?? [] {
+            #expect(.bool(ConnectorOutbox.grantWithin(k["next"] ?? .null, k["confirmed"] ?? .null)) == k["out"],
+                    "grantWithin: \(Self.str(k["name"]))")
+        }
         for k in c["grantCanonical"] ?? [] {
             #expect(.string(ConnectorOutbox.grantCanonical(k["granted"] ?? .null)) == k["out"], "grantCanonical: \(Self.str(k["name"]))")
         }

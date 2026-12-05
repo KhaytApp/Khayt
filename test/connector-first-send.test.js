@@ -119,3 +119,17 @@ test('confirming makes every event held for that connector due now, nothing else
   assert.equal(out[0].attempt, 1, 'a try was spent');
   assert.deepEqual(out.slice(1), [other, failed, plain]);
 });
+
+test('grantWithin: a narrower grant keeps a device\'s yes, a wider one asks again', () => {
+  const g = { version: '1', fields: ['a', 'b'], domains: ['x.example'], scopes: ['fields.write'], routes: ['x.example a', 'x.example b'], refresh: 30 };
+  assert.equal(M.grantWithin(g, g), true);
+  assert.equal(M.grantWithin(Object.assign({}, g, { version: '2', fields: ['a'], routes: ['x.example a'] }), g), true, 'a narrower update asked again');
+  assert.equal(M.grantWithin(Object.assign({}, g, { refresh: 60 }), g), true, 'refreshing less often is narrower');
+  assert.equal(M.grantWithin(Object.assign({}, g, { refresh: undefined }), g), true);
+  assert.equal(M.grantWithin(Object.assign({}, g, { refresh: 15 }), g), false, 'refreshing more often is wider');
+  assert.equal(M.grantWithin(g, Object.assign({}, g, { refresh: undefined })), false, 'a refresh where there was none is wider');
+  assert.equal(M.grantWithin(Object.assign({}, g, { fields: ['a', 'b', 'c'] }), g), false);
+  assert.equal(M.grantWithin(Object.assign({}, g, { routes: g.routes.concat(['x.example secret:KEY']) }), g), false, 'a key to a host is wider');
+  assert.equal(M.grantWithin(null, g), false);
+  assert.equal(M.grantWithin(g, null), false);
+});

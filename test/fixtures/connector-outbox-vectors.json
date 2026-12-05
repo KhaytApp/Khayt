@@ -2985,6 +2985,571 @@
     "out": []
    }
   ],
+  "grantWithin": [
+   {
+    "name": "the same",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": true
+   },
+   {
+    "name": "narrower, new version",
+    "next": {
+     "version": "2",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": true
+   },
+   {
+    "name": "empty lists",
+    "next": {
+     "version": "3"
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": true
+   },
+   {
+    "name": "one more field",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b",
+      "c"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
+    "name": "one more domain",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
+    "name": "one more scope",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write",
+      "jobs.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
+    "name": "a key to a host",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b",
+      "x.example secret:KEY"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
+    "name": "refresh less often",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 60
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": true
+   },
+   {
+    "name": "refresh more often",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 15
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
+    "name": "no refresh now",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ]
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": true
+   },
+   {
+    "name": "a refresh where there was none",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ]
+    },
+    "out": false
+   },
+   {
+    "name": "refresh not whole reads none",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 7.5
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 0
+    },
+    "out": true
+   },
+   {
+    "name": "non-strings ignored",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      7,
+      null
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": true
+   },
+   {
+    "name": "lists not lists",
+    "next": {
+     "version": "1",
+     "fields": "a"
+    },
+    "confirmed": {
+     "version": "1"
+    },
+    "out": true
+   },
+   {
+    "name": "no next",
+    "next": null,
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
+    "name": "no confirmed",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example b"
+     ],
+     "refresh": 30
+    },
+    "confirmed": null,
+    "out": false
+   }
+  ],
   "grantCanonical": [
    {
     "name": "sorted lists",

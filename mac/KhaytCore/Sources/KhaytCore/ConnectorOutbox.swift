@@ -117,6 +117,29 @@ public enum ConnectorOutbox {
         })
     }
 
+    /// `grantWithin(next, confirmed)`: `next` asks for no more than
+    /// `confirmed` — every field, domain, scope and route in it, and no more
+    /// frequent refresh (none, or every as many minutes or more). The version
+    /// is not compared. False when either is not an object.
+    public static func grantWithin(_ next: JSONValue, _ confirmed: JSONValue) -> Bool {
+        guard case .object(let n) = next, case .object(let c) = confirmed else { return false }
+        func list(_ g: [String: JSONValue], _ k: String) -> [String] {
+            guard case .array(let a)? = g[k] else { return [] }
+            return a.compactMap { if case .string(let s) = $0 { return s }; return nil }
+        }
+        for k in ["fields", "domains", "scopes", "routes"] {
+            let have = Set(list(c, k))
+            if !list(n, k).allSatisfy(have.contains) { return false }
+        }
+        func every(_ g: [String: JSONValue]) -> Double {
+            guard case .number(let r)? = g["refresh"], r.isFinite, r == r.rounded(.towardZero),
+                  abs(r) <= 9_007_199_254_740_991, r > 0 else { return 0 }
+            return r
+        }
+        if every(n) > 0 && (every(c) == 0 || every(n) < every(c)) { return false }
+        return true
+    }
+
     /// `grantCanonical(granted)`, form 'g2': the netstring list of ['g2',
     /// version, n, ...fields, n, ...domains, n, ...scopes, n, ...routes,
     /// refresh], each part as its UTF-16 length, ':', the part — what a device

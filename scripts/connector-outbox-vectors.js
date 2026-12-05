@@ -58,6 +58,27 @@ const cases = {
     { name: 'another connector, failed, or not held: untouched', list: [item('a', { id: 'other', held: { since: '2026-12-04T10:00:00.000Z' } }), item('b', { id: 'com.example.a', held: { since: 'x' }, failed: { at: 'x', message: 'not_confirmed' } }), item('c', { id: 'com.example.a' }), 'junk', null], id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
     { name: 'not a list', list: null, id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
   ].map((c) => ({ ...c, out: H.withHeldDue(c.list, c.id, c.nowIso) })),
+  grantWithin: (() => {
+    const g = { version: '1', fields: ['a', 'b'], domains: ['x.example'], scopes: ['fields.write'], routes: ['x.example a', 'x.example b'], refresh: 30 };
+    return [
+      { name: 'the same', next: g, confirmed: g },
+      { name: 'narrower, new version', next: { ...g, version: '2', fields: ['a'], routes: ['x.example a'] }, confirmed: g },
+      { name: 'empty lists', next: { version: '3' }, confirmed: g },
+      { name: 'one more field', next: { ...g, fields: ['a', 'b', 'c'] }, confirmed: g },
+      { name: 'one more domain', next: { ...g, domains: ['x.example', 'y.example'] }, confirmed: g },
+      { name: 'one more scope', next: { ...g, scopes: ['fields.write', 'jobs.write'] }, confirmed: g },
+      { name: 'a key to a host', next: { ...g, routes: [...g.routes, 'x.example secret:KEY'] }, confirmed: g },
+      { name: 'refresh less often', next: { ...g, refresh: 60 }, confirmed: g },
+      { name: 'refresh more often', next: { ...g, refresh: 15 }, confirmed: g },
+      { name: 'no refresh now', next: { ...g, refresh: undefined }, confirmed: g },
+      { name: 'a refresh where there was none', next: g, confirmed: { ...g, refresh: undefined } },
+      { name: 'refresh not whole reads none', next: { ...g, refresh: 7.5 }, confirmed: { ...g, refresh: 0 } },
+      { name: 'non-strings ignored', next: { ...g, fields: ['a', 7, null] }, confirmed: g },
+      { name: 'lists not lists', next: { version: '1', fields: 'a' }, confirmed: { version: '1' } },
+      { name: 'no next', next: null, confirmed: g },
+      { name: 'no confirmed', next: g, confirmed: null },
+    ].map((c) => ({ ...c, out: M.grantWithin(c.next, c.confirmed) }));
+  })(),
   grantCanonical: [
     { name: 'sorted lists', granted: { version: '1.2.0', fields: ['order.number', 'customer.phone'], domains: ['b.example', 'a.example'], scopes: ['fields.write'] } },
     { name: 'non-strings dropped, missing lists empty', granted: { version: 3, fields: ['x', 7, null] } },
