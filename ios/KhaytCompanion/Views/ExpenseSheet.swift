@@ -41,6 +41,10 @@ struct ExpenseSheet: View {
     /// The code that filled the form, read again once its seller is a supplier.
     @State private var readCode: String?
     @State private var addingSupplier = false
+    /// The receipt's real date, picked when the one it carries is not a real
+    /// day (`2026-02-31`). Empty until picked: never today by default (frame 345:1037).
+    @State private var pickedDay: Date?
+    @State private var choosingDay = false
     /// Simple's line under the sheet: this month's spending. Nil in
     /// Professional, and when the book holds no expenses.
     @State private var monthSpend: MonthSpend.Total?
@@ -56,8 +60,11 @@ struct ExpenseSheet: View {
     /// An amount and a category: a receipt fills the first and never the
     /// second, because it does not say what the money was for.
     private var canSave: Bool {
-        PhoneCalculator.number(amount) > 0 && !category.isEmpty
+        PhoneCalculator.number(amount) > 0 && !category.isEmpty && (!needsDay || pickedDay != nil)
     }
+
+    /// The receipt read carries a date that is not a real day.
+    private var needsDay: Bool { fromReceipt.map { BookWriter.needsRealDay($0.draft.date) } ?? false }
 
     /// The QR route needs the book: the shared rule and the shop's suppliers live there.
     private var canReadReceipts: Bool { api.holdsBook && api.reader != nil }
@@ -67,6 +74,7 @@ struct ExpenseSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if canReadReceipts { receiptQRCard }
+                    if needsDay { receiptDateCard }
                     V2FieldCard {
                         V2Field(label: L10n.tr("exp.amount")) {
                             TextField(L10n.tr("exp.amount"), text: $amount, prompt: Text(verbatim: "0.00"))
@@ -113,6 +121,10 @@ struct ExpenseSheet: View {
                 }
             }
             .sheet(isPresented: $showCamera) { LabelCameraPicker(image: $receipt) }
+            .sheet(isPresented: $choosingDay) {
+                ReceiptDayChooser(start: pickedDay) { pickedDay = $0 }
+                    .presentationDetents([.medium, .large])
+            }
             .sheet(isPresented: $scanningQR) {
                 LabelScanner(title: L10n.tr("exp.qr.title"), hint: L10n.tr("exp.qr.hint")) { code in
                     Task { await read([code]) }
@@ -157,6 +169,40 @@ struct ExpenseSheet: View {
             .foregroundStyle(KhaytDesign.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 4)
+    }
+
+    // MARK: - A receipt date that is not a real day (frames 345:1037, 345:1059)
+
+    private var receiptDateCard: some View {
+        let missing = pickedDay == nil
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.tr("exp.date.label"))
+                .font(.khayt(12, .semibold, relativeTo: .caption))
+                .foregroundStyle(missing ? KhaytDesign.late : KhaytDesign.textDim)
+            if missing {
+                Text(L10n.tr(fromReceipt.flatMap { BookWriter.dayProblem($0.draft.date) } == .future
+                             ? "exp.date.future" : "exp.date.not_real"))
+                    .font(.khayt(14, .medium, relativeTo: .subheadline))
+                    .foregroundStyle(KhaytDesign.late)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button { choosingDay = true } label: {
+                // The day as the receipt line writes one (yyyy-MM-dd, Gregorian).
+                Text(pickedDay.map { Self.isolated(BookWriter.localDay($0)) } ?? L10n.tr("exp.date.choose"))
+                    .font(.khayt(15, .semibold, relativeTo: .body))
+                    .foregroundStyle(KhaytDesign.brand)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(KhaytDesign.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(missing ? KhaytDesign.late.opacity(0.06) : .clear, in: RoundedRectangle(cornerRadius: 14))
+        .card()
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(missing ? KhaytDesign.late : .clear, lineWidth: 1.5))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - The receipt's QR
@@ -271,6 +317,7 @@ struct ExpenseSheet: View {
 
     private func apply(_ d: KhaytEngine.ReceiptDraft) {
         fromReceipt = d
+        pickedDay = nil
         receiptSays = nil
         amount = Self.halala(d.draft.amount)
         vatAmount = Self.halala(d.draft.vatAmount)
@@ -351,7 +398,9 @@ struct ExpenseSheet: View {
         )
         if let d = fromReceipt {
             payload.vatAmount = reclaimsTax ? PhoneCalculator.number(vatAmount) : 0
-            payload.date = d.draft.date
+            // A date that is not a real day is replaced only by the one the
+            // person picked, never by today (`BookWriter.expenseDay`).
+            payload.date = needsDay ? pickedDay.map { BookWriter.localDay($0) } : d.draft.date
             payload.receiptRef = d.draft.receiptRef
         }
         do {
@@ -387,5 +436,32 @@ struct ExpenseSheet: View {
         let renderer = UIGraphicsImageRenderer(size: size)
         let shrunk = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
         return shrunk.jpegData(compressionQuality: quality)
+    }
+}
+
+/// Picks a receipt's real date: up to today, and only what is confirmed with
+/// "Use this date" is kept, so nothing is chosen by just opening it.
+struct ReceiptDayChooser: View {
+    let start: Date?
+    let chosen: (Date) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var day = Date()
+
+    var body: some View {
+        NavigationStack {
+            DatePicker(L10n.tr("exp.date.label"), selection: $day, in: ...Date(), displayedComponents: .date)
+                .environment(\.calendar, Calendar(identifier: .gregorian))
+                .datePickerStyle(.graphical)
+                .padding(16)
+                .navigationTitle(L10n.tr("exp.date.label"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(L10n.tr("common.cancel")) { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.tr("exp.date.use")) { chosen(day); dismiss() }
+                    }
+                }
+                .onAppear { if let start { day = start } }
+        }
     }
 }

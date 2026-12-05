@@ -1952,3 +1952,10 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "只有店主的手机可以执行此操作：Mac 只接受店主手机的此类更改，或请在 Mac 上操作。未做任何更改。";
+"expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
+"exp.date.label" = "收据日期";
+"exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";
+"exp.date.choose" = "选择日期";
+"exp.date.use" = "使用此日期";
+"exp.date.future" = "这个日期在未来。请选择收据的日期。";
+"expense.refused.future_date" = "这个日期在未来。请选择收据的日期。没有保存任何内容。";
