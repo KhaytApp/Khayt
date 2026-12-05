@@ -4061,8 +4061,9 @@ extension Shop {
             for case .object(let d) in deltas where d["collection"] == .string("expenses") {
                 guard case .object(let rec)? = d["record"], case .string(let id)? = rec["id"], !id.isEmpty else { continue }
                 if let mine = held[id] {
-                    take(id, ExpenseRefusals.edit(expense: mine, input: .object(rec), settings: settings,
-                                                  settingsLoaded: nil, expenses: all))
+                    if let r = rawEditRefusal(mine: mine, rec: rec, settings: settings, all: all) {
+                        out.append(RefusedExpense(id: id, reason: r.refused, period: r.period))
+                    }
                 } else {
                     take(id, ExpenseRefusals.add(day: rec["date"], settings: settings))
                 }
@@ -4075,6 +4076,42 @@ extension Shop {
             }
         }
         return out
+    }
+
+    /// A phone's EDIT of an expense, judged on the record the fold will STORE
+    /// (#3061 review 1): `applyDeltas` keeps the phone's record verbatim and the
+    /// VAT return reads its raw `date`, `amount` and `vatAmount`, so a form-merge
+    /// judgement (`ExpenseRefusals.edit`, which parses and fills gaps) let a
+    /// blank date, a zero or a "115 then 9999" through.
+    ///
+    /// - The Mac's copy in a filed return: ANY raw difference in date, amount,
+    ///   vatAmount or category (exact values, a blank category kept as blank or
+    ///   `other`) is `filed_period`, and so is any reason the edit rule gives.
+    /// - Otherwise: a raw incoming date inside a filed return is `filed_period`
+    ///   (moved INTO it); then the edit rule, as before.
+    nonisolated static func rawEditRefusal(mine: JSONValue, rec: [String: JSONValue], settings: JSONValue?,
+                                           all: [JSONValue]) -> ExpenseRefusals.Refusal? {
+        guard case .object(let old) = mine else { return nil }
+        let s: [String: JSONValue] = { if case .object(let o)? = settings { return o }; return [:] }()
+        func filedMark(_ v: JSONValue?) -> ExpenseRefusals.Mark? {
+            ExpenseRefusals.coveringMark(s, v) ?? ExpenseRefusals.rawFiledMark(s, v)
+        }
+        let rule = ExpenseRefusals.edit(expense: mine, input: .object(rec), settings: settings,
+                                        settingsLoaded: nil, expenses: all)
+        if let mark = filedMark(old["date"]) {
+            func blank(_ v: JSONValue?) -> Bool {
+                switch v { case .none, .null?: return true; case .string(let x)?: return x.isEmpty; default: return false }
+            }
+            let categorySame = old["category"] == rec["category"]
+                || (blank(old["category"]) && (blank(rec["category"]) || rec["category"] == .string("other")))
+            let moved = old["date"] != rec["date"] || old["amount"] != rec["amount"]
+                || old["vatAmount"] != rec["vatAmount"] || !categorySame
+            if moved || rule != nil { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+            return nil
+        }
+        if let mark = filedMark(rec["date"]) { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+        guard let rule, expenseRefusalReasons.contains(rule.refused) else { return nil }
+        return rule
     }
 
     /// `409 {error:'refused', refused:[…], stale?:[…]}`: nothing of the batch applied.
@@ -4262,12 +4299,18 @@ extension Shop {
             var after = folded.store
             if !unheard.isEmpty {
                 let seen = Set(losses.map { $0.collection + ":" + $0.recordId })
-                for r in unheard where !seen.contains("expenses:" + r.id) {
+                // Only what the fold actually changed: a delta the Mac's newer
+                // copy outranked was skipped, and is neither a loss nor news.
+                let changed = unheard.filter { r in
+                    Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id })
+                        != Self.rows(after, "expenses").first(where: { Self.recordId($0) == r.id })
+                }
+                for r in changed where !seen.contains("expenses:" + r.id) {
                     guard let mine = Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id }) else { continue }
                     losses.append(SyncLoss(kind: .replaced, collection: "expenses", recordId: r.id, record: mine,
                                            replacedBy: Self.rows(after, "expenses").first { Self.recordId($0) == r.id }))
                 }
-                for r in unheard {
+                for r in changed {
                     Self.appendActivity(&after, text: Self.unheardExpenseLine(r), ref: r.id, root: after,
                                         action: "expense", actor: nil)
                 }

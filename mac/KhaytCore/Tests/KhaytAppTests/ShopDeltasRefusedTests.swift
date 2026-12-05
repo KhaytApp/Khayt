@@ -26,7 +26,7 @@ struct ShopDeltasRefusedTests {
         let f = try Self.fixture()
         let book = Self.obj(f["book"])
         guard case .array(let cases)? = f["cases"] else { Issue.record("no cases"); return }
-        #expect(cases.count >= 10)
+        #expect(cases.count >= 19)
         for case .object(let c) in cases {
             let why: String = { if case .string(let s)? = c["why"] { return s }; return "" }()
             let payload = Self.obj(c["payload"])
@@ -100,6 +100,30 @@ extension LibraryEditPerfTests {
             #expect(kept.count == 1, "the Mac's copy was not kept")
             guard case .array(let log)? = root["auditLog"] else { Issue.record("no log"); return }
             #expect(log.contains { if case .object(let o) = $0, case .string(let d)? = o["detail"] { return d.contains("E-Q3") && d.contains("filed_period") }; return false })
+        }
+    }
+}
+
+extension LibraryEditPerfTests {
+    @Test("an older phone's delta the Mac's newer copy outranks is skipped, and logged as nothing (#3061 review 2)")
+    @MainActor func olderPhoneSkippedLogsNothing() async throws {
+        try await withPerfBook(try Self.deltasBook()) { shop, url in
+            // rev 2 against the Mac's rev 3: the fold keeps the Mac's copy.
+            let payload: [String: JSONValue] = ["deltas": .array([.object([
+                "collection": .string("expenses"),
+                "record": .object(["id": .string("E-Q3"), "date": .string("2026-08-10"), "amount": .number(90),
+                                   "vatAmount": .number(15), "category": .string("filament"), "rev": .number(2)]),
+            ])]), "tombstones": .array([])]
+            _ = try await shop.foldFromPhone(payload)
+            let (_, root) = try StoreWriter.readBook(url)
+            let e = Shop.rows(root, "expenses").first { Shop.recordId($0) == "E-Q3" }
+            if case .object(let o)? = e { #expect(o["amount"] == .number(115)) } else { Issue.record("gone") }
+            #expect((shop.syncLossNotice?.losses ?? []).allSatisfy { $0.recordId != "E-Q3" }, "a skipped delta was kept as a loss")
+            let logged: Bool = {
+                guard case .array(let log)? = root["auditLog"] else { return false }
+                return log.contains { if case .object(let o) = $0, case .string(let d)? = o["detail"] { return d.contains("E-Q3") }; return false }
+            }()
+            #expect(!logged, "a skipped delta was logged")
         }
     }
 }
