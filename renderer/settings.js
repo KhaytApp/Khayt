@@ -3396,6 +3396,13 @@ function renderCloudSettings() {
     }
     settings.cloud = { enabled: true, url: f.url, email: f.email, shopId: lr.shopId, token: lr.token, keyset, lastServerRev: 0, verified: !!lr.verified, role: lr.role || 'owner' };
     syncScopeToShop(); // this store now has a shop id — see app-state.js
+    // A customer page the cloud refused may have been refused for an expired sign-in (401/403): each
+    // is cleared and owed one fresh try, which the next portal look makes (lib/portal-refresh.js).
+    if (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.republishAfterSignIn) {
+      for (const o of printLog) {
+        for (const [k, v] of Object.entries(KhaytPortalRefresh.republishAfterSignIn(o))) { if (v === undefined) delete o[k]; else o[k] = v; }
+      }
+    }
     saveAll();
     const un = await window.hubAPI.cloudUnlock({ url: f.url, shopId: lr.shopId, token: lr.token, keyset, passphrase: f.pass });
     if (!un.ok) { result('✗ ' + (t('cloud.wrong_pass') || 'Wrong sync passphrase for this account'), 'var(--danger)'); renderCloudSettings(); return; }

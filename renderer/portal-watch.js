@@ -66,6 +66,9 @@ async function republishExpiredQuotes(today) {
     today || (typeof localDateStr === 'function' ? localDateStr() : ''));
   let done = 0;
   for (const o of due) {
+    // Through the SAME backoff as any republish (#3054 review): a quote already owed a retry waits for
+    // its turn in retryOwedRepublishes, and one the cloud refused (given up) is not asked again here.
+    if (o.portalRepublishOwed === true || o.portalRepublishGaveUp === true) continue;
     // Stamped ONLY when the cloud took it (#3049 review): a failed or skipped publish is tried again
     // on the next look, never marked done.
     if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
@@ -89,7 +92,16 @@ async function retryOwedRepublishes(now) {
   // on every look.
   const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && due(o));
   let done = 0;
-  for (const o of owed) if ((await republishPortalIfPublished(o.id)) === 'published') done++;
+  for (const o of owed) {
+    if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
+    done++;
+    // A quote past its last day that went through here is its expiry republish too.
+    if (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.expiredQuotesToRepublish
+      && KhaytPortalRefresh.expiredQuotesToRepublish([o], typeof localDateStr === 'function' ? localDateStr() : '').length) {
+      o.portalExpiryPublished = o.quoteExpiresAt;
+      if (typeof saveAll === 'function') saveAll();
+    }
+  }
   return done;
 }
 

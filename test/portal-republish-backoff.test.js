@@ -74,3 +74,64 @@ test('the job page says the page was not updated, only when given up', () => {
     assert.match(read(`renderer/locales/${lang}.js`), /"jp\.portal_not_updated": "[^"]+"/, lang);
   }
 });
+
+// ── #3054 review (Dev Hub, Dec 5) ─────────────────────────────────────────────
+test('the expiry sweep goes through the backoff: a quote owed a retry, or given up, is not published by it', async () => {
+  const W = require('../renderer/portal-watch.js');
+  const g = globalThis;
+  const saved = { p: g.printLog, r: g.republishPortalIfPublished, s: g.saveAll, R: g.KhaytPortalRefresh };
+  const sent = [];
+  try {
+    g.KhaytPortalRefresh = R;
+    const q = (over) => Object.assign({ status: 'quote', cloudPublished: true, trackingToken: 't', quoteExpiresAt: '2026-12-04' }, over);
+    g.printLog = [q({ id: 'OWED', portalRepublishOwed: true, portalRepublishNextAt: 9e15 }), q({ id: 'GAVEUP', portalRepublishGaveUp: true }), q({ id: 'FRESH' })];
+    g.republishPortalIfPublished = async (id) => { sent.push(id); return 'published'; };
+    g.saveAll = () => {};
+    await W.republishExpiredQuotes('2026-12-05');
+    assert.deepEqual(sent, ['FRESH']);
+  } finally {
+    g.printLog = saved.p; g.republishPortalIfPublished = saved.r; g.saveAll = saved.s; g.KhaytPortalRefresh = saved.R;
+  }
+});
+
+test('an expired quote that goes through on the RETRY path is stamped as its expiry republish', async () => {
+  const W = require('../renderer/portal-watch.js');
+  const g = globalThis;
+  const saved = { p: g.printLog, r: g.republishPortalIfPublished, s: g.saveAll, R: g.KhaytPortalRefresh, l: g.localDateStr };
+  try {
+    g.KhaytPortalRefresh = R;
+    g.localDateStr = () => '2026-12-05';
+    g.printLog = [{ id: 'Q', status: 'quote', cloudPublished: true, trackingToken: 't', quoteExpiresAt: '2026-12-04', portalRepublishOwed: true }];
+    g.republishPortalIfPublished = async () => 'published';
+    g.saveAll = () => {};
+    await W.retryOwedRepublishes(Date.now());
+    assert.equal(g.printLog[0].portalExpiryPublished, '2026-12-04');
+  } finally {
+    g.printLog = saved.p; g.republishPortalIfPublished = saved.r; g.saveAll = saved.s; g.KhaytPortalRefresh = saved.R; g.localDateStr = saved.l;
+  }
+});
+
+test('the owner is told where they look: the attention bar lists each given-up page (opt-in, desktop)', () => {
+  const A = require('../lib/attention.js');
+  const orders = [{ id: 'J1', project: 'Chess set', portalRepublishGaveUp: true }, { id: 'J2', project: 'Vase' }];
+  const on = A.selectAttention({ machines: [], orders: [], portalNotUpdated: R.pagesNotUpdated(orders), now: Date.parse('2026-12-05T10:00:00Z') });
+  assert.deepEqual(on.items.filter((i) => i.kind === 'portal'), [{ severity: 'warn', kind: 'portal', id: 'J1', name: 'Chess set' }]);
+  const off = A.selectAttention({ machines: [], orders: [], now: Date.parse('2026-12-05T10:00:00Z') });
+  assert.equal(off.items.filter((i) => i.kind === 'portal').length, 0, 'a host that does not pass it lists nothing, as before');
+  const dash = read('renderer/dashboard.js');
+  assert.match(dash, /portalNotUpdated: \(typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh\.pagesNotUpdated\)/);
+  assert.match(dash, /if \(a\.kind === 'portal'\) return t\('dash\.attn_portal', \{ name: a\.name \|\| a\.id \}\);/);
+  for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    assert.match(read(`renderer/locales/${lang}.js`), /"dash\.attn_portal": "[^"]*\{name\}[^"]*"/, lang);
+  }
+});
+
+test('signing in to Khayt Cloud again clears every give-up and owes each one fresh try (a 401/403 may have been the old sign-in)', () => {
+  assert.deepEqual(R.republishAfterSignIn({ portalRepublishGaveUp: true, portalRepublishRefusals: 5 }),
+    { portalRepublishGaveUp: undefined, portalRepublishRefusals: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined, portalRepublishOwed: true });
+  assert.deepEqual(R.republishAfterSignIn({ portalRepublishOwed: true }), {}, 'only a given-up page');
+  const s = read('renderer/settings.js');
+  const at = s.indexOf("settings.cloud = { enabled: true, url: f.url, email: f.email, shopId: lr.shopId");   // the SIGN-IN path
+  assert.ok(at > 0);
+  assert.match(s.slice(at, at + 800), /KhaytPortalRefresh\.republishAfterSignIn\(o\)/);
+});

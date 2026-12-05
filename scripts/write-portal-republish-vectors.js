@@ -34,6 +34,12 @@ const SEQS = [
     for: { owed: true, tries: 6, nextAt: T0 + 32 * MIN, gaveUp: false } },
   { name: 'a success settles everything', steps: [fail(500, T0), fail(403, T0), ok(T0)], for: { owed: false, tries: 0, nextAt: null, gaveUp: false } },
   { name: 'a success after giving up clears the mark', steps: [...Array.from({ length: 5 }, () => fail(400, T0)), ok(T0)], for: { owed: false, tries: 0, nextAt: null, gaveUp: false } },
+  { name: 'given up, then refused again: STILL given up, nothing owed (the mark does not flicker)', steps: [...Array.from({ length: 5 }, () => fail(400, T0)), fail(403, T0)],
+    for: { owed: false, tries: 0, nextAt: null, gaveUp: true } },
+  { name: 'given up, then no answer: retried with the wait, the mark KEPT until a success', steps: [...Array.from({ length: 5 }, () => fail(400, T0)), fail(null, T0)],
+    for: { owed: true, tries: 1, nextAt: T0 + MIN, gaveUp: true } },
+  { name: 'given up, a 5xx, then a refusal: still given up', steps: [...Array.from({ length: 5 }, () => fail(400, T0)), fail(500, T0), fail(403, T0)],
+    for: { owed: false, tries: 0, nextAt: null, gaveUp: true } },
 ];
 
 const DUE = [
@@ -70,7 +76,7 @@ function build() {
   return {
     about: 'lib/portal-refresh.js republishFailed / republishSettled / republishDue. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. '
       + 'A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after ' + R.REPUBLISH_GIVE_UP_AFTER
-      + ' refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. A success settles every field. '
+      + ' refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. GIVEN UP stays given up until a SUCCESS: a later refusal keeps it (nothing owed), a later non-refusal is retried with the mark kept. A success settles every field. '
       + '`after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp.',
     giveUpAfter: R.REPUBLISH_GIVE_UP_AFTER,
     sequences,

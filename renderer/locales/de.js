@@ -5003,6 +5003,7 @@
   "dash.attn_error": "{name} meldet einen Fehler",
   "dash.attn_overdue": "{name} ist überfällig",
   "dash.attn_nozzle": "{name}: Düse fällig",
+  "dash.attn_portal": "{name}: Die Seite des Kunden wurde nicht aktualisiert",
   "fm.nozzle_due": "Düse über {g} g — Teile werden zunehmend falsch",
   "queue.grp_attention": "Erfordert Aufmerksamkeit",
   "queue.grp_running": "Läuft",

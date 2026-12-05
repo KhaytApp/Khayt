@@ -5004,6 +5004,7 @@
   "dash.attn_error": "{name} reportou um erro",
   "dash.attn_overdue": "{name} está atrasado",
   "dash.attn_nozzle": "{name}: bico para trocar",
+  "dash.attn_portal": "{name}: a página do cliente não foi atualizada",
   "fm.nozzle_due": "Bico passou de {g} g — as peças começarão a sair erradas",
   "queue.grp_attention": "Precisa de atenção",
   "queue.grp_running": "Em execução",

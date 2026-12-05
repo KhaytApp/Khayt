@@ -170,6 +170,7 @@ function buildAttentionBar(attn, machineCount) {
     if (a.kind === 'nozzle') {
       return t('dash.attn_nozzle', { name: a.name }) || `${a.name}: nozzle due for replacement`;
     }
+    if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };
 
@@ -255,6 +256,9 @@ function renderDashboard() {
       // A nozzle past the threshold the shop set belongs on the one screen they
       // leave open. Passed in rather than reached for: lib/attention.js is pure.
       nozzleWear: (m) => KhaytNozzleWear.nozzleWear(printLog, m, settings),
+      // Customer pages the cloud refused (#3054 review): said where the owner looks, not only on the job.
+      portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
+        ? KhaytPortalRefresh.pagesNotUpdated(dashOrders) : [],
     })
     : null;
 
