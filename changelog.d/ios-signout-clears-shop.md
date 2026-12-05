@@ -1,0 +1,1 @@
+- iPhone: before you sign out of a shop, the phone now tells you how many of your changes haven't reached the Mac yet, because signing out deletes them. The button says so too ("Sign out and delete 3 changes").

@@ -623,6 +623,9 @@ struct SettingsMacPage: View {
     @State private var securing = false
     @State private var secureAnswer: String?
     @State private var confirmUnpair = false
+    /// Edits on this phone the Mac does not have yet, counted as Sign out is
+    /// tapped: signing out deletes them with the book (frame 330:22).
+    @State private var unsentAtSignOut = 0
 
     var body: some View {
         SettingsPage {
@@ -637,10 +640,18 @@ struct SettingsMacPage: View {
         }
         .settingsPageTitle(L10n.tr("settings.phones_wifi"))
         .confirmationDialog(L10n.tr("settings.unpair.title"), isPresented: $confirmUnpair, titleVisibility: .visible) {
-            Button(L10n.tr("settings.unpair"), role: .destructive) { api.unpair() }
+            Button(Self.signOutLabel(unsent: unsentAtSignOut), role: .destructive) { api.unpair() }
         } message: {
-            Text(L10n.tr("settings.unpair.footer"))
+            Text(Self.signOutMessage(unsent: unsentAtSignOut))
         }
+        #if DEBUG
+        .onAppear {
+            // `-KhaytSignOutShot 3`: the dialog as it shows with 3 edits
+            // unsent, for the screenshot against frame 330:22.
+            let n = UserDefaults.standard.integer(forKey: "KhaytSignOutShot")
+            if n > 0 { unsentAtSignOut = n; confirmUnpair = true }
+        }
+        #endif
     }
 
     /// The Mac's address and PIN, folded away: set once at pairing, and only
@@ -730,7 +741,12 @@ struct SettingsMacPage: View {
     }
 
     private var unpairButton: some View {
-        Button(role: .destructive) { confirmUnpair = true } label: {
+        Button(role: .destructive) {
+            Task {
+                unsentAtSignOut = await api.unsentBeforeSignOut()
+                confirmUnpair = true
+            }
+        } label: {
             Text(L10n.tr("settings.unpair"))
                 .font(.khayt(15.5, .semibold, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.late)
@@ -740,6 +756,17 @@ struct SettingsMacPage: View {
         }
         .buttonStyle(.plain)
         .padding(.top, 22)
+    }
+
+    /// The dialog's destructive button: says what it deletes when edits are
+    /// waiting, so nobody taps "Sign out" and loses them unawares.
+    static func signOutLabel(unsent: Int) -> String {
+        unsent > 0 ? L10n.count("settings.unpair.delete_n", unsent) : L10n.tr("settings.unpair")
+    }
+
+    static func signOutMessage(unsent: Int) -> String {
+        let what = L10n.tr("settings.unpair.footer")
+        return unsent > 0 ? what + "\n\n" + L10n.count("settings.unpair.unsent", unsent) : what
     }
 
     private func testConnection() async {

@@ -1697,6 +1697,15 @@ final class KhaytAPIClient: ObservableObject {
         Task { await push?.forgetShop(session: session) }
     }
 
+    /// Edits Sign out would delete: this phone's book outbox, counted fresh.
+    /// None on a phone that does not write its book (its edits went by
+    /// route), and none in the sample shop (nothing real to lose).
+    func unsentBeforeSignOut() async -> Int {
+        guard mayWriteBook, !settings.isSampleShop, holdsBookOnDisk else { return 0 }
+        await refreshPendingCount()
+        return pendingCount
+    }
+
     /// How many edits are waiting to reach the Mac, for a screen that says so.
     func refreshPendingCount() async {
         guard let reader else { return }

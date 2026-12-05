@@ -242,5 +242,37 @@
 			<string>%d iptal sayılmadı</string>
 		</dict>
 	</dict>
+	<key>settings.unpair.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’daki 1 değişiklik henüz Mac’e ulaşmadı. Oturumu kapatmak onu siler. Göndermek için önce dükkânın Wi-Fi’sine bağlanın.</string>
+			<key>other</key>
+			<string>Bu iPhone’daki %d değişiklik henüz Mac’e ulaşmadı. Oturumu kapatmak bunları siler. Göndermek için önce dükkânın Wi-Fi’sine bağlanın.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Oturumu kapat ve 1 değişikliği sil</string>
+			<key>other</key>
+			<string>Oturumu kapat ve %d değişikliği sil</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
