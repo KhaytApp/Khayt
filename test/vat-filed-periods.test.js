@@ -575,12 +575,49 @@ test('an edit made in AUGUST to a Q1 invoice, Q2 still open: the correction land
   assert.equal(row(rowsOf([edited], settings), '2026-Q3').vatAdjustment, 15);
 });
 
-test('an updatedAt in the FUTURE (a clock running ahead) is clamped to today', () => {
+test('an updatedAt in the FUTURE (a clock running ahead) is unreadable: the first open period, never following today', () => {
   const job = invoice({ price: 230 });
   const settings = V.markFiled(VAT15, '2026-Q3', [job], instant(2026, 10, 3));
   const edited = { ...job, price: 345, updatedAt: instant(2027, 6, 1) };
   const adj = vatCorrections([edited], { settings, now: NOW }).find((c) => c.kind === 'adjustment');
-  assert.equal(adj.day, V.localDay(NOW.toISOString()), 'today, not June 2027');
+  assert.equal(adj.day, '2026-10-01', 'the day after the filed period, not today (it would move as today moves)');
+  // The same answer whatever today is: it never follows the clock.
+  const later = vatCorrections([edited], { settings, now: new Date(2027, 2, 20, 12) }).find((c) => c.kind === 'adjustment');
+  assert.equal(later.day, '2026-10-01');
+});
+
+test('a future stamp while TODAY is inside a filed period: past every filed period, never into one', () => {
+  const job = invoice({ price: 230 });
+  let settings = V.markFiled(VAT15, '2026-Q3', [job], instant(2026, 10, 3));
+  settings = V.markFiled(settings, '2026-Q4', [job], instant(2027, 1, 10));
+  settings = V.markFiled(settings, '2027-Q1', [job], instant(2027, 2, 1), undefined, { fresh: true });
+  const edited = { ...job, price: 345, updatedAt: instant(2027, 9, 1) };
+  const adj = vatCorrections([edited], { settings, now: NOW }).find((c) => c.kind === 'adjustment' && c.period === '2026-Q3');
+  assert.equal(adj.day, '2027-04-01', 'the first day no filed period covers');
+});
+
+test('IMPOSSIBLE dates in the ISO shape (13th month, 31 Feb, 31 June) are unreadable: the VAT is never dropped', () => {
+  const job = invoice({ price: 230 });
+  const settings = V.markFiled(VAT15, '2026-Q3', [job], instant(2026, 10, 3));
+  for (const u of ['2026-13-10T10:00:00.000Z', '2027-02-31T10:00:00.000Z', '2026-06-31T10:00:00.000Z']) {
+    const edited = { ...job, price: 345, updatedAt: u };
+    const adj = vatCorrections([edited], { settings, now: NOW }).find((c) => c.kind === 'adjustment');
+    assert.equal(adj.day, '2026-10-01', u + ': the day after the filed period');
+    const rows = rowsOf([edited], settings);
+    const total = rows.reduce((t, r) => t + (+r.vatAdjustment || 0), 0);
+    assert.equal(total, 15, u + ': the 15 of VAT lands in a period, none vanishes');
+  }
+});
+
+test('a stamp at 00:30 and 23:30 LOCAL on a period\'s first and last day lands on that local day', () => {
+  const job = invoice({ price: 230 });
+  const settings = V.markFiled(VAT15, '2026-Q3', [job], instant(2026, 10, 3));
+  const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min, 0).toISOString();
+  const day = (u) => vatCorrections([{ ...job, price: 345, updatedAt: u }], { settings, now: NOW }).find((c) => c.kind === 'adjustment').day;
+  assert.equal(day(at(2026, 12, 31, 23, 30)), '2026-12-31', 'Q4\'s last day, late evening: still Q4');
+  assert.equal(day(at(2027, 1, 1, 0, 30)), '2027-01-01', 'Q1\'s first day, just after midnight: Q1');
+  assert.equal(day(at(2026, 10, 1, 0, 30)), '2026-10-01', 'Q4\'s first day');
+  assert.equal(day(at(2026, 11, 30, 23, 30)), '2026-11-30');
 });
 
 test('an updatedAt NOT in the exact ISO form is unreadable: the day after the filed period, as before', () => {

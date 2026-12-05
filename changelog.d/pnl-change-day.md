@@ -1,1 +1,1 @@
-- VAT: a correction to a job in an already-filed period is dated from a change time the app can trust. A clock running ahead can no longer push it into a future period; a time in an unrecognised form falls back to the day after the filed period.
+- VAT: a correction to a job in an already-filed period is dated from a change time the app can trust. A change time in the future (a clock running ahead), an impossible date, or a time in an unrecognised form is not used: the correction goes into the first open period after the filed one, and stays there.
