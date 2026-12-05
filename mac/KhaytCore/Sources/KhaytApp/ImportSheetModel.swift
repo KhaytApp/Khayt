@@ -140,7 +140,7 @@ struct ImportSheetModel: Equatable {
     }
 
     /// The shop's calendar, as `Shop.localDay` reads a day.
-    static var calendar: Calendar { Calendar.current }
+    static var calendar: Calendar { Calendar.book }
 
     /// A `YYYY-MM-DD` that is a real day on the calendar (not 2026-13-45), as a date.
     static func date(_ s: String) -> Date? {
