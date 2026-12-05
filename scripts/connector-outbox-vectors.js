@@ -53,6 +53,11 @@ const cases = {
     { name: 'held 48 h: failed not_confirmed', list: [item('a', { held: { since: '2026-12-03T10:00:00.000Z' } })], item: item('a'), nowMs: T0 },
     { name: 'an unreadable since starts over', list: [item('a', { held: { since: 'yesterday' } })], item: item('a'), nowMs: T0 },
   ].map((c) => ({ ...c, out: H.withHeld(c.list, c.item, c.nowMs) })),
+  withHeldDue: [
+    { name: 'held for this connector: due now, since kept', list: [item('a', { id: 'com.example.a', held: { since: '2026-12-04T10:00:00.000Z' }, nextAttemptAt: '2026-12-06T10:00:00.000Z' })], id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
+    { name: 'another connector, failed, or not held: untouched', list: [item('a', { id: 'other', held: { since: '2026-12-04T10:00:00.000Z' } }), item('b', { id: 'com.example.a', held: { since: 'x' }, failed: { at: 'x', message: 'not_confirmed' } }), item('c', { id: 'com.example.a' }), 'junk', null], id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
+    { name: 'not a list', list: null, id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
+  ].map((c) => ({ ...c, out: H.withHeldDue(c.list, c.id, c.nowIso) })),
   grantCanonical: [
     { name: 'sorted lists', granted: { version: '1.2.0', fields: ['order.number', 'customer.phone'], domains: ['b.example', 'a.example'], scopes: ['fields.write'] } },
     { name: 'non-strings dropped, missing lists empty', granted: { version: 3, fields: ['x', 7, null] } },

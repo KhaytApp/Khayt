@@ -16,8 +16,6 @@ public enum ConnectorOutbox {
     /// `HOLD_MS`: how long an event for an unconfirmed connector waits before
     /// it becomes failed with `not_confirmed`.
     public static let holdMs: Double = 48 * 3600 * 1000
-    /// `HOLD_RECHECK_MS`: how often a held event is looked at again.
-    public static let holdRecheckMs: Double = 15 * 60 * 1000
 
     static func object(_ v: JSONValue) -> [String: JSONValue]? {
         if case .object(let o) = v { return o }
@@ -103,7 +101,20 @@ public enum ConnectorOutbox {
             return (withFailed(list, item: .object(bare), at: iso(nowMs), message: "not_confirmed"), true)
         }
         bare["held"] = .object(["since": .string(start)])
-        return (withQueued(list, item: .object(bare), nextAttemptAt: iso(nowMs + holdRecheckMs)), false)
+        // Looked at again only when the hold runs out: one write of the book.
+        return (withQueued(list, item: .object(bare), nextAttemptAt: iso((parseMs(.string(start)) ?? nowMs) + holdMs)), false)
+    }
+
+    /// `withHeldDue(list, id, nowIso)`: this computer confirmed connector `id`,
+    /// so every event held for it (and not failed) is due now, `held.since`
+    /// kept, no try spent. Anything else untouched.
+    public static func withHeldDue(_ list: JSONValue, id: String, nowIso: String) -> JSONValue {
+        .array(items(list).map { p in
+            guard var o = object(p), o["id"] == .string(id), object(o["held"] ?? .null) != nil,
+                  object(o["failed"] ?? .null) == nil else { return p }
+            o["nextAttemptAt"] = .string(nowIso)
+            return .object(o)
+        })
     }
 
     /// `grantCanonical(granted)`, form 'g2': the netstring list of ['g2',

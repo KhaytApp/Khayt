@@ -49,6 +49,14 @@ struct ConnectorOutboxVectorTests {
             let got = ConnectorOutbox.withHeld(k["list"] ?? .null, item: k["item"] ?? .null, nowMs: Self.num(k["nowMs"]))
             #expect(JSONValue.object(["list": got.list, "expired": .bool(got.expired)]) == k["out"], "withHeld: \(Self.str(k["name"]))")
         }
+        for k in c["withHeldDue"] ?? [] {
+            #expect(ConnectorOutbox.withHeldDue(k["list"] ?? .null, id: Self.str(k["id"]), nowIso: Self.str(k["nowIso"])) == k["out"],
+                    "withHeldDue: \(Self.str(k["name"]))")
+        }
+        // A rule added to the fixture with no Swift beside it fails here.
+        let ported: Set<String> = ["withQueued", "withoutQueued", "withFailed", "withRetried", "failedQueued", "dueQueued",
+                                   "withHeld", "withHeldDue", "grantCanonical", "dateParse"]
+        #expect(Set(c.keys).subtracting(ported).isEmpty, "not ported: \(Set(c.keys).subtracting(ported))")
         for k in c["grantCanonical"] ?? [] {
             #expect(.string(ConnectorOutbox.grantCanonical(k["granted"] ?? .null)) == k["out"], "grantCanonical: \(Self.str(k["name"]))")
         }

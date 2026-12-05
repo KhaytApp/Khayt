@@ -65,10 +65,11 @@ test('a held event waits without spending a try, and keeps when it was first hel
   assert.equal(first.list.length, 1);
   assert.equal(first.list[0].attempt, 1, 'a held event spent a try');
   assert.equal(first.list[0].held.since, '2026-12-02T09:14:00.000Z');
-  assert.equal(first.list[0].nextAttemptAt, new Date(T0 + H.HOLD_RECHECK_MS).toISOString());
+  // Looked at again only when the hold runs out: one write, not one every few minutes.
+  assert.equal(first.list[0].nextAttemptAt, new Date(T0 + H.HOLD_MS).toISOString());
   // Due again after the recheck, but not before.
   assert.equal(H.dueQueued(first.list, T0 + 60e3).length, 0);
-  assert.equal(H.dueQueued(first.list, T0 + H.HOLD_RECHECK_MS).length, 1);
+  assert.equal(H.dueQueued(first.list, T0 + H.HOLD_MS).length, 1);
   // Held again later: the FIRST time is kept, even though the caller's item
   // does not carry it (the Mac's queue struct does not).
   const later = H.withHeld(first.list, item, T0 + 6 * 3600e3);
@@ -105,4 +106,16 @@ test('an update the shop agrees to records a new grantedAt; Revert gives back th
   const back = U.revert(agreed.settings, LAMHA.id);
   assert.equal(back.ok, true);
   assert.equal(back.settings.plugins.find((p) => p.id === LAMHA.id).ext.grantedAt, '2026-12-02T09:14:00.000Z');
+});
+
+test('confirming makes every event held for that connector due now, nothing else', () => {
+  const held = { delivery: 'd1', id: 'a', event: 'e', orderId: 'J', attempt: 1, held: { since: '2026-12-02T09:00:00.000Z' }, nextAttemptAt: '2026-12-04T09:00:00.000Z' };
+  const other = Object.assign({}, held, { delivery: 'd2', id: 'b' });
+  const failed = Object.assign({}, held, { delivery: 'd3', failed: { at: 'x', message: 'not_confirmed' } });
+  const plain = { delivery: 'd4', id: 'a', event: 'e', orderId: 'J', attempt: 2, nextAttemptAt: '2026-12-05T00:00:00.000Z' };
+  const out = H.withHeldDue([held, other, failed, plain], 'a', '2026-12-02T10:00:00.000Z');
+  assert.equal(out[0].nextAttemptAt, '2026-12-02T10:00:00.000Z');
+  assert.deepEqual(out[0].held, held.held, 'held.since was lost');
+  assert.equal(out[0].attempt, 1, 'a try was spent');
+  assert.deepEqual(out.slice(1), [other, failed, plain]);
 });

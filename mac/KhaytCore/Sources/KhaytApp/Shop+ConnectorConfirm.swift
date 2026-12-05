@@ -40,6 +40,33 @@ extension Shop {
         mine[id] = canonical
         devConnectorDefaults.set(mine, forKey: Self.connectorConfirmedKey)
         devConnectorsRev += 1
+        // What waited for this yes goes now, not when its hold runs out.
+        await releaseHeldConnectorEvents(id)
+        await retryDueConnectorEvents()
+    }
+
+    /// Every event held for `id` becomes due now (`withHeldDue`). One write,
+    /// and only when something is held.
+    func releaseHeldConnectorEvents(_ id: String) async {
+        // lock: system — making the shop's own held events due, after this Mac's yes
+        guard let build = source.build else { return }
+        let outbox = settingsDict["pluginOutbox"] ?? .array([])
+        let now = StoreWriter.iso(Date())
+        guard ConnectorOutbox.withHeldDue(outbox, id: id, nowIso: now) != outbox else { return }
+        do {
+            try await StoreWriter.update(
+                storeURL: build.storeURL,
+                owns: { StoreLock.weOwnIt(build) },
+                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
+            ) { root in
+                var settings = Self.settings(root)
+                settings["pluginOutbox"] = ConnectorOutbox.withHeldDue(settings["pluginOutbox"] ?? .array([]), id: id, nowIso: now)
+                root["settings"] = .object(settings)
+            }
+            await load(source)
+        } catch {
+            return
+        }
     }
 
     func forgetConnectorConfirmation(_ id: String) {
@@ -56,7 +83,8 @@ extension Shop {
     }
 
     /// An event this Mac may not send yet: kept in the outbox without spending
-    /// a try (`withHeld`); after 48 h, failed `not_confirmed`, never dropped.
+    /// a try (`withHeld`), looked at again only when its 48 h run out (one
+    /// write, #3020 review); then failed `not_confirmed`, never dropped.
     func holdConnectorEvent(_ item: ConnectorQueued) async {
         // lock: system — keeping an event the shop's own action raised, unsent, until this Mac is confirmed
         if isDevConnector(item.id) { return }

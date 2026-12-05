@@ -54,7 +54,7 @@ struct ConnectorConfirmTests {
         }
     }
 
-    @Test("an event for an unconfirmed Mac waits in the outbox, held, without spending a try")
+    @Test("an event for an unconfirmed Mac waits in the outbox, held, without spending a try, until its hold runs out")
     func eventHeld() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 0)) { shop, url in
             let item = ConnectorQueued(delivery: "dlv_1", id: "com.example.courier", event: "order_shipped", orderId: "J-1", attempt: 1)
@@ -65,11 +65,10 @@ struct ConnectorConfirmTests {
             #expect(held["delivery"] == .string("dlv_1"))
             guard case .object(let h)? = held["held"], case .string(let since)? = h["since"] else { Issue.record("not held"); return }
             #expect(held["failed"] == nil)
-            // Looked at again in 15 minutes, not retried at once.
+            // Looked at again only when the hold runs out: one write, not one every 15 minutes.
             if case .string(let next)? = held["nextAttemptAt"],
-               let n = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(next),
-               let s = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(since) {
-                #expect(abs(n.timeIntervalSince(s) - 15 * 60) < 5)
+               let n = ConnectorOutbox.parseMs(.string(next)), let s = ConnectorOutbox.parseMs(.string(since)) {
+                #expect(n - s == ConnectorOutbox.holdMs)
             } else { Issue.record("no next attempt") }
         }
     }
