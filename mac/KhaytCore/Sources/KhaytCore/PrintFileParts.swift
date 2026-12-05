@@ -104,7 +104,7 @@ public enum PrintFileParts {
         let all = partsOf(rec)
         // `f.size > 0`, as JavaScript compares: a number, or a numeric string.
         let sizes = all.map { positive(object($0)["size"]) }
-        let known = sizes.allSatisfy { $0 != nil }
+        let known = all.allSatisfy { (jsNumber(object($0)["size"]) ?? 0) > 0 }
         let primary = primaryOf(rec).flatMap { truthy(object($0)["filename"]) ? name($0) : nil }
         return Summary(
             parts: zip(all, sizes).map { f, s in
@@ -112,7 +112,7 @@ public enum PrintFileParts {
             },
             primary: primary,
             multi: isMultiPart(rec),
-            totalSize: (!all.isEmpty && known) ? totalSize(rec) : nil)
+            totalSize: (!all.isEmpty && known) ? Optional(totalSize(rec)).flatMap { $0.isFinite ? $0 : nil } : nil)
     }
 
     // MARK: - JavaScript, spelt out
@@ -138,11 +138,7 @@ public enum PrintFileParts {
     static func jsString(_ v: JSONValue) -> String {
         switch v {
         case .string(let s): return s
-        case .number(let n):
-            if n.isNaN { return "NaN" }
-            if n.isInfinite { return n > 0 ? "Infinity" : "-Infinity" }
-            if n == n.rounded(), abs(n) < 1e21 { return String(format: "%.0f", n) }
-            return String(n)
+        case .number(let n): return jsNumberString(n)
         case .bool(let b): return b ? "true" : "false"
         case .null: return "null"
         case .array(let a): return a.map { $0 == .null ? "" : jsString($0) }.joined(separator: ",")
@@ -150,7 +146,40 @@ public enum PrintFileParts {
         }
     }
 
-    /// `Number(x)` for the values a size can hold, or nil for NaN.
+    /// JavaScript's `Number.prototype.toString()`: the shortest digits that
+    /// round-trip (Swift's `description` gives the same digits), laid out by
+    /// the spec's rule — plain from 1e-7 to 1e21, `1e-7` / `1e+21` outside.
+    static func jsNumberString(_ n: Double) -> String {
+        if n.isNaN { return "NaN" }
+        if n.isInfinite { return n > 0 ? "Infinity" : "-Infinity" }
+        if n == 0 { return "0" }
+        if n < 0 { return "-" + jsNumberString(-n) }
+        // Swift's shortest round-trip form: "123.456", "1e-07", "1.5e+21".
+        let text = "\(n)"
+        let parts = text.lowercased().split(separator: "e", maxSplits: 1).map(String.init)
+        var mantissa = parts[0]
+        let exp = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+        var point = mantissa.firstIndex(of: ".").map { mantissa.distance(from: mantissa.startIndex, to: $0) } ?? mantissa.count
+        mantissa.removeAll { $0 == "." }
+        // Leading zeros move the point; trailing zeros are not digits.
+        while mantissa.hasPrefix("0") && mantissa.count > 1 { mantissa.removeFirst(); point -= 1 }
+        while mantissa.hasSuffix("0") && mantissa.count > 1 { mantissa.removeLast() }
+        let digits = mantissa, k = digits.count
+        let e = point + exp              // value = 0.digits × 10^e, the spec's n
+        if k <= e && e <= 21 { return digits + String(repeating: "0", count: e - k) }
+        if 0 < e && e <= 21 {
+            let i = digits.index(digits.startIndex, offsetBy: e)
+            return String(digits[..<i]) + "." + String(digits[i...])
+        }
+        if -6 < e && e <= 0 { return "0." + String(repeating: "0", count: -e) + digits }
+        let lead = String(digits.prefix(1)), rest = String(digits.dropFirst())
+        let shown = e - 1
+        return lead + (rest.isEmpty ? "" : "." + rest) + "e" + (shown >= 0 ? "+" : "-") + String(abs(shown))
+    }
+
+    /// `Number(x)` for the values a size can hold, or nil for NaN. A string is
+    /// read as JavaScript reads it: decimal and exponent, `0x`/`0o`/`0b`, and
+    /// `Infinity` — not Swift's `Double("inf")` or `Double("nan")`.
     static func jsNumber(_ v: JSONValue?) -> Double? {
         switch v {
         case .number(let n)?: return n.isNaN ? nil : n
@@ -159,7 +188,19 @@ public enum PrintFileParts {
         case .string(let s)?:
             let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
             if t.isEmpty { return 0 }
-            return Double(t).flatMap { $0.isNaN ? nil : $0 }
+            if t.range(of: #"^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#, options: .regularExpression) != nil {
+                return Double(t)   // "1e400" overflows to Infinity, as in JS
+            }
+            for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] where t.hasPrefix(prefix) {
+                // `{ Double($0) }`, not `Double.init`: that resolves to
+                // `init(bitPattern:)` and reads 0b1 as 5e-324 (caught by the vectors).
+                return UInt64(t.dropFirst(2), radix: radix).map { Double($0) }
+            }
+            switch t {
+            case "Infinity", "+Infinity": return .infinity
+            case "-Infinity": return -.infinity
+            default: return nil
+            }
         default: return nil   // undefined, an object, an array
         }
     }
@@ -167,7 +208,7 @@ public enum PrintFileParts {
     static func numberOrZero(_ v: JSONValue?) -> Double { jsNumber(v) ?? 0 }
     /// `x > 0 ? Number(x) : null`.
     static func positive(_ v: JSONValue?) -> Double? {
-        guard let n = jsNumber(v), n > 0 else { return nil }
+        guard let n = jsNumber(v), n > 0, n.isFinite else { return nil }   // Infinity → JSON null
         return n
     }
 }

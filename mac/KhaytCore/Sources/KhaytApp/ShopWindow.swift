@@ -772,6 +772,10 @@ struct WindowSheets: ViewModifier {
             // turn of its own.
             .shopSheet(item: $shop.pendingHold) { AskFirst(shop: shop, subject: $0, kind: .hold) }
             .shopSheet(item: $shop.pendingCompletion) { CompletionSheet(shop: shop, subject: $0) }
+            // The import's review (Figma p36 A). Closed any way but Import: nothing is added.
+            .shopSheet(item: $shop.pendingImportReview, onDismiss: { shop.answerImportReview(nil) }) {
+                ImportReviewSheet(shop: shop, review: $0)
+            }
             .shopSheet(item: $shop.pendingPayment) { PaymentSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingRefundAfterVoid) { RefundAfterVoidSheet(shop: shop, subject: $0) }
             .shopSheet(item: $shop.pendingCarry) { CarryAfterVoidSheet(shop: shop, subject: $0) }
