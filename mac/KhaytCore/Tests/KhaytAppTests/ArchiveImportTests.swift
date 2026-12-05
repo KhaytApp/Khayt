@@ -89,15 +89,16 @@ struct ArchiveImportTests {
 
     @Test("two members with the same leaf name both survive")
     func collidingNames() async throws {
-        // Flattened to their last component, `head.stl` in two folders wants one
-        // name. Dropping the second would lose a model without saying so.
+        // `head.stl` in two folders. Each keeps its own folder now (#3043
+        // review); dropping the second would lose a model without saying so.
         let engine = try KhaytEngine()
         let zip = try Self.makeZip([("left/head.stl", Self.stl), ("right/head.stl", Self.stl)])
         defer { try? FileManager.default.removeItem(at: zip.deletingLastPathComponent()) }
         let out = try await ArchiveImport.expand(zip, engine: engine)
         defer { try? FileManager.default.removeItem(at: out.scratch) }
         #expect(out.models.count == 2)
-        #expect(Set(out.models.map(\.lastPathComponent)).count == 2, "one overwrote the other")
+        #expect(Set(out.models.map { $0.deletingLastPathComponent().lastPathComponent + "/" + $0.lastPathComponent })
+                == ["left/head.stl", "right/head.stl"], "one overwrote the other, or the folders were lost")
     }
 
     @Test("a Finder resource fork is not a model")

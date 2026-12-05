@@ -1376,9 +1376,16 @@ function buildPortalPayload(order) {
 /** Keep a published portal link current: re-publish when the order changes
  *  (e.g. status advances). No-op unless the order is published + cloud is on.
  *  Fire-and-forget; never blocks the caller. */
+/**
+ * Publish the job's portal page again, when it is published. → a promise of 'published' (the cloud
+ * answered 2xx), 'skipped' (nothing to publish: not published, cloud off, trial out, no job) or
+ * 'failed' (#3049 review). A FAILED republish marks the job `portalRepublishOwed` (saved), and the
+ * portal look (renderer/portal-watch.js) tries it again until it goes through: the page and the
+ * `due` the cloud matches payments against must not stay on an old figure because one PUT failed.
+ */
 function republishPortalIfPublished(orderId) {
   const order = printLog.find(o => o.id === orderId);
-  if (!order) return;
+  if (!order) return Promise.resolve('skipped');
   // The guards are `lib/portal-refresh.js`'s now — published at all, a token to
   // publish under, cloud on with a shop id, and a portal trial that has not run
   // out. They were written out here AND in `order-status.outboundFor`, which
@@ -1400,13 +1407,26 @@ function republishPortalIfPublished(orderId) {
     ],
     now: Date.now(),
   });
-  if (!req) return;
+  if (!req) {
+    // Nothing to publish now (unpublished, cloud off): nothing is owed either.
+    if (order.portalRepublishOwed) { delete order.portalRepublishOwed; saveAll(); }
+    return Promise.resolve('skipped');
+  }
   const c = settings.cloud || {};
-  Promise.resolve(window.hubAPI.cloudPublish({
+  return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
     customerEmail: req.customerEmail, intakeId: req.intakeId, due: req.due,
-  })).catch((e) => console.error('portal auto-refresh:', e));
+  })).then((r) => (r && r.ok ? 'published' : Promise.reject(new Error((r && r.error) || 'publish failed'))))
+    .then(() => {
+      if (order.portalRepublishOwed) { delete order.portalRepublishOwed; saveAll(); }
+      return 'published';
+    })
+    .catch((e) => {
+      console.error('portal auto-refresh:', e);
+      if (!order.portalRepublishOwed) { order.portalRepublishOwed = true; saveAll(); }
+      return 'failed';
+    });
 }
 
 /** Owner view + reply for an order's portal message thread (cloud). */

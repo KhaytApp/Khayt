@@ -5704,6 +5704,10 @@ final class Words {
                               "ar": "نُقل {moved} · {duplicates} موجود مسبقًا · {failed} فشل."],
         "mac.import_nothing": ["en": "Nothing there Khayt can read.",
                                "ar": "لا يوجد ما تستطيع خيط قراءته."],
+        // An import's archives, together, past what one import may unpack:
+        // the rest are left as they are (#3043 review).
+        "mac.import_archives_budget": ["en": "These archives hold more than one import can open. The rest were left as they are — import them in smaller batches.",
+                                       "ar": "تحتوي هذه الملفات المضغوطة على أكثر مما يفتحه استيراد واحد. تُركت البقية كما هي — استوردها على دفعات أصغر."],
         // The file's own name, not just a count: on a long import it is the
         // one thing that says which model the slow minute is being spent on.
         "mac.import_progress": ["en": "Importing {done} of {total} — {name}",
