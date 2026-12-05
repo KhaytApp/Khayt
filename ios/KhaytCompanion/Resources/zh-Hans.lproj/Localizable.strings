@@ -1801,6 +1801,43 @@
 "move.unconfirmed.unknown" = "Mac 未及时响应。此次移动可能已保存；下拉刷新以确认。";
 "move.already_on_mac" = "Mac 已移动过此任务，因此没有再从库存中扣除。";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "贷项通知单…";
+"reversal.credit.title" = "贷项通知单";
+"reversal.credit.paper" = "贷项通知单";
+"reversal.credit.ref" = "关联订单: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "贷项金额 (%@)";
+"reversal.credit.amount.plain" = "贷项金额";
+"reversal.credit.reason" = "原因";
+"reversal.credit.reason.placeholder" = "例：零件损坏、取消订单";
+"reversal.credit.room" = "最多还可贷记 %@。";
+"reversal.credit.generate" = "生成贷项通知单";
+"reversal.credit.nothing_left" = "此订单已没有可贷记的金额。";
+"reversal.credit.changed" = "自你打开以来，这项工作已在 Mac 上更改：现在还可以贷记 %@。未开具任何内容。请检查金额后重试。";
+"reversal.credit.voided_meanwhile" = "这张发票已在 Mac 上作废，因此无法贷记。未开具任何内容。";
+"reversal.credit.no_invoice_meanwhile" = "这项工作在 Mac 上已没有发票（已取消或改回报价），因此无法贷记。未开具任何内容。";
+"reversal.void.menu" = "作废发票…";
+"reversal.void.menu.sub" = "永久收回 %@ 的发票";
+"reversal.void.title" = "作废发票";
+"reversal.void.confirm" = "作废订单 %@ 的发票？此操作不可撤销。";
+"reversal.void.reason" = "原因（可选）";
+"reversal.void.reason.placeholder" = "例如 客户取消、重复发票…";
+"reversal.void.waste" = "已作废订单的材料";
+"reversal.void.waste.amount" = "%1$@ 克 %2$@ 计入废料记录";
+"reversal.void.waste_note" = "已作废订单的材料";
+"reversal.void.note" = "发票会以作废状态留在账本中，并从工坊收入中扣除。";
+"reversal.void.button" = "作废发票";
+"reversal.void.already" = "此发票已作废。";
+"reversal.money.voided" = "已作废";
+"reversal.money.reason" = "原因";
+"reversal.pill.void" = "已作废";
+"reversal.needs_book" = "需要此 iPhone 上有工坊账本：请与 Mac 上的 Khayt 应用配对。";
+"reversal.needs_mac" = "作废或开具贷项通知需要 Mac：请连接店铺 Wi-Fi，并在 Mac 上打开 Khayt。未做任何更改。";
+"reversal.mac_refused" = "Mac 未接受，因此未做任何更改。请重试。";
+"reversal.mac_no_answer" = "Mac 没有响应，因此此手机未做任何更改。Mac 可能已接受：请先检查订单再重试。";
+"reversal.busy" = "手机正在与 Mac 同步。请稍后再试。未做任何更改。";
+"reversal.undo_failed" = "Mac 未接受，且此手机无法将订单恢复原状。暂时不要分享任何内容：请刷新订单，并在 Mac 上核对。";
+"reversal.walk_in" = "散客";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "登录 Khayt Cloud 以查看工坊的 Vault。";

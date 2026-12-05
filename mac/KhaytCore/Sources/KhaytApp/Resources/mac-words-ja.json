@@ -4461,5 +4461,11 @@
  "mac.prod_line_per_piece": "1個あたり",
  "mac.rc_markup_bad": "そのマークアップは数値ではありません。30 のように数値を入力してください。",
  "mac.rc_not_saved": "新しい価格は保存されませんでした。もう一度お試しください。",
- "mac.cv_carry_failed": "モデルは変換されましたが、元のモデルの写真と詳細をコピーできませんでした。"
+ "mac.cv_carry_failed": "モデルは変換されましたが、元のモデルの写真と詳細をコピーできませんでした。",
+ "mac.inv_no_mail": "この Mac にはメールアプリが設定されていません。PDF を保存して添付してください。",
+ "mac.inv_issued": "{day} 発行",
+ "mac.inv_void_stamp": "無効",
+ "mac.inv_email": "メール",
+ "mac.inv_print_again": "再印刷",
+ "mac.inv_credit_up_to": "{title}（最大 {amount}）"
 }
