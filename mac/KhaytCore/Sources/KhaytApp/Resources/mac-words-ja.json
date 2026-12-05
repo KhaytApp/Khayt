@@ -4495,5 +4495,7 @@
  "mac.ir_cancelled": "インポートを取り消しました。何も追加されていません。",
  "mac.ir_pictures_one": "画像 {n} 枚",
  "mac.ir_pictures_other": "画像 {n} 枚",
- "mac.ir_pictures_two": "画像 {n} 枚"
+ "mac.ir_pictures_two": "画像 {n} 枚",
+ "mac.ir_stopped_none": "インポートを停止しました — 何も追加されていません。",
+ "mac.ir_stopped_rest": "停止しました — 残りはインポートされていません。"
 }

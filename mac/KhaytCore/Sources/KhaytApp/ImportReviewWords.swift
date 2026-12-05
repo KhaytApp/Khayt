@@ -42,5 +42,7 @@ enum ImportReviewWords {
         "mac.ir_why_no_signal": ["en": "Nothing says these are one print.", "ar": "لا شيء يدل على أنها طباعة واحدة."],
         "mac.ir_scanning": ["en": "Looking through the files…", "ar": "نطّلع على الملفات…"],
         "mac.ir_cancelled": ["en": "Import cancelled — nothing was added.", "ar": "أُلغي الاستيراد — لم يُضف شيء."],
+        "mac.ir_stopped_none": ["en": "Import stopped — nothing was added.", "ar": "أُوقف الاستيراد — لم يُضف شيء."],
+        "mac.ir_stopped_rest": ["en": "Stopped — the rest was not imported.", "ar": "أُوقف — لم يُستورد الباقي."],
     ]
 }

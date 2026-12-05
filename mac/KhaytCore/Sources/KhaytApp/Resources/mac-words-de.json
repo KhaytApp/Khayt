@@ -4495,5 +4495,7 @@
  "mac.ir_cancelled": "Import abgebrochen – nichts wurde hinzugefügt.",
  "mac.ir_pictures_one": "{n} Bild",
  "mac.ir_pictures_other": "{n} Bilder",
- "mac.ir_pictures_two": "{n} Bilder"
+ "mac.ir_pictures_two": "{n} Bilder",
+ "mac.ir_stopped_none": "Import gestoppt – nichts wurde hinzugefügt.",
+ "mac.ir_stopped_rest": "Gestoppt – der Rest wurde nicht importiert."
 }

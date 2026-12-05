@@ -63,11 +63,15 @@ struct ImportReview: Identifiable, Sendable {
 enum ImportRoute: Equatable, Sendable {
     /// One file, one record — as every import was.
     case asToday(path: String, group: String?, unit: String)
-    /// One record whose files are all of these.
+    /// One record whose files are all of these. `whole`: the parts that are
+    /// the assembled print, marked so on the record (`Group.whole`).
     case combined(key: String, name: String, files: [String], pictures: [String], notes: [String],
-                  group: String?, unit: String)
-    /// One record each, then one stack.
-    case variants(files: [String], group: String?, unit: String)
+                  group: String?, unit: String, whole: [String])
+    /// One record each; the group's pictures and short notes go with the
+    /// FIRST (#3016 review: kept separate, they were dropped).
+    case separate(files: [String], group: String?, unit: String, pictures: [String], notes: [String])
+    /// One record each, then one stack; pictures and notes with the first.
+    case variants(files: [String], group: String?, unit: String, pictures: [String], notes: [String])
 }
 
 extension Shop {
@@ -82,16 +86,18 @@ extension Shop {
             case "single":
                 out.append(.asToday(path: g.files[0], group: collection, unit: g.unit))
             case "variants":
-                out.append(.variants(files: g.files, group: collection, unit: g.unit))
+                out.append(.variants(files: g.files, group: collection, unit: g.unit,
+                                     pictures: g.pictures, notes: g.notes))
             default:
                 if r.choice(g) == "combine" {
                     out.append(.combined(key: g.key, name: r.name(g), files: g.files, pictures: g.pictures,
-                                         notes: g.notes, group: collection, unit: g.unit))
+                                         notes: g.notes, group: collection, unit: g.unit, whole: g.whole))
                 } else {
                     // Kept separate: each file its own model, filed under the
                     // folder as an import always filed them.
                     let under = [collection, r.name(g)].compactMap { $0 }.joined(separator: "/")
-                    for f in g.files { out.append(.asToday(path: f, group: under, unit: g.unit)) }
+                    out.append(.separate(files: g.files, group: under, unit: g.unit,
+                                         pictures: g.pictures, notes: g.notes))
                 }
             }
         }
@@ -125,13 +131,27 @@ extension Shop {
         (defaults.dictionary(forKey: Self.importChoicesKey)?[key] as? [String: String]) ?? [:]
     }
 
-    func rememberImportChoices(_ review: ImportReview, defaults: UserDefaults = .standard) {
+    nonisolated static let importChoicesAtKey = "KhaytImportChoicesAt"
+    nonisolated static let importChoicesKept = 200
+
+    func rememberImportChoices(_ review: ImportReview, defaults: UserDefaults = .standard, now: Date = Date()) {
         var all = defaults.dictionary(forKey: Self.importChoicesKey) ?? [:]
+        var at = (defaults.dictionary(forKey: Self.importChoicesAtKey) as? [String: Double]) ?? [:]
         all[review.rememberKey] = review.choices
-        // A shop that imports every day for years does not need every
-        // folder it ever imported remembered: the newest 200.
-        if all.count > 200 { for k in all.keys.sorted().prefix(all.count - 200) { all[k] = nil } }
+        at[review.rememberKey] = now.timeIntervalSince1970
+        // A shop that imports every day for years does not need every folder
+        // it ever imported remembered: the newest 200, BY WHEN they were
+        // answered (an entry from before the dates were kept is oldest), and
+        // never the one just saved (#3016 review: the keys' hash order could
+        // evict it).
+        if all.count > Self.importChoicesKept {
+            let oldest = all.keys.filter { $0 != review.rememberKey }
+                .sorted { (at[$0] ?? 0, $0) < (at[$1] ?? 0, $1) }
+                .prefix(all.count - Self.importChoicesKept)
+            for k in oldest { all[k] = nil; at[k] = nil }
+        }
         defaults.set(all, forKey: Self.importChoicesKey)
+        defaults.set(at, forKey: Self.importChoicesAtKey)
     }
 
     // MARK: Walking for the plan
@@ -147,14 +167,16 @@ extension Shop {
         let vaults = roots.filter { !$0.isEmpty }.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
         var out: [ImportPlanner.File] = []
         for dir in dirs where dir.deletingLastPathComponent().standardizedFileURL.path == base.path {
-            let walker = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+            let walker = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: LibraryImport.fileKeys + [.fileSizeKey],
                                                         options: [.skipsHiddenFiles, .skipsPackageDescendants])
             while let next = walker?.nextObject() as? URL {
                 let path = next.standardizedFileURL.path
                 if vaults.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) { walker?.skipDescendants(); continue }
-                guard let v = try? next.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), v.isRegularFile == true,
-                      path.hasPrefix(prefix) else { continue }
-                out.append(.init(path: String(path.dropFirst(prefix.count)), size: Double(v.fileSize ?? 0)))
+                // A regular file the way the import itself tests one: a symbolic
+                // link is not one (`LibraryImport.isRegularFile`).
+                guard path.hasPrefix(prefix), LibraryImport.isRegularFile(next) else { continue }
+                let size = (try? next.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                out.append(.init(path: String(path.dropFirst(prefix.count)), size: Double(size)))
             }
         }
         return (base, out)
@@ -162,23 +184,41 @@ extension Shop {
 
     // MARK: Writing what was chosen
 
-    /// One combined print: its first file through the ordinary import (as the
-    /// record, with the group, the name and the pictures), the rest copied
-    /// into the same record's folder and listed as its parts, the short notes
-    /// appended, and where it came from. Returns the record's id.
+    /// What one combined print came to.
+    enum CombinedOutcome: Equatable, Sendable {
+        case made(id: String, trashed: [URL])
+        /// Its first part is already in the library: nothing written, nothing moved.
+        case duplicate(String)
+    }
+
+    /// One combined print, ALL OR NOTHING (#3016 review).
+    ///
+    /// 1. The first part is prepared as any import prepares one — with the
+    ///    library's hashes, so a folder imported again is a duplicate, not a
+    ///    second model (and in move mode, nothing is consumed).
+    /// 2. The other parts are copied into that record's vault folder. One that
+    ///    will not copy (a full disk) fails the WHOLE group, with its reason;
+    ///    the folder and every copy made are removed.
+    /// 3. One record, with every part, the notes and where it came from, in ONE
+    ///    write. A write that fails removes the folder and its copies.
+    /// 4. Only then, in move mode, the originals go to the Trash — never
+    ///    before the record that points at the copies is in the book.
     func importCombined(_ files: [URL], name: String, group: String?, pictures: [URL], notes: [URL],
-                        unit: String, keepOriginal: Bool) async throws -> String {
+                        unit: String, keepOriginal: Bool, whole: Set<String> = [],
+                        knownHashes: Set<String>, nameOfExisting: (String) -> String?) async throws -> CombinedOutcome {
         // lock: callers — addModelsToLibrary
         guard let build = source.build, let roots = libraryRoots, let engine else { throw LibraryImport.Failure.noLibrary }
         guard let first = files.first else { throw LibraryImport.Failure.failed("no files") }
         let libraryRoot = URL(fileURLWithPath: roots.primary)
-        let added = try await LibraryImport.add(first, storeURL: build.storeURL, libraryRoot: libraryRoot,
-                                                knownHashes: [], nameOfExisting: { _ in nil }, engine: engine,
-                                                keepOriginal: keepOriginal, group: group, title: name, photos: pictures,
-                                                owns: { StoreLock.weOwnIt(build) },
-                                                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) })
-        let id = added.id
-        let dir = libraryRoot.appending(path: LibraryLocation.itemDirName(id))
+        let made: LibraryImport.Prepared
+        do {
+            made = try await LibraryImport.prepare(first, libraryRoot: libraryRoot, knownHashes: knownHashes,
+                                                   nameOfExisting: nameOfExisting, engine: engine,
+                                                   group: group, title: name, photos: pictures)
+        } catch LibraryImport.Failure.alreadyHere(let existing) {
+            return .duplicate(existing)
+        }
+        let dir = made.dir
         // The other parts, copied beside the first. A name the folder already
         // holds gets " 2", " 3" — two `body.stl` from two subfolders are two parts.
         let copied: (parts: [(URL, JSONValue)], failure: String?) = await PinWork.run {
@@ -190,60 +230,86 @@ extension Shop {
                 var dest = dir.appending(path: src.lastPathComponent)
                 var n = 2
                 while fm.fileExists(atPath: dest.path) { dest = dir.appending(path: "\(stem) \(n).\(ext)"); n += 1 }
-                do { try fm.copyItem(at: src, to: dest) } catch { return (out, String(describing: error)) }
+                do { try fm.copyItem(at: src, to: dest) }
+                catch { return (out, src.lastPathComponent + ": " + ErrorText.plain(error)) }
                 let size = Double((try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-                out.append((src, .object(["filename": .string(dest.lastPathComponent), "originalName": .string(src.lastPathComponent),
-                                          "size": .number(size), "ext": .string(ext),
-                                          "kind": .string(ext.contains("gcode") ? "gcode" : "model")])))
+                var part: [String: JSONValue] = ["filename": .string(dest.lastPathComponent),
+                                                 "originalName": .string(src.lastPathComponent),
+                                                 "size": .number(size), "ext": .string(ext),
+                                                 "kind": .string(ext.contains("gcode") ? "gcode" : "model")]
+                if whole.contains(src.standardizedFileURL.path) { part["whole"] = .bool(true) }
+                out.append((src, .object(part)))
             }
             return (out, nil)
         }
-        // A part that would not copy: the parts that did are still listed —
-        // the record is never left pointing at files it does not have.
-        let parts = copied.parts
+        if let failure = copied.failure {
+            await PinWork.run { try? FileManager.default.removeItem(at: dir) }
+            throw LibraryImport.Failure.failed(failure)
+        }
         // Short notes, read now (each is 8 KB or less), the file name as a heading.
-        let noteText: String = await PinWork.run {
-            notes.compactMap { url -> String? in
-                guard let s = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-                let body = s.trimmingCharacters(in: .whitespacesAndNewlines)
-                return body.isEmpty ? nil : url.lastPathComponent + "\n" + body
-            }.joined(separator: "\n\n")
+        let noteText: String = await PinWork.run { Self.noteText(notes) }
+        // The record as it goes into the book: the prepared one, with its parts.
+        var record = made.record
+        let merged = PrintFileParts.addParts(.object(record), copied.parts.map(\.1))
+        var mergedFiles = merged.files
+        if whole.contains(first.standardizedFileURL.path), case .object(var head)? = mergedFiles.first {
+            head["whole"] = .bool(true)
+            mergedFiles[0] = .object(head)
         }
-        let from = unit
-        let incoming = parts.map(\.1)
-        try await StoreWriter.updateRecordOffMain(build, collection: "printFiles", id: id) { rec in
-            // The parts join the record AS IT IS INSIDE THE WRITE (the shared
-            // rule, `PrintFileParts.addParts`, in Swift): `sourceFile` stays
-            // first, each filename once.
-            if !incoming.isEmpty {
-                let merged = PrintFileParts.addParts(.object(rec), incoming)
-                rec["files"] = .array(merged.files)
-                rec["sourceFile"] = merged.sourceFile
-            }
-            if !noteText.isEmpty {
-                let had: String = { if case .string(let s)? = rec["testedNotes"] { return s }; return "" }()
-                rec["testedNotes"] = .string(had.isEmpty ? noteText : had + "\n\n" + noteText)
-            }
-            rec["importedFrom"] = .string(from)
+        record["files"] = .array(mergedFiles)
+        record["sourceFile"] = mergedFiles.first ?? merged.sourceFile
+        if !noteText.isEmpty {
+            let had: String = { if case .string(let s)? = record["testedNotes"] { return s }; return "" }()
+            record["testedNotes"] = .string(had.isEmpty ? noteText : had + "\n\n" + noteText)
         }
+        record["importedFrom"] = .string(unit)
+        do {
+            try await LibraryImport.write([LibraryImport.Prepared(dir: dir, record: record, added: made.added)],
+                                          storeURL: build.storeURL,
+                                          owns: { StoreLock.weOwnIt(build) },
+                                          whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) })
+        } catch {
+            // The book refused it: no record points at the folder, so it goes,
+            // copies and all. Nothing was moved, so nothing needs putting back.
+            await PinWork.run { try? FileManager.default.removeItem(at: dir) }
+            throw LibraryImport.Failure.failed(ErrorText.plain(error))
+        }
+        // THE LAST THING: the originals, only now that the record is written.
+        var trashed: [URL] = []
         if !keepOriginal {
-            await PinWork.run { for (src, _) in parts { try? FileManager.default.trashItem(at: src, resultingItemURL: nil) } }
+            trashed = await PinWork.run {
+                files.filter { (try? FileManager.default.trashItem(at: $0, resultingItemURL: nil)) != nil }
+            }
         }
-        return id
+        return .made(id: made.added.id, trashed: trashed)
+    }
+
+    /// The notes as one text: each file's name, then what it says.
+    nonisolated static func noteText(_ notes: [URL]) -> String {
+        notes.compactMap { url -> String? in
+            guard let s = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            let body = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return body.isEmpty ? nil : url.lastPathComponent + "\n" + body
+        }.joined(separator: "\n\n")
     }
 
     /// `importedFrom` for every record an import made as today, in one write:
     /// the unit's path RELATIVE to the import root — a synced record leaves
     /// this computer, and a home folder path is nobody else's business.
-    func noteImportedFrom(_ byId: [String: String]) async {
+    func noteImportedFrom(_ byId: [String: String], notes: [String: String] = [:]) async {
         // lock: callers — addModelsToLibrary
-        guard !byId.isEmpty, let build = source.build else { return }
-        let ids = byId
+        guard !byId.isEmpty || !notes.isEmpty, let build = source.build else { return }
+        let ids = byId, texts = notes
         _ = try? await StoreWriter.updateOffMain(build) { root -> Int in
             var n = 0
-            for (id, from) in ids {
+            for id in Set(ids.keys).union(texts.keys) {
                 if StoreWriter.changeRecord(&root, collection: "printFiles", id: id, change: { rec -> Bool in
-                    rec["importedFrom"] = .string(from); return true
+                    if let from = ids[id] { rec["importedFrom"] = .string(from) }
+                    if let text = texts[id], !text.isEmpty {
+                        let had: String = { if case .string(let s)? = rec["testedNotes"] { return s }; return "" }()
+                        rec["testedNotes"] = .string(had.isEmpty ? text : had + "\n\n" + text)
+                    }
+                    return true
                 }) == true { n += 1 }
             }
             return n

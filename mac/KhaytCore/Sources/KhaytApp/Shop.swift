@@ -3319,6 +3319,9 @@ final class Shop {
     /// Set by the Stop button. A batch checks it between files, so it stops
     /// cleanly between imports rather than halfway through one.
     var importCancelled = false
+    /// The models the last import made (ordinary and combined) — what it
+    /// handed to the cloud backup and telemetry.
+    var lastImportedIds: [String] = []
 
     // Stored for "The shop's slicers" (Shop+Settings.swift).
     /// The slicers this shop has configured, read by the shared rule.

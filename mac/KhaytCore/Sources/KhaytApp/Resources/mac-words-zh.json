@@ -4495,5 +4495,7 @@
  "mac.ir_cancelled": "已取消导入——未添加任何内容。",
  "mac.ir_pictures_one": "{n} 张图片",
  "mac.ir_pictures_other": "{n} 张图片",
- "mac.ir_pictures_two": "{n} 张图片"
+ "mac.ir_pictures_two": "{n} 张图片",
+ "mac.ir_stopped_none": "已停止导入 — 未添加任何内容。",
+ "mac.ir_stopped_rest": "已停止 — 其余部分未导入。"
 }

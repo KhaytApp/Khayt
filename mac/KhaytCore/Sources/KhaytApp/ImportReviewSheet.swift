@@ -13,15 +13,43 @@ struct ImportReviewSheet: View {
     @Bindable var shop: Shop
     @State var review: ImportReview
 
+    /// The plan's lists, worked out ONCE (#3016 review: recomputed on every
+    /// render and keystroke, a big Downloads hung the sheet). The plan never
+    /// changes while the sheet is up; only the choices and names do.
+    private let layout: Layout
+
+    struct Layout {
+        let unsure: [ImportPlanner.Group]
+        let sure: [ImportPlanner.Group]
+        let left: [String]
+        let collections: [String]
+        /// Collection path → how many prints it holds.
+        let members: [String: Int]
+
+        init(_ review: ImportReview) {
+            let groups = review.plan.groups.filter { $0.kind != "single" }
+            unsure = groups.filter { $0.confidence == "unsure" }
+            sure = groups.filter { $0.confidence != "unsure" }
+            left = (review.plan.leftInFolder + review.plan.groups.flatMap(\.leftInFolder)).sorted()
+            collections = review.collections
+            var n: [String: Int] = [:]
+            for g in review.plan.groups { if let p = g.groupPath { n[p, default: 0] += 1 } }
+            members = n
+        }
+    }
+
+    init(shop: Shop, review: ImportReview) {
+        self.shop = shop
+        self._review = State(initialValue: review)
+        self.layout = Layout(review)
+    }
+
     private var words: Words { shop.words }
     private func say(_ key: String, _ args: [String: JSONValue] = [:]) -> String { words.callIt(key, args) }
 
-    private var groups: [ImportPlanner.Group] { review.plan.groups.filter { $0.kind != "single" } }
-    private var unsure: [ImportPlanner.Group] { groups.filter { $0.confidence == "unsure" } }
-    private var sure: [ImportPlanner.Group] { groups.filter { $0.confidence != "unsure" } }
-    private var left: [String] {
-        (review.plan.leftInFolder + review.plan.groups.flatMap(\.leftInFolder)).sorted()
-    }
+    private var unsure: [ImportPlanner.Group] { layout.unsure }
+    private var sure: [ImportPlanner.Group] { layout.sure }
+    private var left: [String] { layout.left }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -34,15 +62,15 @@ struct ImportReviewSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(say("mac.ir_live")).font(.caption).foregroundStyle(.secondary)
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     if !unsure.isEmpty {
                         header(say("mac.ir_unsure_h", ["n": .number(Double(unsure.count))]), tint: Khayt.attention)
                         ForEach(unsure, id: \.key) { card($0, unsure: true) }
                     }
-                    if !sure.isEmpty || !review.collections.isEmpty {
-                        header(say("mac.ir_combined_h", ["n": .number(Double(sure.count + review.collections.count))]), tint: .primary)
+                    if !sure.isEmpty || !layout.collections.isEmpty {
+                        header(say("mac.ir_combined_h", ["n": .number(Double(sure.count + layout.collections.count))]), tint: .primary)
                         ForEach(sure, id: \.key) { card($0, unsure: false) }
-                        ForEach(review.collections, id: \.self) { collectionCard($0) }
+                        ForEach(layout.collections, id: \.self) { collectionCard($0) }
                     }
                     if !left.isEmpty {
                         header(say("mac.ir_left_h", ["n": .number(Double(left.count))]), tint: .primary)
@@ -131,7 +159,7 @@ struct ImportReviewSheet: View {
     }
 
     private func collectionCard(_ path: String) -> some View {
-        let members = review.plan.groups.filter { $0.groupPath == path }.count
+        let members = layout.members[path] ?? 0
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(verbatim: path).font(.body.weight(.medium))

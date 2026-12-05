@@ -1056,7 +1056,6 @@ extension Shop {
         let keepOriginal = !(movesOriginals ?? importMovesOriginals)
         clearLastOutcome()
         var reviewBase: URL?
-        var combinedCount = 0
         guard permitted("inventory", "create") else { importProblem = moveProblem; return }
         importCancelled = false
         guard let build = source.build, StoreLock.weOwnIt(build) else {
@@ -1086,6 +1085,7 @@ extension Shop {
         defer { importing = false; importProgress = nil }
         let skipping = (roots.roots + [roots.primary] + linkedFolders)
         importScanning = true
+        defer { importScanning = false }
         var files = await PinWork.run { Self.modelsUnder(chosen, skippingAll: skipping) }
         var scratches: [URL] = []
         var refusals: [String] = []
@@ -1120,6 +1120,8 @@ extension Shop {
             return
         }
         if !refusals.isEmpty { importProblem = refusals.joined(separator: "\n") }
+        // Stop pressed while it was looking: nothing is asked, nothing written.
+        if importCancelled { importNote = words.callIt("mac.ir_stopped_none"); return }
 
         // THE PARTS OF ONE PRINT (Turki, Dec 4; Figma p36). Every file under
         // the chosen folders, by name, through the shared plan. When it needs
@@ -1128,12 +1130,13 @@ extension Shop {
         var combined: [ImportRoute] = []
         var variantSets: [[URL]] = []
         var unitOf: [String: String] = [:]          // file path → importedFrom
+        var notesOf: [String: [URL]] = [:]          // first file path → the group's short notes
         // The walk and the plan both off the main thread: names only, but a
         // big Downloads is thousands of them.
         if let (named, plan) = await PinWork.run({ () -> ((base: URL, files: [ImportPlanner.File]), ImportPlanner.Plan)? in
                guard let n = Self.importNames(chosen, skippingAll: skipping) else { return nil }
                return (n, ImportPlanner.plan(n.files))
-           }), plan.needsReview {
+           }), plan.needsReview, !importCancelled {
             importScanning = false
             let key = ImportPlanner.choiceKey(root: chosen.map(\.path).sorted().joined(separator: "\n"),
                                               names: named.files.map(\.path))
@@ -1144,25 +1147,39 @@ extension Shop {
                 importNote = words.callIt("mac.ir_cancelled")
                 return
             }
+            if importCancelled { importNote = words.callIt("mac.ir_stopped_none"); return }
             if !key.isEmpty { rememberImportChoices(answer) }
             let byPath = Dictionary(files.map { ($0.url.standardizedFileURL.path, $0) }, uniquingKeysWith: { a, _ in a })
+            var planned: Set<String> = []
+            var next: [LibraryImport.Incoming] = []
             let url = { (rel: String) in named.base.appending(path: rel).standardizedFileURL }
-            func incoming(_ rel: String, group: String?) -> LibraryImport.Incoming {
+            func incoming(_ rel: String, group: String?, pictures: [String] = []) -> LibraryImport.Incoming {
                 let u = url(rel)
                 var f = LibraryImport.Incoming(url: u, group: group)
                 if let was = byPath[u.path] { f.photos = was.photos; f.documents = was.documents; f.keepOriginal = was.keepOriginal }
+                // The group's own pictures go with its first model (nit 9).
+                if !pictures.isEmpty { f.photos = pictures.map(url) + f.photos.filter { p in !pictures.map(url).contains(p) } }
                 return f
             }
-            var planned: Set<String> = []
-            var next: [LibraryImport.Incoming] = []
+            // A kept-separate or version group: one model each, the first with
+            // the group's pictures and short notes.
+            func each(_ rels: [String], group: String?, unit: String, pictures: [String], notes: [String]) {
+                for (i, rel) in rels.enumerated() {
+                    next.append(incoming(rel, group: group, pictures: i == 0 ? pictures : []))
+                    planned.insert(url(rel).path); unitOf[url(rel).path] = unit
+                }
+                if let head = rels.first, !notes.isEmpty { notesOf[url(head).path] = notes.map(url) }
+            }
             for route in Self.importRoutes(answer) {
                 switch route {
                 case .asToday(let rel, let group, let unit):
                     next.append(incoming(rel, group: group)); planned.insert(url(rel).path); unitOf[url(rel).path] = unit
-                case .variants(let rels, let group, let unit):
-                    for rel in rels { next.append(incoming(rel, group: group)); planned.insert(url(rel).path); unitOf[url(rel).path] = unit }
+                case .separate(let rels, let group, let unit, let pictures, let notes):
+                    each(rels, group: group, unit: unit, pictures: pictures, notes: notes)
+                case .variants(let rels, let group, let unit, let pictures, let notes):
+                    each(rels, group: group, unit: unit, pictures: pictures, notes: notes)
                     variantSets.append(rels.map(url))
-                case .combined(_, _, let rels, _, _, _, _):
+                case .combined(_, _, let rels, _, _, _, _, _):
                     for rel in rels { planned.insert(url(rel).path) }
                     combined.append(route)
                 }
@@ -1196,54 +1213,73 @@ extension Shop {
                 self?.importProgress = (done: done, total: total, name: file.lastPathComponent)
             })
 
+        // THE COMBINED PRINTS, after the ordinary ones, under the same banner
+        // and the same Stop (#3016 review: they ignored both).
+        var made: [String] = []
+        var combinedDuplicates = 0
+        var combinedFailures: [String] = []
+        var trashed = report.trashed
+        var stopped = report.stopped
         if let base = reviewBase {
-            var made: [String] = []
-            for route in combined {
-                guard case .combined(_, let name, let rels, let pictures, let notes, let group, let unit) = route else { continue }
+            var known = Set(self.files.compactMap(\.contentHash))
+            for (i, route) in combined.enumerated() {
+                guard case .combined(_, let name, let rels, let pictures, let notes, let group, let unit, let whole) = route else { continue }
+                if importCancelled { stopped = true; break }
+                importProgress = (done: i, total: combined.count, name: name)
                 do {
-                    let id = try await importCombined(rels.map { base.appending(path: $0) }, name: name, group: group,
-                                                      pictures: pictures.map { base.appending(path: $0) },
-                                                      notes: notes.map { base.appending(path: $0) },
-                                                      unit: unit, keepOriginal: keepOriginal)
-                    made.append(id)
+                    let outcome = try await importCombined(rels.map { base.appending(path: $0) }, name: name, group: group,
+                                                           pictures: pictures.map { base.appending(path: $0) },
+                                                           notes: notes.map { base.appending(path: $0) },
+                                                           unit: unit, keepOriginal: keepOriginal,
+                                                           whole: Set(whole.map { base.appending(path: $0).standardizedFileURL.path }),
+                                                           knownHashes: known, nameOfExisting: { titles[$0] })
+                    switch outcome {
+                    case .made(let id, let gone):
+                        made.append(id); trashed += gone
+                        // The next group's duplicate check sees this one.
+                        if let hash = self.files.first(where: { $0.id == id })?.contentHash { known.insert(hash) }
+                    case .duplicate: combinedDuplicates += 1
+                    }
                 } catch {
-                    importProblem = [importProblem, said(error)].compactMap { $0 }.joined(separator: "\n")
+                    combinedFailures.append(name + ": " + said(error))
                 }
             }
             var from: [String: String] = [:]
+            var noteTexts: [String: String] = [:]
             for (u, id) in zip(report.addedURLs, report.addedIds) {
-                if let unit = unitOf[u.standardizedFileURL.path] { from[id] = unit }
+                let path = u.standardizedFileURL.path
+                if let unit = unitOf[path] { from[id] = unit }
+                if let notes = notesOf[path] { noteTexts[id] = await PinWork.run { Self.noteText(notes) } }
             }
-            await noteImportedFrom(from)
+            await noteImportedFrom(from, notes: noteTexts)
             await load(source)
-            // Versions of one print: one stack each (undoable, as by hand).
+            // Versions of one print: one stack each, all ONE undo step (nit 14).
             let idOf = Dictionary(zip(report.addedURLs.map { $0.standardizedFileURL.path }, report.addedIds),
                                   uniquingKeysWith: { a, _ in a })
-            for set in variantSets {
-                let ids = set.compactMap { idOf[$0.path] }
-                if ids.count >= 2 { stackModels(ids, cover: ids.first) }
-            }
-            combinedCount = made.count
+            stackModelSets(variantSets.map { set in set.compactMap { idOf[$0.path] } })
         }
         await load(source)
         importProgress = nil
-        // Into the bucket too, when the shop backs its library up there. In
-        // the background: an import is not made to wait on the network.
-        if !report.addedIds.isEmpty {
+        // Into the bucket too, when the shop backs its library up there — the
+        // combined models with the rest (#3016 review: they were left out).
+        let addedIds = report.addedIds + made
+        lastImportedIds = addedIds
+        if !addedIds.isEmpty {
             // One import, however many models it brought in.
             Telemetry.feature(.libraryImport, in: self)
-            let ids = report.addedIds
-            Task { [weak self] in await self?.backUpToCloud(ids: ids) }
+            Task { [weak self] in await self?.backUpToCloud(ids: addedIds) }
         }
+        let failures = report.failures + combinedFailures
         importNote = words.callIt(keepOriginal ? "mac.import_done_kept" : "mac.import_done", [
-            "moved": .number(Double(report.moved)),
-            "duplicates": .number(Double(report.duplicates)),
-            "failed": .number(Double(report.failures.count)),
-        ]) + Self.trashedNote(report.trashed, scratches: scratches, words: words)
-        if !report.failures.isEmpty {
-            importProblem = report.failures.prefix(10).joined(separator: "\n")
-                + (report.failures.count > 10
-                   ? "\n" + "… and \(report.failures.count - 10) more" : "")
+            "moved": .number(Double(report.moved + made.count)),
+            "duplicates": .number(Double(report.duplicates + combinedDuplicates)),
+            "failed": .number(Double(failures.count)),
+        ]) + Self.trashedNote(trashed, scratches: scratches, words: words)
+            + (stopped ? " " + words.callIt("mac.ir_stopped_rest") : "")
+        if !failures.isEmpty {
+            importProblem = [importProblem, failures.prefix(10).joined(separator: "\n")
+                + (failures.count > 10 ? "\n" + "… and \(failures.count - 10) more" : "")]
+                .compactMap { $0 }.joined(separator: "\n")
         }
     }
 

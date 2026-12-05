@@ -4495,5 +4495,7 @@
  "mac.ir_cancelled": "İçe aktarma iptal edildi — hiçbir şey eklenmedi.",
  "mac.ir_pictures_one": "{n} resim",
  "mac.ir_pictures_other": "{n} resim",
- "mac.ir_pictures_two": "{n} resim"
+ "mac.ir_pictures_two": "{n} resim",
+ "mac.ir_stopped_none": "İçe aktarma durduruldu — hiçbir şey eklenmedi.",
+ "mac.ir_stopped_rest": "Durduruldu — kalanı içe aktarılmadı."
 }
