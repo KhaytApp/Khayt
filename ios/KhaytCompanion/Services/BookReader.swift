@@ -168,11 +168,15 @@ actor BookReader {
         // otherwise be missing from `merged`, and gone. See `CompanionBook.swap`.
         for _ in 1...3 {
             let local = try book.read()
+            let held = try ImportHold.read(book)
             var merged = upstream
             let outbox = try await Self.outbox(engine(), local: local, server: baseline)
             if !outbox.isEmpty {
                 merged = try await engine().foldDeltas(base: upstream, deltas: [outbox.wire]).store
             }
+            // An edit handed to the owner stays as this phone has it, whatever
+            // the Mac's copy now says, until the owner's decision clears it.
+            merged = ImportHold.keep(merged, local: local, held: held)
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
             let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
@@ -181,6 +185,9 @@ actor BookReader {
             let only = Self.countable(baseline: baseline, held: book.baseRevs())
             let lost: Set<String> = only?.isEmpty == true ? []
                 : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
+            // A handover while the engine folded changes what must be kept:
+            // measured again from the start (Fable review #4).
+            guard try ImportHold.read(book) == held else { continue }
             if try book.swap(from: local, to: merged) {
                 book.writeBaseRevs(revs)
                 book.writeScope(scope)
@@ -651,10 +658,16 @@ actor BookReader {
     func pendingSnapshot() async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
                                              baseRevs: [String: Double])? {
         guard let baseline = book.baseline() else { return nil }
-        let local = try book.read()
+        // Held for the owner (item 12): measured as the baseline has them, so
+        // they are never sent and `markSynced` never moves past them.
+        let mine = try book.read(), held = try ImportHold.read(book)
+        let local = ImportHold.sendable(mine, baseline: baseline, held: held)
         let outbox = try await Self.outbox(engine(), local: local, server: baseline)
         let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
-        book.writeBaseRevs(revs)
+        // A held key's note is kept: it is not sent, but it is still this
+        // phone's edit, made from that rev.
+        book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: book.baseRevs(),
+                                                   frozen: ImportHold.frozen(mine, held: held)))
         return (outbox, local, revs)
     }
 

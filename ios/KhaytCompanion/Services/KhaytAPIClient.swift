@@ -6,7 +6,7 @@ import KhaytCore
 
 @MainActor
 final class KhaytAPIClient: ObservableObject {
-    private let settings: ConnectionSettings
+    let settings: ConnectionSettings
     private let session: URLSession
 
     /// When the data currently on screen was last true, if it came from the
@@ -26,6 +26,23 @@ final class KhaytAPIClient: ObservableObject {
     /// phone with nothing to send and a phone that cannot send are different
     /// things, but neither has anything waiting.
     @Published private(set) var pendingCount = 0
+    /// Edits handed to the owner on the Mac, waiting for a decision (item 12,
+    /// `ImportHold`). Not in `pendingCount`: nothing sends them.
+    @Published var heldForOwnerCount = 0
+    /// What the owner decided, said once and dismissed (`ImportHold`).
+    @Published var ownerDecided: String?
+    /// Edits held for a Mac this phone is no longer paired with: offered to the new one.
+    @Published var heldForAnotherMac = 0
+    /// Of `unsentBeforeSignOut`'s count, how many are with the owner on the Mac.
+    @Published var heldAtSignOut = 0
+    /// Edits are held but the Mac answering has not been confirmed yet, so
+    /// nothing is asked: the waiting strip says so.
+    @Published var heldWaitsForTheMac = false
+    /// Edits the cloud push held back: made from an older copy than the one
+    /// now here, they wait for the Mac's own route to judge them.
+    @Published var waitingForTheMac = 0
+    /// A round with the owner's Mac is running (`settleWithOwner`).
+    var settlingWithOwner = false
     /// What forgetting the shop's traces does (`forgetBookForFloorMode`); a test counts it.
     var forgetTraces: () -> Void = { ShopTraces.forget() }
     /// The phone writes the paired Mac serves for THIS phone beyond its role's
@@ -1004,8 +1021,21 @@ final class KhaytAPIClient: ObservableObject {
             // retried in silence (sync H1), and the role asked again — the
             // owner may have changed it.
             if DeviceRole.refusedScope(status: http.statusCode, body: data) == "book:write" {
-                macRefused = L10n.tr("role.needs_owner_phone")
                 if settings.pairedByCode { Task { await self.refreshDeviceRole() } }
+                // A manager's or operator's edits the Mac will never take
+                // (item 12): handed to the owner once, held here until they
+                // decide. Not a strict send: a void is undone by its caller.
+                // Only to a Mac this phone has proven (`macIdentityKey`):
+                // unknown, the edits stay pending and the refusal is said, as
+                // before, rather than held for an owner nobody can reach.
+                if !strict, settings.pairedByCode, !settings.macIdentityKey.isEmpty {
+                    try await handOverToOwner(outbox: outbox, baseRevs: baseRevs, local: measured)
+                    await refreshPendingCount()
+                    // A Mac without the route withdrew it: pending, and said, as before.
+                    if pendingCount > 0 { macRefused = L10n.tr("role.needs_owner_phone") }
+                    return nil
+                }
+                macRefused = L10n.tr("role.needs_owner_phone")
             }
             throw try decodeAPIError(data, status: http.statusCode)
         }
@@ -1227,6 +1257,9 @@ final class KhaytAPIClient: ObservableObject {
         if settings.pairedByCode { await refreshDeviceRole() }
         // Through the one sender, so a refresh and an edit's delivery never
         // send the same outbox twice at once (#2942 read, D3).
+        // Edits with the owner (item 12): what the Mac decided is cleared
+        // before anything else is sent or pulled.
+        if settings.isConfigured { await settleWithOwner() }
         if settings.isConfigured { await deliverPending(throughCloud: false) }
         // A phone moved to the floor kept its book only for unsent edits: once
         // they are sent, it goes now rather than at the next round (M2).
@@ -1464,6 +1497,9 @@ final class KhaytAPIClient: ObservableObject {
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
+            sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
+            sync.macPaired = settings.isConfigured
+            sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
             // The names go with the count: another shop's must not come back (a
             // PIN-paired Mac's identity is "", so the shop check cannot tell).
             sync.switchedShop = { [weak self] in self?.dismissNotKept(); PendingRoutes.clearAll() }
@@ -1818,13 +1854,26 @@ final class KhaytAPIClient: ObservableObject {
     /// unpair clears too (#3029 review). None in the sample shop. Nil when
     /// the outbox cannot be read: not "nothing", so the dialog warns anyway.
     func unsentBeforeSignOut() async -> Int? {
-        guard !settings.isSampleShop else { return 0 }
+        guard !settings.isSampleShop else { heldAtSignOut = 0; return 0 }
         let routes = PendingRoutes.all().count
-        guard mayWriteBook, holdsBookOnDisk, let reader else { return routes }
+        // Edits with the owner (item 12) are deleted with the rest: counted
+        // in, and said on their own line (`heldAtSignOut`). Unreadable: unknown.
+        heldAtSignOut = 0
+        var held: Set<String> = []
+        if let book {
+            guard let requests = try? ImportHold.read(book) else { return nil }
+            held = ImportHold.heldKeys(requests)
+            heldAtSignOut = held.count
+        }
+        // A phone holding edits for the owner has no `book:write`, and its
+        // later edits are as unsent as the held ones: counted too.
+        guard mayWriteBook || !held.isEmpty, holdsBookOnDisk, let reader else { return routes + held.count }
         do {
             let outbox = try await reader.pendingChanges()
             pendingCount = outbox?.count ?? 0
-            return pendingCount + routes
+            // Each record once: one edited again after the handover is one change lost.
+            let pending = outbox.map(BookReader.sentKeys(of:)) ?? []
+            return routes + held.union(pending).count + max(0, pendingCount - pending.count)
         } catch {
             return nil
         }
@@ -1839,7 +1888,8 @@ final class KhaytAPIClient: ObservableObject {
         do { outbox = try await reader.pendingChanges() } catch { return }
         pendingCount = outbox?.count ?? 0
         // Nothing left that the refusal was about (#2914 D3).
-        if pendingCount == 0 { macRefused = nil }
+        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0 }
+        await refreshHeld()
     }
 
     /// Do a write locally when this phone keeps a book, and send it on.
@@ -3525,7 +3575,7 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     @discardableResult
-    private func request(path: String, method: String, body: Data?, requiresPin: Bool,
+    func request(path: String, method: String, body: Data?, requiresPin: Bool,
                          contentType: String = "application/json",
                          headers: [String: String] = [:]) async throws -> (Data, URLResponse) {
         guard headers[Self.idempotencyHeader] != nil else {
@@ -4244,6 +4294,11 @@ extension KhaytAPIClient {
         // The book itself waits for its edits to be sent, and goes the moment
         // they are (`refreshEverywhere` asks again right after a send).
         guard pendingCount == 0 else { return }
+        // Nor while edits are with the owner (item 12): they are not counted
+        // as pending (nothing sends them), but they are still this person's
+        // work, kept until the Mac confirms each was cleared. An unreadable
+        // hold file keeps the book too.
+        if let book, (try? ImportHold.read(book))?.isEmpty != true { return }
         book?.forget()
         Task { await CompanionCache.shared.clear() }
         Task { await LibraryThumbs.shared.clear() }

@@ -1,0 +1,1 @@
+- iPhone: a manager's or operator's edits that the Mac refuses are now handed to the owner on the Mac to decide, and kept on the phone until then. The phone shows "N changes are waiting for the owner on the Mac", then what the owner kept. Sign out counts these changes on their own line.
