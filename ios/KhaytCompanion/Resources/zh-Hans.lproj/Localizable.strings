@@ -1959,3 +1959,4 @@
 "exp.date.use" = "使用此日期";
 "exp.date.future" = "这个日期在未来。请选择收据的日期。";
 "expense.refused.future_date" = "这个日期在未来。请选择收据的日期。没有保存任何内容。";
+"expense.check_unreadable" = "此 iPhone 无法读取它保存的店铺副本来检查这笔支出。没有发送任何内容，你的支出仍在这里。";

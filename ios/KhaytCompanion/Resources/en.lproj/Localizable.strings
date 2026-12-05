@@ -1959,3 +1959,4 @@
 "exp.date.use" = "Use this date";
 "exp.date.future" = "This date is in the future. Pick the receipt’s date.";
 "expense.refused.future_date" = "This date is in the future. Pick the receipt’s date. Nothing was saved.";
+"expense.check_unreadable" = "This phone couldn’t read its copy of the shop to check this expense. Nothing was sent, and your expense is still here.";

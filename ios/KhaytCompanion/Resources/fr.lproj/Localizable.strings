@@ -1959,3 +1959,4 @@
 "exp.date.use" = "Utiliser cette date";
 "exp.date.future" = "Cette date est dans le futur. Choisissez la date du reçu.";
 "expense.refused.future_date" = "Cette date est dans le futur. Choisissez la date du reçu. Rien n’a été enregistré.";
+"expense.check_unreadable" = "Cet iPhone n’a pas pu lire sa copie de l’atelier pour vérifier cette dépense. Rien n’a été envoyé, et votre dépense est toujours là.";

@@ -946,11 +946,6 @@ struct BookWriter {
         guard amount > 0 else { throw Refusal.noAmount }
         let category = String(draft.category.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         guard let day = Self.expenseDay(draft.date, now: now) else { throw Self.dayRefusal(draft.date, now: now) }
-        // Before it is written: the shared rule (`ExpenseRefusals.add`, as the
-        // computer and the Mac refuse it). A day inside a filed VAT return,
-        // or a book whose settings were lost, is refused here, with nothing
-        // saved, rather than queued and refused later.
-        try Self.refuseExpense(day: day, store: try book.read())
         var record: [String: JSONValue] = [
             "id": .string(Self.lanId("EXP", now: now)),
             "date": .string(day),
@@ -971,7 +966,12 @@ struct BookWriter {
         if let ref = draft.receiptRef?.trimmingCharacters(in: .whitespacesAndNewlines), !ref.isEmpty {
             record["receiptRef"] = .string(String(ref.prefix(300)))
         }
-        try book.insertRecord(collection: "expenses", atFront: true) { _ in record }
+        // Checked inside the same write as the insert, as the Mac does: the
+        // shared rule (`ExpenseRefusals.add`) on the book the record lands in.
+        // A day inside a filed VAT return, or a book whose settings were lost,
+        // is refused here with nothing saved, rather than queued and refused later.
+        try book.insertRecord(collection: "expenses", atFront: true,
+                              check: { try Self.refuseExpense(day: day, store: $0) }) { _ in record }
         return record
     }
 

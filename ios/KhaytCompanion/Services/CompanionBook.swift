@@ -520,10 +520,16 @@ struct CompanionBook {
     /// Put one new record in, built against the collection AS IT IS inside the
     /// write — for a field that counts its neighbours, like an order's
     /// `queuePos`, which a count taken before the write could get wrong.
+    /// `check`, when given, reads the whole book INSIDE the write, before the
+    /// record is made: a rule that depends on the settings (an expense in a
+    /// filed VAT period) sees the same book the insert lands in, so a settings
+    /// sync cannot slip in between the check and the write.
     func insertRecord(collection: String, atFront: Bool,
+                      check: (([String: JSONValue]) throws -> Void)? = nil,
                       make: ([JSONValue]) throws -> [String: JSONValue]) throws {
         try refuseIfReadOnly()
         try storeUpdate { root in
+            try check?(root)
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
             var record = try make(rows)

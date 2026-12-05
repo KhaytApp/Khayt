@@ -1959,3 +1959,4 @@
 "exp.date.use" = "Usar esta data";
 "exp.date.future" = "Esta data está no futuro. Escolha a data do recibo.";
 "expense.refused.future_date" = "Esta data está no futuro. Escolha a data do recibo. Nada foi salvo.";
+"expense.check_unreadable" = "Este iPhone não conseguiu ler sua cópia da oficina para conferir esta despesa. Nada foi enviado, e sua despesa continua aqui.";
