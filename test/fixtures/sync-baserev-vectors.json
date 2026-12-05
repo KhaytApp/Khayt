@@ -958,6 +958,324 @@
         ],
         "refuse": true
       }
+    },
+    {
+      "name": "edge: a baseRev of true or false (a boolean, not a number): stale, baseRev null",
+      "book": {
+        "printLog": [
+          {
+            "id": "T1",
+            "rev": 1,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          {
+            "id": "F1",
+            "rev": 0,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          }
+        ],
+        "tombstones": []
+      },
+      "deltas": [
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "T1",
+            "rev": 2,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": true
+        },
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "F1",
+            "rev": 1,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": false
+        }
+      ],
+      "tombstones": [],
+      "expect": {
+        "stale": [
+          {
+            "collection": "printLog",
+            "id": "T1",
+            "baseRev": null,
+            "rev": 1
+          },
+          {
+            "collection": "printLog",
+            "id": "F1",
+            "baseRev": null,
+            "rev": 0
+          }
+        ],
+        "refuse": true
+      }
+    },
+    {
+      "name": "edge: a baseRev of \"\" or \"  \" (blank): stale, baseRev null (never read as 0)",
+      "book": {
+        "printLog": [
+          {
+            "id": "E1",
+            "rev": 0,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          {
+            "id": "E2",
+            "rev": 0,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          }
+        ],
+        "tombstones": []
+      },
+      "deltas": [
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "E1",
+            "rev": 1,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": ""
+        },
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "E2",
+            "rev": 1,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": "  "
+        }
+      ],
+      "tombstones": [],
+      "expect": {
+        "stale": [
+          {
+            "collection": "printLog",
+            "id": "E1",
+            "baseRev": null,
+            "rev": 0
+          },
+          {
+            "collection": "printLog",
+            "id": "E2",
+            "baseRev": null,
+            "rev": 0
+          }
+        ],
+        "refuse": true
+      }
+    },
+    {
+      "name": "edge: a baseRev of \"8\" + U+200B ZERO WIDTH SPACE: stale, baseRev null (trim() does not remove it; Number() fails)",
+      "book": {
+        "printLog": [
+          {
+            "id": "Z1",
+            "rev": 8,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          }
+        ],
+        "tombstones": []
+      },
+      "deltas": [
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "Z1",
+            "rev": 9,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": "8​"
+        }
+      ],
+      "tombstones": [],
+      "expect": {
+        "stale": [
+          {
+            "collection": "printLog",
+            "id": "Z1",
+            "baseRev": null,
+            "rev": 8
+          }
+        ],
+        "refuse": true
+      }
+    },
+    {
+      "name": "edge: a baseRev of \" 8 \" (ordinary spaces around it): trimmed, read as 8, matches",
+      "book": {
+        "printLog": [
+          {
+            "id": "S1",
+            "rev": 8,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          }
+        ],
+        "tombstones": []
+      },
+      "deltas": [
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "S1",
+            "rev": 9,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": " 8 "
+        }
+      ],
+      "tombstones": [],
+      "expect": {
+        "stale": [],
+        "refuse": false
+      }
+    },
+    {
+      "name": "edge: a baseRev of \"1e400\" (Infinity, not finite): stale, baseRev null",
+      "book": {
+        "printLog": [
+          {
+            "id": "I1",
+            "rev": 8,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          }
+        ],
+        "tombstones": []
+      },
+      "deltas": [
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "I1",
+            "rev": 9,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": "1e400"
+        }
+      ],
+      "tombstones": [],
+      "expect": {
+        "stale": [
+          {
+            "collection": "printLog",
+            "id": "I1",
+            "baseRev": null,
+            "rev": 8
+          }
+        ],
+        "refuse": true
+      }
+    },
+    {
+      "name": "edge: a baseRev of \"0x8\" (Number() reads hex): read as 8, matches the book rev 8",
+      "book": {
+        "printLog": [
+          {
+            "id": "H1",
+            "rev": 8,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          }
+        ],
+        "tombstones": []
+      },
+      "deltas": [
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "H1",
+            "rev": 9,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": "0x8"
+        }
+      ],
+      "tombstones": [],
+      "expect": {
+        "stale": [],
+        "refuse": false
+      }
+    },
+    {
+      "name": "edge: a delta with an empty collection or an empty id: skipped, never stale",
+      "book": {
+        "printLog": [
+          {
+            "id": "J1",
+            "rev": 8,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          }
+        ],
+        "tombstones": []
+      },
+      "deltas": [
+        {
+          "collection": "",
+          "record": {
+            "id": "J1",
+            "rev": 9,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": 7
+        },
+        {
+          "collection": "printLog",
+          "record": {
+            "id": "",
+            "rev": 9,
+            "updatedAt": "2026-12-01T10:00:00.000Z",
+            "status": "completed",
+            "price": 300
+          },
+          "baseRev": 7
+        }
+      ],
+      "tombstones": [],
+      "expect": {
+        "stale": [],
+        "refuse": false
+      }
     }
   ]
 }
