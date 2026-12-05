@@ -106,17 +106,26 @@ final class ExpensePresendTests: XCTestCase {
     func testAReceiptDayThatIsNotRealIsAskedForNeverReplaced() throws {
         let now = ISO8601DateFormatter().date(from: "2026-12-05T10:00:00Z")!
         let today = BookWriter.localDay(now)
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "expenses": .array([])], scope: nil)
         XCTAssertNil(BookWriter.expenseDay("2026-02-31", now: now))
         XCTAssertNil(BookWriter.expenseDay("2026-13-01", now: now))
         XCTAssertNil(BookWriter.expenseDay("31/02/2026", now: now))
         XCTAssertTrue(BookWriter.needsRealDay("2026-02-31"))
         XCTAssertFalse(BookWriter.needsRealDay("2026-02-28"))
         XCTAssertFalse(BookWriter.needsRealDay(nil))
-        XCTAssertEqual(BookWriter.expenseDay("2027-01-01", now: now), today, "never a future day")
+        // A future day is asked for too, never made today (Dev Hub, Dec 5).
+        XCTAssertNil(BookWriter.expenseDay("2027-01-01", now: now))
+        XCTAssertEqual(BookWriter.dayProblem("2027-01-01", now: now), .future)
+        XCTAssertEqual(BookWriter.dayProblem("2026-02-31", now: now), .notReal)
+        XCTAssertNil(BookWriter.dayProblem(nil, now: now))
+        XCTAssertEqual(BookWriter.expenseDay(today, now: now), today)
+        XCTAssertThrowsError(try BookWriter(book: book).addExpense(
+            ExpenseDraft(amount: 1, category: "other", note: "", receiptBase64: nil, date: "2027-01-01"), now: now)) {
+            XCTAssertEqual($0.localizedDescription, L10n.tr("expense.refused.future_date"))
+        }
         XCTAssertEqual(BookWriter.expenseDay("2026-02-28", now: now), "2026-02-28")
         XCTAssertEqual(BookWriter.expenseDay(nil, now: now), today)
 
-        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "expenses": .array([])], scope: nil)
         XCTAssertThrowsError(try BookWriter(book: book).addExpense(
             ExpenseDraft(amount: 40, category: "materials", note: "", receiptBase64: nil, date: "2026-02-31"), now: now)) {
             XCTAssertEqual($0.localizedDescription, L10n.tr("expense.refused.bad_date"))

@@ -1957,3 +1957,5 @@
 "exp.date.not_real" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs.";
 "exp.date.choose" = "Datum wählen";
 "exp.date.use" = "Dieses Datum verwenden";
+"exp.date.future" = "Dieses Datum liegt in der Zukunft. Wähle das Datum des Belegs.";
+"expense.refused.future_date" = "Dieses Datum liegt in der Zukunft. Wähle das Datum des Belegs. Nichts wurde gespeichert.";

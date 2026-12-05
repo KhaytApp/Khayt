@@ -1957,3 +1957,5 @@
 "exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";
 "exp.date.choose" = "选择日期";
 "exp.date.use" = "使用此日期";
+"exp.date.future" = "这个日期在未来。请选择收据的日期。";
+"expense.refused.future_date" = "这个日期在未来。请选择收据的日期。没有保存任何内容。";

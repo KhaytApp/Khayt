@@ -1957,3 +1957,5 @@
 "exp.date.not_real" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu.";
 "exp.date.choose" = "Choisir la date";
 "exp.date.use" = "Utiliser cette date";
+"exp.date.future" = "Cette date est dans le futur. Choisissez la date du reçu.";
+"expense.refused.future_date" = "Cette date est dans le futur. Choisissez la date du reçu. Rien n’a été enregistré.";

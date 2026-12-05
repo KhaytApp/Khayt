@@ -180,7 +180,8 @@ struct ExpenseSheet: View {
                 .font(.khayt(12, .semibold, relativeTo: .caption))
                 .foregroundStyle(missing ? KhaytDesign.late : KhaytDesign.textDim)
             if missing {
-                Text(L10n.tr("exp.date.not_real"))
+                Text(L10n.tr(fromReceipt.flatMap { BookWriter.dayProblem($0.draft.date) } == .future
+                             ? "exp.date.future" : "exp.date.not_real"))
                     .font(.khayt(14, .medium, relativeTo: .subheadline))
                     .foregroundStyle(KhaytDesign.late)
                     .fixedSize(horizontal: false, vertical: true)

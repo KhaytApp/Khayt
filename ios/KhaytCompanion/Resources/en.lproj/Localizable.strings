@@ -1957,3 +1957,5 @@
 "exp.date.not_real" = "This date isn’t a real day. Pick the receipt’s date.";
 "exp.date.choose" = "Choose the date";
 "exp.date.use" = "Use this date";
+"exp.date.future" = "This date is in the future. Pick the receipt’s date.";
+"expense.refused.future_date" = "This date is in the future. Pick the receipt’s date. Nothing was saved.";

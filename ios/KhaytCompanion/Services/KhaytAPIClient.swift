@@ -1931,9 +1931,7 @@ final class KhaytAPIClient: ObservableObject {
         // With a receipt it goes to the computer, which checks it too; asked
         // here first when this phone holds the book, so a day in a filed
         // return is refused before the photo travels.
-        guard let day = BookWriter.expenseDay(draft.date) else {
-            throw Self.expenseRefused(reason: "bad_date", period: nil)
-        }
+        guard let day = BookWriter.expenseDay(draft.date) else { throw BookWriter.dayRefusal(draft.date) }
         if let book, book.exists, let store = try? book.read() {
             try BookWriter.refuseExpense(day: day, store: store)
         }

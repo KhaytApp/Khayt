@@ -1957,3 +1957,5 @@
 "exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";
 "exp.date.choose" = "Tarihi seç";
 "exp.date.use" = "Bu tarihi kullan";
+"exp.date.future" = "Bu tarih gelecekte. Fişin tarihini seçin.";
+"expense.refused.future_date" = "Bu tarih gelecekte. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
