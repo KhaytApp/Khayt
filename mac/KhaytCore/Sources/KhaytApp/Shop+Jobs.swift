@@ -2859,6 +2859,7 @@ extension Shop {
                 words.callIt("track.done", fallback: "Done"),
                 words.callIt("track.ready", fallback: "Ready for pickup"),
             ],
+            orders: Shop.rows(root, "printLog"), today: Shop.localDay(),
             now: Date())
 
         var mail = try? await engine.orderEmail(
