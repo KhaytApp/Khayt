@@ -182,3 +182,12 @@ test('a several-file request giving a customer\'s email is filed on a customer o
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(modals.length, 1, 'Link / Keep separate is asked');
 });
+
+test('the LIST announces level 4: this app imports every file of a several-file request (khayt-cloud #237)', async () => {
+  await withServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"items":[]}'); }, async (url, seen) => {
+    assert.deepEqual(await cc.listIntake(url, 'S', 't'), []);
+    assert.equal(seen[0].method, 'GET');
+    assert.equal(seen[0].url, '/v1/shops/S/intake');
+    assert.equal(seen[0].headers['x-intake-file-capable'], '4');
+  });
+});
