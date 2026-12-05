@@ -33,9 +33,11 @@ const quote = (over) => job(Object.assign({ status: 'quote', cloudDeposit: 300 }
 const CASES = [
   // quotes
   { name: 'a quote with a deposit: the deposit', settings: SAR, order: quote(), for: { kind: 'deposit', minor: 30000, code: 'SAR' } },
-  { name: 'a quote with part of the deposit typed in: still the deposit (the link asks it whole)', settings: SAR,
-    order: quote({ paidAmount: 100 }), for: { kind: 'deposit', minor: 30000, code: 'SAR' } },
+  // What is LEFT of the deposit after what was paid toward it (#3049 review): paid 0 / 100 / 300
+  { name: 'a quote with 100 of its 300 deposit paid: the 200 left', settings: SAR,
+    order: quote({ paidAmount: 100 }), for: { kind: 'deposit', minor: 20000, code: 'SAR' } },
   { name: 'a quote whose deposit is paid: none', settings: SAR, order: quote({ paidAmount: 300 }), for: null },
+  { name: 'a quote paid MORE than its deposit: none', settings: SAR, order: quote({ paidAmount: 450 }), for: null },
   { name: 'a quote without a deposit (awaiting a decision): none', settings: SAR, order: quote({ cloudDeposit: 0 }), for: null },
   // accepted quotes and orders
   { name: 'an accepted quote, nothing paid, an exclusive shop: total, price + tax', settings: EXCLUSIVE,
@@ -87,7 +89,8 @@ const CASES = [
   { name: 'a lower-case code on the job (kwd) is not a code the app knows: the shop\'s', settings: SAR,
     order: job({ currency: 'kwd', price: 12.345 }), for: { kind: 'balance', minor: 1235, code: 'SAR' } },
   // quotes: expiry and acceptance (review nits)
-  { name: 'a quote past its last day: none', settings: SAR, today: '2026-11-05', order: quote({ quoteExpiresAt: '2026-11-04' }), for: null },
+  { name: 'a quote past its last day: none (and its page asks no deposit)', settings: SAR, today: '2026-11-05', order: quote({ quoteExpiresAt: '2026-11-04' }), for: null },
+  { name: 'a quote past its last day with part paid: none', settings: SAR, today: '2026-11-05', order: quote({ quoteExpiresAt: '2026-11-04', paidAmount: 100 }), for: null },
   { name: 'a quote on its last day: the deposit', settings: SAR, today: '2026-11-04', order: quote({ quoteExpiresAt: '2026-11-04' }),
     for: { kind: 'deposit', minor: 30000, code: 'SAR' } },
   { name: 'a quote with a last day but no today given: the deposit (expiry cannot be told)', settings: SAR,
@@ -124,7 +127,10 @@ function build() {
     if (JSON.stringify(got) !== JSON.stringify(c.for)) {
       throw new Error(`${c.name}: the rule answered ${JSON.stringify(got)}, the case is for ${JSON.stringify(c.for)}`);
     }
-    const v = { name: c.name, settings: c.settings, clients: CLIENTS, order: c.order, expect: got };
+    // And what the PAGE asks (its pay buttons charge these): the same figures, at the currency's own decimals.
+    const page = R.payloadFor(clone(order), ctx).payload;
+    const v = { name: c.name, settings: c.settings, clients: CLIENTS, order: c.order, expect: got,
+      page: { depositAmount: page.depositAmount == null ? null : page.depositAmount, balanceDue: page.balanceDue == null ? null : page.balanceDue } };
     if (c.today) v.today = c.today;
     if (c.orders) v.otherOrders = c.orders;
     return v;
@@ -134,6 +140,8 @@ function build() {
     about: 'lib/portal-refresh.js dueFor and lib/currencies.js toMinor (payments design rev 3, `due`). '
       + 'Written by scripts/write-portal-due-vectors.js from the JavaScript; do not edit by hand. '
       + '`expect` is the `due` published top-level beside customerEmail (never inside payload), or null for none. '
+      + '`page` is what the public page asks (depositAmount on a quote, balanceDue on an order, null when absent), printed from the same minor units at the currency\'s decimals. '
+      + 'A quote asks what is LEFT of its deposit after what was paid (capped at the cash owed), and nothing past its last day (`today`). '
       + 'The amount is the CASH still owed: what is due, less credit notes, gift cards and credits carried in (otherOrders: the rest of the book, which a carry is read against), less what is paid; none when the job reads paid. '
       + '`today` (when given) is the shop\'s local day, against a quote\'s quoteExpiresAt. '
       + 'minor = sign(x) * round-half-away(|x| * 10^digits) on the IEEE double (Swift: (abs(x) * scale).rounded()); 1.005 SAR is 100 because the double is 1.00499...; '

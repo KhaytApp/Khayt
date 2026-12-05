@@ -59,17 +59,33 @@ function portalWatchConfigured() {
  * expiredQuotesToRepublish): its page and the `due` the cloud matches payments against must stop
  * asking for the deposit, and nothing else republishes a quote the day after it expires.
  */
-function republishExpiredQuotes(today) {
+async function republishExpiredQuotes(today) {
   if (typeof KhaytPortalRefresh === 'undefined' || !KhaytPortalRefresh.expiredQuotesToRepublish) return 0;
   if (typeof republishPortalIfPublished !== 'function') return 0;
   const due = KhaytPortalRefresh.expiredQuotesToRepublish(typeof printLog !== 'undefined' ? printLog : [],
     today || (typeof localDateStr === 'function' ? localDateStr() : ''));
+  let done = 0;
   for (const o of due) {
-    republishPortalIfPublished(o.id);
+    // Stamped ONLY when the cloud took it (#3049 review): a failed or skipped publish is tried again
+    // on the next look, never marked done.
+    if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
     o.portalExpiryPublished = o.quoteExpiresAt;
+    done++;
   }
-  if (due.length && typeof saveAll === 'function') saveAll();
-  return due.length;
+  if (done && typeof saveAll === 'function') saveAll();
+  return done;
+}
+
+/**
+ * A republish that FAILED (`portalRepublishOwed`, set by republishPortalIfPublished) is tried again on
+ * each portal look until it goes through or there is nothing left to publish.
+ */
+async function retryOwedRepublishes() {
+  if (typeof republishPortalIfPublished !== 'function') return 0;
+  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.portalRepublishOwed === true);
+  let done = 0;
+  for (const o of owed) if ((await republishPortalIfPublished(o.id)) === 'published') done++;
+  return done;
 }
 
 /** One look at the portal for every job waiting on it. `opts.force` skips the minute gap. */
@@ -78,14 +94,17 @@ async function checkPortalNow(opts) {
   const now = typeof o.now === 'number' ? o.now : Date.now();
   if (_portalWatchBusy || typeof KhaytPortalOwner === 'undefined') return;
   if (!window.hubAPI || !window.hubAPI.cloudPublishedList || !portalWatchConfigured()) return;
-  republishExpiredQuotes();
   if (now < _portalWatchNotBefore) return;
   if (!o.force && _portalWatchedAt && now - _portalWatchedAt < PORTAL_WATCH_MIN_GAP_MS) return;
-  const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
-  if (!waiting.length) return;
   _portalWatchBusy = true;
   _portalWatchedAt = now;
   try {
+    // Inside the minute gap and the busy flag, like the look itself: a cloud that is down is not
+    // asked again on every window focus. Failed republishes first, then quotes that just expired.
+    await retryOwedRepublishes();
+    await republishExpiredQuotes();
+    const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
+    if (!waiting.length) return;
     const c = settings.cloud || {};
     let lst;
     try { lst = await window.hubAPI.cloudPublishedList({ url: c.url, shopId: c.shopId, token: c.token }); }
@@ -120,5 +139,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, PORTAL_WATCH_EVERY_MS };
 }

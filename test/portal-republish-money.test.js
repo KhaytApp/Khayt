@@ -81,9 +81,10 @@ test('cashDue is cashDueRaw, rounded: one formula', () => {
   }
 });
 
-test('a quote\'s page deposit is what due asks: capped at the cash owed, and absent when nothing is owed', () => {
+test('a quote\'s page deposit is what due asks: what is LEFT after payments, capped at the cash owed, none when nothing is owed', () => {
   const q = (over) => job(Object.assign({ status: 'quote', cloudDeposit: 300, trackingToken: 't' }, over));
-  const pairs = [[q(), '300.00', 30000], [q({ giftCardDiscount: 900 }), '100.00', 10000], [q({ giftCardDiscount: 1000 }), undefined, null]];
+  const pairs = [[q(), '300.00', 30000], [q({ paidAmount: 100 }), '200.00', 20000], [q({ paidAmount: 300 }), undefined, null],
+    [q({ giftCardDiscount: 900 }), '100.00', 10000], [q({ giftCardDiscount: 1000 }), undefined, null]];
   for (const [o, page, minor] of pairs) {
     const built = PR.payloadFor(o, { settings: SAR, clients: [], orders: [] });
     assert.equal(built.payload.depositAmount, page);
@@ -110,24 +111,85 @@ test('an expired published quote is owed ONE republish per expiry date', () => {
   assert.deepEqual(ids([q()], ''), [], 'no today, no answer');
 });
 
-test('the desktop sweep republishes each once, stamps it, and saves', () => {
+test('an EXPIRED quote asks no deposit on its page either (the cloud\'s deposit block does not check expiry)', () => {
+  const o = job({ status: 'quote', cloudDeposit: 300, trackingToken: 't', quoteExpiresAt: '2026-12-04' });
+  const past = PR.payloadFor(o, { settings: SAR, clients: [], orders: [], today: '2026-12-05' });
+  assert.equal(past.payload.depositAmount, undefined);
+  assert.equal(past.due, undefined);
+  const lastDay = PR.payloadFor(o, { settings: SAR, clients: [], orders: [], today: '2026-12-04' });
+  assert.equal(lastDay.payload.depositAmount, '300.00');
+});
+
+test('page amounts are printed from the same minor units, at the currency\'s own decimals', () => {
+  const kwd = PR.payloadFor(job({ currency: 'KWD', price: 12.345, trackingToken: 't' }), { settings: SAR, clients: [], orders: [] });
+  assert.equal(kwd.payload.balanceDue, '12.345');
+  assert.equal(kwd.payload.amount, '12.345');
+  assert.equal(kwd.due.minor, 12345);
+  const jpy = PR.payloadFor(job({ currency: 'JPY', price: 1500, trackingToken: 't' }), { settings: SAR, clients: [], orders: [] });
+  assert.equal(jpy.payload.balanceDue, '1500');
+});
+
+test('a cancelled job asks for nothing on its page, as its due says', () => {
+  const p = PR.payloadFor(job({ status: 'cancelled', trackingToken: 't' }), { settings: SAR, clients: [], orders: [] });
+  assert.equal(p.payload.balanceDue, undefined);
+  assert.equal(p.due, undefined);
+});
+
+test('removing a carry asks for the republish, and the job page performs it (and on its undo)', () => {
+  const V = { id: 'V', status: 'completed', price: 400, paidAmount: 400, paidAt: '2026-10-20', voidedAt: '2026-11-01T09:00:00.000Z' };
+  const J = job({ id: 'J', carriedFrom: { jobId: 'V', amount: 400, currency: 'SAR', id: 'c1', at: '2026-11-02' } });
+  const out = Pay.removeCarry(J, { settings: SAR, orders: [V, J], now: '2026-12-05T09:00:00.000Z' });
+  assert.ok(out.removed);
+  assert.ok(asks(out));
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /const out = OP\.removeCarry\([^\n]*\n\s+if \(!out\.removed\) return;\n[^\n]*\n\s+if \(typeof global\.runPaymentEffects === 'function'\) global\.runPaymentEffects\(job, out\.effects\);/);
+  assert.match(jp, /global\.saveAll\(\); if \(typeof global\.republishPortalIfPublished === 'function'\) global\.republishPortalIfPublished\(job\.id\); render\(\); \},/, 'its undo too');
+});
+
+test('a republish that fails is OWED: marked, saved, and retried on the next look until it goes through', async () => {
+  const inte = read('renderer/integrations.js');
+  assert.match(inte, /\.then\(\(r\) => \(r && r\.ok \? 'published' : Promise\.reject/, 'only a 2xx (ok) counts');
+  assert.match(inte, /if \(!order\.portalRepublishOwed\) \{ order\.portalRepublishOwed = true; saveAll\(\); \}\n\s+return 'failed';/);
+  const W = require('../renderer/portal-watch.js');
+  const g = globalThis;
+  const saved = { p: g.printLog, r: g.republishPortalIfPublished };
+  const asked = [];
+  try {
+    g.printLog = [{ id: 'A', portalRepublishOwed: true }, { id: 'B' }, { id: 'C', portalRepublishOwed: true }];
+    g.republishPortalIfPublished = async (id) => { asked.push(id); return id === 'A' ? 'published' : 'failed'; };
+    const n = await W.retryOwedRepublishes();
+    assert.deepEqual(asked, ['A', 'C'], 'only the owed ones');
+    assert.equal(n, 1);
+  } finally {
+    g.printLog = saved.p; g.republishPortalIfPublished = saved.r;
+  }
+});
+
+test('the expiry sweep stamps ONLY a confirmed publish; a failed or skipped one is tried again', async () => {
   const W = require('../renderer/portal-watch.js');
   const g = globalThis;
   const saved = { p: g.printLog, r: g.republishPortalIfPublished, s: g.saveAll, R: g.KhaytPortalRefresh };
-  const sent = [];
+  let answer = 'failed';
   let saves = 0;
+  const sent = [];
   try {
     g.KhaytPortalRefresh = PR;
     g.printLog = [{ id: 'Q1', status: 'quote', cloudPublished: true, trackingToken: 't', quoteExpiresAt: '2026-12-04' }];
-    g.republishPortalIfPublished = (id) => sent.push(id);
+    g.republishPortalIfPublished = async (id) => { sent.push(id); return answer; };
     g.saveAll = () => { saves++; };
-    assert.equal(W.republishExpiredQuotes('2026-12-05'), 1);
-    assert.equal(W.republishExpiredQuotes('2026-12-05'), 0, 'not twice');
-    assert.deepEqual(sent, ['Q1']);
+    assert.equal(await W.republishExpiredQuotes('2026-12-05'), 0, 'failed: not stamped');
+    assert.equal(g.printLog[0].portalExpiryPublished, undefined);
+    answer = 'skipped';
+    assert.equal(await W.republishExpiredQuotes('2026-12-05'), 0, 'skipped: not stamped');
+    answer = 'published';
+    assert.equal(await W.republishExpiredQuotes('2026-12-05'), 1);
     assert.equal(g.printLog[0].portalExpiryPublished, '2026-12-04');
+    assert.equal(await W.republishExpiredQuotes('2026-12-05'), 0, 'not twice');
+    assert.deepEqual(sent, ['Q1', 'Q1', 'Q1']);
     assert.equal(saves, 1);
   } finally {
     g.printLog = saved.p; g.republishPortalIfPublished = saved.r; g.saveAll = saved.s; g.KhaytPortalRefresh = saved.R;
   }
-  assert.match(read('renderer/portal-watch.js'), /portalWatchConfigured\(\)\) return;\n  republishExpiredQuotes\(\);/);
+  const watch = read('renderer/portal-watch.js');
+  assert.match(watch, /_portalWatchBusy = true;\n\s+_portalWatchedAt = now;\n\s+try \{\n(?:\s+\/\/[^\n]*\n)*\s+await retryOwedRepublishes\(\);\n\s+await republishExpiredQuotes\(\);/, 'inside the minute gap and the busy flag');
 });
