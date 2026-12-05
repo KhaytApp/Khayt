@@ -242,5 +242,53 @@
 			<string>%d cancelled not counted</string>
 		</dict>
 	</dict>
+	<key>settings.unpair.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change on this phone hasn’t reached the Mac yet. Signing out deletes it. Connect to the shop’s Wi-Fi first to send it.</string>
+			<key>other</key>
+			<string>%d changes on this phone haven’t reached the Mac yet. Signing out deletes them. Connect to the shop’s Wi-Fi first to send them.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Sign out and delete 1 change</string>
+			<key>other</key>
+			<string>Sign out and delete %d changes</string>
+		</dict>
+	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change on this phone hasn’t reached Khayt Cloud yet. Signing out deletes it. Tap Sync now first to send it.</string>
+			<key>other</key>
+			<string>%d changes on this phone haven’t reached Khayt Cloud yet. Signing out deletes them. Tap Sync now first to send them.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

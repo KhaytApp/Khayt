@@ -1,0 +1,1 @@
+- Connectors: the developer-mode switch is hidden unless a developer turns on a hidden setting; it stays visible while developer mode is on.

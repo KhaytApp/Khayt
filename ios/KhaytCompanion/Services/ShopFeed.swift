@@ -49,6 +49,9 @@ final class ShopFeed: ObservableObject {
     }
 
     func add(_ item: FeedItem) {
+        // An event that arrives after Sign out (the live channel, a poll) is
+        // the old shop's: not kept (#3029 review, `ShopGate`).
+        guard ShopGate.mayWrite else { return }
         guard !items.contains(where: { $0.id == item.id }) else { return }
         items.append(item)
         items.sort { $0.at > $1.at }

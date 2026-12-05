@@ -57,6 +57,7 @@ final class ConnectionHealth: ObservableObject {
     init(api: KhaytAPIClient, settings: ConnectionSettings? = nil) {
         self.api = api
         self.settings = settings
+        _ = signOutWatch
     }
 
     func bind(settings: ConnectionSettings) {
@@ -64,6 +65,7 @@ final class ConnectionHealth: ObservableObject {
     }
 
     func startPolling(intervalSeconds: UInt64 = 30) {
+        interval = intervalSeconds
         task?.cancel()
         task = Task {
             while !Task.isCancelled {
@@ -78,7 +80,24 @@ final class ConnectionHealth: ObservableObject {
         task = nil
     }
 
+    private var interval: UInt64 = 30
+    /// Signed out: the round under way is dropped, and polling starts again
+    /// fresh (for whatever this phone is connected to next).
+    private lazy var signOutWatch: NSObjectProtocol = NotificationCenter.default.addObserver(
+        forName: .khaytSignedOut, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated {
+            guard let self, self.task != nil else { return }
+            self.startPolling(intervalSeconds: self.interval)
+        }
+    }
+
+    /// Tagged with the sign-out generation it started in: a round that comes
+    /// back after Sign out draws no widget and posts nothing (`ShopGate`).
     func refresh() async {
+        await ShopGate.$startedUnder.withValue(ShopGate.generation) { await refreshTagged() }
+    }
+
+    private func refreshTagged() async {
         macInReach = await api.macAnswers()
         if !macInReach, await followTheMac() {
             macInReach = await api.macAnswers()

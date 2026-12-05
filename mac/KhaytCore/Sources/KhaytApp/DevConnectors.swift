@@ -24,6 +24,21 @@ import KhaytCore
 enum DevConnectors {
     /// Developer mode itself (Settings ▸ Connectors).
     static let modeKey = "KhaytConnectorDevMode"
+    /// The HIDDEN setting that shows the developer-mode switch at all (Turki,
+    /// Dec 5, item 25: "only developers find it"). Nothing in the app sets
+    /// it; a developer does, in Terminal:
+    ///
+    ///     defaults write app.khayt.mac KhaytShowDeveloperOptions -bool YES
+    ///
+    /// or runs the app with KHAYT_DEVELOPER=1. While developer mode is ON the
+    /// switch stays shown, so it can always be turned off again.
+    static let revealKey = "KhaytShowDeveloperOptions"
+
+    /// Whether Settings ▸ Integrations shows the developer-mode switch.
+    nonisolated static func revealed(environment: [String: String] = ProcessInfo.processInfo.environment,
+                                     defaults: UserDefaults = .standard) -> Bool {
+        environment["KHAYT_DEVELOPER"] == "1" || defaults.bool(forKey: revealKey) || defaults.bool(forKey: modeKey)
+    }
     /// The dev entries: a JSON array in the shape of `settings.plugins[]`.
     static let storeKey = "KhaytDevConnectors"
     static let fileExtension = "khaytplugin"

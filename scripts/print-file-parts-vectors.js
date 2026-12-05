@@ -47,6 +47,10 @@ const CASES = [
   { name: 'an empty files list falls back to sourceFile', rec: { files: [], sourceFile: f('only.stl', 9) },
     add: [f('more.stl', 1)], remove: 'only.stl', primary: 'only.stl' },
   { name: 'nothing at all', rec: {}, add: [f('first.stl', 1)], remove: 'x', primary: 'x' },
+  { name: 'sizes JS reads strictly: inf is NaN, 1e400 is Infinity (JSON null), 0b1 is 1', rec: { files: [f('a.stl', 'inf'), f('b.stl', '1e400'), f('c.stl', '0b1'), f('d.stl', '0x10')] },
+    add: [], remove: 'none', primary: 'c.stl' },
+  { name: 'a tiny numeric filename is written as JS writes it (1e-7)', rec: { files: [{ filename: 1e-7, size: 1 }, { filename: 1e21, size: 2 }, { filename: 0.5, size: 3 }] },
+    add: [], remove: '1e-7', primary: '0.5' },
   { name: 'Arabic file names', rec: { files: [f('رأس.stl', 1), f('ذراع.stl', 2)] },
     add: [f('جسم.stl', 3)], remove: 'رأس.stl', primary: 'ذراع.stl' },
 ];

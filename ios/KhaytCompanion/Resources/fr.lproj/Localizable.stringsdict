@@ -242,5 +242,53 @@
 			<string>%d annulées non comptées</string>
 		</dict>
 	</dict>
+	<key>settings.unpair.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification sur cet iPhone n’a pas encore atteint le Mac. Se déconnecter la supprime. Connectez-vous d’abord au Wi-Fi de l’atelier pour l’envoyer.</string>
+			<key>other</key>
+			<string>%d modifications sur cet iPhone n’ont pas encore atteint le Mac. Se déconnecter les supprime. Connectez-vous d’abord au Wi-Fi de l’atelier pour les envoyer.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Déconnecter et supprimer 1 modification</string>
+			<key>other</key>
+			<string>Déconnecter et supprimer %d modifications</string>
+		</dict>
+	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification sur cet iPhone n’a pas encore atteint Khayt Cloud. Se déconnecter la supprime. Touchez « Synchroniser maintenant » d’abord pour l’envoyer.</string>
+			<key>other</key>
+			<string>%d modifications sur cet iPhone n’ont pas encore atteint Khayt Cloud. Se déconnecter les supprime. Touchez « Synchroniser maintenant » d’abord pour les envoyer.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

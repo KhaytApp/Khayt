@@ -396,6 +396,10 @@
 "cloud.title" = "Khayt Cloud";
 "cloud.sign_in" = "登录 Khayt Cloud";
 "cloud.sign_out" = "退出 Khayt Cloud";
+"cloud.leave.title" = "退出 Khayt Cloud？";
+"cloud.leave.message" = "此 iPhone 未与任何 Mac 配对，因此 Khayt Cloud 是它与店铺的唯一连接。退出登录还会从此 iPhone 删除店铺账本以及连接器的密钥。";
+"settings.unpair.unsent_unknown" = "此 iPhone 上的更改可能尚未送达 Mac：无法统计数量。退出登录会将其删除。";
+"cloud.leave.unsent_unknown" = "此 iPhone 上的更改可能尚未送达 Khayt Cloud：无法统计数量。退出登录会将其删除。";
 "cloud.sync_now" = "立即同步";
 "cloud.shop" = "店铺";
 "cloud.role" = "角色";

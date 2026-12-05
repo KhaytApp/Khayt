@@ -918,6 +918,268 @@
    }
   },
   {
+   "name": "sizes JS reads strictly: inf is NaN, 1e400 is Infinity (JSON null), 0b1 is 1",
+   "rec": {
+    "files": [
+     {
+      "filename": "a.stl",
+      "size": "inf"
+     },
+     {
+      "filename": "b.stl",
+      "size": "1e400"
+     },
+     {
+      "filename": "c.stl",
+      "size": "0b1"
+     },
+     {
+      "filename": "d.stl",
+      "size": "0x10"
+     }
+    ]
+   },
+   "add": [],
+   "remove": "none",
+   "primary": "c.stl",
+   "partsOf": [
+    {
+     "filename": "a.stl",
+     "size": "inf"
+    },
+    {
+     "filename": "b.stl",
+     "size": "1e400"
+    },
+    {
+     "filename": "c.stl",
+     "size": "0b1"
+    },
+    {
+     "filename": "d.stl",
+     "size": "0x10"
+    }
+   ],
+   "primaryOf": {
+    "filename": "a.stl",
+    "size": "inf"
+   },
+   "isMultiPart": true,
+   "totalSize": null,
+   "addParts": {
+    "files": [
+     {
+      "filename": "a.stl",
+      "size": "inf"
+     },
+     {
+      "filename": "b.stl",
+      "size": "1e400"
+     },
+     {
+      "filename": "c.stl",
+      "size": "0b1"
+     },
+     {
+      "filename": "d.stl",
+      "size": "0x10"
+     }
+    ],
+    "sourceFile": {
+     "filename": "a.stl",
+     "size": "inf"
+    }
+   },
+   "removePart": {
+    "files": [
+     {
+      "filename": "a.stl",
+      "size": "inf"
+     },
+     {
+      "filename": "b.stl",
+      "size": "1e400"
+     },
+     {
+      "filename": "c.stl",
+      "size": "0b1"
+     },
+     {
+      "filename": "d.stl",
+      "size": "0x10"
+     }
+    ],
+    "sourceFile": {
+     "filename": "a.stl",
+     "size": "inf"
+    }
+   },
+   "makePrimary": {
+    "files": [
+     {
+      "filename": "c.stl",
+      "size": "0b1"
+     },
+     {
+      "filename": "a.stl",
+      "size": "inf"
+     },
+     {
+      "filename": "b.stl",
+      "size": "1e400"
+     },
+     {
+      "filename": "d.stl",
+      "size": "0x10"
+     }
+    ],
+    "sourceFile": {
+     "filename": "c.stl",
+     "size": "0b1"
+    }
+   },
+   "summary": {
+    "parts": [
+     {
+      "filename": "a.stl",
+      "size": null
+     },
+     {
+      "filename": "b.stl",
+      "size": null
+     },
+     {
+      "filename": "c.stl",
+      "size": 1
+     },
+     {
+      "filename": "d.stl",
+      "size": 16
+     }
+    ],
+    "primary": "a.stl",
+    "multi": true,
+    "totalSize": null
+   }
+  },
+  {
+   "name": "a tiny numeric filename is written as JS writes it (1e-7)",
+   "rec": {
+    "files": [
+     {
+      "filename": 1e-7,
+      "size": 1
+     },
+     {
+      "filename": 1e+21,
+      "size": 2
+     },
+     {
+      "filename": 0.5,
+      "size": 3
+     }
+    ]
+   },
+   "add": [],
+   "remove": "1e-7",
+   "primary": "0.5",
+   "partsOf": [
+    {
+     "filename": 1e-7,
+     "size": 1
+    },
+    {
+     "filename": 1e+21,
+     "size": 2
+    },
+    {
+     "filename": 0.5,
+     "size": 3
+    }
+   ],
+   "primaryOf": {
+    "filename": 1e-7,
+    "size": 1
+   },
+   "isMultiPart": true,
+   "totalSize": 6,
+   "addParts": {
+    "files": [
+     {
+      "filename": 1e-7,
+      "size": 1
+     },
+     {
+      "filename": 1e+21,
+      "size": 2
+     },
+     {
+      "filename": 0.5,
+      "size": 3
+     }
+    ],
+    "sourceFile": {
+     "filename": 1e-7,
+     "size": 1
+    }
+   },
+   "removePart": {
+    "files": [
+     {
+      "filename": 1e+21,
+      "size": 2
+     },
+     {
+      "filename": 0.5,
+      "size": 3
+     }
+    ],
+    "sourceFile": {
+     "filename": 1e+21,
+     "size": 2
+    }
+   },
+   "makePrimary": {
+    "files": [
+     {
+      "filename": 0.5,
+      "size": 3
+     },
+     {
+      "filename": 1e-7,
+      "size": 1
+     },
+     {
+      "filename": 1e+21,
+      "size": 2
+     }
+    ],
+    "sourceFile": {
+     "filename": 0.5,
+     "size": 3
+    }
+   },
+   "summary": {
+    "parts": [
+     {
+      "filename": "1e-7",
+      "size": 1
+     },
+     {
+      "filename": "1e+21",
+      "size": 2
+     },
+     {
+      "filename": "0.5",
+      "size": 3
+     }
+    ],
+    "primary": "1e-7",
+    "multi": true,
+    "totalSize": 6
+   }
+  },
+  {
    "name": "Arabic file names",
    "rec": {
     "files": [
