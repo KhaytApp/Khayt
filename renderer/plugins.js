@@ -597,7 +597,7 @@ function pluginFirstSend(entry, mode) {
   const keys = pluginKeysByHost(entry);
   const agreedAt = entry.ext && typeof entry.ext.grantedAt === 'string' ? new Date(entry.ext.grantedAt) : null;
   const agreed = agreedAt && !isNaN(agreedAt)
-    ? t('plg.agreed_on', { date: agreedAt.toLocaleDateString(settings.lang || undefined, { day: 'numeric', month: 'short' }), version: entry.version || m.version || '' })
+    ? t('plg.agreed_on', { date: agreedAt.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' }), version: entry.version || m.version || '' })
     : '';
   const link = (url, label) => `<a href="#" class="plg-policy-link" data-url="${escapeHtml(url)}" style="font-size:12.5px;">${escapeHtml(label)} ↗</a>`;
   return new Promise((resolve) => {
