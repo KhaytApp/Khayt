@@ -3830,6 +3830,77 @@
         "ok": true,
         "category": ""
       }
+    },
+    {
+      "name": "NO category stored, the edit says other, INSIDE the filed quarter: allowed, the category stays absent",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "2026-08-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "note": "filament",
+        "createdAt": "2026-08-01T10:00:00.000Z"
+      },
+      "input": {
+        "date": "2026-08-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "other",
+        "note": "x"
+      },
+      "expect": {
+        "ok": true,
+        "category": null
+      }
+    },
+    {
+      "name": "a BLANK category stored, the edit says other, INSIDE the filed quarter: allowed, it stays blank",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "2026-08-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "",
+        "note": "filament",
+        "createdAt": "2026-08-01T10:00:00.000Z"
+      },
+      "input": {
+        "date": "2026-08-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "other",
+        "note": "x"
+      },
+      "expect": {
+        "ok": true,
+        "category": ""
+      }
+    },
+    {
+      "name": "a NULL category stored, the edit leaves it blank, INSIDE the filed quarter: allowed, it stays null",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "2026-08-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": null,
+        "note": "filament",
+        "createdAt": "2026-08-01T10:00:00.000Z"
+      },
+      "input": {
+        "date": "2026-08-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "",
+        "note": "x"
+      },
+      "expect": {
+        "ok": true,
+        "category": null
+      }
     }
   ]
 }
