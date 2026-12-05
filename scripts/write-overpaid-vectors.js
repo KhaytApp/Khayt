@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * Shared vectors for OVERPAID money: received above the bill on a job that is not voided, owed back
+ * to the customer (#2981 rule; ~/Khayt-proposals/overpaid-owed-back.md, approved by Dev Hub Dec 5).
+ * For the Mac's Swift port. Each case is a STORY: steps applied in turn to a small book, with the
+ * job's money read after each (paid, overpaid in/refunded, owed back), and, where it matters, the
+ * journal rows. Every case states its end and the generator refuses to write otherwise.
+ *
+ *   node scripts/write-overpaid-vectors.js          write test/fixtures/overpaid-vectors.json
+ *   node scripts/write-overpaid-vectors.js --check  exit 1 if the file is not what the rules say
+ */
+process.env.TZ = 'UTC';
+const fs = require('fs');
+const path = require('path');
+require('../lib/tax.js');
+require('../lib/currencies.js');
+require('../lib/order-money.js');
+const Pay = require('../lib/order-payment.js');
+const PO = require('../lib/portal-owner.js');
+const Rev = require('../lib/invoice-reversal.js');
+const J = require('../lib/journal-rows.js');
+
+const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'overpaid-vectors.json');
+const SETTINGS = { currency: 'SAR' };
+const AT = Date.parse('2026-11-03T10:00:00.000Z');
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+const job = (over) => Object.assign({ id: 'A', status: 'completed', price: 1150, paidAmount: 0, paymentStatus: 'unpaid', paidGross: true, date: '2026-11-01', trackingToken: 'tok' }, over || {});
+const portal = (amount, ref, extra) => ({ step: 'portal', payment: Object.assign({ status: 'paid', amount: String(amount), ref: 'moyasar:' + ref, at: AT }, extra || {}) });
+
+/** Run one story; → { after: [state per step], results: [what each step answered] }. */
+function run(c) {
+  const book = clone(c.book);
+  const a = book.find((o) => o.id === 'A');
+  const ctx = { settings: SETTINGS, clients: [], orders: book, today: '2026-11-03', now: '2026-11-03T12:00:00.000Z' };
+  const after = [];
+  const results = [];
+  for (const st of c.steps) {
+    let r;
+    if (st.step === 'portal') {
+      r = PO.recordPortalPayment([{ token: 'tok', payment: st.payment }], 'tok', a, Object.assign({}, ctx, st.another ? { another: true } : {}));
+      r = { outcome: r.outcome, amount: r.amount, overpaid: r.overpaid || 0 };
+    } else if (st.step === 'refund') {
+      r = Pay.recordRefund(a, { amount: st.amount, at: st.at || '2026-11-10' }, book, ctx);
+      r = r.refused ? { refused: r.refused } : { ok: true };
+    } else if (st.step === 'carry') {
+      const b = book.find((o) => o.id === st.to);
+      r = Pay.carryOwedBack(a, b, { id: 'c-' + st.to + '-' + st.amount, amount: st.amount, at: '2026-11-11' }, ctx);
+      r = r.refused ? { refused: r.refused } : { carried: r.carried };
+    } else if (st.step === 'undo') {
+      r = PO.undoPortalPayment(a, 'ref:moyasar:' + st.ref, ctx);
+      r = r.ok ? { ok: true, amount: r.amount } : { ok: false, refused: r.refused || null };
+    } else if (st.step === 'void') {
+      r = Rev.voidInvoice(a, { reason: 'x', now: '2026-11-12T09:00:00.000Z' });
+      r = { ok: r.ok };
+    } else if (st.step === 'credit') {
+      r = Rev.creditNote(a, { amount: st.amount, reason: 'x', now: '2026-11-12T09:00:00.000Z', id: 'CN-1' });
+      r = { ok: r.ok };
+    } else if (st.step === 'manual') {
+      r = Pay.recordPayment(a, { amount: st.amount, method: 'cash', paidAt: '2026-11-03' }, Object.assign({}, ctx, st.refuseOverCap ? { refuseOverCap: true } : {}));
+      r = r.refused ? { refused: r.refused, cap: r.cap } : { ok: true };
+    } else throw new Error('step ' + st.step);
+    results.push(r);
+    after.push({
+      paid: +a.paidAmount || 0,
+      overpaidIn: Pay.overpaidIn(a),
+      overpaidRefunded: Pay.overpaidRefunded(a),
+      owedBack: Pay.owedBackOf(a, book, ctx),
+    });
+  }
+  return { after, results, book };
+}
+
+const CASES = [
+  { name: '1. ANOTHER on a settled job: all of it owed back (overpaid), paid unchanged',
+    book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01' })], steps: [Object.assign(portal(300, 'p1'), { another: true })],
+    for: { paid: 1150, overpaidIn: 300, overpaidRefunded: 0, owedBack: 300 }, journal: true },
+  { name: '2. CLAMP EXCESS: 900 paid on 1150, 300 arrives: 250 recorded, 50 owed back',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p2')],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 }, journal: true },
+  { name: '3. UNCONFIRMED settled: noted, nothing recorded, nothing owed back (may be the money typed in by hand)',
+    book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01' })], steps: [portal(300, 'p3')],
+    for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '4. REFUND: 30 of the 50 leaves 20 owed back; 60 is refused',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p4'), { step: 'refund', amount: 30 }, { step: 'refund', amount: 60 }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 30, owedBack: 20 }, journal: true },
+  { name: '5. CARRY 50 onto job B: B covers 50 with it, A owes back nothing; a second carry onto B is refused (B already carries)',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' }), job({ id: 'B', price: 200, trackingToken: 'tokB' })],
+    steps: [portal(300, 'p5'), { step: 'carry', to: 'B', amount: 50 }, { step: 'carry', to: 'B', amount: 300 }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '6. UNDO of the clamp payment: paid back to 900, nothing owed back',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p6'), { step: 'undo', ref: 'p6' }],
+    for: { paid: 900, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '6b. UNDO after the excess was refunded: refused (undo the refund first), nothing changed',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p6b'), { step: 'refund', amount: 50 }, { step: 'undo', ref: 'p6b' }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 50, owedBack: 0 } },
+  { name: '7. VOID after overpaid: owed back is the paid-before-void 1150 + the 50 overpaid, never twice; refunding 1200 clears it',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p7'), { step: 'void' }, { step: 'refund', amount: 1200, at: '2026-11-13' }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 0 }, journal: true },
+  { name: '8. CREDIT NOTE after overpaid: the 50 stays owed back (the credit note\'s own A/R credit is the job\'s A/R balance, not overpaid)',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p8'), { step: 'credit', amount: 100 }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
+  { name: '9. ANOTHER, but the payment says ANOTHER CURRENCY: never written as overpaid (settled, nothing owed back)',
+    book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01' })], steps: [Object.assign(portal(300, 'p9', { currency: 'USD' }), { another: true })],
+    for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '10. ONE RECEIPT PER KEY: the same payment written twice (two devices) counts once',
+    book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01',
+      overpaid: { receipts: [{ key: 'ref:moyasar:dup', at: '2026-11-03', amount: 300, method: 'other' }, { key: 'ref:moyasar:dup', at: '2026-11-03', amount: 300, method: 'other' }], refunds: [] } })],
+    steps: [{ step: 'refund', amount: 300 }],
+    for: { paid: 1150, overpaidIn: 300, overpaidRefunded: 300, owedBack: 0 } },
+  { name: '11. MANUAL payment above the cap is REFUSED (refuseOverCap), not clamped; at the cap it is recorded',
+    book: [job({ paidAmount: 0 })], steps: [{ step: 'manual', amount: 1200, refuseOverCap: true }, { step: 'manual', amount: 1150, refuseOverCap: true }],
+    for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '11b. MANUAL without refuseOverCap (other callers): clamped as before, nothing owed back',
+    book: [job({ paidAmount: 0 })], steps: [{ step: 'manual', amount: 1200 }],
+    for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+];
+
+function build() {
+  const vectors = CASES.map((c) => {
+    const { after, results, book } = run(c);
+    const end = after[after.length - 1];
+    if (JSON.stringify(end) !== JSON.stringify(c.for)) throw new Error(`${c.name}: ended ${JSON.stringify(end)}, the case is for ${JSON.stringify(c.for)}`);
+    const v = { name: c.name, book: c.book, steps: c.steps, results, after };
+    if (c.journal) {
+      const a = book.find((o) => o.id === 'A');
+      const rows = J.journalRowsFor(a, { orders: book, currency: 'SAR' });
+      const cc = rows.filter((r) => r[4] === 'Customer Credit').reduce((s, r) => s + (+r[6] || 0) - (+r[5] || 0), 0);
+      if (Math.abs(cc - end.owedBack) > 0.005) throw new Error(`${c.name}: Customer Credit ${cc} is not what is owed back ${end.owedBack}`);
+      v.journal = rows.filter((r) => /Overpaid|Refund|Owed back|Receipt after void/.test(r[2]))
+        .map((r) => ({ day: r[0], type: r[2], account: r[4], dr: r[5] === '' ? null : +r[5], cr: r[6] === '' ? null : +r[6] }));
+      v.customerCredit = Math.round(cc * 100) / 100;
+    }
+    return v;
+  });
+  return {
+    about: 'OVERPAID money (order.overpaid): received above the bill on a job that is not voided, OWED BACK to the customer (#2981). '
+      + 'Written by scripts/write-overpaid-vectors.js from lib/order-payment.js, lib/portal-owner.js, lib/invoice-reversal.js and lib/journal-rows.js; do not edit by hand. '
+      + 'Each case is a story of steps (portal payment, refund, carry, undo, void, credit note, manual payment) on a small book; `after` is job A after each step: '
+      + 'paid (paidAmount), overpaidIn (receipts, one per key), overpaidRefunded, owedBack (owedBackOf with the book). '
+      + 'A journal case lists the owed-back rows and checks Customer Credit = owed back. Amounts are in the job\'s currency, 2 decimals (order-payment rounds to cents).',
+    vectors,
+  };
+}
+
+const text = JSON.stringify(build(), null, 2) + '\n';
+if (process.argv.includes('--check')) {
+  const now = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  if (now !== text) { console.error('overpaid-vectors.json is stale: run node scripts/write-overpaid-vectors.js'); process.exit(1); }
+  console.log('overpaid vectors ok');
+} else {
+  fs.writeFileSync(OUT, text);
+  console.log('wrote ' + path.relative(process.cwd(), OUT));
+}

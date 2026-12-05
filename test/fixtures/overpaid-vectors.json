@@ -1,0 +1,818 @@
+{
+  "about": "OVERPAID money (order.overpaid): received above the bill on a job that is not voided, OWED BACK to the customer (#2981). Written by scripts/write-overpaid-vectors.js from lib/order-payment.js, lib/portal-owner.js, lib/invoice-reversal.js and lib/journal-rows.js; do not edit by hand. Each case is a story of steps (portal payment, refund, carry, undo, void, credit note, manual payment) on a small book; `after` is job A after each step: paid (paidAmount), overpaidIn (receipts, one per key), overpaidRefunded, owedBack (owedBackOf with the book). A journal case lists the owed-back rows and checks Customer Credit = owed back. Amounts are in the job's currency, 2 decimals (order-payment rounds to cents).",
+  "vectors": [
+    {
+      "name": "1. ANOTHER on a settled job: all of it owed back (overpaid), paid unchanged",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 1150,
+          "paymentStatus": "paid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p1",
+            "at": 1793700000000
+          },
+          "another": true
+        }
+      ],
+      "results": [
+        {
+          "outcome": "overpaid",
+          "amount": 300,
+          "overpaid": 300
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 300,
+          "overpaidRefunded": 0,
+          "owedBack": 300
+        }
+      ],
+      "journal": [
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Cash / Bank",
+          "dr": 300,
+          "cr": null
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 300
+        }
+      ],
+      "customerCredit": 300
+    },
+    {
+      "name": "2. CLAMP EXCESS: 900 paid on 1150, 300 arrives: 250 recorded, 50 owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p2",
+            "at": 1793700000000
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        }
+      ],
+      "journal": [
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Cash / Bank",
+          "dr": 50,
+          "cr": null
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 50
+        }
+      ],
+      "customerCredit": 50
+    },
+    {
+      "name": "3. UNCONFIRMED settled: noted, nothing recorded, nothing owed back (may be the money typed in by hand)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 1150,
+          "paymentStatus": "paid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p3",
+            "at": 1793700000000
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "settled",
+          "amount": 300,
+          "overpaid": 0
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "4. REFUND: 30 of the 50 leaves 20 owed back; 60 is refused",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p4",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "refund",
+          "amount": 30
+        },
+        {
+          "step": "refund",
+          "amount": 60
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "refused": "bad_amount"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 30,
+          "owedBack": 20
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 30,
+          "owedBack": 20
+        }
+      ],
+      "journal": [
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Cash / Bank",
+          "dr": 50,
+          "cr": null
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 50
+        },
+        {
+          "day": "2026-11-10",
+          "type": "Refund",
+          "account": "Customer Credit",
+          "dr": 30,
+          "cr": null
+        },
+        {
+          "day": "2026-11-10",
+          "type": "Refund",
+          "account": "Cash / Bank",
+          "dr": null,
+          "cr": 30
+        }
+      ],
+      "customerCredit": 20
+    },
+    {
+      "name": "5. CARRY 50 onto job B: B covers 50 with it, A owes back nothing; a second carry onto B is refused (B already carries)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        },
+        {
+          "id": "B",
+          "status": "completed",
+          "price": 200,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tokB"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p5",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "carry",
+          "to": "B",
+          "amount": 50
+        },
+        {
+          "step": "carry",
+          "to": "B",
+          "amount": 300
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "carried": 50
+        },
+        {
+          "refused": "already_carries"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "6. UNDO of the clamp payment: paid back to 900, nothing owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p6",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "undo",
+          "ref": "p6"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true,
+          "amount": 250
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "6b. UNDO after the excess was refunded: refused (undo the refund first), nothing changed",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p6b",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "refund",
+          "amount": 50
+        },
+        {
+          "step": "undo",
+          "ref": "p6b"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": false,
+          "refused": "already_refunded"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 50,
+          "owedBack": 0
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 50,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "7. VOID after overpaid: owed back is the paid-before-void 1150 + the 50 overpaid, never twice; refunding 1200 clears it",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p7",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "void"
+        },
+        {
+          "step": "refund",
+          "amount": 1200,
+          "at": "2026-11-13"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 1200
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ],
+      "journal": [
+        {
+          "day": "2026-11-12",
+          "type": "Owed back",
+          "account": "Accounts Receivable",
+          "dr": 1150,
+          "cr": null
+        },
+        {
+          "day": "2026-11-12",
+          "type": "Owed back",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 1150
+        },
+        {
+          "day": "2026-11-13",
+          "type": "Refund",
+          "account": "Customer Credit",
+          "dr": 1200,
+          "cr": null
+        },
+        {
+          "day": "2026-11-13",
+          "type": "Refund",
+          "account": "Cash / Bank",
+          "dr": null,
+          "cr": 1200
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Cash / Bank",
+          "dr": 50,
+          "cr": null
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 50
+        }
+      ],
+      "customerCredit": 0
+    },
+    {
+      "name": "8. CREDIT NOTE after overpaid: the 50 stays owed back (the credit note's own A/R credit is the job's A/R balance, not overpaid)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p8",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "credit",
+          "amount": 100
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        }
+      ]
+    },
+    {
+      "name": "9. ANOTHER, but the payment says ANOTHER CURRENCY: never written as overpaid (settled, nothing owed back)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 1150,
+          "paymentStatus": "paid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p9",
+            "at": 1793700000000,
+            "currency": "USD"
+          },
+          "another": true
+        }
+      ],
+      "results": [
+        {
+          "outcome": "settled",
+          "amount": 300,
+          "overpaid": 0
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "10. ONE RECEIPT PER KEY: the same payment written twice (two devices) counts once",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 1150,
+          "paymentStatus": "paid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01",
+          "overpaid": {
+            "receipts": [
+              {
+                "key": "ref:moyasar:dup",
+                "at": "2026-11-03",
+                "amount": 300,
+                "method": "other"
+              },
+              {
+                "key": "ref:moyasar:dup",
+                "at": "2026-11-03",
+                "amount": 300,
+                "method": "other"
+              }
+            ],
+            "refunds": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "step": "refund",
+          "amount": 300
+        }
+      ],
+      "results": [
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 300,
+          "overpaidRefunded": 300,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "11. MANUAL payment above the cap is REFUSED (refuseOverCap), not clamped; at the cap it is recorded",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true
+        },
+        {
+          "step": "manual",
+          "amount": 1150,
+          "refuseOverCap": true
+        }
+      ],
+      "results": [
+        {
+          "refused": "over_owed",
+          "cap": 1150
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "11b. MANUAL without refuseOverCap (other callers): clamped as before, nothing owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200
+        }
+      ],
+      "results": [
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    }
+  ]
+}

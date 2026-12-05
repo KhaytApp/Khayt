@@ -1687,6 +1687,8 @@ function recordPortalDepositFrom(items, pubToken, order) {
   if (out.outcome === 'recorded') {
     runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
     if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
+    // More came in than the bill: the rest is owed back to the customer (lib/order-payment.js overpaid).
+    if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtMoneyIn(out.overpaid, code) }), 'warning', 12000);
     // Undo for the one case the rule cannot see: the same deposit typed in by
     // hand more than a few days apart. The note stays, marked undone, so no
     // later check records it again.
@@ -1694,13 +1696,20 @@ function recordPortalDepositFrom(items, pubToken, order) {
       undo: () => {
         const back = KhaytPortalOwner.undoPortalPayment(order, out.key,
           { settings, clients, orders: printLog, now: new Date().toISOString() });
-        if (!back.ok) return;
+        if (!back.ok) {
+          if (back.refused === 'already_refunded') toast(t('pay.undo_refunded'), 'error', 9000);
+          return;
+        }
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
         toast(t('cloud.portal_deposit_undone', { amount }), 'info', 5000);
       },
     });
+  } else if (out.outcome === 'overpaid') {
+    // A confirmed second payment on a job that owed nothing: all of it is owed back.
+    runPaymentEffects(order, out.effects);
+    toast(t('pay.overpaid', { amount }), 'warning', 12000);
   } else {
     saveAll();
     const key = out.outcome === 'matched' ? 'cloud.portal_deposit_matched'

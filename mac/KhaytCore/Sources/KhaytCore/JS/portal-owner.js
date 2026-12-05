@@ -387,16 +387,21 @@
 
     const amount = paymentAmount(payment, order);
     const day = localDay(payment.at) || c.today || '';
-    const note = (outcome, recorded) => {
+    const Money = sibling('KhaytOrderMoney');
+    const code = Money && typeof Money.orderCurrency === 'function'
+      ? Money.orderCurrency(order, { settings: c.settings || {}, clients: c.clients || [] })
+      : order.currency;
+    // OVERPAID money is written only in the JOB's currency (Dev Hub, Dec 5): a payment that says it
+    // is in another one is never turned into a customer credit here.
+    const said = typeof payment.currency === 'string' ? payment.currency.trim().toUpperCase() : '';
+    const sameCurrency = !said || (!!code && said === String(code).toUpperCase());
+    const note = (outcome, recorded, overpaid) => {
       const entry = { key, outcome, amount, recorded: cents(recorded), day };
-      const Money = sibling('KhaytOrderMoney');
-      const code = Money && typeof Money.orderCurrency === 'function'
-        ? Money.orderCurrency(order, { settings: c.settings || {}, clients: c.clients || [] })
-        : order.currency;
+      if (overpaid > 0) entry.overpaid = cents(overpaid);
       if (code) entry.currency = String(code);
       if (order.fxRate != null && Number.isFinite(+order.fxRate)) entry.fxRate = +order.fxRate;
       if (payment.ref) entry.ref = String(payment.ref).slice(0, 120);
-      if (c.another === true && outcome === 'recorded') entry.another = true;   // only what it ADDED
+      if (c.another === true && (outcome === 'recorded' || outcome === 'overpaid')) entry.another = true;   // only what it ADDED
       order.portalPayments = seen.concat([entry]).slice(-KEEP_PAYMENTS);
     };
 
@@ -421,15 +426,31 @@
     // less credit notes and gift cards); what is left is that, less what is in.
     const room = Pay && typeof Pay.cashDue === 'function' ? Pay.cashDue(order, c).cash - paid : Infinity;
     if (!Pay || (!voided && !(room > 0.005))) {
+      // A person said it is ANOTHER payment and the job owes nothing: real money, not earned, so it is
+      // OWED BACK (overpaid), never dropped. Unconfirmed, it stays 'settled' (it may be the money the
+      // shop typed in by hand).
+      if (another && Pay && typeof Pay.addOverpaid === 'function' && sameCurrency
+        && Pay.addOverpaid(order, { key, at: day || null, amount, method: 'other' })) {
+        note('overpaid', 0, amount);
+        return { outcome: 'overpaid', amount, overpaid: amount, key,
+          effects: [{ type: 'save' }, { type: 'render' }, { type: 'accounting' }], notices: [{ type: 'overpaid', key: 'pay.overpaid', amount }] };
+      }
       note('settled', 0);
       return { outcome: 'settled', amount, key, effects: [], notices: [] };
     }
 
     const r = Pay.recordPayment(order, { amount: cents(paid + amount), method: 'other', paidAt: day || null },
       { today: c.today, settings: c.settings, orders: c.orders, received: true });
-    note('recorded', (+order.paidAmount || 0) - paid);
-    return { outcome: 'recorded', amount: cents((+order.paidAmount || 0) - paid), key,
-      effects: r.effects, notices: r.notices || [] };
+    const recorded = cents((+order.paidAmount || 0) - paid);
+    // What the bill could not take is money received above it: OWED BACK (overpaid), never lost
+    // (900 of 1150 paid, then 300: 250 recorded, 50 overpaid).
+    const excess = cents(amount - recorded);
+    let overpaid = 0;
+    if (!voided && excess > 0.005 && sameCurrency && typeof Pay.addOverpaid === 'function'
+      && Pay.addOverpaid(order, { key, at: day || null, amount: excess, method: 'other' })) overpaid = excess;
+    note('recorded', recorded, overpaid);
+    const notices = (r.notices || []).concat(overpaid > 0 ? [{ type: 'overpaid', key: 'pay.overpaid', amount: overpaid }] : []);
+    return { outcome: 'recorded', amount: recorded, overpaid, key, effects: r.effects, notices };
   }
 
   /**
@@ -449,9 +470,22 @@
   function undoPortalPayment(order, key, ctx) {
     const c = ctx || {};
     const seen = order && Array.isArray(order.portalPayments) ? order.portalPayments : [];
-    const entry = seen.find((p) => p && p.key === key && p.outcome === 'recorded');
+    const entry = seen.find((p) => p && p.key === key && (p.outcome === 'recorded' || p.outcome === 'overpaid'));
     if (!entry) return { ok: false, amount: 0 };
     const back = cents(entry.recorded);
+    const Pay0 = sibling('KhaytOrderPayment');
+    const over = cents(entry.overpaid);
+    if (over > 0 && Pay0 && typeof Pay0.owedBackOf === 'function') {
+      // Its OVERPAID part comes back off what is owed back. Already refunded or carried, it cannot:
+      // the refund or carry is undone first (refused, nothing changed).
+      const owed = Pay0.owedBackOf(order, Array.isArray(c.orders) ? c.orders : [order], c);
+      if (owed + 0.005 < over) return { ok: false, amount: 0, refused: 'already_refunded' };
+      const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : {};
+      const receipts = (Array.isArray(op.receipts) ? op.receipts : []).filter((x) => !(x && String(x.key) === String(key)));
+      const refunds = Array.isArray(op.refunds) ? op.refunds : [];
+      if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
+      else delete order.overpaid;
+    }
     const paid = Math.max(0, cents((+order.paidAmount || 0) - back));
     order.paidAmount = paid;
     if (!(paid > 0)) { order.paidAt = null; order.paymentMethod = null; }
