@@ -136,6 +136,9 @@ const EDITS = [
   ['NO category stored, given a named category in an open period: allowed', 'quarterly_q3_filed', uncategorised('2026-10-05'), { category: 'filament' }],
   ['NO category stored, the edit says other, in an open period: allowed, the category stays absent', 'quarterly_q3_filed', uncategorised('2026-10-05'), { category: 'other', note: 'x' }],
   ['a BLANK category stored is the same as none: a note-only edit inside the filed quarter is allowed and it stays blank', 'quarterly_q3_filed', base('2026-08-15', { category: '' }), { note: 'x' }],
+  ['NO category stored, the edit says other, INSIDE the filed quarter: allowed, the category stays absent', 'quarterly_q3_filed', uncategorised('2026-08-15'), { category: 'other', note: 'x' }],
+  ['a BLANK category stored, the edit says other, INSIDE the filed quarter: allowed, it stays blank', 'quarterly_q3_filed', base('2026-08-15', { category: '' }), { category: 'other', note: 'x' }],
+  ['a NULL category stored, the edit leaves it blank, INSIDE the filed quarter: allowed, it stays null', 'quarterly_q3_filed', base('2026-08-15', { category: null }), { category: '', note: 'x' }],
 ];
 
 function editCases() {
