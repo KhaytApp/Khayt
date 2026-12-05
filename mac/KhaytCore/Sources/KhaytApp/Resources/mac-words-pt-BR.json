@@ -4465,6 +4465,8 @@
  "mac.inv_email": "E-mail",
  "mac.inv_print_again": "Imprimir de novo",
  "mac.inv_credit_up_to": "{title} (até {amount})",
+ "mac.plg_sends_key": "Seu {name} (a chave em si nunca é exibida)",
+ "mac.plg_what_unavailable": "Os detalhes deste conector não estão disponíveis agora.",
  "mac.ir_title": "Revise a importação",
  "mac.ir_lead": "Vamos criar {models} modelos a partir de {files} arquivos em “{folder}”.",
  "mac.ir_lead_unsure": "Confira os {n} sobre os quais não tínhamos certeza — nada é adicionado até você tocar em Importar.",

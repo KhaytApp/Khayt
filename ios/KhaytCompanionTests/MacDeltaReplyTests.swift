@@ -20,11 +20,11 @@ final class MacDeltaReplyTests: XCTestCase {
         DeltaMac.reply = #"{"applied":1,"skipped":0,"removed":0}"#
         DeltaMac.store = nil
         DeltaMac.asked = []; DeltaMac.duringDeltas = nil
-        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     override func tearDownWithError() throws {
-        UserDefaults.standard.removeObject(forKey: KhaytAPIClient.notKeptKey)
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: dir)
     }
 

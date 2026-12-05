@@ -433,6 +433,7 @@ final class Words {
             .merging(ShopPagesWords.table) { mine, _ in mine }
             .merging(IntegrationWords.table) { mine, _ in mine }
             .merging(PrintPrepWords.table) { mine, _ in mine }
+            .merging(ConnectorWords.table) { mine, _ in mine }
             .merging(StudioWords.table) { mine, _ in mine }
             .merging(ApiTokenWords.table) { mine, _ in mine }
             .merging(ParityWords.table) { mine, _ in mine }
@@ -7073,6 +7074,7 @@ final class Words {
         // A connector's maker's own privacy policy and terms (v1.1, Figma
         // 283:221 A/D): the desktop shows the same lines.
         "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",
+        "plg.never_sent", "plg.last_sent_today", "plg.last_sent", "plg.what_it_sends", "plg.what_title", "plg.what_agreed",
         // The statement's period sheet (#2980, Figma 279:221): the desktop's
         // "Statement · <customer>" dialog, in its own words.
         "cl.stmt_range_title", "cl.stmt_print", "cl.stmt_period", "cl.stmt_this_month", "cl.stmt_last_3m",

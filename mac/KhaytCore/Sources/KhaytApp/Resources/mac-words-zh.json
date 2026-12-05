@@ -4465,6 +4465,8 @@
  "mac.inv_email": "电子邮件",
  "mac.inv_print_again": "重新打印",
  "mac.inv_credit_up_to": "{title}（最多 {amount}）",
+ "mac.plg_sends_key": "您的{name}（不会显示密钥本身）",
+ "mac.plg_what_unavailable": "此连接器的详细信息暂时不可用。",
  "mac.ir_title": "检查导入",
  "mac.ir_lead": "将从“{folder}”中的 {files} 个文件生成 {models} 个模型。",
  "mac.ir_lead_unsure": "请检查我们不确定的 {n} 项——在你点按“导入”之前不会添加任何内容。",

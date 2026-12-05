@@ -20,6 +20,9 @@
 "sync.pending" = "%d alteração(ões) neste iPhone aguardando o Mac.";
 "sync.mac_refused" = "O Mac não aceitou %d delas. Elas ficam neste iPhone e são enviadas de novo.";
 "sync.mac_newer" = "Alterado antes no Mac, então as mudanças deste iPhone não foram mantidas (%d). Agora aparece a versão do Mac.";
+"sync.mac_newer.named" = "Alterados primeiro no Mac, então as mudanças deste telefone não foram mantidas em: %@. A versão do Mac é mostrada agora; refaça-as se ainda forem necessárias.";
+"sync.deleted_on_mac" = "%@ (excluído no Mac)";
+"sync.mac_stale_cap" = "O Mac continuou alterando esses registros enquanto este telefone enviava, então parou de tentar por enquanto. Suas outras mudanças continuam neste telefone e serão enviadas de novo.";
 "connection.error.reach_status" = "Não foi possível acessar %@. Mesmo Wi‑Fi? Computador → Ajustes → API de rede local: ativada, escutando em todas as interfaces; anote o IP e a porta.";
 "settings.host_required" = "Digite o endereço IP do seu computador.";
 "settings.host_invalid" = "Endereço inválido. Use, por exemplo, 192.168.1.42 (não uma URL completa com http://).";
@@ -1834,6 +1837,7 @@
 "reversal.needs_book" = "Precisa do livro da oficina neste iPhone: pareie com o app Khayt no Mac.";
 "reversal.needs_mac" = "Anular ou emitir crédito é feito com o Mac: esteja no Wi-Fi da loja com o Khayt aberto no Mac. Nada foi alterado.";
 "reversal.mac_refused" = "O Mac não aceitou, então nada foi alterado. Tente novamente.";
+"reversal.mac_changed" = "O Mac acabou de alterar este trabalho. Confira e tente novamente.";
 "reversal.mac_no_answer" = "O Mac não respondeu, então este telefone não alterou nada. O Mac pode ter aceitado: confira o pedido antes de tentar de novo.";
 "reversal.busy" = "O telefone está sincronizando com o Mac. Tente de novo daqui a pouco. Nada foi alterado.";
 "reversal.undo_failed" = "O Mac não aceitou, e este telefone não conseguiu desfazer no pedido. Não compartilhe nada ainda: atualize o pedido e confira no Mac.";

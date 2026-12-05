@@ -20,6 +20,9 @@
 "sync.pending" = "%d modification(s) sur cet iPhone en attente du Mac.";
 "sync.mac_refused" = "Le Mac n’en a pas accepté %d. Elles restent sur cet iPhone et seront renvoyées.";
 "sync.mac_newer" = "Modifié d’abord sur le Mac, donc les modifications de cet iPhone n’ont pas été conservées (%d). La version du Mac est affichée.";
+"sync.mac_newer.named" = "Modifiés d’abord sur le Mac, les changements de ce téléphone n’ont pas été conservés pour : %@. La version du Mac est affichée ; refaites-les s’ils sont encore nécessaires.";
+"sync.deleted_on_mac" = "%@ (supprimé sur le Mac)";
+"sync.mac_stale_cap" = "Le Mac a continué de modifier ces fiches pendant l’envoi, donc l’envoi s’est arrêté pour l’instant. Vos autres changements sont toujours sur ce téléphone et seront renvoyés.";
 "connection.error.reach_status" = "Impossible de joindre %@. Même Wi‑Fi ? Ordinateur → Réglages → API LAN : activée, écoute sur toutes les interfaces, notez l’IP et le port.";
 "settings.host_required" = "Saisissez l’adresse IP de votre ordinateur.";
 "settings.host_invalid" = "Adresse non valide. Utilisez par ex. 192.168.1.42 (pas une URL complète avec http://).";
@@ -1834,6 +1837,7 @@
 "reversal.needs_book" = "Il faut le registre de l’atelier sur ce téléphone : associez-le à l’app Khayt sur le Mac.";
 "reversal.needs_mac" = "Annuler ou émettre un avoir se fait avec le Mac : soyez sur le Wi-Fi de l’atelier, Khayt ouvert sur le Mac. Rien n’a été modifié.";
 "reversal.mac_refused" = "Le Mac ne l’a pas accepté, donc rien n’a été modifié. Réessayez.";
+"reversal.mac_changed" = "Le Mac vient de modifier cette commande. Vérifiez-la et réessayez.";
 "reversal.mac_no_answer" = "Le Mac n’a pas répondu, donc ce téléphone n’a rien modifié. Le Mac l’a peut-être accepté : vérifiez la commande avant de réessayer.";
 "reversal.busy" = "Le téléphone se synchronise avec le Mac. Réessayez dans un instant. Rien n’a été modifié.";
 "reversal.undo_failed" = "Le Mac ne l’a pas accepté, et ce téléphone n’a pas pu remettre la commande comme avant. Ne partagez rien pour l’instant : actualisez la commande et vérifiez-la sur le Mac.";

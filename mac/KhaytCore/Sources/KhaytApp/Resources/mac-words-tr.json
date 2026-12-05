@@ -4465,6 +4465,8 @@
  "mac.inv_email": "E-posta",
  "mac.inv_print_again": "Yeniden yazdır",
  "mac.inv_credit_up_to": "{title} ({amount} tutarına kadar)",
+ "mac.plg_sends_key": "{name} anahtarınız (anahtarın kendisi asla gösterilmez)",
+ "mac.plg_what_unavailable": "Bu bağlayıcının ayrıntıları şu anda kullanılamıyor.",
  "mac.ir_title": "İçe aktarmayı gözden geçir",
  "mac.ir_lead": "“{folder}” içindeki {files} dosyadan {models} model oluşturacağız.",
  "mac.ir_lead_unsure": "Emin olamadığımız {n} tanesini kontrol et — İçe aktar’a basana kadar hiçbir şey eklenmez.",

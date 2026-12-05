@@ -4465,6 +4465,8 @@
  "mac.inv_email": "メール",
  "mac.inv_print_again": "再印刷",
  "mac.inv_credit_up_to": "{title}（最大 {amount}）",
+ "mac.plg_sends_key": "あなたの{name}（キー自体は表示されません）",
+ "mac.plg_what_unavailable": "このコネクタの詳細は現在利用できません。",
  "mac.ir_title": "インポートを確認",
  "mac.ir_lead": "「{folder}」の {files} 個のファイルから {models} 個のモデルを作成します。",
  "mac.ir_lead_unsure": "判断に迷った {n} 件を確認してください。「インポート」を押すまで何も追加されません。",
