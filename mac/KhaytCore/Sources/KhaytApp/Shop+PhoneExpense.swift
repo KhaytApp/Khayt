@@ -135,6 +135,7 @@ extension Shop {
         if let receiptPath { input["receiptPath"] = .string(receiptPath) }
 
         var entry: JSONValue = .null
+        var held: ExpenseRefusals.Refusal?
         do {
             // lock: system — a paired phone's expense; the LAN route takes a signed enrolled device only.
             try await StoreWriter.update(
@@ -142,9 +143,24 @@ extension Shop {
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
+                // StoreWriter runs this again when the book moved under it (a
+                // filing undone, settings restored): only THIS pass's answer
+                // counts, or a stale refusal would 409 a write that landed —
+                // the receipt deleted, the key not kept, and the phone's retry
+                // a duplicate (#3051 review). The desktop reassigns it alike.
+                held = nil
+                entry = .null
                 let made = try await engine.newExpense(input, id: Self.uid("EXP"), today: Self.today())
                 guard var record = made.expense, case .object(var fields) = record else {
                     throw MoveRefused(sentence: "Amount is required")
+                }
+                // Not into a VAT return already filed, nor on a date that is not a
+                // day (`ExpenseRefusals.add`), judged on the settings ON DISK inside
+                // this write, so a filing made a moment ago counts — as the
+                // desktop's route does (lib/lan-server.js).
+                if let refused = ExpenseRefusals.add(day: fields["date"], settings: root["settings"]) {
+                    held = refused
+                    return
                 }
                 StoreWriter.stamp(&fields)
                 record = .object(fields)
@@ -158,8 +174,27 @@ extension Shop {
             if let written { try? FileManager.default.removeItem(at: written) }
             return refuse(500, self.said(error))
         }
+        if let held {
+            if let written { try? FileManager.default.removeItem(at: written) }
+            // The desktop's answer, word for word: 409 expense_refused with the reason and period.
+            return (409, Self.expenseJson(["error": .string("expense_refused"), "reason": .string(held.refused),
+                                           "period": held.period.map(JSONValue.string) ?? .null]))
+        }
         await load(source)
         return (201, Self.expenseJson(["ok": .bool(true), "entry": entry]))
+    }
+
+    /// The sentence for an expense refusal, in the desktop's own words (`exp.*`):
+    /// `kind` is what was asked — "add", "edit" or "delete" — for a filed period;
+    /// `filedKey` is a path's own sentence for one (`maint.add_filed`,
+    /// `po.receive_filed`), as the desktop's `expenseAddRefused(day, wordsKey)`.
+    static func expenseRefusalSentence(_ r: ExpenseRefusals.Refusal, words: Words, kind: String,
+                                       filedKey: String? = nil) -> String {
+        if r.refused == "filed_period" {
+            return words.callIt(filedKey ?? "exp.\(kind)_filed", ["period": .string(r.period ?? "")])
+        }
+        // bad_date, settings_lost, no_settings: the desktop's sentence for each.
+        return words.callIt("exp." + r.refused)
     }
 
     /// Open an expense's receipt in whatever opens that kind of file, or say
