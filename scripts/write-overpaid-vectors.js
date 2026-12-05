@@ -39,7 +39,10 @@ function run(c) {
   for (const st of c.steps) {
     let r;
     if (st.step === 'portal') {
-      r = PO.recordPortalPayment([{ token: 'tok', payment: st.payment }], 'tok', a, Object.assign({}, ctx, st.another ? { another: true } : {}));
+      // The desktop keeps overpaid money (overpaidWrites); a host without the flag (the Mac until its
+      // Swift readers land) behaves exactly as before, which a story pins with `withoutFlag`.
+      const flags = Object.assign({}, st.another ? { another: true } : {}, c.withoutFlag ? {} : { overpaidWrites: true });
+      r = PO.recordPortalPayment([{ token: 'tok', payment: st.payment }], 'tok', a, Object.assign({}, ctx, flags));
       r = { outcome: r.outcome, amount: r.amount, overpaid: r.overpaid || 0 };
     } else if (st.step === 'refund') {
       r = Pay.recordRefund(a, { amount: st.amount, at: st.at || '2026-11-10' }, book, ctx);
@@ -101,9 +104,32 @@ const CASES = [
   { name: '8. CREDIT NOTE after overpaid: the 50 stays owed back (the credit note\'s own A/R credit is the job\'s A/R balance, not overpaid)',
     book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p8'), { step: 'credit', amount: 100 }],
     for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
-  { name: '9. ANOTHER, but the payment says ANOTHER CURRENCY: never written as overpaid (settled, nothing owed back)',
-    book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01' })], steps: [Object.assign(portal(300, 'p9', { currency: 'USD' }), { another: true })],
+  { name: '9. ANOTHER CURRENCY (USD on a SAR job): NOTHING recorded, not even the part the bill could take; the key is not consumed (currency_mismatch)',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [Object.assign(portal(300, 'p9', { currency: 'USD' }), { another: true }), Object.assign(portal(300, 'p9', { currency: 'USD' }), { another: true })],
+    for: { paid: 900, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '9b. the same payment in the JOB\'s currency after a mismatch: recorded then (the key was not consumed)',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p9b', { currency: 'USD' }), portal(300, 'p9b', { currency: 'SAR' })],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
+  { name: '12. GIFT CARD: bill 1150, gift card 200, 900 paid, 300 arrives: 50 onto the job (what it OWES NOW), 250 owed back',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01', giftCardDiscount: 200 })], steps: [portal(300, 'p12')],
+    for: { paid: 950, overpaidIn: 250, overpaidRefunded: 0, owedBack: 250 } },
+  { name: '13. PARTIAL CREDIT NOTE: bill 1150, credit 100, 900 paid, 300 arrives: 150 onto the job, 150 owed back',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01', creditNotes: [{ id: 'CN-0', amount: 100 }] })], steps: [portal(300, 'p13')],
+    for: { paid: 1050, overpaidIn: 150, overpaidRefunded: 0, owedBack: 150 } },
+  { name: '14. MANUAL cap is OWED NOW too: a gift card of 200 makes 950 the most a hand-typed payment can be',
+    book: [job({ paidAmount: 0, giftCardDiscount: 200 })], steps: [{ step: 'manual', amount: 1150, refuseOverCap: true }, { step: 'manual', amount: 950, refuseOverCap: true }],
+    for: { paid: 950, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '15. FILS: a Kuwaiti dinar job, 12.000 paid on 12.345, 0.500 arrives: 0.345 recorded, 0.155 owed back to the fils',
+    book: [job({ currency: 'KWD', price: 12.345, paidAmount: 12, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal('0.500', 'p15', { currency: 'KWD' })],
+    for: { paid: 12.345, overpaidIn: 0.155, overpaidRefunded: 0, owedBack: 0.155 } },
+  { name: '16. WITHOUT the desktop\'s flag (the Mac until its port): exactly as before — the clamp records 250, nothing owed back',
+    withoutFlag: true,
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p16')],
     for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '17. an UNDO is refused while its overpaid money is carried onto another job (the carry is stamped sourceKind overpaid)',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' }), job({ id: 'B', price: 200, trackingToken: 'tokB' })],
+    steps: [portal(300, 'p17'), { step: 'carry', to: 'B', amount: 50 }, { step: 'undo', ref: 'p17' }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 0 } },
   { name: '10. ONE RECEIPT PER KEY: the same payment written twice (two devices) counts once',
     book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01',
       overpaid: { receipts: [{ key: 'ref:moyasar:dup', at: '2026-11-03', amount: 300, method: 'other' }, { key: 'ref:moyasar:dup', at: '2026-11-03', amount: 300, method: 'other' }], refunds: [] } })],

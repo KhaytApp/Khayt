@@ -25,7 +25,8 @@ test('the vectors are what the rules say (regenerate with scripts/write-overpaid
 test('the vectors cover every case the design names', () => {
   const names = V.vectors.map((v) => v.name).join('\n');
   for (const want of ['ANOTHER on a settled job', 'CLAMP EXCESS', 'UNCONFIRMED settled', 'REFUND', 'CARRY', 'UNDO of', 'UNDO after',
-    'VOID after overpaid', 'CREDIT NOTE after overpaid', 'ANOTHER CURRENCY', 'ONE RECEIPT PER KEY', 'MANUAL payment above the cap']) {
+    'VOID after overpaid', 'CREDIT NOTE after overpaid', 'ANOTHER CURRENCY', 'ONE RECEIPT PER KEY', 'MANUAL payment above the cap',
+    'GIFT CARD', 'PARTIAL CREDIT NOTE', 'MANUAL cap is OWED NOW', 'FILS', 'WITHOUT the desktop', 'key was not consumed']) {
     assert.ok(names.includes(want), want);
   }
   assert.ok(V.vectors.filter((v) => v.journal).length >= 4, 'journal rows for the ANOTHER, clamp, refund and void cases');
@@ -93,6 +94,9 @@ test('the desktop uses it: the payment sheet refuses above the cap with its word
   assert.match(flows, /\{ today: localDateStr\(\), settings, orders: printLog, refuseOverCap: true \}\);\n\s+if \(out\.refused === 'over_owed'\) \{/);
   assert.match(flows, /toast\(t\('pay\.over_owed', \{ cap \}\), 'error', 12000\);\n\s+return false;/);
   const inte = read('renderer/integrations.js');
+  // the desktop keeps overpaid money (the flag); the Mac does not pass it until its Swift readers land
+  assert.match(inte, /\{ today: localDateStr\(\), settings, clients, orders: printLog, overpaidWrites: true \}\);/);
+  assert.match(inte, /if \(out\.outcome === 'currency_mismatch'\) \{\n(?:\s+\/\/[^\n]*\n)*\s+if \(!out\.repeat\)/);
   assert.match(inte, /if \(out\.overpaid > 0\) toast\(t\('pay\.overpaid'/);
   assert.match(inte, /\} else if \(out\.outcome === 'overpaid'\) \{/);
   assert.match(inte, /if \(back\.refused === 'already_refunded'\) toast\(t\('pay\.undo_refunded'\)/);
@@ -103,5 +107,24 @@ test('the desktop uses it: the payment sheet refuses above the cap with its word
     assert.match(src, /"pay\.over_owed": "[^"]*\{cap\}[^"]*\{cap\}[^"]*"/, lang + ' over_owed names the cap twice');
     assert.match(src, /"pay\.overpaid": "[^"]*\{amount\}[^"]*"/, lang);
     assert.match(src, /"pay\.undo_refunded": "[^"]+"/, lang);
+    assert.match(src, /"pay\.currency_mismatch": "[^"]*\{paid\}[^"]*\{job\}[^"]*"/, lang);
   }
+});
+
+test('a carry made from overpaid money is STAMPED sourceKind overpaid when made, and read from the stamp', () => {
+  const PO = require('../lib/portal-owner.js');
+  const A = { id: 'A', status: 'completed', price: 1150, paidAmount: 900, paidGross: true, trackingToken: 'tok' };
+  const B = { id: 'B', status: 'completed', price: 200, paidAmount: 0, paidGross: true };
+  const book = [A, B];
+  const ctx = { settings: { currency: 'SAR' }, clients: [], orders: book, today: '2026-11-03', overpaidWrites: true };
+  PO.recordPortalPayment([{ token: 'tok', payment: { status: 'paid', amount: '300', ref: 'moyasar:s', at: Date.parse('2026-11-03T10:00:00Z') } }], 'tok', A, ctx);
+  assert.equal(Pay.carryOwedBack(A, B, { id: 'c1', amount: 50, at: '2026-11-11' }, ctx).carried, 50);
+  assert.equal(B.carriedFrom.sourceKind, 'overpaid');
+  // the stamp, not the source's overpaid figure today, decides: with the receipt gone it still counts
+  delete A.overpaid;
+  assert.equal(Pay.effectiveCarry(B, book, ctx), 50);
+  // a carry with no stamp from a live job is not one (as before)
+  const old = Object.assign({}, B, { carriedFrom: Object.assign({}, B.carriedFrom) });
+  delete old.carriedFrom.sourceKind;
+  assert.equal(Pay.effectiveCarry(old, [A, old], ctx), 0);
 });

@@ -635,14 +635,14 @@
       ]
     },
     {
-      "name": "9. ANOTHER, but the payment says ANOTHER CURRENCY: never written as overpaid (settled, nothing owed back)",
+      "name": "9. ANOTHER CURRENCY (USD on a SAR job): NOTHING recorded, not even the part the bill could take; the key is not consumed (currency_mismatch)",
       "book": [
         {
           "id": "A",
           "status": "completed",
           "price": 1150,
-          "paidAmount": 1150,
-          "paymentStatus": "paid",
+          "paidAmount": 900,
+          "paymentStatus": "partial",
           "paidGross": true,
           "date": "2026-11-01",
           "trackingToken": "tok",
@@ -660,12 +660,326 @@
             "currency": "USD"
           },
           "another": true
+        },
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p9",
+            "at": 1793700000000,
+            "currency": "USD"
+          },
+          "another": true
         }
       ],
       "results": [
         {
-          "outcome": "settled",
+          "outcome": "currency_mismatch",
           "amount": 300,
+          "overpaid": 0
+        },
+        {
+          "outcome": "currency_mismatch",
+          "amount": 300,
+          "overpaid": 0
+        }
+      ],
+      "after": [
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "9b. the same payment in the JOB's currency after a mismatch: recorded then (the key was not consumed)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p9b",
+            "at": 1793700000000,
+            "currency": "USD"
+          }
+        },
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p9b",
+            "at": 1793700000000,
+            "currency": "SAR"
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "currency_mismatch",
+          "amount": 300,
+          "overpaid": 0
+        },
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        }
+      ],
+      "after": [
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        }
+      ]
+    },
+    {
+      "name": "12. GIFT CARD: bill 1150, gift card 200, 900 paid, 300 arrives: 50 onto the job (what it OWES NOW), 250 owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01",
+          "giftCardDiscount": 200
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p12",
+            "at": 1793700000000
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 50,
+          "overpaid": 250
+        }
+      ],
+      "after": [
+        {
+          "paid": 950,
+          "overpaidIn": 250,
+          "overpaidRefunded": 0,
+          "owedBack": 250
+        }
+      ]
+    },
+    {
+      "name": "13. PARTIAL CREDIT NOTE: bill 1150, credit 100, 900 paid, 300 arrives: 150 onto the job, 150 owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01",
+          "creditNotes": [
+            {
+              "id": "CN-0",
+              "amount": 100
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p13",
+            "at": 1793700000000
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 150,
+          "overpaid": 150
+        }
+      ],
+      "after": [
+        {
+          "paid": 1050,
+          "overpaidIn": 150,
+          "overpaidRefunded": 0,
+          "owedBack": 150
+        }
+      ]
+    },
+    {
+      "name": "14. MANUAL cap is OWED NOW too: a gift card of 200 makes 950 the most a hand-typed payment can be",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "giftCardDiscount": 200
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1150,
+          "refuseOverCap": true
+        },
+        {
+          "step": "manual",
+          "amount": 950,
+          "refuseOverCap": true
+        }
+      ],
+      "results": [
+        {
+          "refused": "over_owed",
+          "cap": 950
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 950,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "15. FILS: a Kuwaiti dinar job, 12.000 paid on 12.345, 0.500 arrives: 0.345 recorded, 0.155 owed back to the fils",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 12.345,
+          "paidAmount": 12,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "currency": "KWD",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "0.500",
+            "ref": "moyasar:p15",
+            "at": 1793700000000,
+            "currency": "KWD"
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 0.345,
+          "overpaid": 0.155
+        }
+      ],
+      "after": [
+        {
+          "paid": 12.345,
+          "overpaidIn": 0.155,
+          "overpaidRefunded": 0,
+          "owedBack": 0.155
+        }
+      ]
+    },
+    {
+      "name": "16. WITHOUT the desktop's flag (the Mac until its port): exactly as before — the clamp records 250, nothing owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p16",
+            "at": 1793700000000
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
           "overpaid": 0
         }
       ],
@@ -673,6 +987,86 @@
         {
           "paid": 1150,
           "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "17. an UNDO is refused while its overpaid money is carried onto another job (the carry is stamped sourceKind overpaid)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        },
+        {
+          "id": "B",
+          "status": "completed",
+          "price": 200,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tokB"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p17",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "carry",
+          "to": "B",
+          "amount": 50
+        },
+        {
+          "step": "undo",
+          "ref": "p17"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "carried": 50
+        },
+        {
+          "ok": false,
+          "refused": "already_refunded"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
           "overpaidRefunded": 0,
           "owedBack": 0
         }

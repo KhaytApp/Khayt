@@ -74,7 +74,7 @@ const CASES = [
   { name: 'another, but this payment is already on the job: already (once per key)', for: 'already', ask: false,
     order: byHand({ portalPayments: [{ key: 'ref:moyasar:pay_1', outcome: 'matched', amount: 300, recorded: 0, day: '2026-11-03' }] }),
     payment: paid(), ctx: { another: true } },
-  { name: 'another, but the job is settled: all of it OWED BACK (overpaid), paid unchanged', for: 'overpaid', ask: true,
+  { name: 'another, but the job is settled: settled here (these vectors call it WITHOUT overpaidWrites, as the Mac does; the desktop\'s overpaid is in overpaid-vectors.json)', for: 'settled', ask: true,
     order: byHand({ paidAmount: 1150, depositAmount: 300, paymentStatus: 'paid' }), payment: paid({ amount: '300' }), ctx: { another: true } },
   { name: 'another is only the boolean true: "yes" is ignored, matched', for: 'matched', ask: true,
     order: byHand(), payment: paid(), ctx: { another: 'yes' } },

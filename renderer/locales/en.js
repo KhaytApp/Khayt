@@ -932,6 +932,7 @@
   "pay.over_owed": "That's more than is owed ({cap}). If the customer really paid more, record {cap}, then refund or carry the rest.",
   "pay.overpaid": "{amount} came in above the bill. It's owed back to the customer: refund it, or carry it to another job.",
   "pay.undo_refunded": "This can't be undone: the money paid above the bill has already been refunded or carried. Undo that first.",
+  "pay.currency_mismatch": "A payment came in {paid}, but this job is in {job}. Nothing was recorded: check the payment with your provider, then record it by hand.",
   "pay.cleared": "Payment cleared",
   "pay.clear_plan_first": "Instalments on this order are marked collected. Untick them in the payment plan first, then clear the payment.",
   "pay.clear_voided": "Money received on a voided invoice can't be cleared. Record a refund instead.",

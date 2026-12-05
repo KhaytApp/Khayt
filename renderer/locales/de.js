@@ -932,6 +932,7 @@
   "pay.over_owed": "Das ist mehr als offen ist ({cap}). Hat der Kunde wirklich mehr bezahlt, erfasse {cap} und erstatte oder übertrage den Rest.",
   "pay.overpaid": "{amount} kam über den Rechnungsbetrag hinaus. Es steht dem Kunden zu: erstatte es oder übertrage es auf einen anderen Auftrag.",
   "pay.undo_refunded": "Das lässt sich nicht rückgängig machen: Der zu viel gezahlte Betrag wurde bereits erstattet oder übertragen. Mache das zuerst rückgängig.",
+  "pay.currency_mismatch": "Eine Zahlung kam in {paid}, dieser Auftrag ist aber in {job}. Es wurde nichts erfasst: Prüfe die Zahlung bei deinem Anbieter und erfasse sie dann von Hand.",
   "pay.cleared": "Zahlung eingegangen",
   "pay.clear_plan_first": "Raten dieses Auftrags sind als erhalten markiert. Entferne die Markierung zuerst im Zahlungsplan und lösche dann die Zahlung.",
   "pay.clear_voided": "Auf einer stornierten Rechnung erhaltenes Geld kann nicht gelöscht werden. Erfassen Sie stattdessen eine Rückerstattung.",

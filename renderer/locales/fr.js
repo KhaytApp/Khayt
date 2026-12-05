@@ -932,6 +932,7 @@
   "pay.over_owed": "C'est plus que ce qui est dû ({cap}). Si le client a vraiment payé plus, enregistrez {cap}, puis remboursez ou reportez le reste.",
   "pay.overpaid": "{amount} est arrivé au-delà de la facture. C'est dû au client : remboursez-le ou reportez-le sur un autre travail.",
   "pay.undo_refunded": "Impossible d'annuler : l'argent payé en trop a déjà été remboursé ou reporté. Annulez cela d'abord.",
+  "pay.currency_mismatch": "Un paiement est arrivé en {paid}, mais ce travail est en {job}. Rien n'a été enregistré : vérifiez le paiement auprès de votre prestataire, puis enregistrez-le à la main.",
   "pay.cleared": "Paiement enregistré",
   "pay.clear_plan_first": "Des échéances de cette commande sont marquées comme encaissées. Décochez-les d’abord dans l’échéancier, puis effacez le paiement.",
   "pay.clear_voided": "L'argent reçu sur une facture annulée ne peut pas être effacé. Enregistrez plutôt un remboursement.",

@@ -237,18 +237,7 @@
         "order": {
           "paidAmount": 1000,
           "paidAt": "2026-11-03",
-          "paymentStatus": "paid",
-          "overpaid": {
-            "receipts": [
-              {
-                "key": "ref:moyasar:pay_1",
-                "at": "2026-11-03",
-                "amount": 200,
-                "method": "other"
-              }
-            ],
-            "refunds": []
-          }
+          "paymentStatus": "paid"
         },
         "note": {
           "key": "ref:moyasar:pay_1",
@@ -256,7 +245,6 @@
           "amount": 300,
           "recorded": 100,
           "day": "2026-11-03",
-          "overpaid": 200,
           "currency": "SAR",
           "ref": "moyasar:pay_1"
         }
@@ -736,18 +724,7 @@
         "order": {
           "paidAmount": 1150,
           "paidAt": "2026-11-03",
-          "paymentStatus": "paid",
-          "overpaid": {
-            "receipts": [
-              {
-                "key": "ref:moyasar:pay_1",
-                "at": "2026-11-03",
-                "amount": 50,
-                "method": "other"
-              }
-            ],
-            "refunds": []
-          }
+          "paymentStatus": "paid"
         },
         "note": {
           "key": "ref:moyasar:pay_1",
@@ -755,7 +732,6 @@
           "amount": 300,
           "recorded": 250,
           "day": "2026-11-03",
-          "overpaid": 50,
           "currency": "SAR",
           "ref": "moyasar:pay_1",
           "another": true
@@ -883,7 +859,7 @@
       }
     },
     {
-      "name": "another, but the job is settled: all of it OWED BACK (overpaid), paid unchanged",
+      "name": "another, but the job is settled: settled here (these vectors call it WITHOUT overpaidWrites, as the Mac does; the desktop's overpaid is in overpaid-vectors.json)",
       "settings": {
         "currency": "SAR",
         "enableVat": true,
@@ -918,35 +894,22 @@
           "day": "2026-11-03",
           "recordedOn": "2026-11-03"
         },
-        "outcome": "overpaid",
+        "outcome": "settled",
         "amount": 300,
         "key": "ref:moyasar:pay_1",
         "order": {
           "paidAmount": 1150,
           "paidAt": "2026-11-03",
-          "paymentStatus": "paid",
-          "overpaid": {
-            "receipts": [
-              {
-                "key": "ref:moyasar:pay_1",
-                "at": "2026-11-03",
-                "amount": 300,
-                "method": "other"
-              }
-            ],
-            "refunds": []
-          }
+          "paymentStatus": "paid"
         },
         "note": {
           "key": "ref:moyasar:pay_1",
-          "outcome": "overpaid",
+          "outcome": "settled",
           "amount": 300,
           "recorded": 0,
           "day": "2026-11-03",
-          "overpaid": 300,
           "currency": "SAR",
-          "ref": "moyasar:pay_1",
-          "another": true
+          "ref": "moyasar:pay_1"
         }
       }
     },

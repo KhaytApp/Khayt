@@ -933,6 +933,7 @@
   "pay.over_owed": "É mais do que o devido ({cap}). Se o cliente realmente pagou mais, registre {cap} e depois reembolse ou transfira o restante.",
   "pay.overpaid": "{amount} entrou acima da fatura. É devido ao cliente: reembolse ou transfira para outro trabalho.",
   "pay.undo_refunded": "Não dá para desfazer: o valor pago a mais já foi reembolsado ou transferido. Desfaça isso primeiro.",
+  "pay.currency_mismatch": "Chegou um pagamento em {paid}, mas este trabalho está em {job}. Nada foi registrado: confira o pagamento com seu provedor e registre-o à mão.",
   "pay.cleared": "Pagamento removido",
   "pay.clear_plan_first": "Há parcelas deste pedido marcadas como recebidas. Desmarque-as primeiro no plano de pagamento e depois limpe o pagamento.",
   "pay.clear_voided": "O valor recebido em uma fatura anulada não pode ser apagado. Registre um reembolso.",

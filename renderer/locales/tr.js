@@ -932,6 +932,7 @@
   "pay.over_owed": "Bu, borçtan fazla ({cap}). Müşteri gerçekten fazla ödediyse {cap} kaydedin, sonra kalanı iade edin veya aktarın.",
   "pay.overpaid": "Faturanın üzerinde {amount} geldi. Müşteriye borçlusunuz: iade edin ya da başka bir işe aktarın.",
   "pay.undo_refunded": "Geri alınamaz: faturanın üzerinde ödenen tutar zaten iade edildi veya aktarıldı. Önce onu geri alın.",
+  "pay.currency_mismatch": "{paid} cinsinden bir ödeme geldi, ancak bu iş {job} cinsinden. Hiçbir şey kaydedilmedi: ödemeyi sağlayıcınızla kontrol edin, sonra elle kaydedin.",
   "pay.cleared": "Ödeme silindi",
   "pay.clear_plan_first": "Bu siparişte tahsil edildi olarak işaretlenmiş taksitler var. Önce ödeme planında işaretlerini kaldırın, sonra ödemeyi temizleyin.",
   "pay.clear_voided": "İptal edilmiş bir faturada alınan para silinemez. Bunun yerine bir iade kaydedin.",

@@ -1678,8 +1678,14 @@ function applyPortalResponse(order, items, pubToken, opts) {
 function recordPortalDepositFrom(items, pubToken, order) {
   if (typeof KhaytPortalOwner === 'undefined' || !KhaytPortalOwner.recordPortalPayment) return;
   const out = KhaytPortalOwner.recordPortalPayment(items, pubToken, order,
-    { today: localDateStr(), settings, clients });
+    // overpaidWrites: this app keeps money received above the bill as owed back (order.overpaid).
+    { today: localDateStr(), settings, clients, orders: printLog, overpaidWrites: true });
   if (out.outcome === 'none' || out.outcome === 'already') return;
+  if (out.outcome === 'currency_mismatch') {
+    // Nothing recorded, the payment left for the owner to sort out; said once, not on every look.
+    if (!out.repeat) { saveAll(); toast(t('pay.currency_mismatch', { paid: out.paidIn, job: out.currency || '?' }), 'warning', 15000); }
+    return;
+  }
   // In the job's own currency: the portal asked for the job's own figures.
   const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
     ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
