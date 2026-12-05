@@ -897,19 +897,34 @@ struct BookWriter {
     /// path that exists there, so an expense with a photo still goes over the
     /// wire (and needs a desktop that serves `/api/expense`). One without is
     /// just a record, and is written here like any other.
+    /// A receipt's own day, when it was read off one — never a future day,
+    /// and never anything that is not a plain yyyy-MM-dd: otherwise today.
+    nonisolated static func expenseDay(_ date: String?, now: Date = Date()) -> String {
+        let today = localDay(now)
+        guard let d = date, d.count == 10, d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
+              d <= today else { return today }
+        return d
+    }
+
+    /// Throws the refusal, in this app's words, when the shared rule refuses
+    /// an expense dated `day` in this book.
+    nonisolated static func refuseExpense(day: String, store: [String: JSONValue]) throws {
+        if let refused = ExpenseRefusals.add(day: .string(day), settings: store["settings"]) {
+            throw KhaytAPIClient.expenseRefused(reason: refused.refused, period: refused.period)
+        }
+    }
+
     @discardableResult
     func addExpense(_ draft: ExpenseDraft, now: Date = Date()) throws -> [String: JSONValue] {
         let amount = draft.amount.isFinite ? max(0, draft.amount) : 0
         guard amount > 0 else { throw Refusal.noAmount }
         let category = String(draft.category.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
-        // A receipt's own day, when it was read off one — never a future day,
-        // and never anything that is not a plain yyyy-MM-dd.
-        let today = Self.localDay(now)
-        let day: String = {
-            guard let d = draft.date, d.count == 10, d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
-                  d <= today else { return today }
-            return d
-        }()
+        let day = Self.expenseDay(draft.date, now: now)
+        // Before it is written: the shared rule (`ExpenseRefusals.add`, as the
+        // computer and the Mac refuse it). A day inside a filed VAT return,
+        // or a book whose settings were lost, is refused here, with nothing
+        // saved, rather than queued and refused later.
+        try Self.refuseExpense(day: day, store: try book.read())
         var record: [String: JSONValue] = [
             "id": .string(Self.lanId("EXP", now: now)),
             "date": .string(day),
