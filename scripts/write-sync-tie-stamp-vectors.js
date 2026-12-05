@@ -2,16 +2,18 @@
 'use strict';
 /**
  * Writes test/fixtures/sync-tie-stamp-vectors.json FROM lib/sync.js applyDeltas (the reference):
- * a fold that changes a record's content raises its rev (the Mac's write-up
- * ~/Khayt-proposals/sync-tie-break-rev-stamp.md; Dev Hub, Dec 5). Only the equal-rev tie-break
- * that takes the INCOMING copy stamps it rev = inRev + 1, keeping the incoming updatedAt.
- * test/sync-tie-stamp.test.js fails if the file and the lib drift.
+ * settling an equal-rev tie is an edit made on top of the incoming copy. With `stampTies` on, the
+ * copy kept (the local one or the incoming one, chosen as always: updatedAt, then fingerprint) gets
+ * rev = inRev + 1 and the winner's updatedAt, on both sides of the tie. With it off (the default),
+ * the fold is exactly the rule without it. test/sync-tie-stamp.test.js fails if the file and the
+ * lib drift.
  *
  *   node scripts/write-sync-tie-stamp-vectors.js            write the file
  *   node scripts/write-sync-tie-stamp-vectors.js --check    exit 1 if it is out of date
  *
- * Each case: { name, steps: [{ device, local, incoming }...] or { local, incoming },
- * expect: { record, applied, skipped } }. A "converge" case runs two devices.
+ * Each case: { name, collection, local, incoming, expect: { off, on } }, where each side is
+ * { record, applied, skipped, conflicts, stamped } (stamped only when on). "converge": two devices
+ * holding the two sides of one tie settle it with stampTies on, then meet.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,33 +23,48 @@ const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'sync-tie-stamp-vecto
 const job = (rev, updatedAt, over) => Object.assign({ id: 'J1', rev, updatedAt, status: 'completed', price: 300 }, over || {});
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-/** One fold: `local` (the book's copy) meets `incoming`; what the book holds after, and the counts. */
-function fold(coll, local, incoming, scope) {
-  S.setScope(scope);
+let scopes = 0;
+/** One fold: `local` (the book's copy) meets `incoming`. What the book holds after, and the counts. */
+function fold(coll, local, incoming, stampTies) {
+  S.setScope('tie-vec-' + (scopes++));
   const book = { [coll]: local ? [clone(local)] : [], tombstones: [] };
   S.seedIndex(book);
-  const r = S.applyDeltas(book, { deltas: [{ collection: coll, record: clone(incoming) }], tombstones: [] });
-  return { record: book[coll][0] || null, applied: r.applied, skipped: r.skipped, conflicts: r.conflicts.length };
+  const r = S.applyDeltas(book, { deltas: [{ collection: coll, record: clone(incoming) }], tombstones: [] }, stampTies ? { stampTies: true } : {});
+  const out = { record: book[coll][0] || null, applied: r.applied, skipped: r.skipped, conflicts: r.conflicts.length };
+  if (stampTies) out.stamped = r.stamped;
+  return out;
 }
 
 const CASES = [
   {
-    name: 'a tie where the INCOMING copy wins (newer updatedAt, different content): stamped rev + 1, keeping the incoming updatedAt',
+    name: 'a tie the INCOMING copy wins (newer updatedAt, different content): on → taken at rev + 1, keeping its updatedAt; off → taken at its rev',
     coll: 'printLog',
     local: job(8, '2026-12-02T09:00:00.000Z', { note: 'kept on the Mac' }),
     incoming: job(8, '2026-12-02T10:00:00.000Z', { paidAmount: 300, note: 'paid on the laptop' }),
   },
   {
-    name: 'a tie where the LOCAL copy wins (it is the newer): unchanged, skipped',
+    name: 'a tie the LOCAL copy wins (it is the newer): on → kept at rev + 1 and counted applied (it must be sent); off → kept, skipped',
     coll: 'printLog',
     local: job(8, '2026-12-02T10:00:00.000Z', { paidAmount: 300 }),
     incoming: job(8, '2026-12-02T09:00:00.000Z', { note: 'older' }),
+  },
+  {
+    name: 'equal updatedAt: the fingerprint decides, and the kept copy is stamped the same way',
+    coll: 'printLog',
+    local: job(8, '2026-12-02T10:00:00.000Z', { note: 'a' }),
+    incoming: job(8, '2026-12-02T10:00:00.000Z', { note: 'b' }),
   },
   {
     name: 'a HIGHER incoming rev: taken as it is, never stamped (the rev already went up)',
     coll: 'printLog',
     local: job(8, '2026-12-02T09:00:00.000Z'),
     incoming: job(9, '2026-12-02T10:00:00.000Z', { paidAmount: 300 }),
+  },
+  {
+    name: 'a LOWER incoming rev: skipped, never stamped',
+    coll: 'printLog',
+    local: job(9, '2026-12-02T10:00:00.000Z', { paidAmount: 300 }),
+    incoming: job(8, '2026-12-02T11:00:00.000Z', { note: 'old' }),
   },
   {
     name: 'derivedWins (the same edit content, a better colour read): taken, never stamped',
@@ -63,27 +80,30 @@ const CASES = [
   },
 ];
 
-// Two devices that both hold the losing copy take the same incoming winner: both reach the same
-// rev and content, and when their stamped copies meet it is a re-send.
+// Two devices hold the two sides of one tie: A the newer copy (it wins locally), B the older (it
+// takes A's). With stampTies on both stamp the SAME record at rev + 1, and meeting is a re-send.
 function converge() {
-  const loser = job(8, '2026-12-02T09:00:00.000Z', { note: 'kept on the Mac' });
-  const winner = job(8, '2026-12-02T10:00:00.000Z', { paidAmount: 300, note: 'paid on the laptop' });
-  const m = fold('printLog', loser, winner, 'tie-vec-m');
-  const p = fold('printLog', loser, winner, 'tie-vec-p');
-  const meet = fold('printLog', m.record, p.record, 'tie-vec-meet');
-  return { loser, winner, deviceA: m, deviceB: p, meet };
+  const newer = job(8, '2026-12-02T10:00:00.000Z', { paidAmount: 300, note: 'paid on the laptop' });
+  const older = job(8, '2026-12-02T09:00:00.000Z', { note: 'kept on the Mac' });
+  const deviceA = fold('printLog', newer, older, true);   // A holds the newer: local win
+  const deviceB = fold('printLog', older, newer, true);   // B holds the older: incoming win
+  const meet = fold('printLog', deviceA.record, deviceB.record, true);
+  return { newer, older, deviceA, deviceB, meet };
 }
 
 function build() {
+  scopes = 0;
   return {
     about: 'Generated by scripts/write-sync-tie-stamp-vectors.js from lib/sync.js applyDeltas (the reference). Do not edit by hand. '
-      + 'Only the equal-rev tie-break that takes the INCOMING copy changes content at an unchanged rev, so only it stamps: the '
-      + 'merged record gets rev = inRev + 1 and keeps the incoming updatedAt. A higher incoming rev, derivedWins, a local win and '
-      + 'a re-send never stamp. Each case: { name, collection, local, incoming, expect: { record, applied, skipped, conflicts } }. '
-      + '"converge": two devices taking the same winner reach the same record, and meeting again is a skip.',
-    cases: CASES.map((c, i) => ({
+      + 'Settling an equal-rev tie is an edit made on top of the incoming copy: with opts.stampTies on, the copy kept (local or incoming, '
+      + 'chosen by updatedAt then fingerprint, as always) gets rev = inRev + 1 and the winner\'s updatedAt, is counted applied, and is listed '
+      + 'in result.stamped as { collection, id, rev, baseRev: inRev, kept: "local" | "incoming" }. A higher or lower incoming rev, derivedWins '
+      + 'and a re-send never stamp. With stampTies off (the default; a host turns it on only when every device in the shop stamps) the fold '
+      + 'is the rule without it and the result has no `stamped`. Each case: { name, collection, local, incoming, expect: { off, on } }. '
+      + '"converge": the two sides of one tie, each settled with stampTies on, then meeting.',
+    cases: CASES.map((c) => ({
       name: c.name, collection: c.coll, local: c.local, incoming: c.incoming,
-      expect: fold(c.coll, c.local, c.incoming, 'tie-vec-' + i),
+      expect: { off: fold(c.coll, c.local, c.incoming, false), on: fold(c.coll, c.local, c.incoming, true) },
     })),
     converge: converge(),
   };

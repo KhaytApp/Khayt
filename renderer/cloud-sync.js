@@ -180,7 +180,8 @@
     // rather than by a second copy of these three lines. `deps.appendOnly` is
     // no longer consulted: the list is the module's, which is the only way two
     // hosts cannot disagree about which collections are ledgers.
-    const merged = global.KhaytCloudInbox.merge(local, r.store);
+    // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
+    const merged = global.KhaytCloudInbox.merge(local, r.store, { stampTies: r.tieStamp === true });
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it
     // can tell the user; kept as an injected hook so this module stays UI-free.
@@ -193,7 +194,7 @@
     // (~0.2-0.5 s on a 16k-model library) for no change. Every caller pushes
     // straight after (syncNow re-pushes; enableCloudAutoSync calls syncNow),
     // so a server that is behind still gets this side's records.
-    if (!merged.applied && !merged.removed && !merged.recorded) return { ok: true, rev: r.rev, merged, unchanged: true };
+    if (!merged.applied && !merged.removed && !merged.recorded && !(merged.stamped && merged.stamped.length)) return { ok: true, rev: r.rev, merged, unchanged: true };
     deps.applySnapshot(local);
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
