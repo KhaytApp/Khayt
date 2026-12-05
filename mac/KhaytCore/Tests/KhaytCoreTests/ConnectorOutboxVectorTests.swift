@@ -1,0 +1,56 @@
+import Foundation
+import Testing
+@testable import KhaytCore
+
+/// `ConnectorOutbox` against `test/fixtures/connector-outbox-vectors.json`,
+/// written from `lib/plugin-host.js` and `lib/plugin-manifest.js`.
+struct ConnectorOutboxVectorTests {
+
+    static func cases() throws -> [String: [[String: JSONValue]]] {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "test/fixtures/connector-outbox-vectors.json")
+        let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+        guard case .object(let c)? = root["cases"] else { return [:] }
+        return c.mapValues { v in
+            guard case .array(let a) = v else { return [] }
+            return a.compactMap { if case .object(let o) = $0 { return o }; return nil }
+        }
+    }
+    static func str(_ v: JSONValue?) -> String { if case .string(let s)? = v { return s }; return "" }
+    static func num(_ v: JSONValue?) -> Double { if case .number(let n)? = v { return n }; return 0 }
+
+    @Test("every shared case agrees with the lib")
+    func agree() throws {
+        let c = try Self.cases()
+        #expect(c.values.reduce(0) { $0 + $1.count } >= 18)
+        for k in c["withQueued"] ?? [] {
+            #expect(ConnectorOutbox.withQueued(k["list"] ?? .null, item: k["item"] ?? .null, nextAttemptAt: Self.str(k["next"])) == k["out"], "withQueued: \(Self.str(k["name"]))")
+        }
+        for k in c["withoutQueued"] ?? [] {
+            #expect(ConnectorOutbox.withoutQueued(k["list"] ?? .null, delivery: Self.str(k["delivery"])) == k["out"], "withoutQueued")
+        }
+        for k in c["withFailed"] ?? [] {
+            #expect(ConnectorOutbox.withFailed(k["list"] ?? .null, item: k["item"] ?? .null, at: Self.str(k["at"]),
+                                               message: Self.str(k["message"])) == k["out"], "withFailed")
+        }
+        for k in c["withRetried"] ?? [] {
+            #expect(ConnectorOutbox.withRetried(k["list"] ?? .null, delivery: Self.str(k["delivery"]), nowIso: Self.str(k["now"])) == k["out"],
+                    "withRetried: \(Self.str(k["name"]))")
+        }
+        for k in c["failedQueued"] ?? [] {
+            #expect(.array(ConnectorOutbox.failedQueued(k["list"] ?? .null)) == k["out"], "failedQueued")
+        }
+        for k in c["dueQueued"] ?? [] {
+            #expect(.array(ConnectorOutbox.dueQueued(k["list"] ?? .null, nowMs: Self.num(k["nowMs"]))) == k["out"], "dueQueued")
+        }
+        for k in c["withHeld"] ?? [] {
+            let got = ConnectorOutbox.withHeld(k["list"] ?? .null, item: k["item"] ?? .null, nowMs: Self.num(k["nowMs"]))
+            #expect(JSONValue.object(["list": got.list, "expired": .bool(got.expired)]) == k["out"], "withHeld: \(Self.str(k["name"]))")
+        }
+        for k in c["grantCanonical"] ?? [] {
+            #expect(.string(ConnectorOutbox.grantCanonical(k["granted"] ?? .null)) == k["out"], "grantCanonical: \(Self.str(k["name"]))")
+        }
+    }
+}

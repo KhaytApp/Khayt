@@ -7079,6 +7079,8 @@ final class Words {
         "cl.stmt_range_title", "cl.stmt_print", "cl.stmt_period", "cl.stmt_this_month", "cl.stmt_last_3m",
         "cl.stmt_this_year", "cl.stmt_all_time", "cl.stmt_from", "cl.stmt_to", "cl.stmt_range_hint",
         "cl.stmt_bad_range",
+        "plg.first_title", "plg.first_lead", "plg.first_once", "plg.first_send", "plg.first_confirm",
+        "plg.hold_row", "plg.hold_confirm", "plg.not_confirmed_failed", "plg.agreed_on",
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",

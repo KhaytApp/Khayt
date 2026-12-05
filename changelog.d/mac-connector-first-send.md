@@ -1,0 +1,1 @@
+- Connectors: each computer now confirms before its first send from that computer. Until it does, a button asks first, an event waits (and after 48 hours shows as not sent, ready to retry), and a refresh does not run. A connector shows the day the shop agreed to it.

@@ -232,6 +232,8 @@ extension Shop {
             try await engine.pluginAgreeUpdate(settings: .object(settings), id: id, now: Date())
         }
         guard case .done(let after) = r else { return failure(r) }
+        // Agreeing here is this Mac's yes to what it now sends (v1.1).
+        await confirmConnector(after)
         let version = Shop.plainString(Self.object(after)["version"]) ?? ""
         return words.callIt("plg.upd_updated", ["name": .string(name), "v": .string(version)])
     }

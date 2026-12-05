@@ -97,7 +97,7 @@ struct ConnectorEventTests {
         let (engine, _) = try await Self.discord()
         let item = ConnectorQueued(delivery: "dlv_q", id: "app.khayt.samples.discord", event: "order_shipped",
                                    orderId: "J-7", attempt: 2)
-        let list = try await engine.pluginQueued(.array([]), item: item.json, nextAttemptAt: "2026-11-09T10:00:30Z")
+        let list = ConnectorOutbox.withQueued(.array([]), item: item.json, nextAttemptAt: "2026-11-09T10:00:30Z")
         let due = try await engine.pluginDue(list, nowMs: 1_900_000_000_000)
         #expect(due.compactMap(ConnectorQueued.init) == [item])
         #expect(try await engine.pluginDue(list, nowMs: 0).isEmpty)

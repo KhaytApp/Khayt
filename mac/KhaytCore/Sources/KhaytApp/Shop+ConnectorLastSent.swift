@@ -130,8 +130,12 @@ struct ConnectorWhatItSendsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(shop.words.callIt("plg.what_title", ["name": .string(name)])).font(.title3.weight(.semibold))
             if let offer {
-                Text(shop.words.callIt("plg.what_agreed", ["version": .string(offer.version)]))
-                    .font(.callout).foregroundStyle(.secondary)
+                // When the shop agreed (ext.grantedAt), as a local day; the
+                // version alone for an entry agreed before v1.1.
+                if let entry {
+                    Text(Shop.agreedLine(entry, words: shop.words))
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
