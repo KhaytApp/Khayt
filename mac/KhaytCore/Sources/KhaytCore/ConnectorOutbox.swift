@@ -146,13 +146,69 @@ public enum ConnectorOutbox {
     }
 
     /// `Date.parse(s)` for the ISO instants an outbox holds; nil when unreadable.
-    static func parseMs(_ v: JSONValue?) -> Double? {
-        guard case .string(let s)? = v, !s.isEmpty else { return nil }
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: s) { return (d.timeIntervalSince1970 * 1000).rounded() }
-        f.formatOptions = [.withInternetDateTime]
-        if let d = f.date(from: s) { return (d.timeIntervalSince1970 * 1000).rounded() }
-        return nil
+    /// `Date.parse(s)` for the forms an outbox can hold, as the vectors pin
+    /// them (generated under TZ=UTC): ISO dates and date-times (a fraction
+    /// keeps its first three digits; `Z`, `z`, `±HH:MM` or `±HHMM`; none reads
+    /// as UTC, where JS reads local — the book always writes `Z`) and RFC 1123
+    /// (`Wed, 02 Dec 2026 10:00:00 GMT`). ASCII digits only, nothing around
+    /// it: Arabic-Indic digits, a bare number, padding or a non-string are
+    /// unreadable (nil, JS's NaN). Nil also for a day or time out of range.
+    public static func parseMs(_ v: JSONValue?) -> Double? {
+        guard case .string(let s)? = v, !s.isEmpty, s.allSatisfy(\.isASCII) else { return nil }
+        return isoMs(s) ?? rfc1123Ms(s)
+    }
+
+    static func match(_ pattern: String, _ s: String) -> [String?]? {
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
+        return (0..<m.numberOfRanges).map { i in Range(m.range(at: i), in: s).map { String(s[$0]) } }
+    }
+
+    /// Days since 1970-01-01 for a proleptic Gregorian date (H. Hinnant).
+    static func days(_ y: Int, _ m: Int, _ d: Int) -> Int {
+        let y2 = m <= 2 ? y - 1 : y
+        let era = (y2 >= 0 ? y2 : y2 - 399) / 400
+        let yoe = y2 - era * 400
+        let doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
+    }
+
+    static func ms(_ y: Int, _ mo: Int, _ d: Int, _ h: Int, _ mi: Int, _ sec: Int, _ frac: Int, offsetMin: Int) -> Double? {
+        let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
+        let inMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        guard (1...12).contains(mo), (1...inMonth[mo - 1]).contains(d),
+              (0...24).contains(h), (0...59).contains(mi), (0...59).contains(sec),
+              h < 24 || (mi == 0 && sec == 0 && frac == 0) else { return nil }
+        let t = ((days(y, mo, d) * 24 + h) * 60 + mi - offsetMin) * 60 + sec
+        return Double(t) * 1000 + Double(frac)
+    }
+
+    static func offset(_ z: String?) -> Int? {
+        guard let z, !z.isEmpty, z != "Z", z != "z" else { return 0 }
+        guard let p = match("^([+-])([0-9]{2}):?([0-9]{2})$", z), let hh = p[2].flatMap({ Int($0) }),
+              let mm = p[3].flatMap({ Int($0) }), hh <= 23, mm <= 59 else { return nil }
+        return (p[1] == "-" ? -1 : 1) * (hh * 60 + mm)
+    }
+
+    static func isoMs(_ s: String) -> Double? {
+        guard let p = match("^([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?"
+                            + "(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\\.([0-9]+))?)?([Zz]|[+-][0-9]{2}:?[0-9]{2})?)?$", s),
+              let y = p[1].flatMap({ Int($0) }) else { return nil }
+        let mo = p[2].flatMap { Int($0) } ?? 1, d = p[3].flatMap { Int($0) } ?? 1
+        let h = p[4].flatMap { Int($0) } ?? 0, mi = p[5].flatMap { Int($0) } ?? 0, sec = p[6].flatMap { Int($0) } ?? 0
+        let frac = p[7].map { Int(($0 + "00").prefix(3)) ?? 0 } ?? 0
+        guard let off = offset(p[8]) else { return nil }
+        return ms(y, mo, d, h, mi, sec, frac, offsetMin: off)
+    }
+
+    static func rfc1123Ms(_ s: String) -> Double? {
+        let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        guard let p = match("^(?:[A-Za-z]{3}, )?([0-9]{1,2}) ([A-Za-z]{3}) ([0-9]{4}) ([0-9]{2}):([0-9]{2})(?::([0-9]{2}))? (GMT|UTC|Z|[+-][0-9]{4})$", s),
+              let d = p[1].flatMap({ Int($0) }), let mon = p[2].flatMap({ months.firstIndex(of: $0.lowercased()) }),
+              let y = p[3].flatMap({ Int($0) }), let h = p[4].flatMap({ Int($0) }), let mi = p[5].flatMap({ Int($0) }) else { return nil }
+        let zone = p[7] ?? ""
+        guard let off = (zone == "GMT" || zone == "UTC") ? 0 : offset(zone) else { return nil }
+        return ms(y, mon + 1, d, h, mi, p[6].flatMap { Int($0) } ?? 0, 0, offsetMin: off)
     }
 }
