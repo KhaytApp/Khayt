@@ -38,6 +38,8 @@ const CASES = [
     order: quote({ paidAmount: 100 }), for: { kind: 'deposit', minor: 20000, code: 'SAR' } },
   { name: 'a quote whose deposit is paid: none', settings: SAR, order: quote({ paidAmount: 300 }), for: null },
   { name: 'a quote paid MORE than its deposit: none', settings: SAR, order: quote({ paidAmount: 450 }), for: null },
+  { name: 'a VOIDED quote with no price yet: no deposit asked', settings: SAR, order: quote({ price: 0, voidedAt: '2026-11-04T09:00:00.000Z' }), for: null },
+  { name: 'a quote with no price yet: its deposit is asked as set', settings: SAR, order: quote({ price: 0 }), for: { kind: 'deposit', minor: 30000, code: 'SAR' } },
   { name: 'a quote without a deposit (awaiting a decision): none', settings: SAR, order: quote({ cloudDeposit: 0 }), for: null },
   // accepted quotes and orders
   { name: 'an accepted quote, nothing paid, an exclusive shop: total, price + tax', settings: EXCLUSIVE,
