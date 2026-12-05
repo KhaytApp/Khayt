@@ -1,0 +1,1 @@
+- Privacy: crash reports (opt-in) no longer include a native crash memory dump. They carry the error, its stack trace and basic device details, as the privacy page says; a crash inside Electron itself is no longer reported.
