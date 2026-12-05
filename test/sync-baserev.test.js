@@ -47,6 +47,8 @@ test('the answers, pinned by hand', () => {
   assert.deepEqual(by('edge: a baseRev of "1e400"'), { stale: [{ collection: 'printLog', id: 'I1', baseRev: null, rev: 8 }], refuse: true });
   assert.deepEqual(by('edge: a baseRev of "0x8"'), { stale: [], refuse: false });
   assert.deepEqual(by('edge: a delta with an empty collection'), { stale: [], refuse: false });
+  assert.deepEqual(by('edge: a baseRev of "0x+8" or "0b+1"'), { stale: [{ collection: 'printLog', id: 'X1', baseRev: null, rev: 8 }, { collection: 'printLog', id: 'B1', baseRev: null, rev: 1 }], refuse: true });
+  assert.deepEqual(by('edge: a TOMBSTONE with an empty id'), { stale: [{ collection: 'printLog', id: '', baseRev: 4, rev: 5 }], refuse: true });
   assert.deepEqual(by('a batch with a fresh edit and a stale delete'), { stale: [{ collection: 'printLog', id: 'A', baseRev: 3, rev: 4 }, { collection: 'printLog', id: 'B', baseRev: 5, rev: 6 }], refuse: true });
 });
 

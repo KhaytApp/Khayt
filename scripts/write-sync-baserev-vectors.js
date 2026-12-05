@@ -186,6 +186,19 @@ const CASES = [
     book: { printLog: [job('J1', 8)], tombstones: [] },
     deltas: [{ collection: '', record: job('J1', 9), baseRev: 7 }, { collection: 'printLog', record: job('', 9), baseRev: 7 }],
   },
+  {
+    name: 'edge: a baseRev of "0x+8" or "0b+1" (a sign after the radix prefix): Number() gives NaN, so stale, baseRev null',
+    book: { printLog: [job('X1', 8), job('B1', 1)], tombstones: [] },
+    deltas: [d(job('X1', 9), '0x+8'), d(job('B1', 2), '0b+1')],
+  },
+  {
+    name: 'edge: a TOMBSTONE with an empty id against a book row whose id is empty: NOT skipped (unlike a delta); judged on its baseRev',
+    book: { printLog: [job('', 5), job('E2', 5)], tombstones: [] },
+    deltas: [],
+    tombstones: [
+      { collection: 'printLog', id: '', rev: 4, baseRev: 4, deletedAt: '2026-12-02T11:00:00.000Z' },
+    ],
+  },
 ];
 
 function build() {
