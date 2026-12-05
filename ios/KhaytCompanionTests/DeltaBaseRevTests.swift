@@ -124,7 +124,7 @@ final class DeltaBaseRevTests: XCTestCase {
     func testTheSendUsesTheWireWithBaseRevs() throws {
         let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Services/KhaytAPIClient.swift"), encoding: .utf8)
-        let send = try XCTUnwrap(src.range(of: "func sendPendingChanges("))
+        let send = try XCTUnwrap(src.range(of: "func sendPendingChanges(staleRound:"))
         let body = String(src[send.lowerBound...].prefix(1500))
         XCTAssertTrue(body.contains("BookReader.wire(outbox, baseRevs: baseRevs)"), body)
     }

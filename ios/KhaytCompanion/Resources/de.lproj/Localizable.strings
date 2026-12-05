@@ -20,6 +20,9 @@
 "sync.pending" = "%d Änderung(en) auf diesem iPhone warten auf den Mac.";
 "sync.mac_refused" = "Der Mac hat %d davon nicht übernommen. Sie bleiben auf diesem iPhone und werden erneut gesendet.";
 "sync.mac_newer" = "Zuerst am Mac geändert, daher wurden die Änderungen dieses iPhones nicht übernommen (%d). Jetzt wird die Version des Mac angezeigt.";
+"sync.mac_newer.named" = "Zuerst auf dem Mac geändert, daher wurden die Änderungen dieses iPhones daran nicht übernommen: %@. Jetzt wird die Mac-Version angezeigt; wiederhole sie, falls noch nötig.";
+"sync.deleted_on_mac" = "%@ (auf dem Mac gelöscht)";
+"sync.mac_stale_cap" = "Der Mac hat diese Einträge während des Sendens weiter geändert, daher wurde es vorerst abgebrochen. Deine anderen Änderungen sind noch auf diesem iPhone und werden erneut gesendet.";
 "connection.error.reach_status" = "%@ ist nicht erreichbar. Gleiches WLAN? Desktop → Einstellungen → LAN-API: aktiviert, auf allen Schnittstellen, IP und Port notieren.";
 "settings.host_required" = "Gib die IP-Adresse deines Computers ein.";
 "settings.host_invalid" = "Ungültige Adresse. Beispiel: 192.168.1.42 (keine vollständige URL mit http://).";
@@ -1834,6 +1837,7 @@
 "reversal.needs_book" = "Braucht das Buch der Werkstatt auf diesem Telefon: mit der Khayt-App auf dem Mac koppeln.";
 "reversal.needs_mac" = "Stornieren und Gutschriften laufen über den Mac: Sei im WLAN des Shops, mit Khayt auf dem Mac geöffnet. Nichts wurde geändert.";
 "reversal.mac_refused" = "Der Mac hat es nicht übernommen, daher wurde nichts geändert. Versuche es erneut.";
+"reversal.mac_changed" = "Der Mac hat diesen Auftrag gerade geändert. Prüfe ihn und versuche es erneut.";
 "reversal.mac_no_answer" = "Der Mac hat nicht geantwortet, daher hat dieses iPhone nichts geändert. Vielleicht hat der Mac es übernommen: Prüfe den Auftrag, bevor du es erneut versuchst.";
 "reversal.busy" = "Das iPhone gleicht gerade mit dem Mac ab. Versuche es gleich noch einmal. Nichts wurde geändert.";
 "reversal.undo_failed" = "Der Mac hat es nicht übernommen, und dieses iPhone konnte den Auftrag nicht zurücksetzen. Teile noch nichts: Aktualisiere den Auftrag und prüfe ihn auf dem Mac.";

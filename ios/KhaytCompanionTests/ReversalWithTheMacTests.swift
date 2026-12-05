@@ -19,6 +19,7 @@ final class ReversalWithTheMacTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         ReversalMac.reset()
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         ReversalMac.store = Self.shop()
         try book.replace(with: Self.shop(), scope: nil)
     }
@@ -26,6 +27,7 @@ final class ReversalWithTheMacTests: XCTestCase {
     override func tearDownWithError() throws {
         if let saved, let s = settings { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = saved }
         ReversalMac.reset()
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: dir)
     }
 
@@ -259,6 +261,56 @@ final class ReversalWithTheMacTests: XCTestCase {
         XCTAssertEqual(try credits().count, 1, "only the Mac's note")
     }
 
+    func testAJobTheMacChangedMeanwhileIsPutBackAndSaidPlainly() async throws {
+        // The Mac took a payment on the job between the phone's pull and its
+        // send: the baseRev check (#3014) refuses the batch whole, 409 stale.
+        // A strict send is not rebased and sent again: the note is undone,
+        // and the words say what happened, not a generic refusal.
+        ReversalMac.deltaStatus = 409
+        ReversalMac.deltaReply = #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":1,"rev":2}]}"#
+        let api = client()
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        do {
+            _ = try await api.issueCreditNote(orderId: "J-1", amount: 40, reason: "", seenRoom: 180)
+            XCTFail("a job the Mac changed meanwhile read as credited")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.mac_changed"))
+            XCTAssertEqual(error.localizedDescription, "The Mac changed this job just now. Check it and try again.")
+        }
+        XCTAssertEqual(try credits(), [], "the note is taken back on the phone")
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0, "nothing left to land later")
+        XCTAssertEqual(ReversalMac.posts, 1, "sent once, not rebased and sent again")
+        XCTAssertNil(api.notKeptOnMac, "an undone change is not a change the Mac outranked")
+        XCTAssertNil(api.macRefused, "no banner for a change that was undone")
+    }
+
+    func testAVoidTheMacChangedMeanwhileIsPutBackWithItsWaste() async throws {
+        // A void with its waste entry: both are one change, so both go back.
+        ReversalMac.deltaStatus = 409
+        ReversalMac.deltaReply = #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":1,"rev":2}]}"#
+        let api = client()
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        let before = try book.read()
+        do {
+            try await api.voidInvoice(orderId: "J-1", reason: "Duplicate invoice", logWaste: true)
+            XCTFail("a job the Mac changed meanwhile read as voided")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.mac_changed"))
+        }
+        let after = try book.read()
+        XCTAssertEqual(after["printLog"], before["printLog"], "the job is as it was")
+        XCTAssertEqual(after["wasteLog"], before["wasteLog"], "and its waste entry is gone too")
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(ReversalMac.posts, 1)
+        XCTAssertNil(api.notKeptOnMac, "an undone change is not a change the Mac outranked")
+        XCTAssertEqual(ReversalMac.asked.filter { $0 == "GET /api/store" }.count, 2,
+                       "the Mac's copy is brought down again, so \"check it\" shows it")
+    }
+
     func testTheStrictReadCountsEverySkip() {
         let skipped = Data(#"{"applied":0,"skipped":1,"removed":0,"dropped":0}"#.utf8)
         XCTAssertEqual(KhaytAPIClient.refusedByMac(skipped), 0, "the everyday read: a stale edit goes at the next pull")
@@ -278,8 +330,9 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
     /// A delta POST the Mac takes, but whose reply is lost (a timeout).
     nonisolated(unsafe) static var failPosts = false
     nonisolated(unsafe) static var onPost: (() -> Void)?
+    nonisolated(unsafe) static var deltaStatus = 200
     static func reset() {
-        store = [:]; asked = []; posts = 0; hangPosts = false; failPosts = false; onPost = nil
+        store = [:]; asked = []; posts = 0; hangPosts = false; failPosts = false; onPost = nil; deltaStatus = 200
         deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
     }
 
@@ -309,7 +362,7 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
                 client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
                 return
             }
-            body = Data(Self.deltaReply.utf8); status = 200
+            body = Data(Self.deltaReply.utf8); status = Self.deltaStatus
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!
