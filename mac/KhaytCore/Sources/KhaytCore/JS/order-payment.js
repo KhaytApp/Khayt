@@ -212,6 +212,27 @@
       }
     }
 
+    // TYPED BY HAND above what is owed (`ctx.refuseOverCap`, the Record payment sheet): REFUSED, not
+    // clamped (Dev Hub, Dec 5). The cap dropped the rest silently; a figure typed above the bill is
+    // usually a slip, and money really paid above it is recorded as the bill and then refunded or
+    // carried. Money RECEIVED (a portal or BNPL payment) is never refused: its excess is OVERPAID.
+    if (c.refuseOverCap === true && !voided && c.received !== true) {
+      // OWED NOW, the one figure the portal's room uses too (#3055 review): the bill less credit notes,
+      // gift cards and carries (cashDueRaw), never the bill alone, or a gift card's share is recorded as cash.
+      // Only an INCREASE beyond what is owed now is refused (#3055 re-review): a job paid 1150 and then
+      // credit-noted 100 can still re-save its own sheet (or lower it); typing 1200 is refused.
+      const owedNow = Math.max(0, milli(cashDueRaw(order, c).cash - paidBefore));
+      const cap = milli(paidBefore + owedNow);
+      if (numberOf(p.amount) - paidBefore > owedNow + 0.0005) {
+        return {
+          refused: 'over_owed',
+          cap,
+          notices: [{ type: 'refused', key: 'pay.over_owed', cap }],
+          effects: [],
+        };
+      }
+    }
+
     // Money RECEIVED on a voided or credited invoice is never capped at the bill (#2960 read,
     // HIGH 2): 400 of 500 paid, then 300 online, is 700 in, and all 300 is owed back.
     // Capped at the bill less what a carry already covers (#2981 second read): 500 billed with 200
@@ -384,6 +405,8 @@
     return M && typeof M.orderCurrency === 'function' ? M.orderCurrency(o, ctx) : (o && o.currency) || null;
   };
   const cents = (n) => Math.round(numberOf(n) * 100) / 100;
+  /** Money to the fils: three decimals hold every currency's minor unit (KWD 3, SAR 2, JPY 0). */
+  const milli = (n) => Math.round((+n || 0) * 1000) / 1000;
   const needBook = (orders) => {
     if (!Array.isArray(orders)) throw new TypeError('owed back needs the book: pass every job (orders)');
   };
@@ -458,8 +481,84 @@
    */
   function owedBackBeforeCarries(order) {
     const pav = order && order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : null;
-    const received = paidBeforeVoidOf(order) + (pav ? numberOf(pav.amount) : 0);
-    return Math.max(0, cents(received - (pav ? numberOf(pav.refunded) : 0)));
+    const received = paidBeforeVoidOf(order) + (pav ? numberOf(pav.amount) : 0) + overpaidIn(order);
+    // To the fils (milli), not the halala: a Kuwaiti dinar's overpaid 0.155 is owed back whole.
+    return Math.max(0, milli(received - (pav ? numberOf(pav.refunded) : 0) - overpaidRefunded(order)));
+  }
+
+  // ── OVERPAID: money received and not earned, on a job that is NOT voided (#2981 rule; design
+  // ~/Khayt-proposals/overpaid-owed-back.md, Dev Hub Dec 5) ─────────────────────────────────────
+  //
+  // `order.overpaid = { receipts: [{ key, at, amount, method }], refunds: [{ amount, at, method }] }`.
+  // NEVER in paidAmount: the job is paid, and what came in above that is a customer credit, owed back
+  // (owedBackBeforeCarries), refunded or carried as money received after a void is. Written by the
+  // portal (lib/portal-owner.js recordPortalPayment: a confirmed ANOTHER payment on a settled job,
+  // and the excess over the bill), one receipt per key: deduped on write (addOverpaid) and on read.
+
+
+  /** The overpaid receipts that count: one per key, in the order written. */
+  function overpaidReceipts(order) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    const out = [];
+    const seen = new Set();
+    for (const r of (op && Array.isArray(op.receipts) ? op.receipts : [])) {
+      if (!r || typeof r !== 'object' || !(numberOf(r.amount) > 0)) continue;
+      const k = r.key == null ? '' : String(r.key);
+      if (k && seen.has(k)) continue;   // a receipt written twice (two devices, one payment) counts once
+      if (k) seen.add(k);
+      out.push(r);
+    }
+    return out;
+  }
+
+  /** Overpaid money in (receipts, one per key) and refunded out of it, in the job's currency. */
+  function overpaidIn(order) {
+    return milli(overpaidReceipts(order).reduce((s, r) => s + numberOf(r.amount), 0));
+  }
+  function overpaidRefunded(order) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    return milli((op && Array.isArray(op.refunds) ? op.refunds : [])
+      .reduce((s, r) => s + (r && numberOf(r.amount) > 0 ? numberOf(r.amount) : 0), 0));
+  }
+
+  /**
+   * Write one overpaid receipt. Deduped on write: a receipt under a key already there is not written
+   * again (→ false). MUTATES `order`. `r`: `{ key, at, amount, method }`.
+   */
+  function addOverpaid(order, r) {
+    const x = r || {};
+    const amount = milli(x.amount);
+    if (!order || !(amount > 0)) return false;
+    const key = x.key == null ? '' : String(x.key);
+    const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : {};
+    const receipts = Array.isArray(op.receipts) ? op.receipts : [];
+    if (key && receipts.some((y) => y && String(y.key) === key)) return false;
+    order.overpaid = Object.assign({}, op, {
+      receipts: receipts.concat([{ key: key || null, at: x.at || null, amount, method: x.method || null }]),
+      refunds: Array.isArray(op.refunds) ? op.refunds : [],
+    });
+    return true;
+  }
+
+  /**
+   * RECORD a refund of money owed back (it only records; it never moves money). A voided or credited
+   * job keeps its refunds where they always were (paidAfterVoid, recordRefundAfterVoid); a job that is
+   * not voided refunds its OVERPAID money. Refused above what is owed back. → as recordRefundAfterVoid.
+   */
+  function recordRefund(order, refund, orders, ctx) {
+    if (order && (order.voidedAt || order.creditedAt)) return recordRefundAfterVoid(order, refund, orders, ctx);
+    const r = refund || {};
+    const owed = owedBackOf(order, orders, ctx);
+    const amount = milli(r.amount);
+    if (!(owed > 0)) return { refused: 'nothing_owed_back', notices: [{ type: 'refused', key: 'pav.nothing_owed' }], effects: [] };
+    if (!(amount > 0) || amount > owed + 0.0005) {
+      return { refused: 'bad_amount', owed, notices: [{ type: 'refused', key: 'pav.bad_amount' }], effects: [] };
+    }
+    const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : { receipts: [] };
+    order.overpaid = Object.assign({}, op, {
+      refunds: (Array.isArray(op.refunds) ? op.refunds : []).concat([{ amount, at: r.at || null, method: r.method || null }]),
+    });
+    return { notices: [], effects: [{ type: 'save' }, { type: 'render' }] };
   }
 
   // ── ONE RULE FOR BOTH SIDES: effectiveCarry (#2981 second read, Dev Hub, Dec 4) ─────────────
@@ -489,7 +588,7 @@
   /** What the job still has to cover WITHOUT its carry, in its own currency (never below 0). */
   function roomForCarry(job, ctx) {
     const due = Math.max(0, dueOf(job, ctx) - creditedOf(job, ctx));
-    return Math.max(0, cents(due - numberOf(job.paidAmount) - numberOf(job.giftCardDiscount)));
+    return Math.max(0, milli(due - numberOf(job.paidAmount) - numberOf(job.giftCardDiscount)));
   }
 
   /**
@@ -502,11 +601,15 @@
     if (!Array.isArray(orders)) return { reason: 'no_book', counts: 0 };
     const old = orders.find((o) => o && o.id === c.jobId);
     if (!old) return { reason: 'old_missing', counts: 0 };
-    if (!(old.voidedAt || old.creditedAt)) return { reason: 'old_not_voided', counts: 0 };
+    // Its source is voided or credited, or holds OVERPAID money (owed back the same way).
+    // A carry made from OVERPAID money says so (sourceKind, stamped when it was made); one made from
+    // a void says nothing and its source must be voided or credited, as before. Read from the carry,
+    // never from the source's overpaid figure today, so an exported row never vanishes after an undo.
+    if (!(old.voidedAt || old.creditedAt) && c.sourceKind !== 'overpaid') return { reason: 'old_not_voided', counts: 0 };
     const oc = currencyOf(old, ctx), nc = currencyOf(job, ctx);
     if (!c.currency || !oc || !nc || oc !== c.currency || nc !== c.currency) return { reason: 'currency', counts: 0 };
-    const counts = Math.min(cents(c.amount), roomForCarry(job, ctx));
-    return counts + 0.005 < cents(c.amount) ? { reason: 'capped', counts: cents(counts) } : null;
+    const counts = Math.min(milli(c.amount), roomForCarry(job, ctx));
+    return counts + 0.0005 < milli(c.amount) ? { reason: 'capped', counts: milli(counts) } : null;
   }
 
   // The book comes ONLY from ctx.orders, passed explicitly by every caller (Dev Hub, Dec 4): never
@@ -529,7 +632,7 @@
   function effectiveCarry(job, orders, ctx) {
     if (!carryStands(job)) return 0;
     const p = carryProblemOf(job, orders, ctx);
-    return p ? p.counts : cents(job.carriedFrom.amount);
+    return p ? p.counts : milli(job.carriedFrom.amount);
   }
 
   /** The carries out of job `jobId` that count, oldest first (at, then id): `{ job, amount, at, id }`. */
@@ -548,7 +651,7 @@
     const before = owedBackBeforeCarries(order);
     if (!order || !order.id) return before;
     const carried = carriedOutOf(order.id, orders, ctx).reduce((s, c) => s + c.amount, 0);
-    return Math.max(0, cents(before - carried));
+    return Math.max(0, milli(before - carried));
   }
 
   /** How much MORE was carried out of this job than it had owed back (0 when within). */
@@ -556,7 +659,7 @@
     needBook(orders);
     if (!order || !order.id) return 0;
     const carried = carriedOutOf(order.id, orders, ctx).reduce((s, c) => s + c.amount, 0);
-    return Math.max(0, cents(carried - owedBackBeforeCarries(order)));
+    return Math.max(0, milli(carried - owedBackBeforeCarries(order)));
   }
 
   /** The newest carries whose removal brings the job back within what it owed back. */
@@ -631,14 +734,16 @@
     const fromCur = currencyOf(fromOrder, c), toCur = currencyOf(toOrder, c);
     if (!fromCur || !toCur || fromCur !== toCur) return no('currency', 'pav.carry_currency', { from: fromCur || '?', to: toCur || '?' });
     const owed = owedBackOf(fromOrder, c.orders, c);
-    const amount = cents(o.amount);
+    const amount = milli(o.amount);   // to the fils: a Kuwaiti dinar's 0.125 carries as 0.125
     if (!(owed > 0)) return no('nothing_owed_back', 'pav.nothing_owed');
-    if (!(amount > 0) || amount > owed + 0.005) return no('bad_amount', 'pav.bad_amount', { owed });
+    if (!(amount > 0) || amount > owed + 0.0005) return no('bad_amount', 'pav.bad_amount', { owed });
     // No more than the picked job still has to cover: carrying 300 onto a job billed 100 would
     // count 100 there and leave 200 owed back, so it is refused as typed (#2981 second read).
     const room = roomForCarry(toOrder, c);
-    if (amount > room + 0.005) return no('over_due', 'pav.carry_over_due', { room });
+    if (amount > room + 0.0005) return no('over_due', 'pav.carry_over_due', { room });
     toOrder.carriedFrom = { jobId: fromOrder.id, amount, currency: fromCur || null, id: String(o.id), at: o.at || null };
+    // Where it came from, as it stands NOW: a live job's money above the bill (overpaid) or a void.
+    if (!(fromOrder.voidedAt || fromOrder.creditedAt) && overpaidIn(fromOrder) > 0) toOrder.carriedFrom.sourceKind = 'overpaid';
     toOrder.paymentStatus = statusOf(toOrder, c);
     // The normal effects a job that became paid owes (the paid webhook); never an email "payment
     // received": no money was received today, it moved.
@@ -670,6 +775,7 @@
   }
 
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
+    overpaidReceipts, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
     logPaymentChange, paymentLogFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

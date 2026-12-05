@@ -1459,7 +1459,16 @@ function openPaymentModal(orderId) {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
         paidAt: draft.paidAt,
-      }, { today: localDateStr(), settings, orders: printLog });   // the cap: price + tax, less what a carry covers
+        // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
+        // less what a carry covers.
+      }, { today: localDateStr(), settings, orders: printLog, refuseOverCap: true });
+      if (out.refused === 'over_owed') {
+        const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
+          ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
+        const cap = typeof fmtMoneyIn === 'function' ? fmtMoneyIn(out.cap, code) : String(out.cap);
+        toast(t('pay.over_owed', { cap }), 'error', 12000);
+        return false;
+      }
       runPaymentEffects(order, out.effects);
       // Refused (below what the job's payment plan recorded): nothing changed,
       // the toast says why, and the dialog stays open to correct the figure.

@@ -859,7 +859,7 @@
       }
     },
     {
-      "name": "another, but the job is settled: settled, not over-paid",
+      "name": "another, but the job is settled: settled here (these vectors call it WITHOUT overpaidWrites, as the Mac does; the desktop's overpaid is in overpaid-vectors.json)",
       "settings": {
         "currency": "SAR",
         "enableVat": true,

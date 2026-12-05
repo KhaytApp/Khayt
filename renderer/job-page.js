@@ -93,7 +93,10 @@
     // What is still owed back NETS the carries live jobs point at (#2981: owedBackOf needs the book).
     const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book) : 0;
     const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book) : 0;
-    const pav = owedBack > 0 || excess > 0 ? `<div class="jp-pav" role="alert">
+    // On a voided or credited job only, as before: money paid ABOVE the bill on a live job (overpaid)
+    // is owed back too, but its own card is the next PR (Figma first); its words here would say "void".
+    const reversed = !!(o.voidedAt || o.creditedAt);
+    const pav = reversed && (owedBack > 0 || excess > 0) ? `<div class="jp-pav" role="alert">
         <b>${escapeHtml(pavLine(o))}</b>
         ${owedBack > 0 ? `<span>${escapeHtml(t('jp.pav_sub'))}</span>` : ''}
         ${excess > 0 ? `<span class="jp-pav-excess">${escapeHtml(t('pav.carry_excess', { amount: money(o, excess) }))}</span>` : ''}
