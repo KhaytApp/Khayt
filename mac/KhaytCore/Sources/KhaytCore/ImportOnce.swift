@@ -36,6 +36,39 @@ public enum ImportOnce {
         "consumables": ["name", "unit", "notes", "reorderLevel", "supplier", "cost"],
     ]
     public static let creatable: [String] = ["printLog", "clients", "inventory", "waitingList", "suppliers", "consumables"]
+    /// What a NEW record carries, per collection (wider than an edit's); the rest is named in a loss.
+    public static let create: [String: [String]] = [
+        "printLog": ["project", "clientId", "machineId", "notes", "price", "discountPct", "shippingCost", "parts",
+                     "internalNotes", "invoiceNotes", "deliveryAddress", "material", "tags", "customData", "priorityLevel", "dueDate"],
+        "clients": ["name", "nameEn", "nameAr", "phone", "email", "whatsapp", "address", "city", "country",
+                    "company", "vatNumber", "crNumber", "currency", "notes", "tags", "source"],
+        "inventory": ["material", "brand", "color", "colour", "cost", "vendor", "notes", "materialType", "lot",
+                      "filament", "reorderPoint", "colourVariant", "sku", "printTemp", "bedTemp", "barcode",
+                      "weight", "weightRemaining", "weightTotal", "spoolWeight", "remaining"],
+        "waitingList": ["project", "name", "clientName", "clientId", "phone", "email", "description", "notes",
+                        "priority", "estimatedValue", "reminderDate", "status", "addedAt", "source", "material"],
+        "suppliers": ["name", "vat", "vatNumber", "phone", "email", "website", "address", "contactName", "notes",
+                      "category", "leadDays"],
+        "consumables": ["name", "unit", "notes", "category", "supplier", "cost", "stock", "minStock",
+                        "reorderLevel", "usagePerHour", "isPackaging"],
+    ]
+    public static let createElsewhere: [String] = ["id", "rev", "updatedAt", "createdAt", "status", "machine", "client", "priority",
+        "paidAmount", "paymentStatus", "paidAt", "paymentAudit"]
+    /// The type each plain field must have; text is anything not named.
+    public static let types: [String: [String: String]] = [
+        "inventory": ["cost": "number", "reorderPoint": "number", "printTemp": "number", "bedTemp": "number",
+                      "weight": "number", "weightRemaining": "number", "weightTotal": "number", "spoolWeight": "number",
+                      "remaining": "number", "barcode": "barcode"],
+        "consumables": ["cost": "number", "stock": "number", "minStock": "number", "reorderLevel": "number",
+                        "usagePerHour": "number", "isPackaging": "bool"],
+        "suppliers": ["leadDays": "number"],
+        "clients": ["tags": "tags"],
+        "waitingList": ["estimatedValue": "number"],
+    ]
+    /// The stages a move may take a job to (`lib/lan-rest.js ORDER_STATUSES`).
+    public static let movable: [String] = ["pending", "printing", "post", "qc", "completed", "on_hold"]
+    /// The collections whose fields this file writes itself.
+    static let plainCollections: [String] = ["clients", "inventory", "suppliers", "consumables"]
     public static let removable: [String] = ["printLog", "clients", "waitingList", "suppliers", "consumables"]
     public static let phoneMoneyFields: [String: [String]] = [
         "printLog": ["price", "discountPct", "shippingCost", "extraLines", "nonBusiness"],
@@ -168,6 +201,31 @@ public enum ImportOnce {
         return String(decoding: units[..<end], as: UTF16.self)
     }
 
+    /// A plain field's value as it may be written: `.null` clears it; nil is the wrong type.
+    public static func typed(_ collection: String, _ path: String, _ v: JSONValue) -> JSONValue? {
+        if v == .null { return .null }
+        switch types[collection]?[path] ?? "text" {
+        case "number":
+            if case .number(let n) = v, n.isFinite, n >= 0 { return v }
+            return nil
+        case "bool":
+            if case .bool = v { return v }
+            return nil
+        case "barcode":
+            guard case .string(let s) = v else { return nil }
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return t.range(of: #"^\d{8,14}$"#, options: .regularExpression) != nil ? .string(t) : nil
+        case "tags":
+            guard case .array(let a) = v else { return nil }
+            var tags: [String] = []
+            for x in a { guard case .string(let s) = x else { return nil }; tags.append(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            return .array(Set(tags.filter { !$0.isEmpty }).sorted(by: utf16Less).map(JSONValue.string))
+        default:
+            guard case .string(let s) = v else { return nil }
+            return .string(cut(s.trimmingCharacters(in: .whitespacesAndNewlines), 2000))
+        }
+    }
+
     /// Whether a value holds a masked secret anywhere inside it.
     public static func masked(_ v: JSONValue?) -> Bool {
         switch v {
@@ -263,7 +321,8 @@ public enum ImportOnce {
                 continue
             }
             let hidden = masked(pv)
-            let block: String? = hidden ? "masked" : (inList(importable, e.collection, path) ? nil : "not_importable")
+            var block: String? = hidden ? "masked" : (inList(importable, e.collection, path) ? nil : "not_importable")
+            if block == nil, plainCollections.contains(e.collection), typed(e.collection, path, pv) == nil { block = "bad_type" }
             fields.append(.object([
                 "path": .string(path), "mac": mac[path] ?? .null, "phone": hidden ? .null : pv,
                 "money": .bool(inList(phoneMoneyFields, e.collection, path)),
@@ -446,12 +505,22 @@ public enum ImportOnce {
         }
     }
 
-    static func plainFields(_ collection: String, _ phone: [String: JSONValue], _ paths: [String]) -> [String: JSONValue] {
+    /// A new plain record's fields: its create allowlist, typed, never a mask.
+    static func createdFields(_ collection: String, _ phone: [String: JSONValue]) -> [String: JSONValue] {
         var out: [String: JSONValue] = [:]
-        for p in paths where inList(importable, collection, p) {
-            if let v = phone[p], !masked(v) { out[p] = v }
+        for p in create[collection] ?? [] {
+            guard let v = phone[p], v != .null, !masked(v), let t = typed(collection, p, v), t != .null else { continue }
+            out[p] = t
         }
         return out
+    }
+
+    /// What the phone's copy of a NEW record held that the created record did not take.
+    static func notCarried(_ collection: String, _ phone: [String: JSONValue], _ created: [String: JSONValue]) -> [String] {
+        phone.keys.sorted(by: utf16Less).filter { k in
+            if k.hasPrefix("_") || createElsewhere.contains(k) { return false }
+            return collection == "printLog" ? !(create["printLog"] ?? []).contains(k) : created[k] == nil
+        }
     }
 
     // MARK: - Apply
@@ -491,7 +560,7 @@ public enum ImportOnce {
         for e in entries(request) {
             var verdicts = Verdicts()
             if e.deleted, e.collection == "printLog" || e.collection == "clients", find(book, e.collection, e.id) != nil,
-               let why = try await steps.refusal(book, e.collection, e.id) {
+               let why = (try? await steps.refusal(book, e.collection, e.id)) ?? nil {
                 if e.collection == "printLog" { verdicts.orders[e.id] = why } else { verdicts.clients[e.id] = why }
             }
             let row = planRow(book, e, verdicts: verdicts, noPayments: noPayments)
@@ -522,6 +591,11 @@ public enum ImportOnce {
             var got: [E] = []
             var failed: String?
             var did = 0
+            var created: [String: JSONValue] = [:]
+            /// A step that throws fails ITS key, never the whole Apply.
+            func safe(_ body: () async throws -> StepResult<E>) async -> StepResult<E> {
+                do { return try await body() } catch { return StepResult<E>(ok: false, code: "step_failed") }
+            }
             func take(_ r: StepResult<E>) -> Bool {
                 guard r.ok else { failed = r.code ?? "refused"; return false }
                 if let next = r.root { work = next }
@@ -536,7 +610,7 @@ public enum ImportOnce {
             if kind == "delete" {
                 if t["remove"] != .bool(true) { failed = "nothing_to_take" }
                 else if e.collection == "printLog" || e.collection == "clients" {
-                    if take(try await steps.remove(work, e.collection, e.id)) { did += 1 }
+                    if take(await safe({ try await steps.remove(work, e.collection, e.id) })) { did += 1 }
                 } else {
                     work[e.collection] = .array(rows(work, e.collection).filter { idOf($0) != e.id })
                     did += 1
@@ -544,19 +618,34 @@ public enum ImportOnce {
             } else if kind == "new" {
                 if t["create"] != .bool(true) { failed = "nothing_to_take" }
                 else if e.collection == "printLog" {
-                    if take(try await steps.rest("orderImport", work, [.object(e.phone ?? [:]), .object(["nowMs": .number(now)])])) { did += 1 }
+                    let phone = e.phone ?? [:]
+                    if take(await safe({ try await steps.rest("orderImport", work, [.object(phone), .object(["nowMs": .number(now)])]) })) { did += 1 }
                 } else if e.collection == "inventory" {
-                    var body = plainFields("inventory", e.phone ?? [:], importable["inventory"] ?? [])
-                    for k in ["weight", "weightTotal", "weightRemaining"] {
-                        if case .number(let w)? = e.phone?[k] { body[k] = .number(w) }
+                    // What the spool HOLDS and what it held when full: a part-used spool is created part-used.
+                    let phone = e.phone ?? [:]
+                    var body = createdFields("inventory", phone)
+                    for k in ["weight", "weightRemaining", "weightTotal", "spoolWeight", "remaining"] { body.removeValue(forKey: k) }
+                    func num(_ k: String) -> JSONValue? {
+                        guard let v = phone[k], let t = typed("inventory", k, v), case .number = t else { return nil }
+                        return t
                     }
+                    let left = num("weightRemaining") ?? num("remaining") ?? num("weight")
+                    let full = num("weightTotal") ?? num("spoolWeight") ?? num("weight")
+                    if let full { body["weightTotal"] = full }
+                    if let left { body["weightRemaining"] = left }
                     let c: JSONValue = .object(["nowMs": .number(now), "today": today.map(JSONValue.string) ?? .null, "id": .string(e.id)])
-                    if take(try await steps.rest("inventoryCreate", work, [.object(body), c])) { did += 1 }
+                    let sent = body
+                    if take(await safe({ try await steps.rest("inventoryCreate", work, [.object(sent), c]) })) {
+                        did += 1
+                        created = body
+                        for k in ["weight", "remaining", "spoolWeight"] { created[k] = .null }
+                    }
                 } else {
                     var rec: [String: JSONValue] = ["id": .string(e.id)]
-                    rec.merge(plainFields(e.collection, e.phone ?? [:], importable[e.collection] ?? [])) { a, _ in a }
+                    rec.merge(createdFields(e.collection, e.phone ?? [:])) { a, _ in a }
                     work[e.collection] = .array(rows(work, e.collection) + [.object(rec)])
                     did += 1
+                    created = rec
                 }
             } else {
                 var next: [String: JSONValue] = [:]
@@ -569,21 +658,26 @@ public enum ImportOnce {
                     if e.collection == "printLog" {
                         let machine = next.removeValue(forKey: "machineId")
                         if !next.isEmpty {
-                            let r = try await steps.jobEdit(work, e.id, next, ctx)
+                            let edit = next
+                            let r = await safe({ try await steps.jobEdit(work, e.id, edit, ctx) })
                             if take(r) && r.changed { did += 1 }
                         }
                         if failed == nil, let machine {
-                            if take(try await steps.rest("orderPatch", work, [.string(e.id), .object(["machineId": machine]),
-                                                                               .object(["nowMs": .number(now)])])) { did += 1 }
+                            if take(await safe({ try await steps.rest("orderPatch", work, [.string(e.id), .object(["machineId": machine]),
+                                                                                            .object(["nowMs": .number(now)])]) })) { did += 1 }
                         }
                     } else if e.collection == "waitingList" {
                         var body: [String: JSONValue] = ["status": next["status"] ?? (find(work, "waitingList", e.id)?.record["status"] ?? .null)]
                         if let r = next["reminderDate"] { body["reminderDate"] = r }
-                        if take(try await steps.rest("waitingListPatch", work, [.string(e.id), .object(body),
-                                                                                .object(["nowMs": .number(now)])])) { did += 1 }
+                        let sent = body
+                        if take(await safe({ try await steps.rest("waitingListPatch", work, [.string(e.id), .object(sent),
+                                                                                             .object(["nowMs": .number(now)])]) })) { did += 1 }
                     } else if let at = find(work, e.collection, e.id) {
                         var rec = at.record
-                        for (k, v) in next { if v == .null { rec.removeValue(forKey: k) } else { rec[k] = v } }
+                        for (k, v) in next {
+                            let value = typed(e.collection, k, v) ?? .null
+                            if value == .null { rec.removeValue(forKey: k) } else { rec[k] = value }
+                        }
                         var list = rows(work, e.collection)
                         list[at.i] = .object(rec)
                         work[e.collection] = .array(list)
@@ -593,7 +687,8 @@ public enum ImportOnce {
             }
             if failed == nil, wantsStatus, let st = object(row["status"]), let to = string(st["phone"]) {
                 let c: JSONValue = .object(["nowMs": .number(now), "today": today.map(JSONValue.string) ?? .null])
-                if take(try await steps.rest("orderPatch", work, [.string(e.id), .object(["status": .string(to)]), c])) { did += 1 }
+                if !movable.contains(to) { failed = "status_not_movable" }
+                else if take(await safe({ try await steps.rest("orderPatch", work, [.string(e.id), .object(["status": .string(to)]), c]) })) { did += 1 }
             }
             if failed == nil, let payment {
                 let amount = jsNumber(payment["amount"])
@@ -608,11 +703,11 @@ public enum ImportOnce {
                 } else {
                     let kept = find(work, "printLog", e.id).flatMap { string($0.record["paidAt"]) }
                     let actor: JSONValue = .object(["device": hostDevice.map(JSONValue.string) ?? .null, "role": .string("owner")])
-                    let r = try await steps.rest("orderPayment", work, [
+                    let r = await safe({ try await steps.rest("orderPayment", work, [
                         .string(e.id),
                         .object(["amount": .number(cents(amount!)), "method": nonEmpty(payment["method"]).map(JSONValue.string) ?? .null]),
                         .object(["nowMs": .number(now), "today": .string(day!), "rand": .string(String(n)), "actor": actor]),
-                    ])
+                    ]) })
                     if take(r) {
                         did += 1
                         work = stampPayment(work, e.id, kept: kept, day: day!, phoneDevice: device, approvedBy: approvedBy)
@@ -623,8 +718,11 @@ public enum ImportOnce {
             if let failed { fail(failed); continue }
             book = work
             outcome["taken", default: []].append(e.key)
-            let left = shown.compactMap { string($0["path"]) }.filter { !tickedFields.contains($0) }
-            if !left.isEmpty || (row["status"] != .null && !wantsStatus) || (row["payment"] != .null && payment == nil) {
+            var left = kind == "new" ? notCarried(e.collection, e.phone ?? [:], created)
+                                     : shown.compactMap { string($0["path"]) }.filter { !tickedFields.contains($0) }
+            if row["status"] != .null && !wantsStatus { left.append("status") }
+            if row["payment"] != .null && payment == nil { left.append("payment") }
+            if !left.isEmpty {
                 losses.append(.object(["key": .string(e.key), "collection": .string(e.collection), "id": .string(e.id),
                                        "reason": .string("partly_taken"), "fields": .array(left.map(JSONValue.string)),
                                        "phone": e.phone.map(JSONValue.object) ?? .null, "deleted": .bool(false),

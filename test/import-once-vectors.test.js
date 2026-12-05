@@ -257,3 +257,77 @@ test('bidi controls never reach the sheet; a title is never cut inside a surroga
   const t = IO.importPlan(V.baseRoot(), V.req('x', [], [V.tomb('waitingList', 'w1')], { 'waitingList:w1': long })).rows[0].title;
   assert.equal(t, 'a'.repeat(199));
 });
+
+// ── The re-review at 5c3e30ea4 (R1–R6) ─────────────────────────────────────
+
+test('R1: a new record carries its create allowlist; what it does not carry is named, never dropped in silence', () => {
+  const out = run(byName('R1:'));
+  assert.deepEqual(out.outcome.taken.sort(), ['clients:c7', 'consumables:k1', 'printLog:n2', 'waitingList:w5']);
+  const w = out.root.waitingList.find((x) => x.id === 'w5');
+  assert.deepEqual([w.name, w.phone, w.description, w.project], ['Sami', '0551234567', 'two arms', 'Drone frame']);
+  const c = out.root.clients.find((x) => x.id === 'c7');
+  assert.deepEqual([c.vatNumber, c.nameAr, c.crNumber, c.currency], ['300000000000003', 'دلتا', '1010', 'SAR']);
+  assert.equal(c.tier, undefined);
+  assert.equal(out.root.consumables[0].stock, 40);
+  const named = Object.fromEntries(out.losses.map((l) => [l.key, l.fields]));
+  assert.deepEqual(named['clients:c7'], ['creditBalance', 'tier']);
+  assert.deepEqual(named['waitingList:w5'], ['mood']);
+  assert.deepEqual(named['printLog:n2'], ['depositAmount', 'extraLines', 'quoteExpiresAt']);
+});
+
+test('R2: a part-used spool is created with what is left', () => {
+  const s = run(byName('R2:')).root.inventory[0];
+  assert.equal(s.weight, 750);
+  assert.equal(s.weightRemaining, 750);
+  assert.equal(s.weightTotal, 1000);
+});
+
+test('R3: a step that throws fails its key only, and a malformed part never stops the Apply', () => {
+  const c = byName('R3/R4:');
+  const out = run(c);
+  assert.deepEqual(out.outcome.couldNotApply, ['printLog:n3']);
+  assert.deepEqual(out.outcome.taken, ['waitingList:w6']);
+  const boom = IO.importApply(c.root, c.request, c.ticks, Object.assign(V.opts(), {
+    steps: { rest(op) { if (op === 'orderImport') throw new Error('boom'); return { ok: false, code: 'x' }; } },
+  }));
+  assert.equal(boom.losses.find((l) => l.key === 'printLog:n3').reason, 'step_failed');
+  assert.deepEqual(boom.outcome.taken, ['waitingList:w6']);
+});
+
+test('R4: a phone part is cleaned to the part allowlist; a negative weight refuses the job', () => {
+  const parts = run(byName('R4: a phone part')).root.printLog[0].parts;
+  assert.equal(parts.length, 1);
+  for (const k of ['delivered', 'baseCost', 'additionalSpools', 'junk']) assert.equal(parts[0][k], undefined, k);
+  assert.notEqual(parts[0].partStatus, 'done');
+  assert.equal(parts[0].printWeight, 12);
+  assert.equal(run(byName('R4: a negative part')).losses[0].reason, 'bad_part');
+});
+
+test('R6: an unconfirmed day, a leaked effect, the phone\'s invoice number, a reopened request, an unmovable stage', () => {
+  assert.equal(run(byName('R6: a payment without a confirmed day')).losses[0].reason, 'payment_not_confirmed');
+  const failed = run(byName('R6: a failed key'));
+  assert.deepEqual(failed.effects, [], 'a key put back owes nothing');
+  assert.equal(failed.root.inventory[0].weight, 1000);
+  const n7 = run(byName('R6: the phone\'s invoice')).root.printLog[0];
+  assert.notEqual(n7.invoiceNum, 'INV-PHONE-9');
+  assert.notEqual(n7.invoiceNumber, 'INV-PHONE-9');
+  assert.equal(run(byName('R6: a reopened request')).losses[0].reason, 'payment_changed');
+  assert.equal(run(byName('R6: a stage a move cannot reach')).losses[0].reason, 'status_not_movable');
+});
+
+test('R6: a field of the wrong type is shown and not taken', () => {
+  const c = byName('R6: a field of the wrong type');
+  for (const row of IO.importPlan(c.root, c.request).rows) {
+    assert.ok(row.fields.some((f) => f.block === 'bad_type'), row.key);
+  }
+  assert.ok(run(c).losses.every((l) => l.reason === 'bad_type'));
+});
+
+test('R6: no LAN route names orderImport: it is reachable only through an import', () => {
+  const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  assert.ok(!/orderImport/.test(read('lib/lan-server.js')), 'lib/lan-server.js');
+  const dir = path.join(__dirname, '..', 'mac/KhaytCore/Sources/KhaytApp');
+  for (const f of fs.readdirSync(dir).filter((x) => /^LanServer.*\.swift$/.test(x))) {
+    assert.ok(!/orderImport/.test(fs.readFileSync(path.join(dir, f), 'utf8')), f);
+  }
+});

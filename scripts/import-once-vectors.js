@@ -181,6 +181,69 @@ function applyCases() {
         root: baseRoot({ printLog: [mac] }), request: req('r20', [edit(mac, { notes: 'n', dueDate: '2026-12-20' })]),
         ticks: { 'printLog:o1': { fields: ['notes'], planRev: 5 } } };
     })(),
+    // ── The re-review at 5c3e30ea4 (R1–R6) ─────────────────────────────────
+    { name: 'R2: a part-used new spool is created part-used: 750 of 1000',
+      root: baseRoot(),
+      request: req('r40', [delta('inventory', { id: 's9', material: 'PETG', color: 'red', weight: 750, weightTotal: 1000, usageHistory: [{ g: 250 }] })]),
+      ticks: { 'inventory:s9': { create: true } } },
+    { name: 'R1: new records carry their create allowlist; what they do not carry is a named loss',
+      root: baseRoot(),
+      request: req('r41', [
+        delta('waitingList', { id: 'w5', project: 'Drone frame', name: 'Sami', phone: '0551234567', description: 'two arms', estimatedValue: 300, status: 'active', addedAt: '2026-12-01T08:00:00.000Z', mood: 'keen' }),
+        delta('clients', { id: 'c7', name: 'Delta Labs', nameAr: 'دلتا', vatNumber: '300000000000003', crNumber: '1010', currency: 'SAR', tier: 'gold', creditBalance: 99 }),
+        delta('consumables', { id: 'k1', name: 'Box S', unit: 'pcs', stock: 40, minStock: 10, isPackaging: true, lastCount: '2026-11-01' }),
+        delta('printLog', job('n2', { status: 'pending', extraLines: [{ label: 'Rush', amount: 50 }], depositAmount: 100, quoteExpiresAt: '2026-12-30', rev: 1 })),
+      ]),
+      ticks: { 'waitingList:w5': { create: true }, 'clients:c7': { create: true }, 'consumables:k1': { create: true }, 'printLog:n2': { create: true } } },
+    { name: 'R3/R4: a part that cannot be read fails ITS key only; the next key is still taken',
+      root: baseRoot(),
+      request: req('r42', [delta('printLog', job('n3', { parts: [null], rev: 1 })), delta('waitingList', { id: 'w6', project: 'Lamp', status: 'active' })]),
+      ticks: { 'printLog:n3': { create: true }, 'waitingList:w6': { create: true } } },
+    { name: 'R4: a phone part is cleaned to the part allowlist (no status, no cost, no delivered)',
+      root: baseRoot(),
+      request: req('r43', [delta('printLog', job('n4', { price: 200, rev: 1, parts: [{ id: 'PRT-x', name: 'Cap', filamentId: 's1', printWeight: 12, qty: 2,
+        partStatus: 'done', delivered: true, baseCost: 3, additionalSpools: [{ weight: 5 }], junk: 'x' }] }))]),
+      ticks: { 'printLog:n4': { create: true } } },
+    { name: 'R4: a negative part weight refuses the job',
+      root: baseRoot(),
+      request: req('r44', [delta('printLog', job('n5', { rev: 1, parts: [{ id: 'PRT-y', printWeight: -5, qty: 1 }] }))]),
+      ticks: { 'printLog:n5': { create: true } } },
+    (() => {
+      const mac = job('o1', { status: 'quote', paidAmount: 0 });
+      return { name: 'R6: a payment without a confirmed day is not recorded',
+        root: baseRoot({ printLog: [mac] }), request: req('r45', [edit(mac, { paidAmount: 50 })]),
+        ticks: { 'printLog:o1': { payment: { amount: 50 }, planRev: 5 } } };
+    })(),
+    { name: 'R6: a failed key leaks no effects (moved, then its payment refused)',
+      root: baseRoot({ inventory: [spool({ weight: 1000 })] }),
+      request: req('r46', [delta('printLog', job('n6', { status: 'completed', price: 100, paidAmount: 500, rev: 1,
+        parts: [{ id: 'PRT-z', filamentId: 's1', printWeight: 40, qty: 1 }] }))]),
+      ticks: { 'printLog:n6': { create: true, status: true, payment: { amount: 400, day: '2026-12-01' } } } },
+    { name: 'R6: the phone\'s invoice number is never copied',
+      root: baseRoot(),
+      request: req('r47', [delta('printLog', job('n7', { status: 'pending', invoiceNum: 'INV-PHONE-9', invoiceNumber: 'INV-PHONE-9', rev: 1 }))]),
+      ticks: { 'printLog:n7': { create: true } } },
+    (() => {
+      const mac = job('o1', { paidAmount: 100, paymentStatus: 'partial' });
+      return { name: 'R6: a reopened request offers no payment, so a payment tick is refused',
+        root: baseRoot({ printLog: [mac] }), request: Object.assign(req('r48', [edit(mac, { paidAmount: 150 })]), { reopened: true }),
+        ticks: { 'printLog:o1': { payment: { amount: 50, day: '2026-12-01' }, planRev: 5 } } };
+    })(),
+    (() => {
+      const mac = job('o1', { status: 'completed' });
+      return { name: 'R6: a stage a move cannot reach (delivered) says so',
+        root: baseRoot({ printLog: [mac] }), request: req('r49', [edit(mac, { status: 'delivered' })]),
+        ticks: { 'printLog:o1': { status: true, planRev: 5 } } };
+    })(),
+    { name: 'R6: a field of the wrong type is shown, not taken (spool, customer, supplier)',
+      root: baseRoot({ inventory: [spool()], suppliers: [{ id: 'p2', name: 'Filaments Co', leadDays: 3, rev: 1 }] }),
+      request: req('r50', [
+        delta('inventory', Object.assign(spool(), { cost: 'abc' }), 3),
+        delta('clients', { id: 'c1', name: 42, phone: '+966 50 123 4567', rev: 2 }, 2),
+        delta('suppliers', { id: 'p2', name: 'Filaments Co', leadDays: 'soon', rev: 1 }, 1),
+      ]),
+      ticks: { 'inventory:s1': { fields: ['cost'], planRev: 3 }, 'clients:c1': { fields: ['name'], planRev: 2 },
+        'suppliers:p2': { fields: ['leadDays'], planRev: 1 } } },
   ].map((c) => {
     const plan = IO.importPlan(c.root, c.request);
     const before = JSON.stringify(c.root);
@@ -274,7 +337,7 @@ function build() {
   return {
     about: 'lib/import-once.js, generated by scripts/import-once-vectors.js. The Mac\'s KhaytCore ImportOnce is held to this file.',
     constants: {
-      PHONE_WRITABLE: IO.PHONE_WRITABLE, IMPORTABLE: IO.IMPORTABLE, CREATABLE: IO.CREATABLE, REMOVABLE: IO.REMOVABLE,
+      PHONE_WRITABLE: IO.PHONE_WRITABLE, IMPORTABLE: IO.IMPORTABLE, CREATABLE: IO.CREATABLE, REMOVABLE: IO.REMOVABLE, CREATE: IO.CREATE, CREATE_ELSEWHERE: IO.CREATE_ELSEWHERE, TYPES: IO.TYPES, MOVABLE: IO.MOVABLE,
       PHONE_MONEY_FIELDS: IO.PHONE_MONEY_FIELDS, STOCK_FIELDS: IO.STOCK_FIELDS, NEVER_SHOWN: IO.NEVER_SHOWN, JOB_SHOWN_ELSEWHERE: IO.JOB_SHOWN_ELSEWHERE, MASK: IO.MASK,
       CUSTOMER_MESSAGES: IO.CUSTOMER_MESSAGES, WEBHOOKS: IO.WEBHOOKS,
       KEEP_REQUEST_DAYS: IO.KEEP_REQUEST_DAYS, KEEP_STUB_DAYS: IO.KEEP_STUB_DAYS,

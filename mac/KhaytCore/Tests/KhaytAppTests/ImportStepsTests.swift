@@ -87,6 +87,7 @@ struct ImportStepsTests {
                                            now: Self.now, today: "2026-12-05", device: "phone-1",
                                            hostDevice: "mac-1", approvedBy: "owner-1", steps: steps)
         #expect(r.outcome["couldNotApply"] == ["printLog:n1"])
+        #expect(r.losses.first.flatMap { if case .object(let l) = $0 { return l["reason"] }; return nil } == .string("over_balance"))
         #expect(r.root == start, "the job, its number and its deduction all went back")
         #expect(Self.weight(r.root) == .number(1000))
         #expect(r.effects.isEmpty, "a key put back owes nothing")
@@ -108,6 +109,8 @@ struct ImportStepsTests {
                                            now: Self.now, today: "2026-12-05", device: "phone-1",
                                            hostDevice: "mac-1", approvedBy: "owner-1", steps: steps)
         #expect(r.outcome["couldNotApply"] == ["printLog:o1"])
+        #expect(r.losses.first.flatMap { if case .object(let l) = $0 { return l["reason"] }; return nil } == .string("paid_exceeds_price"),
+                "the job sheet rule's own reason, not a bare refusal")
         #expect(r.root == root)
     }
 }
