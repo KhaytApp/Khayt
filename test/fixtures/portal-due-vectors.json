@@ -1,0 +1,809 @@
+{
+  "about": "lib/portal-refresh.js dueFor and lib/currencies.js toMinor (payments design rev 3, `due`). Written by scripts/write-portal-due-vectors.js from the JavaScript; do not edit by hand. `expect` is the `due` published top-level beside customerEmail (never inside payload), or null for none. minor = sign(x) * floor(|x| * 10^digits + 0.5) on the IEEE double (Swift: (abs(x) * scale).rounded()); 1.005 SAR is 100 because the double is 1.00499...; null for no number.",
+  "minorDigits": {
+    "KWD": 3,
+    "BHD": 3,
+    "OMR": 3,
+    "TND": 3,
+    "IQD": 3,
+    "JOD": 3,
+    "JPY": 0,
+    "KRW": 0
+  },
+  "vectors": [
+    {
+      "name": "a quote with a deposit: the deposit",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300
+      },
+      "expect": {
+        "kind": "deposit",
+        "minor": 30000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "a quote with part of the deposit typed in: still the deposit (the link asks it whole)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 100,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300
+      },
+      "expect": {
+        "kind": "deposit",
+        "minor": 30000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "a quote whose deposit is paid: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 300,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300
+      },
+      "expect": null
+    },
+    {
+      "name": "a quote without a deposit (awaiting a decision): none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "cloudDeposit": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "an accepted quote, nothing paid, an exclusive shop: total, price + tax",
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "pending",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "quoteAcceptedAt": "2026-11-04"
+      },
+      "expect": {
+        "kind": "total",
+        "minor": 115000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "an accepted quote with the deposit paid: balance",
+      "settings": {
+        "currency": "SAR",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "pending",
+        "price": 1000,
+        "paidAmount": 300,
+        "trackingToken": "tok1",
+        "quoteAcceptedAt": "2026-11-04"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 85000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "an order printing, part paid: balance",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1000,
+        "paidAmount": 400,
+        "trackingToken": "tok1"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 60000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "an order on hold, owing: balance",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "on_hold",
+        "price": 1000,
+        "paidAmount": 250.5,
+        "trackingToken": "tok1"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 74950,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "pay on delivery: completed and still owing: balance (new: the page itself shows no balance)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "completed",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 100000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "pay on delivery: delivered and still owing: balance",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "delivered",
+        "price": 1000,
+        "paidAmount": 999.99,
+        "trackingToken": "tok1"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 1,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "completed and paid: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "completed",
+        "price": 1000,
+        "paidAmount": 1000,
+        "trackingToken": "tok1"
+      },
+      "expect": null
+    },
+    {
+      "name": "less than half a halala owing: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1000,
+        "paidAmount": 999.996,
+        "trackingToken": "tok1"
+      },
+      "expect": null
+    },
+    {
+      "name": "cancelled, still owing: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "cancelled",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1"
+      },
+      "expect": null
+    },
+    {
+      "name": "a voided invoice, still owing: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "voidedAt": "2026-11-04T09:00:00.000Z"
+      },
+      "expect": null
+    },
+    {
+      "name": "a credited invoice, still owing: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "creditedAt": "2026-11-04T09:00:00.000Z",
+        "creditNotes": [
+          {
+            "id": "CN-1",
+            "amount": 1000
+          }
+        ]
+      },
+      "expect": null
+    },
+    {
+      "name": "a job in Kuwaiti dinars: three digits (fils)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 12.345,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "currency": "KWD"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 12345,
+        "code": "KWD"
+      }
+    },
+    {
+      "name": "a client in yen: no minor digits",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1500,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "clientId": "C-JPY"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 1500,
+        "code": "JPY"
+      }
+    },
+    {
+      "name": "a euro job in a riyal shop: the JOB's currency, not the shop's",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 80,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "currency": "EUR",
+        "fxRate": 4.1
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 8000,
+        "code": "EUR"
+      }
+    },
+    {
+      "name": "a currency code the app does not know: the client's, then the shop's",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "currency": "XYZ",
+        "clientId": "C-SAR"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 100000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "0.29 is 29 halalas, not 28",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 0.29,
+        "paidAmount": 0,
+        "trackingToken": "tok1"
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 29,
+        "code": "SAR"
+      }
+    }
+  ],
+  "minor": [
+    {
+      "code": "SAR",
+      "amount": 0.29,
+      "digits": 2,
+      "expect": 29
+    },
+    {
+      "code": "SAR",
+      "amount": 1.005,
+      "digits": 2,
+      "expect": 100
+    },
+    {
+      "code": "SAR",
+      "amount": 100,
+      "digits": 2,
+      "expect": 10000
+    },
+    {
+      "code": "SAR",
+      "amount": 0.004,
+      "digits": 2,
+      "expect": 0
+    },
+    {
+      "code": "SAR",
+      "amount": 0.004999999999999999,
+      "digits": 2,
+      "expect": 0
+    },
+    {
+      "code": "SAR",
+      "amount": 0.005,
+      "digits": 2,
+      "expect": 1
+    },
+    {
+      "code": "SAR",
+      "amount": -12.5,
+      "digits": 2,
+      "expect": -1250
+    },
+    {
+      "code": "SAR",
+      "amount": -0.025,
+      "digits": 2,
+      "expect": -3
+    },
+    {
+      "code": "JPY",
+      "amount": -2.5,
+      "digits": 0,
+      "expect": -3
+    },
+    {
+      "code": "KWD",
+      "amount": 12.345,
+      "digits": 3,
+      "expect": 12345
+    },
+    {
+      "code": "KWD",
+      "amount": 0.0005,
+      "digits": 3,
+      "expect": 1
+    },
+    {
+      "code": "BHD",
+      "amount": 1.1,
+      "digits": 3,
+      "expect": 1100
+    },
+    {
+      "code": "OMR",
+      "amount": 3,
+      "digits": 3,
+      "expect": 3000
+    },
+    {
+      "code": "JOD",
+      "amount": 0.001,
+      "digits": 3,
+      "expect": 1
+    },
+    {
+      "code": "TND",
+      "amount": 2.5,
+      "digits": 3,
+      "expect": 2500
+    },
+    {
+      "code": "IQD",
+      "amount": 1000,
+      "digits": 3,
+      "expect": 1000000
+    },
+    {
+      "code": "JPY",
+      "amount": 1500,
+      "digits": 0,
+      "expect": 1500
+    },
+    {
+      "code": "JPY",
+      "amount": 1499.5,
+      "digits": 0,
+      "expect": 1500
+    },
+    {
+      "code": "KRW",
+      "amount": 12000.4,
+      "digits": 0,
+      "expect": 12000
+    },
+    {
+      "code": "EUR",
+      "amount": 19.99,
+      "digits": 2,
+      "expect": 1999
+    },
+    {
+      "code": "usd",
+      "amount": 1.1,
+      "digits": 2,
+      "expect": 110
+    },
+    {
+      "code": "",
+      "amount": 2,
+      "digits": 2,
+      "expect": 200
+    },
+    {
+      "code": "SAR",
+      "amount": "x",
+      "digits": 2,
+      "expect": null
+    },
+    {
+      "code": "SAR",
+      "amount": null,
+      "digits": 2,
+      "expect": null
+    },
+    {
+      "code": "SAR",
+      "amount": "",
+      "digits": 2,
+      "expect": null
+    },
+    {
+      "code": "SAR",
+      "amount": "12.50",
+      "digits": 2,
+      "expect": 1250
+    },
+    {
+      "code": "SAR",
+      "amount": 1e+300,
+      "digits": 2,
+      "expect": null
+    }
+  ]
+}

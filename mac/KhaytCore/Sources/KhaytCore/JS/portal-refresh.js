@@ -195,7 +195,8 @@
    *                              order: received, printing, finishing, done,
    *                              ready. The renderer reads them from `t()`.
    *
-   * Returns `{ kind, payload, customerEmail }`, plus `intakeId` when the job
+   * Returns `{ kind, payload, customerEmail }`, plus `due` (dueFor) when something is asked
+   * for, plus `intakeId` when the job
    * came from an intake request (the quote form's or a web-store order). It
    * is a TOP-LEVEL field of the publish body, never inside `payload` (the
    * payload is public); the server emails the customer their link once.
@@ -323,7 +324,67 @@
       customerEmail: (client && client.email) ? String(client.email) : '',
     };
     if (typeof o.intakeId === 'string' && o.intakeId) built.intakeId = o.intakeId;
+    // What the customer is asked to pay, for the cloud's matching: beside customerEmail, never in
+    // the public payload (dueFor).
+    const due = dueFor(o, c);
+    if (due) built.due = due;
     return built;
+  }
+
+  /**
+   * What the customer is asked to pay NOW, for the cloud to match a provider's payment against
+   * (payments design rev 3, `due`): `{ kind, minor, code }`, or null when nothing is asked.
+   *
+   * It is published TOP-LEVEL beside `customerEmail`, NEVER inside `payload`: the payload is the
+   * public page, and the cloud keeps `due` in its own column and never returns it from a public
+   * read. The figures are the ones the page already shows, so a payment through the page's own
+   * link matches what it was asked for:
+   *
+   *   quote with a deposit (`cloudDeposit`), the deposit not yet paid   deposit, the deposit
+   *   an accepted quote (`quoteAcceptedAt`) nothing yet paid on        total, what is due
+   *   an order still owing (`orderDueRaw` − `paidAmount` > 0)          balance, that balance
+   *     — completed and delivered orders included: pay on delivery
+   *   a quote without a deposit; anything paid, cancelled or voided    none
+   *
+   * A DECLINED quote is not known to the book (a decline leaves the job a quote); the cloud,
+   * which holds the customer's answer, drops it there.
+   *
+   * `minor` is a whole count of the currency's minor units (`KhaytCurrencies.toMinor`: SAR 2,
+   * KWD 3, JPY 0); `code` is the JOB's currency (`orderCurrency`), never the shop's symbol.
+   * `ctx`: `{ settings, clients, orders }`.
+   */
+  function dueFor(order, ctx) {
+    const c = ctx || {};
+    const o = order || {};
+    const settings = c.settings || {};
+    const Money = sibling('KhaytOrderMoney');
+    const Cur = sibling('KhaytCurrencies');
+    if (!Money || typeof Money.orderDueRaw !== 'function' || !Cur || typeof Cur.toMinor !== 'function') return null;
+    if (o.status === 'cancelled') return null;
+    const Pay = sibling('KhaytOrderPayment');
+    if (Pay && typeof Pay.statusOf === 'function'
+      && Pay.statusOf(o, { settings, orders: c.orders }) === 'voided') return null;
+    const code = typeof Money.orderCurrency === 'function'
+      ? Money.orderCurrency(o, { settings, clients: c.clients || [] }, Cur.CURRENCIES)
+      : settings.currency;
+    if (!/^[A-Z]{3}$/.test(String(code || ''))) return null;
+    const paid = Math.max(0, +o.paidAmount || 0);
+    let kind;
+    let amount;
+    if (o.status === 'quote') {
+      const deposit = +o.cloudDeposit || 0;
+      if (!(deposit > 0) || paid >= deposit - 0.005) return null;
+      kind = 'deposit';
+      amount = deposit;
+    } else {
+      const balance = (+Money.orderDueRaw(o, { settings }) || 0) - paid;
+      if (!(balance > 0.005)) return null;
+      kind = (typeof o.quoteAcceptedAt === 'string' && o.quoteAcceptedAt && !(paid > 0)) ? 'total' : 'balance';
+      amount = balance;
+    }
+    const minor = Cur.toMinor(amount, code);
+    if (!(Number.isSafeInteger(minor) && minor > 0)) return null;
+    return { kind, minor, code };
   }
 
   /**
@@ -354,7 +415,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, requestFor, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, requestFor, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

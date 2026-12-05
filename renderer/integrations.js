@@ -1388,7 +1388,7 @@ function republishPortalIfPublished(orderId) {
   // Still silent on a no: this fires on every status change, and a toast per
   // kanban drag would be its own bug.
   const req = KhaytPortalRefresh.requestFor(order, {
-    settings, clients,
+    settings, clients, orders: printLog,
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1405,7 +1405,7 @@ function republishPortalIfPublished(orderId) {
   Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
-    customerEmail: req.customerEmail, intakeId: req.intakeId,
+    customerEmail: req.customerEmail, intakeId: req.intakeId, due: req.due,
   })).catch((e) => console.error('portal auto-refresh:', e));
 }
 
@@ -1553,13 +1553,13 @@ async function publishOrderToCloudPortal(orderId) {
     return;
   }
 
-  const { kind, payload, customerEmail, intakeId } = buildPortalPayload(order);
+  const { kind, payload, customerEmail, intakeId, due } = buildPortalPayload(order);
   // The dialog below speaks of a quote or an order in several places; the
   // module already decided which this is, so read it from there rather than
   // testing the status a second time.
   const isQuote = kind === 'quote';
 
-  const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId });
+  const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
   order.cloudPublished = true; saveAll(); // track so status changes auto-refresh the link
 
