@@ -1812,6 +1812,7 @@ final class Shop {
             // What sync took and nobody has reviewed, from the copies on
             // disk — a relaunch does not count as having looked.
             reloadSyncLosses(for: next.build)
+            refreshImportRequests()
             await readSlicers()
             if overtaken() { return }
             remeasureIfDue()
@@ -3360,6 +3361,16 @@ final class Shop {
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []
+
+    /// "Import once" (item 12, `Shop+ImportRequests`): the requests phones
+    /// handed this Mac that wait for the owner, read from the sidecar.
+    var importWaiting: [ImportRequests.Entry] = []
+    /// The request the sheet is showing (its device and id).
+    var reviewingImport: ImportRequests.Ref?
+    var importOnceProblem: String?
+    /// The sidecar as last read: its modification date, so a reload of the
+    /// book does not decode it again when nothing changed.
+    var importSidecarSeen: Date?
 
     // Stored for "The shop's published delivery dates" (Shop+Cloud.swift).
     var leadTimeTask: Task<Void, Never>?

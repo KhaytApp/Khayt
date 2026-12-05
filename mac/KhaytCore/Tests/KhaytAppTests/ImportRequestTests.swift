@@ -1,0 +1,394 @@
+import CryptoKit
+import Foundation
+import Testing
+import KhaytCore
+@testable import KhaytApp
+
+/// "Import once" (item 12) on the Mac: the sidecar's rules, the routes as a
+/// phone reaches them, the sheet's ticks, and Apply on a real book.
+/// The rules themselves are `ImportOnceVectorTests` / `ImportStepsTests`.
+struct ImportRequestRuleTests {
+
+    static func body(_ id: String, digest: String = "d1") -> Data {
+        Data(#"{"requestId":"\#(id)","deltas":[{"collection":"printLog","record":{"id":"J1","notes":"new"}}],"tombstones":[],"names":{},"digests":{"printLog:J1":"\#(digest)"}}"#.utf8)
+    }
+
+    @Test("a request is kept and answered 202; the same one again is the same answer, kept once")
+    func acceptAndReplay() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let a = ImportRequests.accept(.init(), device: "D1", body: Self.body("r1"), now: now)
+        #expect(a.status == 202 && a.body.contains(#""status":"waiting""#))
+        #expect(a.file.entries.count == 1)
+        let b = ImportRequests.accept(a.file, device: "D1", body: Self.body("r1"), now: now)
+        #expect(b.status == 202 && b.file == a.file)
+        // The same id with other edits is not the same request.
+        let c = ImportRequests.accept(a.file, device: "D1", body: Self.body("r1", digest: "d2"), now: now)
+        #expect(c.status == 409 && c.body.contains("request_changed") && c.file == a.file)
+        // Another device's same id is its own.
+        let d = ImportRequests.accept(a.file, device: "D2", body: Self.body("r1"), now: now)
+        #expect(d.status == 202 && d.file.entries.count == 2)
+    }
+
+    @Test("nonsense is 400, a bad id is 400, and the twenty-first waiting request is 413")
+    func refusals() {
+        let now = Date()
+        #expect(ImportRequests.accept(.init(), device: "D1", body: Data("{}".utf8), now: now).status == 400)
+        #expect(ImportRequests.accept(.init(), device: "D1", body: Self.body("../x"), now: now).status == 400)
+        var file = ImportRequests.File()
+        for i in 0..<ImportRequests.maxPerDevice {
+            file = ImportRequests.accept(file, device: "D1", body: Self.body("r\(i)"), now: now).file
+        }
+        let over = ImportRequests.accept(file, device: "D1", body: Self.body("r-last"), now: now)
+        #expect(over.status == 413 && over.body.contains("too_many"))
+        #expect(ImportRequests.accept(file, device: "D2", body: Self.body("r-last"), now: now).status == 202)
+    }
+
+    @Test("only the device that sent a request reads it; cleared only once decided; then 410")
+    func decisionAndCleared() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var file = ImportRequests.accept(.init(), device: "D1", body: Self.body("r1"), now: now).file
+        #expect(ImportRequests.decision(file, device: "D2", id: "r1").status == 404)
+        #expect(ImportRequests.decision(file, device: "D1", id: "r1").body.contains("waiting"))
+        #expect(ImportRequests.cleared(file, device: "D1", id: "r1").status == 409)
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")],
+                                   outcome: ["taken": ["printLog:J1"]], stamp: nil, now: 1_800_000_000_000)
+        file = ImportRequests.decided(file, requestId: "r1", device: "D1", stub: stub, losses: [], note: "ok\u{202E}")
+        let read = ImportRequests.decision(file, device: "D1", id: "r1")
+        #expect(read.status == 200 && read.body.contains(#""taken":["printLog:J1"]"#))
+        #expect(!read.body.contains("\u{202E}"), "a bidi control reached the phone's note")
+        #expect(ImportRequests.cleared(file, device: "D2", id: "r1").status == 404)
+        let gone = ImportRequests.cleared(file, device: "D1", id: "r1")
+        #expect(gone.status == 204)
+        #expect(ImportRequests.decision(gone.file, device: "D1", id: "r1").status == 410)
+    }
+
+    @Test("the decision path is the request id, and nothing else is")
+    func paths() {
+        #expect(LanServer.importDecisionId("/api/store/import-request/r-1_A") == "r-1_A")
+        for bad in ["/api/store/import-request", "/api/store/import-request/", "/api/store/import-request/a/b",
+                    "/api/store/import-requests/r1", "/api/store/import-request/../x"] {
+            #expect(LanServer.importDecisionId(bad) == nil, "\(bad)")
+        }
+        #expect(LanServer.isImportRequest(method: "POST", target: "/api/store/import-request?x=1"))
+        #expect(!LanServer.isImportRequest(method: "GET", target: "/api/store/import-request"))
+    }
+
+    @Test("an imported move's customer messages are struck in the write; the portal and deductions stay owed")
+    func silenced() {
+        let before: [String: JSONValue] = ["settings": .object(["lanOwed": .array([
+            .object(["id": .string("OLD:t"), "effects": .array([.object(["type": .string("email")])])]),
+        ])])]
+        var after = before
+        after["settings"] = .object(["lanOwed": .array([
+            .object(["id": .string("OLD:t"), "effects": .array([.object(["type": .string("email")])])]),
+            .object(["id": .string("J1:printing"), "effects": .array([
+                .object(["type": .string("email")]), .object(["type": .string("telegram")]),
+                .object(["type": .string("customer_update")]), .object(["type": .string("republish_portal")]),
+                .object(["type": .string("deduct_filament")]),
+            ])]),
+            .object(["id": .string("J2:done"), "effects": .array([.object(["type": .string("customer_update")])])]),
+        ])])
+        let out = Shop.silencingNewOwed(after, before: Shop.owedIds(before))
+        guard case .object(let s)? = out["settings"], case .array(let list)? = s["lanOwed"] else {
+            Issue.record("no lanOwed"); return
+        }
+        #expect(list.count == 2, "an entry left owing nothing stayed")
+        #expect(list.first == .object(["id": .string("OLD:t"), "effects": .array([.object(["type": .string("email")])])]),
+                "another move's owed message was struck")
+        guard case .object(let e) = list[1], case .array(let effects)? = e["effects"] else { Issue.record("shape"); return }
+        let kinds = effects.compactMap { v -> String? in if case .object(let o) = v, case .string(let t)? = o["type"] { return t }; return nil }
+        #expect(kinds == ["republish_portal", "deduct_filament"])
+    }
+
+    @Test("not taken becomes a Sync loss that is never put back from the losses sheet")
+    func losses() {
+        let l = Shop.importLosses([.object(["key": .string("clients:C1"), "collection": .string("clients"),
+                                            "id": .string("C1"), "reason": .string("declined"),
+                                            "phone": .object(["name": .string("Nora")]), "title": .string("Nora")])])
+        #expect(l.count == 1)
+        #expect(l.first?.kind == .notImported && l.first?.collection == "clients" && l.first?.recordId == "C1")
+        #expect(l.first?.title == "Nora")
+    }
+}
+
+/// `test/fixtures/import-request-wire.json`, replayed through the Mac's own
+/// rules: the file the iPhone lane tests its side against.
+struct ImportRequestWireTests {
+    @Test("every step of the wire fixture is what this Mac answers")
+    func wire() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "test/fixtures/import-request-wire.json")
+        guard case .object(let f) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
+              case .array(let steps)? = f["steps"] else { Issue.record("no steps"); return }
+        #expect(steps.count >= 12)
+        var file = ImportRequests.File()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.sortedKeys]
+        for case .object(let s) in steps {
+            let why = ImportSheetModel.str(s["why"]) ?? ""
+            let device = ImportSheetModel.str(s["device"]) ?? ""
+            let id = ImportSheetModel.str(s["id"]) ?? ""
+            var status = 0, body = ""
+            switch ImportSheetModel.str(s["route"]) {
+            case "POST":
+                let out = ImportRequests.accept(file, device: device, body: try enc.encode(s["body"] ?? .null), now: now)
+                file = out.file; status = out.status; body = out.body
+            case "GET":
+                (status, body) = ImportRequests.decision(file, device: device, id: id)
+            case "DELETE":
+                let out = ImportRequests.cleared(file, device: device, id: id)
+                file = out.file; status = out.status; body = out.body
+            default:
+                var outcome: [String: [String]] = [:]
+                if case .object(let o)? = s["outcome"] {
+                    for (k, v) in o { if case .array(let a) = v { outcome[k] = a.compactMap(ImportSheetModel.str) } }
+                }
+                let stub = ImportOnce.stub(request: ["requestId": .string(id)], outcome: outcome, stamp: nil,
+                                           now: now.timeIntervalSince1970 * 1000)
+                file = ImportRequests.decided(file, requestId: id, device: device, stub: stub, losses: [],
+                                              note: ImportSheetModel.str(s["note"]))
+                continue
+            }
+            guard case .object(let e)? = s["expect"] else { continue }
+            #expect(Double(status) == ImportSheetModel.num(e["status"]), "\(why): \(status) \(body)")
+            if let want = e["body"] {
+                let got = try? JSONDecoder().decode(JSONValue.self, from: Data(body.utf8))
+                #expect(got == want, "\(why): \(body)")
+            }
+            if case .array(let has)? = e["has"] {
+                for case .string(let h) in has { #expect(body.contains(h), "\(why): \(body) lacks \(h)") }
+            }
+        }
+    }
+}
+
+/// The sheet's ticks: what Apply is handed.
+struct ImportSheetModelTests {
+
+    static let plan: JSONValue = .object(["requestId": .string("r1"), "rows": .array([
+        .object(["key": .string("printLog:J1"), "collection": .string("printLog"), "id": .string("J1"),
+                 "kind": .string("edit"), "title": .string("Bracket"), "macRev": .number(3), "stale": .bool(true),
+                 "fields": .array([
+                    .object(["path": .string("notes"), "mac": .string("a"), "phone": .string("b"), "money": .bool(false),
+                             "takeable": .bool(true)]),
+                    .object(["path": .string("price"), "mac": .number(100), "phone": .number(90), "money": .bool(true),
+                             "takeable": .bool(true)]),
+                    .object(["path": .string("paidAmount"), "mac": .number(0), "phone": .number(40), "money": .bool(true),
+                             "takeable": .bool(false), "block": .string("not_importable")]),
+                 ]),
+                 "status": .object(["mac": .string("pending"), "phone": .string("printing")]),
+                 "payment": .object(["phonePaid": .number(40), "macPaid": .number(0), "suggested": .number(40),
+                                     "day": .string("2026-12-01"), "entries": .array([])]),
+                 "stock": .array([]), "defaultTick": .bool(false)]),
+        .object(["key": .string("clients:C9"), "collection": .string("clients"), "id": .string("C9"), "kind": .string("new"),
+                 "title": .string("Acme"), "fields": .array([]), "stock": .array([]), "defaultTick": .bool(true)]),
+        .object(["key": .string("clients:C2"), "collection": .string("clients"), "id": .string("C2"), "kind": .string("delete"),
+                 "title": .string("Old Co"), "fields": .array([]), "stock": .array([]), "untakeable": .string("has_jobs"),
+                 "defaultTick": .bool(false)]),
+    ])])
+
+    @Test("nothing is ticked but a new plain record; an untakeable row offers nothing")
+    func defaults() {
+        let m = ImportSheetModel(plan: Self.plan)
+        #expect(m.rows.count == 3)
+        #expect(m.ticksJSON == ["clients:C9": .object(["create": .bool(true), "planRev": .null])])
+        #expect(m.ticks["clients:C2"] == nil)
+    }
+
+    @Test("the shortcut ticks plain fields only: no money, no status, no payment, no removal")
+    func plainShortcut() {
+        var m = ImportSheetModel(plan: Self.plan)
+        m.tickPlainFields("printLog:J1")
+        #expect(m.ticksJSON["printLog:J1"] == .object(["fields": .array([.string("notes")]), "planRev": .number(3)]))
+        m.tickPlainFields("clients:C2")
+        #expect(m.ticksJSON["clients:C2"] == nil)
+    }
+
+    @Test("a payment goes only with an amount above zero and a real day; until then Apply waits")
+    func payment() {
+        var m = ImportSheetModel(plan: Self.plan)
+        var t = m.ticks["printLog:J1"]!
+        #expect(t.day == "2026-12-01", "the phone's day is offered to confirm")
+        t.pay = true
+        m.ticks["printLog:J1"] = t
+        #expect(!m.paymentsReady)
+        #expect(m.ticksJSON["printLog:J1"] == nil)
+        t.amount = "٤٠"
+        m.ticks["printLog:J1"] = t
+        #expect(m.paymentsReady)
+        #expect(m.ticksJSON["printLog:J1"] == .object([
+            "payment": .object(["amount": .number(40), "day": .string("2026-12-01")]), "planRev": .number(3)]))
+        t.amount = "0"
+        m.ticks["printLog:J1"] = t
+        #expect(!m.paymentsReady)
+    }
+}
+
+/// The routes as a phone reaches them: signed, enrolled, keyed.
+@MainActor
+@Suite(.serialized)
+struct ImportRequestRouteTests {
+
+    @Test("a signed phone hands a request over (202), replays it, reads it back; the PIN alone is refused")
+    func routes() async throws {
+        let identity = Curve25519.Signing.PrivateKey()
+        let bench = try await LanServerTests.Bench(identity: identity)
+        defer { bench.stop() }
+        let body = ImportRequestRuleTests.body("req-1")
+        let pinOnly = try await bench.send("POST", LanServer.importRequestPath, body: body,
+                                           headers: ["x-khayt-pin": LanDeviceKeysTests.pin, "content-type": "application/json"])
+        #expect(pinOnly.status == 403 && pinOnly.text.contains("device-key-required"))
+        #expect(bench.imports.posts == 0)
+
+        let phone = Curve25519.KeyAgreement.PrivateKey()
+        bench.pairing.open()
+        let reply = try await bench.post("/api/devices",
+                                         json: #"{"publicKey":"\#(phone.publicKey.rawRepresentation.base64EncodedString())","name":"Sara"}"#,
+                                         headers: ["x-khayt-pin": LanDeviceKeysTests.pin])
+        #expect(reply.status == 200)
+        let enrolled = try #require(try JSONSerialization.jsonObject(with: reply.body) as? [String: String])
+        let id = try #require(enrolled["deviceId"]), serverPublic = try #require(enrolled["publicKey"])
+        let key = try #require(LanDevices.derive(
+            phone, try Curve25519.KeyAgreement.PublicKey(rawRepresentation: LanDeviceKeysTests.d(serverPublic)), deviceId: id))
+        let now = Int(LanServerTests.Bench.start.timeIntervalSince1970)
+        var n = 0
+        func signed(_ method: String, _ target: String, _ payload: Data, extra: [String: String] = [:]) -> [String: String] {
+            n += 1
+            let nonce = String(format: "%032x", n)
+            let c = LanDevices.canonical(method: method, target: target, time: String(now), nonce: nonce, body: payload)
+            return LanDeviceKeysTests.signed(id, mac: LanDevices.mac(key: key, canonical: c).base64EncodedString(),
+                                             nonce: nonce, time: now).merging(extra) { $1 }
+        }
+        let json = ["content-type": "application/json", "idempotency-key": "req-1"]
+        let first = try await bench.send("POST", LanServer.importRequestPath, body: body,
+                                         headers: signed("POST", LanServer.importRequestPath, body, extra: json))
+        #expect(first.status == 202 && first.text.contains("waiting"), "\(first.status) \(first.text)")
+        let again = try await bench.send("POST", LanServer.importRequestPath, body: body,
+                                         headers: signed("POST", LanServer.importRequestPath, body, extra: json))
+        #expect(again.status == 202)
+        #expect(bench.imports.file.entries.count == 1)
+        #expect(bench.imports.file.entries.first?.device == id, "kept under another device's id")
+
+        let path = LanServer.importRequestPath + "/req-1"
+        let read = try await bench.send("GET", path, headers: signed("GET", path, Data()))
+        #expect(read.status == 200 && read.text.contains("waiting"))
+        let early = try await bench.send("DELETE", path, headers: signed("DELETE", path, Data()))
+        #expect(early.status == 409)
+        let unknown = LanServer.importRequestPath + "/nope"
+        #expect(try await bench.send("GET", unknown, headers: signed("GET", unknown, Data())).status == 404)
+    }
+}
+
+/// Apply on a real book: one write, the steps the Mac already uses, the
+/// decision from what the write did, the rest kept as Sync losses.
+extension LibraryEditPerfTests {
+
+    static let importJob: JSONValue = .object([
+        "id": .string("J1"), "status": .string("pending"), "project": .string("Bracket"), "notes": .string("old"),
+        "price": .number(100), "paidAmount": .number(0), "rev": .number(3), "createdAt": .string("2026-11-20T10:00:00.000Z"),
+    ])
+
+    static func importBook() -> [String: JSONValue] {
+        ["printFiles": .array([]), "printLog": .array([importJob]),
+         "clients": .array([.object(["id": .string("C1"), "name": .string("Nora"), "rev": .number(1)])]),
+         "settings": .object(["currency": .string("SAR")])]
+    }
+
+    static func importRequest(_ url: URL, device: String = "D1") throws {
+        var phoneJob: [String: JSONValue] = [:]
+        if case .object(let o) = importJob { phoneJob = o }
+        phoneJob["notes"] = .string("new")
+        phoneJob["paidAmount"] = .number(40)
+        phoneJob["paidAt"] = .string("2026-12-01")
+        phoneJob["paymentAudit"] = .array([.object(["id": .string("pp1"), "added": .number(40), "at": .string("2026-12-01T09:00:00Z")])])
+        let request: JSONValue = .object([
+            "requestId": .string("req-1"),
+            "deltas": .array([
+                .object(["collection": .string("printLog"), "record": .object(phoneJob), "baseRev": .number(3)]),
+                .object(["collection": .string("clients"), "record": .object(["id": .string("C1"), "name": .string("Noura"), "rev": .number(2)])]),
+            ]),
+            "tombstones": .array([]), "names": .object([:]), "digests": .object(["printLog:J1": .string("a"), "clients:C1": .string("b")]),
+        ])
+        let body = try JSONEncoder().encode(request)
+        let out = ImportRequests.accept(ImportRequests.load(beside: url), device: device, body: body, now: Date())
+        #expect(out.status == 202)
+        try ImportRequests.save(out.file, beside: url)
+    }
+
+    @Test("Apply takes the ticked field and the typed payment in one write; the rest is declined and kept")
+    @MainActor func importApplyFlow() async throws {
+        try await withPerfBook(Self.importBook()) { shop, url in
+            try Self.importRequest(url)
+            shop.refreshImportRequests()
+            #expect(shop.importWaitingCount == 2)
+            let ref = ImportRequests.Ref(device: "D1", requestId: "req-1")
+            let plan = await shop.importPlan(ref)
+            var m = ImportSheetModel(plan: plan)
+            #expect(m.rows.count == 2)
+            m.tickPlainFields("printLog:J1")
+            var t = m.ticks["printLog:J1"]!
+            t.pay = true; t.amount = "40"
+            m.ticks["printLog:J1"] = t
+            let done = await shop.applyImport(ref, ticks: m.ticksJSON, notifyApps: false, note: "thanks")
+            #expect(shop.importOnceProblem == nil, "\(shop.importOnceProblem ?? "")")
+            #expect(done == Shop.ImportApplied(taken: 1, declined: 1, stale: 0, couldNotApply: 0))
+
+            let (_, root) = try StoreWriter.readBook(url)
+            guard case .array(let jobs)? = root["printLog"], case .object(let j)? = jobs.first else { Issue.record("no job"); return }
+            #expect(j["notes"] == .string("new"))
+            #expect(j["paidAmount"] == .number(40), "the payment was not added to the live total")
+            #expect(j["status"] == .string("pending"), "a status nobody ticked moved")
+            guard case .array(let clients)? = root["clients"], case .object(let c)? = clients.first else { Issue.record("no client"); return }
+            #expect(c["name"] == .string("Nora"), "an unticked change was taken")
+
+            let read = ImportRequests.decision(ImportRequests.load(beside: url), device: "D1", id: "req-1")
+            #expect(read.status == 200 && read.body.contains(#""taken":["printLog:J1"]"#) && read.body.contains("clients:C1"))
+            #expect(shop.importWaiting.isEmpty)
+            let kept = shop.syncLossNotice?.losses.filter { $0.kind == .notImported } ?? []
+            #expect(kept.map(\.recordId) == ["C1"])
+        }
+    }
+
+    @Test("a record that moved after the sheet was drawn is not applied (planRev), and nothing of it is written")
+    @MainActor func importApplyMoved() async throws {
+        try await withPerfBook(Self.importBook()) { shop, url in
+            try Self.importRequest(url)
+            shop.refreshImportRequests()
+            let ref = ImportRequests.Ref(device: "D1", requestId: "req-1")
+            var m = ImportSheetModel(plan: await shop.importPlan(ref))
+            m.tickPlainFields("printLog:J1")
+            // The job changes on this Mac after the sheet is drawn.
+            try await StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+                guard case .array(var jobs)? = root["printLog"], case .object(var j)? = jobs.first else { return }
+                j["project"] = .string("Bracket v2")
+                StoreWriter.stamp(&j)
+                jobs[0] = .object(j)
+                root["printLog"] = .array(jobs)
+            }
+            let done = await shop.applyImport(ref, ticks: m.ticksJSON, notifyApps: false, note: nil)
+            #expect(done?.couldNotApply == 1 && done?.taken == 0)
+            let (_, root) = try StoreWriter.readBook(url)
+            guard case .array(let jobs)? = root["printLog"], case .object(let j)? = jobs.first else { Issue.record("no job"); return }
+            #expect(j["notes"] == .string("old"))
+        }
+    }
+
+    @Test("Take None declines every key and leaves the book alone")
+    @MainActor func importDecline() async throws {
+        try await withPerfBook(Self.importBook()) { shop, url in
+            try Self.importRequest(url)
+            shop.refreshImportRequests()
+            let (before, _) = try StoreWriter.readBook(url)
+            await shop.declineImport(ImportRequests.Ref(device: "D1", requestId: "req-1"), note: nil)
+            #expect(shop.importOnceProblem == nil)
+            let (after, _) = try StoreWriter.readBook(url)
+            #expect(before == after, "declining wrote the book")
+            let read = ImportRequests.decision(ImportRequests.load(beside: url), device: "D1", id: "req-1")
+            #expect(read.body.contains(#""taken":[]"#))
+            #expect(shop.importWaiting.isEmpty)
+        }
+    }
+}

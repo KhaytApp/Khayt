@@ -1,0 +1,70 @@
+{
+ "about": "Import once (item 12): the wire between a phone and the Mac, step by step. POST /api/store/import-request (Idempotency-Key = requestId, signed, scope import:write), GET /api/store/import-request/<id> and DELETE /api/store/import-request/<id> by the SAME device. Each step runs against the sidecar the steps before it left. `expect.body` is exact JSON when given; `expect.has` lists substrings. The Mac's ImportRequestWireTests replays this file with its own rules (ImportRequests.accept / decision / cleared / decided). Steps marked `owner` are the owner's decision on the Mac, not a route.",
+ "steps": [
+  {
+   "why": "a phone hands a request over",
+   "route": "POST", "device": "D1",
+   "body": {"requestId": "req-1", "deltas": [{"collection": "printLog", "record": {"id": "J1", "notes": "new"}, "baseRev": 3}], "tombstones": [], "names": {"printLog:J1": "Bracket"}, "measuredAt": "2026-12-05T10:00:00.000Z", "digests": {"printLog:J1": "fp-1"}},
+   "expect": {"status": 202, "body": {"requestId": "req-1", "status": "waiting"}}
+  },
+  {
+   "why": "the same request again (a lost answer) is the same answer, kept once",
+   "route": "POST", "device": "D1",
+   "body": {"requestId": "req-1", "deltas": [{"collection": "printLog", "record": {"id": "J1", "notes": "new"}, "baseRev": 3}], "tombstones": [], "names": {"printLog:J1": "Bracket"}, "measuredAt": "2026-12-05T10:00:00.000Z", "digests": {"printLog:J1": "fp-1"}},
+   "expect": {"status": 202, "body": {"requestId": "req-1", "status": "waiting"}}
+  },
+  {
+   "why": "the same id with other edits is refused: mint a new id",
+   "route": "POST", "device": "D1",
+   "body": {"requestId": "req-1", "deltas": [{"collection": "printLog", "record": {"id": "J1", "notes": "newer"}}], "tombstones": [], "names": {}, "digests": {"printLog:J1": "fp-2"}},
+   "expect": {"status": 409, "has": ["request_changed"]}
+  },
+  {
+   "why": "a body that is not a request",
+   "route": "POST", "device": "D1",
+   "body": {"deltas": []},
+   "expect": {"status": 400}
+  },
+  {
+   "why": "waiting, read by the device that sent it",
+   "route": "GET", "device": "D1", "id": "req-1",
+   "expect": {"status": 200, "body": {"requestId": "req-1", "status": "waiting"}}
+  },
+  {
+   "why": "another device never reads it",
+   "route": "GET", "device": "D2", "id": "req-1",
+   "expect": {"status": 404}
+  },
+  {
+   "why": "a request never seen: send it again",
+   "route": "GET", "device": "D1", "id": "req-unknown",
+   "expect": {"status": 404}
+  },
+  {
+   "why": "not cleared while it waits",
+   "route": "DELETE", "device": "D1", "id": "req-1",
+   "expect": {"status": 409, "has": ["still_waiting"]}
+  },
+  {
+   "why": "the owner decides on the Mac (not a route)",
+   "route": "owner", "device": "D1", "id": "req-1",
+   "outcome": {"taken": ["printLog:J1"], "declined": [], "stale": [], "couldNotApply": []},
+   "note": "Thanks"
+  },
+  {
+   "why": "decided: every key in exactly one of the four lists, and the owner's note",
+   "route": "GET", "device": "D1", "id": "req-1",
+   "expect": {"status": 200, "has": ["\"status\":\"decided\"", "\"taken\":[\"printLog:J1\"]", "\"declined\":[]", "\"stale\":[]", "\"couldNotApply\":[]", "\"note\":\"Thanks\""]}
+  },
+  {
+   "why": "the phone cleared it",
+   "route": "DELETE", "device": "D1", "id": "req-1",
+   "expect": {"status": 204}
+  },
+  {
+   "why": "after clearing (or pruning): 410 with the stub, so a late phone still clears",
+   "route": "GET", "device": "D1", "id": "req-1",
+   "expect": {"status": 410, "has": ["\"pruned\":true", "\"taken\":[\"printLog:J1\"]"]}
+  }
+ ]
+}

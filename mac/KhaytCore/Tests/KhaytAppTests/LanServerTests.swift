@@ -57,6 +57,9 @@ struct LanServerTests {
         let switchCalls = PrinterCalls()
         /// What reached the expense hook: the body's size, once per call.
         let expenseCalls = PrinterCalls()
+        /// "Import once": the sidecar the routes keep, in memory, through the
+        /// app's own pure rules (`ImportRequests.accept` / `decision` / `cleared`).
+        let imports = ImportSidecar()
         /// Files a slicer plugin announced again while the same bytes waited
         /// in the inbox: what the shop is told (`slicerDuplicateSeen`).
         let slicerDuplicates = PrinterCalls()
@@ -232,6 +235,19 @@ struct LanServerTests {
             host.addJobPhoto = { id, data in
                 photoCalls.calls.append("\(id) \(data.count)")
                 return (201, #"{"ok":true,"index":0}"#)
+            }
+            let imports = self.imports
+            host.importRequest = { device, body in
+                let out = ImportRequests.accept(imports.file, device: device, body: body, now: Bench.start)
+                imports.file = out.file
+                imports.posts += 1
+                return (out.status, out.body)
+            }
+            host.importDecision = { device, id in ImportRequests.decision(imports.file, device: device, id: id) }
+            host.importCleared = { device, id in
+                let out = ImportRequests.cleared(imports.file, device: device, id: id)
+                imports.file = out.file
+                return (out.status, out.body)
             }
             let expenseCalls = self.expenseCalls
             host.addExpense = { body in
@@ -2016,4 +2032,11 @@ struct LanServerTests {
         #expect(!address.hasPrefix("127."), Comment(rawValue: address))
         #expect(address.split(separator: ".").count == 4, Comment(rawValue: address))
     }
+}
+
+
+/// The import sidecar a bench keeps in memory.
+@MainActor final class ImportSidecar {
+    var file = ImportRequests.File()
+    var posts = 0
 }

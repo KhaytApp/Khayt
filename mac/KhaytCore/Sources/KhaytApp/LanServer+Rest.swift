@@ -583,23 +583,9 @@ extension Shop {
             // The shared rule's own answer for THIS payment, on the job as it
             // was, at the total now recorded: what the owner path builds its
             // webhooks and receipt from (`Shop.recordPayment`).
-            var total = 0.0
-            if case .object(let o) = after, case .number(let n)? = o["paidAmount"] { total = n }
-            var method = ""
-            if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
-            let today = localDay()
-            let done = try await engine.recordPayment(order: before, amount: total, method: method,
-                                                      paidAt: today, today: today, settings: settings,
-                                                      orders: rows(root, "printLog"))
-            if let asked = done.webhookEffects, !asked.isEmpty {
-                owed.webhooks = (try? await engine.webhookDeliveries(
-                    order: after, effects: asked, settings: DevConnectors.withDev(settings),
-                    shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
-                    clientName: emailClientName(for: asObject(after) ?? [:], in: clients),
-                    currency: shopCurrencyOf(settings),
-                    at: ISO8601DateFormatter().string(from: Date()),
-                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
-            }
+            let (done, hooks) = try await paymentOwed(before: before, after: after, args: args, day: localDay(),
+                                                       root: root, engine: engine)
+            owed.webhooks = hooks
             owed.mail = await paymentEmail(after: done, settings: settings, clients: clients, engine: engine,
                                            statusLabel: words.callIt("mac.payment_received_label"))
             owed.accounting = true
@@ -613,6 +599,33 @@ extension Shop {
             break
         }
         return LanRestApplied(outcome: out, owed: owed)
+    }
+
+    /// The shared rule's own answer for a payment just added, on the job as it
+    /// was, at the total now recorded, dated `day`: what the owner path builds
+    /// its webhooks and receipt from (`Shop.recordPayment`). The phone's
+    /// payment route and an import's payment (`Shop+ImportSteps`) both ask it.
+    nonisolated static func paymentOwed(before: JSONValue, after: JSONValue, args: [JSONValue], day: String,
+                                        root: [String: JSONValue], engine: KhaytEngine) async throws
+        -> (PaymentRecorded, [KhaytEngine.WebhookDelivery]) {
+        let settings = Self.settings(root)
+        var total = 0.0
+        if case .object(let o) = after, case .number(let n)? = o["paidAmount"] { total = n }
+        var method = ""
+        if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
+        let done = try await engine.recordPayment(order: before, amount: total, method: method,
+                                                  paidAt: day, today: day, settings: settings,
+                                                  orders: rows(root, "printLog"))
+        guard let asked = done.webhookEffects, !asked.isEmpty else { return (done, []) }
+        let clientName = await emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients"))
+        let currency = await shopCurrencyOf(settings)
+        let hooks = (try? await engine.webhookDeliveries(
+            order: after, effects: asked, settings: DevConnectors.withDev(settings),
+            shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
+            clientName: clientName, currency: currency,
+            at: ISO8601DateFormatter().string(from: Date()),
+            nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+        return (done, hooks)
     }
 
     /// A LAN REST write, as `lanRestWrite` runs it inside the write.

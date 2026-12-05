@@ -44,6 +44,7 @@ struct SyncLossBanner: View {
         let replaced = lost.replaced + lost.keptDeleted
         if replaced > 0 { clauses.append(words.counting(replaced, "mac.losses_replaced_n")) }
         if lost.removed > 0 { clauses.append(words.counting(lost.removed, "mac.losses_removed_n")) }
+        if lost.notImported > 0 { clauses.append(words.counting(lost.notImported, "mac.losses_not_imported_n")) }
         return words.callIt("mac.losses_banner",
                             ["what": .string(clauses.formatted(.list(type: .and).locale(words.locale)))])
     }

@@ -118,6 +118,9 @@ struct MoveBanners: View {
         // its own, and a record it replaced or removed used to be gone with
         // nothing on screen. A copy of each is kept; this offers them back.
         if let lost = shop.syncLossNotice { SyncLossBanner(shop: shop, lost: lost) }
+        // A PHONE'S CHANGES WAITING FOR THE OWNER ("import once", item 12):
+        // the edits a phone made before it lost `book:write`, handed over once.
+        ImportWaitingBanner(shop: shop)
         // SYNC REFUSED FOR GOING BACKWARDS, with the one way on — which lived
         // only in Check Cloud, behind the passphrase.
         WentBackwardsBanner(shop: shop)
