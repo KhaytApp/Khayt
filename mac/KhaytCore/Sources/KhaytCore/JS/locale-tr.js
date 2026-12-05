@@ -6230,6 +6230,7 @@
   "js.refused_no_parts": "Kaydedilemiyor: bir işte en az bir parça olmalı.",
   "js.refused_other": "Bu değişiklik kaydedilemiyor.",
   "jp.quote_money_note": "Teklifte borç olmaz; bu yüzden onaylanana kadar Ödenen ve Kalan “—” gösterir.",
+  "jp.portal_not_updated": "Müşterinin sayfası güncellenmedi: bulut reddetti. Bu işin müşteri portalını açıp yeniden yayınlayın.",
   "jp.no_parts": "Henüz parça yok",
   "jp.no_activity": "Henüz bir şey yok",
   "jp.moved": "{stage} aşamasına geçti",

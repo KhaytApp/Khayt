@@ -6230,6 +6230,7 @@
   "js.refused_no_parts": "Speichern nicht möglich: Ein Auftrag braucht mindestens ein Teil.",
   "js.refused_other": "Diese Änderung kann nicht gespeichert werden.",
   "jp.quote_money_note": "Bei einem Angebot ist nichts offen, deshalb zeigen Bezahlt und Offen „—“, bis es angenommen ist.",
+  "jp.portal_not_updated": "Die Seite des Kunden wurde nicht aktualisiert: Die Cloud hat sie abgelehnt. Öffne das Kundenportal für diesen Auftrag und veröffentliche sie erneut.",
   "jp.no_parts": "Noch keine Teile",
   "jp.no_activity": "Noch nichts",
   "jp.moved": "Verschoben nach {stage}",

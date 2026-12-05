@@ -6231,6 +6231,7 @@
   "js.refused_no_parts": "Não é possível salvar: um pedido precisa de pelo menos uma peça.",
   "js.refused_other": "Não é possível salvar esta alteração.",
   "jp.quote_money_note": "Nada é devido em um orçamento, então Pago e A receber mostram “—” até ele ser aprovado.",
+  "jp.portal_not_updated": "A página do cliente não foi atualizada: a nuvem recusou. Abra o portal do cliente deste trabalho e publique de novo.",
   "jp.no_parts": "Ainda sem peças",
   "jp.no_activity": "Nada ainda",
   "jp.moved": "Movido para {stage}",

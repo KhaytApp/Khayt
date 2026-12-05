@@ -6230,6 +6230,7 @@
   "js.refused_no_parts": "无法保存：订单至少需要一个部件。",
   "js.refused_other": "无法保存此更改。",
   "jp.quote_money_note": "报价阶段无需付款，因此在批准前“已付”和“待付”显示为“—”。",
+  "jp.portal_not_updated": "客户页面未更新：云端拒绝了它。请打开此任务的客户门户并重新发布。",
   "jp.no_parts": "还没有零件",
   "jp.no_activity": "暂无",
   "jp.moved": "移至{stage}",

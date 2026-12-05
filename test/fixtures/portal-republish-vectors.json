@@ -1,0 +1,593 @@
+{
+  "about": "lib/portal-refresh.js republishFailed / republishSettled / republishDue. Written by scripts/write-portal-republish-vectors.js; do not edit by hand. A failed republish waits 1 min, doubling to a 1 h cap. A refusal is an HTTP 4xx other than 408 and 429; after 5 refusals in a row it stops (gaveUp, owed off); any non-refusal restarts that count. A success settles every field. `after` is the state after each step: owed, tries, nextAt (ms, null when none), gaveUp.",
+  "giveUpAfter": 5,
+  "sequences": [
+    {
+      "name": "no answer: retried after 1 min",
+      "steps": [
+        {
+          "step": "failed",
+          "status": null,
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        }
+      ]
+    },
+    {
+      "name": "the wait doubles: 1, 2, 4, 8 min",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 500,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 500,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 500,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 500,
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 3,
+          "nextAt": 1796465040000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 4,
+          "nextAt": 1796465280000,
+          "gaveUp": false
+        }
+      ]
+    },
+    {
+      "name": "the wait caps at 1 h",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 503,
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 3,
+          "nextAt": 1796465040000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 4,
+          "nextAt": 1796465280000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 5,
+          "nextAt": 1796465760000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 6,
+          "nextAt": 1796466720000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 7,
+          "nextAt": 1796468400000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 8,
+          "nextAt": 1796468400000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 9,
+          "nextAt": 1796468400000,
+          "gaveUp": false
+        }
+      ]
+    },
+    {
+      "name": "refused (403) four times: still retried",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 3,
+          "nextAt": 1796465040000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 4,
+          "nextAt": 1796465280000,
+          "gaveUp": false
+        }
+      ]
+    },
+    {
+      "name": "refused (4xx) five times running: given up, nothing owed",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 422,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 422,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 422,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 422,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 422,
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 3,
+          "nextAt": 1796465040000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 4,
+          "nextAt": 1796465280000,
+          "gaveUp": false
+        },
+        {
+          "owed": false,
+          "tries": 0,
+          "nextAt": null,
+          "gaveUp": true
+        }
+      ]
+    },
+    {
+      "name": "429 and 408 are not refusals: never given up for them",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 429,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 408,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 429,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 408,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 429,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 408,
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 3,
+          "nextAt": 1796465040000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 4,
+          "nextAt": 1796465280000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 5,
+          "nextAt": 1796465760000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 6,
+          "nextAt": 1796466720000,
+          "gaveUp": false
+        }
+      ]
+    },
+    {
+      "name": "a non-refusal restarts the refusal count",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 500,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 3,
+          "nextAt": 1796465040000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 4,
+          "nextAt": 1796465280000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 5,
+          "nextAt": 1796465760000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 6,
+          "nextAt": 1796466720000,
+          "gaveUp": false
+        }
+      ]
+    },
+    {
+      "name": "a success settles everything",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 500,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 403,
+          "at": 1796464800000
+        },
+        {
+          "step": "published",
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": false,
+          "tries": 0,
+          "nextAt": null,
+          "gaveUp": false
+        }
+      ]
+    },
+    {
+      "name": "a success after giving up clears the mark",
+      "steps": [
+        {
+          "step": "failed",
+          "status": 400,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 400,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 400,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 400,
+          "at": 1796464800000
+        },
+        {
+          "step": "failed",
+          "status": 400,
+          "at": 1796464800000
+        },
+        {
+          "step": "published",
+          "at": 1796464800000
+        }
+      ],
+      "after": [
+        {
+          "owed": true,
+          "tries": 1,
+          "nextAt": 1796464860000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 2,
+          "nextAt": 1796464920000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 3,
+          "nextAt": 1796465040000,
+          "gaveUp": false
+        },
+        {
+          "owed": true,
+          "tries": 4,
+          "nextAt": 1796465280000,
+          "gaveUp": false
+        },
+        {
+          "owed": false,
+          "tries": 0,
+          "nextAt": null,
+          "gaveUp": true
+        },
+        {
+          "owed": false,
+          "tries": 0,
+          "nextAt": null,
+          "gaveUp": false
+        }
+      ]
+    }
+  ],
+  "due": [
+    {
+      "name": "nothing owed: not due",
+      "order": {},
+      "now": 1796464800000,
+      "expect": false
+    },
+    {
+      "name": "owed, no wait set: due",
+      "order": {
+        "portalRepublishOwed": true
+      },
+      "now": 1796464800000,
+      "expect": true
+    },
+    {
+      "name": "owed, the wait not over: not due",
+      "order": {
+        "portalRepublishOwed": true,
+        "portalRepublishNextAt": 1796464860000
+      },
+      "now": 1796464800000,
+      "expect": false
+    },
+    {
+      "name": "owed, the wait over to the ms: due",
+      "order": {
+        "portalRepublishOwed": true,
+        "portalRepublishNextAt": 1796464800000
+      },
+      "now": 1796464800000,
+      "expect": true
+    },
+    {
+      "name": "given up: not due (nothing owed)",
+      "order": {
+        "portalRepublishGaveUp": true
+      },
+      "now": 1796464800000,
+      "expect": false
+    }
+  ]
+}

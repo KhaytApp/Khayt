@@ -6230,6 +6230,7 @@
   "js.refused_no_parts": "No se puede guardar: un trabajo necesita al menos una pieza.",
   "js.refused_other": "No se puede guardar este cambio.",
   "jp.quote_money_note": "En una cotización no se debe nada, así que Pagado y Pendiente muestran «—» hasta que se apruebe.",
+  "jp.portal_not_updated": "La página del cliente no se actualizó: la nube la rechazó. Abre el portal del cliente de este trabajo y vuelve a publicarla.",
   "jp.no_parts": "Aún no hay piezas",
   "jp.no_activity": "Nada todavía",
   "jp.moved": "Pasó a {stage}",

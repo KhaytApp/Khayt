@@ -6231,6 +6231,7 @@
   "js.refused_no_parts": "Can’t save: a job needs at least one part.",
   "js.refused_other": "Can’t save this change.",
   "jp.quote_money_note": "Nothing is owed on a quote, so Paid and Owing read “—” until it is approved.",
+  "jp.portal_not_updated": "The customer's page wasn't updated: the cloud refused it. Open the customer portal for this job and publish it again.",
   "jp.no_parts": "No parts yet",
   "jp.no_activity": "Nothing yet",
   "jp.moved": "Moved to {stage}",

@@ -1,0 +1,76 @@
+'use strict';
+/**
+ * A republish that fails is retried with a growing wait, and a cloud that REFUSES the page (a 4xx)
+ * five times running is an answer: it stops, and the job page says the customer's page was not
+ * updated (Dev Hub, Dec 5, after #3049). Shared rule, lib/portal-refresh.js; vectors for the Mac.
+ */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const R = require('../lib/portal-refresh.js');
+const V = require('./fixtures/portal-republish-vectors.json');
+
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+test('the vectors are what the rule says (regenerate with scripts/write-portal-republish-vectors.js)', { timeout: 60000 }, () => {
+  execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'write-portal-republish-vectors.js'), '--check'], { stdio: 'pipe' });
+});
+
+test('every sequence replays step by step, and every due answer', () => {
+  for (const s of V.sequences) {
+    const o = {};
+    s.steps.forEach((st, i) => {
+      const fields = st.step === 'published' ? R.republishSettled() : R.republishFailed(o, { status: st.status, now: st.at });
+      for (const [k, v] of Object.entries(fields)) { if (v === undefined) delete o[k]; else o[k] = v; }
+      const got = { owed: o.portalRepublishOwed === true, tries: o.portalRepublishTries || 0,
+        nextAt: o.portalRepublishNextAt == null ? null : o.portalRepublishNextAt, gaveUp: o.portalRepublishGaveUp === true };
+      assert.deepEqual(got, s.after[i], `${s.name}, step ${i + 1}`);
+    });
+  }
+  for (const d of V.due) assert.equal(R.republishDue(d.order, d.now), d.expect, d.name);
+});
+
+test('the HTTP status reaches the renderer: cloud-client puts it on the error, main hands it back', () => {
+  assert.match(read('lib/cloud-client.js'), /throw Object\.assign\(new Error\(\(r\.body && r\.body\.error\) \|\| `HTTP \$\{r\.status\}`\), \{ status: r\.status \}\);/);
+  assert.match(read('main.js'), /if \(e && Number\.isInteger\(e\.status\)\) out\.status = e\.status;/);
+});
+
+test('the desktop applies the rule: a failure through republishFailed with its status, a success settles, the look retries only what is due', () => {
+  const inte = read('renderer/integrations.js');
+  assert.match(inte, /settle\(KhaytPortalRefresh\.republishFailed\(order, \{ status: e && e\.status, now: Date\.now\(\) \}\)\);/);
+  assert.match(inte, /\.then\(\(\) => \{\n\s+settle\(KhaytPortalRefresh\.republishSettled\(\)\);\n\s+return 'published';/);
+  // publishing by hand from the portal sheet clears a given-up mark too
+  assert.match(inte, /order\.cloudPublished = true;\n(?:\s+\/\/[^\n]*\n)*\s+for \(const \[k, v\] of Object\.entries\(KhaytPortalRefresh\.republishSettled\(\)\)\) if \(v === undefined\) delete order\[k\];/);
+  assert.match(read('renderer/portal-watch.js'), /KhaytPortalRefresh\.republishDue\(o, at\)/);
+});
+
+test('the look retries only jobs whose wait is over', async () => {
+  const W = require('../renderer/portal-watch.js');
+  const g = globalThis;
+  const saved = { p: g.printLog, r: g.republishPortalIfPublished, R: g.KhaytPortalRefresh };
+  const asked = [];
+  try {
+    g.KhaytPortalRefresh = R;
+    const now = Date.parse('2026-12-05T10:00:00.000Z');
+    g.printLog = [
+      { id: 'WAIT', portalRepublishOwed: true, portalRepublishNextAt: now + 60000 },
+      { id: 'DUE', portalRepublishOwed: true, portalRepublishNextAt: now - 1 },
+      { id: 'GAVEUP', portalRepublishGaveUp: true },
+    ];
+    g.republishPortalIfPublished = async (id) => { asked.push(id); return 'published'; };
+    await W.retryOwedRepublishes(now);
+    assert.deepEqual(asked, ['DUE']);
+  } finally {
+    g.printLog = saved.p; g.republishPortalIfPublished = saved.r; g.KhaytPortalRefresh = saved.R;
+  }
+});
+
+test('the job page says the page was not updated, only when given up', () => {
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /\(o\.portalRepublishGaveUp === true \? `<p class="jp-note jp-pav-excess">\$\{escapeHtml\(t\('jp\.portal_not_updated'\)\)\}<\/p>` : ''\)/);
+  for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    assert.match(read(`renderer/locales/${lang}.js`), /"jp\.portal_not_updated": "[^"]+"/, lang);
+  }
+});
