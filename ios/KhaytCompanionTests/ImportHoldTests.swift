@@ -32,6 +32,9 @@ final class ImportHoldTests: XCTestCase {
         }
         L10n.setLanguage(.system)
         OwnerMac.reset()
+        // Process-wide, set by a client that looked at a viewer's role: a
+        // later test class must not inherit the refusal.
+        CompanionBook.editsRefused = nil
         try? FileManager.default.removeItem(at: dir)
     }
 
@@ -318,6 +321,21 @@ final class ImportHoldTests: XCTestCase {
         _ = try await api.sendPendingChanges()
         XCTAssertTrue(try ImportHold.read(book).isEmpty)
         XCTAssertEqual(try notes("C-1"), .string("phone"))
+    }
+
+    /// A Mac not yet proven (no identity key): nothing is handed over;
+    /// the edits stay pending and the refusal is said.
+    func testNoHandoffToAnUnprovenMac() async throws {
+        try phoneWithEdits()
+        let api = client(mac: "")
+        OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
+        // Refused as before: said, and thrown to the caller.
+        do { _ = try await api.sendPendingChanges(); XCTFail("the refusal is thrown") } catch {}
+        await api.refreshPendingCount()
+        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        XCTAssertTrue(OwnerMac.posts.isEmpty)
+        XCTAssertEqual(api.pendingCount, 2)
+        XCTAssertEqual(api.macRefused, L10n.tr("role.needs_owner_phone"))
     }
 
     // MARK: - The ways out

@@ -1019,7 +1019,10 @@ final class KhaytAPIClient: ObservableObject {
                 // A manager's or operator's edits the Mac will never take
                 // (item 12): handed to the owner once, held here until they
                 // decide. Not a strict send: a void is undone by its caller.
-                if !strict, settings.pairedByCode {
+                // Only to a Mac this phone has proven (`macIdentityKey`):
+                // unknown, the edits stay pending and the refusal is said, as
+                // before, rather than held for an owner nobody can reach.
+                if !strict, settings.pairedByCode, !settings.macIdentityKey.isEmpty {
                     try await handOverToOwner(outbox: outbox, baseRevs: baseRevs, local: measured)
                     await refreshPendingCount()
                     // A Mac without the route withdrew it: pending, and said, as before.
