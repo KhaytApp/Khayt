@@ -600,17 +600,22 @@ const redactMachinesForExport = (arr) => KhaytStore.redactMachinesForExport(arr)
  */
 function giveReplacedBookAnId() {
   const ok = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-  if (!settings || typeof settings !== 'object') return Promise.resolve();
+  if (!settings || typeof settings !== 'object') return Promise.resolve(true);
   const candidate = ok(settings.bookId) ? settings.bookId : null;
   // MAIN writes it (a window save never changes a valid id on disk: lib/store-io.js
-  // keepBookIdFromDisk). Whichever lands first, the save or this, the disk ends with this id.
-  if (window.hubAPI && typeof window.hubAPI.replaceBookId === 'function') {
-    return Promise.resolve(window.hubAPI.replaceBookId(candidate)).then((r) => {
-      if (r && r.ok && ok(r.bookId)) settings.bookId = r.bookId;
-    }).catch(() => { /* the next confirm gives the book an id if it still has none */ });
-  }
-  settings.bookId = candidate || crypto.randomUUID();
-  return Promise.resolve();
+  // keepBookIdFromDisk). AWAITED before the caller saves. If it fails, the id is CLEARED, never
+  // left as the previous shop's: main clears it on disk, and this window's save sends null, which
+  // the save honours as "clear" (the book's connectors then ask again, the safe direction).
+  const failed = () => {
+    settings.bookId = null;
+    console.warn('[connectors] the replaced book could not be given its own id; its connectors will ask again on this computer');
+    return false;
+  };
+  if (!(window.hubAPI && typeof window.hubAPI.replaceBookId === 'function')) return Promise.resolve(failed());
+  return Promise.resolve(window.hubAPI.replaceBookId(candidate)).then((r) => {
+    if (r && r.ok && ok(r.bookId)) { settings.bookId = r.bookId; return true; }
+    return failed();
+  }).catch(() => failed());
 }
 
 function replaceStoreFromSnapshot(store) {

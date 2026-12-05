@@ -246,3 +246,33 @@ test('a grant from before routes were kept names EVERY key for every host it lis
   for (const [, names] of keys) assert.deepEqual(names, ['Lamha API token'], 'all of its keys, by name');
   assert.deepEqual(keys.map(([h]) => h).sort(), legacy.granted.domains.slice().sort(), 'to every host the grant lists');
 });
+
+test('the sheet reopens ONCE: a grant that changes again after the reopened sheet is refused, not shown a third time', { timeout: 5000 }, async () => {
+  const p = page();
+  const m2 = JSON.parse(JSON.stringify(p.entry.manifest));
+  m2.domains = (m2.domains || []).concat(['example.com']);
+  m2.events = (m2.events || []).concat([{ event: 'order_shipped', url: 'https://example.com/hook', send: ['order.id'] }]);
+  p.state.diskManifest = m2;
+  // The grant on disk changes again after every sheet (an update landing each time): every
+  // confirm is answered 'changed', with a grant the window has not shown yet.
+  let n = 0;
+  p.ctx.window.hubAPI.connectorConfirm = async (id, grant) => {
+    p.calls.confirm.push(id);
+    n++;
+    const g = p.ctx.KhaytPluginManifest.grantFor(m2);
+    g.domains = g.domains.concat(['example' + n + '.com']);
+    return { ok: false, refused: 'changed', manifest: m2, granted: g, version: p.entry.version };
+  };
+  let sheets = 0;
+  const observer = setInterval(() => {
+    const sh = p.sheet();
+    if (sh && !sh.dataset.counted) { sh.dataset.counted = '1'; sheets++; sh.querySelector('[data-act="ok"]').click(); }
+  }, 1);
+  try {
+    const r = await p.ctx.confirmPluginHere(p.entry, { mode: 'confirm' });
+    assert.equal(r, false, 'not confirmed');
+    assert.equal(sheets, 1, 'the sheet reopened once, not again');
+    assert.equal(p.calls.confirm.length, 2, 'the first press, then the one on the reopened sheet');
+    assert.equal(p.state.confirmed, false);
+  } finally { clearInterval(observer); }
+});

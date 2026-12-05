@@ -8871,6 +8871,15 @@ ipcMain.handle('hub:plugin-send', async (_e, req) => connectorIpc.send(req));
  * id that book came with when it has a valid one, else a fresh one, written by MAIN. A window
  * save never changes a valid id on disk (lib/store-io.js keepBookIdFromDisk), so this is the one
  * way it changes, and only when the book itself was replaced. Returns the id now on disk.
+ *
+ * Any valid UUID the window passes is taken, unchecked against the snapshot it came from (main
+ * does not hold that snapshot). Under the connector threat model (lib/main/connector-ipc.js) the
+ * window is trusted: one that is not could name another shop's id and inherit that shop's yeses
+ * on this computer, but it could equally confirm any connector outright, so checking here would
+ * close nothing. Main still decides every send from the disk.
+ *
+ * If the write fails, main CLEARS the id instead (the safe direction: the book's connectors ask
+ * again), so a failed replace never leaves the previous shop's id on the new book.
  */
 ipcMain.handle('hub:replace-book-id', async (_e, candidate) => {
   try {
@@ -8881,7 +8890,19 @@ ipcMain.handle('hub:replace-book-id', async (_e, candidate) => {
       return { ...cur, settings: { ...st, bookId: id } };
     });
     return { ok: true, bookId: (next && next.settings && next.settings.bookId) || id };
-  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  } catch (e) {
+    let cleared = false;
+    try {
+      await updateStoreOnDisk((cur) => {
+        const st = (cur && cur.settings) || {};
+        if (st.bookId === undefined) return cur;
+        const { bookId: _gone, ...rest } = st;
+        return { ...cur, settings: rest };
+      });
+      cleared = true;
+    } catch (_) { /* the window's save clears it too: it sends bookId null */ }
+    return { ok: false, cleared, error: String((e && e.message) || e) };
+  }
 });
 
 // ── Connector updates (lib/plugin-update.js, lib/main/connector-updates.js) ──

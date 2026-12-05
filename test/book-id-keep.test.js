@@ -24,10 +24,10 @@ test('a save from the window\'s stale copy (no id yet) keeps the id main wrote',
   assert.equal(out.settings.bookId, A);
 });
 
-test('a window copy cannot replace it with something that is not an id, nor clear it', () => {
+test('a window copy cannot replace it with something that is not an id', () => {
   const io = harness();
   io.putOnDisk({ settings: { bookId: A } });
-  for (const bad of ['', 'not-an-id', 42, null]) {
+  for (const bad of ['', 'not-an-id', 42]) {   // null is the window's explicit CLEAR (a failed replace), tested below
     const out = io.mergeStoreSecretsFromDisk({ settings: { bookId: bad } });
     assert.equal(out.settings.bookId, A, JSON.stringify(bad));
   }
@@ -88,4 +88,34 @@ test('the window asks MAIN to write a replaced book\'s id: the file\'s own when 
   assert.equal(gives, replaces + 1, 'each replace, plus the reset');
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   assert.match(main, /ipcMain\.handle\('hub:replace-book-id'/);
+});
+
+test('a replace that FAILS leaves the replaced book with NO id, never the previous shop\'s (IPC refused, IPC thrown, no IPC)', async () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'renderer/app-state.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function giveReplacedBookAnId'), src.indexOf('function replaceStoreFromSnapshot'));
+  for (const [label, hubAPI] of [
+    ['refused', { replaceBookId: async () => ({ ok: false, cleared: false, error: 'disk' }) }],
+    ['thrown', { replaceBookId: async () => { throw new Error('ipc gone'); } }],
+    ['no IPC', {}],
+  ]) {
+    const ctx = { crypto: globalThis.crypto, Promise, console: { warn: () => {} }, settings: { bookId: B }, window: { hubAPI } };
+    vm.createContext(ctx);
+    vm.runInContext(fn + '; this.give = giveReplacedBookAnId;', ctx);
+    assert.equal(await ctx.give(), false, label + ': reported as failed');
+    assert.equal(ctx.settings.bookId, null, label + ': the window marks it cleared');
+    // The window's save, against a disk still holding the OLD shop's id (main could not clear it):
+    const io = harness();
+    io.putOnDisk({ settings: { bookId: A } });
+    const out = io.mergeStoreSecretsFromDisk({ settings: { bookId: ctx.settings.bookId, shopName: 'Imported' } });
+    assert.equal('bookId' in out.settings, false, label + ': saved with no id at all, not the previous shop\'s');
+  }
+});
+
+test('main clears the id when it cannot write the new one', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const h = main.slice(main.indexOf("ipcMain.handle('hub:replace-book-id'"), main.indexOf("ipcMain.handle('hub:replace-book-id'") + 1600);
+  assert.match(h, /catch \(e\) \{[\s\S]*const \{ bookId: _gone, \.\.\.rest \} = st;[\s\S]*return \{ ok: false, cleared/);
+  // And every caller AWAITS it before saving.
+  const settingsJs = fs.readFileSync(path.join(__dirname, '..', 'renderer/settings.js'), 'utf8');
+  assert.equal((settingsJs.match(/(?<!await )giveReplacedBookAnId\(\);/g) || []).length, 0, 'no un-awaited call');
 });
