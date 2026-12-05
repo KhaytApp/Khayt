@@ -1217,11 +1217,15 @@ extension Shop {
         // and the same Stop (#3016 review: they ignored both).
         var made: [String] = []
         var combinedDuplicates = 0
+        var knownParts = 0
         var combinedFailures: [String] = []
         var trashed = report.trashed
         var stopped = report.stopped
         if let base = reviewBase {
-            var known = Set(self.files.compactMap(\.contentHash))
+            // What the library holds NOW, ordinary imports of this run included
+            // (#3016 review: the list missed them, and never grew).
+            if !report.addedIds.isEmpty { await load(source) }
+            var known = libraryHashes()
             for (i, route) in combined.enumerated() {
                 guard case .combined(_, let name, let rels, let pictures, let notes, let group, let unit, let whole) = route else { continue }
                 if importCancelled { stopped = true; break }
@@ -1234,10 +1238,10 @@ extension Shop {
                                                            whole: Set(whole.map { base.appending(path: $0).standardizedFileURL.path }),
                                                            knownHashes: known, nameOfExisting: { titles[$0] })
                     switch outcome {
-                    case .made(let id, let gone):
-                        made.append(id); trashed += gone
-                        // The next group's duplicate check sees this one.
-                        if let hash = self.files.first(where: { $0.id == id })?.contentHash { known.insert(hash) }
+                    case .made(let id, let gone, let hashes, let skipped):
+                        made.append(id); trashed += gone; knownParts += skipped
+                        // The next group's duplicate check sees every part of this one.
+                        known.formUnion(hashes)
                     case .duplicate: combinedDuplicates += 1
                     }
                 } catch {
@@ -1275,6 +1279,7 @@ extension Shop {
             "duplicates": .number(Double(report.duplicates + combinedDuplicates)),
             "failed": .number(Double(failures.count)),
         ]) + Self.trashedNote(trashed, scratches: scratches, words: words)
+            + (knownParts > 0 ? " " + words.counting(knownParts, "mac.ir_parts_known") : "")
             + (stopped ? " " + words.callIt("mac.ir_stopped_rest") : "")
         if !failures.isEmpty {
             importProblem = [importProblem, failures.prefix(10).joined(separator: "\n")

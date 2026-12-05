@@ -184,32 +184,71 @@ extension Shop {
 
     // MARK: Writing what was chosen
 
+    /// Every hash the library holds: each model's own, and each PART of a
+    /// model made of several (their `contentHash`), so a part imported once
+    /// is known wherever it sits (#3016 re-review).
+    func libraryHashes() -> Set<String> {
+        var out = Set(files.compactMap(\.contentHash))
+        for f in files {
+            guard case .object(let rec)? = row(for: f.id), case .array(let parts)? = rec["files"] else { continue }
+            for case .object(let part) in parts { if case .string(let h)? = part["contentHash"] { out.insert(h) } }
+        }
+        return out
+    }
+
     /// What one combined print came to.
     enum CombinedOutcome: Equatable, Sendable {
-        case made(id: String, trashed: [URL])
-        /// Its first part is already in the library: nothing written, nothing moved.
+        /// `hashes`: what each part it brought in hashes to, so the rest of
+        /// the import knows them. `known`: parts left out because the library
+        /// already had them.
+        case made(id: String, trashed: [URL], hashes: [String], known: Int)
+        /// Every part is already in the library: nothing written, nothing moved.
         case duplicate(String)
     }
 
-    /// One combined print, ALL OR NOTHING (#3016 review).
+    /// One combined print, ALL OR NOTHING, and judged PART BY PART (#3016
+    /// review).
     ///
-    /// 1. The first part is prepared as any import prepares one — with the
-    ///    library's hashes, so a folder imported again is a duplicate, not a
-    ///    second model (and in move mode, nothing is consumed).
-    /// 2. The other parts are copied into that record's vault folder. One that
-    ///    will not copy (a full disk) fails the WHOLE group, with its reason;
-    ///    the folder and every copy made are removed.
-    /// 3. One record, with every part, the notes and where it came from, in ONE
-    ///    write. A write that fails removes the folder and its copies.
-    /// 4. Only then, in move mode, the originals go to the Trash — never
-    ///    before the record that points at the copies is in the book.
+    /// 1. Every part is hashed first. A part the library already has — the
+    ///    shop's own case, parts imported before as separate models — is left
+    ///    out and counted, and never moved; so is a second copy of one part
+    ///    inside the group. When no part is new, the group is a duplicate.
+    /// 2. The first NEW part is prepared as any import prepares one, and is
+    ///    the record's file.
+    /// 3. The other new parts are copied into that record's vault folder and
+    ///    read back against their hash. One that will not copy, or does not
+    ///    arrive intact, fails the WHOLE group; the folder and every copy go.
+    /// 4. One record, with every new part, the notes and where it came from,
+    ///    in ONE write. A write that fails removes the folder and its copies.
+    /// 5. Only then, in move mode, the parts brought in go to the Trash.
     func importCombined(_ files: [URL], name: String, group: String?, pictures: [URL], notes: [URL],
                         unit: String, keepOriginal: Bool, whole: Set<String> = [],
                         knownHashes: Set<String>, nameOfExisting: (String) -> String?) async throws -> CombinedOutcome {
         // lock: callers — addModelsToLibrary
         guard let build = source.build, let roots = libraryRoots, let engine else { throw LibraryImport.Failure.noLibrary }
-        guard let first = files.first else { throw LibraryImport.Failure.failed("no files") }
+        guard !files.isEmpty else { throw LibraryImport.Failure.failed("no files") }
+        // 1. Every part's bytes, before anything is touched.
+        let hashed: [(URL, String?)] = await PinWork.run {
+            files.map { ($0, try? LibraryImport.contentHash(of: $0)) }
+        }
+        if let unread = hashed.first(where: { $0.1 == nil }) {
+            throw LibraryImport.Failure.failed("could not read " + unread.0.lastPathComponent)
+        }
+        var seen = knownHashes
+        var fresh: [(URL, String)] = []
+        var known = 0
+        for (url, hash) in hashed {
+            guard let hash else { continue }
+            if seen.contains(hash) { known += 1; continue }
+            seen.insert(hash)
+            fresh.append((url, hash))
+        }
+        guard let (first, _) = fresh.first else {
+            let existing = hashed.compactMap(\.1).lazy.compactMap(nameOfExisting).first
+            return .duplicate(existing ?? name)
+        }
         let libraryRoot = URL(fileURLWithPath: roots.primary)
+        // 2. The first new part, prepared as any import prepares one.
         let made: LibraryImport.Prepared
         do {
             made = try await LibraryImport.prepare(first, libraryRoot: libraryRoot, knownHashes: knownHashes,
@@ -219,12 +258,13 @@ extension Shop {
             return .duplicate(existing)
         }
         let dir = made.dir
-        // The other parts, copied beside the first. A name the folder already
-        // holds gets " 2", " 3" — two `body.stl` from two subfolders are two parts.
+        // 3. The other new parts, copied beside it and read back. A name the
+        //    folder already holds gets " 2", " 3".
+        let rest = Array(fresh.dropFirst())
         let copied: (parts: [(URL, JSONValue)], failure: String?) = await PinWork.run {
             let fm = FileManager.default
             var out: [(URL, JSONValue)] = []
-            for src in files.dropFirst() {
+            for (src, hash) in rest {
                 let ext = src.pathExtension.lowercased()
                 let stem = src.deletingPathExtension().lastPathComponent
                 var dest = dir.appending(path: src.lastPathComponent)
@@ -232,11 +272,16 @@ extension Shop {
                 while fm.fileExists(atPath: dest.path) { dest = dir.appending(path: "\(stem) \(n).\(ext)"); n += 1 }
                 do { try fm.copyItem(at: src, to: dest) }
                 catch { return (out, src.lastPathComponent + ": " + ErrorText.plain(error)) }
+                // COPY, READ BACK, COMPARE — as `prepare` does for the first.
+                guard (try? LibraryImport.contentHash(of: dest)) == hash else {
+                    return (out, src.lastPathComponent + " did not arrive intact")
+                }
                 let size = Double((try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
                 var part: [String: JSONValue] = ["filename": .string(dest.lastPathComponent),
                                                  "originalName": .string(src.lastPathComponent),
                                                  "size": .number(size), "ext": .string(ext),
-                                                 "kind": .string(ext.contains("gcode") ? "gcode" : "model")]
+                                                 "kind": .string(ext.contains("gcode") ? "gcode" : "model"),
+                                                 "contentHash": .string(hash)]
                 if whole.contains(src.standardizedFileURL.path) { part["whole"] = .bool(true) }
                 out.append((src, .object(part)))
             }
@@ -246,9 +291,8 @@ extension Shop {
             await PinWork.run { try? FileManager.default.removeItem(at: dir) }
             throw LibraryImport.Failure.failed(failure)
         }
-        // Short notes, read now (each is 8 KB or less), the file name as a heading.
         let noteText: String = await PinWork.run { Self.noteText(notes) }
-        // The record as it goes into the book: the prepared one, with its parts.
+        // 4. The record as it goes into the book: the prepared one, with its parts.
         var record = made.record
         let merged = PrintFileParts.addParts(.object(record), copied.parts.map(\.1))
         var mergedFiles = merged.files
@@ -269,19 +313,19 @@ extension Shop {
                                           owns: { StoreLock.weOwnIt(build) },
                                           whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) })
         } catch {
-            // The book refused it: no record points at the folder, so it goes,
-            // copies and all. Nothing was moved, so nothing needs putting back.
             await PinWork.run { try? FileManager.default.removeItem(at: dir) }
             throw LibraryImport.Failure.failed(ErrorText.plain(error))
         }
-        // THE LAST THING: the originals, only now that the record is written.
+        // 5. THE LAST THING: the parts brought in, only now that the record is
+        //    written. A part left out as already known is never consumed.
         var trashed: [URL] = []
         if !keepOriginal {
+            let brought = fresh.map(\.0)
             trashed = await PinWork.run {
-                files.filter { (try? FileManager.default.trashItem(at: $0, resultingItemURL: nil)) != nil }
+                brought.filter { (try? FileManager.default.trashItem(at: $0, resultingItemURL: nil)) != nil }
             }
         }
-        return .made(id: made.added.id, trashed: trashed)
+        return .made(id: made.added.id, trashed: trashed, hashes: fresh.map(\.1), known: known)
     }
 
     /// The notes as one text: each file's name, then what it says.

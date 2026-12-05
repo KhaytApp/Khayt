@@ -42,6 +42,9 @@ enum ImportReviewWords {
         "mac.ir_why_no_signal": ["en": "Nothing says these are one print.", "ar": "لا شيء يدل على أنها طباعة واحدة."],
         "mac.ir_scanning": ["en": "Looking through the files…", "ar": "نطّلع على الملفات…"],
         "mac.ir_cancelled": ["en": "Import cancelled — nothing was added.", "ar": "أُلغي الاستيراد — لم يُضف شيء."],
+        "mac.ir_parts_known_one": ["en": "1 part was already in your library, so it was left out of the new model.", "ar": "كان جزء واحد في مكتبتك من قبل، فلم يُضف إلى النموذج الجديد."],
+        "mac.ir_parts_known_two": ["en": "2 parts were already in your library, so they were left out of the new models.", "ar": "كان جزآن في مكتبتك من قبل، فلم يُضافا إلى النماذج الجديدة."],
+        "mac.ir_parts_known_other": ["en": "{n} parts were already in your library, so they were left out of the new models.", "ar": "كانت {n} أجزاء في مكتبتك من قبل، فلم تُضف إلى النماذج الجديدة."],
         "mac.ir_stopped_none": ["en": "Import stopped — nothing was added.", "ar": "أُوقف الاستيراد — لم يُضف شيء."],
         "mac.ir_stopped_rest": ["en": "Stopped — the rest was not imported.", "ar": "أُوقف — لم يُستورد الباقي."],
     ]

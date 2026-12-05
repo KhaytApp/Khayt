@@ -4497,5 +4497,8 @@
  "mac.ir_pictures_other": "{n} Bilder",
  "mac.ir_pictures_two": "{n} Bilder",
  "mac.ir_stopped_none": "Import gestoppt – nichts wurde hinzugefügt.",
- "mac.ir_stopped_rest": "Gestoppt – der Rest wurde nicht importiert."
+ "mac.ir_stopped_rest": "Gestoppt – der Rest wurde nicht importiert.",
+ "mac.ir_parts_known_one": "1 Teil war schon in Ihrer Bibliothek und wurde nicht ins neue Modell übernommen.",
+ "mac.ir_parts_known_two": "2 Teile waren schon in Ihrer Bibliothek und wurden nicht in die neuen Modelle übernommen.",
+ "mac.ir_parts_known_other": "{n} Teile waren schon in Ihrer Bibliothek und wurden nicht in die neuen Modelle übernommen."
 }
