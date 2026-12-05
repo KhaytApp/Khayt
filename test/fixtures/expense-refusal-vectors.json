@@ -182,6 +182,28 @@
       "expect": null
     },
     {
+      "name": "quarterly_q3_filed: a year below 100 (0099): not a day",
+      "shop": "quarterly_q3_filed",
+      "day": "0099-01-01",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_q3_filed: a year below 100 (0050): not a day",
+      "shop": "quarterly_q3_filed",
+      "day": "0050-06-15",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_q3_filed: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "quarterly_q3_filed",
+      "day": "0100-01-01",
+      "expect": null
+    },
+    {
       "name": "quarterly_q3_filed: truncated to the month, inside the filed quarter as the return reads it",
       "shop": "quarterly_q3_filed",
       "day": "2026-08",
@@ -340,6 +362,28 @@
       "expect": null
     },
     {
+      "name": "monthly_sep_filed: a year below 100 (0099): not a day",
+      "shop": "monthly_sep_filed",
+      "day": "0099-01-01",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "monthly_sep_filed: a year below 100 (0050): not a day",
+      "shop": "monthly_sep_filed",
+      "day": "0050-06-15",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "monthly_sep_filed: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "monthly_sep_filed",
+      "day": "0100-01-01",
+      "expect": null
+    },
+    {
       "name": "monthly_sep_filed: truncated to the month, inside the filed quarter as the return reads it",
       "shop": "monthly_sep_filed",
       "day": "2026-08",
@@ -495,6 +539,28 @@
       "expect": null
     },
     {
+      "name": "quarterly_with_old_monthly_mark: a year below 100 (0099): not a day",
+      "shop": "quarterly_with_old_monthly_mark",
+      "day": "0099-01-01",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_with_old_monthly_mark: a year below 100 (0050): not a day",
+      "shop": "quarterly_with_old_monthly_mark",
+      "day": "0050-06-15",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_with_old_monthly_mark: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "quarterly_with_old_monthly_mark",
+      "day": "0100-01-01",
+      "expect": null
+    },
+    {
       "name": "quarterly_with_old_monthly_mark: truncated to the month, inside the filed quarter as the return reads it",
       "shop": "quarterly_with_old_monthly_mark",
       "day": "2026-08",
@@ -644,6 +710,28 @@
       "name": "no_filed_periods: a real leap day, inside no filed period",
       "shop": "no_filed_periods",
       "day": "2024-02-29",
+      "expect": null
+    },
+    {
+      "name": "no_filed_periods: a year below 100 (0099): not a day",
+      "shop": "no_filed_periods",
+      "day": "0099-01-01",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "no_filed_periods: a year below 100 (0050): not a day",
+      "shop": "no_filed_periods",
+      "day": "0050-06-15",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "no_filed_periods: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "no_filed_periods",
+      "day": "0100-01-01",
       "expect": null
     },
     {
@@ -799,6 +887,28 @@
       "expect": null
     },
     {
+      "name": "empty_filed_periods: a year below 100 (0099): not a day",
+      "shop": "empty_filed_periods",
+      "day": "0099-01-01",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "empty_filed_periods: a year below 100 (0050): not a day",
+      "shop": "empty_filed_periods",
+      "day": "0050-06-15",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "empty_filed_periods: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "empty_filed_periods",
+      "day": "0100-01-01",
+      "expect": null
+    },
+    {
       "name": "empty_filed_periods: truncated to the month, inside the filed quarter as the return reads it",
       "shop": "empty_filed_periods",
       "day": "2026-08",
@@ -948,6 +1058,28 @@
       "name": "unreadable_marks_only: a real leap day, inside no filed period",
       "shop": "unreadable_marks_only",
       "day": "2024-02-29",
+      "expect": null
+    },
+    {
+      "name": "unreadable_marks_only: a year below 100 (0099): not a day",
+      "shop": "unreadable_marks_only",
+      "day": "0099-01-01",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "unreadable_marks_only: a year below 100 (0050): not a day",
+      "shop": "unreadable_marks_only",
+      "day": "0050-06-15",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "unreadable_marks_only: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "unreadable_marks_only",
+      "day": "0100-01-01",
       "expect": null
     },
     {
@@ -1114,6 +1246,30 @@
       "name": "settings_lost: a real leap day, inside no filed period",
       "shop": "settings_lost",
       "day": "2024-02-29",
+      "expect": {
+        "refused": "settings_lost"
+      }
+    },
+    {
+      "name": "settings_lost: a year below 100 (0099): not a day",
+      "shop": "settings_lost",
+      "day": "0099-01-01",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "settings_lost: a year below 100 (0050): not a day",
+      "shop": "settings_lost",
+      "day": "0050-06-15",
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "settings_lost: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "settings_lost",
+      "day": "0100-01-01",
       "expect": {
         "refused": "settings_lost"
       }
@@ -1406,6 +1562,46 @@
       "expect": null
     },
     {
+      "name": "quarterly_q3_filed: a year below 100 (0099): not a day",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0099-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_q3_filed: a year below 100 (0050): not a day",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0050-06-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_q3_filed: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0100-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": null
+    },
+    {
       "name": "quarterly_q3_filed: truncated to the month, inside the filed quarter as the return reads it",
       "shop": "quarterly_q3_filed",
       "expense": {
@@ -1696,6 +1892,46 @@
       "expect": null
     },
     {
+      "name": "monthly_sep_filed: a year below 100 (0099): not a day",
+      "shop": "monthly_sep_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0099-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "monthly_sep_filed: a year below 100 (0050): not a day",
+      "shop": "monthly_sep_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0050-06-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "monthly_sep_filed: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "monthly_sep_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0100-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": null
+    },
+    {
       "name": "monthly_sep_filed: truncated to the month, inside the filed quarter as the return reads it",
       "shop": "monthly_sep_filed",
       "expense": {
@@ -1977,6 +2213,46 @@
       "expect": null
     },
     {
+      "name": "quarterly_with_old_monthly_mark: a year below 100 (0099): not a day",
+      "shop": "quarterly_with_old_monthly_mark",
+      "expense": {
+        "id": "EX-1",
+        "date": "0099-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_with_old_monthly_mark: a year below 100 (0050): not a day",
+      "shop": "quarterly_with_old_monthly_mark",
+      "expense": {
+        "id": "EX-1",
+        "date": "0050-06-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "quarterly_with_old_monthly_mark: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "quarterly_with_old_monthly_mark",
+      "expense": {
+        "id": "EX-1",
+        "date": "0100-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": null
+    },
+    {
       "name": "quarterly_with_old_monthly_mark: truncated to the month, inside the filed quarter as the return reads it",
       "shop": "quarterly_with_old_monthly_mark",
       "expense": {
@@ -2232,6 +2508,42 @@
       "expense": {
         "id": "EX-1",
         "date": "2024-02-29",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": null
+    },
+    {
+      "name": "no_filed_periods: a year below 100 (0099): not a day",
+      "shop": "no_filed_periods",
+      "expense": {
+        "id": "EX-1",
+        "date": "0099-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": null
+    },
+    {
+      "name": "no_filed_periods: a year below 100 (0050): not a day",
+      "shop": "no_filed_periods",
+      "expense": {
+        "id": "EX-1",
+        "date": "0050-06-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": null
+    },
+    {
+      "name": "no_filed_periods: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "no_filed_periods",
+      "expense": {
+        "id": "EX-1",
+        "date": "0100-01-01",
         "amount": 115,
         "vatAmount": 15,
         "category": "materials"
@@ -2514,6 +2826,48 @@
       "expense": {
         "id": "EX-1",
         "date": "2024-02-29",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "settings_lost"
+      }
+    },
+    {
+      "name": "settings_lost: a year below 100 (0099): not a day",
+      "shop": "settings_lost",
+      "expense": {
+        "id": "EX-1",
+        "date": "0099-01-01",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "settings_lost"
+      }
+    },
+    {
+      "name": "settings_lost: a year below 100 (0050): not a day",
+      "shop": "settings_lost",
+      "expense": {
+        "id": "EX-1",
+        "date": "0050-06-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials"
+      },
+      "expect": {
+        "refused": "settings_lost"
+      }
+    },
+    {
+      "name": "settings_lost: the first year it reads (0100): a real day, inside no filed period",
+      "shop": "settings_lost",
+      "expense": {
+        "id": "EX-1",
+        "date": "0100-01-01",
         "amount": 115,
         "vatAmount": 15,
         "category": "materials"
@@ -3180,6 +3534,52 @@
       "expense": {
         "id": "EX-1",
         "date": "yesterday",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials",
+        "note": "filament",
+        "createdAt": "2026-08-01T10:00:00.000Z"
+      },
+      "input": {
+        "date": "2026-10-05",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials",
+        "note": "filament"
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a year below 100 stored (0050-06-15), a note-only edit keeping it: refused bad_date",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0050-06-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials",
+        "note": "filament",
+        "createdAt": "2026-08-01T10:00:00.000Z"
+      },
+      "input": {
+        "date": "0050-06-15",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "materials",
+        "note": "x"
+      },
+      "expect": {
+        "refused": "bad_date"
+      }
+    },
+    {
+      "name": "a year below 100 stored (0050-06-15), fixed to an open day: allowed",
+      "shop": "quarterly_q3_filed",
+      "expense": {
+        "id": "EX-1",
+        "date": "0050-06-15",
         "amount": 115,
         "vatAmount": 15,
         "category": "materials",
