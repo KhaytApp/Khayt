@@ -897,19 +897,60 @@ struct BookWriter {
     /// path that exists there, so an expense with a photo still goes over the
     /// wire (and needs a desktop that serves `/api/expense`). One without is
     /// just a record, and is written here like any other.
+    /// The day an expense is filed under: today when none was read; a
+    /// receipt's own day when it is a real calendar day (the shared
+    /// `ExpenseRefusals.isExpenseDay`), a future one taken as today.
+    ///
+    /// NIL for a day that is not a real one (`2026-02-31`): it is never
+    /// quietly replaced with today, which would file last quarter's receipt
+    /// into the open period, the very thing `bad_date` fails closed on
+    /// (#3047). The sheet asks for the receipt's real date instead.
+    ///
+    /// NIL too for a day after today (a mistyped 2027): it is not quietly
+    /// made today either, which can cross a period boundary (Dev Hub, Dec 5).
+    /// Only no date at all is today.
+    nonisolated static func expenseDay(_ date: String?, now: Date = Date()) -> String? {
+        guard let d = date else { return localDay(now) }
+        return dayProblem(d, now: now) == nil ? d : nil
+    }
+
+    enum DayProblem: Equatable { case notReal, future }
+
+    /// What is wrong with a receipt's date, if anything.
+    nonisolated static func dayProblem(_ date: String?, now: Date = Date()) -> DayProblem? {
+        guard let d = date else { return nil }
+        guard d.count == 10, ExpenseRefusals.isExpenseDay(.string(d)) else { return .notReal }
+        return d > localDay(now) ? .future : nil
+    }
+
+    /// Whether a receipt's date needs the person to pick the real one.
+    nonisolated static func needsRealDay(_ date: String?, now: Date = Date()) -> Bool { dayProblem(date, now: now) != nil }
+
+    /// The refusal for a receipt date the write cannot take.
+    nonisolated static func dayRefusal(_ date: String?, now: Date = Date()) -> KhaytAPIError {
+        dayProblem(date, now: now) == .future ? .server(L10n.tr("expense.refused.future_date"))
+            : KhaytAPIClient.expenseRefused(reason: "bad_date", period: nil)
+    }
+
+    /// Throws the refusal, in this app's words, when the shared rule refuses
+    /// an expense dated `day` in this book.
+    nonisolated static func refuseExpense(day: String, store: [String: JSONValue]) throws {
+        if let refused = ExpenseRefusals.add(day: .string(day), settings: store["settings"]) {
+            throw KhaytAPIClient.expenseRefused(reason: refused.refused, period: refused.period)
+        }
+    }
+
     @discardableResult
     func addExpense(_ draft: ExpenseDraft, now: Date = Date()) throws -> [String: JSONValue] {
         let amount = draft.amount.isFinite ? max(0, draft.amount) : 0
         guard amount > 0 else { throw Refusal.noAmount }
         let category = String(draft.category.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
-        // A receipt's own day, when it was read off one — never a future day,
-        // and never anything that is not a plain yyyy-MM-dd.
-        let today = Self.localDay(now)
-        let day: String = {
-            guard let d = draft.date, d.count == 10, d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
-                  d <= today else { return today }
-            return d
-        }()
+        guard let day = Self.expenseDay(draft.date, now: now) else { throw Self.dayRefusal(draft.date, now: now) }
+        // Before it is written: the shared rule (`ExpenseRefusals.add`, as the
+        // computer and the Mac refuse it). A day inside a filed VAT return,
+        // or a book whose settings were lost, is refused here, with nothing
+        // saved, rather than queued and refused later.
+        try Self.refuseExpense(day: day, store: try book.read())
         var record: [String: JSONValue] = [
             "id": .string(Self.lanId("EXP", now: now)),
             "date": .string(day),

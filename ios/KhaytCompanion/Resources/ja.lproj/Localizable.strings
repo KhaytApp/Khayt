@@ -1952,3 +1952,10 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "これはオーナーの電話だけが行えます。Mac はオーナーの電話からのみ受け付けます。Mac で行ってください。何も変更されていません。";
+"expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
+"exp.date.label" = "レシートの日付";
+"exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";
+"exp.date.choose" = "日付を選ぶ";
+"exp.date.use" = "この日付を使う";
+"exp.date.future" = "この日付は未来の日付です。レシートの日付を選んでください。";
+"expense.refused.future_date" = "この日付は未来の日付です。レシートの日付を選んでください。何も保存されていません。";
