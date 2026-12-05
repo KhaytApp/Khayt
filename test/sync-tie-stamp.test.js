@@ -106,15 +106,7 @@ test('sim1 case 4, the iPhone LAN adopt (its outbox folded onto the Mac\'s copy)
   }
 });
 
-test('sim1 case 5, a clock running BEHIND: a descendant still loses to its stamped ancestor', { todo: 'closed by the follow-up PR "updatedAt never goes backwards" (design C)' }, () => {
-  const M = { printLog: [j(8, T(9), { note: 'A' })], tombstones: [] };
-  S.applyDeltas(M, one(j(8, T(10), { note: 'B' })), { stampTies: true, scope: scope() });   // M: B@9
-  const D = { printLog: [j(9, T(7), { note: 'C, edited from B', paidAmount: 300 })], tombstones: [] };
-  const fromM = clone(M.printLog[0]);
-  S.applyDeltas(M, one(D.printLog[0]), { stampTies: true, scope: scope() });
-  S.applyDeltas(D, one(fromM), { stampTies: true, scope: scope() });
-  assert.equal(M.printLog[0].paidAmount, 300, 'C descends from B, so C must survive');
-});
+// sim1 case 5 (a clock running BEHIND) is a real test now, through stampChanges: test/sync-updatedat.test.js.
 
 test('sim1 case 6, the phone wins a tie on the Mac, then edits again from the rev it holds: not refused', { todo: 'closed by the follow-up PR for LAN writes (design E: a proven descendant is never a tie; the reply returns the stored rev)' }, () => {
   const mac = { printLog: [j(8, T(9), { note: 'mac', paidAmount: 500 })], tombstones: [] };
