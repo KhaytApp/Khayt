@@ -29,11 +29,20 @@ test('the rule, pinned by hand', () => {
   assert.equal(S.nextUpdatedAt('2026-12-02T09:00:00.000Z', N), N, 'earlier: now');
   assert.equal(S.nextUpdatedAt('2026-12-02T11:00:00.000Z', N), '2026-12-02T11:00:00.001Z', 'later: 1 ms after it');
   assert.equal(S.nextUpdatedAt(N, N), '2026-12-02T10:00:00.001Z', 'equal: 1 ms after it, so an edit is never AT its parent\'s time');
-  assert.equal(S.nextUpdatedAt(undefined, N), N);
-  assert.equal(S.nextUpdatedAt('yesterday', N), N, 'unreadable: ignored');
+  assert.equal(S.UPDATED_AT_AHEAD_MS, 24 * 3600 * 1000);
+  assert.equal(S.nextUpdatedAt('2026-12-03T10:00:00.000Z', N), '2026-12-03T10:00:00.001Z', 'exactly 24 h ahead: carried');
+  assert.equal(S.nextUpdatedAt('2026-12-03T10:00:00.001Z', N), N, 'past 24 h: a broken clock, now');
+  assert.equal(S.nextUpdatedAt('2099-01-01T00:00:00.000Z', N), N, '2099: now, so it heals');
+  assert.equal(S.nextUpdatedAt('+275760-09-13T00:00:00.000Z', N), N, 'the Date limit: now, and never throws');
+  for (const loose of ['2026-12-02T10:30:00.000', '2026-12-02T10:30:00Z', '2026-12-02T13:30:00.000+03:00', '2026-12-02T10:30:00.000z', '2099', undefined, 1796205600000, 'yesterday']) {
+    assert.equal(S.nextUpdatedAt(loose, N), N, 'only the exact toISOString form counts: ' + String(loose));
+  }
   const V = JSON.parse(fs.readFileSync(G.OUT, 'utf8'));
-  for (const c of V.next) assert.ok(Date.parse(c.out) >= Date.parse(c.now), c.name + ': never before now');
-  for (const c of V.next) if (typeof c.prev === 'string' && Number.isFinite(Date.parse(c.prev))) assert.ok(Date.parse(c.out) > Date.parse(c.prev) || Date.parse(c.prev) < Date.parse(c.now), c.name + ': after the record\'s own time');
+  for (const c of V.next) {
+    assert.match(c.out, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/, c.name + ': always the exact form');
+    assert.ok(Date.parse(c.out) >= Date.parse(c.now), c.name + ': never before now');
+    assert.ok(Date.parse(c.out) <= Date.parse(c.now) + S.UPDATED_AT_AHEAD_MS + 1, c.name + ': never past the cap');
+  }
 });
 
 /** stampChanges with the clock pinned. */
@@ -70,6 +79,23 @@ test('sim1 case 5 (review of #3018): a device whose clock runs BEHIND edits a st
   assert.equal(mBook.printLog[0].paidAmount, 300, 'C descends from B, so C survives on M');
   assert.equal(dBook.printLog[0].paidAmount, 300, 'and on D');
   assert.equal(mBook.printLog[0].updatedAt, dBook.printLog[0].updatedAt);
+});
+
+test('a slow-clock MACHINE edit (renderer/machines.js writes its own ISO now first): still after the parent, read from the index', () => {
+  const T = (h) => `2026-12-02T${String(h).padStart(2, '0')}:00:00.000Z`;
+  const D = load(); D.setScope('slow-machine');
+  const book = { machines: [{ id: 'M1', rev: 4, updatedAt: T(11), name: 'Prusa' }], tombstones: [] };
+  D.seedIndex(book);
+  // The editor stamps its own clock (07:00) before the save, as machines.js:2662 does.
+  Object.assign(book.machines[0], { name: 'Prusa CORE One', updatedAt: T(7) });
+  stampAt(D, book, T(7));
+  assert.equal(book.machines[0].rev, 5);
+  assert.equal(book.machines[0].updatedAt, '2026-12-02T11:00:00.001Z', 'after the parent the device loaded, not the editor\'s 07:00');
+  // And a number written by an editor (Date.now(), printfiles.js) is the same.
+  book.machines[0].name = 'Prusa CORE One L';
+  book.machines[0].updatedAt = new Date(T(7)).getTime();
+  stampAt(D, book, T(7));
+  assert.equal(book.machines[0].updatedAt, '2026-12-02T11:00:00.002Z');
 });
 
 test('with the tie stamp off (as shipped), the rule changes nothing but the time an edit carries', () => {
