@@ -188,6 +188,13 @@ extension Shop {
     /// `kind` is what was asked — "add", "edit" or "delete" — for a filed period;
     /// `filedKey` is a path's own sentence for one (`maint.add_filed`,
     /// `po.receive_filed`), as the desktop's `expenseAddRefused(day, wordsKey)`.
+    /// The audit line for an expense a phone that cannot read the refusal
+    /// changed against the filed-return rules (#87). Plain, in English, as
+    /// the log's other system lines are: the owner reads it beside the kept copy.
+    nonisolated static func unheardExpenseLine(_ r: RefusedExpense) -> String {
+        "A phone changed expense \(r.id) against the VAT rules (\(r.reason)\(r.period.map { ", " + $0 } ?? "")); the previous copy is kept under Sync losses."
+    }
+
     static func expenseRefusalSentence(_ r: ExpenseRefusals.Refusal, words: Words, kind: String,
                                        filedKey: String? = nil) -> String {
         if r.refused == "filed_period" {

@@ -2612,6 +2612,10 @@ final class LanServer {
         do {
             let folded = try await fold(allowed)
             return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+        } catch let refused as Shop.RefusedPhoneWrite {
+            // An expense the filed-return rules refuse: nothing was applied.
+            // The phone undoes those keys and says why; never rebases them.
+            return .json(409, refused.body)
         } catch let stale as Shop.StalePhoneWrite {
             // Made from a copy the Mac has since changed: nothing was applied.
             // The phone pulls again and redoes the edit on the Mac's copy.
@@ -4004,6 +4008,139 @@ extension Shop {
         payload["handlesStale"] == .bool(true)
     }
 
+    // ── AN EXPENSE INSIDE A FILED VAT RETURN, FROM A PHONE (#87) ─────────
+    //
+    // The phone checks its own expenses before it sends (KhaytCore
+    // `ExpenseRefusals`, the same rules as here), but only against the
+    // settings of its last pull: the owner may have filed the quarter since.
+    // So the Mac asks the rules again, inside the write, on the book as it is:
+    // a NEW expense is an add (`refuseIfStale` never sees it: no baseRev), an
+    // edit is judged against the Mac's own copy, a tombstone is a delete.
+    // A phone that says `handlesRefused` is answered 409, nothing of the batch
+    // applied, with every refused key named (and `stale` beside it when that
+    // applies too); a phone that does not is folded as before, and what the
+    // book held is kept and the fact logged, so the owner sees it.
+
+    /// One expense the rules refuse: its key, why, and the filed period when that is why.
+    struct RefusedExpense: Equatable, Sendable {
+        let id: String
+        let reason: String
+        let period: String?
+        var json: JSONValue {
+            var o: [String: JSONValue] = ["collection": .string("expenses"), "id": .string(id), "reason": .string(reason)]
+            if let period { o["period"] = .string(period) }
+            return .object(o)
+        }
+    }
+
+    /// The reasons a phone's expense is refused for: the filed-return rules
+    /// only. A malformed record is the fold's business, as before.
+    nonisolated static let expenseRefusalReasons: Set<String> = ["filed_period", "bad_date", "settings_lost", "no_settings"]
+
+    /// The batch carries the capability: its phone can read a 409 refused.
+    nonisolated static func handlesRefused(_ payload: [String: JSONValue]) -> Bool {
+        payload["handlesRefused"] == .bool(true)
+    }
+
+    /// Every expense in the batch the rules refuse, deltas in payload order
+    /// then tombstones, judged against `root` (the book inside the write).
+    nonisolated static func refusedExpenses(_ payload: [String: JSONValue], root: [String: JSONValue]) -> [RefusedExpense] {
+        var held: [String: JSONValue] = [:]
+        var all: [JSONValue] = []
+        if case .array(let rows)? = root["expenses"] {
+            all = rows
+            for row in rows { if case .object(let o) = row, case .string(let id)? = o["id"], held[id] == nil { held[id] = row } }
+        }
+        let settings = root["settings"]
+        var out: [RefusedExpense] = []
+        func take(_ id: String, _ r: ExpenseRefusals.Refusal?) {
+            guard let r, expenseRefusalReasons.contains(r.refused) else { return }
+            out.append(RefusedExpense(id: id, reason: r.refused, period: r.period))
+        }
+        if case .array(let deltas)? = payload["deltas"] {
+            for case .object(let d) in deltas where d["collection"] == .string("expenses") {
+                guard case .object(let rec)? = d["record"], case .string(let id)? = rec["id"], !id.isEmpty else { continue }
+                if let mine = held[id] {
+                    if let r = rawEditRefusal(mine: mine, rec: rec, settings: settings, all: all) {
+                        out.append(RefusedExpense(id: id, reason: r.refused, period: r.period))
+                    }
+                } else {
+                    take(id, ExpenseRefusals.add(day: rec["date"], settings: settings))
+                }
+            }
+        }
+        if case .array(let tombs)? = payload["tombstones"] {
+            for case .object(let t) in tombs where t["collection"] == .string("expenses") {
+                guard case .string(let id)? = t["id"], let mine = held[id] else { continue }
+                take(id, ExpenseRefusals.delete(expense: mine, settings: settings))
+            }
+        }
+        return out
+    }
+
+    /// A phone's EDIT of an expense, judged on the record the fold will STORE
+    /// (#3061 review 1): `applyDeltas` keeps the phone's record verbatim and the
+    /// VAT return reads its raw `date`, `amount` and `vatAmount`, so a form-merge
+    /// judgement (`ExpenseRefusals.edit`, which parses and fills gaps) let a
+    /// blank date, a zero or a "115 then 9999" through.
+    ///
+    /// - The Mac's copy in a filed return: ANY raw difference in date, amount,
+    ///   vatAmount or category (exact values, a blank category kept as blank or
+    ///   `other`) is `filed_period`, and so is any reason the edit rule gives.
+    /// - Otherwise: a raw incoming date inside a filed return is `filed_period`
+    ///   (moved INTO it); then the edit rule, as before.
+    nonisolated static func rawEditRefusal(mine: JSONValue, rec: [String: JSONValue], settings: JSONValue?,
+                                           all: [JSONValue]) -> ExpenseRefusals.Refusal? {
+        guard case .object(let old) = mine else { return nil }
+        let s: [String: JSONValue] = { if case .object(let o)? = settings { return o }; return [:] }()
+        func filedMark(_ v: JSONValue?) -> ExpenseRefusals.Mark? {
+            ExpenseRefusals.coveringMark(s, v) ?? ExpenseRefusals.rawFiledMark(s, v)
+        }
+        let rule = ExpenseRefusals.edit(expense: mine, input: .object(rec), settings: settings,
+                                        settingsLoaded: nil, expenses: all)
+        if let mark = filedMark(old["date"]) {
+            func blank(_ v: JSONValue?) -> Bool {
+                switch v { case .none, .null?: return true; case .string(let x)?: return x.isEmpty; default: return false }
+            }
+            let categorySame = old["category"] == rec["category"]
+                || (blank(old["category"]) && (blank(rec["category"]) || rec["category"] == .string("other")))
+            let moved = old["date"] != rec["date"] || old["amount"] != rec["amount"]
+                || old["vatAmount"] != rec["vatAmount"] || !categorySame
+            if moved || rule != nil { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+            return nil
+        }
+        if let mark = filedMark(rec["date"]) { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+        guard let rule, expenseRefusalReasons.contains(rule.refused) else { return nil }
+        return rule
+    }
+
+    /// `409 {error:'refused', refused:[…], stale?:[…]}`: nothing of the batch applied.
+    struct RefusedPhoneWrite: Error, Equatable {
+        let refused: [RefusedExpense]
+        let stale: [StalePhoneWrite.Record]
+        var body: String {
+            var o: [String: JSONValue] = ["error": .string("refused"), "refused": .array(refused.map(\.json))]
+            if !stale.isEmpty {
+                o["stale"] = .array(stale.map { r in
+                    .object(["collection": .string(r.collection), "id": .string(r.id),
+                             "baseRev": r.baseRev, "rev": r.rev.map(JSONValue.number) ?? .null])
+                })
+            }
+            let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+            return (try? String(decoding: enc.encode(JSONValue.object(o)), as: UTF8.self)) ?? #"{"error":"refused","refused":[]}"#
+        }
+    }
+
+    /// The one check before a phone's batch is folded: a refusal the phone can
+    /// read (refused, with stale beside it), else a stale batch, else nothing.
+    nonisolated static func refuseIfRefusedOrStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
+        let refused = handlesRefused(payload) ? refusedExpenses(payload, root: root) : []
+        if !refused.isEmpty {
+            throw RefusedPhoneWrite(refused: refused, stale: handlesStale(payload) ? staleWrites(payload, root: root) : [])
+        }
+        try refuseIfStale(payload, root: root)
+    }
+
     /// The one check, for `foldFromPhone` and for anything standing in for it:
     /// throws when a phone that handles the answer sent a stale batch.
     nonisolated static func refuseIfStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
@@ -4141,7 +4278,11 @@ extension Shop {
         ) { root in
             // Read against the book AS IT IS INSIDE THE WRITE: a payment
             // recorded a moment ago is in `root` here. Throwing writes nothing.
-            try Self.refuseIfStale(payload, root: root)
+            try Self.refuseIfRefusedOrStale(payload, root: root)
+            // A phone that cannot read the refusal (no `handlesRefused`): folded
+            // as before, but what it changed against the filed return is kept
+            // and logged — never silently (#87).
+            let unheard = Self.handlesRefused(payload) ? [] : Self.refusedExpenses(payload, root: root)
             let guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
             let before = root
             let folded = try await engine.foldDeltas(base: root, deltas: [guarded])
@@ -4155,8 +4296,27 @@ extension Shop {
                 .filter { $0.kind == .replaced }
             losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
+            var after = folded.store
+            if !unheard.isEmpty {
+                let seen = Set(losses.map { $0.collection + ":" + $0.recordId })
+                // Only what the fold actually changed: a delta the Mac's newer
+                // copy outranked was skipped, and is neither a loss nor news.
+                let changed = unheard.filter { r in
+                    Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id })
+                        != Self.rows(after, "expenses").first(where: { Self.recordId($0) == r.id })
+                }
+                for r in changed where !seen.contains("expenses:" + r.id) {
+                    guard let mine = Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id }) else { continue }
+                    losses.append(SyncLoss(kind: .replaced, collection: "expenses", recordId: r.id, record: mine,
+                                           replacedBy: Self.rows(after, "expenses").first { Self.recordId($0) == r.id }))
+                }
+                for r in changed {
+                    Self.appendActivity(&after, text: Self.unheardExpenseLine(r), ref: r.id, root: after,
+                                        action: "expense", actor: nil)
+                }
+            }
             try SyncLosses.keep(losses, at: keepAt)
-            root = folded.store
+            root = after
             result = folded
         }
         announceSyncLosses(losses, file: keepAt)
