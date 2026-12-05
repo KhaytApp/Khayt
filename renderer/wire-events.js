@@ -1244,6 +1244,8 @@ function wireEvents() {
     const wo   = e.target.closest('[data-act="wo-log"]');
     const pay  = e.target.closest('[data-act="pay"]');
     const unp  = e.target.closest('[data-act="unpay"]');
+    const suggest = e.target.closest('[data-act="contact-suggest"]');
+    if (suggest) { if (typeof openContactSuggestion === 'function') openContactSuggestion(suggest.dataset.id); return; }
     const timeline = e.target.closest('[data-act="order-timeline"]');
     if (timeline) { openOrderTimeline(timeline.dataset.id); return; }
     const edit    = e.target.closest('[data-act="edit-log"]');

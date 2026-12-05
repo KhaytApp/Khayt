@@ -148,6 +148,44 @@ const CASES = [
     deltas: [d(job('A', 5), 3)],
     tombstones: [{ collection: 'printLog', id: 'B', rev: 5, baseRev: 5, deletedAt: '2026-12-02T11:00:00.000Z' }],
   },
+  // EDGE INPUTS (the Mac's Swift port, #3017, differed on these; Dev Hub Dec 5). A baseRev is read
+  // as: a number, or a string that is not blank after JavaScript's trim() and that Number() reads
+  // as a finite number. Anything else is stale, echoed as baseRev null.
+  {
+    name: 'edge: a baseRev of true or false (a boolean, not a number): stale, baseRev null',
+    book: { printLog: [job('T1', 1), job('F1', 0)], tombstones: [] },
+    deltas: [d(job('T1', 2), true), d(job('F1', 1), false)],
+  },
+  {
+    name: 'edge: a baseRev of "" or "  " (blank): stale, baseRev null (never read as 0)',
+    book: { printLog: [job('E1', 0), job('E2', 0)], tombstones: [] },
+    deltas: [d(job('E1', 1), ''), d(job('E2', 1), '  ')],
+  },
+  {
+    name: 'edge: a baseRev of "8" + U+200B ZERO WIDTH SPACE: stale, baseRev null (trim() does not remove it; Number() fails)',
+    book: { printLog: [job('Z1', 8)], tombstones: [] },
+    deltas: [d(job('Z1', 9), '8\u200B')],
+  },
+  {
+    name: 'edge: a baseRev of " 8 " (ordinary spaces around it): trimmed, read as 8, matches',
+    book: { printLog: [job('S1', 8)], tombstones: [] },
+    deltas: [d(job('S1', 9), ' 8 ')],
+  },
+  {
+    name: 'edge: a baseRev of "1e400" (Infinity, not finite): stale, baseRev null',
+    book: { printLog: [job('I1', 8)], tombstones: [] },
+    deltas: [d(job('I1', 9), '1e400')],
+  },
+  {
+    name: 'edge: a baseRev of "0x8" (Number() reads hex): read as 8, matches the book rev 8',
+    book: { printLog: [job('H1', 8)], tombstones: [] },
+    deltas: [d(job('H1', 9), '0x8')],
+  },
+  {
+    name: 'edge: a delta with an empty collection or an empty id: skipped, never stale',
+    book: { printLog: [job('J1', 8)], tombstones: [] },
+    deltas: [{ collection: '', record: job('J1', 9), baseRev: 7 }, { collection: 'printLog', record: job('', 9), baseRev: 7 }],
+  },
 ];
 
 function build() {

@@ -154,11 +154,22 @@ extension Shop {
         } else if reviewer == nil {
             return words.callIt("plg.err_unreviewed")
         }
+        connectorOffer = await makeConnectorOffer(manifest, id: id, reviewer: reviewer, dev: dev)
+        return nil
+    }
+
+    /// What a connector sends, and where, as the consent sheet shows it — and,
+    /// read-only, the "What it sends" view of an installed one (v1.1, Figma
+    /// 283:221 D): one construction, so the two can never describe a connector
+    /// differently.
+    func makeConnectorOffer(_ manifest: JSONValue, id: String, reviewer: String?, dev: Bool) async -> ConnectorOffer? {
+        guard let engine else { return nil }
         let rows = (try? await engine.pluginConsentRows(manifest)) ?? []
+        let m = Self.object(manifest)
         var scopes: [String] = []
         if case .array(let s)? = m["scopes"] { scopes = s.compactMap { if case .string(let v) = $0 { v } else { nil } } }
         let installed = Self.entry(in: .array(dev ? devConnectorEntries : connectorEntries), id: id)
-        connectorOffer = ConnectorOffer(
+        return ConnectorOffer(
             manifestId: id,
             name: Self.connectorLabel(m["name"], words.language, fallback: id),
             version: Shop.plainString(m["version"]) ?? "",
@@ -185,7 +196,6 @@ extension Shop {
             // The maker's own privacy policy and terms, linked above what is
             // sent (v1.1); none on a manifest signed before they existed.
             policies: try? await engine.pluginPolicyLinks(manifest))
-        return nil
     }
 
     /// The consent sheet's line for a connector that checks on its own.
@@ -244,6 +254,7 @@ extension Shop {
         if ok, let manifest {
             await connectorSecrets.removeAll(pluginId: id, names: Self.connectorSecretsDeclared(manifest).map(\.name))
         }
+        if ok { forgetConnectorSent(id) }
     }
 
     /// Keep keys for a connector on this Mac. Only names its manifest declares
