@@ -57,6 +57,8 @@ function renderRecurringStrip() {
   // keeps the original's reclaimable tax and location, and the schedule moves
   // on from where it stood. Spliced in place — other screens hold this array.
   const answer = (add) => {
+    // Adding the copy is an add dated today: not into a filed VAT return. Skipping adds nothing.
+    if (add && expenseAddRefused(todayStr)) return;
     const next = ExpenseBook.comeRound(expenses, exp.id, { add, id: uid('EXP'), today: todayStr });
     if (next) expenses.splice(0, expenses.length, ...next);
     saveAll();
@@ -99,6 +101,21 @@ function setExpenseReceipt(filePath) {
 // same receipt read twice is caught instead of filed twice.
 let _expReceiptRef = null;
 
+/**
+ * May an expense dated `day` be ADDED here? Not inside a VAT return already FILED (lib/expense-book.js
+ * addRefusal, Dev Hub, Dec 5): every desktop add path asks this first, as the LAN capture does, and
+ * when refused it says why and nothing is written. `wordsKey` names a path's own message for a
+ * filed period (purchase-order receive); the rest say exp.add_filed. → true when REFUSED.
+ */
+function expenseAddRefused(day, wordsKey) {
+  const held = ExpenseBook.addRefusal(day, { settings });
+  if (!held) return false;
+  const words = held.period ? t(wordsKey || 'exp.add_filed', { period: held.period })
+    : t(held.refused === 'settings_lost' ? 'exp.settings_lost' : 'exp.no_settings');
+  toast(words, 'error', 9000);
+  return true;
+}
+
 function addExpense() {
   // The record is lib/expense-book.js's, so the Mac writes the same one. It
   // was built here from seven controls, which is why only this window could.
@@ -115,6 +132,7 @@ function addExpense() {
     locationId:  $('#exp_locationId')?.value,
   }, { id: uid('EXP'), today: localDateStr() });
   if (made.refused) { toast(t('exp.amount_required'), 'error'); return; }
+  if (expenseAddRefused(made.expense.date)) return;
   if (made.expense.receiptRef && expenses.some((e) => e && e.receiptRef === made.expense.receiptRef)) {
     toast(t('exp.receipt_duplicate'), 'error');
     return;
@@ -1093,6 +1111,7 @@ function _doExportTaxSummary(periodLabel, fromDate, toDate) {
     renderRecurringStrip,
     expCatLabel,
     addExpense,
+    expenseAddRefused,
     setExpenseReceipt,
     openReceiptQr,
     readReceiptCode,
