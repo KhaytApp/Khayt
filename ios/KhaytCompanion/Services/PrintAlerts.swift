@@ -82,6 +82,9 @@ final class PrintAlertCenter: NSObject, UNUserNotificationCenterDelegate {
     /// A shop event off Khayt Cloud's stream: opened with the shop's key,
     /// and said if it is one this phone knows. Unknown kinds are ignored.
     func receive(kind: String, ciphertext: Data?, dek: Data, at: String = "", ref: [String: String]? = nil) async {
+        // A shop event for a phone no longer signed in to the cloud (or past
+        // a Sign out) is the old shop's news: not said (#3029 review).
+        guard api.cloud != nil, ShopGate.mayWrite else { return }
         if kind == "intake" {
             await announceIntake(at: at)
             return
@@ -160,7 +163,10 @@ final class PrintAlertCenter: NSObject, UNUserNotificationCenterDelegate {
 
     /// Say that a print ended, with the one button that makes sense for it.
     func announce(_ events: [PrintFinished], now: Date = Date()) async {
-        guard settings.notifyPrintDone else { return }
+        // Started untagged (the printers' readings), so the generation is
+        // taken here and checked after the network (#3029 review).
+        let started = ShopGate.generation
+        guard settings.notifyPrintDone, ShopGate.mayWrite else { return }
         let events = events.filter { e in
             if let last = said[e.machineId], now.timeIntervalSince(last) < Self.sameEnding { return false }
             said[e.machineId] = now
@@ -168,6 +174,8 @@ final class PrintAlertCenter: NSObject, UNUserNotificationCenterDelegate {
         }
         guard !events.isEmpty else { return }
         let queue = (try? await api.fetchQueue()) ?? []
+        // Signed out while the queue was asked for: the old shop's print.
+        guard ShopGate.isCurrent(started) else { return }
         for var event in events {
             // The job on that machine — only when there is exactly one, as
             // the Mac does: guessing which of two jobs just finished would put
@@ -181,8 +189,6 @@ final class PrintAlertCenter: NSObject, UNUserNotificationCenterDelegate {
             let status = queue.first { $0.id == event.orderId }?.status
             let content = Self.content(for: event, orderStatus: status)
             let id = "print.\(event.machineId).\(event.at)"
-            // The queue was asked over the network: Sign out may have landed.
-            guard ShopGate.mayWrite else { return }
             ShopFeed.shared.add(ShopFeed.item(for: event, id: id, tr: L10n.tr))
             try? await UNUserNotificationCenter.current()
                 .add(UNNotificationRequest(identifier: id, content: content, trigger: nil))

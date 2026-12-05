@@ -1421,11 +1421,11 @@ final class KhaytAPIClient: ObservableObject {
         // Tagged, and checked again before anything is kept: a round that
         // comes back after Sign out must not save the session or the shop
         // (#3029 review, blocker 1; `ShopGate`).
-        let started = ShopGate.generation
-        return await ShopGate.$startedUnder.withValue(started) { await oneCloudRoundTagged(started) }
+        let started = ShopGate.generation, cloudStarted = ShopGate.cloudGeneration
+        return await ShopGate.$startedUnder.withValue(started) { await oneCloudRoundTagged(started, cloudStarted) }
     }
 
-    private func oneCloudRoundTagged(_ started: Int) async -> CloudSync.Pushed? {
+    private func oneCloudRoundTagged(_ started: Int, _ cloudStarted: Int) async -> CloudSync.Pushed? {
         // The round's Task may start after a hold began (`holdingTheBook`).
         guard mayUseBook(nil) else { return nil }
         bookTraffic += 1
@@ -1455,8 +1455,9 @@ final class KhaytAPIClient: ObservableObject {
                 next = result.0
                 if case .refused(let why) = result.1 { pushed = .refused(why) } else { pushed = .readOnly }
             }
-            // Signed out while the round was out: keep nothing of it.
-            guard ShopGate.isCurrent(started) else { return nil }
+            // Signed out (of the shop, or of the cloud) while the round was
+            // out: its session is not kept.
+            guard ShopGate.isCurrent(started), ShopGate.cloudIsCurrent(cloudStarted) else { return nil }
             if saves { next.save() }
             cloud = next
             // A whole pull can be this phone's first book.
@@ -1472,7 +1473,7 @@ final class KhaytAPIClient: ObservableObject {
             cloudNeedsSignIn = false
             await refreshPendingCount()
             return pushed
-        } catch let error where !ShopGate.isCurrent(started) {
+        } catch let error where !ShopGate.isCurrent(started) || !ShopGate.cloudIsCurrent(cloudStarted) {
             // Signed out meanwhile (its writes refused): not a problem to show.
             _ = error
             return nil
@@ -1712,9 +1713,11 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     func signOutOfCloud() {
-        // A cloud round still out must not save this sign-in again, nor fold
-        // its answer into the book (#3029 re-review): the gate moves on.
-        ShopGate.forget {}
+        // A cloud round still out must not save this sign-in again (#3029
+        // re-review): the cloud's count moves on. Not the shop's: a phone
+        // paired with a Mac keeps its book, and a fold already under way
+        // finishes whole (`ShopGate.signedOutOfCloud`).
+        ShopGate.signedOutOfCloud()
         NotificationCenter.default.post(name: .khaytSignedOut, object: self)
         if let session = cloud { Task { await unregisterForPush(session) } }
         pushProblem = nil

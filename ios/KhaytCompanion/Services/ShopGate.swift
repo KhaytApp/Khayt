@@ -83,6 +83,26 @@ enum ShopGate {
         return try body()
     }
 
+    /// Khayt Cloud's own count, moved by signing out of the cloud alone. A
+    /// phone paired with a Mac keeps its book then, and the Mac's work on it
+    /// goes on: so it does not move `generation`, which would refuse a fold
+    /// half-way (the book written, its baseline not) and leave the cloud's
+    /// changes reading as this phone's own (#3029 review). A cloud round
+    /// checks it only before it keeps its session.
+    nonisolated(unsafe) private static var cloud = 0
+    static var cloudGeneration: Int {
+        lock.lock(); defer { lock.unlock() }
+        return cloud
+    }
+    static func cloudIsCurrent(_ generation: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return generation == cloud
+    }
+    static func signedOutOfCloud() {
+        lock.lock(); defer { lock.unlock() }
+        cloud += 1
+    }
+
     /// Sign out: the generation moves on, then `wipe` runs, both inside the
     /// lock, so no write is half-way through either.
     static func forget(_ wipe: () -> Void) {

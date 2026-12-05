@@ -279,7 +279,15 @@ struct CloudSync {
         // See `CompanionBook.swap`.
         var folded: KhaytEngine.Folded?
         var lost: Set<String> = []
-        let before = book.baseline() ?? [:]
+        let baseline = book.baseline()
+        let before = baseline ?? [:]
+        // The baseline's fold first, so the book and the baseline are then
+        // written back to back, with no await between (#3029 review): read
+        // between the two, the cloud's changes looked like this phone's own.
+        var seen: [String: JSONValue]?
+        if let baseline {
+            seen = BookScope.trimmed(try await engine.foldDeltas(base: baseline, deltas: forBook).store)
+        }
         for _ in 1...3 {
             let local = try book.read()
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
@@ -295,16 +303,13 @@ struct CloudSync {
             }
             // A change carries the whole record, file paths and all: off again.
             if try book.swap(from: local, to: BookScope.trimmed(attempt.store)) {
+                // …and into the baseline, so none of it reads as pending.
+                if let seen { try book.replaceBaseline(with: seen) }
                 folded = attempt; lost = replaced; break
             }
         }
         guard let folded else { throw CompanionBook.Failure.busy }
         if !lost.isEmpty { notKept(lost) }
-        // …and into the baseline, so none of it reads as pending.
-        if let baseline = book.baseline() {
-            let seen = try await engine.foldDeltas(base: baseline, deltas: forBook)
-            try book.replaceBaseline(with: BookScope.trimmed(seen.store))
-        }
         s.seenRev = reply.rev
         SyncDiagnostics.record(.cloudDelta)
         return (s, .changes(folded.applied + folded.removed))

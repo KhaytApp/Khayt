@@ -215,6 +215,79 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try await expectNoShopLeft()
     }
 
+    /// SF-1: signing out of the cloud alone, on a phone paired with a Mac,
+    /// keeps the book: a cloud fold under way then finishes WHOLE, the book
+    /// and its baseline in step, rather than being refused half-way (the book
+    /// written, the baseline not), which left the cloud's changes reading as
+    /// this phone's own unsent edits, sent to the Mac on old bases.
+    func testCloudSignOutOnAMacPairedPhoneLeavesTheBookInStep() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        let book = try CompanionBook.inSharedContainer()
+        try book.markSynced(try book.read())             // nothing of the phone's pending
+        let session = try XCTUnwrap(api.cloud)
+        let cloud = CloudSyncTests.FakeCloud(dek: session.dek)
+        try cloud.setBase(try book.read(), rev: 1)
+        let holds = HoldBox()
+        api.cloudFetchForTesting = { request in
+            await holds.current?.once()
+            return try cloud.answer(request)
+        }
+        _ = await api.syncThroughCloud()                 // warm: the whole book, once
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0)
+        try cloud.append(["deltas": .array([.object(["collection": .string("clients"),
+                                                     "record": .object(["id": .string("C-9"), "name": .string("Hana"),
+                                                                        "rev": .number(1)])])]),
+                          "tombstones": .array([])])
+        let hold = Hold()
+        holds.current = hold
+        let round = Task { await api.syncThroughCloud() }
+        await hold.reached()
+        api.leaveCloud()
+        XCTAssertTrue(book.exists, "a Mac-paired phone keeps its book")
+        hold.release()
+        _ = await round.value
+        XCTAssertNil(api.cloud, "the round signed the phone in again")
+        guard case .array(let clients)? = try book.read()["clients"] else { return XCTFail("no clients") }
+        XCTAssertTrue(clients.contains { if case .object(let o) = $0 { return o["id"] == .string("C-9") }; return false },
+                      "the fold under way did not finish")
+        XCTAssertEqual(try book.read(), book.baseline(), "the book and its baseline are out of step")
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0, "the cloud's change reads as this phone's own")
+        api.unpair()
+        try await expectNoShopLeft()
+    }
+
+    /// SF-2: a print that ends as Sign out lands: its alert asks the queue
+    /// (over the network here) and comes back after. It says nothing.
+    func testAPrintAlertThatComesBackAfterSignOutSaysNothing() async throws {
+        let s = ConnectionSettings()
+        settings = s
+        saved = (s.host, s.port, s.pin, s.shopLabel, s.phoneName, s.isPaired, s.isSampleShop)
+        s.isSampleShop = false; s.host = Self.host; s.port = 3300; s.pin = "12345678"; s.isPaired = true
+        let notify = s.notifyPrintDone
+        s.notifyPrintDone = true
+        defer { s.notifyPrintDone = notify }
+        let noBook = FileManager.default.temporaryDirectory.appending(path: "no-book-\(UUID().uuidString)")
+        let api = KhaytAPIClient(settings: s, protocols: [HeldMac.self], book: CompanionBook(directory: noBook))
+        let delegate = UNUserNotificationCenter.current().delegate
+        defer { UNUserNotificationCenter.current().delegate = delegate }
+        let center = PrintAlertCenter(api: api, settings: s, printers: LivePrinters { throw URLError(.notConnectedToInternet) })
+        var ended = PrintFinished(at: "2026-12-05T10:00:00Z", machineId: "\(marker)-m1", outcome: .finished)
+        ended.machineName = "\(marker) U1"
+        let announce = Task { await center.announce([ended]) }
+        await HeldMac.hold.reached()
+        api.unpair()
+        HeldMac.hold.release()
+        await announce.value
+        XCTAssertTrue(HeldMac.answered, "the queue's answer reached the phone after Sign out")
+        XCTAssertFalse(ShopFeed.shared.items.contains { $0.id.contains(marker) }, "the old shop's print is in the feed")
+        let waiting = await UNUserNotificationCenter.current().pendingNotificationRequests()
+        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+        XCTAssertFalse(waiting.contains { $0.identifier.contains(marker) } || delivered.contains { $0.request.identifier.contains(marker) },
+                       "the old shop's print was announced")
+    }
+
     // ── The shop, planted ──────────────────────────────────────────────────
 
     /// A shop written everywhere a real one lands, with `marker` in every
@@ -522,6 +595,11 @@ final class Hold: @unchecked Sendable {
     }
 }
 
+/// The hold a closure should use, set after it was made.
+final class HoldBox: @unchecked Sendable {
+    var current: Hold?
+}
+
 /// Spotlight, as what it holds: the jobs indexed, until everything is
 /// deleted. `beforeWrite` runs as an index is about to write (a race test
 /// holds it there).
@@ -537,7 +615,8 @@ final class MarkedIndex: JobIndex, @unchecked Sendable {
     func holds(_ needle: String) -> Bool { titles.contains { $0.contains(needle) } }
 }
 
-/// A Mac whose `GET /api/store` answer is held until the test lets it go.
+/// A Mac whose `GET /api/store` (and `/api/queue`) answer is held until the
+/// test lets it go.
 final class HeldMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var store: [String: JSONValue] = [:]
     nonisolated(unsafe) static var hold = Hold()
@@ -555,6 +634,18 @@ final class HeldMac: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
     override func startLoading() {
         let path = request.url?.path ?? ""
+        if request.httpMethod == "GET", path == "/api/queue" {
+            Task { [self] in
+                await Self.hold.once()
+                Self.answered = true
+                let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                                               headerFields: ["Content-Type": "application/json"])!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data("[]".utf8))
+                client?.urlProtocolDidFinishLoading(self)
+            }
+            return
+        }
         guard request.httpMethod == "GET", path == "/api/store" else {
             let response = HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
