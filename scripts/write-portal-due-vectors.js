@@ -64,12 +64,47 @@ const CASES = [
   { name: 'a currency code the app does not know: the client\'s, then the shop\'s', settings: SAR,
     order: job({ currency: 'XYZ', clientId: 'C-SAR' }), for: { kind: 'balance', minor: 100000, code: 'SAR' } },
   { name: '0.29 is 29 halalas, not 28', settings: SAR, order: job({ price: 0.29 }), for: { kind: 'balance', minor: 29, code: 'SAR' } },
+  // CASH still owed (the #3044 money review): gift cards, credit notes and carried credits settle a job too
+  { name: 'a gift card covering the whole job: none (the job reads paid)', settings: SAR,
+    order: job({ giftCardDiscount: 1000 }), for: null },
+  { name: 'a gift card covering part, part paid: the cash left', settings: SAR,
+    order: job({ giftCardDiscount: 200, paidAmount: 300 }), for: { kind: 'balance', minor: 50000, code: 'SAR' } },
+  { name: 'a 300 credit note and 700 paid: none (the job reads paid)', settings: SAR,
+    order: job({ creditNotes: [{ id: 'CN-1', amount: 300 }], paidAmount: 700 }), for: null },
+  { name: 'a 300 credit note, nothing paid: 700', settings: SAR,
+    order: job({ creditNotes: [{ id: 'CN-1', amount: 300 }] }), for: { kind: 'balance', minor: 70000, code: 'SAR' } },
+  { name: 'a 400 credit carried in from a voided invoice: 600', settings: SAR,
+    order: job({ id: 'J', carriedFrom: { jobId: 'V', amount: 400, currency: 'SAR', id: 'c1', at: '2026-11-02' } }),
+    orders: [{ id: 'V', status: 'completed', price: 400, paidAmount: 400, paidAt: '2026-10-20', voidedAt: '2026-11-01T09:00:00.000Z' }],
+    for: { kind: 'balance', minor: 60000, code: 'SAR' } },
+  { name: 'a carried credit covering the whole job: none', settings: SAR,
+    order: job({ id: 'J', price: 400, carriedFrom: { jobId: 'V', amount: 400, currency: 'SAR', id: 'c1', at: '2026-11-02' } }),
+    orders: [{ id: 'V', status: 'completed', price: 400, paidAmount: 400, paidAt: '2026-10-20', voidedAt: '2026-11-01T09:00:00.000Z' }],
+    for: null },
+  { name: 'Kuwaiti dinars with a credit note: counted unrounded, in fils', settings: SAR,
+    order: job({ currency: 'KWD', price: 10.005, creditNotes: [{ id: 'CN-1', amount: 3.333 }] }), for: { kind: 'balance', minor: 6672, code: 'KWD' } },
+  { name: 'a negative paid figure is read as nothing paid', settings: SAR, order: job({ paidAmount: -50 }), for: { kind: 'balance', minor: 100000, code: 'SAR' } },
+  { name: 'a lower-case code on the job (kwd) is not a code the app knows: the shop\'s', settings: SAR,
+    order: job({ currency: 'kwd', price: 12.345 }), for: { kind: 'balance', minor: 1235, code: 'SAR' } },
+  // quotes: expiry and acceptance (review nits)
+  { name: 'a quote past its last day: none', settings: SAR, today: '2026-11-05', order: quote({ quoteExpiresAt: '2026-11-04' }), for: null },
+  { name: 'a quote on its last day: the deposit', settings: SAR, today: '2026-11-04', order: quote({ quoteExpiresAt: '2026-11-04' }),
+    for: { kind: 'deposit', minor: 30000, code: 'SAR' } },
+  { name: 'a quote with a last day but no today given: the deposit (expiry cannot be told)', settings: SAR,
+    order: quote({ quoteExpiresAt: '2026-11-04' }), for: { kind: 'deposit', minor: 30000, code: 'SAR' } },
+  { name: 'an accepted quote whose deposit is not yet paid: the deposit (the page links the deposit payment)', settings: SAR,
+    order: job({ status: 'pending', quoteAcceptedAt: '2026-11-04', cloudDeposit: 300 }), for: { kind: 'deposit', minor: 30000, code: 'SAR' } },
+  { name: 'an accepted quote whose deposit is paid: the balance', settings: SAR,
+    order: job({ status: 'pending', quoteAcceptedAt: '2026-11-04', cloudDeposit: 300, paidAmount: 300 }), for: { kind: 'balance', minor: 70000, code: 'SAR' } },
+  { name: 'a deposit larger than what is owed in cash: only what is owed', settings: SAR,
+    order: quote({ giftCardDiscount: 900 }), for: { kind: 'deposit', minor: 10000, code: 'SAR' } },
 ];
 
 const MINOR = [
   ['SAR', 0.29], ['SAR', 1.005], ['SAR', 100], ['SAR', 0.004], ['SAR', 0.0049999999999999994], ['SAR', 0.005], ['SAR', -12.5], ['SAR', -0.025], ['JPY', -2.5],
   ['KWD', 12.345], ['KWD', 0.0005], ['BHD', 1.1], ['OMR', 3], ['JOD', 0.001], ['TND', 2.5], ['IQD', 1000],
   ['JPY', 1500], ['JPY', 1499.5], ['KRW', 12000.4], ['EUR', 19.99], ['usd', 1.1], ['', 2], ['SAR', 'x'], ['SAR', null], ['SAR', ''], ['SAR', '12.50'], ['SAR', 1e300],
+  ['SAR', 1.115], ['kwd', 1.2345], ['SAR', '0x1F'], ['SAR', '1e3'], ['SAR', ' 5 '], ['SAR', '5.'], ['SAR', '.5'], ['SAR', '-3.25'], ['SAR', true],
 ];
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -77,18 +112,28 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 function build() {
   const vectors = CASES.map((c) => {
     const ctx = { settings: c.settings, clients: CLIENTS, orders: [] };
-    const got = R.dueFor(clone(c.order), ctx);
+    if (c.today) ctx.today = c.today;
+    const order = clone(c.order);
+    // A carried credit is read against the book it came from: the job and its voided source.
+    if (c.orders) ctx.orders = clone(c.orders).concat([order]);
+    const got = R.dueFor(order, ctx);
     if (JSON.stringify(got) !== JSON.stringify(c.for)) {
       throw new Error(`${c.name}: the rule answered ${JSON.stringify(got)}, the case is for ${JSON.stringify(c.for)}`);
     }
-    return { name: c.name, settings: c.settings, clients: CLIENTS, order: c.order, expect: got };
+    const v = { name: c.name, settings: c.settings, clients: CLIENTS, order: c.order, expect: got };
+    if (c.today) v.today = c.today;
+    if (c.orders) v.otherOrders = c.orders;
+    return v;
   });
   const minor = MINOR.map(([code, amount]) => ({ code, amount, digits: C.minorDigits(code), expect: C.toMinor(amount, code) }));
   return {
     about: 'lib/portal-refresh.js dueFor and lib/currencies.js toMinor (payments design rev 3, `due`). '
       + 'Written by scripts/write-portal-due-vectors.js from the JavaScript; do not edit by hand. '
       + '`expect` is the `due` published top-level beside customerEmail (never inside payload), or null for none. '
-      + 'minor = sign(x) * floor(|x| * 10^digits + 0.5) on the IEEE double (Swift: (abs(x) * scale).rounded()); 1.005 SAR is 100 because the double is 1.00499...; null for no number.',
+      + 'The amount is the CASH still owed: what is due, less credit notes, gift cards and credits carried in (otherOrders: the rest of the book, which a carry is read against), less what is paid; none when the job reads paid. '
+      + '`today` (when given) is the shop\'s local day, against a quote\'s quoteExpiresAt. '
+      + 'minor = sign(x) * round-half-away(|x| * 10^digits) on the IEEE double (Swift: (abs(x) * scale).rounded()); 1.005 SAR is 100 because the double is 1.00499...; '
+      + 'null for anything but a number or plain decimal text.',
     minorDigits: C.MINOR_DIGITS,
     vectors,
     minor,

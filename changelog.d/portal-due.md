@@ -1,0 +1,1 @@
+- Customer portal: the balance a customer is asked to pay now leaves out what a gift card, a credit note or a credit carried from a voided invoice already settled. A job covered by a gift card no longer shows a balance owing, and a voided invoice no longer asks for payment.

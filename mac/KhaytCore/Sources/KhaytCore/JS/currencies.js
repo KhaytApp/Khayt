@@ -64,7 +64,8 @@
    * is 1.00499…). Not `Math.round` on the signed value (it rounds -2.5 to -2), and not toFixed.
    */
   function toMinor(amount, code) {
-    if (amount === null || amount === undefined || amount === '' || typeof amount === 'boolean') return null;
+    // A number, or the plain decimal text of one ("12.50"); nothing else (no "0x1F", "1e3", " 5 ").
+    if (typeof amount === 'string' ? !/^-?\d+(\.\d+)?$/.test(amount) : typeof amount !== 'number') return null;
     const n = Number(amount);
     if (!Number.isFinite(n)) return null;
     const scaled = Math.abs(n) * Math.pow(10, minorDigits(code));

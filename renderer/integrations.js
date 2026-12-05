@@ -1360,7 +1360,7 @@ async function aiDraftReply(orderId) {
  *  it reads, and the five timeline words. */
 function buildPortalPayload(order) {
   return KhaytPortalRefresh.payloadFor(order, {
-    settings, clients, orders: printLog,
+    settings, clients, orders: printLog, today: localDateStr(),
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1388,7 +1388,7 @@ function republishPortalIfPublished(orderId) {
   // Still silent on a no: this fires on every status change, and a toast per
   // kanban drag would be its own bug.
   const req = KhaytPortalRefresh.requestFor(order, {
-    settings, clients, orders: printLog,
+    settings, clients, orders: printLog, today: localDateStr(),
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [

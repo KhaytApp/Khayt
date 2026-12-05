@@ -91,11 +91,7 @@
    * `ctx`: `{ settings }`, for the tax mode. Optional.
    */
   function cashDue(order, ctx) {
-    const gross = dueOf(order, ctx);
-    const credited = creditedOf(order, ctx);
-    const giftCard = numberOf(order && order.giftCardDiscount);
-    // A carry from a voided invoice (#2981) is tendered like a gift card: never cash taken here.
-    const carried = order ? carriedInOf(order, ctx) : 0;
+    const { gross, credited, giftCard, carried } = cashDueRaw(order, ctx);
     const round = (n) => Math.round(n * 100) / 100;
     const out = {
       gross: round(gross), credited: round(credited), giftCard: round(giftCard),
@@ -103,6 +99,20 @@
     };
     if (carried > 0) out.carried = round(carried);   // said only when there is one: the shape stays
     return out;
+  }
+
+  /**
+   * cashDue's figures UNROUNDED: `{ gross, credited, giftCard, carried, cash }`. For a figure that
+   * leaves the app in a currency's own minor units (the portal's `due`, counted in fils for a
+   * Kuwaiti dinar), where rounding to two places first would be wrong. cashDue is this, rounded.
+   */
+  function cashDueRaw(order, ctx) {
+    const gross = dueOf(order, ctx);
+    const credited = creditedOf(order, ctx);
+    const giftCard = numberOf(order && order.giftCardDiscount);
+    // A carry from a voided invoice (#2981) is tendered like a gift card: never cash taken here.
+    const carried = order ? carriedInOf(order, ctx) : 0;
+    return { gross, credited, giftCard, carried, cash: Math.max(0, gross - credited - giftCard - carried) };
   }
 
   /**
@@ -653,7 +663,7 @@
     return { removed, effects: [{ type: 'save' }, { type: 'render' }] };
   }
 
-  const api = { statusOf, isOutstanding, cashDue, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
+  const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
     logPaymentChange, paymentLogFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
