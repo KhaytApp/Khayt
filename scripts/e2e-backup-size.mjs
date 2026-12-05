@@ -34,13 +34,34 @@ try {
   // The app takes the day's first backup when it opens (renderer/app-exports.js maybeAutoBackup),
   // and a good copy already written today is KEPT (main.js hub:write-backup, Dec 3 review item 16).
   // So the day's copy is removed first: this checks the first backup of a day, at 30 MB.
+  //
+  // DETERMINISTIC (CI flake, Dec 5, run 47500542957): the app's boot backup is NOT awaited by
+  // anything (app-boot.js calls maybeAutoBackup and moves on). Clearing the folder while it was
+  // still on its way let it land AFTER the clear, so the 30 MB write below was, correctly, KEPT over
+  // that small good copy ({ kept: true }, "0.0 MB"). So: wait until the boot backup has LANDED —
+  // today's file is there and no atomic-write temp is left — and only then clear it. The app runs
+  // maybeAutoBackup once, at boot, so nothing writes the day's copy after that.
+  // And the day is the APP's local day (localDateStr, what main names the file by), never the
+  // UTC day: the two differ for hours either side of midnight in any zone but UTC.
   const backupsDir = path.join(userData, 'backups');
+  const appDay = await window.evaluate(() => localDateStr());
+  const dailyName = `${appDay}.json`;
+  const tempsLeft = () => fs.existsSync(backupsDir) && fs.readdirSync(backupsDir).some((f) => /\.tmp\.\d+\.\d+$/.test(f));
+  const autoBackupOn = await window.evaluate(() => !!(typeof settings !== 'undefined' && settings.autoBackup));
+  if (autoBackupOn) {
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline && !(fs.existsSync(path.join(backupsDir, dailyName)) && !tempsLeft())) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    say(fs.existsSync(path.join(backupsDir, dailyName)), `the app's own boot backup landed first (${dailyName})`);
+  }
   const clearToday = () => {
     if (!fs.existsSync(backupsDir)) return;
     for (const f of fs.readdirSync(backupsDir)) if (/^\d{4}-\d{2}-\d{2}\.json$/.test(f)) fs.unlinkSync(path.join(backupsDir, f));
   };
   await window.evaluate(async () => { if (typeof flushSave === 'function') await flushSave(); });
   clearToday();
+  say(!fs.existsSync(path.join(backupsDir, dailyName)) && !tempsLeft(), 'the day starts with no copy and nothing on its way');
   const r = await window.evaluate(async () => {
     if (typeof flushSave === 'function') await flushSave();
     const big = buildStoreSnapshot();
@@ -54,10 +75,10 @@ try {
   say(r.bytes > 20e6 && r.bytes < 50e6, 'the payload sits between the two old ceilings');
   say(r.res && r.res.ok !== false, 'a 30 MB store was accepted for backup');
 
-  // And it is really on disk, not merely reported.
-  const day = new Date().toISOString().split('T')[0];
-  const dir = path.join(userData, 'backups');
-  const onDisk = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.startsWith(day)) : [];
+  // And it is really on disk, not merely reported: the DAILY file of the app's own day (a manual
+  // backup's stamped name starts with the same day, so the name is matched whole).
+  const dir = backupsDir;
+  const onDisk = fs.existsSync(path.join(dir, dailyName)) ? [dailyName] : [];
   const size = onDisk.length ? fs.statSync(path.join(dir, onDisk[0])).size : 0;
   say(onDisk.length > 0, `a backup file was written (${onDisk.join(',') || 'none'})`);
   say(size > 20e6, `the file holds the whole store (${(size / 1e6).toFixed(1)} MB)`);

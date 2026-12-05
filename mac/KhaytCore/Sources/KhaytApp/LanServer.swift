@@ -1158,7 +1158,7 @@ final class LanServer {
     private func write(_ response: Response, method: String, to connection: NWConnection,
                        keepAlive: Bool = false) async throws {
         var lines = ["HTTP/1.1 \(response.status) \(Self.reason(response.status))"]
-        var headers = Self.connectionHeaders(response.headers, keepAlive: keepAlive)
+        var headers = Self.connectionHeaders(Self.cachePolicy(response.headers), keepAlive: keepAlive)
         headers["Content-Length"] = String(response.body.count)
         for (name, value) in headers.sorted(by: { $0.key < $1.key }) { lines.append("\(name): \(value)") }
         var data = Data((lines.joined(separator: "\r\n") + "\r\n\r\n").utf8)
@@ -1168,6 +1168,20 @@ final class LanServer {
                 if let error { cont.resume(throwing: error) } else { cont.resume() }
             })
         }
+    }
+
+    /// JSON from this Mac carries the shop's data — the whole book on
+    /// `/api/store` — so it is never kept by whatever asked for it: a phone's
+    /// URLCache wrote these to disk (iPhone #3029). `no-store` on every JSON
+    /// answer that says nothing of its own; a route that sets its own policy
+    /// keeps it, and pictures and pages are not JSON.
+    nonisolated static func cachePolicy(_ headers: [String: String]) -> [String: String] {
+        guard !headers.keys.contains(where: { $0.caseInsensitiveCompare("Cache-Control") == .orderedSame }),
+              let type = headers.first(where: { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame })?.value,
+              type.lowercased().hasPrefix("application/json") else { return headers }
+        var out = headers
+        out["Cache-Control"] = "no-store"
+        return out
     }
 
     /// `Connection` (and `Keep-Alive`) as this answer leaves the connection.

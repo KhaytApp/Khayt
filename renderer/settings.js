@@ -3528,6 +3528,7 @@ function renderCloudSettings() {
       // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
       // existing data untouched when it returns false, so do NOT save or report success.
       if (!replaceStoreFromSnapshot(r.store)) { toast(t('set.restore_error') || 'Restore failed — the file could not be read', 'error'); return; }
+      await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
       settings.cloud = Object.assign({}, settings.cloud, keepCloud, { lastServerRev: r.rev }); // keep this device's token/login
       saveAll();
       initialRender();
@@ -6470,6 +6471,7 @@ async function openOffsiteRestoreModal() {
       const data = safeJsonParse(got.json);
       await forgetCloudServerView();
       if (!replaceStoreFromSnapshot(data)) { toast(t('set.restore_error'), 'error'); return false; }
+      await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
       saveAll();
       initialRender();
       loadSettingsIntoForm();
@@ -6550,6 +6552,7 @@ async function openRestoreBackupModal() {
       // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
       // existing data untouched when it returns false, so do NOT save or report success.
         if (!replaceStoreFromSnapshot(data)) { toast(t('set.restore_error') || 'Restore failed — the backup could not be read', 'error'); return false; }
+        await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
         saveAll();
         initialRender();
         loadSettingsIntoForm();
@@ -6629,6 +6632,7 @@ async function openRestorePointsModal() {
       // existing data untouched when it returns false, so do NOT save or report success.
         const point = safeJsonParse(json);
         if (!replaceStoreFromSnapshot(point)) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
+        await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
         saveAll(); initialRender(); loadSettingsIntoForm(); applyTheme(settings.theme); i18n.set(settings.lang); refreshCurrencyLabels();
         if (!sayToSetAgain(point) && !(Array.isArray(point && point.__refused) && point.__refused.length)) toast(t('set.restore_success') || 'Restored', 'success');
         modal.querySelector('.modal-close')?.click();
@@ -6655,6 +6659,7 @@ async function applyCloudSnapshotRestore(store) {
       // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
       // existing data untouched when it returns false, so do NOT save or report success.
   if (!replaceStoreFromSnapshot(store)) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
+  await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
   settings.cloud = Object.assign({}, settings.cloud, keepCloud);
   saveAll();
   initialRender();
@@ -6945,6 +6950,7 @@ async function importData(file) {
       // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
       // existing data untouched when it returns false, so do NOT save or report success.
       if (!replaceStoreFromSnapshot(data)) { toast(t('set.import_error') || t('set.restore_error') || 'Import failed — that file is not a Khayt backup', 'error'); return; }
+      await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
       saveAll();
       initialRender();
       loadSettingsIntoForm();
@@ -6969,6 +6975,7 @@ async function clearAppDataForReset() {
   settings = defaultSettings();
   settings.firstRun = true;
   settings.firstRunDone = false;
+  await giveReplacedBookAnId();   // a reset is a new book: no connector yes carries over
   saveAll();
 }
 

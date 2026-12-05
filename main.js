@@ -8430,10 +8430,10 @@ ipcMain.handle('hub:cloud-verify-email', async (_e, { url, email, code } = {}) =
 });
 
 // Customer portal: publish/unpublish an owner-curated (plaintext) item; list actions.
-ipcMain.handle('hub:cloud-publish', async (_e, { url, shopId, token, pubToken, kind, payload, customerEmail, intakeId } = {}) => {
+ipcMain.handle('hub:cloud-publish', async (_e, { url, shopId, token, pubToken, kind, payload, customerEmail, intakeId, due } = {}) => {
   try {
     token = cloudToken(token, url);
-    return { ok: true, ...(await cloudClient.publishPortal(url, shopId, token, pubToken, kind, payload, customerEmail, intakeId)) };
+    return { ok: true, ...(await cloudClient.publishPortal(url, shopId, token, pubToken, kind, payload, customerEmail, intakeId, due)) };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
@@ -8837,22 +8837,71 @@ ipcMain.handle('hub:plugin-reviewed', async (_e, manifests) => {
   }
   return out;
 });
-ipcMain.handle('hub:plugin-send', async (_e, req) => {
-  if (!CONNECTORS_ON) return { ok: false, refused: 'off' };
+// THIS COMPUTER'S confirmation before a connector's first send (v1.1, gap 3): kept in userData,
+// never the book, per SHOP and per connector (lib/plugin-manifest.js connectorShopKey), keeping
+// the grant it said yes to; it holds while the connector asks for no more (grantWithin), as on
+// the Mac. The handlers decide with what is ON DISK (lib/main/connector-ipc.js), so nothing the
+// window says can stand in for the shop's yes, and nothing leaves this computer until it has
+// confirmed (Dev Hub (a)).
+const ConnectorConfirmations = require('./lib/main/connector-confirmations');
+const connectorConfirmations = ConnectorConfirmations.createConfirmations({
+  file: path.join(app.getPath('userData'), 'connector-confirmations.json'),
+});
+const BOOK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const connectorIpc = require('./lib/main/connector-ipc').createConnectorIpc({
+  on: CONNECTORS_ON,
+  readDisk: () => readStoreDecryptedFromDisk(),
+  updateStoreOnDisk: (mutate) => updateStoreOnDisk(mutate),
+  confirmations: connectorConfirmations,
+  pluginSend,
+  isAllowedExternalUrl: (url) => isAllowedExternalUrl(url),
+  // outbound-exempt: browser — hands the address to the person's own browser
+  openExternal: (url) => shell.openExternal(url),
+  newId: () => require('crypto').randomUUID(),
+});
+
+/** Which installed connectors this computer has confirmed: { [id]: true|false }. */
+ipcMain.handle('hub:connector-confirmed', async () => connectorIpc.confirmed());
+/** Send / Confirm on this computer: { id, grant } — the grant the sheet showed. */
+ipcMain.handle('hub:connector-confirm', async (_e, req) => connectorIpc.confirm(req));
+ipcMain.handle('hub:plugin-send', async (_e, req) => connectorIpc.send(req));
+
+/**
+ * The window REPLACED the book (an import, a restore it ran, a reset): the book on disk gets the
+ * id that book came with when it has a valid one, else a fresh one, written by MAIN. A window
+ * save never changes a valid id on disk (lib/store-io.js keepBookIdFromDisk), so this is the one
+ * way it changes, and only when the book itself was replaced. Returns the id now on disk.
+ *
+ * Any valid UUID the window passes is taken, unchecked against the snapshot it came from (main
+ * does not hold that snapshot). Under the connector threat model (lib/main/connector-ipc.js) the
+ * window is trusted: one that is not could name another shop's id and inherit that shop's yeses
+ * on this computer, but it could equally confirm any connector outright, so checking here would
+ * close nothing. Main still decides every send from the disk.
+ *
+ * If the write fails, main CLEARS the id instead (the safe direction: the book's connectors ask
+ * again), so a failed replace never leaves the previous shop's id on the new book.
+ */
+ipcMain.handle('hub:replace-book-id', async (_e, candidate) => {
   try {
-    const r = req && typeof req === 'object' ? req : {};
-    const disk = readStoreDecryptedFromDisk();
-    const entry = ((disk && disk.settings && disk.settings.plugins) || []).find((p) => p && p.id === r.id);
-    const trigger = r.action ? { action: String(r.action) } : { event: String(r.event || '') };
-    const out = await pluginSend.send({ entry, trigger, records: r.records || {}, delivery: r.delivery, settings: disk && disk.settings });
-    if (out.ok && out.method === 'OPEN') {
-      if (!isAllowedExternalUrl(out.url)) return { ok: false, refused: 'url' };
-      // outbound-exempt: browser — hands the address to the person's own browser
-      await shell.openExternal(out.url);
-    }
-    return out;
+    const id = typeof candidate === 'string' && BOOK_ID_RE.test(candidate) ? candidate.toLowerCase() : require('crypto').randomUUID();
+    const next = await updateStoreOnDisk((cur) => {
+      const st = (cur && cur.settings) || {};
+      if (st.bookId === id) return cur;
+      return { ...cur, settings: { ...st, bookId: id } };
+    });
+    return { ok: true, bookId: (next && next.settings && next.settings.bookId) || id };
   } catch (e) {
-    return { ok: false, error: String((e && e.message) || e) };
+    let cleared = false;
+    try {
+      await updateStoreOnDisk((cur) => {
+        const st = (cur && cur.settings) || {};
+        if (st.bookId === undefined) return cur;
+        const { bookId: _gone, ...rest } = st;
+        return { ...cur, settings: rest };
+      });
+      cleared = true;
+    } catch (_) { /* the window's save clears it too: it sends bookId null */ }
+    return { ok: false, cleared, error: String((e && e.message) || e) };
   }
 });
 

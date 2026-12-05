@@ -1,0 +1,1 @@
+- Library Health: a "Looks the same" pair that is not really a duplicate (a left and a right part) can be marked Not duplicates, and stops being listed; Show dismissed look-alikes lists them, with They are duplicates after all to take it back. It travels with the models to every computer of the shop.

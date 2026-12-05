@@ -8905,6 +8905,8 @@ public actor KhaytEngine {
         // The manager phone's routes (manager-routes-contract.md, Dec 3).
         "orderPayment", "orderQuoteShared", "orderShip", "orderShipped", "careTask", "supplierCreate",
         "waitingTake",
+        // Import once (lib/import-once.js): a phone's job, created as the owner approves it.
+        "orderImport",
     ]
 
     /// A printer's recent ENDED prints from its own history and camera folder
