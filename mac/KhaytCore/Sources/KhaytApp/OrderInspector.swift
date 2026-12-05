@@ -407,6 +407,15 @@ struct JobDetail: View {
             // came in and when; then refund it, carry it to a job, or invoice
             // again — until nothing is owed back. Carried beyond what was owed
             // back (two computers), it says so and offers Fix.
+            // The customer's page the cloud refused five times running: the
+            // desktop's line, word for word (jp.portal_not_updated, Figma p31
+            // G 319:243). Cleared by a publish that goes through.
+            if shop.portalPageNotUpdated(job.id) {
+                Label(shop.words.callIt("jp.portal_not_updated"), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if job.paidAfterVoid != nil || job.carryExcess > 0.004 {
                 VStack(alignment: .leading, spacing: 4) {
                     // Paid before the void, then what came in after it -

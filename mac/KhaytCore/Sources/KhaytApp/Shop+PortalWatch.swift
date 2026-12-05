@@ -87,6 +87,7 @@ extension Shop {
         guard !portalWatchBusy, let engine, source.build != nil, portalReachable else { return }
         if let notBefore = portalWatchNotBefore, now < notBefore { return }
         if let last = portalWatchedAt, now.timeIntervalSince(last) < Self.portalWatchMinGap { return }
+        if cloudRoleCanWrite { await drainPortalRepublish(now: now) }
         let waiting = Self.portalJobsToWatch(orderRows)
         guard !waiting.isEmpty else { return }
         portalWatchBusy = true

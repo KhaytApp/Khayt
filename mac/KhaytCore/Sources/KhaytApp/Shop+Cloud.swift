@@ -399,6 +399,13 @@ extension Shop {
                     "role": .string(session.role),
                 ])
                 root["settings"] = .object(settings)
+                // A refusal may have been the sign-in that just ran out: every
+                // page the cloud refused is owed one fresh try (republishAfterSignIn).
+                for r in Self.rows(root, "printLog") {
+                    guard case .object(let o) = r, let id = Self.recordId(r),
+                          let fields = PortalRepublish.afterSignIn(o) else { continue }
+                    StoreWriter.changeRecord(&root, collection: "printLog", id: id) { fields.apply(to: &$0) }
+                }
             }
 
             cloudDek = dek

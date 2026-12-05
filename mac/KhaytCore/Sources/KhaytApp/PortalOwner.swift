@@ -470,15 +470,49 @@ extension Shop {
     /// shipped, a tracking update, a payment — as the desktop's
     /// `order-flows.js` does after each. Nothing when the job owes nothing
     /// (`requestFor` decides: published, connected, trial allows).
-    func republishPortalIfPublished(_ id: Order.ID) async {
-        guard let engine, let raw = portalRecord(id) else { return }
+    @discardableResult
+    func republishPortalIfPublished(_ id: Order.ID, quiet: Bool = false) async -> Bool {
+        guard let engine, let raw = portalRecord(id) else { return false }
         let settings = settingsDict
         guard let portal = try? await engine.portalRefresh(
             order: .object(raw), settings: settings, clients: clientRows,
             shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
             shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
-            stages: portalStages, orders: orderRows, today: Self.localDay(), now: Date()) else { return }
-        await refresh(portal)
+            stages: portalStages, orders: orderRows, today: Self.localDay(), now: Date()) else {
+            // Nothing to publish now (unpublished, cloud off): nothing is owed either.
+            if let token = Self.plainString(raw["trackingToken"]) { await keepRepublish(token, PortalRepublish.settled) }
+            return false
+        }
+        return await refresh(portal, quiet: quiet)
+    }
+
+    /// The portal look's share of republishing (`renderer/portal-watch.js`):
+    /// a failed republish whose wait is over is tried again, and a published
+    /// quote whose last day has passed is republished ONCE per expiry date so
+    /// its deposit comes off the page and the `due`. Quiet: the job page says
+    /// a page the cloud refused for good.
+    func drainPortalRepublish(now: Date = Date()) async {
+        let nowMs = now.timeIntervalSince1970 * 1000
+        let owed = orderRows.compactMap { r -> String? in
+            if case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs) { return Self.recordId(r) }
+            return nil
+        }
+        for id in owed { await republishPortalIfPublished(id, quiet: true) }
+        let expired = PortalRepublish.expiredQuotes(orderRows, today: Self.localDay(now)).compactMap { r -> (String, String)? in
+            guard case .object(let o) = r, let id = Self.recordId(r), let day = Self.plainString(o["quoteExpiresAt"]) else { return nil }
+            // A quote already owed a retry waits for it, through the same backoff;
+            // one the cloud refused (given up) is not asked again here (portal-watch.js).
+            if o["portalRepublishOwed"] == .bool(true) || o["portalRepublishGaveUp"] == .bool(true) { return nil }
+            return (id, day)
+        }
+        guard let build = source.build else { return }
+        for (id, day) in expired where await republishPortalIfPublished(id, quiet: true) {
+            // lock: system — the page went up without the deposit; owed once per expiry date.
+            _ = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
+                r["portalExpiryPublished"] = .string(day)
+            }
+            await load(source)
+        }
     }
 
     /// A portal failure in words a shop can act on.

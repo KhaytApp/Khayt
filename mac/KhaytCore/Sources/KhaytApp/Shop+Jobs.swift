@@ -2447,9 +2447,17 @@ extension Shop {
     /// finished and the book says so. But a stale page is the failure mode this
     /// whole refusal existed to prevent — a customer reading "Printing" about a
     /// job that was collected yesterday — so it is said out loud.
+    ///
+    /// The outcome is KEPT on the job (`PortalRepublish`, the lib's rules): a
+    /// failure is owed again on a growing wait, five refusals running stop it
+    /// and mark the job, a success clears it all. Before this a failed
+    /// republish was said once and lost (#85). `quiet`: a retry from the
+    /// portal look, which says nothing per try (the job page says a give-up).
     @discardableResult
-    func refresh(_ portal: PortalRefresh) async -> Bool {
+    func refresh(_ portal: PortalRefresh, quiet: Bool = false) async -> Bool {
         guard let engine else { return false }
+        var status: Int?
+        defer { _ = status }
         do {
             var cloud: [String: JSONValue] = [:]
             if case .object(let c)? = settingsDict["cloud"] { cloud = c }
@@ -2464,17 +2472,44 @@ extension Shop {
                 baseUrl: Self.plainString(cloud["url"]) ?? "",
                 shopId: Self.plainString(cloud["shopId"]) ?? "",
                 token: token, engine: engine)
-            moveNotices.append(words.callIt("mac.portal_refreshed"))
+            if !quiet { moveNotices.append(words.callIt("mac.portal_refreshed")) }
+            await keepRepublish(portal.pubToken, PortalRepublish.settled)
             return true
         } catch let failure as PortalClient.Failure {
-            moveProblem = words.callIt("mac.portal_failed") + " "
-                + (failure.errorDescription ?? String(describing: failure))
+            if case .refused(let code, _) = failure { status = code }
+            if !quiet {
+                moveProblem = words.callIt("mac.portal_failed") + " "
+                    + (failure.errorDescription ?? String(describing: failure))
+            }
         } catch let locked as Secrets.Failure {
-            moveProblem = words.callIt("mac.portal_failed") + " " + locked.description
+            if !quiet { moveProblem = words.callIt("mac.portal_failed") + " " + locked.description }
         } catch {
-            moveProblem = words.callIt("mac.portal_failed") + " " + self.said(error)
+            if !quiet { moveProblem = words.callIt("mac.portal_failed") + " " + self.said(error) }
+        }
+        if let raw = orderRows.lazy.compactMap({ r -> [String: JSONValue]? in
+            if case .object(let o) = r, o["trackingToken"] == .string(portal.pubToken) { return o }; return nil
+        }).first {
+            await keepRepublish(portal.pubToken,
+                                PortalRepublish.failed(raw, status: status, nowMs: Date().timeIntervalSince1970 * 1000))
         }
         return false
+    }
+
+    /// The republish fields onto the job published under `pubToken`, written
+    /// only when they change something (a settled job with nothing owed is
+    /// not touched, so a plain republish does not bump its rev).
+    func keepRepublish(_ pubToken: String, _ fields: PortalRepublish.Fields) async {
+        guard let build = source.build, !pubToken.isEmpty,
+              let id = orderRows.lazy.compactMap({ r -> String? in
+                  if case .object(let o) = r, o["trackingToken"] == .string(pubToken),
+                     fields.changes(o) { return Self.recordId(r) }
+                  return nil
+              }).first else { return }
+        // lock: system — what the cloud answered a page, kept so it is tried again.
+        let wrote = (try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
+            fields.apply(to: &r)
+        }) != nil
+        if wrote { await load(source) }
     }
 
     @discardableResult
@@ -3097,6 +3132,12 @@ extension Shop {
                     self.moveNotices = [partial]
                 }
                 await self.load(self.source)
+                // An undo puts a job's figures back: a void, a credit note, a
+                // carry, a price. Its customer's page and `due` follow, as the
+                // edit's own republish did (#85). `requestFor` decides: a job
+                // that was never published is left alone.
+                let jobs = Set(snapshot.filter { $0.collection == "printLog" }.map(\.id))
+                for id in jobs.sorted() { await self.republishPortalIfPublished(id) }
                 return outcome.redo
             } catch {
                 self.moveProblem = self.said(error)
