@@ -4466,5 +4466,12 @@
  "mac.inv_print_again": "Imprimir de novo",
  "mac.inv_credit_up_to": "{title} (até {amount})",
  "mac.plg_sends_key": "Seu {name} (a chave em si nunca é exibida)",
- "mac.plg_what_unavailable": "Os detalhes deste conector não estão disponíveis agora."
+ "mac.plg_what_unavailable": "Os detalhes deste conector não estão disponíveis agora.",
+ "mac.lh_not_dups": "Não são duplicados",
+ "mac.lh_dups_after_all": "São duplicados, afinal",
+ "mac.lh_said_not_dups": "Você disse que não são duplicados",
+ "mac.lh_show_dismissed_one": "Mostrar {n} semelhante descartado",
+ "mac.lh_show_dismissed": "Mostrar {n} semelhantes descartados",
+ "mac.lh_hide_dismissed_one": "Ocultar {n} semelhante descartado",
+ "mac.lh_hide_dismissed": "Ocultar {n} semelhantes descartados"
 }

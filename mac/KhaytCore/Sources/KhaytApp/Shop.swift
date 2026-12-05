@@ -3900,6 +3900,9 @@ final class Shop {
     var libraryHealthOpen = false
     /// The groups as last worked out; nil before the first check.
     var libraryHealthGroups: [LibraryHealth.Group]?
+    /// Look-alike clusters the shop said are not duplicates (item 17): hidden
+    /// from Library Health, listed under "Show dismissed look-alikes".
+    var libraryHealthDismissed: [[String]] = []
     /// A check or a fix is running.
     var libraryHealthBusy = false
     /// What the last fix had to say.

@@ -4466,5 +4466,12 @@
  "mac.inv_print_again": "Erneut drucken",
  "mac.inv_credit_up_to": "{title} (bis {amount})",
  "mac.plg_sends_key": "Ihr {name} (der Schlüssel selbst wird nie angezeigt)",
- "mac.plg_what_unavailable": "Die Details dieses Connectors sind gerade nicht verfügbar."
+ "mac.plg_what_unavailable": "Die Details dieses Connectors sind gerade nicht verfügbar.",
+ "mac.lh_not_dups": "Keine Duplikate",
+ "mac.lh_dups_after_all": "Doch Duplikate",
+ "mac.lh_said_not_dups": "Sie haben gesagt, dass dies keine Duplikate sind",
+ "mac.lh_show_dismissed_one": "{n} verworfenes ähnliches Modell zeigen",
+ "mac.lh_show_dismissed": "{n} verworfene ähnliche Modelle zeigen",
+ "mac.lh_hide_dismissed_one": "{n} verworfenes ähnliches Modell ausblenden",
+ "mac.lh_hide_dismissed": "{n} verworfene ähnliche Modelle ausblenden"
 }
