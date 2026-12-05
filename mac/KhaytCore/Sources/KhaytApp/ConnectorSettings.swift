@@ -15,6 +15,8 @@ struct ConnectorSettings: View {
     /// The open-file panel is for a `.khaytplugin` (developer mode), not a signed file.
     @State private var importingDev = false
     @AppStorage(DevConnectors.modeKey) private var devMode = false
+    /// The hidden setting that shows the switch (`DevConnectors.revealKey`).
+    @AppStorage(DevConnectors.revealKey) private var revealDev = false
     @State private var result: String?
     @State private var keys: [String: [String: String]] = [:]
     @State private var removing: ConnectorRow?
@@ -42,8 +44,12 @@ struct ConnectorSettings: View {
                 if let result { Text(result).font(.callout).foregroundStyle(.secondary) }
                 Spacer()
             }
-            Toggle(shop.words.callIt("plg.dev_mode"), isOn: $devMode)
-            Text(shop.words.callIt("plg.dev_hint")).font(.caption).foregroundStyle(.secondary)
+            // Developers only (item 25): shown when the hidden setting is on,
+            // or while developer mode itself is on so it can be turned off.
+            if revealDev || devMode || DevConnectors.revealed() {
+                Toggle(shop.words.callIt("plg.dev_mode"), isOn: $devMode)
+                Text(shop.words.callIt("plg.dev_hint")).font(.caption).foregroundStyle(.secondary)
+            }
         }
         .disabled(!mayWrite)
         .fileImporter(isPresented: $importing,
