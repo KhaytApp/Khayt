@@ -3365,6 +3365,14 @@ final class Shop {
     /// "Import once" (item 12, `Shop+ImportRequests`): the requests phones
     /// handed this Mac that wait for the owner, read from the sidecar.
     var importWaiting: [ImportRequests.Entry] = []
+    /// Decided requests whose not-taken changes the owner has not dismissed.
+    var importKept: [ImportRequests.Entry] = []
+    var reviewingImportKept = false
+    /// Prune the sidecar against the book on the next refresh: at launch, and
+    /// after every restore (a restore that lost a decision reopens it).
+    @ObservationIgnored var importPruneDue = true
+    /// Requests an Apply or a decline is deciding right now (by `Ref.id`).
+    @ObservationIgnored var importDeciding: Set<String> = []
     /// The request the sheet is showing (its device and id).
     var reviewingImport: ImportRequests.Ref?
     var importOnceProblem: String?

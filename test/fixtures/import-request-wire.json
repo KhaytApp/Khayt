@@ -64,7 +64,7 @@
   {
    "why": "after clearing (or pruning): 410 with the stub, so a late phone still clears",
    "route": "GET", "device": "D1", "id": "req-1",
-   "expect": {"status": 410, "has": ["\"pruned\":true", "\"taken\":[\"printLog:J1\"]"]}
+   "expect": {"status": 410, "has": ["\"status\":\"decided\"", "\"pruned\":true", "\"taken\":[\"printLog:J1\"]"]}
   }
  ]
 }

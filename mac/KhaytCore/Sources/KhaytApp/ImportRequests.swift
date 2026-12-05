@@ -42,6 +42,22 @@ enum ImportRequests {
         var note: String?
         /// The phone said it cleared this decision (`DELETE`).
         var cleared: Bool? = nil
+        /// A decision written BEFORE the book (#3052 review 1, 7): the stub
+        /// and the losses of one Apply, tagged with that Apply's run. Made
+        /// final once the book has committed — or, after a crash, by the next
+        /// prune, if the book holds what it took (its stamp); dropped if not.
+        var pending: Pending? = nil
+
+        struct Pending: Codable, Equatable, Sendable {
+            var run: String
+            var stub: JSONValue
+            var losses: [JSONValue]
+            var note: String?
+        }
+
+        /// Not-taken changes the owner has not dismissed: shown from here,
+        /// never aged out while they wait (#3052 review 1).
+        var keptLosses: [JSONValue] { lossesDismissed ? [] : losses }
 
         var waiting: Bool {
             if case .object(let s) = stub, case .string(let st)? = s["status"] { return st == "waiting" }
@@ -64,10 +80,21 @@ enum ImportRequests {
         storeURL.deletingLastPathComponent().appending(path: fileName)
     }
 
-    static func load(beside storeURL: URL) -> File {
-        guard let data = try? Data(contentsOf: url(beside: storeURL)),
-              let file = try? JSONDecoder().decode(File.self, from: data) else { return File() }
-        return file
+    /// The sidecar could not be read. It has been moved aside (kept, never
+    /// overwritten); nothing is written until it is read again.
+    struct Unreadable: Error, Equatable { let movedTo: URL? }
+
+    /// The sidecar, or an empty one when there is none. One that is THERE but
+    /// does not decode is moved aside and refused (#3052 review 6): read as
+    /// empty, the next request would have written over every waiting one.
+    static func load(beside storeURL: URL) throws -> File {
+        let at = url(beside: storeURL)
+        guard let data = try? Data(contentsOf: at) else { return File() }
+        if let file = try? JSONDecoder().decode(File.self, from: data) { return file }
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let aside = at.deletingLastPathComponent().appending(path: "import-requests.unreadable-\(stamp).json")
+        let moved = (try? FileManager.default.moveItem(at: at, to: aside)) != nil
+        throw Unreadable(movedTo: moved ? aside : nil)
     }
 
     static func save(_ file: File, beside storeURL: URL) throws {
@@ -164,15 +191,57 @@ enum ImportRequests {
         return (next, 204, "")
     }
 
-    /// The decision written into the entry, after the owner's Apply has committed.
+    /// The decision written into the entry — ONLY if it still waits, with no
+    /// other Apply's decision pending: a compare-and-set, so a second Apply
+    /// (or a decline racing one) is "already decided", never an overwrite
+    /// (#3052 review 2). Nil when it was not written.
     static func decided(_ file: File, requestId: String, device: String, stub: JSONValue,
-                        losses: [JSONValue], note: String?) -> File {
+                        losses: [JSONValue], note: String?) -> File? {
+        guard let i = file.entries.firstIndex(where: { $0.device == device && $0.requestId == requestId }),
+              file.entries[i].waiting, file.entries[i].pending == nil else { return nil }
         var next = file
-        guard let i = next.entries.firstIndex(where: { $0.device == device && $0.requestId == requestId }) else { return next }
         next.entries[i].stub = stub
         next.entries[i].losses = losses
         next.entries[i].lossesDismissed = false
         next.entries[i].note = note.map { String(ImportOnce.stripBidi($0).prefix(280)) }
+        return next
+    }
+
+    /// An Apply's decision, written before the book: only on a request that
+    /// still waits, and only over a pending decision of the SAME run (the
+    /// book's write works the change out again when the book moved).
+    static func pendingDecided(_ file: File, ref: Ref, run: String, stub: JSONValue,
+                               losses: [JSONValue], note: String?) -> File? {
+        guard let i = file.entries.firstIndex(where: { $0.device == ref.device && $0.requestId == ref.requestId }),
+              file.entries[i].waiting, file.entries[i].pending.map({ $0.run == run }) ?? true else { return nil }
+        var next = file
+        next.entries[i].pending = Entry.Pending(run: run, stub: stub, losses: losses,
+                                                note: note.map { String(ImportOnce.stripBidi($0).prefix(280)) })
+        return next
+    }
+
+    /// The pending decision of `run` made final (the book committed), or
+    /// dropped (`keep: false`: the book's write did not happen).
+    static func settle(_ file: File, ref: Ref, run: String, keep: Bool) -> File? {
+        guard let i = file.entries.firstIndex(where: { $0.device == ref.device && $0.requestId == ref.requestId }),
+              let p = file.entries[i].pending, p.run == run else { return nil }
+        var next = file
+        next.entries[i].pending = nil
+        if keep {
+            next.entries[i].stub = p.stub
+            next.entries[i].losses = p.losses
+            next.entries[i].lossesDismissed = false
+            next.entries[i].note = p.note
+        }
+        return next
+    }
+
+    /// The owner has seen what was not taken from one request.
+    static func dismissedLosses(_ file: File, ref: Ref) -> File {
+        var next = file
+        if let i = next.entries.firstIndex(where: { $0.device == ref.device && $0.requestId == ref.requestId }) {
+            next.entries[i].lossesDismissed = true
+        }
         return next
     }
 
@@ -182,19 +251,68 @@ enum ImportRequests {
     static func pruned(_ file: File, root: [String: JSONValue], now: Double) -> (file: File, reopened: [String]) {
         var keep: [Entry] = []
         var reopened: [String] = []
-        for e in file.entries {
+        for e0 in file.entries {
+            var e = e0
+            // A decision written before a book write that may or may not have
+            // landed (a crash between them, #3052 review 7): final when the
+            // book holds what it took, dropped when it does not.
+            if let p = e.pending {
+                var stamp: JSONValue?
+                if case .object(let s) = p.stub { stamp = s["stamp"] }
+                let landed = !ImportOnce.stampLost(root: root, stamp: stamp)
+                e = settle(File(entries: [e]), ref: Ref(device: e.device, requestId: e.requestId),
+                           run: p.run, keep: landed)?.entries.first ?? e
+            }
             guard !e.waiting else { keep.append(e); continue }
             var obj: [String: JSONValue] = ["request": e.request, "stub": e.stub]
             obj["stampOkSince"] = e.stampOkSince.map(JSONValue.number) ?? .null
             let out = ImportOnce.prune(entries: [.object(obj)], root: root, now: now)
-            guard case .object(let after)? = out.entries.first else { continue }   // the stub's year is up
+            guard case .object(let after)? = out.entries.first else {
+                // The stub's year is up — but not-taken changes the owner has
+                // not dismissed stay until they are (#3052 review 1).
+                if !e.keptLosses.isEmpty { keep.append(e) }
+                continue
+            }
             var n = e
             n.request = after["request"] ?? .null
             n.stub = after["stub"] ?? e.stub
             if case .number(let since)? = after["stampOkSince"] { n.stampOkSince = since } else { n.stampOkSince = nil }
-            if !out.reopened.isEmpty { reopened.append(e.requestId) }
+            if !out.reopened.isEmpty {
+                if case .object(let s) = n.stub, s["keysOnly"] == .bool(true) {
+                    // The restore lost what was taken, and the phone has
+                    // already cleared its copy: nothing is left to decide.
+                    // The decision stands (its stamp dropped, so it is not
+                    // reopened again) and the lost keys are listed for the
+                    // owner as lost in the restore (#3052 review 3).
+                    n = lostInRestore(e)
+                } else {
+                    reopened.append(e.requestId)
+                }
+            }
             keep.append(n)
         }
         return (File(entries: keep), reopened)
+    }
+
+    /// A decided entry whose taken changes a restore lost, the phone's copy
+    /// already cleared: decided as it was, every taken key kept as a loss.
+    static func lostInRestore(_ e: Entry) -> Entry {
+        var n = e
+        guard case .object(var s) = e.stub else { return n }
+        var lost: [JSONValue] = []
+        if case .array(let taken)? = s["taken"] {
+            for case .string(let key) in taken {
+                let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
+                lost.append(.object(["key": .string(key), "collection": .string(parts.first ?? ""),
+                                     "id": .string(parts.count > 1 ? parts[1] : key),
+                                     "reason": .string("lost_in_restore"), "phone": .null, "deleted": .bool(false),
+                                     "title": .string(key)]))
+            }
+        }
+        s["stamp"] = .null
+        n.stub = .object(s)
+        n.losses = e.losses + lost
+        n.lossesDismissed = lost.isEmpty ? e.lossesDismissed : false
+        return n
     }
 }

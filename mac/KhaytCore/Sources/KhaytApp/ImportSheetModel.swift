@@ -14,8 +14,9 @@ import KhaytCore
 ///     so Apply refuses a record that moved after the sheet was drawn;
 ///   - the per-group shortcut ticks the phone's PLAIN fields: never a money
 ///     field, never the status, never a payment, never a removal;
-///   - a payment is recorded only with an amount the owner typed (above zero)
-///     and a day the owner confirmed.
+///   - a payment is recorded only with an amount the owner typed (above zero,
+///     in the app's own number field: `Money.digits`, as the payment sheet)
+///     and a day the owner confirmed — a real day, not after today.
 struct ImportSheetModel: Equatable {
 
     struct Field: Equatable, Identifiable {
@@ -72,8 +73,10 @@ struct ImportSheetModel: Equatable {
         var create = false
         var remove = false
         var pay = false
-        var amount = ""
-        var day = ""
+        /// Typed in the payment sheet's own number field (`Money.digits`).
+        var amount: Double = 0
+        /// Picked, never typed: a real day, the picker capped at today.
+        var day: Date?
     }
 
     var rows: [Row] = []
@@ -85,7 +88,7 @@ struct ImportSheetModel: Equatable {
         for r in rows where r.untakeable == nil {
             var t = Ticks()
             if r.kind == "new" { t.create = r.defaultTick }
-            if let pay = r.payment { t.day = pay.day ?? "" }
+            if let pay = r.payment { t.day = pay.day.flatMap(Self.date) }
             ticks[r.key] = t
         }
     }
@@ -136,27 +139,42 @@ struct ImportSheetModel: Equatable {
         ticks[key] = t
     }
 
-    /// The amount typed, as a number above zero, or nil.
-    static func amount(_ typed: String) -> Double? {
-        let plain = typed.trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "٫", with: ".").replacingOccurrences(of: ",", with: ".")
-        let western = String(plain.unicodeScalars.map { s -> Character in
-            if (0x0660...0x0669).contains(s.value) { return Character(String(s.value - 0x0660)) }
-            if (0x06F0...0x06F9).contains(s.value) { return Character(String(s.value - 0x06F0)) }
-            return Character(s)
-        })
-        guard let n = Double(western), n.isFinite, n > 0 else { return nil }
-        return n
+    /// The shop's calendar, as `Shop.localDay` reads a day.
+    static var calendar: Calendar { Calendar.current }
+
+    /// A `YYYY-MM-DD` that is a real day on the calendar (not 2026-13-45), as a date.
+    static func date(_ s: String) -> Date? {
+        guard s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return nil }
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        var c = DateComponents(); c.year = p[0]; c.month = p[1]; c.day = p[2]; c.hour = 12
+        guard let d = calendar.date(from: c) else { return nil }
+        let back = calendar.dateComponents([.year, .month, .day], from: d)
+        return back.year == p[0] && back.month == p[1] && back.day == p[2] ? d : nil
     }
 
-    static func isDay(_ s: String) -> Bool {
-        s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
+    /// Is `s` a real calendar day?
+    nonisolated static func realDay(_ s: String) -> Bool {
+        guard s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return false }
+        let p = s.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, (1...12).contains(p[1]), p[2] >= 1 else { return false }
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        var c = DateComponents(); c.year = p[0]; c.month = p[1]
+        guard let first = cal.date(from: c), let days = cal.range(of: .day, in: .month, for: first) else { return false }
+        return days.contains(p[2])
     }
 
-    /// Is a payment tick complete — an amount above zero and a real day?
-    func paymentReady(_ key: String) -> Bool {
+    /// A date as the book keeps a day.
+    static func day(_ d: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    /// Is a payment tick complete — an amount above zero and a day not after today?
+    func paymentReady(_ key: String, today: Date = Date()) -> Bool {
         guard let t = ticks[key], t.pay else { return true }
-        return Self.amount(t.amount) != nil && Self.isDay(t.day)
+        guard t.amount.isFinite, t.amount > 0, let d = t.day else { return false }
+        return Self.day(d) <= Self.day(today)
     }
 
     /// Every ticked payment is complete: Apply waits for that.
@@ -177,8 +195,8 @@ struct ImportSheetModel: Equatable {
             if t.status, r.status != nil { o["status"] = .bool(true) }
             if r.kind == "new", t.create { o["create"] = .bool(true) }
             if r.kind == "delete", t.remove { o["remove"] = .bool(true) }
-            if t.pay, r.payment != nil, let amount = Self.amount(t.amount), Self.isDay(t.day) {
-                var p: [String: JSONValue] = ["amount": .number(amount), "day": .string(t.day)]
+            if t.pay, r.payment != nil, t.amount.isFinite, t.amount > 0, let d = t.day {
+                var p: [String: JSONValue] = ["amount": .number(t.amount), "day": .string(Self.day(d))]
                 if let m = r.payment?.method { p["method"] = .string(m) }
                 o["payment"] = .object(p)
             }

@@ -63,12 +63,18 @@ struct ImportRequestSheet: View {
         } footer: {
             HStack {
                 if done == nil, loaded {
+                    // `working` is set BEFORE the task, so a second click finds
+                    // the buttons already off (#3052 review 2).
                     Button(w.callIt("import.dismiss_device"), role: .destructive) {
-                        Task { working = true; await shop.declineImports(fromDevice: ref.device); working = false
+                        guard !working else { return }
+                        working = true
+                        Task { await shop.declineImports(fromDevice: ref.device); working = false
                                if shop.importOnceProblem == nil { shop.reviewingImport = nil } }
                     }
                     Button(w.callIt("import.decline_all")) {
-                        Task { working = true; await shop.declineImport(ref, note: note); working = false
+                        guard !working else { return }
+                        working = true
+                        Task { await shop.declineImport(ref, note: note); working = false
                                if shop.importOnceProblem == nil { shop.reviewingImport = nil } }
                     }
                 }
@@ -77,8 +83,9 @@ struct ImportRequestSheet: View {
                     .keyboardShortcut(.cancelAction)
                 if done == nil, loaded, !model.rows.isEmpty {
                     Button(w.counting(model.tickedCount, "import.apply_n")) {
+                        guard !working else { return }
+                        working = true
                         Task {
-                            working = true
                             done = await shop.applyImport(ref, ticks: model.ticksJSON, notifyApps: notifyApps,
                                                           note: note.isEmpty ? nil : note)
                             working = false
@@ -199,10 +206,13 @@ struct ImportRequestSheet: View {
             Toggle(isOn: tick(r.key, \.pay)) {
                 HStack(spacing: 6) {
                     Text(w.callIt("import.record_payment"))
-                    TextField(Money.text(p.suggested, shop.currency), text: text(r.key, \.amount))
+                    // The payment sheet's own field and picker (`PaymentSheet`).
+                    TextField(Money.text(p.suggested, shop.currency), value: amount(r.key),
+                              format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
                         .frame(width: 90)
                     Text(w.callIt("import.dated"))
-                    TextField(w.callIt("import.day_format"), text: text(r.key, \.day)).frame(width: 100)
+                    DatePicker("", selection: day(r.key), in: ...Date(), displayedComponents: .date)
+                        .labelsHidden()
                 }
             }
             if !model.paymentReady(r.key) {
@@ -221,9 +231,14 @@ struct ImportRequestSheet: View {
                 set: { var t = model.ticks[key] ?? .init(); t[keyPath: path] = $0; model.ticks[key] = t })
     }
 
-    private func text(_ key: String, _ path: WritableKeyPath<ImportSheetModel.Ticks, String>) -> Binding<String> {
-        Binding(get: { model.ticks[key]?[keyPath: path] ?? "" },
-                set: { var t = model.ticks[key] ?? .init(); t[keyPath: path] = $0; model.ticks[key] = t })
+    private func amount(_ key: String) -> Binding<Double> {
+        Binding(get: { model.ticks[key]?.amount ?? 0 },
+                set: { var t = model.ticks[key] ?? .init(); t.amount = $0; model.ticks[key] = t })
+    }
+
+    private func day(_ key: String) -> Binding<Date> {
+        Binding(get: { model.ticks[key]?.day ?? Date() },
+                set: { var t = model.ticks[key] ?? .init(); t.day = $0; model.ticks[key] = t })
     }
 
     private func fieldTick(_ key: String, _ field: String) -> Binding<Bool> {
@@ -240,6 +255,58 @@ struct ImportRequestSheet: View {
         let key = "import.why_" + code
         let said = words.callIt(key, fallback: "")
         return said.isEmpty ? words.callIt("import.why_other", ["code": .string(code)]) : said
+    }
+}
+
+/// What was not taken from the phones, kept until the owner dismisses it —
+/// shown from the sidecar, never aged out (#3052 review 1).
+struct ImportKeptBanner: View {
+    let shop: Shop
+
+    var body: some View {
+        if shop.importKeptCount > 0, shop.ownerDecidesHere {
+            Banner(text: shop.words.counting(shop.importKeptCount, "import.kept_n"),
+                   symbol: "tray.full", tint: Khayt.attention) {
+                Button(shop.words.callIt("mac.review") + "\u{2026}") { shop.reviewingImportKept = true }
+            }
+        }
+    }
+}
+
+/// The kept list: per request, what was not taken and why, with Dismiss.
+struct ImportKeptSheet: View {
+    @Bindable var shop: Shop
+
+    var body: some View {
+        SheetFrame(width: 560) {
+            Text(shop.words.callIt("import.kept_title")).font(.headline)
+            ForEach(shop.importKept, id: \.requestId) { e in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(shop.words.callIt("import.sheet_title", ["device": .string(shop.importDeviceName(e.device))]))
+                            .font(.body.weight(.semibold))
+                        Spacer()
+                        Button(shop.words.callIt("import.kept_dismiss")) {
+                            shop.dismissImportLosses(ImportRequests.Ref(device: e.device, requestId: e.requestId))
+                        }
+                    }
+                    ForEach(Array(zip(Shop.importLosses(e.keptLosses), e.keptLosses).enumerated()), id: \.offset) { _, pair in
+                        let (loss, raw) = pair
+                        let reason: String = { if case .object(let o) = raw, case .string(let r)? = o["reason"] { return r }; return "declined" }()
+                        Text(loss.title + " · " + shop.words.callIt(SyncLossesSheet.kindKey(loss.collection)) + " · "
+                             + ImportRequestSheet.reason(reason, words: shop.words, kind: ""))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                Divider()
+            }
+        } footer: {
+            HStack {
+                Spacer()
+                Button(shop.words.callIt("common.close")) { shop.reviewingImportKept = false }
+                    .keyboardShortcut(.cancelAction)
+            }
+        }
     }
 }
 

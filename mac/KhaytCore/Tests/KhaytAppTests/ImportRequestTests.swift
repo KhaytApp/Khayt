@@ -52,7 +52,9 @@ struct ImportRequestRuleTests {
         #expect(ImportRequests.cleared(file, device: "D1", id: "r1").status == 409)
         let stub = ImportOnce.stub(request: ["requestId": .string("r1")],
                                    outcome: ["taken": ["printLog:J1"]], stamp: nil, now: 1_800_000_000_000)
-        file = ImportRequests.decided(file, requestId: "r1", device: "D1", stub: stub, losses: [], note: "ok\u{202E}")
+        file = ImportRequests.decided(file, requestId: "r1", device: "D1", stub: stub, losses: [], note: "ok\u{202E}")!
+        // Decided once: a second decision is refused, never an overwrite (#3052 review 2).
+        #expect(ImportRequests.decided(file, requestId: "r1", device: "D1", stub: stub, losses: [], note: nil) == nil)
         let read = ImportRequests.decision(file, device: "D1", id: "r1")
         #expect(read.status == 200 && read.body.contains(#""taken":["printLog:J1"]"#))
         #expect(!read.body.contains("\u{202E}"), "a bidi control reached the phone's note")
@@ -149,7 +151,7 @@ struct ImportRequestWireTests {
                 let stub = ImportOnce.stub(request: ["requestId": .string(id)], outcome: outcome, stamp: nil,
                                            now: now.timeIntervalSince1970 * 1000)
                 file = ImportRequests.decided(file, requestId: id, device: device, stub: stub, losses: [],
-                                              note: ImportSheetModel.str(s["note"]))
+                                              note: ImportSheetModel.str(s["note"])) ?? file
                 continue
             }
             guard case .object(let e)? = s["expect"] else { continue }
@@ -211,19 +213,35 @@ struct ImportSheetModelTests {
     func payment() {
         var m = ImportSheetModel(plan: Self.plan)
         var t = m.ticks["printLog:J1"]!
-        #expect(t.day == "2026-12-01", "the phone's day is offered to confirm")
+        #expect(t.day.map(ImportSheetModel.day) == "2026-12-01", "the phone's day is offered to confirm")
         t.pay = true
         m.ticks["printLog:J1"] = t
         #expect(!m.paymentsReady)
         #expect(m.ticksJSON["printLog:J1"] == nil)
-        t.amount = "٤٠"
+        t.amount = 1234.5
         m.ticks["printLog:J1"] = t
         #expect(m.paymentsReady)
         #expect(m.ticksJSON["printLog:J1"] == .object([
-            "payment": .object(["amount": .number(40), "day": .string("2026-12-01")]), "planRev": .number(3)]))
-        t.amount = "0"
+            "payment": .object(["amount": .number(1234.5), "day": .string("2026-12-01")]), "planRev": .number(3)]))
+        // A day after today is not ready.
+        #expect(!m.paymentReady("printLog:J1", today: ImportSheetModel.date("2026-11-30")!))
+        t.amount = 0
         m.ticks["printLog:J1"] = t
         #expect(!m.paymentsReady)
+    }
+
+    @Test("a payment's day is a real calendar day, and Apply refuses one after today (#3052 review 4)")
+    func paymentDay() {
+        #expect(ImportSheetModel.realDay("2028-02-29"))
+        for bad in ["2026-13-45", "2026-02-30", "2027-02-29", "2026-00-10", "2026-12-1", "26-12-01"] {
+            #expect(!ImportSheetModel.realDay(bad), "\(bad)")
+            #expect(ImportSheetModel.date(bad) == nil, "\(bad)")
+        }
+        let ok: [String: JSONValue] = ["printLog:J1": .object(["payment": .object(["amount": .number(1), "day": .string("2026-12-01")])])]
+        #expect(Shop.importPaymentDayRefusal(ok, today: "2026-12-05") == nil)
+        #expect(Shop.importPaymentDayRefusal(ok, today: "2026-11-30") == "import.payment_day_bad")
+        let impossible: [String: JSONValue] = ["printLog:J1": .object(["payment": .object(["amount": .number(1), "day": .string("2026-13-45")])])]
+        #expect(Shop.importPaymentDayRefusal(impossible, today: "2027-01-01") == "import.payment_day_bad")
     }
 }
 
@@ -313,7 +331,7 @@ extension LibraryEditPerfTests {
             "tombstones": .array([]), "names": .object([:]), "digests": .object(["printLog:J1": .string("a"), "clients:C1": .string("b")]),
         ])
         let body = try JSONEncoder().encode(request)
-        let out = ImportRequests.accept(ImportRequests.load(beside: url), device: device, body: body, now: Date())
+        let out = ImportRequests.accept(try ImportRequests.load(beside: url), device: device, body: body, now: Date())
         #expect(out.status == 202)
         try ImportRequests.save(out.file, beside: url)
     }
@@ -330,7 +348,7 @@ extension LibraryEditPerfTests {
             #expect(m.rows.count == 2)
             m.tickPlainFields("printLog:J1")
             var t = m.ticks["printLog:J1"]!
-            t.pay = true; t.amount = "40"
+            t.pay = true; t.amount = 40
             m.ticks["printLog:J1"] = t
             let done = await shop.applyImport(ref, ticks: m.ticksJSON, notifyApps: false, note: "thanks")
             #expect(shop.importOnceProblem == nil, "\(shop.importOnceProblem ?? "")")
@@ -344,11 +362,15 @@ extension LibraryEditPerfTests {
             guard case .array(let clients)? = root["clients"], case .object(let c)? = clients.first else { Issue.record("no client"); return }
             #expect(c["name"] == .string("Nora"), "an unticked change was taken")
 
-            let read = ImportRequests.decision(ImportRequests.load(beside: url), device: "D1", id: "req-1")
+            let read = ImportRequests.decision(try ImportRequests.load(beside: url), device: "D1", id: "req-1")
             #expect(read.status == 200 && read.body.contains(#""taken":["printLog:J1"]"#) && read.body.contains("clients:C1"))
             #expect(shop.importWaiting.isEmpty)
-            let kept = shop.syncLossNotice?.losses.filter { $0.kind == .notImported } ?? []
+            // Not taken is kept in the sidecar, shown until dismissed (#3052 review 1).
+            #expect(shop.importKeptCount == 1)
+            let kept = Shop.importLosses(shop.importKept.flatMap(\.keptLosses))
             #expect(kept.map(\.recordId) == ["C1"])
+            shop.dismissImportLosses(ImportRequests.Ref(device: "D1", requestId: "req-1"))
+            #expect(shop.importKeptCount == 0)
         }
     }
 
@@ -386,9 +408,129 @@ extension LibraryEditPerfTests {
             #expect(shop.importOnceProblem == nil)
             let (after, _) = try StoreWriter.readBook(url)
             #expect(before == after, "declining wrote the book")
-            let read = ImportRequests.decision(ImportRequests.load(beside: url), device: "D1", id: "req-1")
+            let read = ImportRequests.decision(try ImportRequests.load(beside: url), device: "D1", id: "req-1")
             #expect(read.body.contains(#""taken":[]"#))
             #expect(shop.importWaiting.isEmpty)
+        }
+    }
+}
+
+
+/// #3052 review: decisions are kept before the book, settled after a crash,
+/// never decided twice, and an unreadable sidecar is never written over.
+struct ImportDecisionSafetyTests {
+
+    static func waiting() -> (ImportRequests.File, ImportRequests.Ref) {
+        let f = ImportRequests.accept(.init(), device: "D1", body: ImportRequestRuleTests.body("r1"), now: Date()).file
+        return (f, ImportRequests.Ref(device: "D1", requestId: "r1"))
+    }
+
+    static let loss: JSONValue = .object(["key": .string("clients:C1"), "collection": .string("clients"), "id": .string("C1"),
+                                          "reason": .string("declined"), "phone": .null, "title": .string("Nora")])
+
+    @Test("a pending decision is one run's; another run cannot write over it; settle makes it final or drops it")
+    func pending() {
+        let (f, ref) = Self.waiting()
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["declined": ["clients:C1"]], stamp: nil, now: 1)
+        let p = ImportRequests.pendingDecided(f, ref: ref, run: "A", stub: stub, losses: [Self.loss], note: nil)!
+        #expect(p.entries[0].waiting, "a pending decision is not the phone's answer yet")
+        #expect(ImportRequests.decision(p, device: "D1", id: "r1").body.contains("waiting"))
+        // The same run again (the book's write reran): fine. Another run: refused.
+        #expect(ImportRequests.pendingDecided(p, ref: ref, run: "A", stub: stub, losses: [Self.loss], note: nil) != nil)
+        #expect(ImportRequests.pendingDecided(p, ref: ref, run: "B", stub: stub, losses: [], note: nil) == nil)
+        #expect(ImportRequests.decided(p, requestId: "r1", device: "D1", stub: stub, losses: [], note: nil) == nil,
+                "a decline raced a pending Apply")
+        let dropped = ImportRequests.settle(p, ref: ref, run: "A", keep: false)!
+        #expect(dropped.entries[0].pending == nil && dropped.entries[0].waiting)
+        let final = ImportRequests.settle(p, ref: ref, run: "A", keep: true)!
+        #expect(!final.entries[0].waiting && final.entries[0].keptLosses.count == 1)
+        #expect(ImportRequests.settle(p, ref: ref, run: "B", keep: true) == nil)
+    }
+
+    @Test("after a crash, the prune settles a pending decision by whether the book holds what it took")
+    func crashSettles() {
+        let (f, ref) = Self.waiting()
+        let taken: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J1"), "rev": .number(5), "notes": .string("new")])])]
+        let stamp = ImportOnce.bookStamp(root: taken, taken: ["printLog:J1"])
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["taken": ["printLog:J1"]], stamp: stamp, now: Date().timeIntervalSince1970 * 1000)
+        let p = ImportRequests.pendingDecided(f, ref: ref, run: "A", stub: stub, losses: [], note: nil)!
+        let now = Date().timeIntervalSince1970 * 1000
+        // The book has it: final.
+        let landed = ImportRequests.pruned(p, root: taken, now: now).file
+        #expect(!landed.entries[0].waiting && landed.entries[0].pending == nil)
+        // The book does not (the write never happened): dropped, still waiting.
+        let before: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J1"), "rev": .number(3), "notes": .string("old")])])]
+        let lost = ImportRequests.pruned(p, root: before, now: now).file
+        #expect(lost.entries[0].waiting && lost.entries[0].pending == nil)
+    }
+
+    @Test("a restore that lost what a CLEARED request took lists the keys as lost, and does not reopen it (#3052 review 3)")
+    func keysOnlyLost() {
+        let (f, ref) = Self.waiting()
+        let book: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J1"), "rev": .number(5), "notes": .string("new")])])]
+        let stamp = ImportOnce.bookStamp(root: book, taken: ["printLog:J1"])
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["taken": ["printLog:J1"]], stamp: stamp,
+                                   now: Date().timeIntervalSince1970 * 1000)
+        var decided = ImportRequests.decided(f, requestId: "r1", device: "D1", stub: stub, losses: [], note: nil)!
+        decided = ImportRequests.cleared(decided, device: "D1", id: ref.requestId).file
+        let restored: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J1"), "rev": .number(3), "notes": .string("old")])])]
+        let out = ImportRequests.pruned(decided, root: restored, now: Date().timeIntervalSince1970 * 1000)
+        #expect(out.reopened.isEmpty)
+        let e = out.file.entries[0]
+        #expect(!e.waiting, "a request with nothing left to decide reopened")
+        #expect(e.keptLosses.count == 1)
+        if case .object(let l)? = e.keptLosses.first { #expect(l["reason"] == .string("lost_in_restore")) }
+        // And it does not reopen again on the next prune.
+        let again = ImportRequests.pruned(out.file, root: restored, now: Date().timeIntervalSince1970 * 1000)
+        #expect(again.reopened.isEmpty && !again.file.entries[0].waiting)
+        #expect(again.file.entries[0].keptLosses.count == 1, "the lost keys were listed twice")
+    }
+
+    @Test("not-taken changes outlive the stub's year until the owner dismisses them (#3052 review 1)")
+    func keptOutlivesTheStub() {
+        let (f, ref) = Self.waiting()
+        let old = Date().timeIntervalSince1970 * 1000 - 400 * 86_400_000
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["declined": ["clients:C1"]], stamp: nil, now: old)
+        let decided = ImportRequests.decided(f, requestId: "r1", device: "D1", stub: stub, losses: [Self.loss], note: nil)!
+        let now = Date().timeIntervalSince1970 * 1000
+        #expect(ImportRequests.pruned(decided, root: [:], now: now).file.entries.count == 1)
+        let seen = ImportRequests.dismissedLosses(decided, ref: ref)
+        #expect(ImportRequests.pruned(seen, root: [:], now: now).file.entries.isEmpty)
+    }
+
+    @Test("an unreadable sidecar is moved aside and refused, never read as empty (#3052 review 6)")
+    func unreadable() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "import-unreadable-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = dir.appending(path: "khayt-store.json")
+        try Data("not json".utf8).write(to: ImportRequests.url(beside: book))
+        #expect(throws: ImportRequests.Unreadable.self) { try ImportRequests.load(beside: book) }
+        let left = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(left.contains { $0.hasPrefix("import-requests.unreadable-") }, "the bad file was not kept")
+        #expect(!left.contains(ImportRequests.fileName))
+        // No file at all is simply empty.
+        #expect(try ImportRequests.load(beside: book) == ImportRequests.File())
+    }
+}
+
+extension LibraryEditPerfTests {
+    @Test("a second Apply of the same request is 'already decided', and the first decision stands (#3052 review 2)")
+    @MainActor func importApplyTwice() async throws {
+        try await withPerfBook(Self.importBook()) { shop, url in
+            try Self.importRequest(url)
+            shop.refreshImportRequests()
+            let ref = ImportRequests.Ref(device: "D1", requestId: "req-1")
+            var m = ImportSheetModel(plan: await shop.importPlan(ref))
+            m.tickPlainFields("printLog:J1")
+            async let first = shop.applyImport(ref, ticks: m.ticksJSON, notifyApps: false, note: nil)
+            async let second = shop.applyImport(ref, ticks: [:], notifyApps: false, note: nil)
+            let (a, b) = await (first, second)
+            #expect([a, b].compactMap { $0 }.count == 1, "both Applies decided the request")
+            let read = ImportRequests.decision(try ImportRequests.load(beside: url), device: "D1", id: "req-1")
+            #expect(read.body.contains(#""taken":["printLog:J1"]"#) || read.body.contains(#""taken":[]"#))
+            let again = await shop.applyImport(ref, ticks: m.ticksJSON, notifyApps: false, note: nil)
+            #expect(again == nil && shop.importOnceProblem == shop.words.callIt("import.already_decided"))
         }
     }
 }
