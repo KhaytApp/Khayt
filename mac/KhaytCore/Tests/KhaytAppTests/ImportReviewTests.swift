@@ -8,6 +8,10 @@ import KhaytCore
 /// The parts of one print, asked before anything is written (Turki, Dec 4;
 /// Figma p36). The rule's own cases are `test/import-grouping.test.js`;
 /// these are the Mac's: what each answer routes to, and a whole import.
+///
+/// In `LibraryEditPerfTests`, which is `@Suite(.serialized)`: a store-backed
+/// shop, and `Shop.importCopyForTests` is set by two of these, so none may
+/// run beside another test.
 extension LibraryEditPerfTests {
 
     static func review(_ plan: ImportPlanner.Plan, choices: [String: String] = [:]) -> ImportReview {
