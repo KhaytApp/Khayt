@@ -1,0 +1,1 @@
+- iPhone: a manager's phone that the Mac doesn't allow to change the shop's records directly can no longer get those changes in through Khayt Cloud. They stay on the phone until the owner decides on them. Phones with no Mac, and phones the Mac does allow, sync to Khayt Cloud as before.
