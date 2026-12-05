@@ -17,7 +17,7 @@ struct PrintFilePartsVectorTests {
         let partsOf: [JSONValue]
         let primaryOf: JSONValue?
         let isMultiPart: Bool
-        let totalSize: Double
+        let totalSize: Double?   // JSON null for Infinity
         let addParts: Moved
         let removePart: Moved
         let makePrimary: Moved
@@ -36,12 +36,13 @@ struct PrintFilePartsVectorTests {
     @Test("every shared case: the seven functions and the inspector's summary agree with the lib")
     func agree() throws {
         let cases = try Self.vectors()
-        #expect(cases.count >= 11)
+        #expect(cases.count >= 13)
         for c in cases {
             #expect(PrintFileParts.partsOf(c.rec) == c.partsOf, "\(c.name): partsOf")
             #expect(PrintFileParts.primaryOf(c.rec) == (c.primaryOf == .null ? nil : c.primaryOf), "\(c.name): primaryOf")
             #expect(PrintFileParts.isMultiPart(c.rec) == c.isMultiPart, "\(c.name): isMultiPart")
-            #expect(PrintFileParts.totalSize(c.rec) == c.totalSize, "\(c.name): totalSize")
+            let total = PrintFileParts.totalSize(c.rec)
+            #expect((total.isFinite ? total : nil) == c.totalSize, "\(c.name): totalSize")
             let a = PrintFileParts.addParts(c.rec, c.add)
             #expect(Moved(files: a.files, sourceFile: a.sourceFile) == c.addParts, "\(c.name): addParts")
             let r = PrintFileParts.removePart(c.rec, c.remove)
