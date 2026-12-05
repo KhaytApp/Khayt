@@ -119,7 +119,12 @@ test('the owner is told where they look: the attention bar lists each given-up p
   const off = A.selectAttention({ machines: [], orders: [], now: Date.parse('2026-12-05T10:00:00Z') });
   assert.equal(off.items.filter((i) => i.kind === 'portal').length, 0, 'a host that does not pass it lists nothing, as before');
   const dash = read('renderer/dashboard.js');
-  assert.match(dash, /portalNotUpdated: \(typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh\.pagesNotUpdated\)/);
+  // EVERY place the bar is built passes it: the full render AND the telemetry refresh (#3054 re-check),
+  // so a refresh never drops the item.
+  const builds = (dash.match(/KhaytAttention\.selectAttention\(\{/g) || []).length;
+  const passes = (dash.match(/portalNotUpdated: \(typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh\.pagesNotUpdated\)/g) || []).length;
+  assert.ok(builds >= 2);
+  assert.equal(passes, builds, 'every selectAttention call in the dashboard passes the given-up pages');
   assert.match(dash, /if \(a\.kind === 'portal'\) return t\('dash\.attn_portal', \{ name: a\.name \|\| a\.id \}\);/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     assert.match(read(`renderer/locales/${lang}.js`), /"dash\.attn_portal": "[^"]*\{name\}[^"]*"/, lang);
@@ -131,7 +136,11 @@ test('signing in to Khayt Cloud again clears every give-up and owes each one fre
     { portalRepublishGaveUp: undefined, portalRepublishRefusals: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined, portalRepublishOwed: true });
   assert.deepEqual(R.republishAfterSignIn({ portalRepublishOwed: true }), {}, 'only a given-up page');
   const s = read('renderer/settings.js');
-  const at = s.indexOf("settings.cloud = { enabled: true, url: f.url, email: f.email, shopId: lr.shopId");   // the SIGN-IN path
-  assert.ok(at > 0);
-  assert.match(s.slice(at, at + 800), /KhaytPortalRefresh\.republishAfterSignIn\(o\)/);
+  assert.match(s, /function clearPortalGiveUps\(\) \{[\s\S]{0,300}KhaytPortalRefresh\.republishAfterSignIn\(o\)/);
+  // BOTH ways in: the owner's sign-in and joining a team (#3054 re-check)
+  for (const anchor of ["shopId: lr.shopId, token: lr.token", "shopId: r.shopId, token: r.token, keyset: r.keyset"]) {
+    const at = s.indexOf(anchor);
+    assert.ok(at > 0, anchor);
+    assert.match(s.slice(at, at + 400), /clearPortalGiveUps\(\);/, anchor);
+  }
 });

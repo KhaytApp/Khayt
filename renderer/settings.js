@@ -3230,6 +3230,18 @@ function cloudPlansHtml() {
     </div>`;
 }
 
+/**
+ * After signing in to Khayt Cloud (the owner's sign-in, or joining a team): a customer page the cloud
+ * refused may have been refused for an expired sign-in (401/403), so every give-up is cleared and owed
+ * one fresh try, which the next portal look makes (lib/portal-refresh.js republishAfterSignIn).
+ */
+function clearPortalGiveUps() {
+  if (typeof KhaytPortalRefresh === 'undefined' || !KhaytPortalRefresh.republishAfterSignIn) return;
+  for (const o of (typeof printLog !== 'undefined' ? printLog : [])) {
+    for (const [k, v] of Object.entries(KhaytPortalRefresh.republishAfterSignIn(o))) { if (v === undefined) delete o[k]; else o[k] = v; }
+  }
+}
+
 function renderCloudSettings() {
   const el = $('#cloudSettingsSection');
   if (!el) return;
@@ -3396,13 +3408,7 @@ function renderCloudSettings() {
     }
     settings.cloud = { enabled: true, url: f.url, email: f.email, shopId: lr.shopId, token: lr.token, keyset, lastServerRev: 0, verified: !!lr.verified, role: lr.role || 'owner' };
     syncScopeToShop(); // this store now has a shop id — see app-state.js
-    // A customer page the cloud refused may have been refused for an expired sign-in (401/403): each
-    // is cleared and owed one fresh try, which the next portal look makes (lib/portal-refresh.js).
-    if (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.republishAfterSignIn) {
-      for (const o of printLog) {
-        for (const [k, v] of Object.entries(KhaytPortalRefresh.republishAfterSignIn(o))) { if (v === undefined) delete o[k]; else o[k] = v; }
-      }
-    }
+    clearPortalGiveUps();
     saveAll();
     const un = await window.hubAPI.cloudUnlock({ url: f.url, shopId: lr.shopId, token: lr.token, keyset, passphrase: f.pass });
     if (!un.ok) { result('✗ ' + (t('cloud.wrong_pass') || 'Wrong sync passphrase for this account'), 'var(--danger)'); renderCloudSettings(); return; }
@@ -3438,6 +3444,7 @@ function renderCloudSettings() {
         if (!r.keyset) { toast(t('team.no_keyset') || 'The owner hasn’t set up sync yet — ask them to enable Khayt Cloud first.', 'error'); return false; }
         settings.cloud = { enabled: true, url: f.url, email: f.email, shopId: r.shopId, token: r.token, keyset: r.keyset, lastServerRev: 0, verified: false, role: r.role || 'operator' };
         syncScopeToShop(); // this store now has a shop id — see app-state.js
+        clearPortalGiveUps();
         saveAll();
         const un = await window.hubAPI.cloudUnlock({ url: f.url, shopId: r.shopId, token: r.token, keyset: r.keyset, passphrase: f.pass });
         renderCloudSettings();

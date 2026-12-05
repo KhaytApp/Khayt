@@ -1113,6 +1113,9 @@ function renderMaterialUsageChart() {
         statusCache: (typeof machineStatusCache !== 'undefined' ? machineStatusCache : {}),
         now: Date.now(),
         nozzleWear: (m) => KhaytNozzleWear.nozzleWear(scopedOrders, m, settings),
+        // As the full render passes it: without it a telemetry refresh dropped the item (#3054 re-check).
+        portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
+          ? KhaytPortalRefresh.pagesNotUpdated(scopedOrders) : [],
       });
       bar.outerHTML = buildAttentionBar(next, scopedMachines.length);
     }
