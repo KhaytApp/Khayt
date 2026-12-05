@@ -1,0 +1,1 @@
+- Expenses: an expense with no category, inside a VAT return you've already filed, can have its note or link edited again. Khayt read the empty category becoming "Other" as a change and refused the edit; the category now stays as it was.
