@@ -7,6 +7,11 @@ extension KhaytAPIClient {
 
     nonisolated static let importRequestPath = "/api/store/import-request"
 
+    #if DEBUG
+    /// `-KhaytImportShot`: the strips as set at launch, not read from disk.
+    nonisolated(unsafe) static var debugImportShot = false
+    #endif
+
     /// The Mac refused this phone's outbox (403 `book:write`): hand it to the
     /// owner instead of sending it again forever.
     ///
@@ -173,6 +178,9 @@ extension KhaytAPIClient {
 
     /// The counts the notices show.
     func refreshHeld() async {
+        #if DEBUG
+        if Self.debugImportShot { return }
+        #endif
         guard let book, let requests = try? ImportHold.read(book) else { return }
         let mac = settings.macIdentityKey
         let elsewhere = requests.filter { r in
