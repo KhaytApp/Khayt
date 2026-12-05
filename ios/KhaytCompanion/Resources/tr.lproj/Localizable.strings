@@ -1958,3 +1958,4 @@
 "import.decided.some" = "Sahip değişikliklerinden %1$d tanesini tuttu, %2$d tanesini tutmadı: %3$@. Bu iPhone artık Mac’teki kopyayı gösteriyor.";
 "import.other_mac.line" = "Bu iPhone artık farklı bir Mac ile eşli. Bunları onun sahibine gönderelim mi?";
 "import.send" = "Gönder";
+"import.waiting.unconfirmed" = "Bu iPhone Mac’i doğrulamayı bekliyor. O zamana kadar hiçbir şey gönderilmez.";

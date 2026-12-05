@@ -207,7 +207,7 @@ final class ImportHoldTests: XCTestCase {
         let api = client(role: "viewer")
         OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
         _ = try await api.sendPendingChanges()
-        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        XCTAssertEqual(try ImportHold.read(book).map(\.isReleased), [true])
         XCTAssertEqual(try notes("C-1"), .string("phone"))
     }
 
@@ -243,10 +243,21 @@ final class ImportHoldTests: XCTestCase {
         let api = client()
         OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
         _ = try await api.sendPendingChanges()
-        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        XCTAssertEqual(try ImportHold.read(book).map(\.isReleased), [true], "released, kept so no pull folds over it")
         XCTAssertEqual(api.pendingCount, 2)
+        XCTAssertEqual(api.heldForOwnerCount, 0)
         XCTAssertEqual(api.macRefused, L10n.tr("role.needs_owner_phone"))
         XCTAssertEqual(try notes("C-1"), .string("phone"))
+        // A newer Mac copy pulled meanwhile does not replace the released edit.
+        var sara = ["id": JSONValue.string("C-1"), "name": .string("Sara"), "notes": .string("paid on the Mac"),
+                    "rev": .number(9), "updatedAt": .string("2099-01-01T00:00:00.000Z")]
+        sara["x"] = .null
+        try macHolds([.object(sara), Self.person("C-2", "Omar", notes: "blue", rev: 1)])
+        _ = try await api.pullBook(into: book)
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+        // And it goes with the base rev it was made from: refused stale on the Mac, never folded.
+        let pending = try await XCTUnwrapAsync(await api.reader?.pendingSnapshot())
+        XCTAssertEqual(pending.baseRevs["clients/C-1"], 1)
     }
 
     /// A held edit keeps the base rev it was made from across sends and a
@@ -267,7 +278,7 @@ final class ImportHoldTests: XCTestCase {
         OwnerMac.getStatus = 404
         OwnerMac.postStatus = 404
         await api.settleWithOwner()
-        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        XCTAssertEqual(try ImportHold.read(book).map(\.isReleased), [true])
         let pending = try await XCTUnwrapAsync(await api.reader?.pendingSnapshot())
         XCTAssertEqual(pending.baseRevs["clients/C-1"], 1)
     }
@@ -296,6 +307,7 @@ final class ImportHoldTests: XCTestCase {
         OwnerMac.getStatus = 404
         await api.settleWithOwner()
         XCTAssertTrue(OwnerMac.posts.isEmpty)
+        XCTAssertTrue(api.heldWaitsForTheMac, "said, not frozen quietly")
         XCTAssertEqual(try ImportHold.read(book).count, 1)
     }
 
@@ -312,15 +324,22 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertNil(waiting.flatMap { ImportHold.decision($0, for: request) })
     }
 
-    /// 409 request_changed: withdrawn, pending, never retried forever.
-    func testARequestTheMacSaysChangedIsWithdrawn() async throws {
-        try phoneWithEdits()
-        OwnerMac.postStatus = 409
-        let api = client()
-        OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
-        _ = try await api.sendPendingChanges()
-        XCTAssertTrue(try ImportHold.read(book).isEmpty)
-        XCTAssertEqual(try notes("C-1"), .string("phone"))
+    /// Not definitive (409, 413, a 5xx): kept held, asked again (Fable review #2).
+    func testANonDefinitiveAnswerKeepsTheEditsHeld() async throws {
+        for status in [409, 413, 503] {
+            try phoneWithEdits()
+            OwnerMac.reset()
+            OwnerMac.postStatus = status
+            let api = client()
+            OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
+            _ = try await api.sendPendingChanges()
+            let held = try ImportHold.read(book)
+            XCTAssertEqual(held.count, 1, "\(status)")
+            XCTAssertEqual(held.first?.isReleased, false, "\(status)")
+            XCTAssertEqual(held.first?.accepted, false, "\(status)")
+            XCTAssertEqual(api.heldForOwnerCount, 2, "\(status)")
+            try ImportHold.write([], to: book)
+        }
     }
 
     /// A Mac not yet proven (no identity key): nothing is handed over;
@@ -465,6 +484,46 @@ final class ImportHoldTests: XCTestCase {
                           "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
         _ = await api.syncThroughCloud()
         XCTAssertEqual(try notes("C-1"), .string("phone"), "the owner has not decided")
+    }
+
+    /// Fable review #1: an edit made from rev 5 of a job the Mac has since
+    /// moved to rev 6 (a payment) never goes up the cloud, whose merge goes by
+    /// rev: it waits for the Mac's own route, which refuses it stale.
+    func testACloudPushNeverCarriesAnEditMadeFromAnOlderCopy() async throws {
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]),
+                                "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 6)])], scope: nil)
+        // The phone's edit, made from rev 5, kept at rev 7 over the Mac's 6.
+        let mine: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
+                                         "clients": .array([Self.person("C-1", "Sara", notes: "phone", rev: 7)])]
+        _ = try book.swap(from: try book.read(), to: mine)
+        book.writeBaseRevs(["clients/C-1": 5])
+        let api = client(role: "owner")
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        let cloud = CloudSyncTests.FakeCloud(dek: key)
+        try cloud.setBase(["settings": .object(["currency": .string("SAR")]),
+                           "clients": .array([Self.person("C-1", "Sara", notes: "paid on the Mac", rev: 6)])], rev: 1)
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: "owner", seenRev: nil))
+        api.cloudFetchForTesting = { try cloud.answer($0) }
+        defer { api.setCloudForTesting(nil) }
+        let outcome = await api.syncThroughCloud()
+        XCTAssertEqual(outcome, .needsTheMac)
+        XCTAssertEqual(cloud.requests.filter { $0.httpMethod == "POST" && ($0.url?.path.hasSuffix("/deltas") ?? false) }.count, 0,
+                       "the payment-less copy did not go up")
+        XCTAssertEqual(CloudSync.staleEdits(["clients/C-1": 5], baseline: ["clients": .array([Self.person("C-1", "S", notes: "", rev: 6)])]),
+                       ["clients/C-1"])
+    }
+
+    /// Fable review #3: markSynced reads the hold fail-closed.
+    func testMarkSyncedFailsClosedOnAnUnreadableHoldFile() throws {
+        try phoneWithEdits()
+        book.writeBaseRevs(["clients/C-1": 1])
+        try Data("not json".utf8).write(to: ImportHold.url(book))
+        let before = book.baseline()
+        XCTAssertThrowsError(try book.markSynced(try book.read()))
+        XCTAssertEqual(book.baseline(), before, "the baseline did not move")
+        XCTAssertEqual(book.baseRevs()["clients/C-1"], 1, "no note erased")
     }
 
     // MARK: - Pure rules

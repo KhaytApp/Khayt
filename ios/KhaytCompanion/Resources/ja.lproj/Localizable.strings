@@ -1958,3 +1958,4 @@
 "import.decided.some" = "オーナーはあなたの変更のうち %1$d 件を採用し、%2$d 件を採用しませんでした：%3$@。この iPhone には Mac の内容が表示されています。";
 "import.other_mac.line" = "この iPhone は別の Mac とペアリングされています。代わりにその Mac のオーナーに送りますか？";
 "import.send" = "送信";
+"import.waiting.unconfirmed" = "この iPhone は Mac の確認を待っています。それまでは何も送信されません。";

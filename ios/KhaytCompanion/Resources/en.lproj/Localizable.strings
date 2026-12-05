@@ -1958,3 +1958,4 @@
 "import.decided.some" = "The owner kept %1$d of your changes and didn’t keep %2$d: %3$@. This phone now shows the Mac’s copy.";
 "import.other_mac.line" = "This phone is now paired with a different Mac. Send them to its owner instead?";
 "import.send" = "Send";
+"import.waiting.unconfirmed" = "Waiting for this phone to confirm the Mac. Nothing is sent until then.";

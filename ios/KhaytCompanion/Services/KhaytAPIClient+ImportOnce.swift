@@ -27,7 +27,8 @@ extension KhaytAPIClient {
                                          newId: { UUID().uuidString.lowercased() })
         guard !bodies.isEmpty else { return }
         let mac = settings.macIdentityKey.isEmpty ? nil : settings.macIdentityKey
-        var held = try ImportHold.read(book)
+        // A released request's edits are in this outbox: the new requests carry them.
+        var held = try ImportHold.read(book).filter { !$0.isReleased }
         for body in bodies {
             guard case .string(let id)? = body["requestId"] else { continue }
             held.append(ImportHold.Request(requestId: id, body: .object(body), macIdentityKey: mac, sentAt: now,
@@ -52,15 +53,25 @@ extension KhaytAPIClient {
         // nothing is sent or asked until it is, so held edits never go to a
         // Mac the person did not choose (review, finding 4).
         let mac = settings.macIdentityKey
-        guard let book, settings.isConfigured, !settings.isSampleShop, !mac.isEmpty,
+        guard let book, settings.isConfigured, !settings.isSampleShop,
               let requests = try? ImportHold.read(book), !requests.isEmpty else {
             await refreshHeld()
             return
         }
+        // Said, not frozen quietly (Fable review #5).
+        heldWaitsForTheMac = mac.isEmpty
+        guard !mac.isEmpty else { await refreshHeld(); return }
         var pulled = false
         for id in requests.map(\.requestId) {
             // Read fresh: a step before this one (or a send) may have changed it.
             guard let request = (try? ImportHold.read(book))?.first(where: { $0.requestId == id }) else { continue }
+            // Released: nothing to ask. Gone once none of its edits is as handed over.
+            if request.isReleased {
+                if let local = try? book.read(), ImportHold.frozen(local, held: [request], released: true).isEmpty {
+                    try? update(request.requestId, in: book, remove: true) { _ in }
+                }
+                continue
+            }
             // Another Mac never saw it: held, and offered to the new one.
             if let theirs = request.macIdentityKey, theirs != mac { continue }
             do {
@@ -108,22 +119,27 @@ extension KhaytAPIClient {
                                             accepted: true, decision: $0.decision, clearedHere: $0.clearedHere)
                 }
             }
-        // Nobody there can decide it: a Mac without the route (404), a role
-        // without `import:write` (403), a Mac whose store for requests is
-        // full (413). Withdrawn: the edits are pending again, unsent and
-        // said, never dropped; the next refused send offers them again.
-        // 409 `request_changed`: the Mac holds other edits under this id
-        // (it never should: the body is resent verbatim). Withdrawn the same
-        // way, so the next refused send hands them over under a new id.
-        case 403, 404, 405, 409, 413:
-            // Each edit's own base rev goes back with it, for the next send.
-            var revs = book.baseRevs()
-            for (key, rev) in ImportHold.baseRevs(of: request) where revs[key] == nil { revs[key] = rev }
-            book.writeBaseRevs(revs)
-            try update(request.requestId, in: book, remove: true) { _ in }
+        // Definitive: nobody there can decide it, ever: a Mac without the
+        // route (404/405), a role without `import:write` (403). Released
+        // (`release`). Anything else — 409, 413, a 5xx, no answer — keeps
+        // it held and asks again next round (Fable review #2).
+        case 403, 404, 405:
+            try release(request, in: book)
         default:
             throw KhaytAPIError.server(HTTPURLResponse.localizedString(forStatusCode: http.statusCode))
         }
+    }
+
+    /// Withdrawn on a definitive answer: the edits are pending again, each
+    /// with the base rev it was made from, so if the Mac's copy moved they
+    /// are refused stale and said by name. The request is kept, released, so
+    /// no pull folds over them meanwhile (`ImportHold.keep`); the send that
+    /// carries them ends it (`markSynced`), or a new handover replaces it.
+    private func release(_ request: ImportHold.Request, in book: CompanionBook) throws {
+        var revs = book.baseRevs()
+        for (key, rev) in ImportHold.baseRevs(of: request) { revs[key] = rev }
+        book.writeBaseRevs(revs)
+        try update(request.requestId, in: book) { $0.released = true }
     }
 
     /// GET the decision. nil while the owner has not decided. A Mac that never
@@ -140,6 +156,13 @@ extension KhaytAPIClient {
             try update(request.requestId, in: book) { $0.decision = decision }
             return decision
         case 404:
+            // Past the Mac's stub keeping (`ImportOnce.keepStubDays`), a 404 can
+            // be a request decided and pruned long ago: not offered to the
+            // owner a second time, released (Fable review #5).
+            if Date().timeIntervalSince(request.sentAt) > (ImportOnce.keepStubDays - 1) * 86_400 {
+                try release(request, in: book)
+                return nil
+            }
             try update(request.requestId, in: book) { $0.accepted = false }
             try await post(request, in: book)
             return nil
@@ -161,8 +184,14 @@ extension KhaytAPIClient {
             let keys = decision.settled.filter { ImportHold.digest(local, $0) == digests[$0] }
             let next = ImportHold.overlay(local, from: baseline, keys: keys)
             if try next == local || book.swap(from: local, to: next) {
+                // Also a key cleared by an earlier run that stopped before
+                // its note went (a crash between the swap and here): its
+                // record already is the baseline's (Fable review #5).
+                let done = decision.settled.filter { key in
+                    keys.contains(key) || ImportHold.row(next, key) == ImportHold.row(baseline, key)
+                }
                 var revs = book.baseRevs()
-                for key in keys { revs[key] = nil }
+                for key in done { revs[key] = nil }
                 book.writeBaseRevs(revs)
                 try update(request.requestId, in: book) { $0.clearedHere = true }
                 ownerDecided = Self.decidedLine(decision, names: request)

@@ -1958,3 +1958,4 @@
 "import.decided.some" = "O dono manteve %1$d das suas alterações e não manteve %2$d: %3$@. Este iPhone agora mostra a cópia do Mac.";
 "import.other_mac.line" = "Este iPhone agora está pareado com outro Mac. Enviar para o dono dele?";
 "import.send" = "Enviar";
+"import.waiting.unconfirmed" = "Este iPhone aguarda confirmar o Mac. Nada é enviado até lá.";

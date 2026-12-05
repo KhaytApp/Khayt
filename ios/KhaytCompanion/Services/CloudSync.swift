@@ -297,7 +297,8 @@ struct CloudSync {
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
             // An edit handed to the owner (item 12) stays as this phone has
             // it: the cloud's copy does not outrank what the owner has not seen.
-            let kept = ImportHold.keep(attempt.store, local: local, held: try ImportHold.read(book))
+            let held = try ImportHold.read(book)
+            let kept = ImportHold.keep(attempt.store, local: local, held: held)
             // This phone's unsent edits that the cloud's newer copy replaced in
             // the fold. With no baseline, only those noted as edited (N1).
             var replaced: Set<String> = []
@@ -309,6 +310,8 @@ struct CloudSync {
                 }
             }
             // A change carries the whole record, file paths and all: off again.
+            // A handover meanwhile: folded again from the start (Fable review #4).
+            guard try ImportHold.read(book) == held else { continue }
             if try book.swap(from: local, to: BookScope.trimmed(kept)) {
                 // …and into the baseline, so none of it reads as pending.
                 if let seen { try book.replaceBaseline(with: seen) }
@@ -394,6 +397,17 @@ struct CloudSync {
     /// `holdsAGrant`: whether this phone may write the book at all, which the
     /// cloud role alone does not say (`KhaytAPIClient.mayPushBookToCloud`).
     /// Asked for at every call, so no caller can send without deciding it.
+    /// The edits whose noted base rev is below the rev the baseline now
+    /// holds for that record: made from a copy the Mac has changed since.
+    nonisolated static func staleEdits(_ revs: [String: Double], baseline: [String: JSONValue]) -> Set<String> {
+        var out: Set<String> = []
+        for (key, base) in revs {
+            guard let row = ImportHold.row(baseline, key), case .number(let now)? = row["rev"] else { continue }
+            if base < now { out.insert(key) }
+        }
+        return out
+    }
+
     func push(_ session: CloudSession, holdsAGrant: Bool) async throws -> (CloudSession, Pushed) {
         guard session.canWrite else { return (session, .readOnly) }
         var (s, pulled) = try await pull(session)
@@ -417,6 +431,12 @@ struct CloudSync {
             let revs = BookReader.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
             book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: book.baseRevs(),
                                                        frozen: ImportHold.frozen(mine, held: held)))
+            // An edit made from an older copy than the one now here would
+            // replace the newer one: the cloud merge goes by rev and has no
+            // stale check (a payment taken on the Mac since would be lost).
+            // Only the Mac's own route refuses it and says so: it waits for
+            // the Mac (Fable review of #3053, #1).
+            guard Self.staleEdits(revs, baseline: baseline).isEmpty else { return (s, .needsTheMac) }
             do {
                 let sent = try await CloudWriter.send(connection(s), token: s.token,
                                                       payload: BookReader.annotated(outbox, baseRevs: revs),

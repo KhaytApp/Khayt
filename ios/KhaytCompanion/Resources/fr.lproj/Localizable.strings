@@ -1958,3 +1958,4 @@
 "import.decided.some" = "Le propriétaire a gardé %1$d de vos modifications et n’en a pas gardé %2$d : %3$@. Cet iPhone affiche maintenant la copie du Mac.";
 "import.other_mac.line" = "Cet iPhone est maintenant associé à un autre Mac. Les envoyer plutôt à son propriétaire ?";
 "import.send" = "Envoyer";
+"import.waiting.unconfirmed" = "Cet iPhone attend de confirmer le Mac. Rien n’est envoyé d’ici là.";

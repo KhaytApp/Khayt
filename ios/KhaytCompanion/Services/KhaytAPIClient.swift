@@ -35,6 +35,9 @@ final class KhaytAPIClient: ObservableObject {
     @Published var heldForAnotherMac = 0
     /// Of `unsentBeforeSignOut`'s count, how many are with the owner on the Mac.
     @Published var heldAtSignOut = 0
+    /// Edits are held but the Mac answering has not been confirmed yet, so
+    /// nothing is asked: the waiting strip says so.
+    @Published var heldWaitsForTheMac = false
     /// A round with the owner's Mac is running (`settleWithOwner`).
     var settlingWithOwner = false
     /// What forgetting the shop's traces does (`forgetBookForFloorMode`); a test counts it.

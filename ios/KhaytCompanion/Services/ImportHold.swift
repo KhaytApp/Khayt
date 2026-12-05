@@ -46,6 +46,13 @@ enum ImportHold {
         /// The phone cleared the decided keys and the Mac was told (`DELETE`).
         /// Kept as a stub until the Mac confirms.
         var clearedHere: Bool
+        /// Withdrawn on a definitive answer (no route, no scope): its edits
+        /// are pending again and go like any edit, but a pull still never
+        /// folds over them (`keep`), so a stale one is refused and said by
+        /// name, never replaced (Fable review #2). Optional: a file written
+        /// before it decodes.
+        var released: Bool? = nil
+        var isReleased: Bool { released == true }
 
         /// Every key in this request, `collection/id`.
         var keys: Set<String> { Set(digests.keys) }
@@ -153,9 +160,9 @@ enum ImportHold {
     /// edited again since (its digest differs) is a NEW edit, sent like any
     /// other (and refused, it goes in a new request), while the one handed
     /// over stays with the owner.
-    static func frozen(_ local: [String: JSONValue], held: [Request]) -> Set<String> {
+    static func frozen(_ local: [String: JSONValue], held: [Request], released: Bool = false) -> Set<String> {
         var out: Set<String> = []
-        for request in held where !request.clearedHere {
+        for request in held where !request.clearedHere && (released || !request.isReleased) {
             for (key, digest) in request.digests where Self.digest(local, key) == digest { out.insert(key) }
         }
         return out
@@ -182,7 +189,7 @@ enum ImportHold {
     /// The rev is outside the fingerprint, so it stays held.
     static func keep(_ merged: [String: JSONValue], local: [String: JSONValue],
                      held: [Request]) -> [String: JSONValue] {
-        let keys = frozen(local, held: held)
+        let keys = frozen(local, held: held, released: true)
         var out = overlay(merged, from: local, keys: keys)
         for key in keys.sorted() {
             guard let theirs = row(merged, key), case .number(let up)? = theirs["rev"],
@@ -199,7 +206,7 @@ enum ImportHold {
     /// Every key this phone still holds for the owner: in a request not yet
     /// cleared here. What Sign out counts, and the notice says.
     static func heldKeys(_ requests: [Request]) -> Set<String> {
-        requests.filter { !$0.clearedHere }.reduce(into: Set<String>()) { $0.formUnion($1.keys) }
+        requests.filter { !$0.clearedHere && !$0.isReleased }.reduce(into: Set<String>()) { $0.formUnion($1.keys) }
     }
 
     /// `revs` with the noted base rev of every frozen key carried over. A

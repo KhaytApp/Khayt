@@ -185,6 +185,9 @@ actor BookReader {
             let only = Self.countable(baseline: baseline, held: book.baseRevs())
             let lost: Set<String> = only?.isEmpty == true ? []
                 : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
+            // A handover while the engine folded changes what must be kept:
+            // measured again from the start (Fable review #4).
+            guard try ImportHold.read(book) == held else { continue }
             if try book.swap(from: local, to: merged) {
                 book.writeBaseRevs(revs)
                 book.writeScope(scope)

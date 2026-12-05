@@ -604,13 +604,18 @@ struct CompanionBook {
     /// the next pull put the old record back. Measured from the snapshot, that
     /// edit still differs from the baseline, and stays pending.
     func markSynced(_ sent: [String: JSONValue]) throws {
+        // Read first, fail-closed: an unreadable hold file must not erase
+        // every note (Fable review #3), nor move the baseline.
+        let held = try ImportHold.read(self)
         try replaceBaseline(with: sent)
         // Upstream has every edit measured so far. One still pending (made
         // during the send) is noted again from this baseline, which is the
         // copy upstream now holds. An edit held for the owner (item 12) was
         // not sent: its note stays.
-        let frozen = (try? ImportHold.read(self)).map { ImportHold.frozen((try? read()) ?? [:], held: $0) } ?? []
+        // Released requests' edits went up in this send.
+        let frozen = ImportHold.frozen(try read(), held: held)
         writeBaseRevs(baseRevs().filter { frozen.contains($0.key) })
+        if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
     }
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.

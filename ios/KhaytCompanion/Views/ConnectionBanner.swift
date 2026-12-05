@@ -104,7 +104,8 @@ struct ConnectionBanner: View {
                 } else if api.heldForOwnerCount > 0 {
                     strip(tint: KhaytDesign.note, loud: false,
                           title: L10n.count("import.waiting", api.heldForOwnerCount),
-                          line: L10n.tr("import.waiting.line"), action: false)
+                          line: L10n.tr(api.heldWaitsForTheMac ? "import.waiting.unconfirmed" : "import.waiting.line"),
+                          action: false)
                 }
                 if let decided = api.ownerDecided { notKeptStrip(decided) { api.ownerDecided = nil } }
                 if let note = api.notKeptOnMac { notKeptStrip(note) { api.dismissNotKept() } }
