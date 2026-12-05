@@ -4502,5 +4502,12 @@
  "mac.ir_stopped_rest": "Detenido: el resto no se importó.",
  "mac.ir_parts_known_one": "{n} pieza ya estaba en tu biblioteca, así que no se añadió al nuevo modelo.",
  "mac.ir_parts_known": "{n} piezas ya estaban en tu biblioteca, así que no se añadieron a los nuevos modelos.",
- "mac.ir_pictures": "{n} imágenes"
+ "mac.ir_pictures": "{n} imágenes",
+ "mac.lh_not_dups": "No son duplicados",
+ "mac.lh_dups_after_all": "Sí son duplicados",
+ "mac.lh_said_not_dups": "Dijiste que no son duplicados",
+ "mac.lh_show_dismissed_one": "Mostrar {n} parecido descartado",
+ "mac.lh_show_dismissed": "Mostrar {n} parecidos descartados",
+ "mac.lh_hide_dismissed_one": "Ocultar {n} parecido descartado",
+ "mac.lh_hide_dismissed": "Ocultar {n} parecidos descartados"
 }

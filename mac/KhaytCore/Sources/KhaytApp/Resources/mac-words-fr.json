@@ -4502,5 +4502,12 @@
  "mac.ir_stopped_rest": "Arrêté — le reste n'a pas été importé.",
  "mac.ir_parts_known_one": "{n} pièce était déjà dans votre bibliothèque ; elle n'a pas été ajoutée au nouveau modèle.",
  "mac.ir_parts_known": "{n} pièces étaient déjà dans votre bibliothèque ; elles n'ont pas été ajoutées aux nouveaux modèles.",
- "mac.ir_pictures": "{n} images"
+ "mac.ir_pictures": "{n} images",
+ "mac.lh_not_dups": "Pas des doublons",
+ "mac.lh_dups_after_all": "Ce sont des doublons finalement",
+ "mac.lh_said_not_dups": "Vous avez indiqué que ce ne sont pas des doublons",
+ "mac.lh_show_dismissed_one": "Afficher {n} ressemblance écartée",
+ "mac.lh_show_dismissed": "Afficher {n} ressemblances écartées",
+ "mac.lh_hide_dismissed_one": "Masquer {n} ressemblance écartée",
+ "mac.lh_hide_dismissed": "Masquer {n} ressemblances écartées"
 }

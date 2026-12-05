@@ -4502,5 +4502,12 @@
  "mac.ir_stopped_rest": "Durduruldu — kalanı içe aktarılmadı.",
  "mac.ir_parts_known_one": "{n} parça zaten kitaplığınızdaydı, bu yüzden yeni modele eklenmedi.",
  "mac.ir_parts_known": "{n} parça zaten kitaplığınızdaydı, bu yüzden yeni modellere eklenmedi.",
- "mac.ir_pictures": "{n} resim"
+ "mac.ir_pictures": "{n} resim",
+ "mac.lh_not_dups": "Kopya değil",
+ "mac.lh_dups_after_all": "Aslında kopya",
+ "mac.lh_said_not_dups": "Bunların kopya olmadığını söylediniz",
+ "mac.lh_show_dismissed_one": "Elenen {n} benzeri göster",
+ "mac.lh_show_dismissed": "Elenen {n} benzeri göster",
+ "mac.lh_hide_dismissed_one": "Elenen {n} benzeri gizle",
+ "mac.lh_hide_dismissed": "Elenen {n} benzeri gizle"
 }

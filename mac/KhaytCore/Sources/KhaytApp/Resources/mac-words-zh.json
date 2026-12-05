@@ -4502,5 +4502,12 @@
  "mac.ir_stopped_rest": "已停止 — 其余部分未导入。",
  "mac.ir_parts_known_one": "有 {n} 个部件已在您的模型库中，因此未加入新模型。",
  "mac.ir_parts_known": "有 {n} 个部件已在您的模型库中，因此未加入新模型。",
- "mac.ir_pictures": "{n} 张图片"
+ "mac.ir_pictures": "{n} 张图片",
+ "mac.lh_not_dups": "不是重复",
+ "mac.lh_dups_after_all": "其实是重复的",
+ "mac.lh_said_not_dups": "你说过这些不是重复",
+ "mac.lh_show_dismissed_one": "显示 {n} 个已排除的相似项",
+ "mac.lh_show_dismissed": "显示 {n} 个已排除的相似项",
+ "mac.lh_hide_dismissed_one": "隐藏 {n} 个已排除的相似项",
+ "mac.lh_hide_dismissed": "隐藏 {n} 个已排除的相似项"
 }

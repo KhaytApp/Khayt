@@ -4502,5 +4502,12 @@
  "mac.ir_stopped_rest": "停止しました — 残りはインポートされていません。",
  "mac.ir_parts_known_one": "{n}個のパーツはすでにライブラリにあったため、新しいモデルには含めていません。",
  "mac.ir_parts_known": "{n}個のパーツはすでにライブラリにあったため、新しいモデルには含めていません。",
- "mac.ir_pictures": "画像 {n} 枚"
+ "mac.ir_pictures": "画像 {n} 枚",
+ "mac.lh_not_dups": "重複ではない",
+ "mac.lh_dups_after_all": "やはり重複している",
+ "mac.lh_said_not_dups": "重複ではないと指定しました",
+ "mac.lh_show_dismissed_one": "除外した類似 {n} 件を表示",
+ "mac.lh_show_dismissed": "除外した類似 {n} 件を表示",
+ "mac.lh_hide_dismissed_one": "除外した類似 {n} 件を隠す",
+ "mac.lh_hide_dismissed": "除外した類似 {n} 件を隠す"
 }

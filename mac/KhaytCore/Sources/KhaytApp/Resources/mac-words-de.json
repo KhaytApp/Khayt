@@ -4502,5 +4502,12 @@
  "mac.ir_stopped_rest": "Gestoppt – der Rest wurde nicht importiert.",
  "mac.ir_parts_known_one": "{n} Teil war schon in Ihrer Bibliothek und wurde nicht ins neue Modell übernommen.",
  "mac.ir_parts_known": "{n} Teile waren schon in Ihrer Bibliothek und wurden nicht in die neuen Modelle übernommen.",
- "mac.ir_pictures": "{n} Bilder"
+ "mac.ir_pictures": "{n} Bilder",
+ "mac.lh_not_dups": "Keine Duplikate",
+ "mac.lh_dups_after_all": "Doch Duplikate",
+ "mac.lh_said_not_dups": "Sie haben gesagt, dass dies keine Duplikate sind",
+ "mac.lh_show_dismissed_one": "{n} verworfene Gruppe ähnlicher Modelle zeigen",
+ "mac.lh_show_dismissed": "{n} verworfene Gruppen ähnlicher Modelle zeigen",
+ "mac.lh_hide_dismissed_one": "{n} verworfene Gruppe ähnlicher Modelle ausblenden",
+ "mac.lh_hide_dismissed": "{n} verworfene Gruppen ähnlicher Modelle ausblenden"
 }
