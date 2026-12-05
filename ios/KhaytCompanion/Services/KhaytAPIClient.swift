@@ -1340,6 +1340,10 @@ final class KhaytAPIClient: ObservableObject {
     private var delivering: SharedRound<Void>?
     private var deliveringToken: UUID?
     private var followUp: SharedRound<Void>?
+    #if DEBUG
+    /// Callers waiting on the queued follow-up round (0 when none is queued).
+    var followUpWaitingForTesting: Int { followUp?.waitingForTesting ?? 0 }
+    #endif
     private var followUpCloud = false
 
     private func deliverPendingOnce(throughCloud: Bool) async {
