@@ -24,6 +24,10 @@ public enum PortalPaymentQuestion {
         /// The job's `paidAt`, as recorded.
         public let recordedOn: String?
 
+        public init(ask: Bool, outcome: String?, amount: Double?, day: String?, recordedOn: String?) {
+            self.ask = ask; self.outcome = outcome; self.amount = amount; self.day = day; self.recordedOn = recordedOn
+        }
+
         public static func not(_ outcome: String) -> Answer {
             Answer(ask: false, outcome: outcome, amount: nil, day: nil, recordedOn: nil)
         }
@@ -79,7 +83,7 @@ public enum PortalPaymentQuestion {
     /// The provider's figure when it gave one, else the deposit the link asked for; 0 when neither.
     static func paymentAmount(_ p: [String: JSONValue], _ order: [String: JSONValue]) -> Double {
         let said = jsString(p["amount"]).trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
-        if said.range(of: #"^\d+(\.\d+)?$"#, options: .regularExpression) != nil, let n = Double(said), n > 0 {
+        if said.range(of: #"^[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil, let n = Double(said), n > 0 {
             return cents(n)
         }
         if let asked = jsNumber(order["cloudDeposit"]), asked > 0 { return cents(asked) }
@@ -101,7 +105,7 @@ public enum PortalPaymentQuestion {
 
     /// `YYYY-MM-DD` of a moment in ms, in `zone`; nil for none.
     static func localDay(_ ms: JSONValue?, zone: TimeZone) -> String? {
-        guard let n = jsNumber(ms), n > 0 else { return nil }
+        guard let n = jsNumber(ms), n > 0, n.isFinite else { return nil }
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = zone
         let c = cal.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: n / 1000))
@@ -112,10 +116,14 @@ public enum PortalPaymentQuestion {
     static func daysApart(_ a: JSONValue?, _ b: String) -> Int? {
         func day(_ s: String) -> Date? {
             let d = String(s.prefix(10))
-            guard d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return nil }
+            // ASCII digits only: `\d` also matches Arabic-Indic digits, which
+            // `Int()` does not read, and indexing what was not parsed trapped
+            // on every look (#3058 review 7). `Date.parse` reads ASCII only too.
+            guard d.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil else { return nil }
             var cal = Calendar(identifier: .gregorian)
             cal.timeZone = TimeZone(identifier: "UTC")!
             let p = d.split(separator: "-").compactMap { Int($0) }
+            guard p.count == 3 else { return nil }
             var c = DateComponents(); c.year = p[0]; c.month = p[1]; c.day = p[2]
             guard let date = cal.date(from: c) else { return nil }
             // `Date.parse` rolls an impossible day over (2026-02-30 is March 2); so does this.

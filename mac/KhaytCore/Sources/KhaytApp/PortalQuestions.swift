@@ -30,6 +30,8 @@ enum PortalQuestions {
         /// The portal's item for this payment, as the portal listed it.
         var item: JSONValue
         var askedAt: String
+        /// The job's currency when the payment came in another one, else nil.
+        var jobCurrency: String? = nil
         var id: String { jobId + "|" + key }
     }
 

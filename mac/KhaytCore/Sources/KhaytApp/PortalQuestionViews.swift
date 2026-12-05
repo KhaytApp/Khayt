@@ -42,9 +42,12 @@ struct PortalQuestionAsk: View {
 
     static func line(_ e: PortalQuestions.Entry, words: Words) -> String {
         let amount = Money.text(e.amount, e.currency)
-        return words.callIt("portalq.line", ["amount": .string(amount), "day": .string(e.day),
-                                             "recorded": .string(String((e.recordedOn ?? "").prefix(10)))])
-            + " " + words.callIt("portalq.ask")
+        var said = words.callIt("portalq.line", ["amount": .string(amount), "day": .string(e.day),
+                                                 "recorded": .string(String((e.recordedOn ?? "").prefix(10)))])
+        if let job = e.jobCurrency {
+            said += " " + words.callIt("portalq.currency_differs", ["paid": .string(e.currency), "job": .string(job)])
+        }
+        return said + " " + words.callIt("portalq.ask")
     }
 }
 

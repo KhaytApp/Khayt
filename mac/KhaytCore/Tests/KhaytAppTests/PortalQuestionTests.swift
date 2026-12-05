@@ -162,3 +162,114 @@ struct PortalAnswerWordsTests {
                 == w.callIt("cloud.portal_deposit_recorded", ["amount": amount]))
     }
 }
+
+/// #3058 Fable review: each finding, as it would have failed.
+extension LibraryEditPerfTests {
+
+    /// Write the job on disk without the shop reloading it.
+    static func setJob(_ url: URL, _ change: @escaping (inout [String: JSONValue]) -> Void) async throws {
+        try await StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+            guard case .array(var jobs)? = root["printLog"], case .object(var j) = jobs[0] else { return }
+            change(&j)
+            StoreWriter.stamp(&j)
+            jobs[0] = .object(j); root["printLog"] = .array(jobs)
+        }
+    }
+
+    @Test("1 · a held payment is never recorded by the timer, even once the rule stops matching")
+    @MainActor func timerNeverAnswers() async throws {
+        try await withPerfBook(Self.portalBook()) { shop, url in
+            await shop.recordPortalDeposit("J1", items: Self.portalItems(), token: "tok1", quiet: true)
+            #expect(shop.portalQuestions.count == 1)
+            // The owner types another 200 by hand: 500 paid, the rule no longer matches 300.
+            try await Self.setJob(url) { $0["paidAmount"] = .number(500) }
+            await shop.load(shop.source)
+            let said = await shop.recordPortalDeposit("J1", items: Self.portalItems(), token: "tok1", quiet: true)
+            #expect(said == nil)
+            #expect(try Self.job(url)["paidAmount"] == .number(500), "the timer recorded a held payment")
+            #expect(shop.portalQuestions.count == 1, "the question was dropped")
+        }
+    }
+
+    @Test("2 · Same never adds money: the job changed, nothing written, the question stays")
+    @MainActor func sameNeverAdds() async throws {
+        try await withPerfBook(Self.portalBook()) { shop, url in
+            await shop.recordPortalDeposit("J1", items: Self.portalItems(), token: "tok1", quiet: true)
+            let q = try #require(shop.portalQuestions.first)
+            try await Self.setJob(url) { $0["paidAmount"] = .number(500) }
+            await shop.load(shop.source)
+            let said = await shop.answerPortalQuestion(q, another: false)
+            #expect(said == shop.words.callIt("portalq.changed", ["amount": .string(Money.text(300, "SAR"))]))
+            #expect(try Self.job(url)["paidAmount"] == .number(500), "Same added money")
+            #expect(shop.portalQuestions.count == 1)
+        }
+    }
+
+    @Test("3 · a deleted job keeps the question and says where the money is")
+    @MainActor func jobGoneKeeps() async throws {
+        try await withPerfBook(Self.portalBook()) { shop, url in
+            await shop.recordPortalDeposit("J1", items: Self.portalItems(), token: "tok1", quiet: true)
+            let q = try #require(shop.portalQuestions.first)
+            try await StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in root["printLog"] = .array([]) }
+            await shop.load(shop.source)
+            let said = await shop.answerPortalQuestion(q, another: true)
+            #expect(said == shop.words.callIt("portalq.job_gone", ["amount": .string(Money.text(300, "SAR")),
+                                                                   "provider": .string("Moyasar")]))
+            #expect(shop.portalQuestions.count == 1, "a question was dropped with nothing recorded")
+        }
+    }
+
+    @Test("4 · decided inside the write: a hand payment already on disk is held, not consumed as matched")
+    @MainActor func heldInsideTheWrite() async throws {
+        try await withPerfBook(Self.portalBook(paid: 0)) { shop, url in
+            // On disk only: 300 typed by hand today. The shop's memory still says 0 paid.
+            try await Self.setJob(url) { $0["paidAmount"] = .number(300); $0["paymentStatus"] = .string("partial") }
+            let said = await shop.recordPortalDeposit("J1", items: Self.portalItems(), token: "tok1", quiet: true)
+            #expect(said == nil)
+            let j = try Self.job(url)
+            #expect(j["portalPayments"] == nil, "the key was used up with nobody asked")
+            #expect(j["paidAmount"] == .number(300))
+            #expect(shop.portalQuestions.count == 1)
+        }
+    }
+
+    @Test("5 · a question answered on another device is let go, and said so")
+    @MainActor func handledElsewhere() async throws {
+        try await withPerfBook(Self.portalBook()) { shop, url in
+            await shop.recordPortalDeposit("J1", items: Self.portalItems(), token: "tok1", quiet: true)
+            let q = try #require(shop.portalQuestions.first)
+            try await Self.setJob(url) { $0["portalPayments"] = .array([.object(["key": .string(q.key), "outcome": .string("matched")])]) }
+            await shop.load(shop.source)
+            #expect(shop.portalQuestions.isEmpty)
+            #expect(shop.moveNotices.contains(shop.words.counting(1, "portalq.handled_elsewhere_n")))
+        }
+    }
+
+    @Test("6 · a payment in another currency is said in its own, with the job's beside it")
+    @MainActor func ownCurrency() async throws {
+        try await withPerfBook(Self.portalBook()) { shop, _ in
+            var items = Self.portalItems()
+            if case .array(var list) = items, case .object(var it) = list[0], case .object(var p)? = it["payment"] {
+                p["currency"] = .string("usd"); it["payment"] = .object(p); list[0] = .object(it); items = .array(list)
+            }
+            await shop.recordPortalDeposit("J1", items: items, token: "tok1", quiet: true)
+            let q = try #require(shop.portalQuestions.first)
+            #expect(q.currency == "USD" && q.jobCurrency == "SAR")
+            #expect(PortalQuestionAsk.line(q, words: shop.words).contains(
+                shop.words.callIt("portalq.currency_differs", ["paid": .string("USD"), "job": .string("SAR")])))
+        }
+    }
+}
+
+/// #3058 review 7: Arabic-Indic digits never crash a look.
+struct PortalQuestionDigitsTests {
+    @Test("a paidAt written in Arabic-Indic digits is no day, not a crash")
+    func arabicDigits() {
+        let order: JSONValue = .object(["paidAmount": .number(300), "paidAt": .string("٢٠٢٦-١١-٠٣")])
+        let items: JSONValue = .array([.object(["token": .string("t"), "payment": .object([
+            "status": .string("paid"), "amount": .string("300"), "at": .number(1_793_700_000_000)])])])
+        let a = PortalPaymentQuestion.ask(items: items, pubToken: "t", order: order, today: "2026-11-04",
+                                          zone: TimeZone(identifier: "UTC")!)
+        #expect(a.ask == false && a.outcome == "record")
+    }
+}

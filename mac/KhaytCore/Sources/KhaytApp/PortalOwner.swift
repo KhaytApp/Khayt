@@ -335,19 +335,58 @@ extension Shop {
     @discardableResult
     func recordPortalDeposit(_ id: Order.ID, items: JSONValue, token: String, quiet: Bool,
                              another: Bool = false, asking: Bool = true) async -> String? {
-        guard let engine, let raw = portalRecord(id), source.build != nil else { return nil }
+        await recordPortalDepositDetailed(id, items: items, token: token, quiet: quiet,
+                                          another: another, asking: asking).said
+    }
+
+    /// What one look at a portal payment did: the sentence said, and the
+    /// rule's outcome (`none`, `already`, `recorded`, `matched`, `settled`,
+    /// `overpaid`, `no_amount`), or the Mac's own reasons it did nothing:
+    /// `held` (asked of a person), `changed` (a "Same" answer the job no longer
+    /// matches), `job_gone`, or nil when the write failed (`moveProblem` says why).
+    struct PortalDepositDone: Equatable {
+        var said: String?
+        var outcome: String?
+    }
+
+    func recordPortalDepositDetailed(_ id: Order.ID, items: JSONValue, token: String, quiet: Bool,
+                                     another: Bool = false, asking: Bool = true) async -> PortalDepositDone {
+        guard let engine, source.build != nil else { return PortalDepositDone(outcome: nil) }
+        guard let raw = portalRecord(id) else { return PortalDepositDone(outcome: "job_gone") }
+        // A "Same payment" answer: the rule must say `matched` on the job as it
+        // is, or nothing is written — Same never adds money (#3058 review 2).
+        let mustMatch = !asking && !another
         if asking {
+            // A payment held as a question is a PERSON's to decide: the timer
+            // never records it, whatever the rule would say now (review 1).
+            if let item = PortalQuestions.item(in: items, token: token), case .object(let it) = item,
+               case .object(let payment)? = it["payment"] {
+                let key = PortalPaymentQuestion.paymentKey(token, payment)
+                if portalQuestionHeld(jobId: id, key: key) { return PortalDepositDone(outcome: "held") }
+            }
             let q = PortalPaymentQuestion.ask(items: items, pubToken: token, order: .object(raw), today: Self.localDay())
             if q.ask {
                 holdPortalQuestion(id, items: items, token: token, question: q, order: raw)
-                return nil
+                return PortalDepositDone(outcome: "held")
             }
         }
         // A look before the write: almost every check finds nothing new, and
         // a write that changes nothing still takes the book's lock.
-        guard let peek = try? await engine.portalRecordPayment(
-            items: items, pubToken: token, order: .object(raw), today: Self.localDay(),
-            settings: settingsDict, clients: clientRows), peek.changesTheJob else { return nil }
+        let peek: KhaytEngine.PortalPayment
+        do {
+            peek = try await engine.portalRecordPayment(
+                items: items, pubToken: token, order: .object(raw), today: Self.localDay(),
+                settings: settingsDict, clients: clientRows, another: another)
+        } catch {
+            if !quiet { moveProblem = self.said(error) }
+            return PortalDepositDone(outcome: nil)
+        }
+        if mustMatch, peek.outcome != "matched", peek.outcome != "already" {
+            return PortalDepositDone(outcome: "changed")
+        }
+        guard peek.changesTheJob else { return PortalDepositDone(outcome: peek.outcome) }
+        var holdInstead = false
+        var changedSince = false
 
         let keptProblem = moveProblem
         let keptNotices = moveNotices
@@ -367,6 +406,18 @@ extension Shop {
                 items: items, pubToken: token, order: order, today: Self.localDay(),
                 settings: settings, clients: clients, another: another)
             result = done
+            // Decided again INSIDE the write, on the book as it is on disk: a
+            // payment typed in a moment ago makes the timer's look `matched`,
+            // which would use the key up with nobody asked (review 4) — and a
+            // "Same" answer the job no longer matches must not record (review 2).
+            if asking, done.outcome == "matched" {
+                holdInstead = true
+                throw MoveRefused(sentence: "", code: "portalq_hold")
+            }
+            if mustMatch, done.outcome != "matched", done.outcome != "already" {
+                changedSince = true
+                throw MoveRefused(sentence: "", code: "portalq_changed")
+            }
             guard done.changesTheJob else { return OneOrderEdit(order: order) }
             if done.outcome == "recorded" {
                 // The same question `recordPayment` asks before keeping money.
@@ -393,10 +444,25 @@ extension Shop {
             return OneOrderEdit(order: done.order,
                                 activity: "\(id) → " + self.portalDepositSentence(done, another: another, log: true, answered: !asking))
         }
-        guard wrote, let done = result, done.changesTheJob else {
-            if quiet { moveProblem = keptProblem; moveNotices = keptNotices }
-            return nil
+        if holdInstead {
+            moveProblem = keptProblem; moveNotices = keptNotices
+            if let live = portalRecord(id) {
+                let q = PortalPaymentQuestion.ask(items: items, pubToken: token, order: .object(live), today: Self.localDay())
+                holdPortalQuestion(id, items: items, token: token, question: q.ask ? q : PortalPaymentQuestion.Answer(
+                    ask: true, outcome: nil, amount: result?.amount, day: Self.localDay(),
+                    recordedOn: Self.plainString(live["paidAt"])), order: live)
+            }
+            return PortalDepositDone(outcome: "held")
         }
+        if changedSince {
+            moveProblem = keptProblem
+            return PortalDepositDone(outcome: "changed")
+        }
+        guard wrote, let done = result else {
+            if quiet { moveProblem = keptProblem; moveNotices = keptNotices }
+            return PortalDepositDone(outcome: nil)
+        }
+        guard done.changesTheJob else { return PortalDepositDone(outcome: done.outcome) }
         let said = portalDepositSentence(done, another: another, item: PortalQuestions.item(in: items, token: token),
                                          answered: !asking)
         moveNotices = (quiet ? keptNotices : []) + [said]
@@ -410,7 +476,7 @@ extension Shop {
         if let mail { await post(mail) }
         if !owed.isEmpty { await fire(owed) }
         if done.outcome == "recorded" { await republishPortalIfPublished(id) }
-        return said
+        return PortalDepositDone(said: said, outcome: done.outcome)
     }
 
     /// The undo a "Deposit received through the portal" notice offers.
