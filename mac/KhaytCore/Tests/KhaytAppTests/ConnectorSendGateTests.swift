@@ -7,34 +7,34 @@ import KhaytCore
 /// has not confirmed — a stand-in for the network that must never be called
 /// — and opens once it has. Khayt's signed Lamha sample, a made-up token, a
 /// harness book; nothing leaves this machine.
-@MainActor
-@Suite(.serialized)
-struct ConnectorSendGateTests {
+/// In `LibraryEditPerfTests`, which is `@Suite(.serialized)`: a store-backed
+/// shop sets the support folder, so no two of these may run at once.
+extension LibraryEditPerfTests {
 
-    final class Calls: @unchecked Sendable {
+    final class GateCalls: @unchecked Sendable {
         private let lock = NSLock()
         private var n = 0
         func hit() { lock.lock(); n += 1; lock.unlock() }
         var count: Int { lock.lock(); defer { lock.unlock() }; return n }
     }
 
-    static let lamhaId = "app.khayt.samples.lamha"
+    static let gateLamhaId = "app.khayt.samples.lamha"
 
     /// A harness book with Lamha's job and customer; this Mac's yeses in a
     /// throwaway suite; the connectors switch on for this process only.
     /// Khayt's signed Discord sample, consented: it listens for events.
-    static func discord() async throws -> JSONValue {
+    static func gateDiscord() async throws -> JSONValue {
         let shop = await ConnectorInstallTests.shop()
         let engine = try #require(shop.engine)
         let manifest = try JSONDecoder().decode(JSONValue.self, from: try ConnectorInstallTests.sample("discord-notifier"))
         return try await engine.pluginConsentedEntry(prev: .null, manifest: manifest)
     }
-    static let discordId = "app.khayt.samples.discord"
+    static let gateDiscordId = "app.khayt.samples.discord"
 
-    static func withLamha(outbox: JSONValue = .array([]), refresh: Bool = false, events: Bool = false,
-                          _ body: (Shop, JSONValue, Calls, URL) async throws -> Void) async throws {
+    static func gateWithLamha(gateOutbox: JSONValue = .array([]), refresh: Bool = false, events: Bool = false,
+                          _ body: (Shop, JSONValue, GateCalls, URL) async throws -> Void) async throws {
         var (_, entry, _) = try await ConnectorActionTests.lamha()
-        if events { entry = try await Self.discord() }
+        if events { entry = try await Self.gateDiscord() }
         if refresh, case .object(var e) = entry, case .object(var m)? = e["manifest"] {
             // A refresh the engine accepts is not what is under test here: the
             // gate stands before the engine is asked whether one is due.
@@ -54,70 +54,70 @@ struct ConnectorSendGateTests {
         }
         let root: [String: JSONValue] = [
             "printLog": .array([ConnectorActionTests.order]), "clients": .array([ConnectorActionTests.customer]),
-            "settings": .object(["pluginOutbox": outbox]),
+            "settings": .object(["pluginOutbox": gateOutbox]),
         ]
         try await withPerfBook(root) { shop, url in
-            let calls = Calls()
+            let calls = GateCalls()
             shop.devConnectorDefaults = defaults
             shop.connectorSecrets = ConnectorMemorySecrets()
-            await shop.connectorSecrets.set("test-token-not-real", pluginId: lamhaId, name: "apiToken")
-            await shop.connectorSecrets.set("000/not-a-real-hook", pluginId: discordId, name: "webhookPath")
+            await shop.connectorSecrets.set("test-token-not-real", pluginId: gateLamhaId, name: "apiToken")
+            await shop.connectorSecrets.set("000/not-a-real-hook", pluginId: gateDiscordId, name: "webhookPath")
             shop.liveConnectorsForTests = [entry]
             shop.connectorPost = { _ in calls.hit(); return (200, Data(#"{"success":true,"order_id":"LM-1"}"#.utf8)) }
             try await body(shop, entry, calls, url)
         }
     }
 
-    static func outbox(_ url: URL) throws -> [[String: JSONValue]] {
+    static func gateOutbox(_ url: URL) throws -> [[String: JSONValue]] {
         let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
         guard case .object(let s)? = root["settings"], case .array(let list)? = s["pluginOutbox"] else { return [] }
         return list.compactMap { if case .object(let o) = $0 { return o }; return nil }
     }
 
-    static let button = ConnectorButton(entryId: lamhaId, actionId: "record", label: "Send", opensPage: false)
+    static let gateButton = ConnectorButton(entryId: gateLamhaId, actionId: "record", label: "Send", opensPage: false)
 
     @Test("a press on an unconfirmed Mac: refused, and nothing is posted; after the yes, it is")
-    func pressGate() async throws {
-        try await Self.withLamha { shop, entry, calls, _ in
-            let before = await shop.pressConnector(Self.button, jobId: "J-1", clientId: nil)
+    func connectorGatePressGate() async throws {
+        try await Self.gateWithLamha { shop, entry, calls, _ in
+            let before = await shop.pressConnector(Self.gateButton, jobId: "J-1", clientId: nil)
             #expect(before.ok == false && before.message == shop.words.callIt("plg.hold_row"))
             #expect(calls.count == 0, "an unconfirmed Mac posted")
             await shop.confirmConnector(entry)
-            let after = await shop.pressConnector(Self.button, jobId: "J-1", clientId: nil)
+            let after = await shop.pressConnector(Self.gateButton, jobId: "J-1", clientId: nil)
             #expect(calls.count == 1, "the yes did not let the press through: \(after)")
         }
     }
 
     @Test("an event on an unconfirmed Mac: held without a try, never posted; a confirm sends it at once")
-    func eventGate() async throws {
-        try await Self.withLamha(events: true) { shop, entry, calls, url in
-            let item = ConnectorQueued(delivery: "dlv_g1", id: Self.discordId, event: "order_shipped", orderId: "J-1", attempt: 1)
+    func connectorGateEventGate() async throws {
+        try await Self.gateWithLamha(events: true) { shop, entry, calls, url in
+            let item = ConnectorQueued(delivery: "dlv_g1", id: Self.gateDiscordId, event: "order_shipped", orderId: "J-1", attempt: 1)
             await shop.sendConnectorEvent(item)
             #expect(calls.count == 0, "an unconfirmed Mac posted an event")
-            let held = try #require(try Self.outbox(url).first)
+            let held = try #require(try Self.gateOutbox(url).first)
             #expect(held["held"] != nil && held["attempt"] == .number(1))
             // Retrying does not get past the gate either.
             await shop.retryDueConnectorEvents()
             #expect(calls.count == 0)
             await shop.confirmConnector(entry)            // releases what was held, and sends it
             #expect(calls.count == 1, "a confirm did not send the held event")
-            #expect(try Self.outbox(url).isEmpty, "the sent event stayed in the outbox")
+            #expect(try Self.gateOutbox(url).isEmpty, "the sent event stayed in the outbox")
         }
     }
 
     @Test("held 48 h on an unconfirmed Mac: failed not_confirmed, in the failed list, never posted")
-    func heldExpires() async throws {
+    func connectorGateHeldExpires() async throws {
         let since = Date(timeIntervalSinceNow: -49 * 3600)
         let old: JSONValue = .object([
-            "delivery": .string("dlv_g2"), "id": .string(Self.discordId), "event": .string("order_shipped"),
+            "delivery": .string("dlv_g2"), "id": .string(Self.gateDiscordId), "event": .string("order_shipped"),
             "orderId": .string("J-1"), "attempt": .number(1), "held": .object(["since": .string(StoreWriter.iso(since))]),
             "nextAttemptAt": .string(StoreWriter.iso(since.addingTimeInterval(48 * 3600))),
         ])
-        try await Self.withLamha(outbox: .array([old]), events: true) { shop, _, calls, url in
+        try await Self.gateWithLamha(gateOutbox: .array([old]), events: true) { shop, _, calls, url in
             await shop.load(shop.source)
             await shop.retryDueConnectorEvents()
             #expect(calls.count == 0)
-            let row = try #require(try Self.outbox(url).first)
+            let row = try #require(try Self.gateOutbox(url).first)
             guard case .object(let failed)? = row["failed"] else { Issue.record("not failed: \(row)"); return }
             #expect(failed["message"] == .string("not_confirmed"))
             #expect(ConnectorOutbox.failedQueued(.array([.object(row)])).count == 1, "not in the failed list")
@@ -125,17 +125,17 @@ struct ConnectorSendGateTests {
     }
 
     @Test("a refresh on an unconfirmed Mac neither posts nor counts as run")
-    func refreshGate() async throws {
-        try await Self.withLamha(refresh: true) { shop, _, calls, _ in
+    func connectorGateRefreshGate() async throws {
+        try await Self.gateWithLamha(refresh: true) { shop, _, calls, _ in
             await shop.refreshConnectors()
             #expect(calls.count == 0, "an unconfirmed Mac refreshed")
             let runs = shop.devConnectorDefaults.dictionary(forKey: Shop.connectorRefreshRunsKey) as? [String: Double] ?? [:]
-            #expect(runs[Self.lamhaId] == nil, "an unconfirmed Mac stamped a run")
+            #expect(runs[Self.gateLamhaId] == nil, "an unconfirmed Mac stamped a run")
         }
     }
 
     @Test("installing, or agreeing to an update, on this Mac is this Mac's yes")
-    func yesByInstallOrUpdate() throws {
+    func connectorGateYesByInstallOrUpdate() throws {
         // The two places a yes is given in the app besides the sheet: pinned to
         // stay next to the write they follow.
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

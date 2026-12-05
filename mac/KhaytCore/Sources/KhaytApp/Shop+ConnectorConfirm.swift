@@ -23,14 +23,44 @@ extension Shop {
     /// The most yeses kept across every book, newest first.
     nonisolated static let connectorConfirmedKept = 200
 
-    /// This book, as the key's first half: a hash of its path, so no path is
-    /// kept in preferences. Two books never share a yes.
+    /// This SHOP, as the key's first half (#3020 re-review, Dev Hub's rule,
+    /// shared with the desktop): `connectorShopKey` — the cloud shop when the
+    /// book is signed in, else the book's own `settings.bookId` — hashed, so
+    /// preferences hold no shop id or address. '' while the book has neither:
+    /// nothing is confirmed then, and the first yes gives it a `bookId`. Not
+    /// the path: every book on this Mac lives at the same one.
     var connectorBookKey: String {
-        let path = source.build?.storeURL.standardizedFileURL.path ?? ""
-        return SHA256.hash(data: Data(path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let key = ConnectorOutbox.connectorShopKey(.object(settingsDict))
+        guard !key.isEmpty else { return "" }
+        return SHA256.hash(data: Data(key.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
     func connectorConfirmedKey(_ id: String) -> String { connectorBookKey + "|" + id }
+
+    /// Gives the book its `settings.bookId` when it has no shop identity yet:
+    /// once, a lowercase UUID, only where there is none (or only junk), never
+    /// over a real one (`StoreWriter.keepBookId` holds it from then on).
+    func ensureConnectorShopKey() async -> Bool {
+        // lock: system — the book's own id, written once, for this Mac's yes to a connector
+        if !connectorBookKey.isEmpty { return true }
+        guard let build = source.build else { return false }
+        do {
+            try await StoreWriter.update(
+                storeURL: build.storeURL,
+                owns: { StoreLock.weOwnIt(build) },
+                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
+            ) { root in
+                var settings = Self.settings(root)
+                guard ConnectorOutbox.connectorShopKey(.object(settings)).isEmpty else { return }
+                settings["bookId"] = .string(UUID().uuidString.lowercased())
+                root["settings"] = .object(settings)
+            }
+            await load(source)
+        } catch {
+            return false
+        }
+        return !connectorBookKey.isEmpty
+    }
 
     var connectorYeses: [String: [String: Any]] {
         devConnectorDefaults.dictionary(forKey: Self.connectorConfirmedKey) as? [String: [String: Any]] ?? [:]
@@ -52,10 +82,20 @@ extension Shop {
         guard let id = Shop.plainString(Self.object(entry)["id"]) else { return false }
         if isDevConnector(id) { return true }
         let grant = Self.object(entry)["granted"] ?? .null
-        guard !ConnectorOutbox.grantCanonical(grant).isEmpty,
+        guard !connectorBookKey.isEmpty, !ConnectorOutbox.grantCanonical(grant).isEmpty,
               let text = connectorYeses[connectorConfirmedKey(id)]?["grant"] as? String,
-              let saved = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) else { return false }
+              let saved = confirmedGrant(text) else { return false }
         return ConnectorOutbox.grantWithin(grant, saved)
+    }
+
+    /// A stored yes's grant, decoded once per text (the sidebar asks on every
+    /// render; #3020 re-review nit).
+    func confirmedGrant(_ text: String) -> JSONValue? {
+        if let hit = connectorYesCache[text] { return hit }
+        guard let saved = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) else { return nil }
+        if connectorYesCache.count > 64 { connectorYesCache.removeAll() }
+        connectorYesCache[text] = saved
+        return saved
     }
 
     /// This Mac says yes, for this book, to what the connector sends now; what
@@ -65,7 +105,8 @@ extension Shop {
         guard let id = Shop.plainString(Self.object(entry)["id"]) else { return }
         let grant = Self.object(entry)["granted"] ?? .null
         guard !ConnectorOutbox.grantCanonical(grant).isEmpty,
-              let data = try? JSONEncoder().encode(grant), let text = String(data: data, encoding: .utf8) else { return }
+              let data = try? JSONEncoder().encode(grant), let text = String(data: data, encoding: .utf8),
+              await ensureConnectorShopKey() else { return }
         var mine = connectorYeses
         mine[connectorConfirmedKey(id)] = ["grant": text, "at": Date().timeIntervalSince1970]
         let live = Set(await liveConnectors().compactMap { Shop.plainString(Self.object($0)["id"]) }).union([id])
@@ -136,6 +177,7 @@ extension Shop {
     }
 
     func forgetConnectorConfirmation(_ id: String) {
+        guard !connectorBookKey.isEmpty else { return }
         var mine = connectorYeses
         guard mine.removeValue(forKey: connectorConfirmedKey(id)) != nil else { return }
         devConnectorDefaults.set(mine, forKey: Self.connectorConfirmedKey)
@@ -193,12 +235,14 @@ extension Shop {
 
 extension Shop {
     /// The keys a grant sends, by NAME (never a value), one line per host, in
-    /// the grant's own order: from its routes, "host secret:NAME" (frame B,
-    /// #3020 review 3). A route that is not a key is a field, shown above.
+    /// the grant's own order: from its routes as it MEANS them
+    /// (`grantRouteList`, #3020 re-review) — "host secret:NAME", and for a
+    /// grant with no routes list "host secret:*" for every domain, named "*"
+    /// here and said as "any of its keys". A route that is not a key is a
+    /// field, shown above.
     nonisolated static func connectorKeyLines(_ granted: JSONValue) -> [(host: String, names: [String])] {
-        guard case .object(let g) = granted, case .array(let routes)? = g["routes"] else { return [] }
         var out: [(host: String, names: [String])] = []
-        for case .string(let r) in routes {
+        for r in ConnectorOutbox.grantRouteList(granted) {
             guard let space = r.firstIndex(of: " ") else { continue }
             let host = String(r[..<space]), rest = r[r.index(after: space)...]
             guard rest.hasPrefix("secret:") else { continue }
@@ -256,8 +300,10 @@ struct ConnectorFirstSendSheet: View {
                 .frame(maxHeight: 200)
                 // Its keys, by name only, and where each goes.
                 ForEach(Shop.connectorKeyLines(Shop.object(entry)["granted"] ?? .null), id: \.host) { line in
-                    Text(shop.words.callIt("plg.first_keys", ["names": .string(line.names.map { "“\($0)”" }.joined(separator: ", ")),
-                                                              "host": .string(line.host)]))
+                    Text(line.names.contains("*")
+                         ? shop.words.callIt("plg.first_keys_any", ["host": .string(line.host)])
+                         : shop.words.callIt("plg.first_keys", ["names": .string(line.names.map { "“\($0)”" }.joined(separator: ", ")),
+                                                                "host": .string(line.host)]))
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

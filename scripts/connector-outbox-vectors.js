@@ -77,6 +77,12 @@ const cases = {
       { name: 'refresh not whole reads none', next: { ...g, refresh: 7.5 }, confirmed: { ...g, refresh: 0 } },
       { name: 'non-strings ignored', next: { ...g, fields: ['a', 7, null] }, confirmed: g },
       { name: 'lists not lists', next: { version: '1', fields: 'a' }, confirmed: { version: '1' } },
+      { name: 'routes gone: read as every field and key to every host — wider', next: { version: '1', fields: ['a'], domains: ['x.example', 'y.example'] }, confirmed: { version: '1', fields: ['a'], domains: ['x.example', 'y.example'], routes: ['x.example a', 'x.example secret:KEY'] } },
+      { name: 'routes added where there were none, with a named key: asks again (secret:* does not cover it)', next: { version: '1', fields: ['a'], domains: ['x.example', 'y.example'], routes: ['x.example a', 'x.example secret:KEY'] }, confirmed: { version: '1', fields: ['a'], domains: ['x.example', 'y.example'] } },
+      { name: 'both route-less, the same', next: { version: '2', fields: ['a'], domains: ['x.example'] }, confirmed: { version: '1', fields: ['a'], domains: ['x.example'] } },
+      { name: 'a named key is not covered by secret:*', next: { version: '1', routes: ['x.example secret:KEY'] }, confirmed: { version: '1', domains: ['x.example'] } },
+      { name: 'secret:* covered by an equal secret:*', next: { version: '1', routes: ['x.example secret:*'] }, confirmed: { version: '1', domains: ['x.example'] } },
+      { name: 'an explicit empty routes list', next: { version: '1', fields: ['a'], domains: ['x.example'], routes: [] }, confirmed: { version: '1', fields: ['a'], domains: ['x.example'], routes: ['x.example a'] } },
       { name: 'no next', next: null, confirmed: g },
       { name: 'no confirmed', next: g, confirmed: null },
     ].map((c) => ({ ...c, out: M.grantWithin(c.next, c.confirmed) }));
@@ -95,6 +101,8 @@ const cases = {
     { name: 'a bar inside a value', granted: { version: '1', fields: ['a|d=x'] } },
     { name: 'non-ASCII: lengths in UTF-16 units', granted: { version: '١٫٠', fields: ['طلب.رقم', '😀'] } },
     { name: 'an empty grant', granted: {} },
+    { name: 'route-less: every field and key to every domain', granted: { version: '1', fields: ['b', 'a'], domains: ['y.example', 'x.example'] } },
+    { name: 'explicit empty routes differ from none', granted: { version: '1', fields: ['b', 'a'], domains: ['y.example', 'x.example'], routes: [] } },
     { name: 'routes not a list', granted: { version: '1', routes: 'a.example f' } },
   ].map((c) => ({ ...c, out: M.grantCanonical(c.granted) })),
 };
@@ -123,6 +131,28 @@ const LOCAL_DATES = DATES.concat([
 process.env.TZ = 'Asia/Riyadh';
 cases.dateParseRiyadh = { tz: 'Asia/Riyadh', cases: LOCAL_DATES.map((s) => { const n = Date.parse(s); return { s, out: Number.isFinite(n) ? n : null }; }) };
 process.env.TZ = 'UTC';
+
+// Which shop a device's yes belongs to (#3020 re-review).
+cases.connectorShopKey = [
+  { name: 'cloud: origin lowercased, default port gone', settings: { cloud: { url: 'HTTPS://Cloud.KhaytApp.com:443/v1/x?y=1', shopId: 'S-1' }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'cloud: another port kept', settings: { cloud: { url: 'http://192.168.1.5:8080', shopId: 'S-1' } } },
+  { name: 'cloud: http default port gone', settings: { cloud: { url: 'http://example.com:80/', shopId: 'S-1' } } },
+  { name: 'cloud: credentials are not the origin', settings: { cloud: { url: 'https://user:pass@cloud.example.com/', shopId: 'S-1' } } },
+  { name: 'cloud with no shopId: the book', settings: { cloud: { url: 'https://cloud.example.com', shopId: '' }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'cloud url not http(s): the book', settings: { cloud: { url: 'ftp://cloud.example.com', shopId: 'S-1' }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'cloud url with a space: the book', settings: { cloud: { url: 'https://cloud.example.com/a b', shopId: 'S-1' }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'cloud url not ASCII: the book', settings: { cloud: { url: 'https://خيط.example', shopId: 'S-1' }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'cloud url an IPv6 literal: the book', settings: { cloud: { url: 'https://[::1]:8443', shopId: 'S-1' }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'cloud url not a URL: the book', settings: { cloud: { url: 'https://', shopId: 'S-1' }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'shopId not a string: the book', settings: { cloud: { url: 'https://cloud.example.com', shopId: 7 }, bookId: '11111111-2222-4333-8444-555555555555' } },
+  { name: 'book only', settings: { bookId: '0e7c1c5e-3a0b-4f0e-9a5e-0c9f3b1d2a10' } },
+  { name: 'bookId not a string', settings: { bookId: 12 } },
+  { name: 'bookId upper case: read lowercase', settings: { bookId: '0E7C1C5E-3A0B-4F0E-9A5E-0C9F3B1D2A10' } },
+  { name: 'bookId not a UUID: no shop', settings: { bookId: 'x' } },
+  { name: 'bookId a UUID with junk around it: no shop', settings: { bookId: ' 0e7c1c5e-3a0b-4f0e-9a5e-0c9f3b1d2a10' } },
+  { name: 'nothing yet', settings: {} },
+  { name: 'no settings', settings: null },
+].map((c) => ({ ...c, out: M.connectorShopKey(c.settings) }));
 
 function build() {
   return { note: 'Generated by scripts/connector-outbox-vectors.js from lib/plugin-host.js and lib/plugin-manifest.js.', cases };

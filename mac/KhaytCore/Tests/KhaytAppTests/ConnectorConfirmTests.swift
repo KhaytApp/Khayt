@@ -6,11 +6,11 @@ import KhaytCore
 /// Connectors v1.1, gap 3 (Figma 283:221 B, E): each Mac confirms before its
 /// own first send; until it has, nothing leaves it — a button asks, an event
 /// waits in the outbox, a refresh does not run.
-@MainActor
-@Suite(.serialized)
-struct ConnectorConfirmTests {
+/// In `LibraryEditPerfTests`, which is `@Suite(.serialized)`: a store-backed
+/// shop sets the support folder, so no two of these may run at once.
+extension LibraryEditPerfTests {
 
-    static func entry(fields: [String] = ["order.number"], version: String = "1.0.0", grantedAt: String? = nil) -> JSONValue {
+    static func confirmEntry(fields: [String] = ["order.number"], version: String = "1.0.0", grantedAt: String? = nil) -> JSONValue {
         var o: [String: JSONValue] = [
             "id": .string("com.example.courier"), "version": .string(version),
             "granted": .object(["version": .string(version), "fields": .array(fields.map(JSONValue.string)),
@@ -20,54 +20,163 @@ struct ConnectorConfirmTests {
         return .object(o)
     }
 
-    static func withDefaults(_ body: (Shop) async throws -> Void) async throws {
+    /// A harness book (a yes needs a book: it is the shop's), and this Mac's
+    /// yeses in a throwaway suite.
+    static func confirmWithDefaults(_ body: (Shop) async throws -> Void) async throws {
         let suite = "khayt.test.confirm.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let shop = Shop()
-        shop.devConnectorDefaults = defaults
-        try await body(shop)
+        try await withPerfBook(PerfBook.synthesize(models: 0)) { shop, _ in
+            shop.devConnectorDefaults = defaults
+            try await body(shop)
+        }
+    }
+
+    static let confirmBookA = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+    static let confirmBookB = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+
+    /// The book at `url` rewritten with `settings.bookId` = `id` (nil: none).
+    static func confirmRewrite(_ url: URL, bookId id: String?, cloud: JSONValue? = nil) throws {
+        var root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+        var settings: [String: JSONValue] = { if case .object(let o)? = root["settings"] { return o }; return [:] }()
+        settings["bookId"] = id.map(JSONValue.string)
+        settings["cloud"] = cloud
+        root["settings"] = .object(settings)
+        try JSONEncoder().encode(root).write(to: url, options: .atomic)
+        // Its own modification time, a second on from the last: two books of
+        // the same size written in the same second read as one unchanged book.
+        confirmStamp += 1
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: Double(confirmStamp))], ofItemAtPath: url.path)
+    }
+    nonisolated(unsafe) static var confirmStamp = 0
+
+    static func confirmBookId(_ url: URL) throws -> JSONValue? {
+        let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
+        guard case .object(let s)? = root["settings"] else { return nil }
+        return s["bookId"]
     }
 
     @Test("this Mac confirms once; the same grant reordered or narrowed stays confirmed; a wider one asks again; removing forgets")
-    func confirmPerMac() async throws {
-        try await Self.withDefaults { shop in
-            let e = Self.entry(fields: ["order.number", "customer.phone", "order.total"])
+    func connectorConfirmPerMac() async throws {
+        try await Self.confirmWithDefaults { shop in
+            let e = Self.confirmEntry(fields: ["order.number", "customer.phone", "order.total"])
             #expect(!(await shop.connectorConfirmed(e)), "confirmed before anyone said yes")
             await shop.confirmConnector(e)
             #expect(await shop.connectorConfirmed(e))
             // The same grant, its list really in another order.
-            #expect(await shop.connectorConfirmed(Self.entry(fields: ["order.total", "order.number", "customer.phone"])))
+            #expect(await shop.connectorConfirmed(Self.confirmEntry(fields: ["order.total", "order.number", "customer.phone"])))
             // An update that NARROWS (grantAfterAuto): a new version, one field fewer — still this Mac's yes.
-            #expect(await shop.connectorConfirmed(Self.entry(fields: ["order.number", "order.total"], version: "1.1.0")))
+            #expect(await shop.connectorConfirmed(Self.confirmEntry(fields: ["order.number", "order.total"], version: "1.1.0")))
             // Widened: one more field. This Mac is asked again.
-            #expect(!(await shop.connectorConfirmed(Self.entry(fields: ["order.number", "customer.phone", "order.total", "customer.email"]))))
+            #expect(!(await shop.connectorConfirmed(Self.confirmEntry(fields: ["order.number", "customer.phone", "order.total", "customer.email"]))))
             shop.forgetConnectorConfirmation("com.example.courier")
             #expect(!(await shop.connectorConfirmed(e)))
         }
     }
 
-    @Test("a yes is this BOOK's: the same connector in another book on this Mac asks again")
-    func confirmPerBook() async throws {
-        let suite = "khayt.test.confirm.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let e = Self.entry()
-        try await withPerfBook(PerfBook.synthesize(models: 0)) { shop, _ in
-            shop.devConnectorDefaults = defaults
+    @Test("a yes is this SHOP's: another shop's book at the SAME path asks again; the same shop's copy keeps it")
+    func connectorConfirmPerShop() async throws {
+        let e = Self.confirmEntry()
+        try await Self.confirmWithDefaults { shop in
+            let url = try #require(shop.source.build?.storeURL)
+            try Self.confirmRewrite(url, bookId: Self.confirmBookA)
+            await shop.load(shop.source)
             await shop.confirmConnector(e)
             #expect(await shop.connectorConfirmed(e))
+            // Another shop's book, put where this one was (every book on a Mac lives there).
+            try Self.confirmRewrite(url, bookId: Self.confirmBookB)
+            await shop.load(shop.source)
+            #expect(!(await shop.connectorConfirmed(e)), "another shop's book inherited the yes")
+            // This shop's book again (a restored or synced copy): the yes is still there.
+            try Self.confirmRewrite(url, bookId: Self.confirmBookA)
+            await shop.load(shop.source)
+            #expect(await shop.connectorConfirmed(e))
+            // Signed in to Khayt Cloud: the cloud shop is the identity, whatever the book's id.
+            try Self.confirmRewrite(url, bookId: Self.confirmBookB, cloud: .object(["url": .string("https://cloud.example.com"), "shopId": .string("S-1")]))
+            await shop.load(shop.source)
+            #expect(!(await shop.connectorConfirmed(e)))
+            await shop.confirmConnector(e)
+            try Self.confirmRewrite(url, bookId: Self.confirmBookA, cloud: .object(["url": .string("https://Cloud.Example.com/"), "shopId": .string("S-1")]))
+            await shop.load(shop.source)
+            #expect(await shop.connectorConfirmed(e), "the same cloud shop lost its yes")
+            // Nothing in preferences names the shop or the cloud.
+            let stored = "\(shop.devConnectorDefaults.dictionary(forKey: Shop.connectorConfirmedKey) ?? [:])"
+            #expect(!stored.contains("S-1") && !stored.contains("cloud.example") && !stored.contains(Self.confirmBookA), Comment(rawValue: stored))
         }
-        let other = Shop()                 // another book (here: none), the same Mac
-        other.devConnectorDefaults = defaults
-        #expect(!(await other.connectorConfirmed(e)), "one book's yes covered another's")
-        // Nothing in preferences names the book's path.
-        let stored = "\(defaults.dictionary(forKey: Shop.connectorConfirmedKey) ?? [:])"
-        #expect(!stored.contains("/"), Comment(rawValue: stored))
+    }
+
+    @Test("a book with no id gets one on the first yes, once; a junk id is not a shop and is replaced")
+    func connectorBookIdWrittenOnce() async throws {
+        let e = Self.confirmEntry()
+        try await Self.confirmWithDefaults { shop in
+            let url = try #require(shop.source.build?.storeURL)
+            try Self.confirmRewrite(url, bookId: nil)
+            await shop.load(shop.source)
+            #expect(shop.connectorBookKey.isEmpty)
+            #expect(!(await shop.connectorConfirmed(e)), "confirmed with no shop to belong to")
+            await shop.confirmConnector(e)
+            guard case .string(let id)? = try Self.confirmBookId(url) else { Issue.record("no bookId written"); return }
+            #expect(id == id.lowercased() && UUID(uuidString: id) != nil)
+            await shop.confirmConnector(e)
+            #expect(try Self.confirmBookId(url) == .string(id), "a second yes replaced the book's id")
+            try Self.confirmRewrite(url, bookId: "x")
+            await shop.load(shop.source)
+            await shop.confirmConnector(e)
+            guard case .string(let fixed)? = try Self.confirmBookId(url) else { Issue.record("junk left"); return }
+            #expect(fixed != "x" && UUID(uuidString: fixed) != nil)
+        }
+    }
+
+    @Test("no write drops or changes the book's id, whatever it does to settings")
+    func connectorBookIdKeptByEveryWrite() async throws {
+        try await withPerfBook(PerfBook.synthesize(models: 0)) { shop, url in
+            try Self.confirmRewrite(url, bookId: Self.confirmBookA)
+            let build = try #require(shop.source.build)
+            // A writer that rebuilds settings without it (a lib rule, a merge, a window's save).
+            try await StoreWriter.update(storeURL: url, owns: { StoreLock.weOwnIt(build) }, whoHasIt: { nil }) { root in
+                root["settings"] = .object(["currency": .string("SAR")])
+            }
+            #expect(try Self.confirmBookId(url) == .string(Self.confirmBookA))
+            // One that tries to change it.
+            try await StoreWriter.update(storeURL: url, owns: { StoreLock.weOwnIt(build) }, whoHasIt: { nil }) { root in
+                root["settings"] = .object(["bookId": .string(Self.confirmBookB)])
+            }
+            #expect(try Self.confirmBookId(url) == .string(Self.confirmBookA))
+            // The write chain's other door.
+            _ = try await StoreWriter.updateOffMain(storeURL: url, owns: { StoreLock.weOwnIt(build) }, whoHasIt: { nil }) { root -> Bool in
+                root["settings"] = .object([:])
+                return true
+            }
+            #expect(try Self.confirmBookId(url) == .string(Self.confirmBookA))
+            // And the rule itself: none or junk going in may be filled; a real one stays.
+            var after: [String: JSONValue] = ["settings": .object(["bookId": .string(Self.confirmBookB)])]
+            StoreWriter.keepBookId(before: ["settings": .object(["bookId": .string("x")])], after: &after)
+            #expect(after["settings"] == .object(["bookId": .string(Self.confirmBookB)]))
+        }
+    }
+
+    @Test("a restore takes the BACKUP's id, never this book's: another shop's id is not carried over")
+    func connectorRestoreTakesBackupsId() async throws {
+        try await withPerfBook(PerfBook.synthesize(models: 0)) { shop, url in
+            let engine = try #require(shop.engine)
+            try Self.confirmRewrite(url, bookId: Self.confirmBookA)
+            let dir = FileManager.default.temporaryDirectory.appending(path: "khayt-restore-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            for (name, id) in [("with-id.json", Self.confirmBookB as String?), ("before-ids.json", nil)] {
+                let backup = dir.appending(path: name)
+                try FileManager.default.copyItem(at: url, to: backup)
+                try Self.confirmRewrite(backup, bookId: id)
+                try Self.confirmRewrite(url, bookId: Self.confirmBookA)
+                _ = try await Restore.restore(backup: backup, storeURL: url, owns: { true }, whoHasIt: { nil },
+                                              protect: {}, forgetCloudView: {}, engine: engine)
+                #expect(try Self.confirmBookId(url) == id.map(JSONValue.string), "\(name): the replaced book's id was carried over")
+            }
+        }
     }
 
     @Test("yeses: this book's for connectors it no longer has go; the newest are kept, the rest go")
-    func yesesPruned() {
+    func connectorYesesPruned() {
         let book = "aaaa", other = "bbbb"
         var all: [String: [String: Any]] = [:]
         all[book + "|kept"] = ["grant": "{}", "at": 5.0]
@@ -83,8 +192,8 @@ struct ConnectorConfirmTests {
     }
 
     @Test("an entry with no grant is never confirmed")
-    func noGrantNeverConfirmed() async throws {
-        try await Self.withDefaults { shop in
+    func connectorNoGrantNeverConfirmed() async throws {
+        try await Self.confirmWithDefaults { shop in
             let bare: JSONValue = .object(["id": .string("com.example.courier")])
             await shop.confirmConnector(bare)
             #expect(!(await shop.connectorConfirmed(bare)))
@@ -92,7 +201,7 @@ struct ConnectorConfirmTests {
     }
 
     @Test("an event for an unconfirmed Mac waits in the outbox, held, without spending a try, until its hold runs out")
-    func eventHeld() async throws {
+    func connectorEventHeld() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 0)) { shop, url in
             let item = ConnectorQueued(delivery: "dlv_1", id: "com.example.courier", event: "order_shipped", orderId: "J-1", attempt: 1)
             await shop.holdConnectorEvent(item)
@@ -111,28 +220,28 @@ struct ConnectorConfirmTests {
     }
 
     @Test("Agreed on: the shop's local day; the version alone before v1.1 kept when")
-    func agreedLine() async throws {
+    func connectorAgreedLine() async throws {
         // A loaded shop's words: a bare Words() has no catalogue and says keys.
         let shop = Shop()
         await shop.load(.sample)
         let words = shop.words
         let riyadh = try #require(TimeZone(identifier: "Asia/Riyadh"))
         // 2 Dec 21:30 UTC is 3 Dec 00:30 in Riyadh: the shop's day, not UTC's.
-        let line = Shop.agreedLine(Self.entry(grantedAt: "2026-12-02T21:30:00.000Z"), words: words, timeZone: riyadh)
+        let line = Shop.agreedLine(Self.confirmEntry(grantedAt: "2026-12-02T21:30:00.000Z"), words: words, timeZone: riyadh)
         #expect(line != "plg.agreed_on", "the word is missing on the Mac")
         #expect((line.contains("3 Dec") || line.contains("Dec 3")) && !line.contains("2 Dec") && !line.contains("Dec 2"), Comment(rawValue: line))
         #expect(line.contains("2026") && line.contains("1.0.0"), Comment(rawValue: line))
         // West of UTC the same moment is still 2 Dec.
         let la = try #require(TimeZone(identifier: "America/Los_Angeles"))
-        let west = Shop.agreedLine(Self.entry(grantedAt: "2026-12-02T21:30:00.000Z"), words: words, timeZone: la)
+        let west = Shop.agreedLine(Self.confirmEntry(grantedAt: "2026-12-02T21:30:00.000Z"), words: words, timeZone: la)
         #expect(west.contains("2 Dec") || west.contains("Dec 2"), Comment(rawValue: west))
         // Without fractional seconds it still reads.
-        #expect(Shop.agreedLine(Self.entry(grantedAt: "2026-12-02T21:30:00Z"), words: words, timeZone: riyadh) == line)
-        #expect(Shop.agreedLine(Self.entry(), words: words) == words.callIt("plg.what_agreed", ["version": .string("1.0.0")]))
+        #expect(Shop.agreedLine(Self.confirmEntry(grantedAt: "2026-12-02T21:30:00Z"), words: words, timeZone: riyadh) == line)
+        #expect(Shop.agreedLine(Self.confirmEntry(), words: words) == words.callIt("plg.what_agreed", ["version": .string("1.0.0")]))
     }
 
     @Test("every send point asks first: a button refuses, an event is held, a refresh skips")
-    func everySendPointAsks() throws {
+    func connectorEverySendPointAsks() throws {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "Sources/KhaytApp")
         let actions = try String(contentsOf: dir.appending(path: "Shop+ConnectorActions.swift"), encoding: .utf8)
@@ -143,7 +252,7 @@ struct ConnectorConfirmTests {
     }
 
     @Test("the first-send sheet names each key a grant sends, per host, by name only")
-    func keyLines() {
+    func connectorKeyLines() {
         let granted: JSONValue = .object(["routes": .array([
             .string("app.lamha.sa order.number"), .string("app.lamha.sa secret:apiToken"),
             .string("hooks.example secret:path"), .string("app.lamha.sa secret:apiToken"),
@@ -154,11 +263,16 @@ struct ConnectorConfirmTests {
         #expect(lines.first?.names == ["apiToken", "second"])
         #expect(lines.last?.names == ["path"])
         #expect(Shop.connectorKeyLines(.null).isEmpty)
+        // A grant with NO routes sends any key to every domain: said, never left out.
+        let routeless: JSONValue = .object(["fields": .array([.string("a")]),
+                                            "domains": .array([.string("x.example"), .string("y.example")])])
+        let wide = Shop.connectorKeyLines(routeless)
+        #expect(wide.map(\.host) == ["x.example", "y.example"] && wide.allSatisfy { $0.names == ["*"] })
     }
 
     @Test("the sidebar notice counts what waits for THIS Mac's yes, and stops once it is given")
-    func awaitingYes() async throws {
-        let e = Self.entry()
+    func connectorAwaitingYes() async throws {
+        let e = Self.confirmEntry()
         let held: JSONValue = .object(["delivery": .string("d1"), "id": .string("com.example.courier"),
                                        "held": .object(["since": .string("2026-12-05T00:00:00.000Z")])])
         let failed: JSONValue = .object(["delivery": .string("d2"), "id": .string("com.example.courier"),
@@ -183,7 +297,7 @@ struct ConnectorConfirmTests {
     }
 
     @Test("the sheet: keys, scopes and the refresh line are said; Cancel waits while it sends")
-    func sheetSaysItAll() throws {
+    func connectorSheetSaysItAll() throws {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "Sources/KhaytApp")
         let src = try String(contentsOf: dir.appending(path: "Shop+ConnectorConfirm.swift"), encoding: .utf8)
