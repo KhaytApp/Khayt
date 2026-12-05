@@ -235,6 +235,14 @@ function renderLogs() {
     const logKitBadge = log.kitId
       ? `<span class="split-badge" title="${escapeHtml(t('kit.badge_title') || 'Part of a kit')}">🧩 ${escapeHtml(kitOf ? kitOf.name : (t('kit.orphaned') || 'kit deleted'))}</span>`
       : '';
+    // A typed request filed on a customer of its own, which looks like one
+    // already in the book: the shop's Link or Keep separate is still owed
+    // (renderer/integrations.js openContactSuggestion).
+    const suggested = log.contactSuggestion && log.contactSuggestion.clientId && log.contactSuggestion.clientId !== log.clientId
+      ? clients.find((c) => c && c.id === log.contactSuggestion.clientId) : null;
+    const logSuggestBadge = suggested
+      ? ` <button type="button" class="split-badge" data-act="contact-suggest" data-id="${escapeHtml(log.id)}">🔗 ${escapeHtml(t('intake.looks_like_badge', { name: localName(suggested) }))}</button>`
+      : '';
     // Profit margin estimation
     const partsCost = jobCostForMargin(log);
     const netRevenue = orderNetRevenue(log);
@@ -248,7 +256,7 @@ function renderLogs() {
       <td style="width:32px;padding:8px 6px;"><input type="checkbox" class="log-sel" data-id="${log.id}" style="width:auto;" ${isSel ? 'checked' : ''}></td>
       <td style="font-family: var(--font-num); font-size: 12px; color: var(--text-dim); white-space:nowrap;">${escapeHtml(formatPrintDate(log.date))}</td>
       <td>
-        ${getPriorityLevel(log) !== 'normal' ? priorityBadgeHtml(log) + ' ' : ''}<strong>${escapeHtml(log.project)}</strong>${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${logSplitBadge}${logSubBadge}${logKitBadge}
+        ${getPriorityLevel(log) !== 'normal' ? priorityBadgeHtml(log) + ' ' : ''}<strong>${escapeHtml(log.project)}</strong>${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${logSplitBadge}${logSubBadge}${logKitBadge}${logSuggestBadge}
         ${logOperator ? `<span class="operator-badge">👤 ${escapeHtml(logOperator.name)}</span>` : ''}
         ${(log.tags && log.tags.length > 0) ? `<div style="margin-top:3px;">${renderTagChips(log.tags, true)}</div>` : ''}
         <div style="font-family: var(--font-num); font-size: 11.5px; color: var(--text-muted);">${escapeHtml(jobRef(log))}${photoCount ? ` · ${photoCount}📷` : ''}${fileCount ? ` · ${fileCount}📎` : ''}${log.notes ? ' · 📝' : ''}</div>

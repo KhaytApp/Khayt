@@ -206,7 +206,9 @@ function processQuoteFollowUps() {
   const cfg = KhaytQuoteFollowUp.followUpConfig(settings);
   if (!cfg.enabled) return; // toggle OFF by default
 
-  const due = KhaytQuoteFollowUp.selectQuotesDueForFollowUp(printLog, settings, Date.now());
+  // With the customers, so a quote whose "looks like" the shop has not
+  // answered is never nudged (lib/quote-followup.js contactSuggestionPending).
+  const due = KhaytQuoteFollowUp.selectQuotesDueForFollowUp(printLog, settings, Date.now(), clients);
   if (due.length === 0) return;
 
   let sent = 0;
