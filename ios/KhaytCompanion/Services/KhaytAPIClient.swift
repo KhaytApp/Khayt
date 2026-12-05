@@ -77,6 +77,28 @@ final class KhaytAPIClient: ObservableObject {
         settings.isSampleShop || !settings.pairedByCode || settings.can("book:write")
     }
 
+    /// May this phone send its book's edits up the Khayt Cloud chain?
+    ///
+    /// The chain reaches the Mac's book (it merges the cloud about every 15
+    /// minutes), so it is a way into the book like `POST /api/store/deltas`,
+    /// and the same grant decides. A phone paired with a Mac by number: only
+    /// with that Mac's `book:write`. Before, the cloud role alone decided, so
+    /// a manager phone the Mac refuses (H1) sent the same edits through the
+    /// cloud and the Mac folded them in. A phone paired by the owner PIN is
+    /// the owner, and a phone with no Mac has no grant to ask: there the
+    /// cloud role decides, as before. A phone that may not push still pulls,
+    /// and its edits stay pending (item 12, the owner's import, takes them).
+    ///
+    /// Paired by number is `pairedByCode`, OR a Mac role still held (#3035
+    /// review): a wrong PIN typed later clears `pairedByCode` but leaves the
+    /// role, and that phone is no owner. A role not known yet (a phone the
+    /// Mac revoked) reads as viewer: no push.
+    func mayPushBookToCloud(_ session: CloudSession) -> Bool {
+        guard session.canWrite else { return false }
+        if settings.pairedByCode || settings.deviceRole != nil { return settings.can("book:write") }
+        return true
+    }
+
     /// The book, when this phone may write it.
     var writableBook: CompanionBook? { mayWriteBook ? book : nil }
 
@@ -1452,7 +1474,7 @@ final class KhaytAPIClient: ObservableObject {
             var next = session
             var pushed: CloudSync.Pushed?
             if session.canWrite {
-                let result = try await sync.push(session)
+                let result = try await sync.push(session, holdsAGrant: mayPushBookToCloud(session))
                 next = result.0; pushed = result.1
             } else {
                 let result = try await sync.pull(session)

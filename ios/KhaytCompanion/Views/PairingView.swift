@@ -599,9 +599,6 @@ struct PairingView: View {
     }
 
     private func connect() async {
-        // The owner PIN pairs as the owner: a number pairing left over from
-        // before must not make this a floor phone.
-        settings.pairedByCode = false
         isConnecting = true
         defer { isConnecting = false }
         do {
@@ -619,6 +616,12 @@ struct PairingView: View {
             CompanionHaptics.warning()
             return
         }
+        // The owner PIN pairs as the owner: a number pairing left over from
+        // before must not make this a floor phone. Only once the PIN is
+        // ACCEPTED (#3035 review): a wrong one used to clear the number
+        // pairing and leave its role, which then read as "no Mac".
+        settings.pairedByCode = false
+        settings.deviceRole = nil
 
         // ── ENROL NOW, WHILE THE MAC'S PAIRING WINDOW IS OPEN ────────────
         //

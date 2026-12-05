@@ -122,7 +122,7 @@ final class CloudSyncTests: XCTestCase {
         try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
         var (s, _) = try await sync().pull(session)
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
-        (s, _) = try await sync().push(s)
+        (s, _) = try await sync().push(s, holdsAGrant: true)
         XCTAssertFalse(cloud.requests.isEmpty)
         for r in cloud.requests {
             XCTAssertEqual(r.value(forHTTPHeaderField: "x-delta-capable"), "1", r.url?.absoluteString ?? "")
@@ -329,7 +329,7 @@ final class CloudSyncTests: XCTestCase {
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
 
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await sync().push(s)
+        (s, pushed) = try await sync().push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .sent(count: 1, rev: 2))
         XCTAssertEqual(s.seenRev, 2)
         XCTAssertEqual(cloud.chain.count, 1)
@@ -350,7 +350,7 @@ final class CloudSyncTests: XCTestCase {
         try cloud.setBase(shop(orders: 2, finished: 0), rev: 1)
         var (s, _) = try await sync().pull(session)
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
-        (s, _) = try await sync().push(s)
+        (s, _) = try await sync().push(s, holdsAGrant: true)
         let arrived = try SyncCrypto.store(cloud.chain[0].blob, dek: cloud.dek)
         guard case .array(let deltas)? = arrived["deltas"], case .object(let d)? = deltas.first,
               case .object(let rec)? = d["record"] else { return XCTFail("\(arrived)") }
@@ -368,7 +368,7 @@ final class CloudSyncTests: XCTestCase {
         var (s, _) = try await sync().pull(session)
         try await BookWriter(book: book).setOrderStatus(orderId: "O-0", to: "post", engine: engine)
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await sync().push(s)
+        (s, pushed) = try await sync().push(s, holdsAGrant: true)
         guard case .sent = pushed else { return XCTFail("\(pushed)") }
 
         let post = try XCTUnwrap(cloud.requests.last { $0.httpMethod == "POST" })
@@ -390,7 +390,7 @@ final class CloudSyncTests: XCTestCase {
         cloud.chainFull = true
 
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await sync().push(s)
+        (s, pushed) = try await sync().push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .needsTheMac)
         let waiting = try await pending()
         XCTAssertEqual(waiting, 1, "kept, not dropped")
@@ -414,7 +414,7 @@ final class CloudSyncTests: XCTestCase {
             return try fake.answer(request)
         }
         let pushed: CloudSync.Pushed
-        (s, pushed) = try await during.push(s)
+        (s, pushed) = try await during.push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .sent(count: 1, rev: 2))
         XCTAssertEqual(try order("O-1")?["status"], .string("qc"))
         let waiting = try await pending()
@@ -430,7 +430,7 @@ final class CloudSyncTests: XCTestCase {
             "id": .string("O-1"), "status": .string("qc"), "rev": .number(2)])])]),
             "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
 
-        let (after, pushed) = try await sync().push(s)
+        let (after, pushed) = try await sync().push(s, holdsAGrant: true)
         XCTAssertEqual(pushed, .sent(count: 1, rev: 3))
         XCTAssertEqual(after.seenRev, 3)
         XCTAssertEqual(try order("O-1")?["status"], .string("qc"), "the other device's change came down too")
@@ -440,7 +440,7 @@ final class CloudSyncTests: XCTestCase {
         try cloud.setBase(shop(orders: 1, finished: 0), rev: 1)
         var viewer = session!
         viewer.role = "viewer"
-        let (_, pushed) = try await sync().push(viewer)
+        let (_, pushed) = try await sync().push(viewer, holdsAGrant: true)
         XCTAssertEqual(pushed, .readOnly)
         XCTAssertTrue(cloud.requests.isEmpty)
     }

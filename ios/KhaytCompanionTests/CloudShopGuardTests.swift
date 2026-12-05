@@ -141,7 +141,7 @@ final class CloudShopGuardTests: XCTestCase {
         XCTAssertEqual(waiting, 1)
         try cloud.setBase(shop(orders: 0), rev: 1)
 
-        let (s, pushed) = try await sync().push(session(Self.otherShop))
+        let (s, pushed) = try await sync().push(session(Self.otherShop), holdsAGrant: true)
         XCTAssertEqual(pushed, .refused(.wrongShop(macShop: Self.macShop, email: "s***@e***.com")))
         XCTAssertNil(s.seenRev)
         XCTAssertFalse(cloud.requests.contains { $0.httpMethod != "GET" }, "something was sent to the other shop")
