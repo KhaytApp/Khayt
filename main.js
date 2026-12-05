@@ -8850,15 +8850,11 @@ const connectorConfirmations = ConnectorConfirmations.createConfirmations({
 // shop, scoped by the cloud's address, when the book is signed in; otherwise the book's own id
 // (settings.bookId, written once on the first confirm, never regenerated). Never the file's path:
 // another shop's book saved at the same path would inherit the yes. '' when neither: nothing is
-// confirmed then. (To move onto the shared connectorShopKey once #3020 has it.)
+// confirmed then. The rule is the shared one (lib/plugin-manifest.js connectorShopKey), so every
+// device computes the same key.
 const BOOK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function connectorShopKey(settings) {
-  const s = settings && typeof settings === 'object' ? settings : {};
-  const cloud = s.cloud && typeof s.cloud === 'object' ? s.cloud : null;
-  const scope = cloud ? require('./lib/main/network-switch-sync.js').scopeOf(cloud.url, cloud.shopId) : '';
-  if (scope) return 'cloud:' + require('crypto').createHash('sha256').update(scope).digest('hex').slice(0, 16);
-  return typeof s.bookId === 'string' && BOOK_ID_RE.test(s.bookId) ? 'book:' + s.bookId.toLowerCase() : '';
-}
+const PluginManifestMain = require('./lib/plugin-manifest.js');
+function connectorShopKey(settings) { return PluginManifestMain.connectorShopKey(settings); }
 function connectorConfirmedHere(entry, settings) {
   if (!entry || typeof entry.id !== 'string') return false;
   return connectorConfirmations.isConfirmed(connectorShopKey(settings), entry.id, entry.granted);

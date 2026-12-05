@@ -137,8 +137,7 @@ test('main refuses a send this computer has not confirmed, before anything is bu
   assert.match(confirm, /connectorConfirmations\.confirm\(shop, entry\.id, entry\.granted, live\)/, 'the grant on disk, kept whole for grantWithin');
   // The shop a yes belongs to is the cloud shop or the book's own id, never where the file is.
   const key = main.slice(main.indexOf('function connectorShopKey'), main.indexOf('function connectorConfirmedHere'));
-  assert.match(key, /scopeOf\(cloud\.url, cloud\.shopId\)/);
-  assert.match(key, /'book:' \+ s\.bookId/);
+  assert.match(key, /PluginManifestMain\.connectorShopKey\(settings\)/, 'the shared rule, the same key on every device');
   assert.doesNotMatch(key, /dataFilePath|bookKeyOf/, 'never the file path: another book at the same path would inherit the yes');
   assert.match(confirm, /BOOK_ID_RE\.test\(st\.bookId\)\) return cur;/, 'an id already there, from any writer, is kept: written once');
   const preload = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');

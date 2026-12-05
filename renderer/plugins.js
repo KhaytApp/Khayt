@@ -567,11 +567,9 @@ function pluginKeysByHost(entry) {
   const M = PluginManifest();
   const g = entry.granted && typeof entry.granted === 'object' ? entry.granted : null;
   const secrets = Array.isArray(entry.manifest.secrets) ? entry.manifest.secrets : [];
-  // A grant from before routes were kept covers every key to every host it lists (as
-  // lib/plugin-manifest.js grantedRoutes reads it: "host secret:*"), so the sheet says so.
-  const routes = g && Array.isArray(g.routes) ? g.routes
-    : g ? (Array.isArray(g.domains) ? g.domains : []).map((h) => h + ' secret:*')
-      : (M ? M.routesOf(entry.manifest) : []);
+  // The grant's routes as every device reads them (lib/plugin-manifest.js grantRouteList): a
+  // grant from before routes were kept covers every key to every host it lists ("host secret:*").
+  const routes = g ? M.grantRouteList(g) : (M ? M.routesOf(entry.manifest) : []);
   const byHost = new Map();
   for (const r of routes) {
     const m = /^(\S+) secret:(.+)$/.exec(String(r));
