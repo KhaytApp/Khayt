@@ -362,15 +362,23 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try FileManager.default.createDirectory(at: paper, withIntermediateDirectories: true)
         try Data("\(marker) invoice".utf8).write(to: paper.appending(path: "INV-1.pdf"))
 
-        // The planted shop is really there: the search finds every kind of place.
-        let planted = try await placesHolding(marker, memoryCache: true)
-        for place in ["khayt-store.json", "alert-index.json", "Keychain: khayt.cloud.token", "Keychain: plugin.zq7.apiKey",
-                      "Spotlight", "HTTP cache", "cookies", "pending-manager-routes.json",
-                      "group defaults: khayt.widget.snapshot"] {
-            XCTAssertTrue(planted.contains(place), "\(place) was not planted: \(planted)")
+        // The planted shop is really there: the search finds every kind of
+        // place. Waited for, bounded: on a simulator just booted, a value
+        // written to the App Group's defaults can take a moment to read back
+        // through a fresh `UserDefaults(suiteName:)` (cfprefsd), which failed
+        // this check once on a cold run.
+        var expected = ["khayt-store.json", "alert-index.json", "Keychain: khayt.cloud.token", "Keychain: plugin.zq7.apiKey",
+                        "Spotlight", "HTTP cache", "cookies", "pending-manager-routes.json",
+                        "group defaults: khayt.widget.snapshot"]
+        if pairedWithMac { expected += ["Keychain: khayt.lanPin", "Keychain: khayt.lanDevice"] }
+        let deadline = Date().addingTimeInterval(5)
+        var planted = try await placesHolding(marker, memoryCache: true)
+        while !expected.allSatisfy(planted.contains), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+            planted = try await placesHolding(marker, memoryCache: true)
         }
-        if pairedWithMac {
-            XCTAssertTrue(planted.contains("Keychain: khayt.lanPin") && planted.contains("Keychain: khayt.lanDevice"), "\(planted)")
+        for place in expected {
+            XCTAssertTrue(planted.contains(place), "\(place) was not planted: \(planted)")
         }
         return api
     }
