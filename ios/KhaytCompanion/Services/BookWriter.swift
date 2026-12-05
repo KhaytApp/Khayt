@@ -898,11 +898,12 @@ struct BookWriter {
     /// wire (and needs a desktop that serves `/api/expense`). One without is
     /// just a record, and is written here like any other.
     /// A receipt's own day, when it was read off one — never a future day,
-    /// and never anything that is not a plain yyyy-MM-dd: otherwise today.
+    /// and never anything that is not a real calendar day (the shared
+    /// `ExpenseRefusals.isExpenseDay`: `2026-02-31` is not one): otherwise
+    /// today. A receipt's impossible date must not make it unsaveable.
     nonisolated static func expenseDay(_ date: String?, now: Date = Date()) -> String {
         let today = localDay(now)
-        guard let d = date, d.count == 10, d.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
-              d <= today else { return today }
+        guard let d = date, d.count == 10, ExpenseRefusals.isExpenseDay(.string(d)), d <= today else { return today }
         return d
     }
 

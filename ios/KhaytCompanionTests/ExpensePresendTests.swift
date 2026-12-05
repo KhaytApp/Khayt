@@ -98,6 +98,18 @@ final class ExpensePresendTests: XCTestCase {
         XCTAssertEqual(made["date"], .string("2026-10-01"))
     }
 
+    /// A receipt's impossible or future date is not the expense's day: today
+    /// is, so a scanned receipt can always be saved (review finding 1).
+    func testAnImpossibleReceiptDayFallsBackToToday() {
+        let now = ISO8601DateFormatter().date(from: "2026-12-05T10:00:00Z")!
+        let today = BookWriter.localDay(now)
+        XCTAssertEqual(BookWriter.expenseDay("2026-02-31", now: now), today)
+        XCTAssertEqual(BookWriter.expenseDay("2026-13-01", now: now), today)
+        XCTAssertEqual(BookWriter.expenseDay("2027-01-01", now: now), today, "never a future day")
+        XCTAssertEqual(BookWriter.expenseDay("2026-02-28", now: now), "2026-02-28")
+        XCTAssertEqual(BookWriter.expenseDay(nil, now: now), today)
+    }
+
     /// A book with no settings at all fails closed, as the shared rule does.
     func testABookWithNoSettingsIsRefused() throws {
         try book.replace(with: ["expenses": .array([])], scope: nil)
