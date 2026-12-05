@@ -1804,6 +1804,44 @@
 "move.unconfirmed.unknown" = "O Mac não respondeu a tempo. A mudança pode ter sido salva; puxe para atualizar e conferir.";
 "move.already_on_mac" = "O Mac já tinha movido este trabalho, então nada mais foi retirado do estoque.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Nota de crédito…";
+"reversal.credit.title" = "Nota de crédito";
+"reversal.credit.paper" = "Nota de crédito";
+"reversal.credit.ref" = "Pedido referenciado: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Valor do crédito (%@)";
+"reversal.credit.amount.plain" = "Valor do crédito";
+"reversal.credit.reason" = "Motivo";
+"reversal.credit.reason.placeholder" = "ex.: peça defeituosa, cancelamento do pedido";
+"reversal.credit.room" = "Ainda é possível creditar até %@.";
+"reversal.credit.generate" = "Gerar nota de crédito";
+"reversal.credit.nothing_left" = "Não resta nada a creditar neste pedido.";
+"reversal.credit.changed" = "Este trabalho mudou no Mac desde que você o abriu: agora ainda podem ser creditados %@. Nada foi emitido. Confira o valor e tente de novo.";
+"reversal.credit.voided_meanwhile" = "Esta fatura foi anulada no Mac, então não pode ser creditada. Nada foi emitido.";
+"reversal.credit.no_invoice_meanwhile" = "Este trabalho não tem mais fatura no Mac (foi cancelado ou voltou a ser orçamento), então não pode ser creditado. Nada foi emitido.";
+"reversal.void.menu" = "Cancelar nota…";
+"reversal.void.menu.sub" = "Retira a nota de %@, de vez";
+"reversal.void.title" = "Cancelar nota";
+"reversal.void.confirm" = "Cancelar a nota do pedido %@? Isso não pode ser desfeito.";
+"reversal.void.reason" = "Motivo (opcional)";
+"reversal.void.reason.placeholder" = "ex.: cliente cancelou, nota duplicada…";
+"reversal.void.waste" = "Material de pedido cancelado";
+"reversal.void.waste.amount" = "%1$@ g de %2$@ vão para o registro de desperdício";
+"reversal.void.waste_note" = "Material de pedido cancelado";
+"reversal.void.note" = "A nota fica no livro, marcada como cancelada, e sai da receita da oficina.";
+"reversal.void.button" = "Cancelar nota";
+"reversal.void.already" = "Esta nota já foi cancelada.";
+"reversal.money.voided" = "Cancelada";
+"reversal.money.reason" = "Motivo";
+"reversal.pill.void" = "Cancelada";
+"reversal.needs_book" = "Precisa do livro da oficina neste iPhone: pareie com o app Khayt no Mac.";
+"reversal.needs_mac" = "Anular ou emitir crédito é feito com o Mac: esteja no Wi-Fi da loja com o Khayt aberto no Mac. Nada foi alterado.";
+"reversal.mac_refused" = "O Mac não aceitou, então nada foi alterado. Tente novamente.";
+"reversal.mac_changed" = "O Mac acabou de alterar este trabalho. Confira e tente novamente.";
+"reversal.mac_no_answer" = "O Mac não respondeu, então este telefone não alterou nada. O Mac pode ter aceitado: confira o pedido antes de tentar de novo.";
+"reversal.busy" = "O telefone está sincronizando com o Mac. Tente de novo daqui a pouco. Nada foi alterado.";
+"reversal.undo_failed" = "O Mac não aceitou, e este telefone não conseguiu desfazer no pedido. Não compartilhe nada ainda: atualize o pedido e confira no Mac.";
+"reversal.walk_in" = "Cliente avulso";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Entre no Khayt Cloud para ver o Vault da oficina.";

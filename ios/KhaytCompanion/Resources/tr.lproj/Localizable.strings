@@ -1804,6 +1804,44 @@
 "move.unconfirmed.unknown" = "Mac zamanında yanıt vermedi. Taşıma kaydedilmiş olabilir; kontrol etmek için aşağı çekip yenileyin.";
 "move.already_on_mac" = "Mac bu işi zaten taşımıştı, bu yüzden stoktan başka bir şey düşülmedi.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Alacak dekontu…";
+"reversal.credit.title" = "Alacak dekontu";
+"reversal.credit.paper" = "Alacak dekontu";
+"reversal.credit.ref" = "İlişkili sipariş: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Alacak tutarı (%@)";
+"reversal.credit.amount.plain" = "Alacak tutarı";
+"reversal.credit.reason" = "Sebep";
+"reversal.credit.reason.placeholder" = "ör. Kusurlu parça, sipariş iptali";
+"reversal.credit.room" = "En fazla %@ daha alacak kaydedilebilir.";
+"reversal.credit.generate" = "Alacak dekontu oluştur";
+"reversal.credit.nothing_left" = "Bu işte alacak kaydedilecek bir şey kalmadı.";
+"reversal.credit.changed" = "Bu iş, siz açtığınızdan beri Mac’te değişti: şimdi en fazla %@ alacak dekontu kesilebilir. Hiçbir şey düzenlenmedi. Tutarı kontrol edip yeniden deneyin.";
+"reversal.credit.voided_meanwhile" = "Bu fatura Mac’te iptal edildi, bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
+"reversal.credit.no_invoice_meanwhile" = "Bu işin Mac’te artık faturası yok (iptal edildi ya da yeniden teklife döndü), bu yüzden alacak dekontu kesilemez. Hiçbir şey düzenlenmedi.";
+"reversal.void.menu" = "Faturayı iptal et…";
+"reversal.void.menu.sub" = "%@ faturasını kalıcı olarak geri alır";
+"reversal.void.title" = "Faturayı iptal et";
+"reversal.void.confirm" = "%@ numaralı siparişin faturası iptal edilsin mi? Bu işlem geri alınamaz.";
+"reversal.void.reason" = "Neden (isteğe bağlı)";
+"reversal.void.reason.placeholder" = "ör. müşteri iptal etti, mükerrer fatura…";
+"reversal.void.waste" = "İptal edilen siparişten malzeme";
+"reversal.void.waste.amount" = "%1$@ g %2$@ fire kaydına geçer";
+"reversal.void.waste_note" = "İptal edilen siparişten malzeme";
+"reversal.void.note" = "Fatura defterde iptal olarak kalır ve atölyenin gelirinden çıkar.";
+"reversal.void.button" = "Faturayı iptal et";
+"reversal.void.already" = "Bu fatura zaten iptal edilmiş.";
+"reversal.money.voided" = "İptal edildi";
+"reversal.money.reason" = "Neden";
+"reversal.pill.void" = "İptal";
+"reversal.needs_book" = "Bu telefonda atölyenin defteri gerekir: Mac'teki Khayt uygulamasıyla eşleştirin.";
+"reversal.needs_mac" = "İptal ve alacak dekontu Mac ile yapılır: atölyenin Wi-Fi’ında olun ve Mac’te Khayt açık olsun. Hiçbir şey değişmedi.";
+"reversal.mac_refused" = "Mac bunu almadı, bu yüzden hiçbir şey değişmedi. Yeniden deneyin.";
+"reversal.mac_changed" = "Mac bu işi az önce değiştirdi. Kontrol edip yeniden deneyin.";
+"reversal.mac_no_answer" = "Mac yanıt vermedi, bu yüzden bu telefon hiçbir şeyi değiştirmedi. Mac almış olabilir: yeniden denemeden önce işi kontrol edin.";
+"reversal.busy" = "Telefon Mac ile eşitleniyor. Birazdan yeniden deneyin. Hiçbir şey değişmedi.";
+"reversal.undo_failed" = "Mac bunu almadı ve bu telefon işi eski haline getiremedi. Henüz hiçbir şey paylaşmayın: işi yenileyin ve Mac’te kontrol edin.";
+"reversal.walk_in" = "Gelen müşteri";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Atölyenin Vault'unu görmek için Khayt Cloud'da oturum açın.";

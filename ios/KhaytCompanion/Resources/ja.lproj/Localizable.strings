@@ -1804,6 +1804,44 @@
 "move.unconfirmed.unknown" = "Mac が時間内に応答しませんでした。移動は保存された可能性があります。引き下げて更新し、確認してください。";
 "move.already_on_mac" = "このジョブは Mac で既に移動済みのため、在庫からはこれ以上差し引かれていません。";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "クレジットノート…";
+"reversal.credit.title" = "クレジットノート";
+"reversal.credit.paper" = "クレジットノート";
+"reversal.credit.ref" = "参照注文: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "クレジット金額 (%@)";
+"reversal.credit.amount.plain" = "クレジット金額";
+"reversal.credit.reason" = "理由";
+"reversal.credit.reason.placeholder" = "例：不良品、注文キャンセル";
+"reversal.credit.room" = "あと %@ までクレジットできます。";
+"reversal.credit.generate" = "クレジットノートを発行";
+"reversal.credit.nothing_left" = "この注文にはこれ以上クレジットできる金額がありません。";
+"reversal.credit.changed" = "開いてから Mac でこの仕事が変更されました。現在クレジットできるのは %@ です。何も発行されていません。金額を確認して、もう一度お試しください。";
+"reversal.credit.voided_meanwhile" = "この請求書は Mac で無効にされたため、クレジットできません。何も発行されていません。";
+"reversal.credit.no_invoice_meanwhile" = "この仕事は Mac 上で請求書がなくなりました（キャンセルされたか、見積もりに戻されました）。そのためクレジットできません。何も発行されていません。";
+"reversal.void.menu" = "請求書を無効にする…";
+"reversal.void.menu.sub" = "%@ の請求書を完全に取り消します";
+"reversal.void.title" = "請求書を無効にする";
+"reversal.void.confirm" = "注文 %@ の請求書を無効にしますか？この操作は元に戻せません。";
+"reversal.void.reason" = "理由（任意）";
+"reversal.void.reason.placeholder" = "例：クライアントがキャンセル、重複請求書…";
+"reversal.void.waste" = "無効化された注文の素材";
+"reversal.void.waste.amount" = "%2$@ %1$@ g を廃棄記録に入れます";
+"reversal.void.waste_note" = "無効化された注文の素材";
+"reversal.void.note" = "請求書は無効として帳簿に残り、売上から外れます。";
+"reversal.void.button" = "請求書を無効にする";
+"reversal.void.already" = "この請求書はすでに無効化されています。";
+"reversal.money.voided" = "無効化";
+"reversal.money.reason" = "理由";
+"reversal.pill.void" = "無効";
+"reversal.needs_book" = "この iPhone に工房の帳簿が必要です。Mac の Khayt アプリとペアリングしてください。";
+"reversal.needs_mac" = "取り消しとクレジットノートは Mac と一緒に行います。ショップの Wi-Fi に接続し、Mac で Khayt を開いてください。何も変更されていません。";
+"reversal.mac_refused" = "Mac が受け付けなかったため、何も変更されていません。もう一度お試しください。";
+"reversal.mac_changed" = "Mac でこの仕事がたった今変更されました。確認してもう一度お試しください。";
+"reversal.mac_no_answer" = "Mac が応答しなかったため、この iPhone では何も変更していません。Mac が受け付けた可能性があります。もう一度試す前に注文を確認してください。";
+"reversal.busy" = "iPhone が Mac と同期中です。しばらくしてからもう一度お試しください。何も変更されていません。";
+"reversal.undo_failed" = "Mac が受け付けず、この iPhone でも注文を元に戻せませんでした。まだ何も共有しないでください。注文を更新し、Mac で確認してください。";
+"reversal.walk_in" = "飛び込み客";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "工房の Vault を見るには Khayt Cloud にサインインしてください。";

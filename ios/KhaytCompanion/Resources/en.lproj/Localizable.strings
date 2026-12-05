@@ -1804,6 +1804,44 @@
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
 "move.already_on_mac" = "The Mac had already moved this job, so nothing more was taken off the shelf.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Credit note…";
+"reversal.credit.title" = "Credit note";
+"reversal.credit.paper" = "Credit note";
+"reversal.credit.ref" = "Referenced order: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Credit amount (%@)";
+"reversal.credit.amount.plain" = "Credit amount";
+"reversal.credit.reason" = "Reason";
+"reversal.credit.reason.placeholder" = "e.g. Defective part, order cancellation";
+"reversal.credit.room" = "Up to %@ can still be credited.";
+"reversal.credit.generate" = "Generate credit note";
+"reversal.credit.nothing_left" = "Nothing is left to credit on this job.";
+"reversal.credit.changed" = "This job changed on the Mac since you opened it: %@ can still be credited now. Nothing was issued. Check the amount and try again.";
+"reversal.credit.voided_meanwhile" = "This invoice was voided on the Mac, so it can’t be credited. Nothing was issued.";
+"reversal.credit.no_invoice_meanwhile" = "This job no longer has an invoice on the Mac (it was cancelled or turned back into a quote), so it can’t be credited. Nothing was issued.";
+"reversal.void.menu" = "Void invoice…";
+"reversal.void.menu.sub" = "Takes %@’s invoice back, for good";
+"reversal.void.title" = "Void invoice";
+"reversal.void.confirm" = "Void invoice for order %@? This cannot be undone.";
+"reversal.void.reason" = "Reason (optional)";
+"reversal.void.reason.placeholder" = "e.g. client cancelled, duplicate invoice…";
+"reversal.void.waste" = "Material from voided order";
+"reversal.void.waste.amount" = "%1$@ g %2$@ goes on the waste log";
+"reversal.void.waste_note" = "Material from voided order";
+"reversal.void.note" = "The invoice stays in the book, marked void, and leaves the shop’s revenue.";
+"reversal.void.button" = "Void invoice";
+"reversal.void.already" = "This invoice has already been voided.";
+"reversal.money.voided" = "Voided";
+"reversal.money.reason" = "Reason";
+"reversal.pill.void" = "Void";
+"reversal.needs_book" = "Needs the shop’s book on this phone: pair with the Khayt Mac app.";
+"reversal.needs_mac" = "Voiding or crediting is done with the Mac: be on the shop’s Wi-Fi with Khayt open on the Mac. Nothing was changed.";
+"reversal.mac_refused" = "The Mac did not take it, so nothing was changed. Try again.";
+"reversal.mac_changed" = "The Mac changed this job just now. Check it and try again.";
+"reversal.mac_no_answer" = "The Mac did not answer, so this phone changed nothing. The Mac may have taken it: check the job before trying again.";
+"reversal.busy" = "The phone is syncing with the Mac. Try again in a moment. Nothing was changed.";
+"reversal.undo_failed" = "The Mac did not take it, and this phone could not put the job back. Share nothing yet: refresh the job, and check it on the Mac.";
+"reversal.walk_in" = "Walk-in customer";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Sign in to Khayt Cloud to see the shop’s Vault.";

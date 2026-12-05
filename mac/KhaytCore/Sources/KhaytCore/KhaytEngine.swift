@@ -784,7 +784,6 @@ public actor KhaytEngine {
         // writes `sourceFile` and never touches `files`, sync merges whole
         // records last-writer-wins, and a record can travel between machines
         // disagreeing with itself. Preferring either list blindly loses data.
-        "print-file-parts",
         // …and the OTHER thing four prints can be: not one print of four
         // files, but four separate jobs that make one physical object. A
         // figure printed as Head, Hand, Body and Legs is four print-log
@@ -1317,7 +1316,6 @@ public actor KhaytEngine {
         // Which files of an import are ONE print, from names alone (Turki,
         // Dec 4: a 60-part Charmander imported as 60 models). The desktop's
         // folder and zip import run the same plan. Reads nothing else.
-        "import-grouping",
     ]
 
     /// The languages whose strings are bundled: all nine the other app speaks.
@@ -3741,65 +3739,6 @@ public actor KhaytEngine {
             [.object(["rec": record,
                       "setupId": setupId.map { JSONValue.string($0) } ?? .null])],
             as: PartFields.self)
-    }
-
-    /// The files one print is made of.
-    ///
-    /// `lib/print-file-parts.js`. Spiderman is a head, two arms and a torso and
-    /// it is ONE thing you print, not four — but the Mac app modelled a record
-    /// as exactly one file, so a kit downloaded as ten STLs looked like a
-    /// single entry with nine files missing.
-    ///
-    /// The reconciliation is the reason this is shared rather than read off
-    /// `sourceFile` here. An older build's Identify writes `sourceFile` and
-    /// never touches `files`; sync merges whole records last-writer-wins, so a
-    /// record travels between machines disagreeing with itself. Preferring
-    /// `files` drops the file somebody just chose, preferring `sourceFile`
-    /// drops every other part. The rule keeps both, primary first — and a
-    /// second implementation of that in Swift is a second way to lose a file.
-    public struct PrintParts: Decodable, Sendable, Hashable {
-        public let parts: [Part]
-        /// The file the card speaks for: what kind it is, what it opens in,
-        /// what its thumbnail shows.
-        public let primary: String?
-        /// More than one file. What a screen should branch on, rather than
-        /// `parts.count` — a record with none reports none, not one.
-        public let multi: Bool
-        /// Every part added up, in bytes. Nil when any part has no size: a
-        /// total that silently skips the parts it could not measure is a
-        /// smaller number presented as a complete one.
-        public let totalSize: Double?
-
-        public struct Part: Decodable, Sendable, Hashable, Identifiable {
-            public var id: String { filename }
-            public let filename: String
-            public let size: Double?
-        }
-    }
-
-    public func printParts(_ file: JSONValue) throws -> PrintParts {
-        try runtime.call2("""
-            (function (rec) {
-              var P = KhaytPrintParts;
-              var all = P.partsOf(rec) || [];
-              var primary = P.primaryOf(rec);
-              // `totalSize` sums what it can. Reporting that as the size of the
-              // print when a part was unmeasurable would understate it, so an
-              // unknown anywhere makes the total unknown.
-              var known = all.every(function (f) { return f && f.size > 0; });
-              return {
-                parts: all.map(function (f) {
-                  return {
-                    filename: String(f.filename == null ? '' : f.filename),
-                    size: f.size > 0 ? Number(f.size) : null,
-                  };
-                }),
-                primary: primary && primary.filename ? String(primary.filename) : null,
-                multi: !!P.isMultiPart(rec),
-                totalSize: (all.length && known) ? Number(P.totalSize(rec)) : null,
-              };
-            })(ARG0)
-            """, [file], as: PrintParts.self)
     }
 
     /// The alternatives a print exists as — big, small, coloured.
@@ -9985,13 +9924,30 @@ public actor KhaytEngine {
         try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0)", [order], as: Double.self)
     }
 
-    /// Issue a credit note — `lib/invoice-reversal.js creditNote`.
+    /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
+    /// paper's snapshot AS ISSUED (`note.issued`, #2977), so "Print again"
+    /// reprints this paper and not one re-derived from the job, the customer
+    /// and the settings as they are later. `issued` is what the Mac prints the
+    /// note with (customer, contact, numbers, symbol, job, shop name); the
+    /// title (`creditNoteTitleKey`), the second-language decision
+    /// (`creditNoteSecondLanguage`) and the reversed invoice's date are added
+    /// here by the shared rules, as the desktop adds them. Nil `issued`: no
+    /// snapshot (an older caller).
     public func creditNote(_ order: JSONValue, amount: Double, reason: String, now: Date,
-                           id: String) throws -> CreditIssued {
-        try runtime.call2(
-            "(function (o) { var r = KhaytInvoiceReversal.creditNote(o, { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4 });"
-          + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null }; })(ARG0)",
-            [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id)],
+                           id: String, issued: [String: String]? = nil,
+                           settings: [String: JSONValue] = [:], language: String = "en") throws -> CreditIssued {
+        let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
+        return try runtime.call2(
+            "(function (o, s, lang, kept) { var R = KhaytInvoiceReversal, issued = null;"
+          + " if (kept) { issued = {};"
+          + "   Object.keys(kept).forEach(function (k) { issued[k] = kept[k]; });"
+          + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
+          + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
+          + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
+          + " var r = R.creditNote(o, { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued });"
+          + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null }; })(ARG0, ARG5, ARG6, ARG7)",
+            [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id),
+             .object(ruleSettings(settings)), .string(language), kept],
             as: CreditIssued.self)
     }
 
@@ -10000,15 +9956,18 @@ public actor KhaytEngine {
     public func creditNoteHtml(order: JSONValue, note: JSONValue, settings: [String: JSONValue],
                                language: String, shopName: String, currencySymbol: String,
                                invoiceNumber: String, jobRef: String, clientName: String,
-                               clientSub: String, today: String) throws -> InvoiceDocument {
+                               clientSub: String, today: String, reprint: Bool = false) throws -> InvoiceDocument {
         ensureLocale(language)
         if case .string(let second)? = settings["invoiceSecondLang"] { ensureLocale(second) }
+        // The second language a note KEPT at issue may not be today's.
+        if case .object(let n) = note, case .object(let kept)? = n["issued"],
+           case .string(let second)? = kept["secondLang"], second != "none" { ensureLocale(second) }
         return try runtime.call2(CREDIT_NOTE_SCRIPT,
             [order, note, .object(settings), .string(language),
              .object(["shopName": .string(shopName), "currencySymbol": .string(currencySymbol),
                       "invoiceNumber": .string(invoiceNumber), "jobRef": .string(jobRef),
                       "clientName": .string(clientName), "clientSub": .string(clientSub),
-                      "today": .string(today)])],
+                      "today": .string(today), "reprint": .bool(reprint)])],
             as: InvoiceDocument.self)
     }
 
@@ -18187,7 +18146,10 @@ private let CREDIT_NOTE_SCRIPT = """
     },
     settings: settings, shopName: x.shopName, logo: logo, BRAND_MARK_SVG: '',
     currencySymbol: esc(x.currencySymbol), invoiceNumber: x.invoiceNumber, jobRef: x.jobRef,
-    clientName: x.clientName, clientSub: x.clientSub, today: x.today
+    clientName: x.clientName, clientSub: x.clientSub, today: x.today,
+    // "Print again": a note WITHOUT a snapshot says it is reprinted from
+    // current details (#2977); a first print is never marked.
+    reprint: x.reprint === true
   });
 })()
 """

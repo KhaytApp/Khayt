@@ -1,7 +1,8 @@
 /**
  * Import grouping (lib/import-grouping.js): the six shapes from Turki's own
- * Downloads (Dec 4 2026), names only. The Mac runs the same vectors through
- * KhaytEngine, so a folder imports the same on every computer.
+ * Downloads (Dec 4 2026), names only. The Mac's own Swift port
+ * (ImportPlanner.swift) is held to test/fixtures/import-grouping-vectors.json,
+ * which the last test below keeps equal to what this rule makes.
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -172,4 +173,15 @@ test('2,318 files plan in well under a second', () => {
   const t = Date.now();
   G.plan(files);
   assert.ok(Date.now() - t < 1000, `${Date.now() - t} ms`);
+});
+
+// ── The shared vectors: the Mac's Swift ImportPlanner reads the same file ──────
+test('the fixture is what the rule makes today (scripts/import-grouping-vectors.js)', () => {
+  const { build } = require('../scripts/import-grouping-vectors.js');
+  const onDisk = JSON.parse(require('node:fs').readFileSync(
+    require('node:path').join(__dirname, 'fixtures/import-grouping-vectors.json'), 'utf8'));
+  // A rule change without a regenerated fixture would leave the Mac proving
+  // itself against yesterday's answers.
+  assert.deepEqual(onDisk, JSON.parse(JSON.stringify(build())));
+  assert.ok(onDisk.cases.length >= 14);
 });

@@ -1,1 +1,2 @@
 - iPhone: when the Mac has changed a record since your phone last read it (for example, a payment taken on the Mac), the phone no longer keeps sending its older copy. It takes the Mac's version, tells you by name which of your changes weren't kept so you can redo them, and sends the rest.
+- iPhone: if the Mac changes a job while you void its invoice or issue a credit note, the phone puts the job back as it was and says "The Mac changed this job just now. Check it and try again."

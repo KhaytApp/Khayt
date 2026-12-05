@@ -1804,6 +1804,44 @@
 "move.unconfirmed.unknown" = "لم يردّ الماك في الوقت المحدد. ربما حُفظ النقل؛ اسحب للتحديث للتأكد.";
 "move.already_on_mac" = "كان الماك قد نقل هذا الطلب من قبل، فلم يُخصم شيء آخر من المخزون.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "إشعار دائن…";
+"reversal.credit.title" = "إشعار دائن";
+"reversal.credit.paper" = "إشعار دائن";
+"reversal.credit.ref" = "الطلب المرجعي: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "مبلغ الإشعار (%@)";
+"reversal.credit.amount.plain" = "مبلغ الإشعار";
+"reversal.credit.reason" = "السبب";
+"reversal.credit.reason.placeholder" = "مثال: قطعة معيبة، إلغاء الطلب";
+"reversal.credit.room" = "يمكن إصدار إشعار دائن بما يصل إلى %@.";
+"reversal.credit.generate" = "إنشاء إشعار دائن";
+"reversal.credit.nothing_left" = "لم يبقَ شيء لإشعار دائن على هذا الطلب.";
+"reversal.credit.changed" = "تغيّرت هذه المهمة على الماك منذ فتحتها: يمكن الآن إصدار إشعار دائن بمبلغ %@ فقط. لم يُصدر شيء. راجع المبلغ وحاول مرة أخرى.";
+"reversal.credit.voided_meanwhile" = "أُلغيت هذه الفاتورة على الماك، فلا يمكن إصدار إشعار دائن لها. لم يُصدر شيء.";
+"reversal.credit.no_invoice_meanwhile" = "لم تعد لهذه المهمة فاتورة على الماك (أُلغيت أو أُعيدت إلى عرض سعر)، فلا يمكن إصدار إشعار دائن لها. لم يُصدر شيء.";
+"reversal.void.menu" = "إلغاء الفاتورة…";
+"reversal.void.menu.sub" = "يُلغي فاتورة %@ نهائيًا";
+"reversal.void.title" = "إلغاء الفاتورة";
+"reversal.void.confirm" = "إلغاء فاتورة الطلب %@؟ لا يمكن التراجع عن هذا الإجراء.";
+"reversal.void.reason" = "السبب (اختياري)";
+"reversal.void.reason.placeholder" = "مثال: العميل ألغى، فاتورة مكررة…";
+"reversal.void.waste" = "مواد من طلب ملغى";
+"reversal.void.waste.amount" = "تُسجَّل %1$@ غ من %2$@ في سجل الهدر";
+"reversal.void.waste_note" = "مواد من طلب ملغى";
+"reversal.void.note" = "تبقى الفاتورة في الدفتر موسومة بالإلغاء، وتخرج من إيرادات الورشة.";
+"reversal.void.button" = "إلغاء الفاتورة";
+"reversal.void.already" = "تم إلغاء هذه الفاتورة مسبقاً.";
+"reversal.money.voided" = "أُلغيت";
+"reversal.money.reason" = "السبب";
+"reversal.pill.void" = "ملغاة";
+"reversal.needs_book" = "يحتاج دفتر الورشة على هذا الهاتف: اربطه بتطبيق خيط على الماك.";
+"reversal.needs_mac" = "الإلغاء وإشعار الدائن يتمّان مع الماك: كن على واي فاي المتجر وخيط مفتوح على الماك. لم يتغيّر شيء.";
+"reversal.mac_refused" = "لم يقبله الماك، فلم يتغيّر شيء. حاول مرة أخرى.";
+"reversal.mac_changed" = "غيّر الماك هذا العمل للتو. راجعه وحاول مرة أخرى.";
+"reversal.mac_no_answer" = "لم يردّ الماك، فلم يغيّر هذا الهاتف شيئًا. ربما قبله الماك: تحقّق من الطلب قبل المحاولة مرة أخرى.";
+"reversal.busy" = "الهاتف يتزامن مع الماك. حاول مرة أخرى بعد قليل. لم يتغيّر شيء.";
+"reversal.undo_failed" = "لم يقبله الماك، وتعذّر على هذا الهاتف إرجاع الطلب كما كان. لا تشارك شيئًا بعد: حدّث الطلب وتحقّق منه على الماك.";
+"reversal.walk_in" = "عميل مباشر";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "خزنة خيط";
 "vault.signed_out" = "سجّل الدخول إلى سحابة خيط لرؤية خزنة الورشة.";
