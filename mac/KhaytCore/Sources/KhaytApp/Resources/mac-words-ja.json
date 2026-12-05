@@ -4467,7 +4467,6 @@
  "mac.inv_credit_up_to": "{title}（最大 {amount}）",
  "mac.plg_sends_key": "あなたの{name}（キー自体は表示されません）",
  "mac.plg_what_unavailable": "このコネクタの詳細は現在利用できません。",
- "mac.plg_awaiting_yes_one": "1件のコネクタイベントがこのMacの承認を待っています",
- "mac.plg_awaiting_yes_two": "2件のコネクタイベントがこのMacの承認を待っています",
- "mac.plg_awaiting_yes_other": "{n}件のコネクタイベントがこのMacの承認を待っています"
+ "mac.plg_awaiting_yes_one": "{n}件のコネクタイベントがこのMacの承認を待っています",
+ "mac.plg_awaiting_yes": "{n}件のコネクタイベントがこのMacの承認を待っています"
 }
