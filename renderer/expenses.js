@@ -482,6 +482,7 @@ function openExpenseEditor(id) {
       if (out.refused === 'filed_period') { toast(t('exp.edit_filed', { period: out.period }), 'error', 7000); return false; }
       if (out.refused === 'no_settings') { toast(t('exp.no_settings'), 'error'); return false; }
       if (out.refused === 'settings_lost') { toast(t('exp.settings_lost'), 'error', 9000); return false; }
+      if (out.refused === 'bad_date') { toast(t('exp.bad_date'), 'error', 9000); return false; }
       if (out.refused) return false;
       const at = expenses.findIndex((e) => e && e.id === id);
       if (at < 0) return true;   // deleted meanwhile (a sync): nothing to save over
@@ -502,7 +503,12 @@ async function deleteExpense(id) {
     : t('common.delete') + '?';
   // A filed VAT return's expense stays: deleting and re-adding it would get round the edit guard.
   const held = expense ? ExpenseBook.deleteRefusal(expense, { settings }) : null;
-  if (held) { toast(held.period ? t('exp.delete_filed', { period: held.period }) : t(held.refused === 'settings_lost' ? 'exp.settings_lost' : 'exp.no_settings'), 'error', 9000); return; }
+  if (held) {
+    const words = held.period ? t('exp.delete_filed', { period: held.period })
+      : t(held.refused === 'settings_lost' ? 'exp.settings_lost' : held.refused === 'bad_date' ? 'exp.bad_date' : 'exp.no_settings');
+    toast(words, 'error', 9000);
+    return;
+  }
   const ok = await confirmModal(msg, { danger: true });
   if (!ok) return;
   expenses = expenses.filter(e => e.id !== id);

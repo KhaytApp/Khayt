@@ -1510,6 +1510,7 @@
   "exp.edit_filed": "Este gasto está en una declaración de IVA presentada ({period}): su fecha, importe, IVA y categoría no pueden cambiar. La nota, el recibo, el trabajo vinculado y la repetición sí.",
   "exp.no_settings": "No se pudo leer la configuración de la tienda, así que este cambio no se puede guardar con seguridad. Inténtalo de nuevo en un momento.",
   "exp.settings_lost": "Tus ajustes se restablecieron tras un problema al cargarlos, así que Khayt no sabe qué declaraciones de IVA has presentado. Revísalos en Ajustes y guárdalos; luego inténtalo de nuevo.",
+  "exp.bad_date": "La fecha de este gasto no es una fecha válida, así que Khayt no puede saber a qué declaración de IVA pertenece. Indica primero la fecha.",
   "exp.delete_filed": "Este gasto está en una declaración de IVA presentada ({period}), así que no se puede eliminar. Su nota y su recibo se pueden seguir editando.",
   "exp.add_filed": "Esta fecha está en una declaración de IVA que ya presentaste ({period}), así que no se puede añadir un gasto en ella. Usa una fecha posterior a ese periodo.",
   "exp.edit_recurring": "Este gasto se repite. Tu cambio se aplica a él y a las copias por venir (siguiente: {next}); las copias ya registradas no cambian.",

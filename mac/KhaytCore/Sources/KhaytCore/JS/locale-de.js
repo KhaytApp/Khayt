@@ -1510,6 +1510,7 @@
   "exp.edit_filed": "Diese Ausgabe gehört zu einer eingereichten USt-Erklärung ({period}): Datum, Betrag, USt und Kategorie können nicht geändert werden. Notiz, Beleg, verknüpfter Auftrag und Wiederholung schon.",
   "exp.no_settings": "Die Shop-Einstellungen konnten nicht gelesen werden, daher kann diese Änderung nicht sicher gespeichert werden. Versuche es gleich noch einmal.",
   "exp.settings_lost": "Ihre Einstellungen wurden nach einem Ladefehler zurückgesetzt, daher weiß Khayt nicht, welche USt-Erklärungen Sie eingereicht haben. Prüfen und speichern Sie sie in den Einstellungen und versuchen Sie es dann erneut.",
+  "exp.bad_date": "Das Datum dieser Ausgabe ist kein gültiges Datum, daher kann Khayt nicht erkennen, zu welcher Umsatzsteuererklärung sie gehört. Lege zuerst das Datum fest.",
   "exp.delete_filed": "Diese Ausgabe gehört zu einer eingereichten USt-Erklärung ({period}) und kann nicht gelöscht werden. Notiz und Beleg lassen sich weiter bearbeiten.",
   "exp.add_filed": "Dieses Datum liegt in einer bereits abgegebenen Umsatzsteuererklärung ({period}), daher kann dort keine Ausgabe hinzugefügt werden. Wähle ein Datum nach diesem Zeitraum.",
   "exp.edit_recurring": "Diese Ausgabe wiederholt sich. Deine Änderung gilt für sie und die kommenden Kopien (nächste: {next}); bereits erfasste Kopien bleiben unverändert.",

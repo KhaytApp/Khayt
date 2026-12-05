@@ -1510,6 +1510,7 @@
   "exp.edit_filed": "This expense is in a filed VAT return ({period}): its date, amount, VAT and category can’t change. The note, receipt, linked job and repeat still can.",
   "exp.no_settings": "The shop's settings couldn't be read, so this change isn't safe to save. Try again in a moment.",
   "exp.settings_lost": "Your settings were reset after a problem loading them, so Khayt can't tell which VAT returns you've filed. Check them in Settings and save, then try again.",
+  "exp.bad_date": "This expense's date isn't a real date, so Khayt can't tell which VAT return it belongs to. Set the date first.",
   "exp.delete_filed": "This expense is in a filed VAT return ({period}), so it can’t be deleted. Its note and receipt can still be edited.",
   "exp.add_filed": "This date is in a VAT return you've already filed ({period}), so an expense can't be added on it. Use a date after that period.",
   "exp.edit_recurring": "This expense repeats. Your change applies to it and to the copies still to come (next: {next}); copies already filed are not changed.",

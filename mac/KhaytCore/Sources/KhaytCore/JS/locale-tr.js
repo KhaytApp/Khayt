@@ -1510,6 +1510,7 @@
   "exp.edit_filed": "Bu gider verilmiş bir KDV beyannamesinde ({period}): tarihi, tutarı, KDV'si ve kategorisi değişemez. Not, makbuz, bağlı iş ve tekrar değişebilir.",
   "exp.no_settings": "Mağaza ayarları okunamadı, bu yüzden bu değişiklik güvenle kaydedilemiyor. Birazdan tekrar deneyin.",
   "exp.settings_lost": "Ayarlarınız yüklenirken bir sorun nedeniyle sıfırlandı; bu yüzden Khayt hangi KDV beyannamelerini verdiğinizi bilemiyor. Ayarlar'da kontrol edip kaydedin, sonra yeniden deneyin.",
+  "exp.bad_date": "Bu giderin tarihi geçerli bir tarih değil, bu yüzden Khayt hangi KDV beyannamesine ait olduğunu bilemiyor. Önce tarihi belirleyin.",
   "exp.delete_filed": "Bu gider verilmiş bir KDV beyannamesinde ({period}), bu yüzden silinemez. Notu ve makbuzu yine düzenlenebilir.",
   "exp.add_filed": "Bu tarih zaten verdiğiniz bir KDV beyannamesinde ({period}), bu yüzden bu tarihe gider eklenemez. O dönemden sonraki bir tarih kullanın.",
   "exp.edit_recurring": "Bu gider tekrarlanır. Değişikliğiniz bu gidere ve gelecek kopyalara uygulanır (sonraki: {next}); kaydedilmiş kopyalar değişmez.",
