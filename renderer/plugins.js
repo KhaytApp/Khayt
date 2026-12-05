@@ -646,6 +646,8 @@ async function confirmPluginHere(entry) {
   if (!entry || !window.hubAPI?.connectorConfirm) return false;
   if (typeof flushSave === 'function') { try { await flushSave(); } catch (_) {} }
   const r = await window.hubAPI.connectorConfirm(entry.id);
+  // The book's id, if main just gave it one: this window's next save carries it.
+  if (r && typeof r.bookId === 'string' && r.bookId) settings.bookId = r.bookId;
   await refreshPluginConfirmed();
   if (!r || !r.ok || pluginConfirmedHere[entry.id] !== true) return false;
   // What waited for this yes is due now (lib/plugin-host.js withHeldDue), and goes.

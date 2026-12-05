@@ -591,6 +591,18 @@ const redactMachinesForExport = (arr) => KhaytStore.redactMachinesForExport(arr)
  * Returns true when the snapshot was applied, false when it was refused and NOTHING was
  * touched. Callers must not save or report success on false.
  */
+/**
+ * `settings.bookId` (connectors v1.1): the book's own id, the shop's identity for a computer's
+ * connector yes when it is not on Khayt Cloud. Every place this window REPLACES the book (an
+ * import, a restore, a reset) calls this: the new book keeps the id it came with, or gets a fresh
+ * one, never the old book's. So when a save holds an id it is the book's real one, and when it
+ * holds none it is a stale copy and main keeps the disk's (lib/store-io.js keepBookIdFromDisk).
+ */
+function giveReplacedBookAnId() {
+  const ok = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  if (settings && typeof settings === 'object' && !ok(settings.bookId)) settings.bookId = crypto.randomUUID();
+}
+
 function replaceStoreFromSnapshot(store) {
   if (!store || store.__corrupt) {
     console.error('replaceStoreFromSnapshot: refusing an empty or corrupt snapshot');
@@ -1190,6 +1202,7 @@ function pruneExpiredNotifs() {
     _restoreRefused,
     applyStoreFromSnapshot,
     replaceStoreFromSnapshot,
+    giveReplacedBookAnId,
     ensureOrderTrackingTokens,
     saveAll,
     flushSave,
