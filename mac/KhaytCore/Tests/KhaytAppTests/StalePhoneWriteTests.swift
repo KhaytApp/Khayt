@@ -190,14 +190,24 @@ struct StalePhoneWriteTests {
         }
     }
 
-    @Test("a phone that does not say handlesStale folds as before (no 409 it cannot read)")
+    @Test("only handlesStale: true refuses; absent, false or \"true\" folds as before, and the loss is still kept")
     func gatedOnTheCapability() async throws {
-        var root = PerfBook.synthesize(models: 0)
-        root["printLog"] = .array([Self.job(rev: 8, payments: [Self.payment])])
-        try await withPerfBook(root) { shop, url in
-            // A void at an older base, from a phone before #3013: today's behaviour, not a refusal.
-            _ = try await shop.foldFromPhone(Self.phoneVoid(baseRev: 7, rev: 9, handlesStale: false))
-            #expect(try Self.jobInBook(url)["status"] == .string("voided"))
+        for flag: JSONValue? in [nil, .bool(false), .string("true")] {
+            var root = PerfBook.synthesize(models: 0)
+            root["printLog"] = .array([Self.job(rev: 8, payments: [Self.payment])])
+            try await withPerfBook(root) { shop, url in
+                var batch = Self.phoneVoid(baseRev: 7, rev: 9, handlesStale: false)
+                if let flag { batch["handlesStale"] = flag }
+                #expect(!Shop.handlesStale(batch))
+                // A void at an older base from a phone that cannot read a 409:
+                // today's behaviour — folded — not a refusal.
+                _ = try await shop.foldFromPhone(batch)
+                #expect(try Self.jobInBook(url)["status"] == .string("voided"), "flag \(String(describing: flag))")
+                // And what the void replaced (the payment) is kept, to be put back.
+                let kept = (try? FileManager.default.contentsOfDirectory(
+                    at: SyncLosses.directory(for: url), includingPropertiesForKeys: nil)) ?? []
+                #expect(!kept.isEmpty, "the replaced payment left no SyncLoss (flag \(String(describing: flag)))")
+            }
         }
     }
 
@@ -255,8 +265,10 @@ struct StalePhoneWriteTests {
             // The phone's void is made from rev 8 — current when the fold first reads.
             // Between that read and the swap, the Mac records a payment (rev 9).
             var moved = false
-            StoreWriter.afterMutateForTests = { storeURL in
-                guard !moved else { return }
+            // Scoped to THIS book: the hook is process-wide, and another suite's
+            // write must neither trip it nor be moved by it (#3017 review).
+            let ours: (URL) -> Void = { storeURL in
+                guard storeURL.standardizedFileURL == url.standardizedFileURL, !moved else { return }
                 moved = true
                 if var o = try? JSONSerialization.jsonObject(with: Data(contentsOf: storeURL)) as? [String: Any] {
                     o["printLog"] = [["id": "J-1", "project": "Bracket", "price": 100, "status": "completed",
@@ -265,7 +277,9 @@ struct StalePhoneWriteTests {
                     try? JSONSerialization.data(withJSONObject: o).write(to: storeURL)
                 }
             }
-            defer { StoreWriter.afterMutateForTests = nil }
+            let previous = StoreWriter.afterMutateForTests
+            StoreWriter.afterMutateForTests = { at in ours(at); previous?(at) }
+            defer { StoreWriter.afterMutateForTests = previous }
             do {
                 _ = try await shop.foldFromPhone(Self.phoneVoid(baseRev: 8, rev: 9))
                 Issue.record("the re-run did not see the payment written under it")
@@ -286,6 +300,7 @@ struct StalePhoneWriteTests {
         #expect(Shop.jsNumber(.string(" 8 ")) == 8)
         #expect(Shop.jsNumber(.string("\u{FEFF}8")) == 8)
         #expect(Shop.jsNumber(.string("0x8")) == 8 && Shop.jsNumber(.string("0b1000")) == 8 && Shop.jsNumber(.string("0o10")) == 8)
+        for bad in ["0x+8", "0b+1", "0o-7", "0x", "0b2", "0o8", "0xg"] { #expect(Shop.jsNumber(.string(bad)).isNaN, Comment(rawValue: bad)) }
         #expect(Shop.jsNumber(.number(7)) == 7)
         // An entry with an empty collection or id is skipped, not reported.
         let empty: [String: JSONValue] = ["deltas": .array([
@@ -293,6 +308,12 @@ struct StalePhoneWriteTests {
             .object(["collection": .string("printLog"), "baseRev": .number(1), "record": .object(["id": .string("")])]),
         ])]
         #expect(Shop.staleWrites(empty, root: [:]).isEmpty)
+        let tombEmptyId: [String: JSONValue] = ["tombstones": .array([
+            .object(["collection": .string("printLog"), "id": .string(""), "rev": .number(5), "baseRev": .number(4)]),
+        ])]
+        let rowEmptyId: [String: JSONValue] = ["printLog": .array([.object(["id": .string(""), "rev": .number(5)])])]
+        #expect(Shop.staleWrites(tombEmptyId, root: rowEmptyId)
+                == [.init(collection: "printLog", id: "", baseRev: .number(4), rev: 5)])
         // The 409 body always encodes, whatever the phone sent.
         let body = Shop.StalePhoneWrite(records: Shop.staleWrites(
             ["deltas": .array([.object(["collection": .string("printLog"), "baseRev": .string("1e400"),

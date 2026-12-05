@@ -3998,7 +3998,8 @@ extension Shop {
     /// `test/fixtures/sync-baserev-vectors.json`:
     /// - only an entry WITH a `baseRev` (not null) is checked: a record the
     ///   phone created, or an older phone, folds as before;
-    /// - an entry with an empty collection or id is skipped;
+    /// - an entry with an empty collection is skipped, and a DELTA with an
+    ///   empty id (a tombstone is judged whatever its string id, as in JS);
     /// - the book's rev is `revOf`: a positive number, anything else 0; the
     ///   FIRST row with an id is the one read;
     /// - a phone `baseRev` that is not a finite number is stale, echoed as null;
@@ -4041,9 +4042,12 @@ extension Shop {
         }
         if case .array(let tombstones)? = payload["tombstones"] {
             for tomb in tombstones {
+                // A tombstone needs a string id, not a non-empty one — lib/sync.js
+                // checks `typeof id === 'string'` here and `!id` for a delta, and
+                // the two apps answer alike (#3017 review).
                 guard case .object(let t) = tomb, let base = t["baseRev"], base != .null,
                       case .string(let collection)? = t["collection"], !collection.isEmpty,
-                      case .string(let id)? = t["id"], !id.isEmpty else { continue }
+                      case .string(let id)? = t["id"] else { continue }
                 if let r = check(collection, id, base, goneIsStale: false) { out.append(r) }
             }
         }
@@ -4077,8 +4081,11 @@ extension Shop {
             let n: Double?
             if t.range(of: #"^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#, options: .regularExpression) != nil {
                 n = Double(t)
-            } else if let r = [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)].first(where: { t.hasPrefix($0.0) }) {
-                n = UInt64(t.dropFirst(2), radix: r.1).map { Double($0) }
+            } else if let r = [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)].first(where: { t.hasPrefix($0.0) }),
+                      case let digits = t.dropFirst(2), !digits.isEmpty, digits.allSatisfy({ $0.isHexDigit && Int(String($0), radix: r.1) != nil }) {
+                // Digits only after the prefix: `UInt64(_:radix:)` takes a
+                // leading "+" ("0x+8" → 8), where JS gives NaN (#3017 review).
+                n = UInt64(digits, radix: r.1).map { Double($0) }
             } else {
                 n = nil
             }
