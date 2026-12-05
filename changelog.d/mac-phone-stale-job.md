@@ -1,1 +1,1 @@
-- Mac: a change from a phone made from an older copy of a job is now refused instead of replacing the Mac's copy, so a payment recorded on the Mac while the phone was offline is never lost to a void or credit made on the phone.
+- Mac: a change from a phone over the local network, made from an older copy of a job, is now refused instead of replacing the Mac's copy, so a payment recorded on the Mac meanwhile is never lost to a void or credit made on the phone (phones that can handle the refusal).

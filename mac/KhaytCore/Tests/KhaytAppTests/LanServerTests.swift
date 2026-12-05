@@ -179,9 +179,9 @@ struct LanServerTests {
                 let calls = self.foldCalls
                 host.fold = { payload in
                     calls.n += 1
-                    // As `Shop.foldFromPhone` does, before anything is folded.
-                    let stale = Shop.staleJobWrites(payload, root: book.value)
-                    if !stale.isEmpty { throw Shop.StalePhoneWrite(records: stale) }
+                    // The app's own check, called as `Shop.foldFromPhone` calls it
+                    // (StalePhoneWriteTests drives the real foldFromPhone too).
+                    try Shop.refuseIfStale(payload, root: book.value)
                     let folded = try await engine.foldDeltas(base: book.value, deltas: [payload])
                     book.value = folded.store
                     return folded
