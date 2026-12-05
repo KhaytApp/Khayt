@@ -280,6 +280,14 @@ final class StaleDeltaTests: XCTestCase {
         XCTAssertNil(resent["C-1"] ?? nil, "not resent")
         XCTAssertEqual(resent["C-2"], .some(1), "Omar's edit keeps its own base")
         XCTAssertEqual(resent["C-3"], .some(nil), "a record created here has no base")
+        // Every batch says the phone takes a 409 stale (#3017): the Mac
+        // refuses stale only for a phone that does.
+        for body in StaleMac.posted {
+            guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: Data(body.utf8)) else {
+                return XCTFail("a body that is not an object")
+            }
+            XCTAssertEqual(o["handlesStale"], .bool(true))
+        }
     }
 
     /// The held base outlives a send that fails (a success clears every held

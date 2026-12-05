@@ -938,7 +938,7 @@ final class KhaytAPIClient: ObservableObject {
         guard let pending = try await reader.pendingSnapshot(), !pending.outbox.isEmpty else { return nil }
         let (outbox, measured, baseRevs) = pending
 
-        let body = try JSONEncoder().encode(JSONValue.object(BookReader.wire(outbox, baseRevs: baseRevs)))
+        let body = try JSONEncoder().encode(JSONValue.object(Self.deltaBody(outbox, baseRevs: baseRevs)))
         let (data, response) = try await request(path: "/api/store/deltas", method: "POST",
                                                  body: body, requiresPin: true)
         guard let http = response as? HTTPURLResponse else {
@@ -1036,6 +1036,18 @@ final class KhaytAPIClient: ObservableObject {
         try book.markSynced(measured)
         await refreshPendingCount()
         return outbox.count
+    }
+
+    /// The body of `POST /api/store/deltas`: the outbox with its bases, and
+    /// `handlesStale`, which tells the Mac this phone takes a 409 `stale`
+    /// (`rebaseStale`). A Mac refuses stale only for a phone that says so
+    /// (#3017): a phone from before it, which sends bases but cannot read the
+    /// 409, gets the old fold, not every edit stuck. LAN only: the cloud
+    /// chain shares `BookReader.wire` and has no such refusal.
+    nonisolated static func deltaBody(_ outbox: KhaytEngine.Outbox, baseRevs: [String: Double]) -> [String: JSONValue] {
+        var body = BookReader.wire(outbox, baseRevs: baseRevs)
+        body["handlesStale"] = .bool(true)
+        return body
     }
 
     /// A strict send the Mac refused `stale`: the records changed there since

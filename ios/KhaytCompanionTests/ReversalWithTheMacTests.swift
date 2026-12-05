@@ -282,6 +282,15 @@ final class ReversalWithTheMacTests: XCTestCase {
         await api.refreshPendingCount()
         XCTAssertEqual(api.pendingCount, 0, "nothing left to land later")
         XCTAssertEqual(ReversalMac.posts, 1, "sent once, not rebased and sent again")
+        // The strict send says it takes a 409 stale too (#3017), or the Mac
+        // would fold over the job instead of refusing.
+        for body in ReversalMac.bodies {
+            guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body) else {
+                return XCTFail("a body that is not an object")
+            }
+            XCTAssertEqual(o["handlesStale"], .bool(true))
+        }
+        XCTAssertEqual(ReversalMac.bodies.count, 1)
         XCTAssertNil(api.notKeptOnMac, "an undone change is not a change the Mac outranked")
         XCTAssertNil(api.macRefused, "no banner for a change that was undone")
     }
@@ -331,7 +340,10 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var failPosts = false
     nonisolated(unsafe) static var onPost: (() -> Void)?
     nonisolated(unsafe) static var deltaStatus = 200
+    /// Each delta POST's body, as sent.
+    nonisolated(unsafe) static var bodies: [Data] = []
     static func reset() {
+        bodies = []
         store = [:]; asked = []; posts = 0; hangPosts = false; failPosts = false; onPost = nil; deltaStatus = 200
         deltaReply = #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#
     }
@@ -340,6 +352,15 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
         let whole: Bool
         let scope: BookScope.Taken
         let store: [String: JSONValue]
+    }
+
+    private static func body(of request: URLRequest) -> Data {
+        if let d = request.httpBody { return d }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open(); defer { stream.close() }
+        var data = Data(), buf = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+        return data
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
@@ -356,6 +377,7 @@ final class ReversalMac: URLProtocol, @unchecked Sendable {
             status = 200
         } else if method == "POST", path == "/api/store/deltas" {
             Self.posts += 1
+            Self.bodies.append(Self.body(of: request))
             if Self.hangPosts { return }
             Self.onPost?()
             if Self.failPosts {
