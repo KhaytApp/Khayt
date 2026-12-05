@@ -8838,18 +8838,18 @@ ipcMain.handle('hub:plugin-reviewed', async (_e, manifests) => {
   return out;
 });
 // THIS COMPUTER'S confirmation before a connector's first send (v1.1, gap 3): kept in userData,
-// never the book, per book and per connector, as the grant's canonical form. Main decides with
-// the grant read from DISK, so nothing the window says can stand in for the shop's yes, and
-// nothing leaves this computer until it has confirmed (Dev Hub (a)).
+// never the book, per book and per connector, keeping the grant it said yes to; it holds while
+// the connector asks for no more (grantWithin), as on the Mac. Main decides with the grant read
+// from DISK, so nothing the window says can stand in for the shop's yes, and nothing leaves this
+// computer until it has confirmed (Dev Hub (a)).
 const ConnectorConfirmations = require('./lib/main/connector-confirmations');
 const connectorConfirmations = ConnectorConfirmations.createConfirmations({
   file: path.join(app.getPath('userData'), 'connector-confirmations.json'),
 });
-const PluginManifestMain = require('./lib/plugin-manifest.js');
 function connectorBookKey() { try { return ConnectorConfirmations.bookKeyOf(dataFilePath()); } catch (_) { return ''; } }
 function connectorConfirmedHere(entry) {
   if (!entry || typeof entry.id !== 'string') return false;
-  return connectorConfirmations.isConfirmed(connectorBookKey(), entry.id, PluginManifestMain.grantCanonical(entry.granted));
+  return connectorConfirmations.isConfirmed(connectorBookKey(), entry.id, entry.granted);
 }
 
 /** Which installed connectors this computer has confirmed: { [id]: true|false }. Prunes the rest. */
@@ -8872,9 +8872,8 @@ ipcMain.handle('hub:connector-confirm', async (_e, id) => {
     const plugins = ((readStoreDecryptedFromDisk() || {}).settings || {}).plugins || [];
     const entry = plugins.find((p) => p && p.id === id);
     if (!entry) return { ok: false, refused: 'missing' };
-    const canonical = PluginManifestMain.grantCanonical(entry.granted);
-    if (!canonical) return { ok: false, refused: 'no_grant' };
-    connectorConfirmations.confirm(connectorBookKey(), entry.id, canonical);
+    const live = plugins.filter((p) => p && typeof p.id === 'string').map((p) => p.id);
+    if (!connectorConfirmations.confirm(connectorBookKey(), entry.id, entry.granted, live)) return { ok: false, refused: 'no_grant' };
     return { ok: true };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
 });

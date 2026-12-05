@@ -640,8 +640,13 @@ async function confirmPluginHere(entry) {
   const r = await window.hubAPI.connectorConfirm(entry.id);
   await refreshPluginConfirmed();
   if (!r || !r.ok || pluginConfirmedHere[entry.id] !== true) return false;
-  const held = (settings.pluginOutbox || []).filter((p) => p && p.id === entry.id && p.held && !p.failed);
-  for (const item of held) deliverPluginEvent(item);
+  // What waited for this yes is due now (lib/plugin-host.js withHeldDue), and goes.
+  const H = PluginHost();
+  const before = settings.pluginOutbox;
+  settings.pluginOutbox = H.withHeldDue(settings.pluginOutbox, entry.id, new Date().toISOString());
+  const due = (settings.pluginOutbox || []).filter((p, i) => p && p.id === entry.id && p.held && !p.failed && before[i] !== p);
+  if (due.length) saveAll();
+  for (const item of due) deliverPluginEvent(item);
   if (typeof renderPluginSettings === 'function') renderPluginSettings();
   return true;
 }
@@ -675,9 +680,9 @@ async function deliverPluginEvent(item) {
       records: { order, customer: customerOfOrder(order) } });
   } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
   if (r && r.refused === 'not_confirmed') {
-    // Not confirmed on this computer: kept, no try spent, looked at again every
-    // HOLD_RECHECK_MS; after HOLD_MS it shows as failed `not_confirmed` with Retry
-    // (lib/plugin-host.js withHeld). Never dropped, never sent.
+    // Not confirmed on this computer: kept, no try spent, due again only when the hold runs out
+    // (nextAttemptAt = since + HOLD_MS) or this computer says yes (withHeldDue); then it shows as
+    // failed `not_confirmed` with Retry (lib/plugin-host.js withHeld). Never dropped, never sent.
     const H = PluginHost();
     const held = H.withHeld(settings.pluginOutbox, item, Date.now());
     settings.pluginOutbox = held.list;
@@ -686,7 +691,8 @@ async function deliverPluginEvent(item) {
     if (typeof renderPluginSettings === 'function') renderPluginSettings();
     if (!held.expired) {
       const again = held.list.find((p) => p && p.delivery === item.delivery) || item;
-      setTimeout(() => deliverPluginEvent(again), H.HOLD_RECHECK_MS);
+      const wait = Math.max(0, Date.parse(again.nextAttemptAt || '') - Date.now()) || 0;
+      setTimeout(() => deliverPluginEvent(again), Math.min(wait, 2_147_000_000));
     }
     return;
   }

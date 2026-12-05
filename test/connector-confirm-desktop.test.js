@@ -63,7 +63,9 @@ test('an event for a connector this computer has not confirmed is HELD: kept, no
   assert.ok(items[0].held && items[0].held.since, 'held, with when it started waiting');
   assert.equal(items[0].failed, undefined, 'not failed yet');
   assert.equal(items[0].attempt, 1, 'no try spent');
-  assert.deepEqual(p.calls.timers, [p.H.HOLD_RECHECK_MS], 'looked at again after the recheck interval');
+  assert.equal(Date.parse(items[0].nextAttemptAt) - Date.parse(items[0].held.since), p.H.HOLD_MS, 'one write: due again when the hold runs out');
+  assert.equal(p.calls.timers.length, 1);
+  assert.ok(Math.abs(p.calls.timers[0] - p.H.HOLD_MS) < 5000, 'one timer, for the end of the hold');
 });
 
 test('held past 48 h it shows as failed, in words, with Retry — never dropped, never sent', async () => {
@@ -121,7 +123,7 @@ test('confirming releases the events held for that connector', async () => {
   p.ctx.settings.pluginOutbox = [{ delivery: 'dlv_c', id: p.entry.id, event: 'order_shipped', orderId: 'J1', attempt: 1, held: { since: new Date().toISOString() } }];
   assert.equal(await p.ctx.confirmPluginHere(p.entry), true);
   await tick();
-  assert.deepEqual(p.calls.send.map((r) => r.delivery), ['dlv_c']);
+  assert.deepEqual(p.calls.send.map((r) => r.delivery), ['dlv_c'], 'what waited goes at once (withHeldDue)');
 });
 
 test('main refuses a send this computer has not confirmed, before anything is built; confirm takes only an id and reads the grant from disk', () => {
@@ -132,7 +134,7 @@ test('main refuses a send this computer has not confirmed, before anything is bu
   assert.ok(refuse < send.indexOf('pluginSend.send('), 'before the request is built or sent');
   const confirm = main.slice(main.indexOf("ipcMain.handle('hub:connector-confirm'"), main.indexOf("ipcMain.handle('hub:plugin-send'"));
   assert.match(confirm, /readStoreDecryptedFromDisk\(\)/, 'the grant confirmed is the one on disk');
-  assert.match(confirm, /grantCanonical\(entry\.granted\)/);
+  assert.match(confirm, /connectorConfirmations\.confirm\(connectorBookKey\(\), entry\.id, entry\.granted, live\)/, 'the grant on disk, kept whole for grantWithin');
   const preload = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');
   assert.match(preload, /connectorConfirm: \(id\) => ipcRenderer\.invoke\('hub:connector-confirm', String\(id \|\| ''\)\)/, 'the window passes an id, nothing else');
   assert.doesNotMatch(preload, /connector-confirmations\.json/, 'and never learns the path');
