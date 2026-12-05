@@ -107,6 +107,11 @@ struct ConnectionBanner: View {
                           line: L10n.tr(api.heldWaitsForTheMac ? "import.waiting.unconfirmed" : "import.waiting.line"),
                           action: false)
                 }
+                if api.waitingForTheMac > 0 {
+                    strip(tint: KhaytDesign.note, loud: false,
+                          title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),
+                          line: L10n.tr("cloud.waiting_for_mac.line"), action: false)
+                }
                 if let decided = api.ownerDecided { notKeptStrip(decided) { api.ownerDecided = nil } }
                 if let note = api.notKeptOnMac { notKeptStrip(note) { api.dismissNotKept() } }
                 if api.savedNotShown { notKeptStrip(L10n.tr("route.saved_not_shown")) { api.savedNotShown = false } }

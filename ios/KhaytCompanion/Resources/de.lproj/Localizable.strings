@@ -1959,3 +1959,4 @@
 "import.other_mac.line" = "Dieses iPhone ist jetzt mit einem anderen Mac gekoppelt. Stattdessen an dessen Inhaber senden?";
 "import.send" = "Senden";
 "import.waiting.unconfirmed" = "Dieses iPhone wartet darauf, den Mac zu bestätigen. Bis dahin wird nichts gesendet.";
+"cloud.waiting_for_mac.line" = "Sie wurden an einer älteren Kopie als der in Khayt Cloud gemacht. Der Mac prüft sie, sobald dieses iPhone ihn erreicht.";

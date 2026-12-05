@@ -603,7 +603,7 @@ struct CompanionBook {
     /// recorded on another screen) counted as delivered, was never sent, and
     /// the next pull put the old record back. Measured from the snapshot, that
     /// edit still differs from the baseline, and stays pending.
-    func markSynced(_ sent: [String: JSONValue]) throws {
+    func markSynced(_ sent: [String: JSONValue], keepingNotesOf kept: Set<String> = []) throws {
         // Read first, fail-closed: an unreadable hold file must not erase
         // every note (Fable review #3), nor move the baseline.
         let held = try ImportHold.read(self)
@@ -614,7 +614,7 @@ struct CompanionBook {
         // not sent: its note stays.
         // Released requests' edits went up in this send.
         let frozen = ImportHold.frozen(try read(), held: held)
-        writeBaseRevs(baseRevs().filter { frozen.contains($0.key) })
+        writeBaseRevs(baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
         if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
     }
 

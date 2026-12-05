@@ -43,6 +43,14 @@ struct CloudSync {
     /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
     /// the same record twice (#2933 follow-up).
     var notKept: (Set<String>) -> Void = { _ in }
+    /// A Mac is paired: an edit made from an older copy waits for its route
+    /// (`withheldForMac`). With none, nothing would ever judge it, so the
+    /// cloud's copy is taken and the loss said by name (`notKept`).
+    var macPaired = true
+    /// Edits replaced with the cloud's copy, by name (no Mac to judge them).
+    var notKeptNamed: ([BookReader.Dropped]) -> Void = { _ in }
+    /// The edits a push held back for the Mac (empty when none).
+    var withheldForMac: (Set<String>) -> Void = { _ in }
     /// Called when a whole pull adopted ANOTHER shop over the book.
     var switchedShop: () -> Void = {}
 
@@ -436,12 +444,43 @@ struct CloudSync {
             // stale check (a payment taken on the Mac since would be lost).
             // Only the Mac's own route refuses it and says so: it waits for
             // the Mac (Fable review of #3053, #1).
-            guard Self.staleEdits(revs, baseline: baseline).isEmpty else { return (s, .needsTheMac) }
+            // Only those edits: the rest go (Fable re-review of #3053).
+            let stale = Self.staleEdits(revs, baseline: baseline)
+            var sending = measured, payload = outbox
+            if !stale.isEmpty {
+                if !macPaired {
+                    // No Mac to judge them, ever: the cloud's copy stands, and
+                    // the loss is said by name, never silent.
+                    let named = stale.sorted().map { key -> BookReader.Dropped in
+                        let slash = key.firstIndex(of: "/") ?? key.endIndex
+                        let collection = String(key[..<slash])
+                        let id = slash < key.endIndex ? String(key[key.index(after: slash)...]) : key
+                        return BookReader.Dropped(key: key, name: BookReader.recordName(collection, ImportHold.row(mine, key), id: id),
+                                                  deleted: false)
+                    }
+                    for _ in 1...3 {
+                        let now = try book.read()
+                        let next = ImportHold.overlay(now, from: baseline, keys: stale)
+                        if try next == now || book.swap(from: now, to: next) { break }
+                    }
+                    var notes = book.baseRevs()
+                    for key in stale { notes[key] = nil }
+                    book.writeBaseRevs(notes)
+                    notKeptNamed(named)
+                }
+                // Measured at the baseline, as `sendable` does: not sent, and
+                // `markSynced` does not move past them.
+                sending = ImportHold.overlay(measured, from: baseline, keys: stale)
+                payload = try await BookReader.outbox(engine, local: sending, server: baseline)
+            }
+            if macPaired { withheldForMac(stale) }
+            guard !payload.isEmpty else { return (s, macPaired && !stale.isEmpty ? .needsTheMac : .nothingToSend) }
             do {
                 let sent = try await CloudWriter.send(connection(s), token: s.token,
-                                                      payload: BookReader.annotated(outbox, baseRevs: revs),
+                                                      payload: BookReader.annotated(payload, baseRevs: revs),
                                                       dek: s.dek, baseRev: base, fetch: fetch)
-                try book.markSynced(measured)
+                // A withheld edit keeps the rev it was made from, so the Mac still sees it stale.
+                try book.markSynced(sending, keepingNotesOf: macPaired ? stale : [])
                 s.seenRev = sent.rev
                 return (s, .sent(count: sent.count, rev: sent.rev))
             } catch CloudWriter.Failure.moved where attempt == 0 {

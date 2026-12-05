@@ -370,5 +370,21 @@
 			<string>%d değişiklik başka bir Mac’i bekliyordu</string>
 		</dict>
 	</dict>
+	<key>cloud.waiting_for_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 değişiklik Mac’i bekliyor</string>
+			<key>other</key>
+			<string>%d değişiklik Mac’i bekliyor</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -32,6 +32,9 @@ final class ImportHoldTests: XCTestCase {
         }
         L10n.setLanguage(.system)
         OwnerMac.reset()
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
         // Process-wide, set by a client that looked at a viewer's role: a
         // later test class must not inherit the refusal.
         CompanionBook.editsRefused = nil
@@ -486,33 +489,66 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertEqual(try notes("C-1"), .string("phone"), "the owner has not decided")
     }
 
-    /// Fable review #1: an edit made from rev 5 of a job the Mac has since
-    /// moved to rev 6 (a payment) never goes up the cloud, whose merge goes by
-    /// rev: it waits for the Mac's own route, which refuses it stale.
-    func testACloudPushNeverCarriesAnEditMadeFromAnOlderCopy() async throws {
-        try book.replace(with: ["settings": .object(["currency": .string("SAR")]),
-                                "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 6)])], scope: nil)
-        // The phone's edit, made from rev 5, kept at rev 7 over the Mac's 6.
+    /// Fable review #1 and its re-review: Sara's edit was made from rev 5 of
+    /// a record the Mac has since moved to rev 6 (a payment); Omar's is
+    /// current. The cloud merge goes by rev, so Sara's never goes up the
+    /// cloud: with a Mac paired it waits for the Mac's own route (refused
+    /// stale there, said by name), with none the cloud's copy is taken and
+    /// the loss is said by name. Omar's goes up either way.
+    private func staleAndFreshPhone(macPaired: Bool) throws -> (KhaytAPIClient, CloudSyncTests.FakeCloud) {
+        let shop: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
+                                         "clients": .array([Self.person("C-1", "Sara", notes: "paid on the Mac", rev: 6),
+                                                            Self.person("C-2", "Omar", notes: "blue", rev: 1)])]
+        try book.replace(with: shop, scope: nil)
         let mine: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]),
-                                         "clients": .array([Self.person("C-1", "Sara", notes: "phone", rev: 7)])]
+                                         "clients": .array([Self.person("C-1", "Sara", notes: "phone", rev: 7),
+                                                            Self.person("C-2", "Omar", notes: "phone", rev: 2)])]
         _ = try book.swap(from: try book.read(), to: mine)
-        book.writeBaseRevs(["clients/C-1": 5])
+        book.writeBaseRevs(["clients/C-1": 5, "clients/C-2": 1])
         let api = client(role: "owner")
+        if !macPaired { settings?.host = ""; settings?.pin = ""; settings?.isPaired = false; settings?.pairedByCode = false; settings?.deviceRole = nil }
         var key = Data(count: 32)
         _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
         let cloud = CloudSyncTests.FakeCloud(dek: key)
-        try cloud.setBase(["settings": .object(["currency": .string("SAR")]),
-                           "clients": .array([Self.person("C-1", "Sara", notes: "paid on the Mac", rev: 6)])], rev: 1)
+        try cloud.setBase(shop, rev: 1)
         api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
                                             dek: key, role: "owner", seenRev: nil))
         api.cloudFetchForTesting = { try cloud.answer($0) }
+        return (api, cloud)
+    }
+
+    private func pushedBodies(_ cloud: CloudSyncTests.FakeCloud) -> Int {
+        cloud.requests.filter { $0.httpMethod == "POST" && ($0.url?.path.hasSuffix("/deltas") ?? false) }.count
+    }
+
+    func testACloudPushWithholdsOnlyTheStaleEditForThePairedMac() async throws {
+        let (api, cloud) = try staleAndFreshPhone(macPaired: true)
         defer { api.setCloudForTesting(nil) }
         let outcome = await api.syncThroughCloud()
-        XCTAssertEqual(outcome, .needsTheMac)
-        XCTAssertEqual(cloud.requests.filter { $0.httpMethod == "POST" && ($0.url?.path.hasSuffix("/deltas") ?? false) }.count, 0,
-                       "the payment-less copy did not go up")
-        XCTAssertEqual(CloudSync.staleEdits(["clients/C-1": 5], baseline: ["clients": .array([Self.person("C-1", "S", notes: "", rev: 6)])]),
-                       ["clients/C-1"])
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 2), "Omar's edit went; one push, not blocked")
+        XCTAssertEqual(pushedBodies(cloud), 1)
+        XCTAssertEqual(try notes("C-1"), .string("phone"), "Sara's edit is kept here")
+        XCTAssertEqual(book.baseRevs()["clients/C-1"], 5, "still from rev 5: the Mac will see it stale")
+        XCTAssertEqual(api.waitingForTheMac, 1, "said: waiting for the Mac")
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 1)
+        // The cloud now has Omar's: a second round sends nothing new.
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(pushedBodies(cloud), 1)
+    }
+
+    func testACloudOnlyPhoneTakesTheCloudsCopyOfAStaleEditAndSaysSo() async throws {
+        let (api, cloud) = try staleAndFreshPhone(macPaired: false)
+        defer { api.setCloudForTesting(nil) }
+        let outcome = await api.syncThroughCloud()
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 2), "never blocked for good")
+        XCTAssertEqual(pushedBodies(cloud), 1)
+        XCTAssertEqual(try notes("C-1"), .string("paid on the Mac"), "the cloud's copy stands")
+        XCTAssertEqual(api.notKeptNames, ["Sara"], "the loss is said by name")
+        XCTAssertNil(book.baseRevs()["clients/C-1"])
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(api.waitingForTheMac, 0)
     }
 
     /// Fable review #3: markSynced reads the hold fail-closed.

@@ -1959,3 +1959,4 @@
 "import.other_mac.line" = "此 iPhone 现在已与另一台 Mac 配对。改为发送给它的店主？";
 "import.send" = "发送";
 "import.waiting.unconfirmed" = "此 iPhone 正在等待确认 Mac。在此之前不会发送任何内容。";
+"cloud.waiting_for_mac.line" = "这些更改基于比 Khayt Cloud 中更旧的版本。此 iPhone 连接到 Mac 时，Mac 会检查它们。";

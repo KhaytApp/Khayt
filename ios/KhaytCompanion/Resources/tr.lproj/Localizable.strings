@@ -1959,3 +1959,4 @@
 "import.other_mac.line" = "Bu iPhone artık farklı bir Mac ile eşli. Bunları onun sahibine gönderelim mi?";
 "import.send" = "Gönder";
 "import.waiting.unconfirmed" = "Bu iPhone Mac’i doğrulamayı bekliyor. O zamana kadar hiçbir şey gönderilmez.";
+"cloud.waiting_for_mac.line" = "Khayt Cloud’dakinden daha eski bir kopya üzerinde yapıldılar. Bu iPhone Mac’e ulaştığında Mac bunları kontrol eder.";

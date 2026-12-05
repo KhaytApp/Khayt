@@ -38,6 +38,9 @@ final class KhaytAPIClient: ObservableObject {
     /// Edits are held but the Mac answering has not been confirmed yet, so
     /// nothing is asked: the waiting strip says so.
     @Published var heldWaitsForTheMac = false
+    /// Edits the cloud push held back: made from an older copy than the one
+    /// now here, they wait for the Mac's own route to judge them.
+    @Published var waitingForTheMac = 0
     /// A round with the owner's Mac is running (`settleWithOwner`).
     var settlingWithOwner = false
     /// What forgetting the shop's traces does (`forgetBookForFloorMode`); a test counts it.
@@ -1494,6 +1497,9 @@ final class KhaytAPIClient: ObservableObject {
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
+            sync.notKeptNamed = { [weak self] dropped in self?.noteNotKept(dropped) }
+            sync.macPaired = settings.isConfigured
+            sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
             // The names go with the count: another shop's must not come back (a
             // PIN-paired Mac's identity is "", so the shop check cannot tell).
             sync.switchedShop = { [weak self] in self?.dismissNotKept(); PendingRoutes.clearAll() }
@@ -1882,7 +1888,7 @@ final class KhaytAPIClient: ObservableObject {
         do { outbox = try await reader.pendingChanges() } catch { return }
         pendingCount = outbox?.count ?? 0
         // Nothing left that the refusal was about (#2914 D3).
-        if pendingCount == 0 { macRefused = nil }
+        if pendingCount == 0 { macRefused = nil; waitingForTheMac = 0 }
         await refreshHeld()
     }
 

@@ -554,5 +554,29 @@
 			<string>%d تعديل كانت بانتظار ماك آخر</string>
 		</dict>
 	</dict>
+	<key>cloud.waiting_for_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا تعديلات بانتظار الماك</string>
+			<key>one</key>
+			<string>تعديل واحد بانتظار الماك</string>
+			<key>two</key>
+			<string>تعديلان بانتظار الماك</string>
+			<key>few</key>
+			<string>%d تعديلات بانتظار الماك</string>
+			<key>many</key>
+			<string>%d تعديلاً بانتظار الماك</string>
+			<key>other</key>
+			<string>%d تعديل بانتظار الماك</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

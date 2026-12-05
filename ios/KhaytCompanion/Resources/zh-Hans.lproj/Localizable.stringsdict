@@ -324,5 +324,19 @@
 			<string>%d 项更改原本在等待另一台 Mac</string>
 		</dict>
 	</dict>
+	<key>cloud.waiting_for_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%d 项更改正在等待 Mac</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
