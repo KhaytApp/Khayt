@@ -4500,7 +4500,10 @@
  "mac.ir_pictures_one": "{n} image",
  "mac.ir_stopped_none": "Importation arrêtée — rien n'a été ajouté.",
  "mac.ir_stopped_rest": "Arrêté — le reste n'a pas été importé.",
- "mac.ir_parts_known_one": "{n} pièce était déjà dans votre bibliothèque ; elle n'a pas été ajoutée au nouveau modèle.",
- "mac.ir_parts_known": "{n} pièces étaient déjà dans votre bibliothèque ; elles n'ont pas été ajoutées aux nouveaux modèles.",
- "mac.ir_pictures": "{n} images"
+ "mac.ir_pictures": "{n} images",
+ "mac.ir_known_named": "{names} : déjà dans votre bibliothèque ; non ajoutés aux nouveaux modèles.",
+ "mac.ir_twice_named": "{names} : le même fichier deux fois dans un dossier, conservé une fois.",
+ "mac.ir_shared_one": "{n} pièce est partagée avec l'un de vos modèles.",
+ "mac.ir_versions_keep": "Garder comme versions",
+ "mac.ir_shared": "{n} pièces sont partagées avec vos modèles."
 }

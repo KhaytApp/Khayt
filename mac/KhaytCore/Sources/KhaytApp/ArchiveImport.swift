@@ -33,7 +33,7 @@ enum ArchiveImport {
     /// libarchive — `bsdtar`, which macOS ships — because nothing here can
     /// read a RAR or a 7-Zip directory and a model pack arrives as one about
     /// as often as it arrives as a zip.
-    static let kinds: Set<String> = ["zip", "rar", "7z", "tgz", "gz"]
+    nonisolated static let kinds: Set<String> = ["zip", "rar", "7z", "tgz", "gz"]
 
     /// What comes out of a pack that is worth keeping and is not a model.
     ///
@@ -164,6 +164,10 @@ enum ArchiveImport {
                 // hundred bytes of Finder metadata wearing a model's name.
                 && !e.name.hasPrefix("__MACOSX/")
                 && !(e.name as NSString).lastPathComponent.hasPrefix("._")
+                // A symbolic link is never a model, followed or not: written
+                // out it would be a file holding a path, wearing a model's
+                // name. Nor is a member that cannot be read without a password.
+                && !e.isSymlink && !e.isEncrypted
         }
         // NOT named `ext`: the archive's own extension is already in scope
         // under that name, and shadowing it here compiles as a call to a String.

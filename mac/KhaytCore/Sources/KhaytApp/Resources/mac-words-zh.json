@@ -4500,7 +4500,10 @@
  "mac.ir_pictures_one": "{n} 张图片",
  "mac.ir_stopped_none": "已停止导入 — 未添加任何内容。",
  "mac.ir_stopped_rest": "已停止 — 其余部分未导入。",
- "mac.ir_parts_known_one": "有 {n} 个部件已在您的模型库中，因此未加入新模型。",
- "mac.ir_parts_known": "有 {n} 个部件已在您的模型库中，因此未加入新模型。",
- "mac.ir_pictures": "{n} 张图片"
+ "mac.ir_pictures": "{n} 张图片",
+ "mac.ir_known_named": "{names}：已在您的模型库中，因此未加入新模型。",
+ "mac.ir_twice_named": "{names}：同一文件在一个文件夹中出现两次，已保留一份。",
+ "mac.ir_shared_one": "有 {n} 个部件与您的一个模型共用。",
+ "mac.ir_versions_keep": "保留为版本",
+ "mac.ir_shared": "有 {n} 个部件与您的模型共用。"
 }

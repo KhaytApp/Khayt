@@ -4500,7 +4500,10 @@
  "mac.ir_pictures_one": "{n} Bild",
  "mac.ir_stopped_none": "Import gestoppt – nichts wurde hinzugefügt.",
  "mac.ir_stopped_rest": "Gestoppt – der Rest wurde nicht importiert.",
- "mac.ir_parts_known_one": "{n} Teil war schon in Ihrer Bibliothek und wurde nicht ins neue Modell übernommen.",
- "mac.ir_parts_known": "{n} Teile waren schon in Ihrer Bibliothek und wurden nicht in die neuen Modelle übernommen.",
- "mac.ir_pictures": "{n} Bilder"
+ "mac.ir_pictures": "{n} Bilder",
+ "mac.ir_known_named": "{names}: schon in Ihrer Bibliothek, daher nicht in die neuen Modelle übernommen.",
+ "mac.ir_twice_named": "{names}: dieselbe Datei zweimal in einem Ordner, einmal behalten.",
+ "mac.ir_shared_one": "{n} Teil wird mit einem Ihrer Modelle geteilt.",
+ "mac.ir_versions_keep": "Als Versionen behalten",
+ "mac.ir_shared": "{n} Teile werden mit Ihren Modellen geteilt."
 }

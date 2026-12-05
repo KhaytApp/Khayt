@@ -199,7 +199,7 @@ extension LibraryEditPerfTests {
             do {
                 _ = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                                   unit: "Charmander", keepOriginal: false,
-                                                  knownHashes: [], nameOfExisting: { _ in nil })
+                                                  known: .init(), nameOfExisting: { _ in nil })
                 Issue.record("a group with a part that would not copy was written")
             } catch {
                 #expect("\(error)".contains("Charmander_tail.stl"), "the failure does not name the part: \(error)")
@@ -220,7 +220,7 @@ extension LibraryEditPerfTests {
             do {
                 _ = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                                   unit: "Charmander", keepOriginal: false,
-                                                  knownHashes: [], nameOfExisting: { _ in nil })
+                                                  known: .init(), nameOfExisting: { _ in nil })
                 Issue.record("a refused write returned a model")
             } catch {}
             #expect(try diskRows(url).isEmpty)
@@ -236,8 +236,8 @@ extension LibraryEditPerfTests {
         try await withPerfBook(["printFiles": .array([])]) { shop, url in
             let outcome = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                                         unit: "Charmander", keepOriginal: false,
-                                                        knownHashes: [], nameOfExisting: { _ in nil })
-            guard case .made(let id, let trashed, _, _) = outcome else { Issue.record("not made: \(outcome)"); return }
+                                                        known: .init(), nameOfExisting: { _ in nil })
+            guard case .made(let id, let trashed, _, _, _, _) = outcome else { Issue.record("not made: \(outcome)"); return }
             let rows = try diskRows(url)
             #expect(rows.count == 1)
             if case .object(let rec)? = rows.first, case .array(let files)? = rec["files"] {
@@ -257,13 +257,13 @@ extension LibraryEditPerfTests {
         try await withPerfBook(["printFiles": .array([])]) { shop, url in
             _ = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                               unit: "Charmander", keepOriginal: true,
-                                              knownHashes: [], nameOfExisting: { _ in nil })
+                                              known: .init(), nameOfExisting: { _ in nil })
             await shop.load(shop.source)
-            let known = shop.libraryHashes()
-            #expect(!known.isEmpty)
+            let known = shop.libraryKnown()
+            #expect(!known.all.isEmpty)
             let again = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                                       unit: "Charmander", keepOriginal: false,
-                                                      knownHashes: known, nameOfExisting: { _ in "Charmander" })
+                                                      known: known, nameOfExisting: { _ in "Charmander" })
             guard case .duplicate = again else { Issue.record("not a duplicate: \(again)"); return }
             #expect(try diskRows(url).count == 1)
             for p in c.parts { #expect(FileManager.default.fileExists(atPath: p.path), "a duplicate consumed an original") }
@@ -334,11 +334,11 @@ extension LibraryEditPerfTests {
     }
 
     /// The library as it stands: hashes, and a name for each.
-    static func known(_ shop: Shop) async -> (Set<String>, [String: String]) {
+    static func known(_ shop: Shop) async -> (Shop.ImportKnown, [String: String]) {
         await shop.load(shop.source)
         var names: [String: String] = [:]
         for f in shop.files { if let h = f.contentHash { names[h] = f.title } }
-        return (shop.libraryHashes(), names)
+        return (shop.libraryKnown(), names)
     }
 
     @Test("the FIRST part already in the library: the new parts still come in, as one model, the known one left out")
@@ -348,13 +348,13 @@ extension LibraryEditPerfTests {
         try await withPerfBook(["printFiles": .array([])]) { shop, url in
             // Imported before, on its own (the shop's case).
             _ = try await shop.importCombined([c.parts[0]], name: "Head", group: nil, pictures: [], notes: [],
-                                              unit: "x", keepOriginal: true, knownHashes: [], nameOfExisting: { _ in nil })
+                                              unit: "x", keepOriginal: true, known: .init(), nameOfExisting: { _ in nil })
             let (hashes, names) = await Self.known(shop)
             let outcome = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                                         unit: "Charmander", keepOriginal: true,
-                                                        knownHashes: hashes, nameOfExisting: { names[$0] })
-            guard case .made(_, _, let added, let skipped) = outcome else { Issue.record("the new parts were dropped: \(outcome)"); return }
-            #expect(skipped == 1 && added.count == 2)
+                                                        known: hashes, nameOfExisting: { names[$0] })
+            guard case .made(_, _, let added, let skipped, _, _) = outcome else { Issue.record("the new parts were dropped: \(outcome)"); return }
+            #expect(skipped.count == 1 && added.count == 2)
             let rows = try diskRows(url)
             #expect(rows.count == 2)
             guard case .object(let rec)? = rows.first else { return }      // newest first
@@ -369,13 +369,13 @@ extension LibraryEditPerfTests {
         defer { try? FileManager.default.removeItem(at: c.cleanup) }
         try await withPerfBook(["printFiles": .array([])]) { shop, url in
             _ = try await shop.importCombined([c.parts[1]], name: "Tail", group: nil, pictures: [], notes: [],
-                                              unit: "x", keepOriginal: true, knownHashes: [], nameOfExisting: { _ in nil })
+                                              unit: "x", keepOriginal: true, known: .init(), nameOfExisting: { _ in nil })
             let (hashes, names) = await Self.known(shop)
             let outcome = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                                         unit: "Charmander", keepOriginal: true,
-                                                        knownHashes: hashes, nameOfExisting: { names[$0] })
-            guard case .made(_, _, _, let skipped) = outcome else { Issue.record("\(outcome)"); return }
-            #expect(skipped == 1)
+                                                        known: hashes, nameOfExisting: { names[$0] })
+            guard case .made(_, _, _, let skipped, _, _) = outcome else { Issue.record("\(outcome)"); return }
+            #expect(skipped == ["Charmander_tail.stl"])
             guard case .object(let rec)? = try diskRows(url).first else { return }
             #expect(Set(Self.partNames(rec)) == ["Charmander_head.stl", "Charmander_leg.stl"], "parts: \(Self.partNames(rec))")
         }
@@ -412,24 +412,174 @@ extension LibraryEditPerfTests {
         try await withPerfBook(["printFiles": .array([])]) { shop, url in
             _ = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                               unit: "Charmander", keepOriginal: true,
-                                              knownHashes: [], nameOfExisting: { _ in nil })
+                                              known: .init(), nameOfExisting: { _ in nil })
             let (hashes, names) = await Self.known(shop)
             let again = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
                                                       unit: "Charmander", keepOriginal: false,
-                                                      knownHashes: hashes, nameOfExisting: { names[$0] })
+                                                      known: hashes, nameOfExisting: { names[$0] })
             guard case .duplicate = again else { Issue.record("not a duplicate: \(again)"); return }
             #expect(try diskRows(url).count == 1)
             for p in c.parts { #expect(FileManager.default.fileExists(atPath: p.path), "a known part was consumed: \(p.lastPathComponent)") }
         }
     }
 
-    @Test("a part that does not arrive intact fails the group (read back, like the first)")
-    @MainActor func readBackEveryPart() async throws {
-        // Source-level: every copied part is hashed back against its own hash.
-        let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appending(path: "Sources/KhaytApp/Shop+ImportReview.swift")
-        let src = try String(contentsOf: dir, encoding: .utf8)
-        #expect(src.contains("guard (try? LibraryImport.contentHash(of: dest)) == hash else {"))
-        #expect(src.contains("did not arrive intact"))
+    // MARK: - Follow-up: shared parts, the same file twice, read-back
+
+    /// A kit beside Charmander that shares its head: Charmander_head.stl (the
+    /// same bytes) and a part of its own.
+    static func sharingKit(_ c: (folder: URL, parts: [URL], cleanup: URL)) throws -> [URL] {
+        let dir = c.cleanup.appending(path: "Downloads/Charmeleon")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let head = dir.appending(path: "Charmander_head.stl")
+        try FileManager.default.copyItem(at: c.parts[0], to: head)
+        return [head, try AddManyTests.stl(dir, "Charmeleon_claw.stl", size: 31)]
     }
+
+    /// The vault file a record lists for a part, by its original name.
+    static func vaultFile(_ shop: Shop, _ rec: [String: JSONValue], _ original: String) -> URL? {
+        guard let root = shop.libraryRoots?.primary, case .string(let id)? = rec["id"],
+              case .array(let files)? = rec["files"] else { return nil }
+        for case .object(let o) in files where (o["originalName"] ?? o["filename"]) == .string(original) {
+            if case .string(let name)? = o["filename"] {
+                return URL(fileURLWithPath: root).appending(path: LibraryLocation.itemDirName(id)).appending(path: name)
+            }
+        }
+        return nil
+    }
+
+    @Test("a part of ANOTHER kit: included, as its own copy from the vault, byte for byte; the other kit untouched")
+    @MainActor func sharedPartCopiedFromVault() async throws {
+        let c = try Self.charmander()
+        defer { try? FileManager.default.removeItem(at: c.cleanup) }
+        let kit = try Self.sharingKit(c)
+        try await withPerfBook(["printFiles": .array([])]) { shop, url in
+            _ = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
+                                              unit: "Charmander", keepOriginal: true, known: .init(), nameOfExisting: { _ in nil })
+            let (known, names) = await Self.known(shop)
+            let head = try #require(try LibraryImport.contentHash(of: c.parts[0]))
+            #expect(known.shared[head] != nil && !known.own.contains(head), "a combined model's part counted as a model of its own")
+            let vaultHead = try #require(known.shared[head])
+            let from = Recorder()
+            Shop.importCopyForTests = { src, dest in from.add(src.path); try FileManager.default.copyItem(at: src, to: dest) }
+            defer { Shop.importCopyForTests = nil }
+            let outcome = try await shop.importCombined(kit.reversed(), name: "Charmeleon", group: nil, pictures: [], notes: [],
+                                                        unit: "Charmeleon", keepOriginal: true,
+                                                        known: known, nameOfExisting: { names[$0] })
+            guard case .made(_, _, _, let own, let twice, let shared) = outcome else { Issue.record("not made: \(outcome)"); return }
+            #expect(own.isEmpty && twice.isEmpty && shared == 1)
+            #expect(from.all == [vaultHead.path], "the shared part was not copied from the vault: \(from.all)")
+            let rows = try diskRows(url)
+            #expect(rows.count == 2)
+            guard case .object(let rec)? = rows.first else { return }
+            #expect(Set(Self.partNames(rec)) == ["Charmander_head.stl", "Charmeleon_claw.stl"])
+            // Its own file, the same bytes (holds on any disk, cloned or not).
+            let mine = try #require(Self.vaultFile(shop, rec, "Charmander_head.stl"))
+            #expect(mine.path != vaultHead.path)
+            #expect(try Data(contentsOf: mine) == Data(contentsOf: c.parts[0]))
+            #expect(try LibraryImport.contentHash(of: mine) == head)
+            #expect(FileManager.default.fileExists(atPath: vaultHead.path), "the other kit lost its part")
+        }
+    }
+
+    @Test("the vault copy changed since: the part comes from the source instead, never from the bad copy")
+    @MainActor func changedVaultCopyFallsBack() async throws {
+        let c = try Self.charmander()
+        defer { try? FileManager.default.removeItem(at: c.cleanup) }
+        let kit = try Self.sharingKit(c)
+        try await withPerfBook(["printFiles": .array([])]) { shop, url in
+            _ = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
+                                              unit: "Charmander", keepOriginal: true, known: .init(), nameOfExisting: { _ in nil })
+            let (known, names) = await Self.known(shop)
+            let head = try #require(try LibraryImport.contentHash(of: c.parts[0]))
+            try Data("not a head".utf8).write(to: try #require(known.shared[head]))
+            let outcome = try await shop.importCombined(kit.reversed(), name: "Charmeleon", group: nil, pictures: [], notes: [],
+                                                        unit: "Charmeleon", keepOriginal: true,
+                                                        known: known, nameOfExisting: { names[$0] })
+            guard case .made = outcome else { Issue.record("not made: \(outcome)"); return }
+            guard case .object(let rec)? = try diskRows(url).first else { return }
+            let mine = try #require(Self.vaultFile(shop, rec, "Charmander_head.stl"))
+            #expect(try LibraryImport.contentHash(of: mine) == head, "the changed vault copy was taken")
+        }
+    }
+
+    @Test("a part that does not arrive intact from anywhere fails the group by name; nothing left behind")
+    @MainActor func corruptedCopyFailsTheGroup() async throws {
+        let c = try Self.charmander()
+        defer { try? FileManager.default.removeItem(at: c.cleanup) }
+        try await withPerfBook(["printFiles": .array([])]) { shop, url in
+            let before = Self.vaultFolders(shop)
+            // Every copy arrives with other bytes (a disk that lies).
+            Shop.importCopyForTests = { _, dest in try Data("garbage".utf8).write(to: dest) }
+            defer { Shop.importCopyForTests = nil }
+            do {
+                _ = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
+                                                  unit: "Charmander", keepOriginal: false, known: .init(), nameOfExisting: { _ in nil })
+                Issue.record("a group whose part arrived corrupted was written")
+            } catch {
+                #expect("\(error)".contains("Charmander_tail.stl") && "\(error)".contains("intact"), "\(error)")
+            }
+            let left = try diskRows(url)
+            #expect(left.isEmpty)
+            #expect(Self.vaultFolders(shop) == before, "the corrupted copies were left in the vault")
+            for p in c.parts { #expect(FileManager.default.fileExists(atPath: p.path), "an original was moved") }
+        }
+    }
+
+    @Test("the same file twice in one folder: kept once, named in the outcome")
+    @MainActor func sameFileTwice() async throws {
+        let c = try Self.charmander()
+        defer { try? FileManager.default.removeItem(at: c.cleanup) }
+        let again = c.folder.appending(path: "Charmander_head copy.stl")
+        try FileManager.default.copyItem(at: c.parts[0], to: again)
+        try await withPerfBook(["printFiles": .array([])]) { shop, url in
+            let outcome = try await shop.importCombined(c.parts + [again], name: "Charmander", group: nil, pictures: [], notes: [],
+                                                        unit: "Charmander", keepOriginal: false, known: .init(), nameOfExisting: { _ in nil })
+            guard case .made(_, let trashed, _, _, let twice, _) = outcome else { Issue.record("\(outcome)"); return }
+            #expect(twice == ["Charmander_head copy.stl"])
+            guard case .object(let rec)? = try diskRows(url).first else { return }
+            #expect(Self.partNames(rec).count == 3)
+            // The second copy was not brought in, so it is not the import's to move.
+            #expect(!trashed.contains(again) && FileManager.default.fileExists(atPath: again.path))
+        }
+    }
+
+    @Test("move mode with a part that is already a model: the others go to the Trash, the known one stays")
+    @MainActor func moveModeKeepsKnownPart() async throws {
+        let c = try Self.charmander()
+        defer { try? FileManager.default.removeItem(at: c.cleanup) }
+        try await withPerfBook(["printFiles": .array([])]) { shop, _ in
+            _ = try await shop.importCombined([c.parts[1]], name: "Tail", group: nil, pictures: [], notes: [],
+                                              unit: "x", keepOriginal: true, known: .init(), nameOfExisting: { _ in nil })
+            let (known, names) = await Self.known(shop)
+            let tail = try #require(try LibraryImport.contentHash(of: c.parts[1]))
+            #expect(known.own.contains(tail))
+            let outcome = try await shop.importCombined(c.parts, name: "Charmander", group: nil, pictures: [], notes: [],
+                                                        unit: "Charmander", keepOriginal: false,
+                                                        known: known, nameOfExisting: { names[$0] })
+            guard case .made(_, let trashed, _, let own, _, _) = outcome else { Issue.record("\(outcome)"); return }
+            #expect(own == ["Charmander_tail.stl"])
+            #expect(FileManager.default.fileExists(atPath: c.parts[1].path), "the known part was consumed")
+            #expect(!trashed.contains(c.parts[1]))
+        }
+    }
+
+    @Test("the import note names what was left out, kept once, and shared")
+    @MainActor func noteNamesParts() async throws {
+        let shop = Shop()
+        await shop.load(.sample)
+        let w = shop.words
+        #expect(w.callIt("mac.ir_known_named", ["names": .string("a.stl")]) != "mac.ir_known_named")
+        #expect(w.callIt("mac.ir_twice_named", ["names": .string("a.stl")]).contains("a.stl"))
+        #expect(w.counting(2, "mac.ir_shared") != "mac.ir_shared_two")
+        #expect(Shop.listed(["1", "2", "3", "4", "5", "6"]) == "1, 2, 3, 4, 5, …")
+        #expect(Shop.listed(["a"]) == "a")
+    }
+}
+
+/// Paths a copy seam saw, safe to fill from the copy's thread.
+final class Recorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String] = []
+    func add(_ s: String) { lock.lock(); items.append(s); lock.unlock() }
+    var all: [String] { lock.lock(); defer { lock.unlock() }; return items }
 }

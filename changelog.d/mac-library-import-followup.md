@@ -1,0 +1,3 @@
+- Library import: a zip inside a folder you import is opened too, and its parts can be combined into one model like any folder; a symbolic link inside a zip is never imported.
+- Library import: a group of versions can be kept as separate models instead of versions of one.
+- Library import: a part already in another combined model is copied into the new one; parts already in your library, or the same file twice in one folder, are named in the note.

@@ -4500,7 +4500,10 @@
  "mac.ir_pictures_one": "画像 {n} 枚",
  "mac.ir_stopped_none": "インポートを停止しました — 何も追加されていません。",
  "mac.ir_stopped_rest": "停止しました — 残りはインポートされていません。",
- "mac.ir_parts_known_one": "{n}個のパーツはすでにライブラリにあったため、新しいモデルには含めていません。",
- "mac.ir_parts_known": "{n}個のパーツはすでにライブラリにあったため、新しいモデルには含めていません。",
- "mac.ir_pictures": "画像 {n} 枚"
+ "mac.ir_pictures": "画像 {n} 枚",
+ "mac.ir_known_named": "{names}: すでにライブラリにあるため、新しいモデルには含めていません。",
+ "mac.ir_twice_named": "{names}: 同じファイルが1つのフォルダに2つあったため、1つだけ残しました。",
+ "mac.ir_shared_one": "{n}個のパーツを既存のモデルと共有しています。",
+ "mac.ir_versions_keep": "バージョンとして保持",
+ "mac.ir_shared": "{n}個のパーツを既存のモデルと共有しています。"
 }
