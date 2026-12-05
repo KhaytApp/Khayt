@@ -274,5 +274,21 @@
 			<string>Cerrar sesión y borrar %d cambios</string>
 		</dict>
 	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 cambio en este iPhone aún no ha llegado a Khayt Cloud. Al cerrar sesión se borra. Toca «Sincronizar ahora» primero para enviarlo.</string>
+			<key>other</key>
+			<string>%d cambios en este iPhone aún no han llegado a Khayt Cloud. Al cerrar sesión se borran. Toca «Sincronizar ahora» primero para enviarlos.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

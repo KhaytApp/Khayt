@@ -396,6 +396,8 @@
 "cloud.title" = "Khayt Cloud";
 "cloud.sign_in" = "Khayt Cloudにサインイン";
 "cloud.sign_out" = "Khayt Cloudからサインアウト";
+"cloud.leave.title" = "Khayt Cloudからサインアウトしますか？";
+"cloud.leave.message" = "このiPhoneにはMacがペアリングされていないため、Khayt Cloudがショップとの唯一のつながりです。サインアウトすると、ショップの帳簿とコネクタのキーもこのiPhoneから削除されます。";
 "cloud.sync_now" = "今すぐ同期";
 "cloud.shop" = "店舗";
 "cloud.role" = "役割";

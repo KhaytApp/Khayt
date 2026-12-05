@@ -396,6 +396,8 @@
 "cloud.title" = "Khayt Cloud";
 "cloud.sign_in" = "Se connecter à Khayt Cloud";
 "cloud.sign_out" = "Se déconnecter de Khayt Cloud";
+"cloud.leave.title" = "Se déconnecter de Khayt Cloud ?";
+"cloud.leave.message" = "Aucun Mac n’est jumelé à cet iPhone : Khayt Cloud est donc son seul lien avec l’atelier. Se déconnecter supprime aussi le registre de l’atelier de cet iPhone, ainsi que les clés des connecteurs.";
 "cloud.sync_now" = "Synchroniser maintenant";
 "cloud.shop" = "Atelier";
 "cloud.role" = "Rôle";

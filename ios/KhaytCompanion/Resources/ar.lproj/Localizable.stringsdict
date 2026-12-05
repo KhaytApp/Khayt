@@ -410,5 +410,29 @@
 			<string>تسجيل الخروج وحذف %d تعديل</string>
 		</dict>
 	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>%d تعديل على هذا الـ iPhone لم تصل إلى سحابة خيط بعد. تسجيل الخروج يحذفها. اضغط «مزامنة الآن» أولاً لإرسالها.</string>
+			<key>one</key>
+			<string>تعديل واحد على هذا الـ iPhone لم يصل إلى سحابة خيط بعد. تسجيل الخروج يحذفه. اضغط «مزامنة الآن» أولاً لإرساله.</string>
+			<key>two</key>
+			<string>تعديلان على هذا الـ iPhone لم يصلا إلى سحابة خيط بعد. تسجيل الخروج يحذفهما. اضغط «مزامنة الآن» أولاً لإرسالهما.</string>
+			<key>few</key>
+			<string>%d تعديلات على هذا الـ iPhone لم تصل إلى سحابة خيط بعد. تسجيل الخروج يحذفها. اضغط «مزامنة الآن» أولاً لإرسالها.</string>
+			<key>many</key>
+			<string>%d تعديلاً على هذا الـ iPhone لم تصل إلى سحابة خيط بعد. تسجيل الخروج يحذفها. اضغط «مزامنة الآن» أولاً لإرسالها.</string>
+			<key>other</key>
+			<string>%d تعديل على هذا الـ iPhone لم تصل إلى سحابة خيط بعد. تسجيل الخروج يحذفها. اضغط «مزامنة الآن» أولاً لإرسالها.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

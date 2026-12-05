@@ -25,12 +25,50 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     }
 
     func testNothingFromTheShopRemainsAfterSignOut() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        api.unpair()
+        try await expectNoShopLeft()
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertNil(api.notKeptOnMac)
+    }
+
+    /// Dec 5 review: on a phone with no Mac, "Sign out of Khayt Cloud" is the
+    /// only way out of the shop. It must leave nothing either.
+    func testACloudOnlyPhoneLeavingTheCloudKeepsNothing() async throws {
+        let api = try await plantShop(pairedWithMac: false)
+        XCTAssertTrue(api.cloudSignOutLeavesShop)
+        api.leaveCloud()
+        try await expectNoShopLeft()
+        XCTAssertNil(api.cloud)
+        XCTAssertNil(CloudSession.load(), "the cloud sign-in (Keychain token and key) went too")
+    }
+
+    /// Paired with a Mac as well, the book is the Mac link's: the cloud
+    /// sign-in goes, the book stays.
+    func testAPhonePairedWithAMacKeepsItsBookWhenLeavingTheCloud() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        XCTAssertFalse(api.cloudSignOutLeavesShop)
+        api.leaveCloud()
+        XCTAssertNil(api.cloud)
+        XCTAssertTrue(try CompanionBook.inSharedContainer().exists, "the Mac link still uses the book")
+        api.unpair()
+        try await expectNoShopLeft()
+    }
+
+    /// A shop written everywhere a real one lands, with `marker` in every
+    /// value, and a cloud sign-in saved like a real one.
+    private func plantShop(pairedWithMac: Bool) async throws -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
         saved = (s.host, s.port, s.pin, s.shopLabel, s.phoneName, s.isPaired, s.isSampleShop)
-        // Where the shop is and what it is called.
-        s.host = "10.77.0.9"; s.port = 3300; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
-        s.shopLabel = "\(marker) Workshop"; s.phoneName = "\(marker) iPhone"
+        s.isSampleShop = false
+        if pairedWithMac {
+            // Where the shop is and what it is called.
+            s.host = "10.77.0.9"; s.port = 3300; s.pin = "12345678"; s.isPaired = true
+            s.shopLabel = "\(marker) Workshop"; s.phoneName = "\(marker) iPhone"
+        } else {
+            s.host = ""; s.pin = ""; s.isPaired = false
+        }
 
         // The book (with its baseline, scope, and the alert index of job ids
         // and stages written beside it), in the App Group like the real one.
@@ -45,7 +83,11 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
 
         let api = KhaytAPIClient(settings: s, book: book)
-        api.setCloudForTesting(nil)
+        // The cloud sign-in, saved where the app keeps it.
+        let session = CloudSession(url: "https://cloud.test", shopId: "\(marker)-shop", token: "tok-\(marker)",
+                                   dek: Data(repeating: 7, count: 32), role: "owner", seenRev: nil)
+        session.save()
+        api.setCloudForTesting(session)
         // The names of edits the Mac did not keep.
         api.noteNotKept([BookReader.Dropped(key: "clients/C-1", name: "\(marker) Client", deleted: false)])
         // The answers cache, the feed, the widget's copy of the queue.
@@ -59,21 +101,21 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try FileManager.default.createDirectory(at: paper, withIntermediateDirectories: true)
         try Data("\(marker) invoice".utf8).write(to: paper.appending(path: "INV-1.pdf"))
 
-        // The planted shop is really there before Sign out: the search works.
+        // The planted shop is really there: the search works.
         XCTAssertFalse(try placesHolding(marker).isEmpty, "the check would pass on an empty phone")
+        return api
+    }
 
-        api.unpair()
-        // Some of the forgetting runs in tasks (the cache is an actor): wait
-        // for it to finish, bounded, rather than for a fixed time.
+    /// Some of the forgetting runs in tasks (the cache is an actor): wait for
+    /// it to finish, bounded, rather than for a fixed time.
+    private func expectNoShopLeft(file: StaticString = #filePath, line: UInt = #line) async throws {
         let deadline = Date().addingTimeInterval(10)
         var left = try placesHolding(marker)
         while !left.isEmpty, Date() < deadline {
             try await Task.sleep(for: .milliseconds(50))
             left = try placesHolding(marker)
         }
-        XCTAssertEqual(left, [], "the shop outlived Sign out in these places")
-        XCTAssertEqual(api.pendingCount, 0)
-        XCTAssertNil(api.notKeptOnMac)
+        XCTAssertEqual(left, [], "the shop outlived Sign out in these places", file: file, line: line)
     }
 
     /// Every file under the app's own folders and its App Group container,
@@ -150,6 +192,9 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertEqual(SettingsMacPage.signOutLabel(unsent: 1), "Sign out and delete 1 change")
         XCTAssertTrue(SettingsMacPage.signOutMessage(unsent: 3)
             .hasSuffix("3 changes on this phone haven’t reached the Mac yet. Signing out deletes them. Connect to the shop’s Wi-Fi first to send them."))
+        XCTAssertTrue(SettingsCloudPage.leaveMessage(unsent: 2)
+            .hasSuffix("2 changes on this phone haven’t reached Khayt Cloud yet. Signing out deletes them. Tap Sync now first to send them."))
+        XCTAssertEqual(SettingsCloudPage.leaveMessage(unsent: 0), L10n.tr("cloud.leave.message"))
     }
 
     /// Every language has both, with the count in every form it uses.
@@ -158,7 +203,7 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         for lang in ["en", "ar", "de", "es", "fr", "ja", "pt-BR", "tr", "zh-Hans"] {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.stringsdict")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: Any], lang)
-            for key in ["settings.unpair.unsent", "settings.unpair.delete_n"] {
+            for key in ["settings.unpair.unsent", "settings.unpair.delete_n", "cloud.leave.unsent"] {
                 let entry = try XCTUnwrap(table[key] as? [String: Any], "\(lang) \(key)")
                 let forms = try XCTUnwrap(entry["n"] as? [String: Any], "\(lang) \(key)")
                 let other = try XCTUnwrap(forms["other"] as? String, "\(lang) \(key)")
@@ -174,5 +219,9 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         XCTAssertTrue(src.contains("unsentAtSignOut = await api.unsentBeforeSignOut()"))
         XCTAssertTrue(src.contains("Button(Self.signOutLabel(unsent: unsentAtSignOut), role: .destructive) { api.unpair() }"))
         XCTAssertTrue(src.contains("Text(Self.signOutMessage(unsent: unsentAtSignOut))"))
+        // Khayt Cloud on a phone with no Mac: asked, counted, the whole unpair.
+        XCTAssertTrue(src.contains("if api.cloudSignOutLeavesShop {"))
+        XCTAssertTrue(src.contains("unsentAtLeave = await api.unsentBeforeSignOut()"))
+        XCTAssertTrue(src.contains("Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }"))
     }
 }

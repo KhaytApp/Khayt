@@ -396,6 +396,8 @@
 "cloud.title" = "Khayt Cloud";
 "cloud.sign_in" = "Sign in to Khayt Cloud";
 "cloud.sign_out" = "Sign out of Khayt Cloud";
+"cloud.leave.title" = "Sign out of Khayt Cloud?";
+"cloud.leave.message" = "No Mac is paired with this phone, so Khayt Cloud is its only link to the shop. Signing out also deletes the shop’s book from this phone, along with the connectors’ keys.";
 "cloud.sync_now" = "Sync now";
 "cloud.shop" = "Shop";
 "cloud.role" = "Role";

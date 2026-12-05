@@ -789,6 +789,9 @@ struct SettingsCloudPage: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @State private var showCloudSignIn = false
     @State private var cloudSyncing = false
+    /// A phone with no Mac leaving the shop: asked first (frame 333:2).
+    @State private var confirmLeave = false
+    @State private var unsentAtLeave = 0
 
     var body: some View {
         SettingsPage {
@@ -833,7 +836,19 @@ struct SettingsCloudPage: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(cloudSyncing)
-                    Button { api.signOutOfCloud() } label: {
+                    Button {
+                        // With no Mac paired the cloud is this phone's only link to
+                        // the shop: signing out leaves it, book and all, so it asks.
+                        // Paired with a Mac too, the book stays for the Mac.
+                        if api.cloudSignOutLeavesShop {
+                            Task {
+                                unsentAtLeave = await api.unsentBeforeSignOut()
+                                confirmLeave = true
+                            }
+                        } else {
+                            api.signOutOfCloud()
+                        }
+                    } label: {
                         SettingsPieces.row(L10n.tr("cloud.sign_out"), last: true) { EmptyView() }
                     }
                     .buttonStyle(.plain)
@@ -850,6 +865,23 @@ struct SettingsCloudPage: View {
         }
         .settingsPageTitle(L10n.tr("cloud.title"))
         .sheet(isPresented: $showCloudSignIn) { CloudSignInSheet() }
+        .confirmationDialog(L10n.tr("cloud.leave.title"), isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }
+        } message: {
+            Text(Self.leaveMessage(unsent: unsentAtLeave))
+        }
+        #if DEBUG
+        .onAppear {
+            // `-KhaytLeaveCloudShot 3`: the dialog with 3 edits unsent (frame 333:2).
+            let n = UserDefaults.standard.integer(forKey: "KhaytLeaveCloudShot")
+            if n > 0 { unsentAtLeave = n; confirmLeave = true }
+        }
+        #endif
+    }
+
+    static func leaveMessage(unsent: Int) -> String {
+        let what = L10n.tr("cloud.leave.message")
+        return unsent > 0 ? what + "\n\n" + L10n.count("cloud.leave.unsent", unsent) : what
     }
 }
 

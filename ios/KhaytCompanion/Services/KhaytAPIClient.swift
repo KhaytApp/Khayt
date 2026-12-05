@@ -1697,6 +1697,19 @@ final class KhaytAPIClient: ObservableObject {
         Task { await push?.forgetShop(session: session) }
     }
 
+    /// Whether "Sign out of Khayt Cloud" is this phone leaving the shop. With
+    /// no Mac paired, the cloud is its only link: signing out and keeping the
+    /// book would leave the shop on the phone with no way to it, the same leak
+    /// as an unpair that kept it (privacy ticket Dec 5). With a Mac paired too,
+    /// the book is the Mac link's, and stays.
+    var cloudSignOutLeavesShop: Bool { !settings.isConfigured && !settings.isSampleShop }
+
+    /// "Sign out of Khayt Cloud": the whole unpair when that leaves the shop,
+    /// the sign-in alone otherwise.
+    func leaveCloud() {
+        if cloudSignOutLeavesShop { unpair() } else { signOutOfCloud() }
+    }
+
     /// Edits Sign out would delete: this phone's book outbox, counted fresh.
     /// None on a phone that does not write its book (its edits went by
     /// route), and none in the sample shop (nothing real to lose).

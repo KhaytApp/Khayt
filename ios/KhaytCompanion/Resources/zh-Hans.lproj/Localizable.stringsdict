@@ -240,5 +240,19 @@
 			<string>退出登录并删除 %d 项更改</string>
 		</dict>
 	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>此 iPhone 上有 %d 项更改尚未送达 Khayt Cloud。退出登录会将其删除。请先轻点“立即同步”以发送。</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

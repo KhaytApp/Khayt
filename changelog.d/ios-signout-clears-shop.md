@@ -1,1 +1,2 @@
 - iPhone: before you sign out of a shop, the phone now tells you how many of your changes haven't reached the Mac yet, because signing out deletes them. The button says so too ("Sign out and delete 3 changes").
+- iPhone: on a phone that isn't paired with a Mac, "Sign out of Khayt Cloud" now asks first and deletes the shop's data from the phone, because the cloud was its only link to the shop. It warns the same way if any changes haven't reached Khayt Cloud yet. A phone that's also paired with a Mac keeps its data, which the Mac link still uses.
