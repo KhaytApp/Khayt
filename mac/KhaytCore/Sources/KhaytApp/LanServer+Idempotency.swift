@@ -252,7 +252,12 @@ extension LanServer {
 
     func once(_ request: Request, path: String, _ handler: () async -> Response) async -> Response {
         guard Self.appliesKey(method: request.method, path: path),
-              let key = request.headers["idempotency-key"] else { return await handler() }
+              let key = request.headers["idempotency-key"] else {
+            // No key to keep against: the marker is still this server's own.
+            var answer = await handler()
+            answer.headers.removeValue(forKey: Self.notKeptHeader)
+            return answer
+        }
         guard Self.validIdempotencyKey(key) else {
             return .json(400, #"{"error":"bad_idempotency_key"}"#)
         }

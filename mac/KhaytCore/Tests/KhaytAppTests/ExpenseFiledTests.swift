@@ -75,6 +75,35 @@ extension LibraryEditPerfTests {
     }
 }
 
+extension LibraryEditPerfTests {
+    @Test("a capture refused on the first pass and written on the rerun answers 201, with its receipt kept")
+    @MainActor func phoneCaptureRerunAfterRefusal() async throws {
+        try await withPerfBook(["printFiles": .array([]), "expenses": .array([]), "settings": Self.filedQ3]) { shop, url in
+            // After the first pass has refused, the return is un-filed on disk:
+            // the book moved, so StoreWriter works the change out again.
+            var once = false
+            StoreWriter.afterMutateForTests = { at in
+                guard !once else { return }
+                once = true
+                guard var (_, root) = try? StoreWriter.readBook(at) else { return }
+                root["settings"] = .object(["enableVat": .bool(true), "vatFilingFrequency": .string("quarterly"),
+                                            "vatFiledPeriods": .array([])])
+                try? JSONValue.encode(root).write(to: at)
+            }
+            defer { StoreWriter.afterMutateForTests = nil }
+            let receipt = Data([0xFF, 0xD8, 0xFF, 0xE0] + [UInt8](repeating: 0, count: 64)).base64EncodedString()
+            let body = Data(#"{"amount":40,"date":"2026-09-30","receiptBase64":"\#(receipt)"}"#.utf8)
+            let (status, text) = await shop.phoneAddExpense(body)
+            #expect(once, "the rerun was never forced")
+            #expect(status == 201, "a stale refusal answered a write that landed: \(text)")
+            let rows = try Self.expenseRows(url)
+            #expect(rows.count == 1)
+            let left = (try? FileManager.default.contentsOfDirectory(atPath: ExpenseReceipt.folder(for: url).path)) ?? []
+            #expect(left.count == 1, "the written expense's receipt was deleted")
+        }
+    }
+}
+
 /// The three add paths that book an expense on the side, each dated by the
 /// shop's own day — so each runs against a filed return covering TODAY.
 extension LibraryEditPerfTests {
@@ -218,5 +247,12 @@ struct ExpenseRefusalNotKeptTests {
         let replayed = await bench.server.once(Self.keyed("exp-0002"), path: "/api/expense", conflict)
         #expect(plain == 1, "an unmarked answer is kept, as before")
         #expect(replayed.headers["Idempotency-Replayed"] == "true")
+
+        // No key at all: nothing to keep, and the marker still never leaves.
+        let bare = LanServer.Request(method: "POST", path: "/api/expense", query: [:], headers: ["x-khayt-pin": "1"],
+                                     body: Data(#"{"amount":1}"#.utf8), remote: "127.0.0.1")
+        let unkeyed = await bench.server.once(bare, path: "/api/expense", refusal)
+        #expect(unkeyed.status == 409)
+        #expect(unkeyed.headers[LanServer.notKeptHeader] == nil, "the marker left the server without a key")
     }
 }

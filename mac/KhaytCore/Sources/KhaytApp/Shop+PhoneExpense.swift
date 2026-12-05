@@ -143,6 +143,13 @@ extension Shop {
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
+                // StoreWriter runs this again when the book moved under it (a
+                // filing undone, settings restored): only THIS pass's answer
+                // counts, or a stale refusal would 409 a write that landed —
+                // the receipt deleted, the key not kept, and the phone's retry
+                // a duplicate (#3051 review). The desktop reassigns it alike.
+                held = nil
+                entry = .null
                 let made = try await engine.newExpense(input, id: Self.uid("EXP"), today: Self.today())
                 guard var record = made.expense, case .object(var fields) = record else {
                     throw MoveRefused(sentence: "Amount is required")
