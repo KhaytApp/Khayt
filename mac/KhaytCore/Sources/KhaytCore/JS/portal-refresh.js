@@ -205,7 +205,8 @@
    *                              order: received, printing, finishing, done,
    *                              ready. The renderer reads them from `t()`.
    *
-   * Returns `{ kind, payload, customerEmail }`, plus `intakeId` when the job
+   * Returns `{ kind, payload, customerEmail }`, plus `due` (dueFor) when something is asked
+   * for, plus `intakeId` when the job
    * came from an intake request (the quote form's or a web-store order). It
    * is a TOP-LEVEL field of the publish body, never inside `payload` (the
    * payload is public); the server emails the customer their link once.
@@ -292,9 +293,9 @@
     if (!isQuote && o.status !== 'completed' && o.status !== 'delivered') {
       // Against what is DUE: tax on top is owed too — except on an order
       // settled before it was (`orderDueRaw`), which owes nothing more.
-      const due = (Money && typeof Money.orderDueRaw === 'function')
-        ? (+Money.orderDueRaw(o, { settings }) || 0) : billed;
-      const balance = due - (+o.paidAmount || 0);
+      // The CASH still owed (cashOwedRaw): a gift card, a credit note or a carried credit that
+      // settled the job is not asked for again on the page.
+      const balance = cashOwedRaw(o, c);
       if (balance > 0.005) {
         payload.balanceDue = balance.toFixed(2);
         if (!payload.currency && symbol) payload.currency = symbol;
@@ -333,7 +334,107 @@
       customerEmail: (client && client.email) ? String(client.email) : '',
     };
     if (typeof o.intakeId === 'string' && o.intakeId) built.intakeId = o.intakeId;
+    // What the customer is asked to pay, for the cloud's matching: beside customerEmail, never in
+    // the public payload (dueFor).
+    const due = dueFor(o, c);
+    if (due) built.due = due;
     return built;
+  }
+
+  /**
+   * The CASH a job still owes, unrounded, or 0: what is due (mode-aware, `orderDueRaw`), less credit
+   * notes, gift cards and credits carried in from a voided invoice (order-payment cashDueRaw), less
+   * what has been paid; and 0 whenever the payment rule reads the job as PAID or VOIDED. The page's
+   * `balanceDue` and the `due` the cloud matches against are both this, so neither asks a customer
+   * for money a gift card or a credit note already settled. Without the payment module, the old
+   * figure (what is due less what is paid).
+   */
+  function cashOwedRaw(o, ctx) {
+    const c = ctx || {};
+    const settings = c.settings || {};
+    const Pay = sibling('KhaytOrderPayment');
+    const Money = sibling('KhaytOrderMoney');
+    const paid = Math.max(0, +o.paidAmount || 0);
+    if (Pay && typeof Pay.cashDueRaw === 'function') {
+      const pctx = { settings, orders: c.orders };
+      // PAID, or VOIDED: a voided invoice is not asked for (money that still arrives is recorded
+      // and flagged paidAfterVoid, never requested).
+      const status = typeof Pay.statusOf === 'function' ? Pay.statusOf(o, pctx) : '';
+      if (status === 'paid' || status === 'voided') return 0;
+      return Math.max(0, Pay.cashDueRaw(o, pctx).cash - paid);
+    }
+    const due = (Money && typeof Money.orderDueRaw === 'function') ? (+Money.orderDueRaw(o, { settings }) || 0) : (+o.price || 0);
+    return Math.max(0, due - paid);
+  }
+
+  /** Is a quote past its last day? Only when both the quote's day and today's are plain days. */
+  function quoteExpired(o, today) {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    return typeof o.quoteExpiresAt === 'string' && day.test(o.quoteExpiresAt)
+      && typeof today === 'string' && day.test(today) && o.quoteExpiresAt < today;
+  }
+
+  /**
+   * What the customer is asked to pay NOW, for the cloud to match a provider's payment against
+   * (payments design rev 3, `due`): `{ kind, minor, code }`, or null when nothing is asked.
+   *
+   * It is published TOP-LEVEL beside `customerEmail`, NEVER inside `payload`: the payload is the
+   * public page, and the cloud keeps `due` in its own column and never returns it from a public
+   * read. The figures are the ones the page already shows, so a payment through the page's own
+   * link matches what it was asked for:
+   *
+   *   a quote with a deposit (`cloudDeposit`) not yet paid, not past     deposit, the deposit
+   *     its last day (`ctx.today` vs `quoteExpiresAt`)
+   *   an accepted quote whose deposit is not yet paid                   deposit, the deposit
+   *     (the page still links the deposit payment)
+   *   an accepted quote (`quoteAcceptedAt`) with nothing yet paid        total, the cash owed
+   *   an order still owing CASH (cashOwedRaw > 0)                        balance, that cash
+   *     — completed and delivered orders included: pay on delivery
+   *   a quote without a deposit; an expired quote; anything the          none
+   *     payment rule reads as paid; cancelled; voided or credited
+   *
+   * A DECLINED quote is not known to the book (a decline leaves the job a quote); the cloud,
+   * which holds the customer's answer, drops it there.
+   *
+   * `minor` is a whole count of the currency's minor units (`KhaytCurrencies.toMinor`: SAR 2,
+   * KWD 3, JPY 0); `code` is the JOB's currency (`orderCurrency`), never the shop's symbol.
+   * `ctx`: `{ settings, clients, orders, today }` (`today`: the shop's local YYYY-MM-DD; without it
+   * an expired quote cannot be told and its deposit is still published).
+   */
+  function dueFor(order, ctx) {
+    const c = ctx || {};
+    const o = order || {};
+    const settings = c.settings || {};
+    const Money = sibling('KhaytOrderMoney');
+    const Cur = sibling('KhaytCurrencies');
+    if (!Money || typeof Money.orderDueRaw !== 'function' || !Cur || typeof Cur.toMinor !== 'function') return null;
+    if (o.status === 'cancelled') return null;   // (voided and paid: cashOwedRaw is 0 below)
+    const code = typeof Money.orderCurrency === 'function'
+      ? Money.orderCurrency(o, { settings, clients: c.clients || [] }, Cur.CURRENCIES)
+      : settings.currency;
+    if (!/^[A-Z]{3}$/.test(String(code || ''))) return null;
+    const paid = Math.max(0, +o.paidAmount || 0);
+    const owed = cashOwedRaw(o, c);
+    if (!(owed > 0)) return null;   // under half a minor unit rounds to 0 below, and is none
+    const deposit = +o.cloudDeposit || 0;
+    const accepted = typeof o.quoteAcceptedAt === 'string' && !!o.quoteAcceptedAt;
+    const depositOwed = deposit > 0 && paid < deposit - 0.000001;
+    let kind;
+    let amount;
+    if (o.status === 'quote') {
+      if (!depositOwed || quoteExpired(o, c.today)) return null;
+      kind = 'deposit';
+      amount = Math.min(deposit, owed);
+    } else if (accepted && depositOwed) {
+      kind = 'deposit';
+      amount = Math.min(deposit, owed);
+    } else {
+      kind = (accepted && !(paid > 0)) ? 'total' : 'balance';
+      amount = owed;
+    }
+    const minor = Cur.toMinor(amount, code);
+    if (!(Number.isSafeInteger(minor) && minor > 0)) return null;
+    return { kind, minor, code };
   }
 
   /**
@@ -364,7 +465,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, requestFor, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, requestFor, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
