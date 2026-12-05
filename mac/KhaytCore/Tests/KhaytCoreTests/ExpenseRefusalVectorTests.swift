@@ -47,7 +47,7 @@ struct ExpenseRefusalVectorTests {
         let f = try Self.fixture()
         let shops = Self.obj(f["shops"])
         let cases = Self.arr(f["add"])
-        #expect(cases.count >= 150)
+        #expect(cases.count >= 171)
         for case .object(let c) in cases {
             let got = ExpenseRefusals.add(day: c["day"], settings: Self.settings(c, shops: shops), settingsLoaded: Self.loaded(c))
             #expect(got == Self.want(c["expect"]), "\(Self.str(c["name"]) ?? "")")
@@ -59,7 +59,7 @@ struct ExpenseRefusalVectorTests {
         let f = try Self.fixture()
         let shops = Self.obj(f["shops"])
         let cases = Self.arr(f["delete"])
-        #expect(cases.count >= 107)
+        #expect(cases.count >= 122)
         for case .object(let c) in cases {
             let got = ExpenseRefusals.delete(expense: c["expense"], settings: Self.settings(c, shops: shops), settingsLoaded: Self.loaded(c))
             #expect(got == Self.want(c["expect"]), "\(Self.str(c["name"]) ?? "")")
@@ -71,7 +71,7 @@ struct ExpenseRefusalVectorTests {
         let f = try Self.fixture()
         let shops = Self.obj(f["shops"])
         let cases = Self.arr(f["edit"])
-        #expect(cases.count >= 30)
+        #expect(cases.count >= 32)
         for case .object(let c) in cases {
             let expense = c["expense"]
             let got = ExpenseRefusals.edit(expense: expense, input: c["input"], settings: Self.settings(c, shops: shops),
