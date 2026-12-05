@@ -2741,9 +2741,24 @@ function trackShipment(trackingNumber, carrier) {
         console.warn('[intake] Khayt Cloud has not answered a claim on this request for an hour; importing it unheld', it.id, cl && cl.error);
       }
     }
+    // RE-CLAIMED WHILE IT RUNS (khayt-cloud #228): a hold lasts ten minutes, and a long download
+    // can outlast it. Every RECLAIM_DURING_MS the claim is posted again from this computer, which
+    // extends this computer's own hold. A re-claim answered 'claimed' (409: the hold ran out and
+    // another computer took it) stops the import before its next file and before any quote is
+    // made; an error is simply tried again next time.
+    const guard = { lost: false };
+    let reclaim = null;
+    if (held) {
+      reclaim = setInterval(async () => {
+        let cl;
+        try { cl = await api.cloudIntakeClaim(ask); } catch (_) { cl = null; }
+        if (cl && !cl.ok && cl.reason === 'claimed') guard.lost = true;
+      }, RECLAIM_DURING_MS);
+    }
     let r;
-    try { r = await takeIntakeAsQuoteHeld(it, c, automatic); }
+    try { r = await takeIntakeAsQuoteHeld(it, c, automatic, guard); }
     finally {
+      if (reclaim) clearInterval(reclaim);
       // Let go only when NO quote was made (the file could not be taken).
       if (held && r && !r.ok && (r.code === 'file' || r.code === 'missing-early') && typeof api.cloudIntakeRelease === 'function') {
         try { await api.cloudIntakeRelease(ask); } catch { /* the hold runs out by itself */ }
@@ -2760,6 +2775,9 @@ function trackShipment(trackingNumber, carrier) {
 
   // A request whose claim the cloud did not answer, since when (takeIntakeAsQuote).
   const CLAIM_ERROR_GRACE_MS = 60 * 60 * 1000;
+  // How often a claim is posted again while its import is still running (well inside the
+  // ten-minute hold, as the Mac does).
+  const RECLAIM_DURING_MS = 3 * 60 * 1000;
   const claimErrorSince = new Map();
   // Requests made quotes here and not yet deleted on Khayt Cloud: their hold
   // is renewed every few minutes, well inside its ten (claimIntake again from
@@ -2816,7 +2834,8 @@ function trackShipment(trackingNumber, carrier) {
     try { global.localStorage.setItem(IMPORTED_KEY, JSON.stringify(keep.slice(-1000))); } catch { /* storage refused: the book still knows */ }
   }
 
-  async function takeIntakeAsQuoteHeld(it, c, automatic) {
+  async function takeIntakeAsQuoteHeld(it, c, automatic, guard) {
+    const lost = () => !!(guard && guard.lost);
     const Q = global.KhaytQuoteFormIntake;
     const p = it.payload || {};
     // Already in the book — an earlier import whose delete did not go through.
@@ -2867,6 +2886,12 @@ function trackShipment(trackingNumber, carrier) {
         file: { name: meta.name, bytes: meta.bytes >= 0 ? meta.bytes : undefined, sha256: meta.sha256, ...(meta.id ? { id: meta.id } : {}) },
       });
       if (!r || !r.ok) { await discardTaken(attachedFiles); return { ok: false, code: 'file', error: (r && r.error) || 'failed' }; }
+      if (lost()) {
+        // Another computer took the request while this one downloaded: what was taken goes, no quote.
+        if (!r.gone && r.attached) attachedFiles.push({ ...r.attached, fromVisitor: true });
+        await discardTaken(attachedFiles);
+        return { ok: false, code: 'claimed' };
+      }
       if (r.gone) {
         // Gone well before the date the cloud gave for it: a storage fault,
         // and the file may still turn up. Left for a person to decide.
@@ -2879,6 +2904,7 @@ function trackShipment(trackingNumber, carrier) {
         attachedFiles.push({ ...r.attached, fromVisitor: true });
       }
     }
+    if (lost()) { await discardTaken(attachedFiles); return { ok: false, code: 'claimed' }; }
     const meta = metas[0] || null;
     const { clientId, suggestion } = clientFromIntake(p);
     const notes = [
