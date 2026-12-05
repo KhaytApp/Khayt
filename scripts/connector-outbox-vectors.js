@@ -9,6 +9,9 @@
  *   node scripts/connector-outbox-vectors.js       rewrite the fixture
  */
 'use strict';
+// Before any Date use: a no-offset date-time is local time in JS.
+process.env.TZ = 'UTC';
+
 const fs = require('node:fs');
 const path = require('node:path');
 const H = require('../lib/plugin-host.js');
@@ -50,13 +53,65 @@ const cases = {
     { name: 'held 48 h: failed not_confirmed', list: [item('a', { held: { since: '2026-12-03T10:00:00.000Z' } })], item: item('a'), nowMs: T0 },
     { name: 'an unreadable since starts over', list: [item('a', { held: { since: 'yesterday' } })], item: item('a'), nowMs: T0 },
   ].map((c) => ({ ...c, out: H.withHeld(c.list, c.item, c.nowMs) })),
+  withHeldDue: [
+    { name: 'held for this connector: due now, since kept', list: [item('a', { id: 'com.example.a', held: { since: '2026-12-04T10:00:00.000Z' }, nextAttemptAt: '2026-12-06T10:00:00.000Z' })], id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
+    { name: 'another connector, failed, or not held: untouched', list: [item('a', { id: 'other', held: { since: '2026-12-04T10:00:00.000Z' } }), item('b', { id: 'com.example.a', held: { since: 'x' }, failed: { at: 'x', message: 'not_confirmed' } }), item('c', { id: 'com.example.a' }), 'junk', null], id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
+    { name: 'not a list', list: null, id: 'com.example.a', nowIso: '2026-12-05T10:00:00.000Z' },
+  ].map((c) => ({ ...c, out: H.withHeldDue(c.list, c.id, c.nowIso) })),
+  grantWithin: (() => {
+    const g = { version: '1', fields: ['a', 'b'], domains: ['x.example'], scopes: ['fields.write'], routes: ['x.example a', 'x.example b'], refresh: 30 };
+    return [
+      { name: 'the same', next: g, confirmed: g },
+      { name: 'narrower, new version', next: { ...g, version: '2', fields: ['a'], routes: ['x.example a'] }, confirmed: g },
+      { name: 'empty lists', next: { version: '3' }, confirmed: g },
+      { name: 'one more field', next: { ...g, fields: ['a', 'b', 'c'] }, confirmed: g },
+      { name: 'one more domain', next: { ...g, domains: ['x.example', 'y.example'] }, confirmed: g },
+      { name: 'one more scope', next: { ...g, scopes: ['fields.write', 'jobs.write'] }, confirmed: g },
+      { name: 'a key to a host', next: { ...g, routes: [...g.routes, 'x.example secret:KEY'] }, confirmed: g },
+      { name: 'the same hosts and keys, one key re-pointed to the other host', next: { ...g, domains: ['x.example', 'y.example'], routes: ['y.example secret:KEY', 'x.example a'] }, confirmed: { ...g, domains: ['x.example', 'y.example'], routes: ['x.example secret:KEY', 'y.example a'] } },
+      { name: 'a field re-pointed to the other host', next: { ...g, domains: ['x.example', 'y.example'], routes: ['y.example a'] }, confirmed: { ...g, domains: ['x.example', 'y.example'], routes: ['x.example a'] } },
+      { name: 'refresh less often', next: { ...g, refresh: 60 }, confirmed: g },
+      { name: 'refresh more often', next: { ...g, refresh: 15 }, confirmed: g },
+      { name: 'no refresh now', next: { ...g, refresh: undefined }, confirmed: g },
+      { name: 'a refresh where there was none', next: g, confirmed: { ...g, refresh: undefined } },
+      { name: 'refresh not whole reads none', next: { ...g, refresh: 7.5 }, confirmed: { ...g, refresh: 0 } },
+      { name: 'non-strings ignored', next: { ...g, fields: ['a', 7, null] }, confirmed: g },
+      { name: 'lists not lists', next: { version: '1', fields: 'a' }, confirmed: { version: '1' } },
+      { name: 'no next', next: null, confirmed: g },
+      { name: 'no confirmed', next: g, confirmed: null },
+    ].map((c) => ({ ...c, out: M.grantWithin(c.next, c.confirmed) }));
+  })(),
   grantCanonical: [
     { name: 'sorted lists', granted: { version: '1.2.0', fields: ['order.number', 'customer.phone'], domains: ['b.example', 'a.example'], scopes: ['fields.write'] } },
     { name: 'non-strings dropped, missing lists empty', granted: { version: 3, fields: ['x', 7, null] } },
     { name: 'no grant', granted: null },
     { name: 'UTF-16 order (upper before lower)', granted: { version: 'v', fields: ['b', 'B', 'a', 'Ä'] } },
+    { name: 'routes counted, sorted', granted: { version: '1', fields: ['f'], routes: ['b.example secret:KEY', 'a.example f'] } },
+    { name: 'a routes-only change', granted: { version: '1', fields: ['f'], routes: ['a.example f', 'a.example secret:KEY'] } },
+    { name: 'refresh counted', granted: { version: '1', fields: ['f'], refresh: 30 } },
+    { name: 'refresh not a safe whole number reads 0', granted: { version: '1', fields: ['f'], refresh: 1.5 } },
+    { name: 'refresh a string reads 0', granted: { version: '1', fields: ['f'], refresh: '30' } },
+    { name: 'a comma inside a value', granted: { version: '1', fields: ['a,b'] } },
+    { name: 'a bar inside a value', granted: { version: '1', fields: ['a|d=x'] } },
+    { name: 'non-ASCII: lengths in UTF-16 units', granted: { version: '١٫٠', fields: ['طلب.رقم', '😀'] } },
+    { name: 'an empty grant', granted: {} },
+    { name: 'routes not a list', granted: { version: '1', routes: 'a.example f' } },
   ].map((c) => ({ ...c, out: M.grantCanonical(c.granted) })),
 };
+
+// Date.parse, as the outbox reads nextAttemptAt and held.since (#3020 review
+// 7; the set from the Electron lane). A form with no offset is LOCAL time in
+// JS, so the file is generated under TZ=UTC (set at the top) and pinned so.
+const DATES = [
+  '2026-12-02', '2026-12', '2026', '2026-12-02T10:00', '2026-12-02T10:00:00', '2026-12-02T10:00:00z',
+  '2026-12-02T10:00:00Z', 'Wed, 02 Dec 2026 10:00:00 GMT', '02 Dec 2026 10:00:00 GMT',
+  '2026-12-02T10:00:00.123Z', '2026-12-02T10:00:00.1Z', '2026-12-02T10:00:00.123456Z',
+  '2026-12-02T13:00:00+03:00', '2026-12-02T10:00:00+0300', '2026-12-02T05:00:00-05:00',
+  '2024-02-29T00:00:00Z', '2026-12-31T23:59:59.999Z', '1969-12-31T23:59:59Z',
+  '٢٠٢٦-١٢-٠٢T10:00:00Z', '1764669600000', '', ' 2026-12-02T10:00:00Z ', 'yesterday', 'bogus',
+  '2026-13-02T10:00:00Z', '2026-12-32T10:00:00Z', '2026-12-02T25:00:00Z', '2026-12-02T10:60:00Z',
+];
+cases.dateParse = DATES.map((s) => { const n = Date.parse(s); return { s, out: Number.isFinite(n) ? n : null }; });
 
 function build() {
   return { note: 'Generated by scripts/connector-outbox-vectors.js from lib/plugin-host.js and lib/plugin-manifest.js.', cases };

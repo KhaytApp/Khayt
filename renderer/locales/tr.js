@@ -5957,6 +5957,7 @@
   "plg.first_title": "Bu bilgisayardan {name} hizmetine gönderilsin mi?",
   "plg.first_lead": "Bu bilgisayar {name} hizmetine ilk kez gönderiyor. Yalnızca şunları gönderir:",
   "plg.first_once": "Khayt her bilgisayarda bir kez sorar; {name} hizmetine gidenler değişirse yeniden sorar.",
+  "plg.first_keys": "{names} anahtarı yalnızca {host} adresine gider. Anahtarın kendisi bu bilgisayarda kalır.",
   "plg.first_send": "Gönder",
   "plg.first_confirm": "Onayla",
   "plg.hold_row": "Göndermeye başlamak için bu bilgisayarda onaylayın. Olaylar o zamana kadar bekler.",

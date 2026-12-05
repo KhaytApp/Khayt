@@ -29,6 +29,7 @@ extension Shop {
     /// Live connectors on this Mac: switched on, valid, granted, and signed by
     /// Khayt (checked now, never read from a flag).
     func liveConnectors() async -> [JSONValue] {
+        if let liveConnectorsForTests { return liveConnectorsForTests }
         guard let engine else { return [] }
         var out: [JSONValue] = []
         for entry in connectorEntries {
@@ -483,11 +484,18 @@ struct ConnectorQueued: Equatable, Sendable {
         self.delivery = delivery; self.id = id; self.event = event; self.orderId = orderId; self.attempt = attempt
     }
 
+    /// A synced outbox may hold anything as `attempt`: nan, inf or 1e400 would
+    /// trap `Int(_:)`. Whole numbers from 1 to 1,000 are kept; anything else is 1.
+    static func attempt(_ v: JSONValue?) -> Int {
+        guard let n = Shop.plainNumber(v), n.isFinite, n >= 1, n <= 1000 else { return 1 }
+        return Int(n.rounded(.towardZero))
+    }
+
     init?(_ value: JSONValue) {
         let o = Shop.object(value)
         guard let d = Shop.plainString(o["delivery"]), let id = Shop.plainString(o["id"]),
               let ev = Shop.plainString(o["event"]), let order = Shop.plainString(o["orderId"]) else { return nil }
-        self.init(delivery: d, id: id, event: ev, orderId: order, attempt: Int(Shop.plainNumber(o["attempt"]) ?? 1))
+        self.init(delivery: d, id: id, event: ev, orderId: order, attempt: Self.attempt(o["attempt"]))
     }
 }
 
@@ -520,8 +528,8 @@ extension Shop {
         // "Make no internet calls": the queue waits and loses no tries
         // (`retryDueWebhooks`).
         guard outboundGate.verdict(.webhooks).allowed else { return }
-        let due = (try? await engine.pluginDue(settingsDict["pluginOutbox"] ?? .array([]),
-                                               nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+        let due = ConnectorOutbox.dueQueued(settingsDict["pluginOutbox"] ?? .array([]),
+                                            nowMs: Date().timeIntervalSince1970 * 1000)
         for item in due.compactMap(ConnectorQueued.init) where !connectorInFlight.contains(item.delivery) {
             await sendConnectorEvent(item)
         }
@@ -652,8 +660,8 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 var settings = Self.settings(root)
-                settings["pluginOutbox"] = try await engine.pluginUnqueued(settings["pluginOutbox"] ?? .array([]),
-                                                                           delivery: delivery)
+                settings["pluginOutbox"] = ConnectorOutbox.withoutQueued(settings["pluginOutbox"] ?? .array([]),
+                                                                         delivery: delivery)
                 root["settings"] = .object(settings)
             }
             await load(source)
@@ -689,7 +697,7 @@ extension Shop {
                     settings["pluginOutbox"] = ConnectorOutbox.withQueued(list, item: next.json,
                                                                           nextAttemptAt: StoreWriter.iso(at))
                 } else {
-                    settings["pluginOutbox"] = try await engine.pluginUnqueued(list, delivery: item.delivery)
+                    settings["pluginOutbox"] = ConnectorOutbox.withoutQueued(list, delivery: item.delivery)
                 }
                 root["settings"] = .object(settings)
             }

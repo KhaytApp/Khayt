@@ -4466,5 +4466,8 @@
  "mac.inv_print_again": "Imprimir de novo",
  "mac.inv_credit_up_to": "{title} (até {amount})",
  "mac.plg_sends_key": "Seu {name} (a chave em si nunca é exibida)",
- "mac.plg_what_unavailable": "Os detalhes deste conector não estão disponíveis agora."
+ "mac.plg_what_unavailable": "Os detalhes deste conector não estão disponíveis agora.",
+ "mac.plg_awaiting_yes_one": "1 evento de conector aguarda o OK deste Mac",
+ "mac.plg_awaiting_yes_two": "2 eventos de conector aguardam o OK deste Mac",
+ "mac.plg_awaiting_yes_other": "{n} eventos de conector aguardam o OK deste Mac"
 }

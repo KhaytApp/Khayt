@@ -49,8 +49,32 @@ struct ConnectorOutboxVectorTests {
             let got = ConnectorOutbox.withHeld(k["list"] ?? .null, item: k["item"] ?? .null, nowMs: Self.num(k["nowMs"]))
             #expect(JSONValue.object(["list": got.list, "expired": .bool(got.expired)]) == k["out"], "withHeld: \(Self.str(k["name"]))")
         }
+        for k in c["withHeldDue"] ?? [] {
+            #expect(ConnectorOutbox.withHeldDue(k["list"] ?? .null, id: Self.str(k["id"]), nowIso: Self.str(k["nowIso"])) == k["out"],
+                    "withHeldDue: \(Self.str(k["name"]))")
+        }
+        // A rule added to the fixture with no Swift beside it fails here.
+        let ported: Set<String> = ["withQueued", "withoutQueued", "withFailed", "withRetried", "failedQueued", "dueQueued",
+                                   "withHeld", "withHeldDue", "grantCanonical", "grantWithin", "dateParse"]
+        #expect(Set(c.keys).subtracting(ported).isEmpty, "not ported: \(Set(c.keys).subtracting(ported))")
+        for k in c["grantWithin"] ?? [] {
+            #expect(.bool(ConnectorOutbox.grantWithin(k["next"] ?? .null, k["confirmed"] ?? .null)) == k["out"],
+                    "grantWithin: \(Self.str(k["name"]))")
+        }
         for k in c["grantCanonical"] ?? [] {
             #expect(.string(ConnectorOutbox.grantCanonical(k["granted"] ?? .null)) == k["out"], "grantCanonical: \(Self.str(k["name"]))")
         }
+    }
+
+    @Test("Date.parse: every outbox date form reads as JS reads it (TZ=UTC), unreadable ones as nil")
+    func dateParse() throws {
+        let all = try #require(Self.cases()["dateParse"])
+        #expect(all.count >= 20)
+        for c in all {
+            let want: Double? = { if case .number(let n)? = c["out"] { return n }; return nil }()
+            #expect(ConnectorOutbox.parseMs(c["s"]) == want, Comment(rawValue: Self.str(c["s"])))
+        }
+        // A NUMBER where a date belongs: JS stringifies it to digits, NaN.
+        #expect(ConnectorOutbox.parseMs(.number(1_764_669_600_000)) == nil)
     }
 }

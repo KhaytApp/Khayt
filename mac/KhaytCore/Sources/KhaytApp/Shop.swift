@@ -3703,6 +3703,10 @@ final class Shop {
     /// How a connector's POST leaves this Mac. Nil is `WebhookClient`; tests
     /// put a stand-in here so no request reaches the network.
     var connectorPost: Shop.ConnectorPost?
+    /// Tests only: the live connectors, as `liveConnectors()` would find
+    /// them, so a send point can be driven with a non-developer connector
+    /// without a Khayt signature on a test machine. Nil in the app.
+    var liveConnectorsForTests: [JSONValue]?
     /// Connector event deliveries being sent right now, so a retry pass does
     /// not send one twice at once.
     var connectorInFlight: Set<String> = []

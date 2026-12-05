@@ -9086,15 +9086,6 @@ public actor KhaytEngine {
         try runtime.call2("globalThis.KhaytPluginHost.stateOf(ARG0, ARG1)", [entry, .bool(reviewed)], as: String.self)
     }
 
-    public func pluginUnqueued(_ list: JSONValue, delivery: String) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytPluginHost.withoutQueued(ARG0, ARG1)", [list, .string(delivery)], as: JSONValue.self)
-    }
-
-    /// The queued connector events whose time has come.
-    public func pluginDue(_ list: JSONValue, nowMs: Double) throws -> [JSONValue] {
-        try runtime.call2("globalThis.KhaytPluginHost.dueQueued(ARG0, ARG1)", [list, .number(nowMs)], as: [JSONValue].self)
-    }
-
     /// The entry with the shop's settings for it changed (`entry.config`):
     /// declared keys only, each checked by type; empty removes one.
     public func pluginWithConfig(_ entry: JSONValue, values: JSONValue) throws -> JSONValue {

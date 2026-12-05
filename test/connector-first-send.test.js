@@ -36,10 +36,18 @@ test('consent writes grantedAt, once, at the injected clock', () => {
   assert.equal(H.consentedEntry(Object.assign({}, e, { ext: { other: 1 } }), LAMHA, T0).ext.other, 1);
 });
 
-test('grantCanonical: version, fields, domains, scopes — sorted, so order never matters', () => {
+test('grantCanonical: version, fields, domains, scopes, routes, refresh — sorted, so order never matters', () => {
   const g = M.grantFor(LAMHA);
   const c = M.grantCanonical(g);
-  assert.match(c, /^v=1\.1\.1\|f=[^|]*\|d=app\.lamha\.sa\|s=fields\.write$/);
+  assert.ok(c.startsWith('2:g25:1.1.1'), c);
+  assert.ok(c.includes('12:app.lamha.sa') && c.includes('12:fields.write'), c);
+  // Netstring form: no separator inside a value can make two grants alike.
+  assert.notEqual(M.grantCanonical({ version: '1', fields: ['a,b'] }), M.grantCanonical({ version: '1', fields: ['a', 'b'] }));
+  assert.notEqual(M.grantCanonical({ version: '1', fields: ['a|d=x'] }), M.grantCanonical({ version: '1', fields: ['a'], domains: ['x'] }));
+  // A route (a key to a host) or a refresh changes what is confirmed.
+  assert.notEqual(M.grantCanonical(Object.assign({}, g, { routes: (g.routes || []).concat(['app.lamha.sa secret:API_KEY']) })), c);
+  assert.notEqual(M.grantCanonical(Object.assign({}, g, { refresh: 30 })), c);
+  assert.equal(M.grantCanonical(Object.assign({}, g, { refresh: 1.5 })), M.grantCanonical(Object.assign({}, g, { refresh: 0 })));
   const shuffled = Object.assign({}, g, { fields: g.fields.slice().reverse() });
   assert.equal(M.grantCanonical(shuffled), c);
   // A wider grant reads differently: every device asks again.
@@ -57,10 +65,11 @@ test('a held event waits without spending a try, and keeps when it was first hel
   assert.equal(first.list.length, 1);
   assert.equal(first.list[0].attempt, 1, 'a held event spent a try');
   assert.equal(first.list[0].held.since, '2026-12-02T09:14:00.000Z');
-  assert.equal(first.list[0].nextAttemptAt, new Date(T0 + H.HOLD_RECHECK_MS).toISOString());
+  // Looked at again only when the hold runs out: one write, not one every few minutes.
+  assert.equal(first.list[0].nextAttemptAt, new Date(T0 + H.HOLD_MS).toISOString());
   // Due again after the recheck, but not before.
   assert.equal(H.dueQueued(first.list, T0 + 60e3).length, 0);
-  assert.equal(H.dueQueued(first.list, T0 + H.HOLD_RECHECK_MS).length, 1);
+  assert.equal(H.dueQueued(first.list, T0 + H.HOLD_MS).length, 1);
   // Held again later: the FIRST time is kept, even though the caller's item
   // does not carry it (the Mac's queue struct does not).
   const later = H.withHeld(first.list, item, T0 + 6 * 3600e3);
@@ -97,4 +106,30 @@ test('an update the shop agrees to records a new grantedAt; Revert gives back th
   const back = U.revert(agreed.settings, LAMHA.id);
   assert.equal(back.ok, true);
   assert.equal(back.settings.plugins.find((p) => p.id === LAMHA.id).ext.grantedAt, '2026-12-02T09:14:00.000Z');
+});
+
+test('confirming makes every event held for that connector due now, nothing else', () => {
+  const held = { delivery: 'd1', id: 'a', event: 'e', orderId: 'J', attempt: 1, held: { since: '2026-12-02T09:00:00.000Z' }, nextAttemptAt: '2026-12-04T09:00:00.000Z' };
+  const other = Object.assign({}, held, { delivery: 'd2', id: 'b' });
+  const failed = Object.assign({}, held, { delivery: 'd3', failed: { at: 'x', message: 'not_confirmed' } });
+  const plain = { delivery: 'd4', id: 'a', event: 'e', orderId: 'J', attempt: 2, nextAttemptAt: '2026-12-05T00:00:00.000Z' };
+  const out = H.withHeldDue([held, other, failed, plain], 'a', '2026-12-02T10:00:00.000Z');
+  assert.equal(out[0].nextAttemptAt, '2026-12-02T10:00:00.000Z');
+  assert.deepEqual(out[0].held, held.held, 'held.since was lost');
+  assert.equal(out[0].attempt, 1, 'a try was spent');
+  assert.deepEqual(out.slice(1), [other, failed, plain]);
+});
+
+test('grantWithin: a narrower grant keeps a device\'s yes, a wider one asks again', () => {
+  const g = { version: '1', fields: ['a', 'b'], domains: ['x.example'], scopes: ['fields.write'], routes: ['x.example a', 'x.example b'], refresh: 30 };
+  assert.equal(M.grantWithin(g, g), true);
+  assert.equal(M.grantWithin(Object.assign({}, g, { version: '2', fields: ['a'], routes: ['x.example a'] }), g), true, 'a narrower update asked again');
+  assert.equal(M.grantWithin(Object.assign({}, g, { refresh: 60 }), g), true, 'refreshing less often is narrower');
+  assert.equal(M.grantWithin(Object.assign({}, g, { refresh: undefined }), g), true);
+  assert.equal(M.grantWithin(Object.assign({}, g, { refresh: 15 }), g), false, 'refreshing more often is wider');
+  assert.equal(M.grantWithin(g, Object.assign({}, g, { refresh: undefined })), false, 'a refresh where there was none is wider');
+  assert.equal(M.grantWithin(Object.assign({}, g, { fields: ['a', 'b', 'c'] }), g), false);
+  assert.equal(M.grantWithin(Object.assign({}, g, { routes: g.routes.concat(['x.example secret:KEY']) }), g), false, 'a key to a host is wider');
+  assert.equal(M.grantWithin(null, g), false);
+  assert.equal(M.grantWithin(g, null), false);
 });

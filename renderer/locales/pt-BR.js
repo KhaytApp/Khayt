@@ -5958,6 +5958,7 @@
   "plg.first_title": "Enviar para {name} deste computador?",
   "plg.first_lead": "É a primeira vez que este computador envia para {name}. Ele envia isto, e só isto:",
   "plg.first_once": "O Khayt pergunta uma vez em cada computador, e de novo se mudar o que {name} recebe.",
+  "plg.first_keys": "A chave {names} vai só para {host}. A própria chave fica neste computador.",
   "plg.first_send": "Enviar",
   "plg.first_confirm": "Confirmar",
   "plg.hold_row": "Confirme neste computador para começar a enviar. Os eventos esperam até lá.",

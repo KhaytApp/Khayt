@@ -153,6 +153,7 @@ struct ConnectorLastSentTests {
         let settings = try Self.source("ConnectorSettings.swift")
         #expect(settings.contains("rows = await shop.connectorRows()"))
         #expect(!settings.contains("pruneConnectorSent"), "the list's reload prunes times again")
+        #expect(!settings.contains("forgetConnectorSent"), "the settings list forgets a connector's last-sent time; only removing the connector may")
         #expect(!(try Self.source("Shop+ConnectorLastSent.swift")).contains("func pruneConnectorSent"))
     }
 
