@@ -7066,5 +7066,16 @@
   "intake.claimed_elsewhere": "另一台电脑正在导入此请求。",
   "intake.gone_elsewhere": "此请求已不在等待中：已在另一台电脑上导入或忽略。",
   "intake.claim_unanswered": "Khayt Cloud 无法确认是否有另一台电脑正在导入此请求。请稍后再试。",
+  "intake.looks_like_title": "这是您已有的客户吗？",
+  "intake.looks_like_email": "此请求填写了 {name}（已在您的客户簿中）的电子邮箱。任何人都能输入电子邮箱，因此报价已记在一个单独的客户名下。",
+  "intake.looks_like_phone": "此请求填写了 {name}（已在您的客户簿中）的电话号码。一个号码可能全家共用，因此报价已记在一个单独的客户名下。",
+  "intake.looks_like_both": "此请求同时填写了 {name}（已在您的客户簿中）的电子邮箱和电话号码。在您确认是本人之前，报价仍记在一个单独的客户名下。",
+  "intake.looks_like_gave": "请求填写的联系方式：{contact}",
+  "intake.looks_like_link": "关联：这是 {name}。把报价记在其名下。",
+  "intake.looks_like_keep": "保持分开：这是另一个人。",
+  "intake.looks_like_pick": "请选择“关联”或“保持分开”。",
+  "intake.looks_like_badge": "像是 {name}？",
+  "intake.looks_like_kept_used": "已保留 {name}：还有其他记录。",
+  "intake.looks_like_kept_edited": "已保留 {name}：导入后已被编辑。",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

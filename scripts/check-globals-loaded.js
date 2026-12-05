@@ -109,7 +109,6 @@ const KNOWN_ABSENT = {
     ['KhaytMedusa', 'renderer/settings.js'],
     ['KhaytMeridian', 'renderer/dashboard.js'],
     ['KhaytMeridianShell', 'renderer/themes.js'],
-    ['KhaytPrivacy', 'renderer/settings.js'],
     ['KhaytTelemetryScrub', 'renderer/settings.js'],
     // The desktop train (#2671): the "make no internet calls" screens and
     // pairing a phone by code are Khayt's, not yet Bed Ready's. Every read is

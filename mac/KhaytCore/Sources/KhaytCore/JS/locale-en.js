@@ -7067,5 +7067,16 @@
   "intake.claimed_elsewhere": "Another computer is importing this request right now.",
   "intake.gone_elsewhere": "This request is no longer waiting: it was imported or dismissed on another computer.",
   "intake.claim_unanswered": "Khayt Cloud could not say whether another computer is importing this request. Try again in a moment.",
+  "intake.looks_like_title": "Is this a customer you already have?",
+  "intake.looks_like_email": "This request gave the email address of {name}, a customer already in your book. Anybody can type an email, so the quote was filed on a customer of its own.",
+  "intake.looks_like_phone": "This request gave the phone number of {name}, a customer already in your book. A phone can be shared by a household, so the quote was filed on a customer of its own.",
+  "intake.looks_like_both": "This request gave both the email address and the phone number of {name}, a customer already in your book. The quote was still filed on a customer of its own until you say it is them.",
+  "intake.looks_like_gave": "The request gave: {contact}",
+  "intake.looks_like_link": "Link: this is {name}. Put the quote on them.",
+  "intake.looks_like_keep": "Keep separate: this is someone else.",
+  "intake.looks_like_pick": "Choose Link or Keep separate.",
+  "intake.looks_like_badge": "Looks like {name}?",
+  "intake.looks_like_kept_used": "Kept {name}: it has other records.",
+  "intake.looks_like_kept_edited": "Kept {name}: it was edited after the import.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
