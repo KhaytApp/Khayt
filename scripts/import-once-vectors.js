@@ -3,8 +3,8 @@
  * Vectors for "import once" (item 12): lib/import-once.js importPlan,
  * importApply, hostEffects, the decided stub, restores and pruning, as inputs
  * and what the lib returns. The Mac's Swift ImportOnce (KhaytCore) is held to
- * the same file (ImportOnceVectorTests), with its money and status steps run
- * through the engine's existing `lanRest` rules.
+ * the same file (ImportOnceVectorTests), its steps run through the engine's
+ * existing rules (`applyJobEdit`, `lanRest`, `deleteOrders` / `deleteClients`).
  *
  * Run: node scripts/import-once-vectors.js
  */
@@ -13,7 +13,7 @@ const path = require('path');
 
 // The rules the steps are: loaded as the desktop and the Mac's engine load them.
 for (const m of ['order-money', 'order-payment', 'order-status', 'order-edit', 'order-new', 'pricing',
-  'record-delete', 'invoice-document', 'content-languages']) {
+  'record-delete', 'invoice-document', 'content-languages', 'part-ids', 'spool-edit']) {
   try { require(`../lib/${m}.js`); } catch (_) { /* optional for these vectors */ }
 }
 const IO = require('../lib/import-once.js');
@@ -25,8 +25,9 @@ const DAY = 86400000;
 
 const job = (id, extra) => Object.assign({ id, project: `Job ${id}`, status: 'printing', price: 1000, paidAmount: 0,
   paymentStatus: 'unpaid', rev: 5, clientId: 'c1', createdAt: '2026-11-20T10:00:00.000Z' }, extra || {});
+const spool = (extra) => Object.assign({ id: 's1', material: 'PLA', color: 'black', weight: 520, rev: 3 }, extra || {});
 const baseRoot = (extra) => Object.assign({
-  settings: { invoiceNumberNext: 1, bookId: '00000000-0000-4000-8000-000000000001' },
+  settings: { bookId: '00000000-0000-4000-8000-000000000001' },
   printLog: [],
   clients: [{ id: 'c1', name: 'Nora', phone: '+966 50 123 4567', rev: 2 }],
   inventory: [],
@@ -37,104 +38,148 @@ const baseRoot = (extra) => Object.assign({
 const delta = (collection, record, baseRev) => ({ collection, record, baseRev });
 const tomb = (collection, id, baseRev) => ({ collection, id, baseRev });
 const req = (requestId, deltas, tombstones, names) => ({ requestId, deltas: deltas || [], tombstones: tombstones || [], names: names || {} });
-const opts = (extra) => Object.assign({ now: NOW, today: TODAY, device: 'phone-1' }, extra || {});
+const opts = (extra) => Object.assign({ now: NOW, today: TODAY, device: 'phone-1', hostDevice: 'mac-1', approvedBy: 'owner-1' }, extra || {});
+const edit = (mac, change, base) => delta('printLog', Object.assign({}, mac, change), base === undefined ? mac.rev : base);
 
 /** The cases. Each runs importPlan, then importApply with the ticks. */
 function applyCases() {
   return [
     (() => {
       const mac = job('o1', { paidAmount: 700, paymentStatus: 'partial' });
-      const phone = Object.assign({}, mac, { paidAmount: 760, paidAt: '2026-12-02T10:00:00.000Z', dueDate: '2026-12-09', status: 'completed', notes: 'call first' });
       return { name: 'a payment is ADDED to the live total: Mac 700, owner types 40 → 740 (fields → status → payment)',
-        root: baseRoot({ printLog: [mac] }), request: req('r1', [delta('printLog', phone, 5)]),
+        root: baseRoot({ printLog: [mac] }),
+        request: req('r1', [edit(mac, { paidAmount: 760, paidAt: '2026-12-02T10:00:00.000Z', dueDate: '2026-12-09', status: 'completed', notes: 'call first' })]),
         ticks: { 'printLog:o1': { fields: ['dueDate', 'notes'], status: true, payment: { amount: 40, day: '2026-12-02' }, planRev: 5 } } };
     })(),
     (() => {
       const mac = job('o1', { paidAmount: 700, paymentStatus: 'partial' });
-      const phone = Object.assign({}, mac, { paidAmount: 760, notes: 'x' });
-      return { name: 'more than is owed: over_balance, the key could not be applied, and its fields are put back',
-        root: baseRoot({ printLog: [mac] }), request: req('r2', [delta('printLog', phone, 5)]),
-        ticks: { 'printLog:o1': { fields: ['notes'], payment: { amount: 400, day: '2026-12-02' } } } };
+      return { name: 'more than the phone holds: payment_changed, and the ticked fields are put back',
+        root: baseRoot({ printLog: [mac] }), request: req('r2', [edit(mac, { paidAmount: 760, notes: 'x' })]),
+        ticks: { 'printLog:o1': { fields: ['notes'], payment: { amount: 400, day: '2026-12-02' }, planRev: 5 } } };
     })(),
     (() => {
-      const a = job('o1'); const b = job('o2', { rev: 9 });
-      return { name: 'nothing ticked: declined, and stale when the phone says its copy is older',
-        root: baseRoot({ printLog: [a, b] }),
-        request: req('r3', [delta('printLog', Object.assign({}, a, { notes: 'a' }), 5), delta('printLog', Object.assign({}, b, { notes: 'b' }), 7)]),
-        ticks: {} };
-    })(),
-    { name: 'a new customer: ticked by default; one that may already exist is not',
-      root: baseRoot(),
-      request: req('r4', [delta('clients', { id: 'c2', name: 'Acme Robotics', phone: '0501112222' }),
-        delta('clients', { id: 'c3', name: 'nora ', phone: '' })]),
-      ticks: { 'clients:c2': { create: true } } },
-    { name: 'a new job with a price: unticked by default; created without the phone\'s paid total',
-      root: baseRoot(),
-      request: req('r5', [delta('printLog', job('n1', { paidAmount: 300, paymentStatus: 'partial', paidAt: '2026-12-01', rev: 1 }))]),
-      ticks: { 'printLog:n1': { create: true } } },
-    (() => {
-      const paid = job('o1', { paidAmount: 100, paymentStatus: 'partial' });
-      const plain = { id: 'w1', name: 'Enquiry', rev: 1 };
-      return { name: 'deletions: a paid job cannot be removed; a waiting-list entry can; a customer with jobs cannot',
-        root: baseRoot({ printLog: [paid], waitingList: [plain] }),
-        request: req('r6', [], [tomb('printLog', 'o1', 5), tomb('waitingList', 'w1', 1), tomb('clients', 'c1', 2)]),
-        ticks: { 'printLog:o1': { remove: true }, 'waitingList:w1': { remove: true }, 'clients:c1': { remove: true } } };
+      const mac = job('o1', { price: 100, paidAmount: 90, paymentStatus: 'partial' });
+      return { name: 'more than is owed: over_balance from orderPayment, never capped',
+        root: baseRoot({ printLog: [mac] }), request: req('r2b', [edit(mac, { paidAmount: 140 })]),
+        ticks: { 'printLog:o1': { payment: { amount: 50, day: '2026-12-02' }, planRev: 5 } } };
     })(),
     (() => {
-      const mac = job('o1', { discountPct: 0 });
-      return { name: 'a discount re-prices the job on the Mac: shown, not taken',
-        root: baseRoot({ printLog: [mac] }), request: req('r7', [delta('printLog', Object.assign({}, mac, { discountPct: 10 }), 5)]),
-        ticks: { 'printLog:o1': { fields: ['discountPct'] } } };
+      const mac = job('o1', { paidAmount: 700, paymentStatus: 'partial' });
+      return { name: 'a price below what was paid is refused by applyJobEdit: the 700 received stays',
+        root: baseRoot({ printLog: [mac] }), request: req('r3', [edit(mac, { price: 500 })]),
+        ticks: { 'printLog:o1': { fields: ['price'], planRev: 5 } } };
     })(),
     (() => {
-      const spool = { id: 's1', name: 'PLA Black', remaining: 520, color: 'black', rev: 3 };
-      return { name: 'stock is information only: never a field to take',
-        root: baseRoot({ inventory: [spool] }),
-        request: req('r8', [delta('inventory', Object.assign({}, spool, { remaining: 400, color: 'jet black' }), 3)]),
-        ticks: { 'inventory:s1': { fields: ['color', 'remaining'] } } };
+      const mac = job('o1');
+      return { name: 'a discount re-prices the job forward through applyJobEdit',
+        root: baseRoot({ printLog: [mac] }), request: req('r4', [edit(mac, { discountPct: 10 })]),
+        ticks: { 'printLog:o1': { fields: ['discountPct'], planRev: 5 } } };
     })(),
     (() => {
-      const mac = job('o1', { rev: 6 });
-      return { name: 'the record moved while the sheet was open: never forced',
-        root: baseRoot({ printLog: [mac] }), request: req('r9', [delta('printLog', Object.assign({}, mac, { notes: 'n' }), 6)]),
-        ticks: { 'printLog:o1': { fields: ['notes'], planRev: 5 } } };
+      const mac = job('o1', { zatcaStatus: 'reported', zatcaUuid: 'u-1', invoiceNum: 'INV-2026-0007' });
+      return { name: 'a job reported to ZATCA: its money does not move',
+        root: baseRoot({ printLog: [mac] }), request: req('r5', [edit(mac, { shippingCost: 30 })]),
+        ticks: { 'printLog:o1': { fields: ['shippingCost'], planRev: 5 } } };
     })(),
-    { name: 'a collection a phone may not write: untakeable',
-      root: baseRoot(), request: req('r10', [delta('machines', { id: 'm1', name: 'Renamed', rev: 1 }, 1)]),
-      ticks: { 'machines:m1': { fields: ['name'] } } },
     (() => {
-      const mac = job('o1', { paidAmount: 1000, paymentStatus: 'paid' });
-      return { name: 'a paid job\'s customer is locked (#2375)',
-        root: baseRoot({ printLog: [mac], clients: [{ id: 'c1', name: 'Nora' }, { id: 'c9', name: 'Other' }] }),
-        request: req('r11', [delta('printLog', Object.assign({}, mac, { clientId: 'c9' }), 5)]),
-        ticks: { 'printLog:o1': { fields: ['clientId'] } } };
+      const mac = job('o1');
+      return { name: 'not on the allowlist: shown, never taken (gift card, carry, payment log, instalments)',
+        root: baseRoot({ printLog: [mac] }),
+        request: req('r6', [edit(mac, { giftCardDiscount: 200, carriedFrom: { amount: 50 }, paymentLog: [{ amount: 9 }], instalments: [1] })]),
+        ticks: { 'printLog:o1': { fields: ['giftCardDiscount'], planRev: 5 } } };
+    })(),
+    (() => {
+      const s = spool();
+      return { name: 'a spool\'s weight is stock: information only; its colour is taken',
+        root: baseRoot({ inventory: [s] }), request: req('r7', [delta('inventory', Object.assign({}, s, { weight: 400, color: 'jet black' }), 3)]),
+        ticks: { 'inventory:s1': { fields: ['color', 'weight'], planRev: 3 } } };
+    })(),
+    { name: 'expenses wait for the filed-period rules: shown, not taken',
+      root: baseRoot({ expenses: [{ id: 'e1', amount: 50, date: '2026-11-02', rev: 1 }] }),
+      request: req('r8', [delta('expenses', { id: 'e1', amount: 60, date: '2026-11-02', rev: 1 }, 1), delta('expenses', { id: 'e2', amount: 9, date: '2026-12-01' })]),
+      ticks: { 'expenses:e1': { fields: ['amount'], planRev: 1 }, 'expenses:e2': { create: true } } },
+    (() => {
+      const s = spool({ weight: 1000 });
+      return { name: 'a new finished job: created pending (numbered there), its stage an ordinary move; paid only as a payment',
+        root: baseRoot({ inventory: [s] }),
+        request: req('r9', [delta('printLog', job('n1', { status: 'completed', paidAmount: 300, paymentStatus: 'partial', materialDeducted: true,
+          giftCardDiscount: 50, creditNotes: [{ id: 'x' }], zatcaUuid: 'z', invoiceKind: 'simplified', rev: 1,
+          parts: [{ id: 'PRT-arm', name: 'Arm', filamentId: 's1', printWeight: 40, qty: 1, material: 'PLA' }] }))]),
+        ticks: { 'printLog:n1': { create: true, status: true, payment: { amount: 300, day: '2026-12-01' } } } };
     })(),
     (() => {
       const mac = job('q1', { status: 'quote' });
       return { name: 'a quote accepted in an import is numbered inside the write',
-        root: baseRoot({ printLog: [mac] }), request: req('r12', [delta('printLog', Object.assign({}, mac, { status: 'pending' }), 5)]),
-        ticks: { 'printLog:q1': { status: true } } };
+        root: baseRoot({ printLog: [mac] }), request: req('r10', [edit(mac, { status: 'pending' })]),
+        ticks: { 'printLog:q1': { status: true, planRev: 5 } } };
+    })(),
+    (() => {
+      const a = job('o1'); const b = job('o2', { rev: 9 });
+      return { name: 'nothing ticked: declined, and stale when the phone says its copy is older',
+        root: baseRoot({ printLog: [a, b] }), request: req('r11', [edit(a, { notes: 'a' }), edit(b, { notes: 'b' }, 7)]),
+        ticks: {} };
     })(),
     (() => {
       const mac = job('o1');
-      return { name: 'taken in part: what the owner left stays a loss',
-        root: baseRoot({ printLog: [mac] }),
-        request: req('r13', [delta('printLog', Object.assign({}, mac, { notes: 'n', dueDate: '2026-12-20' }), 5)]),
+      return { name: 'planRev is required for a record the book holds',
+        root: baseRoot({ printLog: [mac] }), request: req('r12', [edit(mac, { notes: 'n' })]),
         ticks: { 'printLog:o1': { fields: ['notes'] } } };
+    })(),
+    (() => {
+      const mac = job('o1', { rev: 6 });
+      return { name: 'the record moved while the sheet was open: never forced',
+        root: baseRoot({ printLog: [mac] }), request: req('r13', [edit(mac, { notes: 'n' })]),
+        ticks: { 'printLog:o1': { fields: ['notes'], planRev: 5 } } };
+    })(),
+    (() => {
+      const mac = job('o1');
+      return { name: 'ticks that change nothing are never "taken"',
+        root: baseRoot({ printLog: [mac] }), request: req('r14', [edit(mac, { notes: 'n' })]),
+        ticks: { 'printLog:o1': { fields: ['paidAmount'], create: true, planRev: 5 } } };
+    })(),
+    (() => {
+      const paid = job('o1', { paidAmount: 100, paymentStatus: 'partial' });
+      const plain = job('o2');
+      return { name: 'removals by record-delete: a paid job and a customer with jobs stay; an unpaid job goes; a waiting-list entry goes',
+        root: baseRoot({ printLog: [paid, plain], waitingList: [{ id: 'w1', name: 'Enquiry', rev: 1 }],
+          wasteLog: [{ id: 'wl1', orderId: 'o2', grams: 5 }] }),
+        request: req('r15', [], [tomb('printLog', 'o1', 5), tomb('printLog', 'o2', 5), tomb('waitingList', 'w1', 1), tomb('clients', 'c1', 2)]),
+        ticks: { 'printLog:o1': { remove: true, planRev: 5 }, 'printLog:o2': { remove: true, planRev: 5 },
+          'waitingList:w1': { remove: true, planRev: 1 }, 'clients:c1': { remove: true, planRev: 2 } } };
+    })(),
+    { name: 'a waiting-list entry\'s status goes through waitingListPatch',
+      root: baseRoot({ waitingList: [{ id: 'w1', name: 'Enquiry', status: 'active', rev: 1 }] }),
+      request: req('r21', [delta('waitingList', { id: 'w1', name: 'Enquiry', status: 'reminded', reminderDate: '2026-12-09', rev: 1 }, 1)]),
+      ticks: { 'waitingList:w1': { fields: ['status', 'reminderDate'], planRev: 1 } } },
+    { name: 'a new customer is ticked by default; one that may already exist is not',
+      root: baseRoot(),
+      request: req('r16', [delta('clients', { id: 'c2', name: 'Acme Robotics', phone: '0501112222', tier: 'gold', creditBalance: 99 }),
+        delta('clients', { id: 'c3', name: 'nora ', phone: '' })]),
+      ticks: { 'clients:c2': { create: true } } },
+    { name: 'a masked secret is never written',
+      root: baseRoot(),
+      request: req('r17', [delta('clients', { id: 'c1', name: 'Nora', rev: 2, email: 'n@x.sa', portalToken: '__KHAYT_MASKED__' }, 2),
+        delta('suppliers', { id: 'p1', name: 'Filaments Co', apiKey: '__KHAYT_MASKED__' })]),
+      ticks: { 'clients:c1': { fields: ['email', 'portalToken'], planRev: 2 }, 'suppliers:p1': { create: true } } },
+    (() => {
+      const mac = job('o1', { paidAmount: 100, paymentStatus: 'partial', paidAt: '2026-12-04' });
+      return { name: 'an imported payment never moves paidAt backwards; the audit names the import and the owner',
+        root: baseRoot({ printLog: [mac] }), request: req('r18', [edit(mac, { paidAmount: 150 })]),
+        ticks: { 'printLog:o1': { payment: { amount: 50, day: '2026-11-30' }, planRev: 5 } } };
     })(),
     (() => {
       const mac = job('o1', { project: 'Old name' });
       return { name: 'the Mac\'s title, and a gone record\'s phone name without bidi controls',
         root: baseRoot({ printLog: [mac] }),
-        request: req('r14', [delta('printLog', Object.assign({}, mac, { project: 'New name' }), 5)], [tomb('expenses', 'e9')],
-          { 'expenses:e9': '‮evil‬ receipt' }),
+        request: req('r19', [edit(mac, { project: 'New name' })], [tomb('waitingList', 'w9')],
+          { 'waitingList:w9': '‮evil‬ enquiry' }),
         ticks: {} };
     })(),
     (() => {
-      const mac = job('o1', { status: 'quote', paidAmount: 0 });
-      return { name: 'a payment without a confirmed day is not recorded',
-        root: baseRoot({ printLog: [mac] }), request: req('r15', [delta('printLog', Object.assign({}, mac, { paidAmount: 50 }), 5)]),
-        ticks: { 'printLog:o1': { payment: { amount: 50 } } } };
+      const mac = job('o1');
+      return { name: 'taken in part: what the owner left stays a loss',
+        root: baseRoot({ printLog: [mac] }), request: req('r20', [edit(mac, { notes: 'n', dueDate: '2026-12-20' })]),
+        ticks: { 'printLog:o1': { fields: ['notes'], planRev: 5 } } };
     })(),
   ].map((c) => {
     const plan = IO.importPlan(c.root, c.request);
@@ -176,8 +221,8 @@ function committed(root, outcome) {
 
 function stubCases() {
   const mac = job('o1');
-  const request = req('r20', [delta('printLog', Object.assign({}, mac, { notes: 'n' }), 5)]);
-  const out = IO.importApply(baseRoot({ printLog: [mac] }), request, { 'printLog:o1': { fields: ['notes'] } }, opts());
+  const request = req('r30', [edit(mac, { notes: 'n' })]);
+  const out = IO.importApply(baseRoot({ printLog: [mac] }), request, { 'printLog:o1': { fields: ['notes'], planRev: 5 } }, opts());
   // The host's write stamps a new rev on each record it changed; the stamp is
   // taken on the book AS WRITTEN.
   const applied = { outcome: out.outcome, root: committed(out.root, out.outcome) };
@@ -185,23 +230,38 @@ function stubCases() {
   const stub = IO.importStub(request, applied.outcome, stamp, NOW);
   const entry = { request, stub, stampOkSince: null };
   const restored = baseRoot({ printLog: [mac] });   // a backup from before the decision
+  const sameRevOtherContent = baseRoot({ printLog: [Object.assign({}, applied.root.printLog[0], { notes: 'something else' })] });
+  const deletedSince = baseRoot({ printLog: [] });
+  const movedOn = baseRoot({ printLog: [Object.assign({}, applied.root.printLog[0], { rev: 9, notes: 'later' })] });
+  const otherBook = Object.assign({}, restored, { settings: { bookId: '00000000-0000-4000-8000-000000000002' } });
   const lostRemoval = IO.bookStampOf(baseRoot(), { taken: ['printLog:o1'] });
   const at = (days) => NOW + days * DAY;
   const first = IO.importPrune([entry], applied.root, at(1));
   const ninety = IO.importPrune(first.entries, applied.root, at(91));
+  const unreadable = { request, stub: Object.assign({}, stub, { decidedAt: 'not a date' }), stampOkSince: null };
+  const reopenedRequest = Object.assign({}, request, { reopened: true, deltas: [edit(mac, { notes: 'n', paidAmount: 50 })] });
   return {
     inputs: { request, outcome: applied.outcome, now: NOW, committedRoot: applied.root, restoredRoot: restored, entry,
+      sameRevOtherContent, deletedSince, movedOn, otherBook, unreadable, reopenedRequest,
       lostRemovalStamp: lostRemoval, days: { d1: at(1), d91: at(91), d366: at(366), d2: at(2), d100: at(100) } },
     stamp, stub,
     prunedAnswer: IO.prunedAnswer(stub),
-    survives: IO.stampSurvives(applied.root, stamp),
-    survivesRestored: IO.stampSurvives(restored, stamp),
-    survivesRemovalUndone: IO.stampSurvives(baseRoot({ printLog: [mac] }), lostRemoval),
+    lost: {
+      committed: IO.stampLost(applied.root, stamp),
+      restored: IO.stampLost(restored, stamp),
+      sameRevOtherContent: IO.stampLost(sameRevOtherContent, stamp),
+      deletedSince: IO.stampLost(deletedSince, stamp),
+      movedOn: IO.stampLost(movedOn, stamp),
+      otherBook: IO.stampLost(otherBook, stamp),
+      removalUndone: IO.stampLost(baseRoot({ printLog: [mac] }), lostRemoval),
+    },
     pruneDay1: first,
     pruneDay91: ninety,
     pruneDay366: IO.importPrune(ninety.entries, applied.root, at(366)),
     reopenRestored: IO.importPrune([entry], restored, at(2)),
     reopenAfterRequestPruned: IO.importPrune(ninety.entries, restored, at(100)),
+    pruneUnreadable: IO.importPrune([unreadable], applied.root, at(1)),
+    reopenedPlan: IO.importPlan(restored, reopenedRequest),
   };
 }
 
@@ -214,8 +274,8 @@ function build() {
   return {
     about: 'lib/import-once.js, generated by scripts/import-once-vectors.js. The Mac\'s KhaytCore ImportOnce is held to this file.',
     constants: {
-      PHONE_WRITABLE: IO.PHONE_WRITABLE, NEVER_OFFERED: IO.NEVER_OFFERED, PHONE_MONEY_FIELDS: IO.PHONE_MONEY_FIELDS,
-      EDIT_RULE_FIELDS: IO.EDIT_RULE_FIELDS, REPRICE_FIELDS: IO.REPRICE_FIELDS, STOCK_FIELDS: IO.STOCK_FIELDS,
+      PHONE_WRITABLE: IO.PHONE_WRITABLE, IMPORTABLE: IO.IMPORTABLE, CREATABLE: IO.CREATABLE, REMOVABLE: IO.REMOVABLE,
+      PHONE_MONEY_FIELDS: IO.PHONE_MONEY_FIELDS, STOCK_FIELDS: IO.STOCK_FIELDS, NEVER_SHOWN: IO.NEVER_SHOWN, JOB_SHOWN_ELSEWHERE: IO.JOB_SHOWN_ELSEWHERE, MASK: IO.MASK,
       CUSTOMER_MESSAGES: IO.CUSTOMER_MESSAGES, WEBHOOKS: IO.WEBHOOKS,
       KEEP_REQUEST_DAYS: IO.KEEP_REQUEST_DAYS, KEEP_STUB_DAYS: IO.KEEP_STUB_DAYS,
     },
@@ -233,4 +293,4 @@ if (require.main === module) {
   console.log('wrote', path.relative(process.cwd(), file));
 }
 
-module.exports = { build };
+module.exports = { build, applyCases, opts, baseRoot, job, spool, req, delta, tomb, edit };

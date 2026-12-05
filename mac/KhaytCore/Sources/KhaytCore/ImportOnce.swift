@@ -4,43 +4,52 @@ import Foundation
 /// once. The rule is `lib/import-once.js`; this is its Swift twin, held to
 /// `test/fixtures/import-once-vectors.json` (`ImportOnceVectorTests`).
 ///
-/// Everything here is pure Swift EXCEPT the five steps that are the routes'
-/// own rules — the customer change (#2375), the tracked job fields, a job's
-/// stage, its machine, and a payment. Those are `Steps`, passed in by the
-/// caller, which runs them through the engine's existing wrappers
-/// (`changeCustomer`, `editJob`, `lanRest("orderPatch")`,
-/// `lanRest("orderPayment")`). `orderPayment` is built on the money engine,
-/// which ports to Swift last (Turki, Dec 4), so it stays a known engine
-/// dependency until its turn.
+/// The orchestration and every pure rule are Swift. The changes themselves
+/// are the routes' own rules, passed in as `Steps` and run by the caller —
+/// on the Mac, its own write path (`Shop.importSteps`): a job's fields by
+/// `applyJobEdit`, its machine and stage by the Mac's real move (`applyMove`
+/// inside the write, then `orderPatch`), a payment by the additive
+/// `orderPayment`, a new job by `orderImport`, a removal by record-delete.
+/// `orderPayment` is built on the money engine, which ports to Swift last
+/// (Turki, Dec 4): it stays a known engine dependency until its turn.
 ///
-/// No row is trusted as fresh: the phone's `baseRev` moved up with every
-/// pull. Each field is shown against the Mac's record as it is now, nothing
-/// is ticked by default, and a payment is ADDED to the live total, never
-/// written over it.
+/// ALLOWLISTS, never denylists; stock for information only; a masked secret
+/// never written; expenses shown and not taken until the filed-period rules
+/// are Swift (Dev Hub, Dec 5). Effects are generic (`E`): each step returns
+/// what the host owes after commit, kept per key and dropped with a key that
+/// is put back.
 public enum ImportOnce {
 
     // MARK: - The lists (lib/import-once.js)
 
     public static let phoneWritable: [String] = ["printLog", "inventory", "waitingList", "expenses", "wasteLog", "clients",
         "suppliers", "machMaintTasks", "machMaintLog", "waitingListHistory", "consumables"]
-    public static let neverOffered: [String] = ["id", "rev", "updatedAt", "createdAt", "paidAmount", "paymentStatus", "paidAt",
-        "paymentAudit", "invoiceNum", "invoiceNumber", "invoiceParty", "invoiceKind", "voidedAt", "creditedAt",
-        "creditNotes", "editHistory", "statusHistory", "zatca", "status"]
+    public static let importable: [String: [String]] = [
+        "printLog": ["clientId", "project", "price", "discountPct", "shippingCost", "extraLines", "dueDate",
+                     "priorityLevel", "notes", "tags", "internalNotes", "invoiceNotes", "courierName", "trackingNumber",
+                     "deliveryAddress", "operatorId", "nonBusiness", "customData", "machineId"],
+        "clients": ["name", "phone", "email", "address", "city", "company", "notes", "tags", "whatsapp"],
+        "inventory": ["material", "brand", "color", "colour", "cost", "vendor", "notes", "materialType", "lot",
+                      "filament", "reorderPoint", "colourVariant", "sku", "printTemp", "bedTemp", "barcode"],
+        "waitingList": ["status", "reminderDate"],
+        "suppliers": ["name", "phone", "email", "website", "notes", "category", "leadDays"],
+        "consumables": ["name", "unit", "notes", "reorderLevel", "supplier", "cost"],
+    ]
+    public static let creatable: [String] = ["printLog", "clients", "inventory", "waitingList", "suppliers", "consumables"]
+    public static let removable: [String] = ["printLog", "clients", "waitingList", "suppliers", "consumables"]
     public static let phoneMoneyFields: [String: [String]] = [
-        "printLog": ["price", "discountPct", "shippingCost", "extraCharges", "depositAmount", "computedPrice",
-                     "priceOverride", "priceSource", "vatRate", "taxRate", "paymentPlan"],
-        "expenses": ["amount", "vatAmount", "total", "vatRate", "currency"],
-        "inventory": ["cost", "price", "costPerKg"],
-        "consumables": ["cost", "unitCost"],
-        "suppliers": [],
+        "printLog": ["price", "discountPct", "shippingCost", "extraLines", "nonBusiness"],
+        "inventory": ["cost"],
+        "consumables": ["cost"],
     ]
-    public static let editRuleFields: [String] = ["price", "dueDate", "priorityLevel", "priority", "project"]
-    public static let repriceFields: [String] = ["discountPct", "shippingCost", "extraCharges", "depositAmount",
-        "computedPrice", "priceOverride", "priceSource", "vatRate", "taxRate", "paymentPlan"]
     public static let stockFields: [String: [String]] = [
-        "inventory": ["remaining", "remainingWeight", "weightRemaining", "used", "usedWeight"],
-        "consumables": ["stock", "qty", "quantity"],
+        "inventory": ["weight", "weightRemaining", "weightTotal", "remaining", "spoolWeight", "usageHistory", "used", "usedWeight"],
+        "consumables": ["stock", "qty", "quantity", "usageHistory"],
     ]
+    public static let neverShown: [String] = ["id", "rev", "updatedAt", "createdAt", "paidAmount", "paymentStatus", "paidAt",
+        "paymentAudit", "paymentLog", "editHistory", "statusHistory", "invoiceNum", "invoiceNumber"]
+    public static let jobShownElsewhere: [String] = ["status", "machine", "priority", "client"]
+    public static let mask = "__KHAYT_MASKED__"
     public static let customerMessages: [String] = ["email", "telegram", "whatsapp", "sms", "ensure_survey_token"]
     public static let webhooks: [String] = ["webhook", "order_webhook"]
     public static let keepRequestDays: Double = 90
@@ -50,42 +59,48 @@ public enum ImportOnce {
 
     // MARK: - The steps
 
-    /// What a step was given beyond its arguments: the clock, the day, the
-    /// device, and the id an edit is written down under.
+    /// What a step was given beyond its arguments.
     public struct Ctx: Sendable {
         public var now: Double
         public var today: String?
-        public var device: String?
         public var editId: String
-        public var day: String? = nil
-        public var method: String? = nil
-        public var rand: String? = nil
     }
 
-    /// A LAN REST rule's answer: `status`, `body`, and the book when it wrote one.
-    public struct RestAnswer: Sendable {
-        public var status: Int
-        public var body: JSONValue
-        public var store: [String: JSONValue]?
-        public init(status: Int, body: JSONValue, store: [String: JSONValue]?) {
-            self.status = status; self.body = body; self.store = store
+    /// What one step did: the book after, why not, and what it owes after commit.
+    public struct StepResult<E: Sendable>: Sendable {
+        public var ok: Bool
+        public var root: [String: JSONValue]?
+        public var code: String?
+        public var changed: Bool
+        public var effects: [E]
+        public init(ok: Bool, root: [String: JSONValue]? = nil, code: String? = nil, changed: Bool = true, effects: [E] = []) {
+            self.ok = ok; self.root = root; self.code = code; self.changed = changed; self.effects = effects
         }
     }
 
-    /// The routes' own rules, run by the caller (through the engine on the Mac).
-    public struct Steps: Sendable {
-        /// `lib/order-edit.js changeCustomer`: ok, the job after, and why not.
-        public var customer: @Sendable (_ order: JSONValue, _ clientId: String?, _ clients: [JSONValue],
-                                        _ settings: [String: JSONValue], _ ctx: Ctx) async throws -> (ok: Bool, order: JSONValue, reason: String?)
-        /// `lib/order-edit.js applyEdit` for the tracked fields: the job after.
-        public var tracked: @Sendable (_ order: JSONValue, _ fields: [String: JSONValue],
-                                       _ settings: [String: JSONValue], _ ctx: Ctx) async throws -> JSONValue
-        /// `lib/lan-rest.js` by name (`orderPatch`, `orderPayment`) on the book.
-        public var rest: @Sendable (_ op: String, _ root: [String: JSONValue], _ args: [JSONValue]) async throws -> RestAnswer
-        public init(customer: @escaping @Sendable (JSONValue, String?, [JSONValue], [String: JSONValue], Ctx) async throws -> (ok: Bool, order: JSONValue, reason: String?),
-                    tracked: @escaping @Sendable (JSONValue, [String: JSONValue], [String: JSONValue], Ctx) async throws -> JSONValue,
-                    rest: @escaping @Sendable (String, [String: JSONValue], [JSONValue]) async throws -> RestAnswer) {
-            self.customer = customer; self.tracked = tracked; self.rest = rest
+    /// The record-delete verdicts for the book as it is: a refusal per job and customer id.
+    public struct Verdicts: Sendable {
+        public var orders: [String: String]
+        public var clients: [String: String]
+        public init(orders: [String: String] = [:], clients: [String: String] = [:]) { self.orders = orders; self.clients = clients }
+    }
+
+    /// The routes' own rules, run by the caller.
+    public struct Steps<E: Sendable>: Sendable {
+        /// `lib/order-edit.js applyJobEdit` on one job, in the book.
+        public var jobEdit: @Sendable (_ root: [String: JSONValue], _ id: String, _ fields: [String: JSONValue], _ ctx: Ctx) async throws -> StepResult<E>
+        /// `lib/lan-rest.js` by name: `orderPatch` (the Mac's real move for a status), `orderPayment`,
+        /// `orderImport`, `inventoryCreate`, `waitingListPatch`.
+        public var rest: @Sendable (_ op: String, _ root: [String: JSONValue], _ args: [JSONValue]) async throws -> StepResult<E>
+        /// `lib/record-delete.js` for `printLog` and `clients`.
+        public var remove: @Sendable (_ root: [String: JSONValue], _ collection: String, _ id: String) async throws -> StepResult<E>
+        /// Why record-delete would refuse to remove this job or customer from the book as it is now, or nil.
+        public var refusal: @Sendable (_ root: [String: JSONValue], _ collection: String, _ id: String) async throws -> String?
+        public init(jobEdit: @escaping @Sendable ([String: JSONValue], String, [String: JSONValue], Ctx) async throws -> StepResult<E>,
+                    rest: @escaping @Sendable (String, [String: JSONValue], [JSONValue]) async throws -> StepResult<E>,
+                    remove: @escaping @Sendable ([String: JSONValue], String, String) async throws -> StepResult<E>,
+                    refusal: @escaping @Sendable ([String: JSONValue], String, String) async throws -> String?) {
+            self.jobEdit = jobEdit; self.rest = rest; self.remove = remove; self.refusal = refusal
         }
     }
 
@@ -99,6 +114,7 @@ public enum ImportOnce {
         if case .string(let s)? = v { return s }
         return nil
     }
+    static func nonEmpty(_ v: JSONValue?) -> String? { string(v).flatMap { $0.isEmpty ? nil : $0 } }
     static func rows(_ root: [String: JSONValue], _ key: String) -> [JSONValue] {
         if case .array(let a)? = root[key] { return a }
         return []
@@ -116,9 +132,9 @@ public enum ImportOnce {
         default: return nil
         }
     }
-    static func revOf(_ r: JSONValue?) -> Double { jsNumber(object(r)?["rev"]) ?? 0 }
+    static func revOf(_ r: [String: JSONValue]) -> Double { jsNumber(r["rev"]) ?? 0 }
     /// JavaScript's `Math.round(n * 100) / 100`: half rounds UP, also below zero.
-    static func jsCents(_ n: Double) -> Double { (n * 100 + 0.5).rounded(.down) / 100 }
+    static func cents(_ n: Double) -> Double { (n * 100 + 0.5).rounded(.down) / 100 }
     static func utf16Less(_ a: String, _ b: String) -> Bool { a.utf16.lexicographicallyPrecedes(b.utf16) }
     static func truthy(_ v: JSONValue?) -> Bool {
         switch v {
@@ -130,6 +146,10 @@ public enum ImportOnce {
         }
     }
     static func idOf(_ v: JSONValue) -> String? { string(object(v)?["id"]) }
+    static func isDay(_ s: String) -> Bool { s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil }
+    static func inList(_ table: [String: [String]], _ collection: String, _ path: String) -> Bool {
+        (table[collection] ?? []).contains(path)
+    }
 
     public static func keyOf(_ collection: String, _ id: String) -> String { "\(collection):\(id)" }
 
@@ -138,6 +158,24 @@ public enum ImportOnce {
         String(String.UnicodeScalarView(s.unicodeScalars.filter {
             !((0x202A...0x202E).contains($0.value) || (0x2066...0x2069).contains($0.value))
         }))
+    }
+
+    /// At most `max` UTF-16 units, never cutting a surrogate pair in half.
+    static func cut(_ s: String, _ max: Int) -> String {
+        let units = Array(s.utf16)
+        guard units.count > max else { return s }
+        let end = UTF16.isLeadSurrogate(units[max - 1]) ? max - 1 : max
+        return String(decoding: units[..<end], as: UTF16.self)
+    }
+
+    /// Whether a value holds a masked secret anywhere inside it.
+    public static func masked(_ v: JSONValue?) -> Bool {
+        switch v {
+        case .string(let s)?: return s.contains(mask)
+        case .array(let a)?: return a.contains { masked($0) }
+        case .object(let o)?: return o.values.contains { masked($0) }
+        default: return false
+        }
     }
 
     static func displayString(_ v: JSONValue?) -> String {
@@ -149,17 +187,13 @@ public enum ImportOnce {
         }
     }
 
-    static func titleOf(_ record: JSONValue?, phoneName: String?) -> String {
-        let r = object(record) ?? [:]
+    static func titleOf(_ record: [String: JSONValue]?, phoneName: String?) -> String {
+        let r = record ?? [:]
         let t = ["project", "name", "title", "description", "vendor", "label", "jobNumber"].lazy
             .compactMap { truthy(r[$0]) ? r[$0] : nil }.first
         let s = t.map { displayString($0) } ?? (phoneName.flatMap { $0.isEmpty ? nil : $0 } ?? "")
-        let clean = stripBidi(s)
-        return String(clean.utf16.prefix(200)) ?? clean
+        return cut(stripBidi(s), 200)
     }
-
-    /// Equal as values: `JSONValue` compares objects without regard to key order, as the lib's canonical form does.
-    static func same(_ a: JSONValue?, _ b: JSONValue?) -> Bool { (a ?? .null) == (b ?? .null) }
 
     // MARK: - The request
 
@@ -212,63 +246,54 @@ public enum ImportOnce {
     }
 
     static func staleOf(_ e: Entry, _ mac: [String: JSONValue]?) -> Bool {
-        guard let mac else { return false }
-        guard let base = numberOrNull(e.baseRev) else { return false }
-        return base != revOf(.object(mac))
+        guard let mac, let base = numberOrNull(e.baseRev) else { return false }
+        return base != revOf(mac)
     }
 
-    static func isMoney(_ c: String, _ p: String) -> Bool { (phoneMoneyFields[c] ?? []).contains(p) }
-    static func isStock(_ c: String, _ p: String) -> Bool { (stockFields[c] ?? []).contains(p) }
-
-    static func fieldBlock(_ c: String, _ p: String) -> String? {
-        if isStock(c, p) { return "stock_information" }
-        if c == "printLog" && repriceFields.contains(p) { return "reprices_on_mac" }
-        return nil
-    }
-
-    static func fields(_ e: Entry, _ mac: [String: JSONValue]) -> [[String: JSONValue]] {
-        guard let phone = e.phone else { return [] }
-        let keys = Set(phone.keys).union(mac.keys).sorted(by: utf16Less)
-        var out: [[String: JSONValue]] = []
-        for path in keys {
-            if neverOffered.contains(path) || path.hasPrefix("_") { continue }
-            if e.collection == "printLog" && (path == "machine" || path == "priority") { continue }
+    static func fieldsOf(_ e: Entry, _ mac: [String: JSONValue]) -> (fields: [JSONValue], stock: [JSONValue]) {
+        guard let phone = e.phone else { return ([], []) }
+        var fields: [JSONValue] = [], stock: [JSONValue] = []
+        for path in Set(phone.keys).union(mac.keys).sorted(by: utf16Less) {
+            if neverShown.contains(path) || path.hasPrefix("_") { continue }
+            if e.collection == "printLog" && jobShownElsewhere.contains(path) { continue }
             guard let pv = phone[path] else { continue }
-            if same(pv, mac[path]) { continue }
-            let block = fieldBlock(e.collection, path)
-            out.append([
-                "path": .string(path),
-                "mac": mac[path] ?? .null,
-                "phone": pv,
-                "money": .bool(isMoney(e.collection, path)),
-                "stock": .bool(isStock(e.collection, path)),
-                "takeable": .bool(block == nil),
-                "block": block.map(JSONValue.string) ?? .null,
-            ])
+            if pv == (mac[path] ?? .null) { continue }
+            if inList(stockFields, e.collection, path) {
+                stock.append(.object(["path": .string(path), "mac": mac[path] ?? .null, "phone": pv]))
+                continue
+            }
+            let hidden = masked(pv)
+            let block: String? = hidden ? "masked" : (inList(importable, e.collection, path) ? nil : "not_importable")
+            fields.append(.object([
+                "path": .string(path), "mac": mac[path] ?? .null, "phone": hidden ? .null : pv,
+                "money": .bool(inList(phoneMoneyFields, e.collection, path)),
+                "takeable": .bool(block == nil), "block": block.map(JSONValue.string) ?? .null,
+            ]))
         }
-        return out
+        return (fields, stock)
     }
 
     static func paymentOffer(_ e: Entry, _ mac: [String: JSONValue]?) -> JSONValue {
         guard e.collection == "printLog", let phone = e.phone else { return .null }
-        let phonePaid = jsCents(max(0, jsNumber(phone["paidAmount"]).flatMap { $0 == 0 ? nil : $0 } ?? 0))
-        let macPaid = mac.map { jsCents(max(0, jsNumber($0["paidAmount"]).flatMap { $0 == 0 ? nil : $0 } ?? 0)) } ?? 0
+        let phonePaid = cents(max(0, jsNumber(phone["paidAmount"]) ?? 0))
+        let macPaid = mac.map { cents(max(0, jsNumber($0["paidAmount"]) ?? 0)) } ?? 0
         guard phonePaid > macPaid else { return .null }
         var macIds = Set<String>()
         if let mac, case .array(let a)? = mac["paymentAudit"] {
-            for p in a { if let id = string(object(p)?["id"]), !id.isEmpty { macIds.insert(id) } }
+            for p in a { if let id = nonEmpty(object(p)?["id"]) { macIds.insert(id) } }
         }
         var entries: [JSONValue] = []
         if case .array(let a)? = phone["paymentAudit"] {
             for p in a {
                 guard let o = object(p) else { continue }
-                if let id = string(o["id"]), !id.isEmpty, macIds.contains(id) { continue }
-                let added = jsNumber(o["added"]).flatMap { $0 == 0 ? nil : $0 }
+                if let id = nonEmpty(o["id"]), macIds.contains(id) { continue }
+                var added: JSONValue = .null
+                if case .number(let n)? = o["added"], n.isFinite, n != 0 { added = .number(n) }
                 entries.append(.object([
-                    "id": truthy(o["id"]) ? o["id"]! : .null,
-                    "at": truthy(o["at"]) ? o["at"]! : .null,
-                    "added": added.map(JSONValue.number) ?? .null,
-                    "method": truthy(o["method"]) ? o["method"]! : .null,
+                    "id": nonEmpty(o["id"]).map(JSONValue.string) ?? .null,
+                    "at": nonEmpty(o["at"]).map(JSONValue.string) ?? .null,
+                    "added": added,
+                    "method": nonEmpty(o["method"]).map(JSONValue.string) ?? .null,
                 ]))
             }
         }
@@ -278,21 +303,15 @@ public enum ImportOnce {
         }
         return .object([
             "phonePaid": .number(phonePaid), "macPaid": .number(macPaid),
-            "suggested": .number(jsCents(phonePaid - macPaid)), "day": day, "entries": .array(entries),
-            "method": truthy(phone["paymentMethod"]) ? phone["paymentMethod"]! : .null,
+            "suggested": .number(cents(phonePaid - macPaid)), "day": day, "entries": .array(entries),
+            "method": nonEmpty(phone["paymentMethod"]).map(JSONValue.string) ?? .null,
         ])
     }
 
-    static func deleteBlock(_ root: [String: JSONValue], _ e: Entry, _ mac: [String: JSONValue]?) -> String? {
-        guard let mac else { return nil }
-        if e.collection == "printLog" {
-            if (jsNumber(mac["paidAmount"]) ?? 0) > 0 || (jsNumber(mac["depositAmount"]) ?? 0) > 0 { return "has_payments" }
-            if truthy(mac["invoiceNum"]) || truthy(mac["invoiceNumber"]) { return "has_invoice" }
-        }
-        if e.collection == "clients", rows(root, "printLog").contains(where: { string(object($0)?["clientId"]) == e.id }) {
-            return "has_jobs"
-        }
-        if e.collection == "expenses" && truthy(mac["vatClaimed"]) { return "in_vat_return" }
+    static func deleteBlock(_ e: Entry, _ verdicts: Verdicts) -> String? {
+        guard removable.contains(e.collection) else { return "make_on_mac" }
+        if e.collection == "printLog" { return verdicts.orders[e.id] }
+        if e.collection == "clients" { return verdicts.clients[e.id] }
         return nil
     }
 
@@ -311,7 +330,7 @@ public enum ImportOnce {
         if let d = f.date(from: s) { return (d.timeIntervalSince1970 * 1000).rounded() }
         f.formatOptions = [.withInternetDateTime]
         if let d = f.date(from: s) { return d.timeIntervalSince1970 * 1000 }
-        if s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
+        if isDay(s) {
             f.formatOptions = [.withFullDate]
             if let d = f.date(from: s) { return d.timeIntervalSince1970 * 1000 }
         }
@@ -337,80 +356,86 @@ public enum ImportOnce {
             }
         case "printLog":
             let name = norm(p["project"])
-            let client = string(p["clientId"]).flatMap { $0.isEmpty ? nil : $0 }
+            let client = nonEmpty(p["clientId"])
             hit = others.first { r in
-                !name.isEmpty && norm(r["project"]) == name
-                    && string(r["clientId"]).flatMap({ $0.isEmpty ? nil : $0 }) == client
+                !name.isEmpty && norm(r["project"]) == name && nonEmpty(r["clientId"]) == client
                     && near(either(r, "createdAt", "date"), either(p, "createdAt", "date"))
             }
-        case "expenses":
-            hit = others.first { r in
-                guard r["amount"] != nil, p["amount"] != nil,
-                      let x = jsNumber(r["amount"]), let y = jsNumber(p["amount"]), x == y else { return false }
-                return norm(either(r, "description", "vendor")) == norm(either(p, "description", "vendor"))
-                    && near(either(r, "date", "createdAt"), either(p, "date", "createdAt"))
-            }
+        case "suppliers":
+            let name = norm(p["name"])
+            hit = others.first { !name.isEmpty && norm($0["name"]) == name }
         default: break
         }
         return hit.flatMap { string($0["id"]) }
     }
 
     static func newHasMoney(_ e: Entry) -> Bool {
+        guard e.collection == "printLog" else { return false }
         let p = e.phone ?? [:]
-        if e.collection == "printLog" { return (jsNumber(p["price"]) ?? 0) > 0 || (jsNumber(p["paidAmount"]) ?? 0) > 0 }
-        return e.collection == "expenses"
+        return (jsNumber(p["price"]) ?? 0) > 0 || (jsNumber(p["paidAmount"]) ?? 0) > 0
     }
 
+    static func createdStage(_ phone: [String: JSONValue]?) -> String { string(phone?["status"]) == "quote" ? "quote" : "pending" }
+
     /// One row of the plan, as `lib/import-once.js planRow` builds it.
-    static func planRow(_ root: [String: JSONValue], _ e: Entry) -> [String: JSONValue] {
+    static func planRow(_ root: [String: JSONValue], _ e: Entry, verdicts: Verdicts, noPayments: Bool) -> [String: JSONValue] {
         let mac = find(root, e.collection, e.id)?.record
         var row: [String: JSONValue] = [
             "key": .string(e.key), "collection": .string(e.collection), "id": .string(e.id),
             "kind": .string(e.deleted ? "delete" : (mac != nil ? "edit" : "new")),
-            "title": .string(titleOf(mac.map(JSONValue.object) ?? e.phone.map(JSONValue.object), phoneName: e.name)),
-            "macRev": mac.map { .number(revOf(.object($0))) } ?? .null,
-            "macUpdatedAt": mac.flatMap { truthy($0["updatedAt"]) ? $0["updatedAt"] : nil } ?? .null,
-            "phoneUpdatedAt": e.phone.flatMap { truthy($0["updatedAt"]) ? $0["updatedAt"] : nil } ?? .null,
+            "title": .string(titleOf(mac ?? e.phone, phoneName: e.name)),
+            "macRev": mac.map { .number(revOf($0)) } ?? .null,
+            "macUpdatedAt": nonEmpty(mac?["updatedAt"]).map(JSONValue.string) ?? .null,
+            "phoneUpdatedAt": nonEmpty(e.phone?["updatedAt"]).map(JSONValue.string) ?? .null,
             "stale": .bool(staleOf(e, mac)),
             "fields": .array([]), "status": .null, "payment": .null, "stock": .array([]),
             "maybeDuplicateOf": .null, "untakeable": .null, "defaultTick": .bool(false),
         ]
         guard phoneWritable.contains(e.collection) else { row["untakeable"] = .string("not_phone_writable"); return row }
+        if e.collection == "expenses" { row["untakeable"] = .string("expense_on_mac"); return row }
         if e.deleted {
             guard mac != nil else { row["untakeable"] = .string("already_gone"); return row }
-            row["untakeable"] = deleteBlock(root, e, mac).map(JSONValue.string) ?? .null
+            row["untakeable"] = deleteBlock(e, verdicts).map(JSONValue.string) ?? .null
             return row
         }
         guard let mac else {
+            guard creatable.contains(e.collection) else { row["untakeable"] = .string("make_on_mac"); return row }
+            if masked(e.phone.map(JSONValue.object)) { row["untakeable"] = .string("masked"); return row }
             let dup = maybeDuplicateOf(root, e)
             row["maybeDuplicateOf"] = dup.map(JSONValue.string) ?? .null
             row["defaultTick"] = .bool(dup == nil && !newHasMoney(e))
-            row["payment"] = paymentOffer(e, nil)
+            if e.collection == "printLog" {
+                let at = createdStage(e.phone)
+                if let s = string(e.phone?["status"]), s != at {
+                    row["status"] = .object(["mac": .string(at), "phone": .string(s)])
+                }
+                row["payment"] = noPayments ? .null : paymentOffer(e, nil)
+            }
             return row
         }
-        let all = fields(e, mac)
-        row["stock"] = .array(all.filter { $0["stock"] == .bool(true) }.map {
-            .object(["path": $0["path"]!, "mac": $0["mac"]!, "phone": $0["phone"]!])
-        })
-        row["fields"] = .array(all.filter { $0["stock"] != .bool(true) }.map(JSONValue.object))
+        if importable[e.collection] == nil { row["untakeable"] = .string("make_on_mac") }
+        let f = fieldsOf(e, mac)
+        row["fields"] = .array(f.fields)
+        row["stock"] = .array(f.stock)
         if e.collection == "printLog", let s = string(e.phone?["status"]), .string(s) != (mac["status"] ?? .null) {
-            row["status"] = .object(["mac": string(mac["status"]).flatMap { $0.isEmpty ? nil : $0 }.map(JSONValue.string) ?? .null,
-                                     "phone": .string(s)])
+            row["status"] = .object(["mac": nonEmpty(mac["status"]).map(JSONValue.string) ?? .null, "phone": .string(s)])
         }
-        row["payment"] = paymentOffer(e, mac)
+        if !noPayments { row["payment"] = paymentOffer(e, mac) }
         return row
     }
 
     // MARK: - The plan, the effects
 
-    /// What the sheet shows: one row per key, in UTF-16 key order.
-    public static func plan(root: [String: JSONValue], request: [String: JSONValue]) -> JSONValue {
-        .object(["requestId": request["requestId"].flatMap { truthy($0) ? $0 : nil } ?? .null,
-                 "rows": .array(entries(request).map { .object(planRow(root, $0)) })])
+    /// What the sheet shows: one row per key, in UTF-16 key order. `verdicts`
+    /// are record-delete's for the book as it is.
+    public static func plan(root: [String: JSONValue], request: [String: JSONValue], verdicts: Verdicts) -> JSONValue {
+        let noPayments = request["reopened"] == .bool(true)
+        return .object(["requestId": nonEmpty(request["requestId"]).map(JSONValue.string) ?? .null,
+                        "rows": .array(entries(request).map { .object(planRow(root, $0, verdicts: verdicts, noPayments: noPayments)) })])
     }
 
-    /// The effects a host may perform after commit: never a customer message,
-    /// webhooks only when the owner asked, nothing that is the desk's screen.
+    /// The lib's effects a host may perform after commit: never a customer
+    /// message, webhooks only when the owner asked, nothing that is the desk's screen.
     public static func hostEffects(_ effects: [JSONValue], notifyApps: Bool) -> [JSONValue] {
         effects.filter { e in
             guard let t = string(object(e)?["type"]) else { return false }
@@ -421,33 +446,42 @@ public enum ImportOnce {
         }
     }
 
+    static func plainFields(_ collection: String, _ phone: [String: JSONValue], _ paths: [String]) -> [String: JSONValue] {
+        var out: [String: JSONValue] = [:]
+        for p in paths where inList(importable, collection, p) {
+            if let v = phone[p], !masked(v) { out[p] = v }
+        }
+        return out
+    }
+
     // MARK: - Apply
 
-    public struct Applied: Sendable {
+    public struct Applied<E: Sendable>: Sendable {
         public var root: [String: JSONValue]
         public var outcome: [String: [String]]
         public var losses: [JSONValue]
-        /// What the host may do after commit. Empty from the engine's rules,
-        /// which do not hand their effects back over the bridge: the Mac builds
-        /// its sends from the book, as its LAN routes do.
-        public var effects: [JSONValue]
+        /// What the host owes after commit, per taken key, in order. A key put
+        /// back took its effects with it.
+        public var effects: [(key: String, effects: [E])]
         public var outcomeJSON: JSONValue {
             .object(["taken", "declined", "stale", "couldNotApply"].reduce(into: [:]) { $0[$1] = .array((outcome[$1] ?? []).map(JSONValue.string)) })
         }
     }
 
-    /// Apply the owner's ticks in ONE pass over the book: for each key, its
-    /// fields, then its status, then its payment. A step that fails marks the
-    /// key `couldNotApply`, and what the key already changed is put back.
-    /// Every key ends in exactly one list of the outcome.
-    public static func apply(root input: [String: JSONValue], request: [String: JSONValue],
-                             ticks: [String: JSONValue], now: Double, today: String?, device: String?,
-                             notifyApps: Bool = false, steps: Steps) async throws -> Applied {
+    /// Apply the owner's ticks in ONE pass over the book — see `lib/import-once.js importApply`.
+    /// `planRev` is required for a record the book holds; within a key: create or
+    /// fields, then status, then payment; a failed step puts the whole key back; a
+    /// key whose ticks change nothing is `nothing_to_take`, never taken.
+    public static func apply<E: Sendable>(root input: [String: JSONValue], request: [String: JSONValue],
+                                          ticks: [String: JSONValue], now: Double, today: String?,
+                                          device: String?, hostDevice: String?, approvedBy: String?,
+                                          steps: Steps<E>) async throws -> Applied<E> {
         var book = input
         var outcome: [String: [String]] = ["taken": [], "declined": [], "stale": [], "couldNotApply": []]
         var losses: [JSONValue] = []
-        let effects: [JSONValue] = []
+        var effects: [(key: String, effects: [E])] = []
         let requestId = string(request["requestId"]) ?? ""
+        let noPayments = request["reopened"] == .bool(true)
         var n = 0
         func lose(_ e: Entry, _ row: [String: JSONValue], _ reason: String) {
             losses.append(.object(["key": .string(e.key), "collection": .string(e.collection), "id": .string(e.id),
@@ -455,7 +489,12 @@ public enum ImportOnce {
                                    "deleted": .bool(e.deleted), "title": row["title"] ?? .string("")]))
         }
         for e in entries(request) {
-            let row = planRow(book, e)
+            var verdicts = Verdicts()
+            if e.deleted, e.collection == "printLog" || e.collection == "clients", find(book, e.collection, e.id) != nil,
+               let why = try await steps.refusal(book, e.collection, e.id) {
+                if e.collection == "printLog" { verdicts.orders[e.id] = why } else { verdicts.clients[e.id] = why }
+            }
+            let row = planRow(book, e, verdicts: verdicts, noPayments: noPayments)
             let t = object(ticks[e.key])
             let tickedFields: [String] = {
                 if case .array(let a)? = t?["fields"] { return a.compactMap(string) }
@@ -471,155 +510,233 @@ public enum ImportOnce {
                 lose(e, row, stale ? "stale" : "declined")
                 continue
             }
-            if let why = string(row["untakeable"]) {
-                outcome["couldNotApply", default: []].append(e.key); lose(e, row, why); continue
+            func fail(_ code: String) { outcome["couldNotApply", default: []].append(e.key); lose(e, row, code) }
+            if let why = string(row["untakeable"]) { fail(why); continue }
+            if case .number(let macRev)? = row["macRev"] {
+                guard let planRev = t["planRev"], planRev != .null else { fail("plan_required"); continue }
+                if jsNumber(planRev) != macRev { fail("changed_since_shown"); continue }
             }
-            if let planRev = t["planRev"], planRev != .null, case .number(let macRev)? = row["macRev"],
-               jsNumber(planRev) != macRev {
-                outcome["couldNotApply", default: []].append(e.key); lose(e, row, "changed_since_shown"); continue
-            }
-            var work = book
-            var failed: String?
             n += 1
-            let ctx = Ctx(now: now, today: today, device: device, editId: "imp-\(requestId)-\(n)")
+            let ctx = Ctx(now: now, today: today, editId: "imp-\(requestId)-\(n)")
+            var work = book
+            var got: [E] = []
+            var failed: String?
+            var did = 0
+            func take(_ r: StepResult<E>) -> Bool {
+                guard r.ok else { failed = r.code ?? "refused"; return false }
+                if let next = r.root { work = next }
+                got += r.effects
+                return true
+            }
             let kind = string(row["kind"])
+            let shown: [[String: JSONValue]] = {
+                if case .array(let a)? = row["fields"] { return a.compactMap(object) }
+                return []
+            }()
             if kind == "delete" {
-                if t["remove"] != .bool(true) { failed = "not_ticked" }
-                else { work[e.collection] = .array(rows(work, e.collection).filter { idOf($0) != e.id }) }
-            } else if kind == "new" {
-                if t["create"] != .bool(true) { failed = "not_ticked" }
-                else {
-                    var rec = e.phone ?? [:]
-                    for k in ["paidAmount", "paymentStatus", "paidAt", "paymentAudit", "invoiceNum", "invoiceNumber", "invoiceParty", "rev"] {
-                        rec.removeValue(forKey: k)
-                    }
-                    work[e.collection] = .array(rows(work, e.collection) + [.object(rec)])
+                if t["remove"] != .bool(true) { failed = "nothing_to_take" }
+                else if e.collection == "printLog" || e.collection == "clients" {
+                    if take(try await steps.remove(work, e.collection, e.id)) { did += 1 }
+                } else {
+                    work[e.collection] = .array(rows(work, e.collection).filter { idOf($0) != e.id })
+                    did += 1
                 }
-            } else if !tickedFields.isEmpty {
-                let shown: [[String: JSONValue]] = {
-                    if case .array(let a)? = row["fields"] { return a.compactMap(object) }
-                    return []
-                }()
+            } else if kind == "new" {
+                if t["create"] != .bool(true) { failed = "nothing_to_take" }
+                else if e.collection == "printLog" {
+                    if take(try await steps.rest("orderImport", work, [.object(e.phone ?? [:]), .object(["nowMs": .number(now)])])) { did += 1 }
+                } else if e.collection == "inventory" {
+                    var body = plainFields("inventory", e.phone ?? [:], importable["inventory"] ?? [])
+                    for k in ["weight", "weightTotal", "weightRemaining"] {
+                        if case .number(let w)? = e.phone?[k] { body[k] = .number(w) }
+                    }
+                    let c: JSONValue = .object(["nowMs": .number(now), "today": today.map(JSONValue.string) ?? .null, "id": .string(e.id)])
+                    if take(try await steps.rest("inventoryCreate", work, [.object(body), c])) { did += 1 }
+                } else {
+                    var rec: [String: JSONValue] = ["id": .string(e.id)]
+                    rec.merge(plainFields(e.collection, e.phone ?? [:], importable[e.collection] ?? [])) { a, _ in a }
+                    work[e.collection] = .array(rows(work, e.collection) + [.object(rec)])
+                    did += 1
+                }
+            } else {
                 var next: [String: JSONValue] = [:]
                 for path in tickedFields {
                     guard let f = shown.first(where: { string($0["path"]) == path }) else { continue }
-                    if f["takeable"] != .bool(true) { failed = string(f["block"]) ?? "untakeable"; break }
+                    if f["takeable"] != .bool(true) { failed = string(f["block"]) ?? "not_importable"; break }
                     next[path] = e.phone?[path] ?? .null
-                    if path == "priorityLevel", let p = e.phone?["priority"] { next["priority"] = p }
                 }
                 if failed == nil && !next.isEmpty {
-                    let machine = next.removeValue(forKey: "machineId")
-                    if !next.isEmpty {
-                        let r = try await edit(work, e.collection, e.id, next, ctx, steps)
-                        if let code = r.code { failed = code } else if let root = r.root { work = root }
-                    }
-                    if failed == nil, let machine {
-                        let r = try await steps.rest("orderPatch", work, [.string(e.id), .object(["machineId": machine]),
-                                                                           .object(["nowMs": .number(now)])])
-                        if r.status != 200 { failed = string(object(r.body)?["code"]) ?? "machine_refused" }
-                        else if let s = r.store { work = s }
+                    if e.collection == "printLog" {
+                        let machine = next.removeValue(forKey: "machineId")
+                        if !next.isEmpty {
+                            let r = try await steps.jobEdit(work, e.id, next, ctx)
+                            if take(r) && r.changed { did += 1 }
+                        }
+                        if failed == nil, let machine {
+                            if take(try await steps.rest("orderPatch", work, [.string(e.id), .object(["machineId": machine]),
+                                                                               .object(["nowMs": .number(now)])])) { did += 1 }
+                        }
+                    } else if e.collection == "waitingList" {
+                        var body: [String: JSONValue] = ["status": next["status"] ?? (find(work, "waitingList", e.id)?.record["status"] ?? .null)]
+                        if let r = next["reminderDate"] { body["reminderDate"] = r }
+                        if take(try await steps.rest("waitingListPatch", work, [.string(e.id), .object(body),
+                                                                                .object(["nowMs": .number(now)])])) { did += 1 }
+                    } else if let at = find(work, e.collection, e.id) {
+                        var rec = at.record
+                        for (k, v) in next { if v == .null { rec.removeValue(forKey: k) } else { rec[k] = v } }
+                        var list = rows(work, e.collection)
+                        list[at.i] = .object(rec)
+                        work[e.collection] = .array(list)
+                        did += 1
                     }
                 }
             }
             if failed == nil, wantsStatus, let st = object(row["status"]), let to = string(st["phone"]) {
-                var c: [String: JSONValue] = ["nowMs": .number(now)]
-                c["today"] = today.map(JSONValue.string) ?? .null
-                let r = try await steps.rest("orderPatch", work, [.string(e.id), .object(["status": .string(to)]), .object(c)])
-                if r.status != 200 { failed = string(object(r.body)?["code"]) ?? "move_refused" }
-                else if let s = r.store { work = s }
+                let c: JSONValue = .object(["nowMs": .number(now), "today": today.map(JSONValue.string) ?? .null])
+                if take(try await steps.rest("orderPatch", work, [.string(e.id), .object(["status": .string(to)]), c])) { did += 1 }
             }
             if failed == nil, let payment {
                 let amount = jsNumber(payment["amount"])
-                let day = string(payment["day"]).flatMap {
-                    $0.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil ? $0 : nil
-                }
-                if e.collection != "printLog" || amount == nil || !(jsCents(amount!) > 0) || day == nil || payment["amount"] == nil {
+                let day = string(payment["day"]).flatMap { isDay($0) ? $0 : nil }
+                let liveRow = planRow(work, e, verdicts: Verdicts(), noPayments: noPayments)
+                var live = object(liveRow["payment"])
+                if live == nil, kind == "new" { live = object(row["payment"]) }
+                if e.collection != "printLog" || amount == nil || payment["amount"] == nil || !(cents(amount!) > 0) || day == nil {
                     failed = "payment_not_confirmed"
+                } else if live == nil || cents(amount!) > cents(jsNumber(live?["suggested"]) ?? 0) + 0.005 {
+                    failed = "payment_changed"
                 } else {
-                    let method = string(payment["method"]).flatMap { $0.isEmpty ? nil : $0 }
-                    let actor: JSONValue = .object(["device": device.map(JSONValue.string) ?? .null, "role": .string("owner")])
+                    let kept = find(work, "printLog", e.id).flatMap { string($0.record["paidAt"]) }
+                    let actor: JSONValue = .object(["device": hostDevice.map(JSONValue.string) ?? .null, "role": .string("owner")])
                     let r = try await steps.rest("orderPayment", work, [
                         .string(e.id),
-                        .object(["amount": .number(jsCents(amount!)), "method": method.map(JSONValue.string) ?? .null]),
+                        .object(["amount": .number(cents(amount!)), "method": nonEmpty(payment["method"]).map(JSONValue.string) ?? .null]),
                         .object(["nowMs": .number(now), "today": .string(day!), "rand": .string(String(n)), "actor": actor]),
                     ])
-                    if r.status != 200 { failed = string(object(r.body)?["code"]) ?? "payment_refused" }
-                    else if let s = r.store { work = s }
+                    if take(r) {
+                        did += 1
+                        work = stampPayment(work, e.id, kept: kept, day: day!, phoneDevice: device, approvedBy: approvedBy)
+                    }
                 }
             }
-            if let failed {
-                outcome["couldNotApply", default: []].append(e.key); lose(e, row, failed); continue
-            }
+            if failed == nil && did == 0 { failed = "nothing_to_take" }
+            if let failed { fail(failed); continue }
             book = work
             outcome["taken", default: []].append(e.key)
-            let shownPaths: [String] = {
-                if case .array(let a)? = row["fields"] { return a.compactMap { string(object($0)?["path"]) } }
-                return []
-            }()
-            let left = shownPaths.filter { !tickedFields.contains($0) }
+            let left = shown.compactMap { string($0["path"]) }.filter { !tickedFields.contains($0) }
             if !left.isEmpty || (row["status"] != .null && !wantsStatus) || (row["payment"] != .null && payment == nil) {
                 losses.append(.object(["key": .string(e.key), "collection": .string(e.collection), "id": .string(e.id),
                                        "reason": .string("partly_taken"), "fields": .array(left.map(JSONValue.string)),
                                        "phone": e.phone.map(JSONValue.object) ?? .null, "deleted": .bool(false),
                                        "title": row["title"] ?? .string("")]))
             }
+            if !got.isEmpty { effects.append((e.key, got)) }
         }
-        return Applied(root: book, outcome: outcome, losses: losses, effects: hostEffects(effects, notifyApps: notifyApps))
+        return Applied(root: book, outcome: outcome, losses: losses, effects: effects)
     }
 
-    /// Plain and tracked fields on one record: the customer first (its own
-    /// rule), then plain fields, then the tracked ones through the job edit rule.
-    static func edit(_ root: [String: JSONValue], _ collection: String, _ id: String,
-                     _ next: [String: JSONValue], _ ctx: Ctx, _ steps: Steps) async throws -> (root: [String: JSONValue]?, code: String?) {
-        var list = rows(root, collection)
-        guard let at = list.firstIndex(where: { idOf($0) == id }), var rec = object(list[at]) else { return (nil, "gone") }
-        let settings = object(root["settings"]) ?? [:]
-        if collection == "printLog", let to = next["clientId"] {
-            let r = try await steps.customer(.object(rec), string(to), rows(root, "clients"), settings, ctx)
-            guard r.ok, let after = object(r.order) else { return (nil, r.reason ?? "customer_locked") }
-            rec = after
+    /// After an imported payment: `paidAt` never moves BACKWARDS, and the audit
+    /// line says it was an import, the confirmed day, the phone and who approved it.
+    static func stampPayment(_ root: [String: JSONValue], _ id: String, kept: String?, day: String,
+                             phoneDevice: String?, approvedBy: String?) -> [String: JSONValue] {
+        guard let at = find(root, "printLog", id) else { return root }
+        var rec = at.record
+        if let kept, let now = string(rec["paidAt"]), String(kept.prefix(10)) > String(now.prefix(10)) {
+            rec["paidAt"] = .string(kept)
         }
-        var tracked: [String: JSONValue] = [:]
-        for (k, v) in next {
-            if collection == "printLog" && k == "clientId" { continue }
-            if collection == "printLog" && editRuleFields.contains(k) { tracked[k] = v }
-            else if v == .null { rec.removeValue(forKey: k) }
-            else { rec[k] = v }
+        if case .array(var audit)? = rec["paymentAudit"], let last = audit.last, case .object(var line) = last {
+            line["via"] = .string("import")
+            line["day"] = .string(day)
+            line["phoneDevice"] = phoneDevice.map(JSONValue.string) ?? .null
+            line["approvedBy"] = approvedBy.map(JSONValue.string) ?? .null
+            audit[audit.count - 1] = .object(line)
+            rec["paymentAudit"] = .array(audit)
         }
-        if !tracked.isEmpty {
-            guard let after = object(try await steps.tracked(.object(rec), tracked, settings, ctx)) else { return (nil, "rules_not_loaded") }
-            rec = after
-        }
-        list[at] = .object(rec)
         var out = root
-        out[collection] = .array(list)
-        return (out, nil)
+        var list = rows(root, "printLog")
+        list[at.i] = .object(rec)
+        out["printLog"] = .array(list)
+        return out
     }
 
     // MARK: - The decided stub, restores, pruning
 
-    /// Each taken key's rev in the book AS WRITTEN (null for a removal).
+    /// JSON with object keys sorted, as `canonical` in the lib.
+    static func canonical(_ v: JSONValue) -> String {
+        switch v {
+        case .null: return "null"
+        case .bool(let b): return b ? "true" : "false"
+        case .number(let n): return jsNumberText(n)
+        case .string(let s): return jsonString(s)
+        case .array(let a): return "[" + a.map(canonical).joined(separator: ",") + "]"
+        case .object(let o):
+            return "{" + o.keys.sorted(by: utf16Less).map { jsonString($0) + ":" + canonical(o[$0]!) }.joined(separator: ",") + "}"
+        }
+    }
+    /// A number as `JSON.stringify` writes it, for the values a book holds.
+    static func jsNumberText(_ n: Double) -> String {
+        if !n.isFinite { return "null" }
+        if n == n.rounded(), abs(n) < 1e21 { return String(format: "%.0f", n) }
+        var s = String(n)
+        if s.hasSuffix(".0") { s.removeLast(2) }
+        return s
+    }
+    /// A string as `JSON.stringify` writes it.
+    static func jsonString(_ s: String) -> String {
+        var out = "\""
+        for u in s.unicodeScalars {
+            switch u {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            case "\u{08}": out += "\\b"
+            case "\u{0C}": out += "\\f"
+            default:
+                if u.value < 0x20 { out += String(format: "\\u%04x", u.value) } else { out.unicodeScalars.append(u) }
+            }
+        }
+        return out + "\""
+    }
+
+    /// A short content fingerprint: FNV-1a over the UTF-16 units of canonical JSON, without `rev` and `updatedAt`.
+    public static func fingerprint(_ record: [String: JSONValue]) -> String {
+        var r = record
+        r.removeValue(forKey: "rev"); r.removeValue(forKey: "updatedAt")
+        var h: UInt32 = 0x811c9dc5
+        for u in canonical(.object(r)).utf16 { h ^= UInt32(u); h = h &* 0x01000193 }
+        let hex = String(h, radix: 16)
+        return String(repeating: "0", count: max(0, 8 - hex.count)) + hex
+    }
+
+    static func bookIdOf(_ root: [String: JSONValue]) -> String? { nonEmpty(object(root["settings"])?["bookId"]) }
+
+    /// Each taken key's rev and fingerprint in the book AS WRITTEN (null for a removal), and the book's id.
     public static func bookStamp(root: [String: JSONValue], taken: [String]) -> JSONValue {
         var revs: [String: JSONValue] = [:]
         for key in taken {
             guard let colon = key.firstIndex(of: ":") else { continue }
             let found = find(root, String(key[..<colon]), String(key[key.index(after: colon)...]))
-            revs[key] = found.map { .number(revOf(.object($0.record))) } ?? .null
+            revs[key] = found.map { .object(["rev": .number(revOf($0.record)), "fp": .string(fingerprint($0.record))]) } ?? .null
         }
-        let bookId = object(root["settings"]).flatMap { truthy($0["bookId"]) ? $0["bookId"] : nil } ?? .null
-        return .object(["bookId": bookId, "revs": .object(revs)])
+        return .object(["bookId": bookIdOf(root).map(JSONValue.string) ?? .null, "revs": .object(revs)])
     }
 
-    /// The book still holds what was taken. A restored book that lost it fails, and the request reopens.
-    public static func stampSurvives(root: [String: JSONValue], stamp: JSONValue?) -> Bool {
-        guard let revs = object(object(stamp)?["revs"]) else { return true }
-        for (key, rev) in revs {
+    /// A restore lost the decision: on the same book only, and only on evidence.
+    public static func stampLost(root: [String: JSONValue], stamp: JSONValue?) -> Bool {
+        guard let s = object(stamp), let revs = object(s["revs"]) else { return false }
+        if let mine = nonEmpty(s["bookId"]), let now = bookIdOf(root), mine != now { return false }
+        for (key, at) in revs {
             guard let colon = key.firstIndex(of: ":") else { continue }
             let found = find(root, String(key[..<colon]), String(key[key.index(after: colon)...]))
-            if rev == .null { if found != nil { return false }; continue }
-            guard let found, revOf(.object(found.record)) >= (jsNumber(rev) ?? 0) else { return false }
+            guard let a = object(at) else { if found != nil { return true }; continue }
+            guard let found else { continue }
+            let rev = revOf(found.record), was = jsNumber(a["rev"]) ?? 0
+            if rev < was { return true }
+            if rev == was && fingerprint(found.record) != string(a["fp"]) { return true }
         }
-        return true
+        return false
     }
 
     static func iso(_ ms: Double) -> String {
@@ -630,33 +747,32 @@ public enum ImportOnce {
 
     public static func stub(request: [String: JSONValue], outcome: [String: [String]], stamp: JSONValue?, now: Double) -> JSONValue {
         let list: (String) -> JSONValue = { .array((outcome[$0] ?? []).map(JSONValue.string)) }
-        return .object(["requestId": request["requestId"].flatMap { truthy($0) ? $0 : nil } ?? .null,
+        return .object(["requestId": nonEmpty(request["requestId"]).map(JSONValue.string) ?? .null,
                         "status": .string("decided"), "decidedAt": .string(iso(now)),
                         "taken": list("taken"), "declined": list("declined"), "stale": list("stale"),
                         "couldNotApply": list("couldNotApply"), "stamp": stamp ?? .null])
     }
 
-    /// One pass over the sidecar's entries (`{ request, stub, stampOkSince }`): reopen what a
-    /// restore lost, drop a full request 90 days after its stamp first held, drop a stub after a year.
+    /// One pass over the sidecar's entries — see `lib/import-once.js importPrune`.
     public static func prune(entries: [JSONValue], root: [String: JSONValue], now: Double) -> (entries: [JSONValue], reopened: [JSONValue]) {
         var out: [JSONValue] = []
         var reopened: [JSONValue] = []
         for e0 in entries {
             guard var e = object(e0) else { continue }
             guard let stub = object(e["stub"]), string(stub["status"]) == "decided" else { out.append(.object(e)); continue }
-            if let decided = msOf(stub["decidedAt"]), now - decided >= keepStubDays * msDay { continue }
-            if !stampSurvives(root: root, stamp: stub["stamp"]) {
-                let request = e["request"] ?? .null
-                let keysOnly = request == .null
+            guard let decided = msOf(stub["decidedAt"]), now - decided < keepStubDays * msDay else { continue }
+            if stampLost(root: root, stamp: stub["stamp"]) {
+                let keysOnly = (e["request"] ?? .null) == .null
                 reopened.append(.object(["requestId": stub["requestId"] ?? .null, "keysOnly": .bool(keysOnly)]))
+                var request: JSONValue = .null
+                if var r = object(e["request"]) { r["reopened"] = .bool(true); request = .object(r) }
                 var s = stub
                 s["status"] = .string("waiting"); s["reopened"] = .bool(true); s["keysOnly"] = .bool(keysOnly)
                 out.append(.object(["request": request, "stub": .object(s), "stampOkSince": .null]))
                 continue
             }
-            if e["stampOkSince"] == nil || e["stampOkSince"] == .null { e["stampOkSince"] = .number(now) }
-            if let since = jsNumber(e["stampOkSince"]), e["request"] != nil, e["request"] != .null,
-               now - since >= keepRequestDays * msDay {
+            if (e["stampOkSince"] ?? .null) == .null { e["stampOkSince"] = .number(now) }
+            if let since = jsNumber(e["stampOkSince"]), (e["request"] ?? .null) != .null, now - since >= keepRequestDays * msDay {
                 e["request"] = .null
             }
             out.append(.object(e))
@@ -671,5 +787,19 @@ public enum ImportOnce {
                               "taken": s["taken"] ?? .array([]), "declined": s["declined"] ?? .array([]),
                               "stale": s["stale"] ?? .array([]), "couldNotApply": s["couldNotApply"] ?? .array([]),
                               "decidedAt": s["decidedAt"] ?? .null]))
+    }
+
+    /// The requests' split: keys in UTF-16 order, at most `maxRecords` and
+    /// `maxBytes` (UTF-8 of each entry's JSON; key order does not change the length) a request.
+    public static func splitKeys(_ entries: [JSONValue], maxRecords: Int = 2000, maxBytes: Int = 4 * 1024 * 1024) -> [[JSONValue]] {
+        let sorted = entries.sorted { utf16Less(string(object($0)?["key"]) ?? "", string(object($1)?["key"]) ?? "") }
+        var out: [[JSONValue]] = [], cur: [JSONValue] = [], size = 0
+        for e in sorted {
+            let s = canonical(e).utf8.count
+            if !cur.isEmpty && (cur.count >= maxRecords || size + s > maxBytes) { out.append(cur); cur = []; size = 0 }
+            cur.append(e); size += s
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
     }
 }

@@ -14,7 +14,128 @@
       "waitingListHistory",
       "consumables"
     ],
-    "NEVER_OFFERED": [
+    "IMPORTABLE": {
+      "printLog": [
+        "clientId",
+        "project",
+        "price",
+        "discountPct",
+        "shippingCost",
+        "extraLines",
+        "dueDate",
+        "priorityLevel",
+        "notes",
+        "tags",
+        "internalNotes",
+        "invoiceNotes",
+        "courierName",
+        "trackingNumber",
+        "deliveryAddress",
+        "operatorId",
+        "nonBusiness",
+        "customData",
+        "machineId"
+      ],
+      "clients": [
+        "name",
+        "phone",
+        "email",
+        "address",
+        "city",
+        "company",
+        "notes",
+        "tags",
+        "whatsapp"
+      ],
+      "inventory": [
+        "material",
+        "brand",
+        "color",
+        "colour",
+        "cost",
+        "vendor",
+        "notes",
+        "materialType",
+        "lot",
+        "filament",
+        "reorderPoint",
+        "colourVariant",
+        "sku",
+        "printTemp",
+        "bedTemp",
+        "barcode"
+      ],
+      "waitingList": [
+        "status",
+        "reminderDate"
+      ],
+      "suppliers": [
+        "name",
+        "phone",
+        "email",
+        "website",
+        "notes",
+        "category",
+        "leadDays"
+      ],
+      "consumables": [
+        "name",
+        "unit",
+        "notes",
+        "reorderLevel",
+        "supplier",
+        "cost"
+      ]
+    },
+    "CREATABLE": [
+      "printLog",
+      "clients",
+      "inventory",
+      "waitingList",
+      "suppliers",
+      "consumables"
+    ],
+    "REMOVABLE": [
+      "printLog",
+      "clients",
+      "waitingList",
+      "suppliers",
+      "consumables"
+    ],
+    "PHONE_MONEY_FIELDS": {
+      "printLog": [
+        "price",
+        "discountPct",
+        "shippingCost",
+        "extraLines",
+        "nonBusiness"
+      ],
+      "inventory": [
+        "cost"
+      ],
+      "consumables": [
+        "cost"
+      ]
+    },
+    "STOCK_FIELDS": {
+      "inventory": [
+        "weight",
+        "weightRemaining",
+        "weightTotal",
+        "remaining",
+        "spoolWeight",
+        "usageHistory",
+        "used",
+        "usedWeight"
+      ],
+      "consumables": [
+        "stock",
+        "qty",
+        "quantity",
+        "usageHistory"
+      ]
+    },
+    "NEVER_SHOWN": [
       "id",
       "rev",
       "updatedAt",
@@ -23,83 +144,19 @@
       "paymentStatus",
       "paidAt",
       "paymentAudit",
-      "invoiceNum",
-      "invoiceNumber",
-      "invoiceParty",
-      "invoiceKind",
-      "voidedAt",
-      "creditedAt",
-      "creditNotes",
+      "paymentLog",
       "editHistory",
       "statusHistory",
-      "zatca",
-      "status"
+      "invoiceNum",
+      "invoiceNumber"
     ],
-    "PHONE_MONEY_FIELDS": {
-      "printLog": [
-        "price",
-        "discountPct",
-        "shippingCost",
-        "extraCharges",
-        "depositAmount",
-        "computedPrice",
-        "priceOverride",
-        "priceSource",
-        "vatRate",
-        "taxRate",
-        "paymentPlan"
-      ],
-      "expenses": [
-        "amount",
-        "vatAmount",
-        "total",
-        "vatRate",
-        "currency"
-      ],
-      "inventory": [
-        "cost",
-        "price",
-        "costPerKg"
-      ],
-      "consumables": [
-        "cost",
-        "unitCost"
-      ],
-      "suppliers": []
-    },
-    "EDIT_RULE_FIELDS": [
-      "price",
-      "dueDate",
-      "priorityLevel",
+    "JOB_SHOWN_ELSEWHERE": [
+      "status",
+      "machine",
       "priority",
-      "project"
+      "client"
     ],
-    "REPRICE_FIELDS": [
-      "discountPct",
-      "shippingCost",
-      "extraCharges",
-      "depositAmount",
-      "computedPrice",
-      "priceOverride",
-      "priceSource",
-      "vatRate",
-      "taxRate",
-      "paymentPlan"
-    ],
-    "STOCK_FIELDS": {
-      "inventory": [
-        "remaining",
-        "remainingWeight",
-        "weightRemaining",
-        "used",
-        "usedWeight"
-      ],
-      "consumables": [
-        "stock",
-        "qty",
-        "quantity"
-      ]
-    },
+    "MASK": "__KHAYT_MASKED__",
     "CUSTOMER_MESSAGES": [
       "email",
       "telegram",
@@ -119,7 +176,6 @@
       "name": "a payment is ADDED to the live total: Mac 700, owner types 40 → 740 (fields → status → payment)",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -196,7 +252,9 @@
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
         "requestId": "r1",
@@ -217,7 +275,6 @@
                 "mac": null,
                 "phone": "2026-12-09",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               },
@@ -226,7 +283,6 @@
                 "mac": null,
                 "phone": "call first",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               }
@@ -253,7 +309,6 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
             "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [
@@ -267,8 +322,6 @@
               "rev": 5,
               "clientId": "c1",
               "createdAt": "2026-11-20T10:00:00.000Z",
-              "notes": "call first",
-              "dueDate": "2026-12-09",
               "editHistory": [
                 {
                   "id": "imp-r1-1",
@@ -280,6 +333,8 @@
                   }
                 }
               ],
+              "notes": "call first",
+              "dueDate": "2026-12-09",
               "statusHistory": [
                 {
                   "status": "completed",
@@ -308,11 +363,15 @@
                 {
                   "id": "pay-1796461200000-1",
                   "at": "2026-12-05T09:00:00.000Z",
-                  "device": "phone-1",
+                  "device": "mac-1",
                   "role": "owner",
                   "added": 40,
                   "total": 740,
-                  "method": null
+                  "method": null,
+                  "via": "import",
+                  "day": "2026-12-02",
+                  "phoneDevice": "phone-1",
+                  "approvedBy": "owner-1"
                 }
               ]
             }
@@ -374,10 +433,9 @@
       }
     },
     {
-      "name": "more than is owed: over_balance, the key could not be applied, and its fields are put back",
+      "name": "more than the phone holds: payment_changed, and the ticked fields are put back",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -443,13 +501,16 @@
           "payment": {
             "amount": 400,
             "day": "2026-12-02"
-          }
+          },
+          "planRev": 5
         }
       },
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
         "requestId": "r2",
@@ -470,7 +531,6 @@
                 "mac": null,
                 "phone": "x",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               }
@@ -494,7 +554,6 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
             "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [
@@ -542,7 +601,7 @@
             "key": "printLog:o1",
             "collection": "printLog",
             "id": "o1",
-            "reason": "over_balance",
+            "reason": "payment_changed",
             "phone": {
               "id": "o1",
               "project": "Job o1",
@@ -563,10 +622,1763 @@
       }
     },
     {
+      "name": "more than is owed: over_balance from orderPayment, never capped",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 100,
+            "paidAmount": 90,
+            "paymentStatus": "partial",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r2b",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 100,
+              "paidAmount": 140,
+              "paymentStatus": "partial",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:o1": {
+          "payment": {
+            "amount": 50,
+            "day": "2026-12-02"
+          },
+          "planRev": 5
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r2b",
+        "rows": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "edit",
+            "title": "Job o1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": {
+              "phonePaid": 140,
+              "macPaid": 90,
+              "suggested": 50,
+              "day": null,
+              "entries": [],
+              "method": null
+            },
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 100,
+              "paidAmount": 90,
+              "paymentStatus": "partial",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [
+            "printLog:o1"
+          ]
+        },
+        "losses": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "reason": "over_balance",
+            "phone": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 100,
+              "paidAmount": 140,
+              "paymentStatus": "partial",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            },
+            "deleted": false,
+            "title": "Job o1"
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "a price below what was paid is refused by applyJobEdit: the 700 received stays",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 700,
+            "paymentStatus": "partial",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r3",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 500,
+              "paidAmount": 700,
+              "paymentStatus": "partial",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:o1": {
+          "fields": [
+            "price"
+          ],
+          "planRev": 5
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r3",
+        "rows": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "edit",
+            "title": "Job o1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "price",
+                "mac": 1000,
+                "phone": 500,
+                "money": true,
+                "takeable": true,
+                "block": null
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 700,
+              "paymentStatus": "partial",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [
+            "printLog:o1"
+          ]
+        },
+        "losses": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "reason": "paid_exceeds_price",
+            "phone": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 500,
+              "paidAmount": 700,
+              "paymentStatus": "partial",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            },
+            "deleted": false,
+            "title": "Job o1"
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "a discount re-prices the job forward through applyJobEdit",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r4",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "discountPct": 10
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:o1": {
+          "fields": [
+            "discountPct"
+          ],
+          "planRev": 5
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r4",
+        "rows": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "edit",
+            "title": "Job o1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "discountPct",
+                "mac": null,
+                "phone": 10,
+                "money": true,
+                "takeable": true,
+                "block": null
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 900,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "editHistory": [
+                {
+                  "id": "imp-r4-1",
+                  "at": "2026-12-05T09:00:00.000Z",
+                  "fields": {
+                    "discountPct": {
+                      "to": 10
+                    }
+                  }
+                }
+              ],
+              "discountPct": 10,
+              "priceBeforeDiscount": 1000,
+              "shippingCost": 0
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [
+            "printLog:o1"
+          ],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": []
+        },
+        "losses": [],
+        "effects": []
+      }
+    },
+    {
+      "name": "a job reported to ZATCA: its money does not move",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z",
+            "zatcaStatus": "reported",
+            "zatcaUuid": "u-1",
+            "invoiceNum": "INV-2026-0007"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r5",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "zatcaStatus": "reported",
+              "zatcaUuid": "u-1",
+              "invoiceNum": "INV-2026-0007",
+              "shippingCost": 30
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:o1": {
+          "fields": [
+            "shippingCost"
+          ],
+          "planRev": 5
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r5",
+        "rows": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "edit",
+            "title": "Job o1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "shippingCost",
+                "mac": null,
+                "phone": 30,
+                "money": true,
+                "takeable": true,
+                "block": null
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "zatcaStatus": "reported",
+              "zatcaUuid": "u-1",
+              "invoiceNum": "INV-2026-0007"
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [
+            "printLog:o1"
+          ]
+        },
+        "losses": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "reason": "zatca",
+            "phone": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "zatcaStatus": "reported",
+              "zatcaUuid": "u-1",
+              "invoiceNum": "INV-2026-0007",
+              "shippingCost": 30
+            },
+            "deleted": false,
+            "title": "Job o1"
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "not on the allowlist: shown, never taken (gift card, carry, payment log, instalments)",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r6",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "giftCardDiscount": 200,
+              "carriedFrom": {
+                "amount": 50
+              },
+              "paymentLog": [
+                {
+                  "amount": 9
+                }
+              ],
+              "instalments": [
+                1
+              ]
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:o1": {
+          "fields": [
+            "giftCardDiscount"
+          ],
+          "planRev": 5
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r6",
+        "rows": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "edit",
+            "title": "Job o1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "carriedFrom",
+                "mac": null,
+                "phone": {
+                  "amount": 50
+                },
+                "money": false,
+                "takeable": false,
+                "block": "not_importable"
+              },
+              {
+                "path": "giftCardDiscount",
+                "mac": null,
+                "phone": 200,
+                "money": false,
+                "takeable": false,
+                "block": "not_importable"
+              },
+              {
+                "path": "instalments",
+                "mac": null,
+                "phone": [
+                  1
+                ],
+                "money": false,
+                "takeable": false,
+                "block": "not_importable"
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [
+            "printLog:o1"
+          ]
+        },
+        "losses": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "reason": "not_importable",
+            "phone": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "giftCardDiscount": 200,
+              "carriedFrom": {
+                "amount": 50
+              },
+              "paymentLog": [
+                {
+                  "amount": 9
+                }
+              ],
+              "instalments": [
+                1
+              ]
+            },
+            "deleted": false,
+            "title": "Job o1"
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "a spool's weight is stock: information only; its colour is taken",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [
+          {
+            "id": "s1",
+            "material": "PLA",
+            "color": "black",
+            "weight": 520,
+            "rev": 3
+          }
+        ],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r7",
+        "deltas": [
+          {
+            "collection": "inventory",
+            "record": {
+              "id": "s1",
+              "material": "PLA",
+              "color": "jet black",
+              "weight": 400,
+              "rev": 3
+            },
+            "baseRev": 3
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "inventory:s1": {
+          "fields": [
+            "color",
+            "weight"
+          ],
+          "planRev": 3
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r7",
+        "rows": [
+          {
+            "key": "inventory:s1",
+            "collection": "inventory",
+            "id": "s1",
+            "kind": "edit",
+            "title": "",
+            "macRev": 3,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "color",
+                "mac": "black",
+                "phone": "jet black",
+                "money": false,
+                "takeable": true,
+                "block": null
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [
+              {
+                "path": "weight",
+                "mac": 520,
+                "phone": 400
+              }
+            ],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [
+            {
+              "id": "s1",
+              "material": "PLA",
+              "color": "jet black",
+              "weight": 520,
+              "rev": 3
+            }
+          ],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [
+            "inventory:s1"
+          ],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": []
+        },
+        "losses": [],
+        "effects": []
+      }
+    },
+    {
+      "name": "expenses wait for the filed-period rules: shown, not taken",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [
+          {
+            "id": "e1",
+            "amount": 50,
+            "date": "2026-11-02",
+            "rev": 1
+          }
+        ],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r8",
+        "deltas": [
+          {
+            "collection": "expenses",
+            "record": {
+              "id": "e1",
+              "amount": 60,
+              "date": "2026-11-02",
+              "rev": 1
+            },
+            "baseRev": 1
+          },
+          {
+            "collection": "expenses",
+            "record": {
+              "id": "e2",
+              "amount": 9,
+              "date": "2026-12-01"
+            }
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "expenses:e1": {
+          "fields": [
+            "amount"
+          ],
+          "planRev": 1
+        },
+        "expenses:e2": {
+          "create": true
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r8",
+        "rows": [
+          {
+            "key": "expenses:e1",
+            "collection": "expenses",
+            "id": "e1",
+            "kind": "edit",
+            "title": "",
+            "macRev": 1,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": "expense_on_mac",
+            "defaultTick": false
+          },
+          {
+            "key": "expenses:e2",
+            "collection": "expenses",
+            "id": "e2",
+            "kind": "new",
+            "title": "",
+            "macRev": null,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": "expense_on_mac",
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [
+            {
+              "id": "e1",
+              "amount": 50,
+              "date": "2026-11-02",
+              "rev": 1
+            }
+          ],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [
+            "expenses:e1",
+            "expenses:e2"
+          ]
+        },
+        "losses": [
+          {
+            "key": "expenses:e1",
+            "collection": "expenses",
+            "id": "e1",
+            "reason": "expense_on_mac",
+            "phone": {
+              "id": "e1",
+              "amount": 60,
+              "date": "2026-11-02",
+              "rev": 1
+            },
+            "deleted": false,
+            "title": ""
+          },
+          {
+            "key": "expenses:e2",
+            "collection": "expenses",
+            "id": "e2",
+            "reason": "expense_on_mac",
+            "phone": {
+              "id": "e2",
+              "amount": 9,
+              "date": "2026-12-01"
+            },
+            "deleted": false,
+            "title": ""
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "a new finished job: created pending (numbered there), its stage an ordinary move; paid only as a payment",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [
+          {
+            "id": "s1",
+            "material": "PLA",
+            "color": "black",
+            "weight": 1000,
+            "rev": 3
+          }
+        ],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r9",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "n1",
+              "project": "Job n1",
+              "status": "completed",
+              "price": 1000,
+              "paidAmount": 300,
+              "paymentStatus": "partial",
+              "rev": 1,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "materialDeducted": true,
+              "giftCardDiscount": 50,
+              "creditNotes": [
+                {
+                  "id": "x"
+                }
+              ],
+              "zatcaUuid": "z",
+              "invoiceKind": "simplified",
+              "parts": [
+                {
+                  "id": "PRT-arm",
+                  "name": "Arm",
+                  "filamentId": "s1",
+                  "printWeight": 40,
+                  "qty": 1,
+                  "material": "PLA"
+                }
+              ]
+            }
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:n1": {
+          "create": true,
+          "status": true,
+          "payment": {
+            "amount": 300,
+            "day": "2026-12-01"
+          }
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r9",
+        "rows": [
+          {
+            "key": "printLog:n1",
+            "collection": "printLog",
+            "id": "n1",
+            "kind": "new",
+            "title": "Job n1",
+            "macRev": null,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": {
+              "mac": "pending",
+              "phone": "completed"
+            },
+            "payment": {
+              "phonePaid": 300,
+              "macPaid": 0,
+              "suggested": 300,
+              "day": null,
+              "entries": [],
+              "method": null
+            },
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001",
+            "invNumNext": 2,
+            "invNumYear": 2026
+          },
+          "printLog": [
+            {
+              "id": "n1",
+              "jobNumber": "INV-2026-0001",
+              "invoiceNum": "INV-2026-0001",
+              "invoiceNumber": "INV-2026-0001",
+              "date": "2026-12-05",
+              "timestamp": "2026-12-05T09:00:00.000Z",
+              "project": "Job n1",
+              "clientId": "c1",
+              "productId": null,
+              "material": "PLA",
+              "printTime": 0,
+              "price": 1000,
+              "discountPct": 0,
+              "priceBeforeDiscount": null,
+              "computedPrice": 0,
+              "priceSource": "override",
+              "priceOverride": 1000,
+              "shippingCost": 0,
+              "deliveredAt": null,
+              "carrier": null,
+              "trackingNumber": null,
+              "labelUrl": null,
+              "shippedAt": null,
+              "shippingStatus": null,
+              "shippingHistory": [],
+              "shippingService": null,
+              "shipmentMeta": null,
+              "attachedFiles": [],
+              "status": "completed",
+              "statusHistory": [
+                {
+                  "status": "pending",
+                  "at": "2026-12-05T09:00:00.000Z"
+                },
+                {
+                  "status": "completed",
+                  "at": "2026-12-05T09:00:00.000Z"
+                }
+              ],
+              "queuePos": 1,
+              "machineId": null,
+              "materialDeducted": false,
+              "depositAmount": 0,
+              "paymentStatus": "partial",
+              "paidAmount": 300,
+              "paymentMethod": null,
+              "paidAt": "2026-12-01",
+              "notes": "",
+              "internalNotes": "",
+              "invoiceNotes": "",
+              "clientRef": null,
+              "tags": [],
+              "dueDate": null,
+              "priority": false,
+              "printPhotos": [],
+              "parts": [
+                {
+                  "id": "PRT-arm",
+                  "name": "Arm",
+                  "filamentId": "s1",
+                  "printWeight": 40,
+                  "qty": 1,
+                  "material": "PLA",
+                  "partStatus": "pending"
+                }
+              ],
+              "components": [],
+              "assemblyQty": 1,
+              "actualPrintTime": null,
+              "actualWeight": null,
+              "quoteSentAt": null,
+              "rushFeeAmount": 0,
+              "quoteExpiresAt": null,
+              "quoteAcceptedAt": null,
+              "invoiceBuyer": {
+                "cr": "",
+                "vat": ""
+              },
+              "client": "Nora",
+              "machine": null,
+              "completedAt": "2026-12-05T09:00:00.000Z",
+              "costBasis": 0,
+              "paidGross": true,
+              "paymentLog": [
+                {
+                  "at": "2026-12-01",
+                  "amount": 300,
+                  "method": null
+                }
+              ],
+              "paymentAudit": [
+                {
+                  "id": "pay-1796461200000-1",
+                  "at": "2026-12-05T09:00:00.000Z",
+                  "device": "mac-1",
+                  "role": "owner",
+                  "added": 300,
+                  "total": 300,
+                  "method": null,
+                  "via": "import",
+                  "day": "2026-12-01",
+                  "phoneDevice": "phone-1",
+                  "approvedBy": "owner-1"
+                }
+              ]
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [
+            {
+              "id": "s1",
+              "material": "PLA",
+              "color": "black",
+              "weight": 1000,
+              "rev": 3
+            }
+          ],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [
+            "printLog:n1"
+          ],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": []
+        },
+        "losses": [],
+        "effects": [
+          {
+            "key": "printLog:n1",
+            "type": "deduct_filament"
+          },
+          {
+            "key": "printLog:n1",
+            "type": "deduct_packaging"
+          },
+          {
+            "key": "printLog:n1",
+            "type": "tier_check"
+          },
+          {
+            "key": "printLog:n1",
+            "type": "export_status_page"
+          },
+          {
+            "key": "printLog:n1",
+            "type": "republish_portal"
+          },
+          {
+            "key": "printLog:n1",
+            "type": "accounting"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a quote accepted in an import is numbered inside the write",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "q1",
+            "project": "Job q1",
+            "status": "quote",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r10",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "q1",
+              "project": "Job q1",
+              "status": "pending",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:q1": {
+          "status": true,
+          "planRev": 5
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r10",
+        "rows": [
+          {
+            "key": "printLog:q1",
+            "collection": "printLog",
+            "id": "q1",
+            "kind": "edit",
+            "title": "Job q1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": {
+              "mac": "quote",
+              "phone": "pending"
+            },
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001",
+            "invNumNext": 2,
+            "invNumYear": 2026
+          },
+          "printLog": [
+            {
+              "id": "q1",
+              "project": "Job q1",
+              "status": "pending",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "invoiceNum": "INV-2026-0001",
+              "invoiceNumber": "INV-2026-0001",
+              "invoiceBuyer": {
+                "cr": "",
+                "vat": ""
+              },
+              "quoteAcceptedAt": "2026-12-05",
+              "statusHistory": [
+                {
+                  "status": "pending",
+                  "at": "2026-12-05T09:00:00.000Z"
+                }
+              ]
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [
+            "printLog:q1"
+          ],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": []
+        },
+        "losses": [],
+        "effects": [
+          {
+            "key": "printLog:q1",
+            "type": "activity_log",
+            "text": "q1 → pending"
+          },
+          {
+            "key": "printLog:q1",
+            "type": "export_status_page"
+          },
+          {
+            "key": "printLog:q1",
+            "type": "republish_portal"
+          }
+        ]
+      }
+    },
+    {
       "name": "nothing ticked: declined, and stale when the phone says its copy is older",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -613,7 +2425,7 @@
         ]
       },
       "request": {
-        "requestId": "r3",
+        "requestId": "r11",
         "deltas": [
           {
             "collection": "printLog",
@@ -655,10 +2467,12 @@
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
-        "requestId": "r3",
+        "requestId": "r11",
         "rows": [
           {
             "key": "printLog:o1",
@@ -676,7 +2490,6 @@
                 "mac": null,
                 "phone": "a",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               }
@@ -704,7 +2517,6 @@
                 "mac": null,
                 "phone": "b",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               }
@@ -721,7 +2533,6 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
             "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [
@@ -823,328 +2634,9 @@
       }
     },
     {
-      "name": "a new customer: ticked by default; one that may already exist is not",
+      "name": "planRev is required for a record the book holds",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
-          "bookId": "00000000-0000-4000-8000-000000000001"
-        },
-        "printLog": [],
-        "clients": [
-          {
-            "id": "c1",
-            "name": "Nora",
-            "phone": "+966 50 123 4567",
-            "rev": 2
-          }
-        ],
-        "inventory": [],
-        "expenses": [],
-        "waitingList": [],
-        "machines": [
-          {
-            "id": "m1",
-            "name": "Core One",
-            "rev": 1
-          }
-        ]
-      },
-      "request": {
-        "requestId": "r4",
-        "deltas": [
-          {
-            "collection": "clients",
-            "record": {
-              "id": "c2",
-              "name": "Acme Robotics",
-              "phone": "0501112222"
-            }
-          },
-          {
-            "collection": "clients",
-            "record": {
-              "id": "c3",
-              "name": "nora ",
-              "phone": ""
-            }
-          }
-        ],
-        "tombstones": [],
-        "names": {}
-      },
-      "ticks": {
-        "clients:c2": {
-          "create": true
-        }
-      },
-      "opts": {
-        "now": 1796461200000,
-        "today": "2026-12-05",
-        "device": "phone-1"
-      },
-      "plan": {
-        "requestId": "r4",
-        "rows": [
-          {
-            "key": "clients:c2",
-            "collection": "clients",
-            "id": "c2",
-            "kind": "new",
-            "title": "Acme Robotics",
-            "macRev": null,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": null,
-            "defaultTick": true
-          },
-          {
-            "key": "clients:c3",
-            "collection": "clients",
-            "id": "c3",
-            "kind": "new",
-            "title": "nora ",
-            "macRev": null,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": "c1",
-            "untakeable": null,
-            "defaultTick": false
-          }
-        ]
-      },
-      "out": {
-        "root": {
-          "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001"
-          },
-          "printLog": [],
-          "clients": [
-            {
-              "id": "c1",
-              "name": "Nora",
-              "phone": "+966 50 123 4567",
-              "rev": 2
-            },
-            {
-              "id": "c2",
-              "name": "Acme Robotics",
-              "phone": "0501112222"
-            }
-          ],
-          "inventory": [],
-          "expenses": [],
-          "waitingList": [],
-          "machines": [
-            {
-              "id": "m1",
-              "name": "Core One",
-              "rev": 1
-            }
-          ]
-        },
-        "outcome": {
-          "taken": [
-            "clients:c2"
-          ],
-          "declined": [
-            "clients:c3"
-          ],
-          "stale": [],
-          "couldNotApply": []
-        },
-        "losses": [
-          {
-            "key": "clients:c3",
-            "collection": "clients",
-            "id": "c3",
-            "reason": "declined",
-            "phone": {
-              "id": "c3",
-              "name": "nora ",
-              "phone": ""
-            },
-            "deleted": false,
-            "title": "nora "
-          }
-        ],
-        "effects": []
-      }
-    },
-    {
-      "name": "a new job with a price: unticked by default; created without the phone's paid total",
-      "root": {
-        "settings": {
-          "invoiceNumberNext": 1,
-          "bookId": "00000000-0000-4000-8000-000000000001"
-        },
-        "printLog": [],
-        "clients": [
-          {
-            "id": "c1",
-            "name": "Nora",
-            "phone": "+966 50 123 4567",
-            "rev": 2
-          }
-        ],
-        "inventory": [],
-        "expenses": [],
-        "waitingList": [],
-        "machines": [
-          {
-            "id": "m1",
-            "name": "Core One",
-            "rev": 1
-          }
-        ]
-      },
-      "request": {
-        "requestId": "r5",
-        "deltas": [
-          {
-            "collection": "printLog",
-            "record": {
-              "id": "n1",
-              "project": "Job n1",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 300,
-              "paymentStatus": "partial",
-              "rev": 1,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z",
-              "paidAt": "2026-12-01"
-            }
-          }
-        ],
-        "tombstones": [],
-        "names": {}
-      },
-      "ticks": {
-        "printLog:n1": {
-          "create": true
-        }
-      },
-      "opts": {
-        "now": 1796461200000,
-        "today": "2026-12-05",
-        "device": "phone-1"
-      },
-      "plan": {
-        "requestId": "r5",
-        "rows": [
-          {
-            "key": "printLog:n1",
-            "collection": "printLog",
-            "id": "n1",
-            "kind": "new",
-            "title": "Job n1",
-            "macRev": null,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": {
-              "phonePaid": 300,
-              "macPaid": 0,
-              "suggested": 300,
-              "day": "2026-12-01",
-              "entries": [],
-              "method": null
-            },
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": null,
-            "defaultTick": false
-          }
-        ]
-      },
-      "out": {
-        "root": {
-          "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001"
-          },
-          "printLog": [
-            {
-              "id": "n1",
-              "project": "Job n1",
-              "status": "printing",
-              "price": 1000,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            }
-          ],
-          "clients": [
-            {
-              "id": "c1",
-              "name": "Nora",
-              "phone": "+966 50 123 4567",
-              "rev": 2
-            }
-          ],
-          "inventory": [],
-          "expenses": [],
-          "waitingList": [],
-          "machines": [
-            {
-              "id": "m1",
-              "name": "Core One",
-              "rev": 1
-            }
-          ]
-        },
-        "outcome": {
-          "taken": [
-            "printLog:n1"
-          ],
-          "declined": [],
-          "stale": [],
-          "couldNotApply": []
-        },
-        "losses": [
-          {
-            "key": "printLog:n1",
-            "collection": "printLog",
-            "id": "n1",
-            "reason": "partly_taken",
-            "fields": [],
-            "phone": {
-              "id": "n1",
-              "project": "Job n1",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 300,
-              "paymentStatus": "partial",
-              "rev": 1,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z",
-              "paidAt": "2026-12-01"
-            },
-            "deleted": false,
-            "title": "Job n1"
-          }
-        ],
-        "effects": []
-      }
-    },
-    {
-      "name": "deletions: a paid job cannot be removed; a waiting-list entry can; a customer with jobs cannot",
-      "root": {
-        "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -1153,8 +2645,8 @@
             "project": "Job o1",
             "status": "printing",
             "price": 1000,
-            "paidAmount": 100,
-            "paymentStatus": "partial",
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
             "rev": 5,
             "clientId": "c1",
             "createdAt": "2026-11-20T10:00:00.000Z"
@@ -1170,221 +2662,6 @@
         ],
         "inventory": [],
         "expenses": [],
-        "waitingList": [
-          {
-            "id": "w1",
-            "name": "Enquiry",
-            "rev": 1
-          }
-        ],
-        "machines": [
-          {
-            "id": "m1",
-            "name": "Core One",
-            "rev": 1
-          }
-        ]
-      },
-      "request": {
-        "requestId": "r6",
-        "deltas": [],
-        "tombstones": [
-          {
-            "collection": "printLog",
-            "id": "o1",
-            "baseRev": 5
-          },
-          {
-            "collection": "waitingList",
-            "id": "w1",
-            "baseRev": 1
-          },
-          {
-            "collection": "clients",
-            "id": "c1",
-            "baseRev": 2
-          }
-        ],
-        "names": {}
-      },
-      "ticks": {
-        "printLog:o1": {
-          "remove": true
-        },
-        "waitingList:w1": {
-          "remove": true
-        },
-        "clients:c1": {
-          "remove": true
-        }
-      },
-      "opts": {
-        "now": 1796461200000,
-        "today": "2026-12-05",
-        "device": "phone-1"
-      },
-      "plan": {
-        "requestId": "r6",
-        "rows": [
-          {
-            "key": "clients:c1",
-            "collection": "clients",
-            "id": "c1",
-            "kind": "delete",
-            "title": "Nora",
-            "macRev": 2,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": "has_jobs",
-            "defaultTick": false
-          },
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "kind": "delete",
-            "title": "Job o1",
-            "macRev": 5,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": "has_payments",
-            "defaultTick": false
-          },
-          {
-            "key": "waitingList:w1",
-            "collection": "waitingList",
-            "id": "w1",
-            "kind": "delete",
-            "title": "Enquiry",
-            "macRev": 1,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": null,
-            "defaultTick": false
-          }
-        ]
-      },
-      "out": {
-        "root": {
-          "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001"
-          },
-          "printLog": [
-            {
-              "id": "o1",
-              "project": "Job o1",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 100,
-              "paymentStatus": "partial",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            }
-          ],
-          "clients": [
-            {
-              "id": "c1",
-              "name": "Nora",
-              "phone": "+966 50 123 4567",
-              "rev": 2
-            }
-          ],
-          "inventory": [],
-          "expenses": [],
-          "waitingList": [],
-          "machines": [
-            {
-              "id": "m1",
-              "name": "Core One",
-              "rev": 1
-            }
-          ]
-        },
-        "outcome": {
-          "taken": [
-            "waitingList:w1"
-          ],
-          "declined": [],
-          "stale": [],
-          "couldNotApply": [
-            "clients:c1",
-            "printLog:o1"
-          ]
-        },
-        "losses": [
-          {
-            "key": "clients:c1",
-            "collection": "clients",
-            "id": "c1",
-            "reason": "has_jobs",
-            "phone": null,
-            "deleted": true,
-            "title": "Nora"
-          },
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "reason": "has_payments",
-            "phone": null,
-            "deleted": true,
-            "title": "Job o1"
-          }
-        ],
-        "effects": []
-      }
-    },
-    {
-      "name": "a discount re-prices the job on the Mac: shown, not taken",
-      "root": {
-        "settings": {
-          "invoiceNumberNext": 1,
-          "bookId": "00000000-0000-4000-8000-000000000001"
-        },
-        "printLog": [
-          {
-            "id": "o1",
-            "project": "Job o1",
-            "status": "printing",
-            "price": 1000,
-            "paidAmount": 0,
-            "paymentStatus": "unpaid",
-            "rev": 5,
-            "clientId": "c1",
-            "createdAt": "2026-11-20T10:00:00.000Z",
-            "discountPct": 0
-          }
-        ],
-        "clients": [
-          {
-            "id": "c1",
-            "name": "Nora",
-            "phone": "+966 50 123 4567",
-            "rev": 2
-          }
-        ],
-        "inventory": [],
-        "expenses": [],
         "waitingList": [],
         "machines": [
           {
@@ -1395,7 +2672,7 @@
         ]
       },
       "request": {
-        "requestId": "r7",
+        "requestId": "r12",
         "deltas": [
           {
             "collection": "printLog",
@@ -1409,7 +2686,7 @@
               "rev": 5,
               "clientId": "c1",
               "createdAt": "2026-11-20T10:00:00.000Z",
-              "discountPct": 10
+              "notes": "n"
             },
             "baseRev": 5
           }
@@ -1420,17 +2697,19 @@
       "ticks": {
         "printLog:o1": {
           "fields": [
-            "discountPct"
+            "notes"
           ]
         }
       },
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
-        "requestId": "r7",
+        "requestId": "r12",
         "rows": [
           {
             "key": "printLog:o1",
@@ -1444,13 +2723,12 @@
             "stale": false,
             "fields": [
               {
-                "path": "discountPct",
-                "mac": 0,
-                "phone": 10,
-                "money": true,
-                "stock": false,
-                "takeable": false,
-                "block": "reprices_on_mac"
+                "path": "notes",
+                "mac": null,
+                "phone": "n",
+                "money": false,
+                "takeable": true,
+                "block": null
               }
             ],
             "status": null,
@@ -1465,7 +2743,6 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
             "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [
@@ -1478,8 +2755,7 @@
               "paymentStatus": "unpaid",
               "rev": 5,
               "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z",
-              "discountPct": 0
+              "createdAt": "2026-11-20T10:00:00.000Z"
             }
           ],
           "clients": [
@@ -1514,7 +2790,7 @@
             "key": "printLog:o1",
             "collection": "printLog",
             "id": "o1",
-            "reason": "reprices_on_mac",
+            "reason": "plan_required",
             "phone": {
               "id": "o1",
               "project": "Job o1",
@@ -1525,7 +2801,7 @@
               "rev": 5,
               "clientId": "c1",
               "createdAt": "2026-11-20T10:00:00.000Z",
-              "discountPct": 10
+              "notes": "n"
             },
             "deleted": false,
             "title": "Job o1"
@@ -1535,161 +2811,9 @@
       }
     },
     {
-      "name": "stock is information only: never a field to take",
-      "root": {
-        "settings": {
-          "invoiceNumberNext": 1,
-          "bookId": "00000000-0000-4000-8000-000000000001"
-        },
-        "printLog": [],
-        "clients": [
-          {
-            "id": "c1",
-            "name": "Nora",
-            "phone": "+966 50 123 4567",
-            "rev": 2
-          }
-        ],
-        "inventory": [
-          {
-            "id": "s1",
-            "name": "PLA Black",
-            "remaining": 520,
-            "color": "black",
-            "rev": 3
-          }
-        ],
-        "expenses": [],
-        "waitingList": [],
-        "machines": [
-          {
-            "id": "m1",
-            "name": "Core One",
-            "rev": 1
-          }
-        ]
-      },
-      "request": {
-        "requestId": "r8",
-        "deltas": [
-          {
-            "collection": "inventory",
-            "record": {
-              "id": "s1",
-              "name": "PLA Black",
-              "remaining": 400,
-              "color": "jet black",
-              "rev": 3
-            },
-            "baseRev": 3
-          }
-        ],
-        "tombstones": [],
-        "names": {}
-      },
-      "ticks": {
-        "inventory:s1": {
-          "fields": [
-            "color",
-            "remaining"
-          ]
-        }
-      },
-      "opts": {
-        "now": 1796461200000,
-        "today": "2026-12-05",
-        "device": "phone-1"
-      },
-      "plan": {
-        "requestId": "r8",
-        "rows": [
-          {
-            "key": "inventory:s1",
-            "collection": "inventory",
-            "id": "s1",
-            "kind": "edit",
-            "title": "PLA Black",
-            "macRev": 3,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [
-              {
-                "path": "color",
-                "mac": "black",
-                "phone": "jet black",
-                "money": false,
-                "stock": false,
-                "takeable": true,
-                "block": null
-              }
-            ],
-            "status": null,
-            "payment": null,
-            "stock": [
-              {
-                "path": "remaining",
-                "mac": 520,
-                "phone": 400
-              }
-            ],
-            "maybeDuplicateOf": null,
-            "untakeable": null,
-            "defaultTick": false
-          }
-        ]
-      },
-      "out": {
-        "root": {
-          "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001"
-          },
-          "printLog": [],
-          "clients": [
-            {
-              "id": "c1",
-              "name": "Nora",
-              "phone": "+966 50 123 4567",
-              "rev": 2
-            }
-          ],
-          "inventory": [
-            {
-              "id": "s1",
-              "name": "PLA Black",
-              "remaining": 520,
-              "color": "jet black",
-              "rev": 3
-            }
-          ],
-          "expenses": [],
-          "waitingList": [],
-          "machines": [
-            {
-              "id": "m1",
-              "name": "Core One",
-              "rev": 1
-            }
-          ]
-        },
-        "outcome": {
-          "taken": [
-            "inventory:s1"
-          ],
-          "declined": [],
-          "stale": [],
-          "couldNotApply": []
-        },
-        "losses": [],
-        "effects": []
-      }
-    },
-    {
       "name": "the record moved while the sheet was open: never forced",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -1725,7 +2849,7 @@
         ]
       },
       "request": {
-        "requestId": "r9",
+        "requestId": "r13",
         "deltas": [
           {
             "collection": "printLog",
@@ -1758,10 +2882,12 @@
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
-        "requestId": "r9",
+        "requestId": "r13",
         "rows": [
           {
             "key": "printLog:o1",
@@ -1779,7 +2905,6 @@
                 "mac": null,
                 "phone": "n",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               }
@@ -1796,7 +2921,6 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
             "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [
@@ -1865,10 +2989,612 @@
       }
     },
     {
-      "name": "a collection a phone may not write: untakeable",
+      "name": "ticks that change nothing are never \"taken\"",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r14",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "notes": "n"
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:o1": {
+          "fields": [
+            "paidAmount"
+          ],
+          "create": true,
+          "planRev": 5
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r14",
+        "rows": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "edit",
+            "title": "Job o1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "notes",
+                "mac": null,
+                "phone": "n",
+                "money": false,
+                "takeable": true,
+                "block": null
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [
+            "printLog:o1"
+          ]
+        },
+        "losses": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "reason": "nothing_to_take",
+            "phone": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "notes": "n"
+            },
+            "deleted": false,
+            "title": "Job o1"
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "removals by record-delete: a paid job and a customer with jobs stay; an unpaid job goes; a waiting-list entry goes",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 100,
+            "paymentStatus": "partial",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          },
+          {
+            "id": "o2",
+            "project": "Job o2",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [
+          {
+            "id": "w1",
+            "name": "Enquiry",
+            "rev": 1
+          }
+        ],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ],
+        "wasteLog": [
+          {
+            "id": "wl1",
+            "orderId": "o2",
+            "grams": 5
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r15",
+        "deltas": [],
+        "tombstones": [
+          {
+            "collection": "printLog",
+            "id": "o1",
+            "baseRev": 5
+          },
+          {
+            "collection": "printLog",
+            "id": "o2",
+            "baseRev": 5
+          },
+          {
+            "collection": "waitingList",
+            "id": "w1",
+            "baseRev": 1
+          },
+          {
+            "collection": "clients",
+            "id": "c1",
+            "baseRev": 2
+          }
+        ],
+        "names": {}
+      },
+      "ticks": {
+        "printLog:o1": {
+          "remove": true,
+          "planRev": 5
+        },
+        "printLog:o2": {
+          "remove": true,
+          "planRev": 5
+        },
+        "waitingList:w1": {
+          "remove": true,
+          "planRev": 1
+        },
+        "clients:c1": {
+          "remove": true,
+          "planRev": 2
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r15",
+        "rows": [
+          {
+            "key": "clients:c1",
+            "collection": "clients",
+            "id": "c1",
+            "kind": "delete",
+            "title": "Nora",
+            "macRev": 2,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": "has_jobs",
+            "defaultTick": false
+          },
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "delete",
+            "title": "Job o1",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": "paid",
+            "defaultTick": false
+          },
+          {
+            "key": "printLog:o2",
+            "collection": "printLog",
+            "id": "o2",
+            "kind": "delete",
+            "title": "Job o2",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          },
+          {
+            "key": "waitingList:w1",
+            "collection": "waitingList",
+            "id": "w1",
+            "kind": "delete",
+            "title": "Enquiry",
+            "macRev": 1,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 100,
+              "paymentStatus": "partial",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ],
+          "wasteLog": [
+            {
+              "id": "wl1",
+              "orderId": null,
+              "grams": 5
+            }
+          ],
+          "timeEntries": [],
+          "loyaltyLedger": []
+        },
+        "outcome": {
+          "taken": [
+            "printLog:o2",
+            "waitingList:w1"
+          ],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [
+            "clients:c1",
+            "printLog:o1"
+          ]
+        },
+        "losses": [
+          {
+            "key": "clients:c1",
+            "collection": "clients",
+            "id": "c1",
+            "reason": "has_jobs",
+            "phone": null,
+            "deleted": true,
+            "title": "Nora"
+          },
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "reason": "paid",
+            "phone": null,
+            "deleted": true,
+            "title": "Job o1"
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "a waiting-list entry's status goes through waitingListPatch",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [
+          {
+            "id": "w1",
+            "name": "Enquiry",
+            "status": "active",
+            "rev": 1
+          }
+        ],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r21",
+        "deltas": [
+          {
+            "collection": "waitingList",
+            "record": {
+              "id": "w1",
+              "name": "Enquiry",
+              "status": "reminded",
+              "reminderDate": "2026-12-09",
+              "rev": 1
+            },
+            "baseRev": 1
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "waitingList:w1": {
+          "fields": [
+            "status",
+            "reminderDate"
+          ],
+          "planRev": 1
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r21",
+        "rows": [
+          {
+            "key": "waitingList:w1",
+            "collection": "waitingList",
+            "id": "w1",
+            "kind": "edit",
+            "title": "Enquiry",
+            "macRev": 1,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "reminderDate",
+                "mac": null,
+                "phone": "2026-12-09",
+                "money": false,
+                "takeable": true,
+                "block": null
+              },
+              {
+                "path": "status",
+                "mac": "active",
+                "phone": "reminded",
+                "money": false,
+                "takeable": true,
+                "block": null
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [
+            {
+              "id": "w1",
+              "name": "Enquiry",
+              "status": "reminded",
+              "rev": 1,
+              "reminderDate": "2026-12-09"
+            }
+          ],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [
+            "waitingList:w1"
+          ],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": []
+        },
+        "losses": [],
+        "effects": []
+      }
+    },
+    {
+      "name": "a new customer is ticked by default; one that may already exist is not",
+      "root": {
+        "settings": {
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [],
@@ -1892,43 +3618,52 @@
         ]
       },
       "request": {
-        "requestId": "r10",
+        "requestId": "r16",
         "deltas": [
           {
-            "collection": "machines",
+            "collection": "clients",
             "record": {
-              "id": "m1",
-              "name": "Renamed",
-              "rev": 1
-            },
-            "baseRev": 1
+              "id": "c2",
+              "name": "Acme Robotics",
+              "phone": "0501112222",
+              "tier": "gold",
+              "creditBalance": 99
+            }
+          },
+          {
+            "collection": "clients",
+            "record": {
+              "id": "c3",
+              "name": "nora ",
+              "phone": ""
+            }
           }
         ],
         "tombstones": [],
         "names": {}
       },
       "ticks": {
-        "machines:m1": {
-          "fields": [
-            "name"
-          ]
+        "clients:c2": {
+          "create": true
         }
       },
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
-        "requestId": "r10",
+        "requestId": "r16",
         "rows": [
           {
-            "key": "machines:m1",
-            "collection": "machines",
-            "id": "m1",
-            "kind": "edit",
-            "title": "Core One",
-            "macRev": 1,
+            "key": "clients:c2",
+            "collection": "clients",
+            "id": "c2",
+            "kind": "new",
+            "title": "Acme Robotics",
+            "macRev": null,
             "macUpdatedAt": null,
             "phoneUpdatedAt": null,
             "stale": false,
@@ -1937,7 +3672,25 @@
             "payment": null,
             "stock": [],
             "maybeDuplicateOf": null,
-            "untakeable": "not_phone_writable",
+            "untakeable": null,
+            "defaultTick": true
+          },
+          {
+            "key": "clients:c3",
+            "collection": "clients",
+            "id": "c3",
+            "kind": "new",
+            "title": "nora ",
+            "macRev": null,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": "c1",
+            "untakeable": null,
             "defaultTick": false
           }
         ]
@@ -1945,7 +3698,193 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            },
+            {
+              "id": "c2",
+              "name": "Acme Robotics",
+              "phone": "0501112222"
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [
+            "clients:c2"
+          ],
+          "declined": [
+            "clients:c3"
+          ],
+          "stale": [],
+          "couldNotApply": []
+        },
+        "losses": [
+          {
+            "key": "clients:c3",
+            "collection": "clients",
+            "id": "c3",
+            "reason": "declined",
+            "phone": {
+              "id": "c3",
+              "name": "nora ",
+              "phone": ""
+            },
+            "deleted": false,
+            "title": "nora "
+          }
+        ],
+        "effects": []
+      }
+    },
+    {
+      "name": "a masked secret is never written",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r17",
+        "deltas": [
+          {
+            "collection": "clients",
+            "record": {
+              "id": "c1",
+              "name": "Nora",
+              "rev": 2,
+              "email": "n@x.sa",
+              "portalToken": "__KHAYT_MASKED__"
+            },
+            "baseRev": 2
+          },
+          {
+            "collection": "suppliers",
+            "record": {
+              "id": "p1",
+              "name": "Filaments Co",
+              "apiKey": "__KHAYT_MASKED__"
+            }
+          }
+        ],
+        "tombstones": [],
+        "names": {}
+      },
+      "ticks": {
+        "clients:c1": {
+          "fields": [
+            "email",
+            "portalToken"
+          ],
+          "planRev": 2
+        },
+        "suppliers:p1": {
+          "create": true
+        }
+      },
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r17",
+        "rows": [
+          {
+            "key": "clients:c1",
+            "collection": "clients",
+            "id": "c1",
+            "kind": "edit",
+            "title": "Nora",
+            "macRev": 2,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "email",
+                "mac": null,
+                "phone": "n@x.sa",
+                "money": false,
+                "takeable": true,
+                "block": null
+              },
+              {
+                "path": "portalToken",
+                "mac": null,
+                "phone": null,
+                "money": false,
+                "takeable": false,
+                "block": "masked"
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          },
+          {
+            "key": "suppliers:p1",
+            "collection": "suppliers",
+            "id": "p1",
+            "kind": "new",
+            "title": "Filaments Co",
+            "macRev": null,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": "masked",
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
             "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [],
@@ -1973,32 +3912,47 @@
           "declined": [],
           "stale": [],
           "couldNotApply": [
-            "machines:m1"
+            "clients:c1",
+            "suppliers:p1"
           ]
         },
         "losses": [
           {
-            "key": "machines:m1",
-            "collection": "machines",
-            "id": "m1",
-            "reason": "not_phone_writable",
+            "key": "clients:c1",
+            "collection": "clients",
+            "id": "c1",
+            "reason": "masked",
             "phone": {
-              "id": "m1",
-              "name": "Renamed",
-              "rev": 1
+              "id": "c1",
+              "name": "Nora",
+              "rev": 2,
+              "email": "n@x.sa",
+              "portalToken": "__KHAYT_MASKED__"
             },
             "deleted": false,
-            "title": "Core One"
+            "title": "Nora"
+          },
+          {
+            "key": "suppliers:p1",
+            "collection": "suppliers",
+            "id": "p1",
+            "reason": "masked",
+            "phone": {
+              "id": "p1",
+              "name": "Filaments Co",
+              "apiKey": "__KHAYT_MASKED__"
+            },
+            "deleted": false,
+            "title": "Filaments Co"
           }
         ],
         "effects": []
       }
     },
     {
-      "name": "a paid job's customer is locked (#2375)",
+      "name": "an imported payment never moves paidAt backwards; the audit names the import and the owner",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -2007,191 +3961,12 @@
             "project": "Job o1",
             "status": "printing",
             "price": 1000,
-            "paidAmount": 1000,
-            "paymentStatus": "paid",
+            "paidAmount": 100,
+            "paymentStatus": "partial",
             "rev": 5,
             "clientId": "c1",
-            "createdAt": "2026-11-20T10:00:00.000Z"
-          }
-        ],
-        "clients": [
-          {
-            "id": "c1",
-            "name": "Nora"
-          },
-          {
-            "id": "c9",
-            "name": "Other"
-          }
-        ],
-        "inventory": [],
-        "expenses": [],
-        "waitingList": [],
-        "machines": [
-          {
-            "id": "m1",
-            "name": "Core One",
-            "rev": 1
-          }
-        ]
-      },
-      "request": {
-        "requestId": "r11",
-        "deltas": [
-          {
-            "collection": "printLog",
-            "record": {
-              "id": "o1",
-              "project": "Job o1",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 1000,
-              "paymentStatus": "paid",
-              "rev": 5,
-              "clientId": "c9",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            },
-            "baseRev": 5
-          }
-        ],
-        "tombstones": [],
-        "names": {}
-      },
-      "ticks": {
-        "printLog:o1": {
-          "fields": [
-            "clientId"
-          ]
-        }
-      },
-      "opts": {
-        "now": 1796461200000,
-        "today": "2026-12-05",
-        "device": "phone-1"
-      },
-      "plan": {
-        "requestId": "r11",
-        "rows": [
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "kind": "edit",
-            "title": "Job o1",
-            "macRev": 5,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [
-              {
-                "path": "clientId",
-                "mac": "c1",
-                "phone": "c9",
-                "money": false,
-                "stock": false,
-                "takeable": true,
-                "block": null
-              }
-            ],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": null,
-            "defaultTick": false
-          }
-        ]
-      },
-      "out": {
-        "root": {
-          "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001"
-          },
-          "printLog": [
-            {
-              "id": "o1",
-              "project": "Job o1",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 1000,
-              "paymentStatus": "paid",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            }
-          ],
-          "clients": [
-            {
-              "id": "c1",
-              "name": "Nora"
-            },
-            {
-              "id": "c9",
-              "name": "Other"
-            }
-          ],
-          "inventory": [],
-          "expenses": [],
-          "waitingList": [],
-          "machines": [
-            {
-              "id": "m1",
-              "name": "Core One",
-              "rev": 1
-            }
-          ]
-        },
-        "outcome": {
-          "taken": [],
-          "declined": [],
-          "stale": [],
-          "couldNotApply": [
-            "printLog:o1"
-          ]
-        },
-        "losses": [
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "reason": "paid",
-            "phone": {
-              "id": "o1",
-              "project": "Job o1",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 1000,
-              "paymentStatus": "paid",
-              "rev": 5,
-              "clientId": "c9",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            },
-            "deleted": false,
-            "title": "Job o1"
-          }
-        ],
-        "effects": []
-      }
-    },
-    {
-      "name": "a quote accepted in an import is numbered inside the write",
-      "root": {
-        "settings": {
-          "invoiceNumberNext": 1,
-          "bookId": "00000000-0000-4000-8000-000000000001"
-        },
-        "printLog": [
-          {
-            "id": "q1",
-            "project": "Job q1",
-            "status": "quote",
-            "price": 1000,
-            "paidAmount": 0,
-            "paymentStatus": "unpaid",
-            "rev": 5,
-            "clientId": "c1",
-            "createdAt": "2026-11-20T10:00:00.000Z"
+            "createdAt": "2026-11-20T10:00:00.000Z",
+            "paidAt": "2026-12-04"
           }
         ],
         "clients": [
@@ -2214,20 +3989,21 @@
         ]
       },
       "request": {
-        "requestId": "r12",
+        "requestId": "r18",
         "deltas": [
           {
             "collection": "printLog",
             "record": {
-              "id": "q1",
-              "project": "Job q1",
-              "status": "pending",
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
               "price": 1000,
-              "paidAmount": 0,
-              "paymentStatus": "unpaid",
+              "paidAmount": 150,
+              "paymentStatus": "partial",
               "rev": 5,
               "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "paidAt": "2026-12-04"
             },
             "baseRev": 5
           }
@@ -2236,34 +4012,44 @@
         "names": {}
       },
       "ticks": {
-        "printLog:q1": {
-          "status": true
+        "printLog:o1": {
+          "payment": {
+            "amount": 50,
+            "day": "2026-11-30"
+          },
+          "planRev": 5
         }
       },
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
-        "requestId": "r12",
+        "requestId": "r18",
         "rows": [
           {
-            "key": "printLog:q1",
+            "key": "printLog:o1",
             "collection": "printLog",
-            "id": "q1",
+            "id": "o1",
             "kind": "edit",
-            "title": "Job q1",
+            "title": "Job o1",
             "macRev": 5,
             "macUpdatedAt": null,
             "phoneUpdatedAt": null,
             "stale": false,
             "fields": [],
-            "status": {
-              "mac": "quote",
-              "phone": "pending"
+            "status": null,
+            "payment": {
+              "phonePaid": 150,
+              "macPaid": 100,
+              "suggested": 50,
+              "day": "2026-12-04",
+              "entries": [],
+              "method": null
             },
-            "payment": null,
             "stock": [],
             "maybeDuplicateOf": null,
             "untakeable": null,
@@ -2274,33 +4060,48 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001",
-            "invNumNext": 2,
-            "invNumYear": 2026
+            "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [
             {
-              "id": "q1",
-              "project": "Job q1",
-              "status": "pending",
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
               "price": 1000,
-              "paidAmount": 0,
-              "paymentStatus": "unpaid",
+              "paidAmount": 150,
+              "paymentStatus": "partial",
               "rev": 5,
               "clientId": "c1",
               "createdAt": "2026-11-20T10:00:00.000Z",
-              "invoiceNum": "INV-2026-0001",
-              "invoiceNumber": "INV-2026-0001",
-              "invoiceBuyer": {
-                "cr": "",
-                "vat": ""
-              },
-              "quoteAcceptedAt": "2026-12-05",
-              "statusHistory": [
+              "paidAt": "2026-12-04",
+              "paidGross": true,
+              "paymentMethod": null,
+              "paymentLog": [
                 {
-                  "status": "pending",
-                  "at": "2026-12-05T09:00:00.000Z"
+                  "at": "2026-12-04",
+                  "amount": 100,
+                  "method": null,
+                  "combined": true
+                },
+                {
+                  "at": "2026-11-30",
+                  "amount": 50,
+                  "method": null
+                }
+              ],
+              "paymentAudit": [
+                {
+                  "id": "pay-1796461200000-1",
+                  "at": "2026-12-05T09:00:00.000Z",
+                  "device": "mac-1",
+                  "role": "owner",
+                  "added": 50,
+                  "total": 150,
+                  "method": null,
+                  "via": "import",
+                  "day": "2026-11-30",
+                  "phoneDevice": "phone-1",
+                  "approvedBy": "owner-1"
                 }
               ]
             }
@@ -2326,7 +4127,7 @@
         },
         "outcome": {
           "taken": [
-            "printLog:q1"
+            "printLog:o1"
           ],
           "declined": [],
           "stale": [],
@@ -2335,26 +4136,220 @@
         "losses": [],
         "effects": [
           {
-            "key": "printLog:q1",
-            "type": "activity_log",
-            "text": "q1 → pending"
-          },
-          {
-            "key": "printLog:q1",
-            "type": "export_status_page"
-          },
-          {
-            "key": "printLog:q1",
-            "type": "republish_portal"
+            "key": "printLog:o1",
+            "type": "accounting"
           }
         ]
+      }
+    },
+    {
+      "name": "the Mac's title, and a gone record's phone name without bidi controls",
+      "root": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Old name",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "request": {
+        "requestId": "r19",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "New name",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [
+          {
+            "collection": "waitingList",
+            "id": "w9"
+          }
+        ],
+        "names": {
+          "waitingList:w9": "‮evil‬ enquiry"
+        }
+      },
+      "ticks": {},
+      "opts": {
+        "now": 1796461200000,
+        "today": "2026-12-05",
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
+      },
+      "plan": {
+        "requestId": "r19",
+        "rows": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "kind": "edit",
+            "title": "Old name",
+            "macRev": 5,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [
+              {
+                "path": "project",
+                "mac": "Old name",
+                "phone": "New name",
+                "money": false,
+                "takeable": true,
+                "block": null
+              }
+            ],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": null,
+            "defaultTick": false
+          },
+          {
+            "key": "waitingList:w9",
+            "collection": "waitingList",
+            "id": "w9",
+            "kind": "delete",
+            "title": "evil enquiry",
+            "macRev": null,
+            "macUpdatedAt": null,
+            "phoneUpdatedAt": null,
+            "stale": false,
+            "fields": [],
+            "status": null,
+            "payment": null,
+            "stock": [],
+            "maybeDuplicateOf": null,
+            "untakeable": "already_gone",
+            "defaultTick": false
+          }
+        ]
+      },
+      "out": {
+        "root": {
+          "settings": {
+            "bookId": "00000000-0000-4000-8000-000000000001"
+          },
+          "printLog": [
+            {
+              "id": "o1",
+              "project": "Old name",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            }
+          ],
+          "clients": [
+            {
+              "id": "c1",
+              "name": "Nora",
+              "phone": "+966 50 123 4567",
+              "rev": 2
+            }
+          ],
+          "inventory": [],
+          "expenses": [],
+          "waitingList": [],
+          "machines": [
+            {
+              "id": "m1",
+              "name": "Core One",
+              "rev": 1
+            }
+          ]
+        },
+        "outcome": {
+          "taken": [],
+          "declined": [
+            "printLog:o1",
+            "waitingList:w9"
+          ],
+          "stale": [],
+          "couldNotApply": []
+        },
+        "losses": [
+          {
+            "key": "printLog:o1",
+            "collection": "printLog",
+            "id": "o1",
+            "reason": "declined",
+            "phone": {
+              "id": "o1",
+              "project": "New name",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 0,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z"
+            },
+            "deleted": false,
+            "title": "Old name"
+          },
+          {
+            "key": "waitingList:w9",
+            "collection": "waitingList",
+            "id": "w9",
+            "reason": "declined",
+            "phone": null,
+            "deleted": true,
+            "title": "evil enquiry"
+          }
+        ],
+        "effects": []
       }
     },
     {
       "name": "taken in part: what the owner left stays a loss",
       "root": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -2390,7 +4385,7 @@
         ]
       },
       "request": {
-        "requestId": "r13",
+        "requestId": "r20",
         "deltas": [
           {
             "collection": "printLog",
@@ -2417,16 +4412,19 @@
         "printLog:o1": {
           "fields": [
             "notes"
-          ]
+          ],
+          "planRev": 5
         }
       },
       "opts": {
         "now": 1796461200000,
         "today": "2026-12-05",
-        "device": "phone-1"
+        "device": "phone-1",
+        "hostDevice": "mac-1",
+        "approvedBy": "owner-1"
       },
       "plan": {
-        "requestId": "r13",
+        "requestId": "r20",
         "rows": [
           {
             "key": "printLog:o1",
@@ -2444,7 +4442,6 @@
                 "mac": null,
                 "phone": "2026-12-20",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               },
@@ -2453,7 +4450,6 @@
                 "mac": null,
                 "phone": "n",
                 "money": false,
-                "stock": false,
                 "takeable": true,
                 "block": null
               }
@@ -2470,7 +4466,6 @@
       "out": {
         "root": {
           "settings": {
-            "invoiceNumberNext": 1,
             "bookId": "00000000-0000-4000-8000-000000000001"
           },
           "printLog": [
@@ -2535,384 +4530,6 @@
               "createdAt": "2026-11-20T10:00:00.000Z",
               "notes": "n",
               "dueDate": "2026-12-20"
-            },
-            "deleted": false,
-            "title": "Job o1"
-          }
-        ],
-        "effects": []
-      }
-    },
-    {
-      "name": "the Mac's title, and a gone record's phone name without bidi controls",
-      "root": {
-        "settings": {
-          "invoiceNumberNext": 1,
-          "bookId": "00000000-0000-4000-8000-000000000001"
-        },
-        "printLog": [
-          {
-            "id": "o1",
-            "project": "Old name",
-            "status": "printing",
-            "price": 1000,
-            "paidAmount": 0,
-            "paymentStatus": "unpaid",
-            "rev": 5,
-            "clientId": "c1",
-            "createdAt": "2026-11-20T10:00:00.000Z"
-          }
-        ],
-        "clients": [
-          {
-            "id": "c1",
-            "name": "Nora",
-            "phone": "+966 50 123 4567",
-            "rev": 2
-          }
-        ],
-        "inventory": [],
-        "expenses": [],
-        "waitingList": [],
-        "machines": [
-          {
-            "id": "m1",
-            "name": "Core One",
-            "rev": 1
-          }
-        ]
-      },
-      "request": {
-        "requestId": "r14",
-        "deltas": [
-          {
-            "collection": "printLog",
-            "record": {
-              "id": "o1",
-              "project": "New name",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 0,
-              "paymentStatus": "unpaid",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            },
-            "baseRev": 5
-          }
-        ],
-        "tombstones": [
-          {
-            "collection": "expenses",
-            "id": "e9"
-          }
-        ],
-        "names": {
-          "expenses:e9": "‮evil‬ receipt"
-        }
-      },
-      "ticks": {},
-      "opts": {
-        "now": 1796461200000,
-        "today": "2026-12-05",
-        "device": "phone-1"
-      },
-      "plan": {
-        "requestId": "r14",
-        "rows": [
-          {
-            "key": "expenses:e9",
-            "collection": "expenses",
-            "id": "e9",
-            "kind": "delete",
-            "title": "evil receipt",
-            "macRev": null,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": "already_gone",
-            "defaultTick": false
-          },
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "kind": "edit",
-            "title": "Old name",
-            "macRev": 5,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [
-              {
-                "path": "project",
-                "mac": "Old name",
-                "phone": "New name",
-                "money": false,
-                "stock": false,
-                "takeable": true,
-                "block": null
-              }
-            ],
-            "status": null,
-            "payment": null,
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": null,
-            "defaultTick": false
-          }
-        ]
-      },
-      "out": {
-        "root": {
-          "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001"
-          },
-          "printLog": [
-            {
-              "id": "o1",
-              "project": "Old name",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 0,
-              "paymentStatus": "unpaid",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            }
-          ],
-          "clients": [
-            {
-              "id": "c1",
-              "name": "Nora",
-              "phone": "+966 50 123 4567",
-              "rev": 2
-            }
-          ],
-          "inventory": [],
-          "expenses": [],
-          "waitingList": [],
-          "machines": [
-            {
-              "id": "m1",
-              "name": "Core One",
-              "rev": 1
-            }
-          ]
-        },
-        "outcome": {
-          "taken": [],
-          "declined": [
-            "expenses:e9",
-            "printLog:o1"
-          ],
-          "stale": [],
-          "couldNotApply": []
-        },
-        "losses": [
-          {
-            "key": "expenses:e9",
-            "collection": "expenses",
-            "id": "e9",
-            "reason": "declined",
-            "phone": null,
-            "deleted": true,
-            "title": "evil receipt"
-          },
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "reason": "declined",
-            "phone": {
-              "id": "o1",
-              "project": "New name",
-              "status": "printing",
-              "price": 1000,
-              "paidAmount": 0,
-              "paymentStatus": "unpaid",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            },
-            "deleted": false,
-            "title": "Old name"
-          }
-        ],
-        "effects": []
-      }
-    },
-    {
-      "name": "a payment without a confirmed day is not recorded",
-      "root": {
-        "settings": {
-          "invoiceNumberNext": 1,
-          "bookId": "00000000-0000-4000-8000-000000000001"
-        },
-        "printLog": [
-          {
-            "id": "o1",
-            "project": "Job o1",
-            "status": "quote",
-            "price": 1000,
-            "paidAmount": 0,
-            "paymentStatus": "unpaid",
-            "rev": 5,
-            "clientId": "c1",
-            "createdAt": "2026-11-20T10:00:00.000Z"
-          }
-        ],
-        "clients": [
-          {
-            "id": "c1",
-            "name": "Nora",
-            "phone": "+966 50 123 4567",
-            "rev": 2
-          }
-        ],
-        "inventory": [],
-        "expenses": [],
-        "waitingList": [],
-        "machines": [
-          {
-            "id": "m1",
-            "name": "Core One",
-            "rev": 1
-          }
-        ]
-      },
-      "request": {
-        "requestId": "r15",
-        "deltas": [
-          {
-            "collection": "printLog",
-            "record": {
-              "id": "o1",
-              "project": "Job o1",
-              "status": "quote",
-              "price": 1000,
-              "paidAmount": 50,
-              "paymentStatus": "unpaid",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            },
-            "baseRev": 5
-          }
-        ],
-        "tombstones": [],
-        "names": {}
-      },
-      "ticks": {
-        "printLog:o1": {
-          "payment": {
-            "amount": 50
-          }
-        }
-      },
-      "opts": {
-        "now": 1796461200000,
-        "today": "2026-12-05",
-        "device": "phone-1"
-      },
-      "plan": {
-        "requestId": "r15",
-        "rows": [
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "kind": "edit",
-            "title": "Job o1",
-            "macRev": 5,
-            "macUpdatedAt": null,
-            "phoneUpdatedAt": null,
-            "stale": false,
-            "fields": [],
-            "status": null,
-            "payment": {
-              "phonePaid": 50,
-              "macPaid": 0,
-              "suggested": 50,
-              "day": null,
-              "entries": [],
-              "method": null
-            },
-            "stock": [],
-            "maybeDuplicateOf": null,
-            "untakeable": null,
-            "defaultTick": false
-          }
-        ]
-      },
-      "out": {
-        "root": {
-          "settings": {
-            "invoiceNumberNext": 1,
-            "bookId": "00000000-0000-4000-8000-000000000001"
-          },
-          "printLog": [
-            {
-              "id": "o1",
-              "project": "Job o1",
-              "status": "quote",
-              "price": 1000,
-              "paidAmount": 0,
-              "paymentStatus": "unpaid",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
-            }
-          ],
-          "clients": [
-            {
-              "id": "c1",
-              "name": "Nora",
-              "phone": "+966 50 123 4567",
-              "rev": 2
-            }
-          ],
-          "inventory": [],
-          "expenses": [],
-          "waitingList": [],
-          "machines": [
-            {
-              "id": "m1",
-              "name": "Core One",
-              "rev": 1
-            }
-          ]
-        },
-        "outcome": {
-          "taken": [],
-          "declined": [],
-          "stale": [],
-          "couldNotApply": [
-            "printLog:o1"
-          ]
-        },
-        "losses": [
-          {
-            "key": "printLog:o1",
-            "collection": "printLog",
-            "id": "o1",
-            "reason": "payment_not_confirmed",
-            "phone": {
-              "id": "o1",
-              "project": "Job o1",
-              "status": "quote",
-              "price": 1000,
-              "paidAmount": 50,
-              "paymentStatus": "unpaid",
-              "rev": 5,
-              "clientId": "c1",
-              "createdAt": "2026-11-20T10:00:00.000Z"
             },
             "deleted": false,
             "title": "Job o1"
@@ -3053,7 +4670,7 @@
   "stub": {
     "inputs": {
       "request": {
-        "requestId": "r20",
+        "requestId": "r30",
         "deltas": [
           {
             "collection": "printLog",
@@ -3086,7 +4703,6 @@
       "now": 1796461200000,
       "committedRoot": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -3124,7 +4740,6 @@
       },
       "restoredRoot": {
         "settings": {
-          "invoiceNumberNext": 1,
           "bookId": "00000000-0000-4000-8000-000000000001"
         },
         "printLog": [
@@ -3161,7 +4776,7 @@
       },
       "entry": {
         "request": {
-          "requestId": "r20",
+          "requestId": "r30",
           "deltas": [
             {
               "collection": "printLog",
@@ -3184,7 +4799,7 @@
           "names": {}
         },
         "stub": {
-          "requestId": "r20",
+          "requestId": "r30",
           "status": "decided",
           "decidedAt": "2026-12-05T09:00:00.000Z",
           "taken": [
@@ -3196,11 +4811,218 @@
           "stamp": {
             "bookId": "00000000-0000-4000-8000-000000000001",
             "revs": {
-              "printLog:o1": 6
+              "printLog:o1": {
+                "rev": 6,
+                "fp": "1d6e82c7"
+              }
             }
           }
         },
         "stampOkSince": null
+      },
+      "sameRevOtherContent": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 6,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z",
+            "notes": "something else"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "deletedSince": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "movedOn": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000001"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 9,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z",
+            "notes": "later"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "otherBook": {
+        "settings": {
+          "bookId": "00000000-0000-4000-8000-000000000002"
+        },
+        "printLog": [
+          {
+            "id": "o1",
+            "project": "Job o1",
+            "status": "printing",
+            "price": 1000,
+            "paidAmount": 0,
+            "paymentStatus": "unpaid",
+            "rev": 5,
+            "clientId": "c1",
+            "createdAt": "2026-11-20T10:00:00.000Z"
+          }
+        ],
+        "clients": [
+          {
+            "id": "c1",
+            "name": "Nora",
+            "phone": "+966 50 123 4567",
+            "rev": 2
+          }
+        ],
+        "inventory": [],
+        "expenses": [],
+        "waitingList": [],
+        "machines": [
+          {
+            "id": "m1",
+            "name": "Core One",
+            "rev": 1
+          }
+        ]
+      },
+      "unreadable": {
+        "request": {
+          "requestId": "r30",
+          "deltas": [
+            {
+              "collection": "printLog",
+              "record": {
+                "id": "o1",
+                "project": "Job o1",
+                "status": "printing",
+                "price": 1000,
+                "paidAmount": 0,
+                "paymentStatus": "unpaid",
+                "rev": 5,
+                "clientId": "c1",
+                "createdAt": "2026-11-20T10:00:00.000Z",
+                "notes": "n"
+              },
+              "baseRev": 5
+            }
+          ],
+          "tombstones": [],
+          "names": {}
+        },
+        "stub": {
+          "requestId": "r30",
+          "status": "decided",
+          "decidedAt": "not a date",
+          "taken": [
+            "printLog:o1"
+          ],
+          "declined": [],
+          "stale": [],
+          "couldNotApply": [],
+          "stamp": {
+            "bookId": "00000000-0000-4000-8000-000000000001",
+            "revs": {
+              "printLog:o1": {
+                "rev": 6,
+                "fp": "1d6e82c7"
+              }
+            }
+          }
+        },
+        "stampOkSince": null
+      },
+      "reopenedRequest": {
+        "requestId": "r30",
+        "deltas": [
+          {
+            "collection": "printLog",
+            "record": {
+              "id": "o1",
+              "project": "Job o1",
+              "status": "printing",
+              "price": 1000,
+              "paidAmount": 50,
+              "paymentStatus": "unpaid",
+              "rev": 5,
+              "clientId": "c1",
+              "createdAt": "2026-11-20T10:00:00.000Z",
+              "notes": "n"
+            },
+            "baseRev": 5
+          }
+        ],
+        "tombstones": [],
+        "names": {},
+        "reopened": true
       },
       "lostRemovalStamp": {
         "bookId": "00000000-0000-4000-8000-000000000001",
@@ -3219,11 +5041,14 @@
     "stamp": {
       "bookId": "00000000-0000-4000-8000-000000000001",
       "revs": {
-        "printLog:o1": 6
+        "printLog:o1": {
+          "rev": 6,
+          "fp": "1d6e82c7"
+        }
       }
     },
     "stub": {
-      "requestId": "r20",
+      "requestId": "r30",
       "status": "decided",
       "decidedAt": "2026-12-05T09:00:00.000Z",
       "taken": [
@@ -3235,7 +5060,10 @@
       "stamp": {
         "bookId": "00000000-0000-4000-8000-000000000001",
         "revs": {
-          "printLog:o1": 6
+          "printLog:o1": {
+            "rev": 6,
+            "fp": "1d6e82c7"
+          }
         }
       }
     },
@@ -3253,14 +5081,20 @@
         "decidedAt": "2026-12-05T09:00:00.000Z"
       }
     },
-    "survives": true,
-    "survivesRestored": false,
-    "survivesRemovalUndone": false,
+    "lost": {
+      "committed": false,
+      "restored": true,
+      "sameRevOtherContent": true,
+      "deletedSince": false,
+      "movedOn": false,
+      "otherBook": false,
+      "removalUndone": true
+    },
     "pruneDay1": {
       "entries": [
         {
           "request": {
-            "requestId": "r20",
+            "requestId": "r30",
             "deltas": [
               {
                 "collection": "printLog",
@@ -3283,7 +5117,7 @@
             "names": {}
           },
           "stub": {
-            "requestId": "r20",
+            "requestId": "r30",
             "status": "decided",
             "decidedAt": "2026-12-05T09:00:00.000Z",
             "taken": [
@@ -3295,7 +5129,10 @@
             "stamp": {
               "bookId": "00000000-0000-4000-8000-000000000001",
               "revs": {
-                "printLog:o1": 6
+                "printLog:o1": {
+                  "rev": 6,
+                  "fp": "1d6e82c7"
+                }
               }
             }
           },
@@ -3309,7 +5146,7 @@
         {
           "request": null,
           "stub": {
-            "requestId": "r20",
+            "requestId": "r30",
             "status": "decided",
             "decidedAt": "2026-12-05T09:00:00.000Z",
             "taken": [
@@ -3321,7 +5158,10 @@
             "stamp": {
               "bookId": "00000000-0000-4000-8000-000000000001",
               "revs": {
-                "printLog:o1": 6
+                "printLog:o1": {
+                  "rev": 6,
+                  "fp": "1d6e82c7"
+                }
               }
             }
           },
@@ -3338,7 +5178,7 @@
       "entries": [
         {
           "request": {
-            "requestId": "r20",
+            "requestId": "r30",
             "deltas": [
               {
                 "collection": "printLog",
@@ -3358,10 +5198,11 @@
               }
             ],
             "tombstones": [],
-            "names": {}
+            "names": {},
+            "reopened": true
           },
           "stub": {
-            "requestId": "r20",
+            "requestId": "r30",
             "status": "waiting",
             "decidedAt": "2026-12-05T09:00:00.000Z",
             "taken": [
@@ -3373,7 +5214,10 @@
             "stamp": {
               "bookId": "00000000-0000-4000-8000-000000000001",
               "revs": {
-                "printLog:o1": 6
+                "printLog:o1": {
+                  "rev": 6,
+                  "fp": "1d6e82c7"
+                }
               }
             },
             "reopened": true,
@@ -3384,7 +5228,7 @@
       ],
       "reopened": [
         {
-          "requestId": "r20",
+          "requestId": "r30",
           "keysOnly": false
         }
       ]
@@ -3394,7 +5238,7 @@
         {
           "request": null,
           "stub": {
-            "requestId": "r20",
+            "requestId": "r30",
             "status": "waiting",
             "decidedAt": "2026-12-05T09:00:00.000Z",
             "taken": [
@@ -3406,7 +5250,10 @@
             "stamp": {
               "bookId": "00000000-0000-4000-8000-000000000001",
               "revs": {
-                "printLog:o1": 6
+                "printLog:o1": {
+                  "rev": 6,
+                  "fp": "1d6e82c7"
+                }
               }
             },
             "reopened": true,
@@ -3417,8 +5264,44 @@
       ],
       "reopened": [
         {
-          "requestId": "r20",
+          "requestId": "r30",
           "keysOnly": true
+        }
+      ]
+    },
+    "pruneUnreadable": {
+      "entries": [],
+      "reopened": []
+    },
+    "reopenedPlan": {
+      "requestId": "r30",
+      "rows": [
+        {
+          "key": "printLog:o1",
+          "collection": "printLog",
+          "id": "o1",
+          "kind": "edit",
+          "title": "Job o1",
+          "macRev": 5,
+          "macUpdatedAt": null,
+          "phoneUpdatedAt": null,
+          "stale": false,
+          "fields": [
+            {
+              "path": "notes",
+              "mac": null,
+              "phone": "n",
+              "money": false,
+              "takeable": true,
+              "block": null
+            }
+          ],
+          "status": null,
+          "payment": null,
+          "stock": [],
+          "maybeDuplicateOf": null,
+          "untakeable": null,
+          "defaultTick": false
         }
       ]
     }
