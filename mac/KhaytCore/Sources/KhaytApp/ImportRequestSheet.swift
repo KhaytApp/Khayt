@@ -111,7 +111,7 @@ struct ImportRequestSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text(r.title).font(.body.weight(.semibold))
-                    .foregroundStyle(r.kind == "delete" ? Color.red : .primary)
+                    .foregroundStyle(r.kind == "delete" ? Khayt.late : .primary)
                 Text("·").foregroundStyle(.secondary)
                 Text(w.callIt(SyncLossesSheet.kindKey(r.collection))).foregroundStyle(.secondary)
                 if r.stale {
@@ -145,7 +145,7 @@ struct ImportRequestSheet: View {
         }
         if r.kind == "delete" {
             Toggle(isOn: tick(r.key, \.remove)) {
-                Text(w.callIt("import.remove")).foregroundStyle(.red)
+                Text(w.callIt("import.remove")).foregroundStyle(Khayt.late)
             }
         }
         ForEach(r.fields) { f in
