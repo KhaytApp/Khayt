@@ -28,7 +28,7 @@ const path = require('node:path');
 // Lower these in the PR that removes JavaScript. Raise one only for an
 // exception Dev Hub agreed (a money rule that stays on the engine until its
 // turn), and say so in that PR's body.
-const CEILING = { modules: 292, crossings: 832, callSites: 1077 };
+const CEILING = { modules: 292, crossings: 830, callSites: 1074 };
 
 const SOURCES = path.join(__dirname, '..', 'mac/KhaytCore/Sources');
 
