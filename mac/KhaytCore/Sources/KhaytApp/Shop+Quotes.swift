@@ -136,9 +136,6 @@ extension Shop {
                 var rows = Self.rows(root, "printLog")
                 for (i, row) in rows.enumerated() {
                     guard let id = Self.recordId(row), wanted.contains(id) else { continue }
-                    // `followUpDue` (lib/quote-followup.js isDueForFollowUp)
-                    // skips a request still asking "looks like <customer>?"
-                    // (#2961).
                     if onlyIfDue {
                         let due = try await engine.followUpDue(order: row, settings: settings, now: now)
                         if !due { continue }

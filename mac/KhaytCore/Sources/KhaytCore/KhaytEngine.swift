@@ -15178,11 +15178,6 @@ public actor KhaytEngine {
         public let keepGiftCardIds: [String]
         /// Whether a full erase blanks `clientId` on the loyalty-ledger rows.
         public let unlinkLoyaltyLedger: Bool
-        /// Jobs whose "looks like <customer>?" question names this customer —
-        /// as the one made for the request or the one it looked like (#2961).
-        /// The question goes, in both modes: it holds the requester's own
-        /// name, email and phone (`madeAs`). Nil from a lib before it.
-        public let clearSuggestionOrderIds: [String]?
         public let counts: Counts
     }
 
@@ -15625,52 +15620,6 @@ public actor KhaytEngine {
     public func webStoreCustomer(_ payload: JSONValue, clients: [JSONValue]) throws -> WebStoreCustomer? {
         try runtime.call2("KhaytWebstoreOrder.customerFor(ARG0, ARG1)", [payload, .array(clients)],
                           as: WebStoreCustomer?.self)
-    }
-
-    /// Who a typed request (a quote form, an order form — never a store
-    /// order) LOOKS LIKE in the book, by email, phone or both — never a link
-    /// (`lib/webstore-order.js contactSuggestionOf`, #2961). Nil when it
-    /// looks like nobody, or is a store order.
-    public struct WebStoreSuggestion: Decodable, Sendable, Equatable {
-        public let clientId: String
-        public let name: String
-        /// `email` | `phone` | `both`
-        public let matched: String
-        /// Link starts chosen — only when the same customer has both.
-        public let preselect: Bool
-    }
-
-    public func webStoreSuggestion(_ payload: JSONValue, clients: [JSONValue]) throws -> WebStoreSuggestion? {
-        try runtime.call2("KhaytWebstoreOrder.contactSuggestionOf(ARG0, ARG1)", [payload, .array(clients)],
-                          as: WebStoreSuggestion?.self)
-    }
-
-    /// A repeat typed request from the same stranger: the customer made for
-    /// an earlier request still waiting on its question, matched by exact
-    /// email or phone (`lib/webstore-order.js madeForPending`, #2961). Asked
-    /// only when the request has a suggestion. Nil when there is none.
-    public struct MadeForPending: Decodable, Sendable, Equatable {
-        public let clientId: String
-        public let madeAs: JSONValue?
-    }
-
-    public func madeForPending(_ payload: JSONValue, clients: [JSONValue], printLog: [JSONValue]) throws -> MadeForPending? {
-        try runtime.call2("KhaytWebstoreOrder.madeForPending(ARG0, { clients: ARG1, printLog: ARG2 })",
-                          [payload, .array(clients), .array(printLog)], as: MadeForPending?.self)
-    }
-
-    /// Whether Link may delete the customer the import made for a request
-    /// (`lib/webstore-order.js madeClientRemovable`, #2961): only one nobody
-    /// has used or edited. Decides; never deletes. `reason`: '' (ok),
-    /// 'none' | 'gone' | 'unknown' | 'used' | 'edited'.
-    public struct MadeClientRemovable: Decodable, Sendable, Equatable {
-        public let ok: Bool
-        public let reason: String
-    }
-
-    public func madeClientRemovable(store: [String: JSONValue], job: JSONValue) throws -> MadeClientRemovable {
-        try runtime.call2("KhaytWebstoreOrder.madeClientRemovable(ARG0, ARG1)", [.object(store), job],
-                          as: MadeClientRemovable.self)
     }
 
     /// One job's progress as the store is told it — the body

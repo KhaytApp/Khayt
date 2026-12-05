@@ -6452,9 +6452,6 @@ final class Words {
                                  "ar": "تُطبع الفواتير وعروض الأسعار بدونه."],
         // The document a customer is handed
         "mac.save_pdf":      ["en": "Save PDF",     "ar": "حفظ PDF"],
-        "mac.ll_link": ["en": "Link to {name}", "ar": "اربطه بـ{name}"],
-        "mac.ll_keep": ["en": "Keep separate", "ar": "أبقه منفصلًا"],
-        "mac.ll_hold": ["en": "Filed on its own customer. No email or WhatsApp goes out for it until you choose.", "ar": "سُجّل على عميل خاص به. لا يُرسل بريد أو واتساب بشأنه حتى تختار."],
         "mac.bulk_wa_next_is": ["en": "Next: {name} ({ref})", "ar": "التالي: {name} ({ref})"],
         "mac.bulk_wa_open": ["en": "Open chat ({k} of {n})", "ar": "فتح المحادثة ({k} من {n})"],
         "mac.bulk_wa_skip": ["en": "Skip", "ar": "تخطٍّ"],
@@ -7072,9 +7069,6 @@ final class Words {
     /// The shared keys this app uses. `PrintFactLines` declares its own, so a
     /// key added to that panel cannot be forgotten here.
     static let borrowed = PrintFactLines.borrowedKeys + [
-        // "Looks like <customer>?" on a typed request (#2961, Figma page 32).
-        "intake.looks_like_badge", "intake.looks_like_email", "intake.looks_like_phone", "intake.looks_like_both", "intake.looks_like_gave",
-        "intake.looks_like_kept_used", "intake.looks_like_kept_edited",
         // A connector's maker's own privacy policy and terms (v1.1, Figma
         // 283:221 A/D): the desktop shows the same lines.
         "plg.policy_lead", "plg.policy_privacy", "plg.policy_terms", "plg.policy_none",

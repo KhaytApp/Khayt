@@ -57,20 +57,6 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// money owed — see `owesAtAll`.
     let voided: Bool
     let credited: Bool
-    /// A typed request that LOOKS LIKE a customer already in the book, filed
-    /// on a customer of its own until the shop answers (#2961). Whether it is
-    /// still pending is `Shop.pendingSuggestion` (the customer must exist,
-    /// and the job must not be on it already).
-    var contactSuggestion: ContactSuggestion? = nil
-    struct ContactSuggestion: Decodable, Hashable, Sendable {
-        let clientId: String
-        let name: String
-        /// `email` | `phone` | `both`
-        let matched: String
-        let preselect: Bool
-        /// The customer the import made for this request.
-        let madeClientId: String?
-    }
     /// Money already received after the invoice was voided or credited —
     /// recorded, never refused (`lib/order-payment.js`, #2960) — and how much.
     /// The shop owes the customer a refund or a new invoice.
@@ -256,7 +242,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case carrier, trackingNumber, shippingService, shippingStatus
         case fromStock
         case nonBusiness
-        case voidedAt, creditedAt, contactSuggestion, paidAfterVoid
+        case voidedAt, creditedAt, paidAfterVoid
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum
         case materialDrawn
@@ -357,7 +343,6 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         // book must not take the whole job list down with it.
         nonBusiness = (try? c.decodeIfPresent(Bool.self, forKey: .nonBusiness)) ?? nil
         voided = Self.truthy(c, .voidedAt)
-        contactSuggestion = try? c.decodeIfPresent(ContactSuggestion.self, forKey: .contactSuggestion)
         credited = Self.truthy(c, .creditedAt)
         // What is still OWED BACK (`owedBackOf`: amount − refunded): a refund
         // the shop recorded takes it down, and at nothing the line goes.

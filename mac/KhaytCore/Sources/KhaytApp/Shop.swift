@@ -2128,9 +2128,6 @@ final class Shop {
         invoicesToChase = invoices
         // Flagged once a session, as the other app's six-hourly check does.
         flagOverdueInvoices(invoices)
-        // A request still asking "looks like <customer>?" is left out by the
-        // shared rule itself (`lib/quote-followup.js contactSuggestionPending`,
-        // #2961).
         let quotes = switches.quotes
             ? ((try? await engine.quotesToChase(orders: orders, settings: settings)) ?? []) : []
         guard ticket == loadGeneration else { return }
