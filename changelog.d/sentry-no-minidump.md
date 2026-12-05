@@ -1,0 +1,1 @@
+- Privacy: crash reports (opt-in) now carry only the error, its stack trace and basic device details, as the privacy page says. They no longer include a native crash memory dump, the values of variables at the point of the error, or what the app had written to its log. A crash inside Electron itself is no longer reported.
