@@ -1232,6 +1232,7 @@
   "maint.status_due": "Due",
   "maint.status_overdue": "Overdue",
   "maint.need_note": "Please enter a description",
+  "maint.add_filed": "This date is in a VAT return you've already filed ({period}), so it can't be added as an expense. Untick “Add as expense” to log the work alone, or use a date after that period.",
   "maint.expense_q": "Add as maintenance expense",
   "tag.label": "Tags",
   "tag.ph": "e.g. urgent, resin, client-A",

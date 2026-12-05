@@ -1232,6 +1232,7 @@
   "maint.status_due": "À échéance",
   "maint.status_overdue": "En retard",
   "maint.need_note": "Veuillez saisir une description",
+  "maint.add_filed": "Cette date fait partie d'une déclaration de TVA déjà déposée ({period}) : elle ne peut pas être ajoutée comme dépense. Décochez « Ajouter comme dépense » pour n'enregistrer que l'intervention, ou choisissez une date après cette période.",
   "maint.expense_q": "Ajouter comme dépense de maintenance",
   "tag.label": "Étiquettes",
   "tag.ph": "ex : urgent, résine, client-a",

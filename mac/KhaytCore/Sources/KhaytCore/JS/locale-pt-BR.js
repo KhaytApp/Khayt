@@ -1233,6 +1233,7 @@
   "maint.status_due": "Vencendo",
   "maint.status_overdue": "Atrasada",
   "maint.need_note": "Escreva uma descrição",
+  "maint.add_filed": "Esta data está em uma declaração de IVA que você já entregou ({period}), então não pode ser adicionada como despesa. Desmarque “Adicionar como despesa” para registrar só o serviço, ou use uma data depois desse período.",
   "maint.expense_q": "Adicionar como despesa de manutenção",
   "tag.label": "Etiquetas",
   "tag.ph": "ex.: urgente, resina, cliente-A",

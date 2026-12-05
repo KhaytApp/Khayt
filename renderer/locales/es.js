@@ -1232,6 +1232,7 @@
   "maint.status_due": "Pendiente",
   "maint.status_overdue": "Atrasado",
   "maint.need_note": "Por favor, introduce una descripción",
+  "maint.add_filed": "Esta fecha está en una declaración de IVA que ya presentaste ({period}), así que no se puede añadir como gasto. Desmarca «Añadir como gasto» para registrar solo el trabajo, o usa una fecha posterior a ese periodo.",
   "maint.expense_q": "Agregar como gasto de mantenimiento",
   "tag.label": "Etiquetas",
   "tag.ph": "p.ej. urgente, resina, cliente-a",

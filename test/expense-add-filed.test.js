@@ -90,12 +90,12 @@ test('quick add (simple screens): asks before it adds', () => {
 test('maintenance (machines): goes through newExpense, asks before it adds, and a refusal writes NOTHING (not the log either)', () => {
   const seg = before(read('renderer/machines.js'), "if (!note) { toast(t('maint.need_note'), 'error'); return; }", 'machMaintLog.unshift(');
   assert.match(seg, /KhaytExpenseBook\.newExpense\(\{ amount: cost, date, category: 'maintenance'/);
-  assert.match(seg, /expenseAddRefused\(made\.expense\.date\)\) return;/, 'refused before the log entry is written');
+  assert.match(seg, /if \(expenseGuardRefused\(made\.expense\.date, 'maint\.add_filed'\)\) return;/, 'refused before the log entry is written');
 });
 
 test('purchase-order receive: today in a filed return refuses the WHOLE receipt before anything is applied', () => {
   const seg = before(read('renderer/wire-events.js'), 'const done = KhaytPurchaseOrders.receive({', 'Object.assign(po, done.po);');
-  assert.match(seg, /if \(done\.expense && typeof expenseAddRefused === 'function' && expenseAddRefused\(done\.expense\.date, 'po\.receive_filed'\)\) return false;/);
+  assert.match(seg, /if \(done\.expense && expenseGuardRefused\(done\.expense\.date, 'po\.receive_filed'\)\) return false;/);
 });
 
 test('the recurring strip\'s Add (a copy dated today): asks first; Skip adds nothing and is not asked', () => {
@@ -103,22 +103,112 @@ test('the recurring strip\'s Add (a copy dated today): asks first; Skip adds not
   assert.match(seg, /if \(add && expenseAddRefused\(todayStr\)\) return;/);
 });
 
-test('every add path is covered: no other place unshifts or pushes a new expense without asking', () => {
-  const paths = {
-    'renderer/expenses.js': ['expenses.unshift(made.expense)'],
-    'renderer/simple-screens-ui.js': ['expenses.unshift(made.expense)'],
-    'renderer/machines.js': ['expenses.unshift(maintExpense)'],
-    'renderer/wire-events.js': ['expenses.push(done.expense)'],
-    // A phone's capture: written by main after its own addRefusal (lib/lan-server.js), patched in here.
-    'renderer/app-boot.js': ['expenses.unshift(entry)'],
-  };
-  const re = /expenses\.(unshift|push)\(/g;
-  for (const f of ['renderer/expenses.js', 'renderer/simple-screens-ui.js', 'renderer/machines.js', 'renderer/wire-events.js', 'renderer/app-boot.js']) {
-    const src = read(f);
-    const found = [...src.matchAll(re)].map((m) => src.slice(m.index, src.indexOf(')', m.index) + 1));
-    assert.deepEqual(found.sort(), paths[f].slice().sort(), f + ': every expense add is a known, guarded one');
+test('EVERY renderer file is scanned: each change to the expense list is a known one (an add is guarded; the rest add nothing)', () => {
+  // Any push, unshift or splice on `expenses`, any reassignment of it (plain or destructured), any
+  // write to one of its slots or its length. A new one fails here until it is looked at: an add must
+  // go through expenseAddRefused / expenseGuardRefused first (Fable review of #3041, Dec 5).
+  const KNOWN = [
+    // ADDS — each guarded (pinned by the path tests above)
+    'renderer/expenses.js|expenses.unshift(made.expense)',
+    'renderer/simple-screens-ui.js|expenses.unshift(made.expense)',
+    'renderer/machines.js|expenses.unshift(maintExpense)',
+    'renderer/wire-events.js|expenses.push(done.expense)',
+    // the recurring strip: comeRound's list, after `if (add && expenseAddRefused(todayStr)) return;`
+    'renderer/expenses.js|expenses.splice(0, expenses.length, ...next)',
+    // a phone's capture, written by main after its own addRefusal (lib/lan-server.js), patched in
+    'renderer/app-boot.js|expenses.unshift(entry)',
+    // NOT ADDS
+    'renderer/expenses.js|expenses[at] = out.expense',                       // the editor's edit, after editExpense
+    'renderer/expenses.js|expenses = expenses.filter(e => e.id !== id)',     // delete, after deleteRefusal
+    'renderer/app-state.js|expenses = []',                                    // a fresh book
+    'renderer/app-state.js|expenses       = store.expenses.filter(isObj)',    // the book as loaded
+    'renderer/settings.js|expenses = []',                                     // reset all data
+    // deleting a job (and its undo) keeps every expense, its link cleared (lib/record-delete.js)
+    'renderer/invoicing.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book)',
+    'renderer/invoicing.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back)',
+    'renderer/order-flows.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book)',
+    'renderer/order-flows.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back)',
+  ];
+  const dir = path.join(__dirname, '..', 'renderer');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
+  assert.ok(files.length > 50, 'the whole renderer is read');
+  const found = [];
+  const pattern = new RegExp([
+    String.raw`\bexpenses\s*\.\s*(?:push|unshift|splice)\s*\([^\n;]*?\)(?=\s*[;})])`,       // push/unshift/splice(...)
+    String.raw`\(\{[^}\n]*\bexpenses\b[^}\n]*\}\s*=\s*[^;\n)]+\)`,                         // ({ ..., expenses, ... } = x)
+    String.raw`(?<![.\w])expenses\s*=(?!=)[^;\n]*`,                                       // expenses = ...
+    String.raw`\bexpenses\s*\[[^\]\n]*\]\s*=(?!=)[^;\n]*`,                                 // expenses[i] = ...
+    String.raw`\bexpenses\.length\s*=(?!=)[^;\n]*`,                                       // expenses.length = ...
+  ].join('|'), 'g');
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8')
+      .split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');   // comments are not code
+    for (const m of src.matchAll(pattern)) {
+      const line = src.slice(0, m.index).split('\n').pop();
+      if (/\b(const|let|var)\s*$/.test(line) || /\b(const|let|var)\s*\{[^}]*$/.test(line)) {
+        // a DECLARATION of a local named expenses (or destructured as one) is not the book's list,
+        // except the book's own declaration in app-state.js, which is its load
+        if (!(f === 'app-state.js' && /^let /.test(line.trim()))) continue;
+      }
+      found.push(`renderer/${f}|${m[0].trim()}`);
+    }
   }
+  const book = 'renderer/app-state.js|expenses   = loadJSON(K.EXPENSES, [])';   // `let expenses = …`: the load
+  const unknown = found.filter((x) => !KNOWN.includes(x) && x !== book);
+  assert.deepEqual(unknown, [], 'a change to the expense list nobody has looked at');
+  const missing = KNOWN.filter((x) => !found.includes(x));
+  assert.deepEqual(missing, [], 'the scan still sees every known one (it would go blind otherwise)');
   assert.match(read('lib/lan-server.js'), /held = EB\.addRefusal\(entry\.date, \{ settings: cur && cur\.settings \}\);/);
+});
+
+test('the scan is not blind: the mutations the review named are each caught', () => {
+  const probe = (code) => {
+    const pattern = /\bexpenses\s*\.\s*(?:push|unshift|splice)\s*\(|(?<![.\w])expenses\s*=(?!=)|\(\{[^}\n]*\bexpenses\b[^}\n]*\}\s*=|\bexpenses\s*\[[^\]\n]*\]\s*=(?!=)|\bexpenses\.length\s*=(?!=)/;
+    return pattern.test(code);
+  };
+  for (const code of ['expenses.unshift(x);', 'expenses = [x, ...expenses];', 'expenses.splice(0, 0, x);',
+    '({ expenses } = book);', 'expenses[expenses.length] = x;', 'expenses.length = 0;']) {
+    assert.ok(probe(code), code);
+  }
+  assert.equal(probe('expenses.filter((e) => e.id);'), false, 'a read is not a change');
+  assert.equal(probe('if (expenses === x) {}'), false);
+});
+
+test('the Khayt page loads the guard, and only Bed Ready\'s page is marked to go without it', () => {
+  const index = read('renderer/index.html');
+  assert.match(index, /<script src="expenses\.js"><\/script>/);
+  assert.match(index, /<script src="util\.js"><\/script>/);
+  assert.doesNotMatch(index, /bedready-shim\.js/);
+  const br = read('renderer/bedready.html');
+  assert.match(br, /<script src="bedready-shim\.js"><\/script>/);
+  assert.match(read('renderer/bedready-shim.js'), /g\.KHAYT_BEDREADY_PAGE = true;/);
+});
+
+test('a missing guard FAILS CLOSED outside Bed Ready (and is said), and stands aside on Bed Ready\'s page', () => {
+  const U = require('../renderer/util.js');
+  const g = globalThis;
+  const saved = { a: g.expenseAddRefused, b: g.KHAYT_BEDREADY_PAGE, t: g.t, toast: g.toast, err: console.error };
+  const toasts = [];
+  try {
+    delete g.expenseAddRefused; delete g.KHAYT_BEDREADY_PAGE;
+    g.t = (k) => k; g.toast = (m) => toasts.push(m); console.error = () => {};
+    assert.equal(U.expenseGuardRefused('2026-08-15'), true, 'no guard on a Khayt page: refused');
+    assert.deepEqual(toasts, ['exp.no_settings']);
+    g.KHAYT_BEDREADY_PAGE = true;
+    assert.equal(U.expenseGuardRefused('2026-08-15'), false, 'Bed Ready keeps no VAT returns');
+    g.expenseAddRefused = (day, words) => day + '|' + words;
+    assert.equal(U.expenseGuardRefused('2026-08-15', 'maint.add_filed'), '2026-08-15|maint.add_filed', 'the guard, when loaded, decides');
+  } finally {
+    if (saved.a === undefined) delete g.expenseAddRefused; else g.expenseAddRefused = saved.a;
+    if (saved.b === undefined) delete g.KHAYT_BEDREADY_PAGE; else g.KHAYT_BEDREADY_PAGE = saved.b;
+    g.t = saved.t; g.toast = saved.toast; console.error = saved.err;
+  }
+});
+
+test('maintenance and PO receive call the fail-closed guard with their own words; bad_date has its own', () => {
+  assert.match(read('renderer/machines.js'), /if \(expenseGuardRefused\(made\.expense\.date, 'maint\.add_filed'\)\) return;/);
+  assert.match(read('renderer/wire-events.js'), /if \(done\.expense && expenseGuardRefused\(done\.expense\.date, 'po\.receive_filed'\)\) return false;/);
+  assert.match(read('renderer/expenses.js'), /: held\.refused === 'bad_date' \? t\('exp\.bad_date'\)/);
 });
 
 test('the words exist in every language', () => {
@@ -126,5 +216,6 @@ test('the words exist in every language', () => {
     const src = read(`renderer/locales/${lang}.js`);
     assert.match(src, /"exp\.add_filed": "[^"]*\{period\}[^"]*"/, lang + ' exp.add_filed');
     assert.match(src, /"po\.receive_filed": "[^"]*\{period\}[^"]*"/, lang + ' po.receive_filed');
+    assert.match(src, /"maint\.add_filed": "[^"]*\{period\}[^"]*"/, lang + ' maint.add_filed');
   }
 });

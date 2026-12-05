@@ -2341,8 +2341,8 @@ function wireEvents() {
           // The cost is an expense dated today. Today inside a FILED VAT return: the receipt is
           // refused whole (stock, order and expense are written together or not at all), and
           // says why, rather than booking into a return already sent.
-          // (Bed Ready loads this file without expenses.js, and keeps no VAT returns: no guard there.)
-          if (done.expense && typeof expenseAddRefused === 'function' && expenseAddRefused(done.expense.date, 'po.receive_filed')) return false;
+          // Fails closed if the guard is missing outside Bed Ready (expenseGuardRefused).
+          if (done.expense && expenseGuardRefused(done.expense.date, 'po.receive_filed')) return false;
           Object.assign(po, done.po);
           if (done.consumable && cons) { Object.assign(cons, done.consumable); renderConsumables(); }
           if (done.item && invItem) { Object.assign(invItem, done.item); renderInventory(); }

@@ -111,6 +111,7 @@ function expenseAddRefused(day, wordsKey) {
   const held = ExpenseBook.addRefusal(day, { settings });
   if (!held) return false;
   const words = held.period ? t(wordsKey || 'exp.add_filed', { period: held.period })
+    : held.refused === 'bad_date' ? t('exp.bad_date')
     : t(held.refused === 'settings_lost' ? 'exp.settings_lost' : 'exp.no_settings');
   toast(words, 'error', 9000);
   return true;

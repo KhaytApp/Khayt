@@ -2237,8 +2237,10 @@ function openMaintLog(machineId) {
           const made = KhaytExpenseBook.newExpense({ amount: cost, date, category: 'maintenance', note: `${machine.name}: ${note}` },
             { id: uid('EXP'), today: localDateStr() });
           if (made.refused) { toast(t('exp.amount_required'), 'error'); return; }
-          // Bed Ready loads this file without expenses.js, and keeps no VAT returns: no guard there.
-          if (typeof expenseAddRefused === 'function' && expenseAddRefused(made.expense.date)) return;
+          // Refused (a filed VAT return, a date that is not a day, settings that cannot be read): the
+          // words also say the work can be logged alone. Fails closed if the guard is missing outside
+          // Bed Ready (expenseGuardRefused).
+          if (expenseGuardRefused(made.expense.date, 'maint.add_filed')) return;
           maintExpense = made.expense;
         }
         machMaintLog.unshift({ id: uid('MAINT'), machineId, date, note, cost });

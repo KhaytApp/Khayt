@@ -1232,6 +1232,7 @@
   "maint.status_due": "已到期",
   "maint.status_overdue": "已逾期",
   "maint.need_note": "请输入描述",
+  "maint.add_filed": "该日期属于你已提交的增值税申报期（{period}），无法添加为支出。取消勾选“添加为支出”即可只记录这次维护，或使用该期间之后的日期。",
   "maint.expense_q": "作为维护支出记录",
   "tag.label": "标签",
   "tag.ph": "例如：紧急、树脂、客户A",
