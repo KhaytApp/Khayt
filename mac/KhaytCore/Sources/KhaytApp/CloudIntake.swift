@@ -109,11 +109,22 @@ enum CloudIntake {
         }
     }
 
+    /// What this app can do with a request's files (khayt-cloud #147, #237),
+    /// said on the list AND the DELETE. 3: one file a request, STEP included.
+    /// 4 means every file of a multi-file request is downloaded by id before
+    /// the drain — say it only once `WebStoreOrders` really imports them all,
+    /// or the cloud opens multi-file requests this app would import with one.
+    static let fileCapableLevel = "3"
+
     /// Everything waiting, oldest first — the order a shop would work through.
     static func list(_ connection: CloudReader.Connection, token: String,
                      fetch: Fetch) async throws -> [Item] {
-        let request = try CloudReader.request(connection, token: token,
+        var request = try CloudReader.request(connection, token: token,
                                               method: "GET", tail: "/intake")
+        // The list says the same level as the DELETE (khayt-cloud #237): the
+        // cloud opens several files per request only once EVERY importing
+        // device says 4 here, and this app still imports one file a request.
+        request.setValue(fileCapableLevel, forHTTPHeaderField: "X-Intake-File-Capable")
         let (data, response) = try await fetch(request)
         try check(response, data)
         guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -143,7 +154,7 @@ enum CloudIntake {
         // `QuoteFormFile.modelKinds` and the library files CAD unmeasured
         // (`LibraryImport.kinds`), and a file the library will not take is
         // kept beside the book (`QuoteFormFile.heldFolder`).
-        request.setValue("3", forHTTPHeaderField: "X-Intake-File-Capable")
+        request.setValue(fileCapableLevel, forHTTPHeaderField: "X-Intake-File-Capable")
         let (data, response) = try await fetch(request)
         if (response as? HTTPURLResponse)?.statusCode == 409,
            let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
