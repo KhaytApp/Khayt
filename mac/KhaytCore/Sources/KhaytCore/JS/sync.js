@@ -280,6 +280,20 @@
   }
 
   /**
+   * A record the tie-break STAMPED (below): the change index learns its new content and rev, so the
+   * next stampChanges sees no change (it would otherwise compare with the content held BEFORE the
+   * merge and bump the rev a second time). `syncedRev` is the baseline a later overwrite is judged
+   * against (remote_over_local_edit): the stamped rev when the incoming copy won (nothing of ours
+   * is in it, so overwriting it loses nothing), the incoming rev when ours won (our edit is in it
+   * and not yet sent, so overwriting it IS a loss worth reporting).
+   */
+  function noteStamped(coll, rec, syncedRev, scope) {
+    const idx = indexFor(scope);
+    if (!idx || !rec || typeof rec.id !== 'string') return;
+    idx.set(coll + ':' + rec.id, { fp: fingerprint(rec, coll), rev: revOf(rec), syncedRev });
+  }
+
+  /**
    * One-time backfill (idempotent): give every record a stable id, and records
    * lacking change metadata `rev:1` + `updatedAt`. Safe to run on every load.
    * Returns the count of records that gained a `rev`.
@@ -598,6 +612,10 @@
     // the book without applying or removing a record, so a host that skips
     // saving a merge that changed nothing has to count them (cloud-sync.js).
     const result = { applied: 0, skipped: 0, removed: 0, recorded: 0, conflicts: [] };
+    // Settle equal-rev ties by stamping (see the tie branch). Off unless the host knows every
+    // device in the shop stamps; off, the result and the book are exactly what they were.
+    const stampTies = opts.stampTies === true;
+    if (stampTies) result.stamped = [];
 
     // Deletes this side already knows about. The tombstone rule below ("a delete
     // must not be undone by a stale delta re-adding the record") only ever
@@ -738,7 +756,33 @@
           const takeIncoming = inT !== curT
             ? inT > curT
             : fingerprint(incoming, coll) > fingerprint(arr[i], coll);
-          if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope); }
+          if (stampTies) {
+            // SETTLING A TIE IS AN EDIT MADE ON TOP OF THE INCOMING COPY (opts.stampTies, Dec 2026).
+            // Whichever copy wins, the content this device now holds differs from one side's at
+            // the SAME rev, which is two holes: a phone that pulled that rev passes the baseRev
+            // check (staleDeltas) against content it never saw, and a copy that wins LOCALLY never
+            // leaves this device (the outbox sends only a higher rev), so the devices stay apart
+            // for good. So the kept copy gets rev = inRev + 1 and keeps the winner's updatedAt, on
+            // BOTH sides of the tie. Every device picks the same winner and stamps the same rev,
+            // so when two stamps meet it is a re-send (a skip); anyone else applies a stamp as an
+            // ordinary higher rev, never a tie, so it is never stamped again.
+            //
+            // GATED, default off (= the rule without it, byte for byte). A device on an older lib
+            // that wins a tie locally does not stamp and does not send, so a newer device's stamp
+            // at the rev it is about to edit at would strand that edit: a payment kept on one
+            // machine and later erased with nothing said. The host turns this on only when every
+            // device in the shop stamps (the cloud's `tieStamp` on the reply that brought the tie).
+            // Turning it OFF is not free either: a stamp still in the chain then meets devices that
+            // no longer stamp, so one that edited at that rev and wins the tie locally strands the
+            // edit the same way, until every device has pulled past the stamp. Low-probability (it
+            // takes an old client attaching, which is the mixed case anyway), and not closed here.
+            const kept = takeIncoming ? keepSecrets(arr[i], incoming) : arr[i];
+            const stamped = Object.assign({}, kept, { rev: inRev + 1 });
+            arr[i] = stamped; result.applied++;
+            noteStamped(coll, stamped, takeIncoming ? inRev + 1 : inRev, scope);
+            result.stamped.push({ collection: coll, id: incoming.id, rev: inRev + 1, baseRev: inRev, kept: takeIncoming ? 'incoming' : 'local' });
+          }
+          else if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope); }
           else { result.skipped++; }
           result.conflicts.push({ collection: coll, id: incoming.id, rev: inRev, tookIncoming: takeIncoming });
         } else if (derivedWins(coll, incoming, arr[i])) {
@@ -934,6 +978,9 @@
     extractDeltas,
     applyDeltas,
     staleDeltas,
+    // This lib can settle ties by stamping (applyDeltas opts.stampTies). A host announces it to the
+    // cloud (X-Tie-Stamp) from this fact, the way X-Delta-Capable follows the delta engine.
+    STAMPS_TIES: true,
     markSynced,
     summarizeOverwrittenEdits,
     syncedRevOf,
