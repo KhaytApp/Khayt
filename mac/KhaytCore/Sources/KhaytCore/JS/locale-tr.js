@@ -1232,7 +1232,7 @@
   "maint.status_due": "Zamanı geldi",
   "maint.status_overdue": "Gecikmiş",
   "maint.need_note": "Lütfen bir açıklama girin",
-  "maint.add_filed": "Bu tarih zaten verdiğiniz bir KDV beyannamesinde ({period}), bu yüzden gider olarak eklenemez. Yalnızca işi kaydetmek için “Gider olarak ekle” işaretini kaldırın veya o dönemden sonraki bir tarih kullanın.",
+  "maint.add_filed": "Bu tarih zaten verdiğiniz bir KDV beyannamesinde ({period}), bu yüzden gider olarak eklenemez. Yalnızca işi kaydetmek için “Bakım gideri olarak ekle” işaretini kaldırın veya o dönemden sonraki bir tarih kullanın.",
   "maint.expense_q": "Bakım gideri olarak ekle",
   "tag.label": "Etiketler",
   "tag.ph": "örn. acil, reçine, müşteri-A",

@@ -1232,7 +1232,7 @@
   "maint.status_due": "Fällig",
   "maint.status_overdue": "Überfällig",
   "maint.need_note": "Bitte Beschreibung eingeben",
-  "maint.add_filed": "Dieses Datum liegt in einer bereits abgegebenen Umsatzsteuererklärung ({period}), daher kann es nicht als Ausgabe hinzugefügt werden. Entferne den Haken bei „Als Ausgabe hinzufügen“, um nur die Arbeit zu protokollieren, oder wähle ein Datum nach diesem Zeitraum.",
+  "maint.add_filed": "Dieses Datum liegt in einer bereits abgegebenen Umsatzsteuererklärung ({period}), daher kann es nicht als Ausgabe hinzugefügt werden. Entferne den Haken bei „Als Wartungsausgabe erfassen“, um nur die Arbeit zu protokollieren, oder wähle ein Datum nach diesem Zeitraum.",
   "maint.expense_q": "Als Wartungsausgabe erfassen",
   "tag.label": "Etiketten",
   "tag.ph": "z.B. dringend, resin, kunde-a",

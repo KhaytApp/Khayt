@@ -129,9 +129,18 @@ test('EVERY renderer file is scanned: each change to the expense list is a known
     'renderer/order-flows.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = out.book)',
     'renderer/order-flows.js|({ printLog, inventory, expenses, wasteLog, timeEntries, loyaltyLedger } = back)',
   ];
+  // Every .js under renderer/, its subfolders (themes, …) included.
   const dir = path.join(__dirname, '..', 'renderer');
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
+  const files = [];
+  (function walk(d) {
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.name.endsWith('.js')) files.push(path.relative(dir, full).split(path.sep).join('/'));
+    }
+  })(dir);
   assert.ok(files.length > 50, 'the whole renderer is read');
+  assert.ok(files.some((f) => f.includes('/')), 'subfolders too');
   const found = [];
   const pattern = new RegExp([
     String.raw`\bexpenses\s*\.\s*(?:push|unshift|splice)\s*\([^\n;]*?\)(?=\s*[;})])`,       // push/unshift/splice(...)
@@ -141,14 +150,17 @@ test('EVERY renderer file is scanned: each change to the expense list is a known
     String.raw`\bexpenses\.length\s*=(?!=)[^;\n]*`,                                       // expenses.length = ...
   ].join('|'), 'g');
   for (const f of files) {
+    // Comments are not code; and a statement split over several lines is read as one (a push whose
+    // argument is on the next line is still a push): line breaks and the indent after them collapse.
     const src = fs.readFileSync(path.join(dir, f), 'utf8')
-      .split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');   // comments are not code
+      .split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n')
+      .replace(/\s*\n\s*/g, ' ');
     for (const m of src.matchAll(pattern)) {
-      const line = src.slice(0, m.index).split('\n').pop();
-      if (/\b(const|let|var)\s*$/.test(line) || /\b(const|let|var)\s*\{[^}]*$/.test(line)) {
-        // a DECLARATION of a local named expenses (or destructured as one) is not the book's list,
-        // except the book's own declaration in app-state.js, which is its load
-        if (!(f === 'app-state.js' && /^let /.test(line.trim()))) continue;
+      const before = src.slice(Math.max(0, m.index - 12), m.index);
+      if (/\b(const|let|var)\s+$/.test(before)) {
+        // a DECLARATION of a local named expenses is not the book's list, except the book's own
+        // declaration in app-state.js, which is its load
+        if (!(f === 'app-state.js' && /\blet\s+$/.test(before))) continue;
       }
       found.push(`renderer/${f}|${m[0].trim()}`);
     }
@@ -167,11 +179,28 @@ test('the scan is not blind: the mutations the review named are each caught', ()
     return pattern.test(code);
   };
   for (const code of ['expenses.unshift(x);', 'expenses = [x, ...expenses];', 'expenses.splice(0, 0, x);',
+    'expenses\n      .push(\n        x,\n      );'.replace(/\s*\n\s*/g, ' '),
     '({ expenses } = book);', 'expenses[expenses.length] = x;', 'expenses.length = 0;']) {
     assert.ok(probe(code), code);
   }
   assert.equal(probe('expenses.filter((e) => e.id);'), false, 'a read is not a change');
   assert.equal(probe('if (expenses === x) {}'), false);
+});
+
+test('ONLY bedready-shim.js marks a page as Bed Ready (nothing else may switch the guard off)', () => {
+  const dir = path.join(__dirname, '..');
+  const setters = [];
+  for (const sub of ['renderer', 'lib']) {
+    (function walk(d) {
+      for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+        const full = path.join(d, ent.name);
+        if (ent.isDirectory()) { if (ent.name !== 'node_modules') walk(full); continue; }
+        if (!/\.(js|html)$/.test(ent.name)) continue;
+        if (/KHAYT_BEDREADY_PAGE\s*=(?!=)/.test(fs.readFileSync(full, 'utf8'))) setters.push(path.relative(dir, full).split(path.sep).join('/'));
+      }
+    })(path.join(dir, sub));
+  }
+  assert.deepEqual(setters, ['renderer/bedready-shim.js']);
 });
 
 test('the Khayt page loads the guard, and only Bed Ready\'s page is marked to go without it', () => {
@@ -217,5 +246,8 @@ test('the words exist in every language', () => {
     assert.match(src, /"exp\.add_filed": "[^"]*\{period\}[^"]*"/, lang + ' exp.add_filed');
     assert.match(src, /"po\.receive_filed": "[^"]*\{period\}[^"]*"/, lang + ' po.receive_filed');
     assert.match(src, /"maint\.add_filed": "[^"]*\{period\}[^"]*"/, lang + ' maint.add_filed');
+    // it names the checkbox by its real label, in the same language
+    const label = (src.match(/"maint\.expense_q": "([^"]*)"/) || [])[1];
+    assert.ok(label && (src.match(/"maint\.add_filed": "([^"]*)"/) || [])[1].includes(label), lang + ': quotes "' + label + '"');
   }
 });
