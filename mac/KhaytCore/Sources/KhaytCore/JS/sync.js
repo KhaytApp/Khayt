@@ -280,6 +280,18 @@
   }
 
   /**
+   * A record the tie-break STAMPED (below): the change index learns its new content and rev, with
+   * the incoming rev as the last both sides agreed on. So the next stampChanges sees no change
+   * (it would otherwise compare with the content held BEFORE the merge and bump the rev a second
+   * time), and the next push sends the stamped record once (rev > syncedRev).
+   */
+  function noteStamped(coll, rec, syncedRev, scope) {
+    const idx = indexFor(scope);
+    if (!idx || !rec || typeof rec.id !== 'string') return;
+    idx.set(coll + ':' + rec.id, { fp: fingerprint(rec, coll), rev: revOf(rec), syncedRev });
+  }
+
+  /**
    * One-time backfill (idempotent): give every record a stable id, and records
    * lacking change metadata `rev:1` + `updatedAt`. Safe to run on every load.
    * Returns the count of records that gained a `rev`.
@@ -738,7 +750,19 @@
           const takeIncoming = inT !== curT
             ? inT > curT
             : fingerprint(incoming, coll) > fingerprint(arr[i], coll);
-          if (takeIncoming) { arr[i] = keepSecrets(arr[i], incoming); result.applied++; noteSynced(coll, incoming, scope); }
+          if (takeIncoming) {
+            // A FOLD THAT CHANGES A RECORD'S CONTENT MUST RAISE ITS REV (Dec 2026, the Mac's
+            // write-up sync-tie-break-rev-stamp.md). Taking the incoming copy here changes the
+            // content at an UNCHANGED rev, so a phone that pulled this rev with the old content
+            // would pass the baseRev check (staleDeltas) and overwrite it: a payment lost through a
+            // tie. So the merged record gets rev = inRev + 1, keeping the incoming updatedAt. Only
+            // this branch: a higher incoming rev already raised it, derivedWins changes no edit
+            // content, and a skip changes nothing. Every device that takes the same winner stamps
+            // the same rev and content, so when they meet it is a re-send (a skip), never a loop.
+            const merged = keepSecrets(arr[i], incoming);
+            const stamped = Object.assign({}, merged, { rev: inRev + 1 });
+            arr[i] = stamped; result.applied++; noteStamped(coll, stamped, inRev, scope);
+          }
           else { result.skipped++; }
           result.conflicts.push({ collection: coll, id: incoming.id, rev: inRev, tookIncoming: takeIncoming });
         } else if (derivedWins(coll, incoming, arr[i])) {

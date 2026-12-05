@@ -91,10 +91,21 @@ test('concurrent edits to the SAME record converge — both branches lose the sa
 
   const { intoA, intoB } = exchange(a, b);
 
-  assert.equal(canonical(a.store), canonical(b.store),
+  // The CONTENT resolves the same way on both branches at once. The branch that took the incoming
+  // copy stamped it one rev higher (a fold that changes content raises the rev, sync-tie-break-rev-
+  // stamp), so the revs agree one exchange later, and a third exchange changes nothing: no ping-pong.
+  const content = (s) => canonical({ clients: (s.clients || []).map(({ rev, updatedAt, ...r }) => r) });
+  assert.equal(content(a.store), content(b.store),
     'CONVERGENCE: a tie must resolve the same way on both branches, or they diverge forever');
   assert.ok(intoA.conflicts.length + intoB.conflicts.length > 0,
     'and the losing edit must be reported, not dropped in silence');
+  exchange(a, b);
+  assert.equal(canonical(a.store), canonical(b.store), 'one exchange later the revs agree too');
+  const settled = canonical(a.store);
+  const third = exchange(a, b);
+  assert.equal(canonical(a.store), settled, 'a third exchange changes nothing');
+  assert.equal(canonical(b.store), settled);
+  assert.equal(third.intoA.conflicts.length + third.intoB.conflicts.length, 0, 'and reports no conflict');
 });
 
 test('a delete on one branch beats a concurrent edit on the other — and says so', () => {

@@ -1,5 +1,5 @@
 {
-  "about": "lib/sync.js applyDeltas at EQUAL rev for a printFiles record: what each device keeps when the incoming copy differs from the local one. Derived reader fields (colors, swapCount, swapsKnown, coloursReader, geometryReader, coloursUnreadBudget, coloursUnreadFile) are not an edit: a difference only there is never a conflict, and the higher reader's copy wins, then a full read over an over-budget one (coloursUnreadBudget/coloursUnreadFile), then the higher budget, then a stable compare. `keep` is 'incoming' or 'local'; `conflict` is whether a conflict is reported. Every app runs these through its engine.",
+  "about": "lib/sync.js applyDeltas at EQUAL rev for a printFiles record: what each device keeps when the incoming copy differs from the local one. Derived reader fields (colors, swapCount, swapsKnown, coloursReader, geometryReader, coloursUnreadBudget, coloursUnreadFile) are not an edit: a difference only there is never a conflict, and the higher reader's copy wins, then a full read over an over-budget one (coloursUnreadBudget/coloursUnreadFile), then the higher budget, then a stable compare. `keep` is 'incoming' or 'local'; `conflict` is whether a conflict is reported. Every app runs these through its engine. A case with \"stamped\": true (an ordinary tie-break taking the incoming copy) keeps the incoming record at rev + 1 (lib/sync.js: a fold that changes content raises the rev).",
   "cases": [
     {
       "why": "only the colours differ; incoming read by a higher reader",
@@ -125,7 +125,8 @@
         "updatedAt": "2026-11-17T11:00:00Z"
       },
       "keep": "incoming",
-      "conflict": true
+      "conflict": true,
+      "stamped": true
     },
     {
       "why": "identical: a re-send",

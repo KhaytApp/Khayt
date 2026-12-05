@@ -24,7 +24,9 @@ test('equal rev: the vectors', () => {
     S.seedIndex(local);
     const r = S.applyDeltas(local, { deltas: [{ collection: 'printFiles', record: rec(c.incoming) }], tombstones: [] });
     const kept = local.printFiles[0];
-    assert.deepEqual(kept, rec(c.keep === 'incoming' ? c.incoming : c.local), c.why);
+    const want = rec(c.keep === 'incoming' ? c.incoming : c.local);
+    if (c.stamped) want.rev += 1;   // an ordinary tie-break taking the incoming copy raises its rev
+    assert.deepEqual(kept, want, c.why);
     assert.equal(r.conflicts.length > 0, c.conflict, 'conflict: ' + c.why);
   }
 });
