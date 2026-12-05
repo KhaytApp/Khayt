@@ -309,6 +309,18 @@
     if (typeof was === 'string' && was && trim(input && input.category) === was && !CATEGORIES.includes(normaliseCategory(was))) {
       e.category = was;
     }
+    // An expense with NO category (absent, null or blank) STAYS uncategorised when the edit leaves the
+    // category blank or 'other' — what newExpense defaults to and the form shows for none (Mac lane via
+    // Dev Hub, Dec 5). Blank is not 'other' everywhere: lib/accounting-export.js books a blank category to
+    // no account and 'other' to the other-expenses account, so writing 'other' here would re-account an
+    // expense, in a period that may already be exported, on an edit that only changed its note. Kept
+    // absent, a note or link edit inside a filed return moves no money and is allowed; choosing a NAMED
+    // category is a real change, and inside a filed return it is still refused below.
+    const uncategorised = was === undefined || was === null || (typeof was === 'string' && !was.trim());
+    const askedCategory = trim(input && input.category).toLowerCase();
+    if (uncategorised && (askedCategory === '' || askedCategory === 'other')) {
+      if (was === undefined) delete e.category; else e.category = was;
+    }
     if (e.receiptRef && Array.isArray(c.expenses)
       && c.expenses.some((x) => x && x.id !== expense.id && x.receiptRef === e.receiptRef)) {
       return { refused: 'receipt_duplicate' };

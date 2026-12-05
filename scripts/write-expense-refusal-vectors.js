@@ -98,6 +98,8 @@ function deleteCases() {
 
 // Edits: only the refusal matters here (the rest of the record is editExpense's own contract).
 const base = (date, over) => Object.assign({ id: 'EX-1', date, amount: 115, vatAmount: 15, category: 'materials', note: 'filament', createdAt: '2026-08-01T10:00:00.000Z' }, over || {});
+/** An expense with NO category field at all (older books, phone captures). */
+const uncategorised = (date) => { const e = base(date); delete e.category; return e; };
 const inputOf = (e, over) => Object.assign({ date: e.date, amount: e.amount, vatAmount: e.vatAmount, category: e.category, note: e.note }, over || {});
 const EDITS = [
   ['amount changed, inside the filed quarter: refused', 'quarterly_q3_filed', base('2026-08-15'), { amount: 230 }],
@@ -133,12 +135,23 @@ const EDITS = [
   ['TRUNCATED "2026-08-" stored, moved to an open day: refused filed_period', 'quarterly_q3_filed', base('2026-08-'), { date: '2026-10-05' }],
   ['TRUNCATED "2026-10" stored (after the quarter), fixed to an open day: allowed', 'quarterly_q3_filed', base('2026-10'), { date: '2026-10-05' }],
   ['an INSTANT stored inside the filed quarter, moved to an open day: refused filed_period', 'quarterly_q3_filed', base('2026-08-15T10:00:00.000Z'), { date: '2026-10-05' }],
+  // NO CATEGORY stored: blank is not 'other' (the accounting export books them to different accounts), so an
+  // edit that leaves it blank or 'other' keeps it absent and moves no money; a NAMED category is a real change
+  ['NO category stored, a note-only edit inside the filed quarter: allowed, the category stays absent', 'quarterly_q3_filed', uncategorised('2026-08-15'), { note: 'filament, black' }],
+  ['NO category stored, given a named category inside the filed quarter: refused filed_period', 'quarterly_q3_filed', uncategorised('2026-08-15'), { category: 'filament' }],
+  ['NO category stored, given a named category in an open period: allowed', 'quarterly_q3_filed', uncategorised('2026-10-05'), { category: 'filament' }],
+  ['NO category stored, the edit says other, in an open period: allowed, the category stays absent', 'quarterly_q3_filed', uncategorised('2026-10-05'), { category: 'other', note: 'x' }],
+  ['a BLANK category stored is the same as none: a note-only edit inside the filed quarter is allowed and it stays blank', 'quarterly_q3_filed', base('2026-08-15', { category: '' }), { note: 'x' }],
 ];
 
 function editCases() {
   return EDITS.map(([name, shop, expense, change]) => {
     const r = E.editExpense(expense, inputOf(expense, change), { settings: shop ? SHOPS[shop] : undefined, now: '2026-12-05T10:00:00.000Z', today: '2026-12-05', expenses: [expense] });
     const expect = r.refused ? (r.period ? { refused: r.refused, period: r.period } : { refused: r.refused }) : { ok: true };
+    // Where the stored expense had no category, what the edit leaves it with: absent is null.
+    if (!r.refused && (expense.category === undefined || expense.category === null || expense.category === '')) {
+      expect.category = r.expense.category === undefined ? null : r.expense.category;
+    }
     return { name, shop, expense, input: inputOf(expense, change), expect };
   });
 }
@@ -155,7 +168,9 @@ function build() {
       + 'A day is the shop\'s local YYYY-MM-DD; an instant is not one (bad_date), and nothing is converted between zones; a mark is read by '
       + 'its OWN dates (a monthly mark still protects its month after the shop went quarterly); unreadable marks are dropped. '
       + 'Sections: shops (the settings each case names), add (addRefusal(day, { settings })), delete (deleteRefusal(expense, { settings })), '
-      + 'edit (editExpense(expense, input, ctx) reduced to { ok: true } or { refused, period? }: refused only when the date, amount, VAT '
+      + 'edit (editExpense(expense, input, ctx) reduced to { ok: true } or { refused, period? }; where the stored expense had NO category, '
+      + 'an allowed edit also says the category it leaves, null for absent: blank or other in the input keeps it absent, since blank is not '
+      + 'other in the accounting export; refused only when the date, amount, VAT '
       + '(to the halala) or category change and a filed return covers the OLD or the NEW date; a note-only edit is never refused).',
     shops: SHOPS,
     add: addCases(),
