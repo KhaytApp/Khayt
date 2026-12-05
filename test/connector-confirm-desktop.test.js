@@ -139,3 +139,12 @@ test('main refuses a send this computer has not confirmed, before anything is bu
   assert.match(preload, /connectorConfirm: \(id\) => ipcRenderer\.invoke\('hub:connector-confirm', String\(id \|\| ''\)\)/, 'the window passes an id, nothing else');
   assert.doesNotMatch(preload, /connector-confirmations\.json/, 'and never learns the path');
 });
+
+test('a grant from before routes were kept names EVERY key for every host it lists (as grantedRoutes reads it)', () => {
+  const p = page();
+  const legacy = Object.assign({}, p.entry, { granted: { version: p.entry.granted.version, fields: p.entry.granted.fields, domains: p.entry.granted.domains, scopes: p.entry.granted.scopes } });
+  const keys = JSON.parse(JSON.stringify(p.ctx.pluginKeysByHost(legacy)));   // out of the page's realm
+  assert.ok(keys.length >= 1);
+  for (const [, names] of keys) assert.deepEqual(names, ['Lamha API token'], 'all of its keys, by name');
+  assert.deepEqual(keys.map(([h]) => h).sort(), legacy.granted.domains.slice().sort(), 'to every host the grant lists');
+});

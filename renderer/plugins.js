@@ -565,16 +565,24 @@ async function refreshPluginConfirmed() {
 /** The key NAMES (never values) a connector sends to each host, from its grant's routes. */
 function pluginKeysByHost(entry) {
   const M = PluginManifest();
-  const routes = (entry.granted && Array.isArray(entry.granted.routes)) ? entry.granted.routes : (M ? M.routesOf(entry.manifest) : []);
+  const g = entry.granted && typeof entry.granted === 'object' ? entry.granted : null;
   const secrets = Array.isArray(entry.manifest.secrets) ? entry.manifest.secrets : [];
+  // A grant from before routes were kept covers every key to every host it lists (as
+  // lib/plugin-manifest.js grantedRoutes reads it: "host secret:*"), so the sheet says so.
+  const routes = g && Array.isArray(g.routes) ? g.routes
+    : g ? (Array.isArray(g.domains) ? g.domains : []).map((h) => h + ' secret:*')
+      : (M ? M.routesOf(entry.manifest) : []);
   const byHost = new Map();
   for (const r of routes) {
     const m = /^(\S+) secret:(.+)$/.exec(String(r));
     if (!m) continue;
-    const s = secrets.find((x) => x && x.name === m[2]);
-    const name = s ? (pluginLabel(s.label) || s.name) : m[2];
-    if (!byHost.has(m[1])) byHost.set(m[1], []);
-    byHost.get(m[1]).push(name);
+    const named = m[2] === '*' ? secrets.map((x) => x && x.name).filter(Boolean) : [m[2]];
+    for (const nm of named) {
+      const s = secrets.find((x) => x && x.name === nm);
+      const name = s ? (pluginLabel(s.label) || s.name) : nm;
+      if (!byHost.has(m[1])) byHost.set(m[1], []);
+      if (!byHost.get(m[1]).includes(name)) byHost.get(m[1]).push(name);
+    }
   }
   return Array.from(byHost.entries()).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
