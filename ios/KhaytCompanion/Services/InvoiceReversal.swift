@@ -427,7 +427,13 @@ extension KhaytAPIClient {
                     throw ReversalStuck()
                 }
                 await refreshPendingCount()
-                if error is ChangedOnMac { throw KhaytAPIError.server(L10n.tr("reversal.mac_changed")) }
+                if error is ChangedOnMac {
+                    // "Check it" means the Mac's copy: brought down now, still
+                    // held, so the job on screen is the one the Mac changed.
+                    _ = try? await pullBook(into: book, holder: me)
+                    await refreshPendingCount()
+                    throw KhaytAPIError.server(L10n.tr("reversal.mac_changed"))
+                }
                 throw KhaytAPIError.server(L10n.tr(refused ? "reversal.mac_refused" : "reversal.mac_no_answer"))
             }
         }

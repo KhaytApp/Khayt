@@ -130,6 +130,79 @@ final class StaleDeltaTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 0)
     }
 
+    /// The pull is the scope's working set, so a record the Mac still has
+    /// (a job finished and paid there) can be missing from it. Named with a
+    /// rev, it is NOT deleted on the Mac: the phone's edit is dropped, said
+    /// as changed (not deleted), and not sent again (#3013 review).
+    func testAnEditToARecordOutsideThePullIsDroppedNotSaidDeleted() async throws {
+        try phoneWithEdits()
+        try macHolds([Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"clients","id":"C-1","baseRev":1,"rev":5}]}"#),
+                            (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("a dropped edit must be said")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.format("sync.mac_newer.named", "Sara"))
+        }
+        XCTAssertNil(try local("C-1"), "outside the working set, as the pull left it")
+        let resent = StaleMac.posted.last ?? ""
+        XCTAssertFalse(resent.contains("\"C-1\""), "neither an edit nor a delete of it goes")
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// The data-loss case: the phone deleted a job the Mac then took the
+    /// final payment on (rev 8, finished, outside the pull). The delete must
+    /// not go again without its base, or the paid job is deleted on the Mac.
+    func testADeleteOfARecordOutsideThePullIsNotResent() async throws {
+        try phoneWithEdits()
+        try book.update { root in
+            guard case .array(var rows)? = root["clients"] else { return }
+            rows.removeAll { if case .object(let o) = $0 { return o["id"] == .string("C-1") }; return false }
+            root["clients"] = .array(rows)
+        }
+        try macHolds([Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"clients","id":"C-1","baseRev":1,"rev":8}]}"#),
+                            (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        do {
+            _ = try await api.sendPendingChanges()
+            XCTFail("a dropped delete must be said")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.format("sync.mac_newer.named", "Sara"))
+        }
+        XCTAssertEqual(bases(StaleMac.posted[0]).deletes["C-1"], .some(1))
+        XCTAssertEqual(StaleMac.posted.count, 2)
+        XCTAssertFalse(bases(StaleMac.posted[1]).deletes.keys.contains("C-1"), "the delete is not sent again")
+        XCTAssertFalse(StaleMac.posted[1].contains("\"C-1\""))
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// The Mac's list is trusted only for what this phone sent: a record the
+    /// batch did not carry is neither dropped nor named.
+    func testANameTheBatchDidNotCarryIsIgnored() async throws {
+        try phoneWithEdits()
+        try book.update { root in
+            guard case .array(var rows)? = root["clients"] else { return }
+            rows.append(Self.client("C-4", "Nour", notes: "blue", rev: 1))
+            root["clients"] = .array(rows)
+        }
+        try book.replaceBaseline(with: try book.read().merging(["clients": .array([
+            Self.client("C-1", "Sara", notes: "blue", rev: 1), Self.client("C-2", "Omar", notes: "blue", rev: 1),
+            Self.client("C-4", "Nour", notes: "blue", rev: 1)])]) { $1 })
+        try macHolds([Self.client("C-1", "Sara", notes: "paid on the Mac", rev: 2),
+                      Self.client("C-2", "Omar", notes: "blue", rev: 1)])
+        // Nour is left out of the pull and named with a rev: were the list
+        // trusted, she would be read as changed on the Mac and named.
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"clients","id":"C-1","baseRev":1,"rev":2},{"collection":"clients","id":"C-4","baseRev":1,"rev":3}]}"#),
+                            (200, #"{"applied":2,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        _ = try? await api.sendPendingChanges()
+        XCTAssertFalse(StaleMac.posted[0].contains("\"C-4\""), "Nour was not in the batch")
+        XCTAssertEqual(api.notKeptNames, ["Sara"], "a name the phone never sent is not said")
+    }
+
     /// A Mac answering stale every time: the phone stops after the cap and
     /// says so. What was not named stays pending, to go again later.
     func testTheReBaseStopsAtTheCap() async throws {
@@ -272,6 +345,7 @@ final class StaleDeltaTests: XCTestCase {
             let url = root.appending(path: "KhaytCompanion/Resources/\(lang).lproj/Localizable.strings")
             let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], lang)
             XCTAssertFalse((table["sync.mac_stale_cap"] ?? "").isEmpty, lang)
+            XCTAssertFalse((table["reversal.mac_changed"] ?? "").isEmpty, lang)
             for key in ["sync.mac_newer.named", "sync.deleted_on_mac"] {
                 XCTAssertEqual(table[key]?.components(separatedBy: "%@").count, 2, "\(lang) \(key)")
             }

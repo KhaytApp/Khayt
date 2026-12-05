@@ -955,7 +955,8 @@ final class KhaytAPIClient: ObservableObject {
             // since: not rebased and sent again, but handed back whole, so the
             // caller undoes it and says so (`withTheMac`).
             if strict { throw ChangedOnMac() }
-            return try await rebaseStale(stale, in: book, reader: reader, round: staleRound, holder: holder)
+            return try await rebaseStale(stale, sent: BookReader.sentKeys(of: outbox), in: book, reader: reader,
+                                         round: staleRound, holder: holder)
         }
         guard (200...299).contains(http.statusCode) else {
             // The Mac says this phone's role cannot write the book: said, not
@@ -1041,7 +1042,7 @@ final class KhaytAPIClient: ObservableObject {
     /// this phone's copy. Nothing of it was applied.
     struct ChangedOnMac: Error {}
 
-    private func rebaseStale(_ stale: [StaleRecord], in book: CompanionBook, reader: BookReader,
+    private func rebaseStale(_ stale: [StaleRecord], sent: Set<String>, in book: CompanionBook, reader: BookReader,
                              round: Int, holder: UUID?) async throws -> Int? {
         guard round < Self.staleRoundsCap else {
             let said = L10n.tr("sync.mac_stale_cap")
@@ -1055,7 +1056,10 @@ final class KhaytAPIClient: ObservableObject {
             await refreshPendingCount()
             throw error
         }
-        let dropped = try await reader.takeUpstream(Set(stale.map(\.key)), from: macStore, before: before)
+        // The Mac's word on each: gone means its rev is null; a record left out
+        // of the pull may still be there, newer (#3013 review).
+        let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
+        let dropped = try await reader.takeUpstream(named, sent: sent, from: macStore, before: before)
         noteNotKept(dropped)
         await refreshPendingCount()
         let sent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)
@@ -1383,7 +1387,9 @@ final class KhaytAPIClient: ObservableObject {
         do {
             var sync = CloudSync(book: book, engine: try await reader.sharedEngine())
             sync.notKept = { [weak self] keys in self?.noteNotKept(keys) }
-            sync.switchedShop = { [weak self] in self?.notKeptCount = 0; PendingRoutes.clearAll() }
+            // The names go with the count: another shop's must not come back (a
+            // PIN-paired Mac's identity is "", so the shop check cannot tell).
+            sync.switchedShop = { [weak self] in self?.dismissNotKept(); PendingRoutes.clearAll() }
             var saves = true
             #if DEBUG
             if let fake = cloudFetchForTesting { sync.fetch = fake; saves = false }

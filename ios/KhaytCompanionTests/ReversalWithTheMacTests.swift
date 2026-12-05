@@ -19,6 +19,7 @@ final class ReversalWithTheMacTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         ReversalMac.reset()
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         ReversalMac.store = Self.shop()
         try book.replace(with: Self.shop(), scope: nil)
     }
@@ -26,6 +27,7 @@ final class ReversalWithTheMacTests: XCTestCase {
     override func tearDownWithError() throws {
         if let saved, let s = settings { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = saved }
         ReversalMac.reset()
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: dir)
     }
 
@@ -280,7 +282,33 @@ final class ReversalWithTheMacTests: XCTestCase {
         await api.refreshPendingCount()
         XCTAssertEqual(api.pendingCount, 0, "nothing left to land later")
         XCTAssertEqual(ReversalMac.posts, 1, "sent once, not rebased and sent again")
+        XCTAssertNil(api.notKeptOnMac, "an undone change is not a change the Mac outranked")
         XCTAssertNil(api.macRefused, "no banner for a change that was undone")
+    }
+
+    func testAVoidTheMacChangedMeanwhileIsPutBackWithItsWaste() async throws {
+        // A void with its waste entry: both are one change, so both go back.
+        ReversalMac.deltaStatus = 409
+        ReversalMac.deltaReply = #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":1,"rev":2}]}"#
+        let api = client()
+        L10n.setLanguage(.en)
+        defer { L10n.setLanguage(.system) }
+        let before = try book.read()
+        do {
+            try await api.voidInvoice(orderId: "J-1", reason: "Duplicate invoice", logWaste: true)
+            XCTFail("a job the Mac changed meanwhile read as voided")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("reversal.mac_changed"))
+        }
+        let after = try book.read()
+        XCTAssertEqual(after["printLog"], before["printLog"], "the job is as it was")
+        XCTAssertEqual(after["wasteLog"], before["wasteLog"], "and its waste entry is gone too")
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(ReversalMac.posts, 1)
+        XCTAssertNil(api.notKeptOnMac, "an undone change is not a change the Mac outranked")
+        XCTAssertEqual(ReversalMac.asked.filter { $0 == "GET /api/store" }.count, 2,
+                       "the Mac's copy is brought down again, so \"check it\" shows it")
     }
 
     func testTheStrictReadCountsEverySkip() {

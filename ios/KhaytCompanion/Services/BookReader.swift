@@ -693,12 +693,22 @@ actor BookReader {
         BeforePull(local: try book.read(), baseline: book.baseline() ?? [:], held: book.baseRevs())
     }
 
-    func takeUpstream(_ keys: Set<String>, from upstream: [String: JSONValue], before: BeforePull) throws -> [Dropped] {
+    /// `stale` is what the Mac named: each `collection/id`, and whether the
+    /// Mac no longer has it (its `rev` null). Only keys this phone SENT in the
+    /// refused batch are taken (`sent`): a name the phone never sent drops or
+    /// names nothing. Absence from the pull is NOT absence from the Mac: the
+    /// pull is the scope's working set (open jobs, the newest finished), so a
+    /// job the Mac changed and finished may be left out of it while still
+    /// there. Only `gone` says the Mac deleted it.
+    func takeUpstream(_ stale: [String: Bool], sent: Set<String>, from upstream: [String: JSONValue],
+                      before: BeforePull) throws -> [Dropped] {
         let held = before.held, baseline = before.baseline
+        let keys = Set(stale.keys).intersection(sent)
         for _ in 1...3 {
             let local = try book.read()
             var next = local
             var dropped: [Dropped] = []
+            var resolved: Set<String> = []
             for key in keys.sorted() {
                 guard let slash = key.firstIndex(of: "/") else { continue }
                 let collection = String(key[..<slash]), id = String(key[key.index(after: slash)...])
@@ -709,13 +719,20 @@ actor BookReader {
                 }
                 // Created here, never on the Mac: not this phone's edit OF a Mac record.
                 guard held[key] != nil || row(baseline) != nil else { continue }
-                let mine = row(before.local), now = row(local), theirs = row(upstream)
+                let gone = stale[key] ?? false
+                let mine = row(before.local), now = row(local), pulled = row(upstream)
+                resolved.insert(key)
+                // On the Mac, newer, but outside what the pull brought: this
+                // phone's edit or delete of it is dropped all the same, and the
+                // record leaves the phone (it is outside the working set; the
+                // baseline does not hold it either, so leaving is not a delete).
+                let outOfScope = pulled == nil && !gone
                 // What this phone had is what the Mac has: no edit was lost.
-                if mine.map(JSONValue.object) == theirs.map(JSONValue.object) { continue }
-                if now.map(JSONValue.object) != theirs.map(JSONValue.object) {
+                if !outOfScope, mine.map(JSONValue.object) == pulled.map(JSONValue.object) { continue }
+                if now.map(JSONValue.object) != pulled.map(JSONValue.object) {
                     guard case .array(var rows) = next[collection] ?? .array([]) else { continue }
                     let at = rows.firstIndex { if case .object(let r) = $0 { return r["id"] == .string(id) }; return false }
-                    switch (at, theirs) {
+                    switch (at, pulled) {
                     case (let at?, let theirs?): rows[at] = .object(theirs)
                     case (let at?, nil): rows.remove(at: at)
                     case (nil, let theirs?): rows.append(.object(theirs))
@@ -723,25 +740,27 @@ actor BookReader {
                     }
                     next[collection] = .array(rows)
                 }
-                // A delete of it waiting here goes too: the Mac's copy stands
-                // (a stale delete is a stale edit, review Dec 4).
-                if theirs != nil, case .array(let stones)? = next["tombstones"] {
+                // A delete of it waiting here goes too, unless the Mac deleted
+                // it as well: the Mac's copy stands (a stale delete is a stale
+                // edit, review Dec 4; out of the pull is not deleted, #3013).
+                if !gone, case .array(let stones)? = next["tombstones"] {
                     next["tombstones"] = .array(stones.filter {
                         guard case .object(let t) = $0 else { return true }
                         return !(t["collection"] == .string(collection) && t["id"] == .string(id))
                     })
                 }
-                dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? theirs, id: id),
-                                       deleted: theirs == nil))
+                dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? pulled ?? row(baseline), id: id),
+                                       deleted: gone))
             }
             let unchanged = next == local
             if try unchanged || book.swap(from: local, to: next) {
                 // From the revs AS THE PULL LEFT THEM, not the snapshot: the
-                // pull noted every other edit's base, and only the named
-                // records' bases go (their copy is the Mac's now, so a later
-                // edit is based on the Mac's rev). Review Dec 4, #3014.
+                // pull noted every other edit's base, and only the records
+                // resolved here lose theirs (their copy is the Mac's now, so a
+                // later edit is based on the Mac's rev). Review Dec 4, #3014;
+                // a key not resolved keeps its base (#3013 review).
                 var revs = book.baseRevs()
-                for key in keys { revs[key] = nil }
+                for key in resolved { revs[key] = nil }
                 book.writeBaseRevs(revs)
                 return dropped
             }
@@ -769,18 +788,9 @@ actor BookReader {
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
-        // An edit's record, and a delete's tombstone: both are judged against
-        // the base they were made from (the Mac checks tombstones too).
-        let edited: [(String, String)] = outbox.deltas.compactMap {
-            guard case .object(let d) = $0, case .string(let c)? = d["collection"], case .object(let r)? = d["record"],
-                  case .string(let id)? = r["id"] else { return nil }
-            return (c, id)
-        } + outbox.tombstones.compactMap {
-            guard case .object(let t) = $0, case .string(let c)? = t["collection"], case .string(let id)? = t["id"] else { return nil }
-            return (c, id)
-        }
-        for (collection, id) in edited {
-            let key = collection + "/" + id
+        for key in sentKeys(of: outbox).sorted() {
+            guard let slash = key.firstIndex(of: "/") else { continue }
+            let collection = String(key[..<slash]), id = String(key[key.index(after: slash)...])
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
             for case .object(let row) in rows where row["id"] == .string(id) {
@@ -789,6 +799,21 @@ actor BookReader {
             }
         }
         return out
+    }
+
+    /// Every `collection/id` an outbox carries: an edit's record, and a
+    /// delete's tombstone — both judged against the base they were made from
+    /// (the Mac checks tombstones too).
+    nonisolated static func sentKeys(of outbox: KhaytEngine.Outbox) -> Set<String> {
+        let edited: [(String, String)] = outbox.deltas.compactMap {
+            guard case .object(let d) = $0, case .string(let c)? = d["collection"], case .object(let r)? = d["record"],
+                  case .string(let id)? = r["id"] else { return nil }
+            return (c, id)
+        } + outbox.tombstones.compactMap {
+            guard case .object(let t) = $0, case .string(let c)? = t["collection"], case .string(let id)? = t["id"] else { return nil }
+            return (c, id)
+        }
+        return Set(edited.map { $0.0 + "/" + $0.1 })
     }
 
     /// The outbox with `baseRev` on each delta of a record this phone edited
