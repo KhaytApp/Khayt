@@ -242,6 +242,13 @@ final class LanServer {
         var addJobPhoto: (@MainActor (_ jobId: String, _ data: Data) async -> (Int, String))? = nil
         /// A phone's expense, receipt and all (`Shop.phoneAddExpense`).
         var addExpense: (@MainActor (_ body: Data) async -> (Int, String))? = nil
+        /// "Import once" (item 12): a phone hands the owner the edits it made
+        /// before it lost `book:write` (`Shop.phoneImportRequest`), and reads
+        /// the owner's decision back (`Shop.phoneImportDecision`). By the
+        /// SIGNED device id: only the phone that sent a request reads it.
+        var importRequest: (@MainActor (_ device: String, _ body: Data) async -> (Int, String))? = nil
+        var importDecision: (@MainActor (_ device: String, _ id: String) async -> (Int, String))? = nil
+        var importCleared: (@MainActor (_ device: String, _ id: String) async -> (Int, String))? = nil
         /// Put a carrier's event on the book, INSIDE the write. Returns the job
         /// it moved, or nil when the book as it is now had nothing to move.
         var carrierEvent: (_ event: JSONValue, _ at: String) async throws -> JSONValue?
@@ -482,6 +489,24 @@ final class LanServer {
     /// is eight gigabytes of inflating for one request. A real model pack of
     /// that size is far under this.
     nonisolated static let maxInflate = 1 << 30
+
+    nonisolated static let importRequestPath = "/api/store/import-request"
+
+    /// `POST /api/store/import-request`, judged from the request line.
+    nonisolated static func isImportRequest(method: String, target: String) -> Bool {
+        guard method.uppercased() == "POST" else { return false }
+        var path = String(target.split(separator: "?", maxSplits: 1).first ?? "")
+        if path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        return path == importRequestPath
+    }
+
+    /// The request id of `GET /api/store/import-request/<id>`, or nil.
+    nonisolated static func importDecisionId(_ path: String) -> String? {
+        let prefix = importRequestPath + "/"
+        guard path.hasPrefix(prefix) else { return nil }
+        let id = String(path.dropFirst(prefix.count))
+        return ImportRequests.plausibleId(id) ? id : nil
+    }
 
     /// Paths a body over `maxBody` may be sent to — the estimate route under
     /// both of its names.
@@ -900,7 +925,21 @@ final class LanServer {
             return try await readSlicerUpload(connection, on: queue, requestLine: requestLine, headers: headers,
                                               start: body, length: length, remote: remote, slot: slot)
         }
-        if length > Self.maxBody, Self.isExpenseUpload(method: requestLine[0], target: requestLine[1]) {
+        if length > Self.maxBody, Self.isImportRequest(method: requestLine[0], target: requestLine[1]) {
+            // A phone's refused edits, split by the phone at 2,000 records or
+            // 4 MB: the expense's terms — signed, judged from the head, the
+            // shared slots.
+            guard length <= ImportRequests.maxBody else { throw ReadRefusal.tooLarge }
+            guard LanDevices.isSigned(headers) else {
+                throw ReadRefusal.refused(.json(403, #"{"ok":false,"reason":"device-key-required"}"#))
+            }
+            let probe = Request(method: "POST", path: Self.importRequestPath, query: [:],
+                                headers: headers, body: Data(), remote: remote)
+            if let refused = await pinGate(probe, headOnly: true) { throw ReadRefusal.refused(refused) }
+            guard largeBodies < Self.maxLargeBodies else { throw ReadRefusal.busy }
+            largeBodies += 1
+            slot.held = true
+        } else if length > Self.maxBody, Self.isExpenseUpload(method: requestLine[0], target: requestLine[1]) {
             // A phone's expense with its receipt: the same terms as its photo
             // of a job, below — signed, judged from the head, sharing the slots.
             guard length <= ExpenseReceipt.maxBody else { throw ReadRefusal.tooLarge }
@@ -1567,6 +1606,47 @@ final class LanServer {
         // atomically. This route's job is to check the PIN, refuse nonsense,
         // and say what happened.
         //
+        // ── IMPORT ONCE: A PHONE HANDS THE OWNER ITS REFUSED EDITS (item 12) ──
+        //
+        // Signed phones only (never an API token): the request is the phone's
+        // whole records, kept for the owner in a private sidecar, and the
+        // decision is read back by THAT device alone. The role check
+        // (`import:write`) is `pinGate`'s, as for every route. A retry with
+        // the same Idempotency-Key replays; the same request id with the same
+        // digests is the same answer anyway (`ImportRequests.accept`).
+        case (Self.importRequestPath, false) where request.method == "POST" && host.importRequest != nil:
+            guard Self.isJSON(request.headers["content-type"]) else {
+                return .json(415, #"{"error":"Content-Type must be application/json"}"#)
+            }
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            return await once(request, path: path) {
+                let (status, body) = await host.importRequest!(device, request.body)
+                return .json(status, body)
+            }
+
+        case (_, true) where host.importDecision != nil && Self.importDecisionId(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.importDecision!(device, Self.importDecisionId(path)!)
+            return .json(status, body)
+
+        case (_, false) where request.method == "DELETE" && host.importCleared != nil
+                && Self.importDecisionId(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.importCleared!(device, Self.importDecisionId(path)!)
+            return status == 204 ? Response(status: 204, headers: [:], body: Data()) : .json(status, body)
+
         // OFF BY DEFAULT: `host.fold` is nil unless the app sets it.
         case ("/api/store/deltas", false) where request.method == "POST":
             // JSON only. A cross-origin page can send a "simple" POST (form or
@@ -3835,6 +3915,15 @@ extension Shop {
         }
         host.addExpense = { [weak self] body in
             await self?.phoneAddExpense(body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.importRequest = { [weak self] device, body in
+            await self?.phoneImportRequest(device: device, body: body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.importDecision = { [weak self] device, id in
+            await self?.phoneImportDecision(device: device, id: id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.importCleared = { [weak self] device, id in
+            await self?.phoneImportCleared(device: device, id: id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
         host.failed = { [weak self] said in
             guard let self else { return }

@@ -373,6 +373,10 @@ struct SyncLoss: Codable, Identifiable, Hashable {
         case replaced
         /// Deleted here; another device's later edit to it was dropped.
         case keptDeleted
+        /// A phone's change the owner did not take ("Import once", item 12).
+        /// Never put back from here: taking it is the import sheet's, through
+        /// the Mac's own rules, not a whole record written over the book's.
+        case notImported
     }
     let kind: Kind
     let collection: String
@@ -578,6 +582,7 @@ struct SyncLossNotice: Equatable {
     var replaced: Int { losses.filter { $0.kind == .replaced }.count }
     var removed: Int { losses.filter { $0.kind == .removed }.count }
     var keptDeleted: Int { losses.filter { $0.kind == .keptDeleted }.count }
+    var notImported: Int { losses.filter { $0.kind == .notImported }.count }
 
     func adding(_ more: [SyncLoss], file: URL) -> SyncLossNotice {
         SyncLossNotice(files: files + [file], losses: losses + more)
