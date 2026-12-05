@@ -299,10 +299,58 @@
   }
 
   /**
+   * The 3-day same-amount rule, read without changing anything: is `amount` a figure the shop
+   * already typed in by hand (the job's paid amount or its deposit, to the halala) within
+   * MATCH_DAYS of `day`? recordPortalPayment answers `matched` (noted, not added) when it is.
+   */
+  function sameAsTypedByHand(order, amount, day) {
+    const paid = +order.paidAmount || 0;
+    const byHand = [+order.paidAmount, +order.depositAmount]
+      .some((v) => Number.isFinite(v) && v > 0 && Math.abs(v - amount) <= 0.01);
+    const apart = daysApart(order.paidAt, day);
+    return paid > 0 && byHand && apart != null && apart <= MATCH_DAYS;
+  }
+
+  /**
+   * BEFORE recording a payment a person confirms (payments design rev 3, R1: a provider's payment
+   * shown as "likely received, confirm"): would recordPortalPayment answer `matched`, i.e. skip it
+   * as the same payment the shop already typed in? Then the app asks "<amount> was already
+   * recorded on <day>. Same payment, or another one?" and, for Another, records with
+   * `{ another: true }`. Pure: reads, never changes the job.
+   *
+   * → `{ ask: true, amount, day, recordedOn }` when the question applies (`recordedOn`: the job's
+   * `paidAt`), else `{ ask: false, outcome }` with what recordPortalPayment would do instead, so
+   * the app can say `already` without asking (`outcome` is one of none, already, no_amount, or
+   * 'record', meaning it would be recorded, settled or not, without the question).
+   */
+  function portalPaymentQuestion(items, pubToken, order, ctx) {
+    const c = ctx || {};
+    if (!order || typeof order !== 'object') return { ask: false, outcome: 'none' };
+    const list = Array.isArray(items) ? items : [];
+    const item = list.find((x) => x && String(x.token) === String(pubToken || '')) || null;
+    const payment = item && item.payment && typeof item.payment === 'object' ? item.payment : null;
+    if (!payment || payment.status !== 'paid') return { ask: false, outcome: 'none' };
+    const key = paymentKey(pubToken, payment);
+    const seen = Array.isArray(order.portalPayments) ? order.portalPayments : [];
+    if (seen.some((p) => p && p.key === key)) return { ask: false, outcome: 'already' };
+    const amount = paymentAmount(payment, order);
+    if (!(amount > 0)) return { ask: false, outcome: 'no_amount' };
+    const day = localDay(payment.at) || c.today || '';
+    if (sameAsTypedByHand(order, amount, day)) {
+      return { ask: true, amount, day, recordedOn: order.paidAt == null ? null : String(order.paidAt) };
+    }
+    return { ask: false, outcome: 'record' };
+  }
+
+  /**
    * Record a payment the customer made through the portal, once.
    *
-   * `items`/`pubToken` as for `responseFor`. `ctx`: `{ today, settings }` —
-   * `today` the local `YYYY-MM-DD` for a payment with no time of its own.
+   * `items`/`pubToken` as for `responseFor`. `ctx`: `{ today, settings, another }` —
+   * `today` the local `YYYY-MM-DD` for a payment with no time of its own. `another: true` (payments
+   * design rev 3, R1): a person said this is ANOTHER payment, not the one already typed in, so the
+   * 3-day same-amount skip (`matched`) does not apply and it is recorded additively; it is still
+   * exactly once per key (`already`), still `settled` when nothing is owed, and its note says
+   * `another: true`. Ask portalPaymentQuestion first.
    *
    * MUTATES `order` (as `recordPayment` does) for every outcome but `none`
    * and `already`. Returns `{ outcome, amount, key, effects, notices }`:
@@ -345,6 +393,7 @@
       if (code) entry.currency = String(code);
       if (order.fxRate != null && Number.isFinite(+order.fxRate)) entry.fxRate = +order.fxRate;
       if (payment.ref) entry.ref = String(payment.ref).slice(0, 120);
+      if (c.another === true) entry.another = true;
       order.portalPayments = seen.concat([entry]).slice(-KEEP_PAYMENTS);
     };
 
@@ -355,10 +404,8 @@
 
     const Pay = sibling('KhaytOrderPayment');
     const paid = +order.paidAmount || 0;
-    const byHand = [+order.paidAmount, +order.depositAmount]
-      .some((v) => Number.isFinite(v) && v > 0 && Math.abs(v - amount) <= 0.01);
-    const apart = daysApart(order.paidAt, day);
-    if (paid > 0 && byHand && apart != null && apart <= MATCH_DAYS) {
+    const another = c.another === true;
+    if (!another && sameAsTypedByHand(order, amount, day)) {
       note('matched', 0);
       return { outcome: 'matched', amount, key, effects: [], notices: [] };
     }
@@ -412,7 +459,7 @@
     return { ok: true, amount: back };
   }
 
-  const api = { portalUrl, paths, trialGate, depositForm, responseFor, responseLine, errorFor, linkNote, threadFrom, httpUrl,
+  const api = { portalUrl, paths, trialGate, depositForm, responseFor, responseLine, errorFor, linkNote, threadFrom, httpUrl, portalPaymentQuestion,
     recordPortalPayment, undoPortalPayment, paymentKey, paymentAmount, MATCH_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytPortalOwner = api;
