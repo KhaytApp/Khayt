@@ -1,0 +1,62 @@
+{
+ "about": "POST /api/store/deltas with expenses (#87, agreed with the iPhone lane). The Mac judges each expense in the batch against its book INSIDE the write: a new record is ExpenseRefusals.add(date), an edit is ExpenseRefusals.edit(the Mac's copy, the phone's record), a tombstone is ExpenseRefusals.delete(the Mac's copy). Only filed_period, bad_date, settings_lost and no_settings refuse. A batch with `handlesRefused: true` is answered 409 {error:'refused', refused:[{collection,id,reason,period?}], stale?} and NOTHING of it is applied; every refused key is named, deltas then tombstones in payload order. `stale` sits beside it when the batch also says handlesStale and has stale keys. Without handlesRefused the batch folds as before (expect.applied), the Mac keeping its own previous copy and logging it. The Mac's ShopDeltasRefusedTests replays this file.",
+ "book": {
+  "settings": {"enableVat": true, "vatFilingFrequency": "quarterly", "vatFiledPeriods": [{"period": "2026-Q3"}]},
+  "expenses": [
+   {"id": "E-Q3", "date": "2026-08-10", "amount": 115, "vatAmount": 15, "category": "filament", "rev": 3},
+   {"id": "E-Q4", "date": "2026-10-05", "amount": 50, "category": "tools", "rev": 2}
+  ]
+ },
+ "cases": [
+  {
+   "why": "a new expense dated inside the filed quarter",
+   "payload": {"handlesRefused": true, "deltas": [{"collection": "expenses", "record": {"id": "E-NEW", "date": "2026-09-30", "amount": 40, "category": "tools", "rev": 1}}], "tombstones": []},
+   "expect": {"status": 409, "body": {"error": "refused", "refused": [{"collection": "expenses", "id": "E-NEW", "reason": "filed_period", "period": "2026-Q3"}]}}
+  },
+  {
+   "why": "a new expense in the open quarter: folded",
+   "payload": {"handlesRefused": true, "deltas": [{"collection": "expenses", "record": {"id": "E-OK", "date": "2026-10-20", "amount": 40, "category": "tools", "rev": 1}}], "tombstones": []},
+   "expect": {"status": 200}
+  },
+  {
+   "why": "an amount changed on an expense inside the filed quarter",
+   "payload": {"handlesRefused": true, "deltas": [{"collection": "expenses", "record": {"id": "E-Q3", "date": "2026-08-10", "amount": 90, "vatAmount": 15, "category": "filament", "rev": 4}, "baseRev": 3}], "tombstones": []},
+   "expect": {"status": 409, "body": {"error": "refused", "refused": [{"collection": "expenses", "id": "E-Q3", "reason": "filed_period", "period": "2026-Q3"}]}}
+  },
+  {
+   "why": "a note-only edit inside the filed quarter: no money moved, folded",
+   "payload": {"handlesRefused": true, "deltas": [{"collection": "expenses", "record": {"id": "E-Q3", "date": "2026-08-10", "amount": 115, "vatAmount": 15, "category": "filament", "note": "black PLA", "rev": 4}, "baseRev": 3}], "tombstones": []},
+   "expect": {"status": 200}
+  },
+  {
+   "why": "an expense moved from the open quarter INTO the filed one",
+   "payload": {"handlesRefused": true, "deltas": [{"collection": "expenses", "record": {"id": "E-Q4", "date": "2026-09-01", "amount": 50, "category": "tools", "rev": 3}, "baseRev": 2}], "tombstones": []},
+   "expect": {"status": 409, "body": {"error": "refused", "refused": [{"collection": "expenses", "id": "E-Q4", "reason": "filed_period", "period": "2026-Q3"}]}}
+  },
+  {
+   "why": "a deletion inside the filed quarter",
+   "payload": {"handlesRefused": true, "deltas": [], "tombstones": [{"collection": "expenses", "id": "E-Q3", "baseRev": 3}]},
+   "expect": {"status": 409, "body": {"error": "refused", "refused": [{"collection": "expenses", "id": "E-Q3", "reason": "filed_period", "period": "2026-Q3"}]}}
+  },
+  {
+   "why": "a date that is not a day",
+   "payload": {"handlesRefused": true, "deltas": [{"collection": "expenses", "record": {"id": "E-BAD", "date": "2026-02-31", "amount": 10, "category": "tools", "rev": 1}}], "tombstones": []},
+   "expect": {"status": 409, "body": {"error": "refused", "refused": [{"collection": "expenses", "id": "E-BAD", "reason": "bad_date"}]}}
+  },
+  {
+   "why": "every refused key is named, deltas then tombstones; a fine one beside them is not applied either",
+   "payload": {"handlesRefused": true, "deltas": [{"collection": "expenses", "record": {"id": "E-OK2", "date": "2026-10-21", "amount": 5, "category": "tools", "rev": 1}}, {"collection": "expenses", "record": {"id": "E-NEW2", "date": "2026-07-01", "amount": 5, "category": "tools", "rev": 1}}], "tombstones": [{"collection": "expenses", "id": "E-Q3", "baseRev": 3}]},
+   "expect": {"status": 409, "body": {"error": "refused", "refused": [{"collection": "expenses", "id": "E-NEW2", "reason": "filed_period", "period": "2026-Q3"}, {"collection": "expenses", "id": "E-Q3", "reason": "filed_period", "period": "2026-Q3"}]}}
+  },
+  {
+   "why": "refused and stale in one batch: both lists in the one 409",
+   "payload": {"handlesRefused": true, "handlesStale": true, "deltas": [{"collection": "expenses", "record": {"id": "E-NEW3", "date": "2026-08-15", "amount": 5, "category": "tools", "rev": 1}}, {"collection": "expenses", "record": {"id": "E-Q4", "date": "2026-10-05", "amount": 50, "category": "tools", "note": "x", "rev": 3}, "baseRev": 1}], "tombstones": []},
+   "expect": {"status": 409, "body": {"error": "refused", "refused": [{"collection": "expenses", "id": "E-NEW3", "reason": "filed_period", "period": "2026-Q3"}], "stale": [{"collection": "expenses", "id": "E-Q4", "baseRev": 1, "rev": 2}]}}
+  },
+  {
+   "why": "an older phone (no handlesRefused): folded as before; the Mac keeps its copy and logs it",
+   "payload": {"deltas": [{"collection": "expenses", "record": {"id": "E-Q3", "date": "2026-08-10", "amount": 90, "vatAmount": 15, "category": "filament", "rev": 4}}], "tombstones": []},
+   "expect": {"status": 200, "applied": true, "kept": ["E-Q3"]}
+  }
+ ]
+}
