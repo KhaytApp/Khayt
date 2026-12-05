@@ -40,7 +40,8 @@
           "paid": 1150,
           "overpaidIn": 300,
           "overpaidRefunded": 0,
-          "owedBack": 300
+          "owedBack": 300,
+          "unresolved": []
         }
       ],
       "journal": [
@@ -104,7 +105,8 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         }
       ],
       "journal": [
@@ -168,7 +170,8 @@
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -224,19 +227,22 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 30,
-          "owedBack": 20
+          "owedBack": 20,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 30,
-          "owedBack": 20
+          "owedBack": 20,
+          "unresolved": []
         }
       ],
       "journal": [
@@ -344,19 +350,22 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -406,13 +415,15 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         },
         {
           "paid": 900,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -469,19 +480,22 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 50,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 50,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -537,19 +551,22 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 1200
+          "owedBack": 1200,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ],
       "journal": [
@@ -656,13 +673,15 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         }
       ]
     },
@@ -724,13 +743,27 @@
           "paid": 900,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "ref:moyasar:p9",
+              "amount": 300,
+              "paidIn": "USD"
+            }
+          ]
         },
         {
           "paid": 900,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "ref:moyasar:p9",
+              "amount": 300,
+              "paidIn": "USD"
+            }
+          ]
         }
       ]
     },
@@ -789,13 +822,27 @@
           "paid": 900,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "ref:moyasar:p9b",
+              "amount": 300,
+              "paidIn": "USD"
+            }
+          ]
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": [
+            {
+              "key": "ref:moyasar:p9b",
+              "amount": 300,
+              "paidIn": "USD"
+            }
+          ]
         }
       ]
     },
@@ -838,7 +885,8 @@
           "paid": 950,
           "overpaidIn": 250,
           "overpaidRefunded": 0,
-          "owedBack": 250
+          "owedBack": 250,
+          "unresolved": []
         }
       ]
     },
@@ -886,7 +934,8 @@
           "paid": 1050,
           "overpaidIn": 150,
           "overpaidRefunded": 0,
-          "owedBack": 150
+          "owedBack": 150,
+          "unresolved": []
         }
       ]
     },
@@ -931,13 +980,15 @@
           "paid": 0,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 950,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -981,7 +1032,8 @@
           "paid": 12.345,
           "overpaidIn": 0.155,
           "overpaidRefunded": 0,
-          "owedBack": 0.155
+          "owedBack": 0.155,
+          "unresolved": []
         }
       ],
       "journal": [
@@ -1045,7 +1097,8 @@
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -1105,25 +1158,29 @@
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 1000,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -1173,13 +1230,15 @@
           "paid": 10.125,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 9,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -1242,13 +1301,15 @@
           "paid": 12.345,
           "overpaidIn": 0.155,
           "overpaidRefunded": 0,
-          "owedBack": 0.155
+          "owedBack": 0.155,
+          "unresolved": []
         },
         {
           "paid": 12.345,
           "overpaidIn": 0.155,
           "overpaidRefunded": 0,
-          "owedBack": 0.03
+          "owedBack": 0.03,
+          "unresolved": []
         }
       ],
       "journal": [
@@ -1340,19 +1401,50 @@
           "paid": 900,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "tok:tok",
+              "amount": 300,
+              "paidIn": "USD"
+            }
+          ]
         },
         {
           "paid": 900,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "tok:tok",
+              "amount": 300,
+              "paidIn": "USD"
+            },
+            {
+              "key": "tok:tok",
+              "amount": 400,
+              "paidIn": "USD"
+            }
+          ]
         },
         {
           "paid": 900,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "tok:tok",
+              "amount": 300,
+              "paidIn": "USD"
+            },
+            {
+              "key": "tok:tok",
+              "amount": 400,
+              "paidIn": "USD"
+            }
+          ]
         }
       ]
     },
@@ -1395,7 +1487,447 @@
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ]
+    },
+    {
+      "name": "23. UNDO WITHOUT the flag (the Mac, older notes): main's own computation, byte for byte — a 10.125 bill, 9 paid, 1.125 in and undone: 9",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 10.125,
+          "paidAmount": 9,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "1.125",
+            "ref": "moyasar:p23",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "undo",
+          "ref": "p23"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 1.13,
+          "overpaid": 0
+        },
+        {
+          "ok": true,
+          "amount": 1.13
+        }
+      ],
+      "after": [
+        {
+          "paid": 10.125,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 9,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ]
+    },
+    {
+      "name": "24. UNDO rounds its RESULT to the currency: 58.61 paid, 192.03 in and undone: exactly 58.61, not 58.610000000000014",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 992.76,
+          "paidAmount": 58.61,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "192.03",
+            "ref": "moyasar:p24",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "undo",
+          "ref": "p24"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 192.03,
+          "overpaid": 0
+        },
+        {
+          "ok": true,
+          "amount": 192.03
+        }
+      ],
+      "after": [
+        {
+          "paid": 250.64,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 58.61,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ]
+    },
+    {
+      "name": "28. UNDO WITHOUT the flag on a Kuwaiti dinar job: main's computation (to the halala), byte for byte — 12 paid on 12.345, 0.345 in and undone",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 12.345,
+          "paidAmount": 12,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "currency": "KWD",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "0.345",
+            "ref": "moyasar:p28",
+            "at": 1793700000000,
+            "currency": "KWD"
+          }
+        },
+        {
+          "step": "undo",
+          "ref": "p28"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 0.345,
+          "overpaid": 0
+        },
+        {
+          "ok": true,
+          "amount": 0.35
+        }
+      ],
+      "after": [
+        {
+          "paid": 12.345,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 12,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ]
+    },
+    {
+      "name": "25. DISMISS a mismatch (\"I'll handle it in Moyasar\"): it stops waiting; nothing is recorded",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p25",
+            "at": 1793700000000,
+            "currency": "USD"
+          }
+        },
+        {
+          "step": "dismiss",
+          "key": "ref:moyasar:p25",
+          "amount": 300,
+          "paidIn": "USD"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "currency_mismatch",
+          "amount": 300,
+          "overpaid": 0,
+          "repeat": false
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "ref:moyasar:p25",
+              "amount": 300,
+              "paidIn": "USD"
+            }
+          ]
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ]
+    },
+    {
+      "name": "26. a mismatch on a job then VOIDED stops waiting (a voided job takes no money)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p26",
+            "at": 1793700000000,
+            "currency": "USD"
+          }
+        },
+        {
+          "step": "void"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "currency_mismatch",
+          "amount": 300,
+          "overpaid": 0,
+          "repeat": false
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "ref:moyasar:p26",
+              "amount": 300,
+              "paidIn": "USD"
+            }
+          ]
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 900,
+          "unresolved": []
+        }
+      ]
+    },
+    {
+      "name": "27. two mismatches under one tok: key; the shop fixes the currency and ONE is recorded: the other still waits",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "100",
+            "currency": "USD"
+          }
+        },
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "120",
+            "currency": "USD"
+          }
+        },
+        {
+          "step": "setCurrency",
+          "currency": "USD"
+        },
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "100",
+            "currency": "USD"
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "currency_mismatch",
+          "amount": 100,
+          "overpaid": 0,
+          "repeat": false
+        },
+        {
+          "outcome": "currency_mismatch",
+          "amount": 120,
+          "overpaid": 0,
+          "repeat": false
+        },
+        {
+          "ok": true
+        },
+        {
+          "outcome": "recorded",
+          "amount": 100,
+          "overpaid": 0
+        }
+      ],
+      "after": [
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "tok:tok",
+              "amount": 100,
+              "paidIn": "USD"
+            }
+          ]
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "tok:tok",
+              "amount": 100,
+              "paidIn": "USD"
+            },
+            {
+              "key": "tok:tok",
+              "amount": 120,
+              "paidIn": "USD"
+            }
+          ]
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "tok:tok",
+              "amount": 100,
+              "paidIn": "USD"
+            },
+            {
+              "key": "tok:tok",
+              "amount": 120,
+              "paidIn": "USD"
+            }
+          ]
+        },
+        {
+          "paid": 1000,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": [
+            {
+              "key": "tok:tok",
+              "amount": 120,
+              "paidIn": "USD"
+            }
+          ]
         }
       ]
     },
@@ -1463,19 +1995,22 @@
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 50
+          "owedBack": 50,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 50,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -1527,7 +2062,8 @@
           "paid": 1150,
           "overpaidIn": 300,
           "overpaidRefunded": 300,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -1571,13 +2107,15 @@
           "paid": 0,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         },
         {
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     },
@@ -1611,7 +2149,8 @@
           "paid": 1150,
           "overpaidIn": 0,
           "overpaidRefunded": 0,
-          "owedBack": 0
+          "owedBack": 0,
+          "unresolved": []
         }
       ]
     }

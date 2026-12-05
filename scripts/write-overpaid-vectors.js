@@ -60,6 +60,13 @@ function run(c) {
     } else if (st.step === 'credit') {
       r = Rev.creditNote(a, { amount: st.amount, reason: 'x', now: '2026-11-12T09:00:00.000Z', id: 'CN-1' });
       r = { ok: r.ok };
+    } else if (st.step === 'setCurrency') {
+      a.currency = st.currency;
+      r = { ok: true };
+    } else if (st.step === 'dismiss') {
+      // "Dismiss: I'll handle it in Moyasar" on one mismatched payment (its key, amount, currency).
+      r = PO.dismissMismatch(a, { key: st.key, amount: st.amount, paidIn: st.paidIn }, ctx);
+      r = { ok: r.ok };
     } else if (st.step === 'manual') {
       r = Pay.recordPayment(a, { amount: st.amount, method: 'cash', paidAt: '2026-11-03' }, Object.assign({}, ctx, st.refuseOverCap ? { refuseOverCap: true } : {}));
       r = r.refused ? { refused: r.refused, cap: r.cap } : { ok: true };
@@ -70,6 +77,8 @@ function run(c) {
       overpaidIn: Pay.overpaidIn(a),
       overpaidRefunded: Pay.overpaidRefunded(a),
       owedBack: Pay.owedBackOf(a, book, ctx),
+      // The mismatched payments still waiting (the watcher and the attention bar read this).
+      unresolved: PO.unresolvedMismatches(a).map((m) => ({ key: m.key, amount: m.amount, paidIn: m.paidIn })),
     });
   }
   return { after, results, book };
@@ -144,11 +153,41 @@ const CASES = [
       { step: 'portal', payment: { status: 'paid', amount: '300', currency: 'USD' } },
       { step: 'portal', payment: { status: 'paid', amount: '400', currency: 'USD' } },
       { step: 'portal', payment: { status: 'paid', amount: '400', currency: 'USD' } }],
-    for: { paid: 900, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+    for: { paid: 900, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 }, waits: 2 },
   { name: '22. a MISMATCH WITHOUT the flag (the Mac until its port): as main — the clamp records 250, no mismatch note',
     withoutFlag: true,
     book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p22', { currency: 'USD' })],
     for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '23. UNDO WITHOUT the flag (the Mac, older notes): main\'s own computation, byte for byte — a 10.125 bill, 9 paid, 1.125 in and undone: 9',
+    withoutFlag: true,
+    book: [job({ price: 10.125, paidAmount: 9, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal('1.125', 'p23'), { step: 'undo', ref: 'p23' }],
+    for: { paid: 9, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '24. UNDO rounds its RESULT to the currency: 58.61 paid, 192.03 in and undone: exactly 58.61, not 58.610000000000014',
+    book: [job({ price: 992.76, paidAmount: 58.61, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal('192.03', 'p24'), { step: 'undo', ref: 'p24' }],
+    for: { paid: 58.61, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '28. UNDO WITHOUT the flag on a Kuwaiti dinar job: main\'s computation (to the halala), byte for byte — 12 paid on 12.345, 0.345 in and undone',
+    withoutFlag: true,
+    book: [job({ currency: 'KWD', price: 12.345, paidAmount: 12, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal('0.345', 'p28', { currency: 'KWD' }), { step: 'undo', ref: 'p28' }],
+    for: { paid: 12, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 }, mainUndo: { ok: true, amount: 0.35 } },
+  { name: '25. DISMISS a mismatch ("I\'ll handle it in Moyasar"): it stops waiting; nothing is recorded',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal(300, 'p25', { currency: 'USD' }), { step: 'dismiss', key: 'ref:moyasar:p25', amount: 300, paidIn: 'USD' }],
+    for: { paid: 900, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 }, waits: 0 },
+  { name: '26. a mismatch on a job then VOIDED stops waiting (a voided job takes no money)',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal(300, 'p26', { currency: 'USD' }), { step: 'void' }],
+    for: { paid: 900, overpaidIn: 0, overpaidRefunded: 0, owedBack: 900 }, waits: 0 },
+  { name: '27. two mismatches under one tok: key; the shop fixes the currency and ONE is recorded: the other still waits',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [
+      { step: 'portal', payment: { status: 'paid', amount: '100', currency: 'USD' } },
+      { step: 'portal', payment: { status: 'paid', amount: '120', currency: 'USD' } },
+      { step: 'setCurrency', currency: 'USD' },
+      { step: 'portal', payment: { status: 'paid', amount: '100', currency: 'USD' } }],
+    for: { paid: 1000, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 }, waits: 1 },
   { name: '17. an UNDO is refused while its overpaid money is carried onto another job (the carry is stamped sourceKind overpaid)',
     book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' }), job({ id: 'B', price: 200, trackingToken: 'tokB' })],
     steps: [portal(300, 'p17'), { step: 'carry', to: 'B', amount: 50 }, { step: 'undo', ref: 'p17' }],
@@ -169,7 +208,10 @@ const CASES = [
 function build() {
   const vectors = CASES.map((c) => {
     const { after, results, book } = run(c);
-    const end = after[after.length - 1];
+    const { unresolved, ...end } = after[after.length - 1];
+    // main's own answer, read off origin/main's lib when the case was written (the undo's result).
+    if (c.mainUndo && JSON.stringify(results[results.length - 1]) !== JSON.stringify(c.mainUndo)) throw new Error(`${c.name}: undo answered ${JSON.stringify(results[results.length - 1])}, main answers ${JSON.stringify(c.mainUndo)}`);
+    if (c.waits !== undefined && unresolved.length !== c.waits) throw new Error(`${c.name}: ${unresolved.length} mismatch(es) still wait, the case is for ${c.waits}`);
     if (JSON.stringify(end) !== JSON.stringify(c.for)) throw new Error(`${c.name}: ended ${JSON.stringify(end)}, the case is for ${JSON.stringify(c.for)}`);
     const v = { name: c.name, book: c.book, steps: c.steps, results, after };
     if (c.journal) {

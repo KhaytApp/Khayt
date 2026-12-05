@@ -426,6 +426,7 @@
     }
     const note = (outcome, recorded, overpaid, added) => {
       const entry = { key, outcome, amount, recorded: roundIn(recorded), day };
+      if (keepsOverpaid && said) entry.paidIn = said;
       // EXACTLY what this payment added to paidAmount, unrounded: the undo takes back this and nothing
       // else (a bill at 10.125 undoes to 9, never 8.995).
       if (added !== undefined && keepsOverpaid) entry.added = added;
@@ -497,10 +498,28 @@
    * (no later note under the same key records it). → [{ key, amount, paidIn, currency, day }].
    */
   function unresolvedMismatches(order) {
-    const seen = order && Array.isArray(order.portalPayments) ? order.portalPayments : [];
-    const settled = new Set(seen.filter((p) => p && p.outcome !== 'currency_mismatch').map((p) => p.key));
-    return seen.filter((p) => p && p.outcome === 'currency_mismatch' && !settled.has(p.key))
+    if (!order || order.voidedAt || order.creditedAt || order.status === 'cancelled') return [];
+    const seen = Array.isArray(order.portalPayments) ? order.portalPayments : [];
+    // Settled by a later note for the SAME payment: same key and amount, and the same currency when
+    // that note says one (#3055 re-review: a `tok:` key is shared by every payment on the link).
+    const settles = (m) => seen.some((p) => p && p.outcome !== 'currency_mismatch' && p.key === m.key
+      && p.amount === m.amount && (!p.paidIn || p.paidIn === m.paidIn));
+    return seen.filter((p) => p && p.outcome === 'currency_mismatch' && !p.dismissedAt && !settles(p))
       .map((p) => ({ key: p.key, amount: p.amount, paidIn: p.paidIn || '', currency: p.currency || '', day: p.day || '' }));
+  }
+
+  /**
+   * "Dismiss: I'll handle it in Moyasar": the owner takes this mismatched payment out of Khayt's hands.
+   * Stamps `dismissedAt` on its note; nothing is recorded and the key stays unconsumed.
+   * `m`: { key, amount, paidIn } as unresolvedMismatches returned it. → { ok }.
+   */
+  function dismissMismatch(order, m, ctx) {
+    const seen = order && Array.isArray(order.portalPayments) ? order.portalPayments : [];
+    const note = m && seen.find((p) => p && p.outcome === 'currency_mismatch' && !p.dismissedAt
+      && p.key === m.key && p.amount === m.amount && (p.paidIn || '') === (m.paidIn || ''));
+    if (!note) return { ok: false };
+    note.dismissedAt = String((ctx && ctx.now) || new Date().toISOString());
+    return { ok: true };
   }
 
   /**
@@ -524,8 +543,11 @@
     if (!entry) return { ok: false, amount: 0 };
     // To the fils (three decimals hold every currency), not the halala.
     const milli = (v) => Math.round((+v || 0) * 1000) / 1000;
-    // Exactly what it added when the note says so (`added`); an older note, its rounded figure.
-    const back = typeof entry.added === 'number' && Number.isFinite(entry.added) ? entry.added : milli(entry.recorded);
+    // A note with `added` (written only where overpaidWrites is on) takes back exactly that, and the
+    // RESULT is rounded to the job currency's digits (no float noise: 241.79 stays 241.79). A note
+    // without it (the Mac, older notes) takes main's own computation, unchanged.
+    const exact = typeof entry.added === 'number' && Number.isFinite(entry.added);
+    const back = exact ? entry.added : cents(entry.recorded);
     const Pay0 = sibling('KhaytOrderPayment');
     const over = milli(entry.overpaid);
     if (over > 0 && Pay0 && typeof Pay0.owedBackOf === 'function') {
@@ -539,18 +561,29 @@
       if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
       else delete order.overpaid;
     }
-    const paid = Math.max(0, typeof entry.added === 'number' ? (+order.paidAmount || 0) - back : milli((+order.paidAmount || 0) - back));
+    let paid;
+    if (exact) {
+      const Money = sibling('KhaytOrderMoney');
+      const code = Money && typeof Money.orderCurrency === 'function'
+        ? Money.orderCurrency(order, { settings: c.settings || {}, clients: c.clients || [] }) : order.currency;
+      const Cur = sibling('KhaytCurrencies');
+      const digits = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+      const f = Math.pow(10, digits);
+      paid = Math.max(0, Math.round(((+order.paidAmount || 0) - back) * f) / f);
+    } else {
+      paid = Math.max(0, cents((+order.paidAmount || 0) - back));
+    }
     order.paidAmount = paid;
     if (!(paid > 0)) { order.paidAt = null; order.paymentMethod = null; }
     const Pay = sibling('KhaytOrderPayment');
     if (Pay && typeof Pay.statusOf === 'function') order.paymentStatus = Pay.statusOf(order, c);
     entry.outcome = 'undone';
     if (c.now) entry.undoneAt = String(c.now);
-    return { ok: true, amount: back };
+    return { ok: true, amount: exact ? milli(back) : back };
   }
 
   const api = { portalUrl, paths, trialGate, depositForm, responseFor, responseLine, errorFor, linkNote, threadFrom, httpUrl, portalPaymentQuestion,
-    recordPortalPayment, undoPortalPayment, unresolvedMismatches, paymentKey, paymentAmount, MATCH_DAYS };
+    recordPortalPayment, undoPortalPayment, unresolvedMismatches, dismissMismatch, paymentKey, paymentAmount, MATCH_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytPortalOwner = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

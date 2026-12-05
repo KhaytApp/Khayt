@@ -27,7 +27,8 @@ test('the vectors cover every case the design names', () => {
   for (const want of ['ANOTHER on a settled job', 'CLAMP EXCESS', 'UNCONFIRMED settled', 'REFUND', 'CARRY', 'UNDO of', 'UNDO after',
     'VOID after overpaid', 'CREDIT NOTE after overpaid', 'ANOTHER CURRENCY', 'ONE RECEIPT PER KEY', 'MANUAL payment above the cap',
     'GIFT CARD', 'PARTIAL CREDIT NOTE', 'MANUAL cap is OWED NOW', 'FILS', 'WITHOUT the desktop', 'key was not consumed',
-    'MANUAL re-save after a credit note', 'UNDO restores EXACTLY', 'FILS through a CARRY', 'MISMATCHES under one link', 'MISMATCH WITHOUT the flag']) {
+    'MANUAL re-save after a credit note', 'UNDO restores EXACTLY', 'FILS through a CARRY', 'MISMATCHES under one link', 'MISMATCH WITHOUT the flag',
+    'UNDO WITHOUT the flag', 'UNDO rounds its RESULT', 'DISMISS a mismatch', 'then VOIDED stops waiting', 'ONE is recorded', 'UNDO WITHOUT the flag on a Kuwaiti dinar']) {
     assert.ok(names.includes(want), want);
   }
   assert.ok(V.vectors.filter((v) => v.journal).length >= 4, 'journal rows for the ANOTHER, clamp, refund and void cases');
@@ -154,4 +155,31 @@ test('a currency mismatch is NOT silent: the watcher keeps the job, and the atte
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     assert.match(read(`renderer/locales/${lang}.js`), /"dash\.attn_mismatch": "[^"]*\{name\}[^"]*\{paid\}[^"]*\{job\}[^"]*"/, lang);
   }
+});
+
+test('the job page shows each waiting mismatch with its Dismiss, wired to dismissMismatch, in every language', () => {
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /PO\.unresolvedMismatches\(o\)/);
+  assert.match(jp, /data-jp="mm-dismiss" data-i="\$\{i\}"/);
+  assert.match(jp, /if \(b\.dataset\.jp === 'mm-dismiss'\) \{ dismissMismatch\(openId, \+b\.dataset\.i\); return; \}/);
+  assert.match(jp, /PO\.dismissMismatch\(o, m, \{ now: /);
+  for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const L = read(`renderer/locales/${lang}.js`);
+    assert.match(L, /"jp\.mismatch_line": "[^"]*\{amount\}[^"]*\{paid\}[^"]*\{job\}[^"]*"/, lang);
+    assert.match(L, /"jp\.mismatch_dismiss": "[^"]*Moyasar|"jp\.mismatch_dismiss": "[^"]*ميسر/, lang);
+    assert.match(L, /"jp\.mismatch_dismissed": "/, lang);
+  }
+});
+
+test('a dismissed or voided mismatch is no longer watched', () => {
+  const PO = require('../lib/portal-owner.js');
+  globalThis.KhaytPortalOwner = PO;
+  const W = require('../renderer/portal-watch.js');
+  const base = { id: 'J', cloudPublished: true, trackingToken: 't', status: 'pending',
+    portalPayments: [{ key: 'ref:x', outcome: 'currency_mismatch', amount: 300, paidIn: 'USD', currency: 'SAR' }] };
+  const dismissed = JSON.parse(JSON.stringify(base));
+  assert.equal(PO.dismissMismatch(dismissed, { key: 'ref:x', amount: 300, paidIn: 'USD' }, { now: '2026-12-05T10:00:00Z' }).ok, true);
+  assert.deepEqual(W.portalJobsToWatch([dismissed]), []);
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, base, { status: 'cancelled' })]), []);
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, base, { creditedAt: '2026-12-01T00:00:00Z' })]), []);
 });
