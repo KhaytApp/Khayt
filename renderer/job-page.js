@@ -118,6 +118,9 @@
       + row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : ''))
       + (owedBack > 0 ? row(t('jp.owed_back'), money(o, owedBack), 'is-strong is-late') : '')
       + (quote ? `<p class="jp-note">${escapeHtml(t('jp.quote_money_note'))}</p>` : '')
+      // The cloud refused this job's portal page five times running: the customer may be seeing old
+      // figures (lib/portal-refresh.js republishFailed). Publishing again from the portal sheet clears it.
+      + (o.portalRepublishGaveUp === true ? `<p class="jp-note jp-pav-excess">${escapeHtml(t('jp.portal_not_updated'))}</p>` : '')
       + row(t('jp.cost'), cost > 0 ? money(o, cost) : '—', 'is-muted')
       // A product's labour and packaging, charged once at the order level.
       + (once > 0 ? row(t('jp.labour_once'), money(o, once / fx), 'is-muted') : '')

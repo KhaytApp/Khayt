@@ -148,6 +148,75 @@
       }
     },
     {
+      "name": "a VOIDED quote with no price yet: no deposit asked",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 0,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300,
+        "voidedAt": "2026-11-04T09:00:00.000Z"
+      },
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
+    },
+    {
+      "name": "a quote with no price yet: its deposit is asked as set",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 0,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300
+      },
+      "expect": {
+        "kind": "deposit",
+        "minor": 30000,
+        "code": "SAR"
+      },
+      "page": {
+        "depositAmount": "300.00",
+        "balanceDue": null
+      }
+    },
+    {
       "name": "a quote without a deposit (awaiting a decision): none",
       "settings": {
         "currency": "SAR",
