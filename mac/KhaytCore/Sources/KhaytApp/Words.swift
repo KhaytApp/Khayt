@@ -439,6 +439,7 @@ final class Words {
             .merging(ParityWords.table) { mine, _ in mine }
             .merging(MakerRunWords.table) { mine, _ in mine }
             .merging(OrderFlowWords.table) { mine, _ in mine }
+            .merging(ImportReviewWords.table) { mine, _ in mine }
 
     private nonisolated static let base: [String: [String: String]] = [
         // ── The desktop's order tools (`Shop+OrderTools.swift`) ───────────

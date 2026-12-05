@@ -3305,12 +3305,23 @@ final class Shop {
     /// How far a batch has got, and what it is reading right now. Nil for a
     /// single file, which is over before a progress bar would finish drawing.
     var importProgress: (done: Int, total: Int, name: String)?
+    /// The import's review sheet, while it is up (`Shop+ImportReview`): which
+    /// files are one print, asked before anything is written.
+    var pendingImportReview: ImportReview?
+    /// The import waiting on that sheet's answer.
+    @ObservationIgnored var importReviewAnswer: CheckedContinuation<ImportReview?, Never>?
+    /// True while the import walks the chosen folders, before it knows how
+    /// many files there are (frame D: "Looking through the files…").
+    var importScanning = false
     /// A model bundle being packed and written, for the banner
     /// (`exportModelBundle`). Nil when none is.
     var bundleExport: BundleProgress?
     /// Set by the Stop button. A batch checks it between files, so it stops
     /// cleanly between imports rather than halfway through one.
     var importCancelled = false
+    /// The models the last import made (ordinary and combined) — what it
+    /// handed to the cloud backup and telemetry.
+    var lastImportedIds: [String] = []
 
     // Stored for "The shop's slicers" (Shop+Settings.swift).
     /// The slicers this shop has configured, read by the shared rule.

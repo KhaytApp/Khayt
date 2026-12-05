@@ -1,0 +1,1 @@
+- Quote requests from Khayt Cloud: while a request's files download, this computer keeps its hold on it (every three minutes), so a long download is not taken over halfway by another of the shop's computers. If another computer has taken it anyway, the import stops and makes no second quote.

@@ -190,12 +190,7 @@ public final class JSRuntime {
         // the global it assigns. Both of these predate the convention; a NEW
         // module should be named for its global instead, because this check is
         // the only thing that catches a module that loads and defines nothing.
-        let exceptions = [// `print-file-parts.js` publishes `KhaytPrintParts` — the
-                          // file says which parts, the global does not. Caught
-                          // by this check the moment it was bundled, which is
-                          // what the check is for.
-                          "print-file-parts": "KhaytPrintParts",
-                          // `stl-estimate.js` publishes `KhaytStl` — the file
+        let exceptions = [// `stl-estimate.js` publishes `KhaytStl` — the file
                           // is named for the estimating, the global for the
                           // format. Caught by this check the moment it was
                           // bundled, which is what the check is for; the tests

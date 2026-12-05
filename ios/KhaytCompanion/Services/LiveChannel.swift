@@ -85,7 +85,17 @@ final class LiveChannel: ObservableObject {
         bookWatch = NotificationCenter.default.addObserver(forName: .khaytBookChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.followTheSwitch() }
         }
+        // Signed out: the stream closes at once, not when the screens catch up
+        // (an event being handled would say the old shop's news).
+        signOutWatch = NotificationCenter.default.addObserver(forName: .khaytSignedOut, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.task != nil else { return }
+                self.task?.cancel(); self.task = nil; self.opened(false)
+            }
+        }
     }
+
+    private var signOutWatch: NSObjectProtocol?
 
     private var bookWatch: NSObjectProtocol?
     /// Whether the app wants the stream (the last setActive).
@@ -119,7 +129,13 @@ final class LiveChannel: ObservableObject {
         printers.streamOpen = open
     }
 
+    /// Tagged with the sign-out generation it opened in: an event handled
+    /// after Sign out writes nothing (`ShopGate`).
     private func run() async {
+        await ShopGate.$startedUnder.withValue(ShopGate.generation) { await runTagged() }
+    }
+
+    private func runTagged() async {
         var delay: Double = 5
         var refused = false
         while !Task.isCancelled {
@@ -133,7 +149,7 @@ final class LiveChannel: ObservableObject {
                 // Pings arrive every 25 s; the request's own 30 s would cut a
                 // healthy stream on one late ping.
                 request.timeoutInterval = 90
-                let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                let (bytes, response) = try await ShopHTTP.session.bytes(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 401 {
                     api.cloudSaysSignedOut()

@@ -203,6 +203,11 @@ extension Shop {
     /// `SheetsDismissOnLockTests` reads the sources and fails if one is added
     /// without being put here.
     func dismissEverySheet() {
+        // The import review: put away AS A CANCEL, so the import waiting on it
+        // ends with nothing written (`answerImportReview(nil)`) rather than
+        // waiting on a sheet nobody can see.
+        if pendingImportReview != nil { answerImportReview(nil) }
+        pendingImportReview = nil
         sharingByLink = nil; showingVaultLinks = false
         showingVaultProducts = false; makingProduct = nil
         addingConsumable = false; addingExpense = false; addingMachine = false; addingSpool = false

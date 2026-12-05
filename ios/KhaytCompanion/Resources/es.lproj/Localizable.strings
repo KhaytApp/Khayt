@@ -396,6 +396,10 @@
 "cloud.title" = "Khayt Cloud";
 "cloud.sign_in" = "Iniciar sesión en Khayt Cloud";
 "cloud.sign_out" = "Cerrar sesión en Khayt Cloud";
+"cloud.leave.title" = "¿Cerrar sesión en Khayt Cloud?";
+"cloud.leave.message" = "No hay ningún Mac vinculado a este iPhone, así que Khayt Cloud es su único enlace con el taller. Al cerrar sesión también se borra el libro del taller de este iPhone, junto con las claves de los conectores.";
+"settings.unpair.unsent_unknown" = "Puede que haya cambios en este iPhone que aún no han llegado al Mac: no se pudieron contar. Al cerrar sesión se borran.";
+"cloud.leave.unsent_unknown" = "Puede que haya cambios en este iPhone que aún no han llegado a Khayt Cloud: no se pudieron contar. Al cerrar sesión se borran.";
 "cloud.sync_now" = "Sincronizar ahora";
 "cloud.shop" = "Taller";
 "cloud.role" = "Rol";
