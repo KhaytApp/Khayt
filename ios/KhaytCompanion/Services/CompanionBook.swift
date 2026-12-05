@@ -607,8 +607,10 @@ struct CompanionBook {
         try replaceBaseline(with: sent)
         // Upstream has every edit measured so far. One still pending (made
         // during the send) is noted again from this baseline, which is the
-        // copy upstream now holds.
-        writeBaseRevs([:])
+        // copy upstream now holds. An edit held for the owner (item 12) was
+        // not sent: its note stays.
+        let frozen = (try? ImportHold.read(self)).map { ImportHold.frozen((try? read()) ?? [:], held: $0) } ?? []
+        writeBaseRevs(baseRevs().filter { frozen.contains($0.key) })
     }
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.

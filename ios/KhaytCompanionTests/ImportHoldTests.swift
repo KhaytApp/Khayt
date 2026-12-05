@@ -246,6 +246,80 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertEqual(try notes("C-1"), .string("phone"))
     }
 
+    /// A held edit keeps the base rev it was made from across sends and a
+    /// pull of a newer Mac copy, so if it is ever sent again the Mac's stale
+    /// check still sees what it was made from (review finding 1).
+    func testAHeldEditKeepsItsBaseRevAcrossSendsAndPulls() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        XCTAssertEqual(book.baseRevs()["clients/C-1"], 1)
+        _ = try await api.sendPendingChanges()
+        try macHolds([Self.person("C-1", "Sara", notes: "paid on the Mac", rev: 6),
+                      Self.person("C-2", "Omar", notes: "blue", rev: 1)])
+        _ = try await api.pullBook(into: book)
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(book.baseRevs()["clients/C-1"], 1, "the rev it was made from, not the Mac's newer one")
+        // Withdrawn later (the Mac lost the route): pending again from rev 1.
+        OwnerMac.getStatus = 404
+        OwnerMac.postStatus = 404
+        await api.settleWithOwner()
+        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        let pending = try await XCTUnwrapAsync(await api.reader?.pendingSnapshot())
+        XCTAssertEqual(pending.baseRevs["clients/C-1"], 1)
+    }
+
+    /// A decision that leaves a key out releases nothing (review finding 2).
+    func testADecisionLeavingAKeyOutClearsNothing() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        OwnerMac.decision = #"{"status":"decided","taken":["clients:C-1"],"declined":[],"stale":[],"couldNotApply":[]}"#
+        await api.settleWithOwner()
+        XCTAssertEqual(try ImportHold.read(book).first?.clearedHere, false)
+        XCTAssertEqual(api.heldForOwnerCount, 2)
+        XCTAssertTrue(OwnerMac.deletes.isEmpty)
+    }
+
+    /// The Mac's identity is not known (a new PIN, not proven yet): nothing
+    /// is sent or asked, so held edits never reach a Mac nobody chose
+    /// (review finding 4).
+    func testNothingIsSentWhileTheMacIsUnknown() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        OwnerMac.posts = []
+        settings?.macIdentityKey = ""
+        OwnerMac.getStatus = 404
+        await api.settleWithOwner()
+        XCTAssertTrue(OwnerMac.posts.isEmpty)
+        XCTAssertEqual(try ImportHold.read(book).count, 1)
+    }
+
+    /// The Mac's answers as `test/fixtures/import-request-wire.json` (#3052)
+    /// gives them: a decided GET and the 410 stub both clear.
+    func testTheMacsDecidedAndPrunedAnswersAreDecisions() {
+        let request = ImportHold.Request(requestId: "req-1", body: .object(["digests": .object(["printLog:J1": .string("fp-1")])]),
+                                         macIdentityKey: "mac-A", sentAt: Date(), accepted: true, decision: nil, clearedHere: false)
+        let decided = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"requestId":"req-1","status":"decided","taken":["printLog:J1"],"declined":[],"stale":[],"couldNotApply":[],"decidedAt":"2026-12-05T10:05:00.000Z","note":"Thanks"}"#.utf8))
+        let pruned = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"requestId":"req-1","pruned":true,"taken":["printLog:J1"],"declined":[],"stale":[],"couldNotApply":[],"decidedAt":"2026-12-05T10:05:00.000Z"}"#.utf8))
+        let waiting = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"requestId":"req-1","status":"waiting"}"#.utf8))
+        XCTAssertEqual(decided.flatMap { ImportHold.decision($0, for: request) }?.taken, ["printLog/J1"])
+        XCTAssertEqual(pruned.flatMap { ImportHold.decision($0, for: request) }?.taken, ["printLog/J1"])
+        XCTAssertNil(waiting.flatMap { ImportHold.decision($0, for: request) })
+    }
+
+    /// 409 request_changed: withdrawn, pending, never retried forever.
+    func testARequestTheMacSaysChangedIsWithdrawn() async throws {
+        try phoneWithEdits()
+        OwnerMac.postStatus = 409
+        let api = client()
+        OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
+        _ = try await api.sendPendingChanges()
+        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+    }
+
     // MARK: - The ways out
 
     /// Paired with a different Mac: held, offered, and sent only when asked.
@@ -413,7 +487,10 @@ final class ImportHoldTests: XCTestCase {
             macIdentityKey: nil, sentAt: Date(), accepted: true, decision: nil, clearedHere: false)
         XCTAssertEqual(ImportHold.sendable(local, baseline: baseline, held: [request]), baseline)
         let upstream: [String: JSONValue] = ["clients": .array([Self.person("C-1", "Sara", notes: "mac", rev: 2)])]
-        XCTAssertEqual(ImportHold.keep(upstream, local: local, held: [request]), local)
+        // The phone's record, with a rev just above the Mac's, so it never
+        // drops out of the outbox once released.
+        XCTAssertEqual(ImportHold.keep(upstream, local: local, held: [request]),
+                       ["clients": .array([Self.person("C-1", "Sara", notes: "phone", rev: 3)])])
         // Edited again since: no longer frozen, sent like any edit.
         let again: [String: JSONValue] = ["clients": .array([Self.person("C-1", "Sara", notes: "again", rev: 1)])]
         XCTAssertEqual(ImportHold.sendable(again, baseline: baseline, held: [request]), again)
@@ -427,6 +504,11 @@ private struct OwnerPull: Encodable {
 }
 
 /// The owner's Mac: the delta route refuses (403), the import route takes requests.
+@MainActor
+private func XCTUnwrapAsync<T>(_ value: T?, file: StaticString = #filePath, line: UInt = #line) async throws -> T {
+    try XCTUnwrap(value, file: file, line: line)
+}
+
 final class OwnerMac: URLProtocol, @unchecked Sendable {
     struct Post { let idempotencyKey: String?; let body: JSONValue? }
     static let host = "khayt-owner.invalid"

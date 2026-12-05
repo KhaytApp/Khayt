@@ -172,15 +172,55 @@ enum ImportHold {
 
     /// A pull's fold, with every frozen key put back as this phone had it:
     /// the Mac's newer copy does not outrank an edit the owner has not seen.
+    ///
+    /// A kept record whose rev is not above the Mac's newer copy takes the rev
+    /// just above it. Otherwise the outbox (`changesToSend`: only a rev above
+    /// the baseline's goes) would stop seeing it once the hold ends — a
+    /// request withdrawn, a key edited again — and the next pull would replace
+    /// it in silence. Its note (`withHeldRevs`) still says the rev it was made
+    /// from, so sent later it is refused stale and said by name, never folded.
+    /// The rev is outside the fingerprint, so it stays held.
     static func keep(_ merged: [String: JSONValue], local: [String: JSONValue],
                      held: [Request]) -> [String: JSONValue] {
-        overlay(merged, from: local, keys: frozen(local, held: held))
+        let keys = frozen(local, held: held)
+        var out = overlay(merged, from: local, keys: keys)
+        for key in keys.sorted() {
+            guard let theirs = row(merged, key), case .number(let up)? = theirs["rev"],
+                  var mine = row(out, key), let (collection, _) = split(key) else { continue }
+            var rev = 0.0
+            if case .number(let r)? = mine["rev"] { rev = r }
+            guard rev <= up else { continue }
+            mine["rev"] = .number(up + 1)
+            out = overlay(out, from: [collection: .array([.object(mine)])], keys: [key])
+        }
+        return out
     }
 
     /// Every key this phone still holds for the owner: in a request not yet
     /// cleared here. What Sign out counts, and the notice says.
     static func heldKeys(_ requests: [Request]) -> Set<String> {
         requests.filter { !$0.clearedHere }.reduce(into: Set<String>()) { $0.formUnion($1.keys) }
+    }
+
+    /// `revs` with the noted base rev of every frozen key carried over. A
+    /// held key is not in the outbox, so a send's `baseRevs(of:)` would drop
+    /// its note, and once the pull moved the baseline up the edit would later
+    /// go from the Mac's NEWER rev, passing the stale check over the Mac's
+    /// change (review of item 12, finding 1).
+    static func withHeldRevs(_ revs: [String: Double], noted: [String: Double],
+                             frozen: Set<String>) -> [String: Double] {
+        var out = revs
+        for key in frozen { if out[key] == nil, let rev = noted[key] { out[key] = rev } }
+        return out
+    }
+
+    /// A request's own base revs, `collection/id` → rev: what each edit was
+    /// made from, put back when the request is withdrawn.
+    static func baseRevs(of request: Request) -> [String: Double] {
+        guard case .object(let o) = request.body, case .object(let revs)? = o["baseRevs"] else { return [:] }
+        var out: [String: Double] = [:]
+        for (k, v) in revs { if case .number(let n) = v { out[phoneKey(k)] = n } }
+        return out
     }
 
     // MARK: - Requests
@@ -233,7 +273,8 @@ enum ImportHold {
     /// A decision body (`GET …/<id>` 200, or 410 `pruned`), or nil when it is
     /// not one: a key list missing, or a key the request never held.
     static func decision(_ body: JSONValue, for request: Request) -> Decision? {
-        guard case .object(let o) = body, o["status"] == .string("decided") else { return nil }
+        // 200 `status: decided`, or 410 `pruned: true` (the stub, after clearing or pruning).
+        guard case .object(let o) = body, o["status"] == .string("decided") || o["pruned"] == .bool(true) else { return nil }
         func list(_ name: String) -> [String]? {
             guard case .array(let a)? = o[name] else { return name == "stale" ? [] : nil }
             var out: [String] = []
@@ -244,8 +285,9 @@ enum ImportHold {
               let failed = list("couldNotApply") else { return nil }
         let d = Decision(taken: taken, declined: declined, stale: stale, couldNotApply: failed)
         let named = taken + declined + stale + failed
-        // Every key named once, and only keys this request carried.
-        guard Set(named).count == named.count, Set(named).isSubset(of: request.keys) else { return nil }
+        // Every key named exactly once, and every key this request carried:
+        // a key the Mac did not name is not released (review, finding 2).
+        guard Set(named).count == named.count, Set(named) == request.keys else { return nil }
         return d
     }
 

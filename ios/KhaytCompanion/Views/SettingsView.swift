@@ -650,7 +650,9 @@ struct SettingsMacPage: View {
             // unsent, for the screenshot against frame 330:22.
             let n = UserDefaults.standard.integer(forKey: "KhaytSignOutShot")
             // `-KhaytSignOutHeldShot 2` with it: 2 of them with the owner (frame 339:60).
-            api.heldAtSignOut = UserDefaults.standard.integer(forKey: "KhaytSignOutHeldShot")
+            if UserDefaults.standard.object(forKey: "KhaytSignOutHeldShot") != nil {
+                api.heldAtSignOut = UserDefaults.standard.integer(forKey: "KhaytSignOutHeldShot")
+            }
             if n > 0 { unsentAtSignOut = n; confirmUnpair = true }
         }
         #endif

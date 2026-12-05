@@ -657,10 +657,14 @@ actor BookReader {
         guard let baseline = book.baseline() else { return nil }
         // Held for the owner (item 12): measured as the baseline has them, so
         // they are never sent and `markSynced` never moves past them.
-        let local = ImportHold.sendable(try book.read(), baseline: baseline, held: try ImportHold.read(book))
+        let mine = try book.read(), held = try ImportHold.read(book)
+        let local = ImportHold.sendable(mine, baseline: baseline, held: held)
         let outbox = try await Self.outbox(engine(), local: local, server: baseline)
         let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
-        book.writeBaseRevs(revs)
+        // A held key's note is kept: it is not sent, but it is still this
+        // phone's edit, made from that rev.
+        book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: book.baseRevs(),
+                                                   frozen: ImportHold.frozen(mine, held: held)))
         return (outbox, local, revs)
     }
 

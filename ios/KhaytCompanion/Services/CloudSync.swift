@@ -407,14 +407,16 @@ struct CloudSync {
             // records as sent: an edit made during the send stays pending.
             // Held for the owner (item 12): measured as the baseline has them,
             // so the cloud never carries them and `markSynced` keeps them pending.
-            let measured = ImportHold.sendable(try book.read(), baseline: baseline, held: try ImportHold.read(book))
+            let mine = try book.read(), held = try ImportHold.read(book)
+            let measured = ImportHold.sendable(mine, baseline: baseline, held: held)
             let outbox = try await BookReader.outbox(engine, local: measured, server: baseline)
             guard !outbox.isEmpty else { return (s, .nothingToSend) }
             guard let base = s.seenRev else { return (s, .needsTheMac) }
             // The rev each edit started from, on each delta, as the Mac's own
             // route gets it (see `CompanionBook.baseRevsURL`).
             let revs = BookReader.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
-            book.writeBaseRevs(revs)
+            book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: book.baseRevs(),
+                                                       frozen: ImportHold.frozen(mine, held: held)))
             do {
                 let sent = try await CloudWriter.send(connection(s), token: s.token,
                                                       payload: BookReader.annotated(outbox, baseRevs: revs),

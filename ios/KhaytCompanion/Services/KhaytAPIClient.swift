@@ -35,6 +35,8 @@ final class KhaytAPIClient: ObservableObject {
     @Published var heldForAnotherMac = 0
     /// Of `unsentBeforeSignOut`'s count, how many are with the owner on the Mac.
     @Published var heldAtSignOut = 0
+    /// A round with the owner's Mac is running (`settleWithOwner`).
+    var settlingWithOwner = false
     /// What forgetting the shop's traces does (`forgetBookForFloorMode`); a test counts it.
     var forgetTraces: () -> Void = { ShopTraces.forget() }
     /// The phone writes the paired Mac serves for THIS phone beyond its role's

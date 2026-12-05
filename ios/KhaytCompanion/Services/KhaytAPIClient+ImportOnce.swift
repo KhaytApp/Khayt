@@ -42,16 +42,27 @@ extension KhaytAPIClient {
     /// what it has, and clear what it decided. Never drops a held edit before
     /// the Mac has said what became of that key.
     func settleWithOwner() async {
-        guard let book, settings.isConfigured, !settings.isSampleShop,
+        // One round at a time: two would act on the same request from two
+        // snapshots, and one could send again a request the other had just
+        // cleared and deleted (review, finding 3).
+        guard !settlingWithOwner else { return }
+        settlingWithOwner = true
+        defer { settlingWithOwner = false }
+        // Which Mac answers is not known (a new PIN, a Mac that said closed):
+        // nothing is sent or asked until it is, so held edits never go to a
+        // Mac the person did not choose (review, finding 4).
+        let mac = settings.macIdentityKey
+        guard let book, settings.isConfigured, !settings.isSampleShop, !mac.isEmpty,
               let requests = try? ImportHold.read(book), !requests.isEmpty else {
             await refreshHeld()
             return
         }
-        let mac = settings.macIdentityKey
         var pulled = false
-        for request in requests {
+        for id in requests.map(\.requestId) {
+            // Read fresh: a step before this one (or a send) may have changed it.
+            guard let request = (try? ImportHold.read(book))?.first(where: { $0.requestId == id }) else { continue }
             // Another Mac never saw it: held, and offered to the new one.
-            if let theirs = request.macIdentityKey, !mac.isEmpty, theirs != mac { continue }
+            if let theirs = request.macIdentityKey, theirs != mac { continue }
             do {
                 if request.clearedHere {
                     try await confirmCleared(request, in: book)
@@ -62,7 +73,9 @@ extension KhaytAPIClient {
                     // phone cannot read the book (no `book:read`): its edits
                     // go back to the copy they were made from, and the book
                     // itself goes once nothing is held (`forgetBookForFloorMode`).
-                    if settings.mayHoldBook, !pulled { _ = try await pullBook(into: book); pulled = true }
+                    // Signed in to the cloud, the round just made took the
+                    // cloud's copy, which is never behind the Mac's.
+                    if settings.mayHoldBook, cloud == nil, !pulled { _ = try await pullBook(into: book); pulled = true }
                     try clear(request, decision: decision, in: book)
                     try await confirmCleared(request, in: book)
                 }
@@ -86,12 +99,27 @@ extension KhaytAPIClient {
         guard let http = response as? HTTPURLResponse else { throw KhaytAPIError.transport(URLError(.badServerResponse)) }
         switch http.statusCode {
         case 200...299:
-            try update(request.requestId, in: book) { $0.accepted = true }
+            let mac = settings.macIdentityKey
+            try update(request.requestId, in: book) {
+                $0.accepted = true
+                // Stamped with the Mac that took it, if it was not known when made.
+                if $0.macIdentityKey == nil, !mac.isEmpty {
+                    $0 = ImportHold.Request(requestId: $0.requestId, body: $0.body, macIdentityKey: mac, sentAt: $0.sentAt,
+                                            accepted: true, decision: $0.decision, clearedHere: $0.clearedHere)
+                }
+            }
         // Nobody there can decide it: a Mac without the route (404), a role
         // without `import:write` (403), a Mac whose store for requests is
         // full (413). Withdrawn: the edits are pending again, unsent and
         // said, never dropped; the next refused send offers them again.
-        case 403, 404, 405, 413:
+        // 409 `request_changed`: the Mac holds other edits under this id
+        // (it never should: the body is resent verbatim). Withdrawn the same
+        // way, so the next refused send hands them over under a new id.
+        case 403, 404, 405, 409, 413:
+            // Each edit's own base rev goes back with it, for the next send.
+            var revs = book.baseRevs()
+            for (key, rev) in ImportHold.baseRevs(of: request) where revs[key] == nil { revs[key] = rev }
+            book.writeBaseRevs(revs)
             try update(request.requestId, in: book, remove: true) { _ in }
         default:
             throw KhaytAPIError.server(HTTPURLResponse.localizedString(forStatusCode: http.statusCode))
