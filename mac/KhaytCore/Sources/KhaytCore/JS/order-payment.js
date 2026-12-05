@@ -91,11 +91,13 @@
    * `ctx`: `{ settings }`, for the tax mode. Optional.
    */
   function cashDue(order, ctx) {
-    const { gross, credited, giftCard, carried } = cashDueRaw(order, ctx);
+    // ONE formula: cashDueRaw's, rounded here for a sheet and a ceiling (#3044 re-review).
+    const raw = cashDueRaw(order, ctx);
+    const { gross, credited, giftCard, carried } = raw;
     const round = (n) => Math.round(n * 100) / 100;
     const out = {
       gross: round(gross), credited: round(credited), giftCard: round(giftCard),
-      cash: round(Math.max(0, gross - credited - giftCard - carried)),
+      cash: round(raw.cash),
     };
     if (carried > 0) out.carried = round(carried);   // said only when there is one: the shape stays
     return out;
@@ -239,6 +241,8 @@
     if (order.paymentStatus === 'paid') effects.push({ type: 'order_webhook', event: 'paid' });
     if (order.paidAmount > 0) effects.push({ type: 'email', status: 'payment_received' });
     effects.push({ type: 'accounting' });
+    // The customer's portal page (and the `due` the cloud matches a payment against) shows what is owed: republish it.
+    effects.push({ type: 'republish_portal' });
 
     const notices = [];
     if (voided) {
@@ -314,7 +318,8 @@
     if (order.instalmentBase != null) order.instalmentBase = 0;
     return {
       notices: [],
-      effects: [{ type: 'save' }, { type: 'render' }, { type: 'toast_cleared' }],
+      // The customer's portal page (and the `due` the cloud matches a payment against) shows what is owed: republish it.
+      effects: [{ type: 'save' }, { type: 'render' }, { type: 'toast_cleared' }, { type: 'republish_portal' }],
     };
   }
 
@@ -640,6 +645,7 @@
     const effects = [{ type: 'save' }, { type: 'render' }];
     if (toOrder.paymentStatus === 'paid') effects.push({ type: 'order_webhook', event: 'paid' });
     effects.push({ type: 'accounting' });
+    effects.push({ type: 'republish_portal' });   // the job now owes less cash
     return { carried: amount, notices: [], effects };
   }
 
@@ -660,7 +666,7 @@
     job.carriesRemoved = log;
     delete job.carriedFrom;
     job.paymentStatus = statusOf(job, ctx);
-    return { removed, effects: [{ type: 'save' }, { type: 'render' }] };
+    return { removed, effects: [{ type: 'save' }, { type: 'render' }, { type: 'republish_portal' }] };   // owes more again
   }
 
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,

@@ -4500,8 +4500,6 @@
  "mac.ir_pictures_one": "{n} imagen",
  "mac.ir_stopped_none": "Importación detenida: no se añadió nada.",
  "mac.ir_stopped_rest": "Detenido: el resto no se importó.",
- "mac.ir_parts_known_one": "{n} pieza ya estaba en tu biblioteca, así que no se añadió al nuevo modelo.",
- "mac.ir_parts_known": "{n} piezas ya estaban en tu biblioteca, así que no se añadieron a los nuevos modelos.",
  "mac.ir_pictures": "{n} imágenes",
  "mac.lh_not_dups": "No son duplicados",
  "mac.lh_dups_after_all": "Sí son duplicados",
@@ -4509,5 +4507,11 @@
  "mac.lh_show_dismissed_one": "Mostrar {n} parecido descartado",
  "mac.lh_show_dismissed": "Mostrar {n} parecidos descartados",
  "mac.lh_hide_dismissed_one": "Ocultar {n} parecido descartado",
- "mac.lh_hide_dismissed": "Ocultar {n} parecidos descartados"
+ "mac.lh_hide_dismissed": "Ocultar {n} parecidos descartados",
+ "mac.import_archives_budget": "Estos archivos comprimidos contienen más de lo que puede abrir una importación. El resto se dejó como estaba: impórtalo en lotes más pequeños.",
+ "mac.ir_known_named": "{names}: ya estaban en tu biblioteca, así que no se añadieron a los nuevos modelos.",
+ "mac.ir_twice_named": "{names}: el mismo archivo dos veces en una carpeta; se conservó una vez.",
+ "mac.ir_shared_one": "{n} pieza se comparte con uno de tus modelos.",
+ "mac.ir_versions_keep": "Mantener como versiones",
+ "mac.ir_shared": "{n} piezas se comparten con tus modelos."
 }

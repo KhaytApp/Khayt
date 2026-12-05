@@ -33,7 +33,7 @@ enum ArchiveImport {
     /// libarchive — `bsdtar`, which macOS ships — because nothing here can
     /// read a RAR or a 7-Zip directory and a model pack arrives as one about
     /// as often as it arrives as a zip.
-    static let kinds: Set<String> = ["zip", "rar", "7z", "tgz", "gz"]
+    nonisolated static let kinds: Set<String> = ["zip", "rar", "7z", "tgz", "gz"]
 
     /// What comes out of a pack that is worth keeping and is not a model.
     ///
@@ -42,7 +42,18 @@ enum ArchiveImport {
     /// gallery images the thumbnailer has already taken its own copy of, a
     /// slicer's config leavings — is not something a shop opens beside a
     /// print, and keeping it would be hoarding rather than filing.
-    static let documentKinds: Set<String> = ["pdf"]
+    nonisolated static let documentKinds: Set<String> = ["pdf"]
+
+    /// What else a pack carries that the import plan reads beside its models:
+    /// the creator's renders (a model's photos) and short notes (a print's
+    /// settings, the readme). The plan decides what each is for, exactly as it
+    /// does for the same files in a folder (#3043 review).
+    nonisolated static let pictureKinds: Set<String> = ["png", "jpg", "jpeg", "webp", "gif", "heic"]
+    nonisolated static let noteKinds: Set<String> = ["txt", "md"]
+
+    /// The most all the archives of ONE import may unpack to, together. Each is
+    /// held to `unpackedBudget`; a folder of forty packs is held to this.
+    nonisolated static let importBudget = 2 * 1024 * 1024 * 1024
 
     /// Formats opened by libarchive rather than by the zip reader.
     static let byLibarchive: Set<String> = ["rar", "7z", "tgz", "gz"]
@@ -111,6 +122,10 @@ enum ArchiveImport {
         /// and hoarding those would fill a shop's vault with rubbish it
         /// cannot read.
         let documents: [URL]
+        /// The renders and notes beside them, for the import plan (never imported on their own).
+        var extras: [URL] = []
+        /// What landed on the disk, in bytes: counted against the whole import's budget.
+        var bytes: Int = 0
         /// The scratch directory itself, so the caller can clear it up.
         let scratch: URL
         /// What the archive was called, without its extension — the natural
@@ -125,16 +140,25 @@ enum ArchiveImport {
     /// a shop that dropped a zip in and got nothing back deserves the sentence
     /// saying why, and "no models" and "this looked like a zip bomb" are not
     /// the same outcome.
-    static func expand(_ url: URL, engine: KhaytEngine) async throws -> Expanded {
+    /// `quietIfEmpty`: an archive FOUND in a chosen folder, not chosen itself.
+    /// One holding no models is passed over without the engine's scan, and
+    /// says nothing (a Downloads folder is full of zips that are not prints).
+    static func expand(_ url: URL, engine: KhaytEngine, quietIfEmpty: Bool = false) async throws -> Expanded {
         let name = url.lastPathComponent
         let ext = url.pathExtension.lowercased()
         if byLibarchive.contains(ext) {
             return try await expandWithLibarchive(url, ext: ext, engine: engine)
         }
 
+        // The directory read OFF the main actor: a big pack's central directory
+        // is thousands of entries, and a folder of them froze the window.
+        let listed = await PinWork.run { () -> Result<[Zip.Entry], Error> in Result { try Zip.entries(of: url) } }
         let entries: [Zip.Entry]
-        do { entries = try Zip.entries(of: url) }
+        do { entries = try listed.get() }
         catch { throw Failure.unreadable(name, error) }
+        if quietIfEmpty, !entries.contains(where: { LibraryImport.kinds.contains(($0.name as NSString).pathExtension.lowercased()) }) {
+            throw Failure.noModels(name)
+        }
 
         let size = (try? FileManager.default
             .attributesOfItem(atPath: url.path)[.size] as? Int) .flatMap { $0 } ?? 0
@@ -164,6 +188,10 @@ enum ArchiveImport {
                 // hundred bytes of Finder metadata wearing a model's name.
                 && !e.name.hasPrefix("__MACOSX/")
                 && !(e.name as NSString).lastPathComponent.hasPrefix("._")
+                // A symbolic link is never a model, followed or not: written
+                // out it would be a file holding a path, wearing a model's
+                // name. Nor is a member that cannot be read without a password.
+                && !e.isSymlink && !e.isEncrypted
         }
         // NOT named `ext`: the archive's own extension is already in scope
         // under that name, and shadowing it here compiles as a call to a String.
@@ -171,58 +199,81 @@ enum ArchiveImport {
         let wanted = entries.filter { usable($0) && LibraryImport.kinds.contains(suffix($0)) }
         // THE GUIDES, which this used to extract and delete — see `Expanded`.
         let papers = entries.filter { usable($0) && Self.documentKinds.contains(suffix($0)) }
+        // The renders and notes the plan reads beside the models.
+        let beside = entries.filter { usable($0) && (Self.pictureKinds.contains(suffix($0)) || Self.noteKinds.contains(suffix($0))) }
         guard !wanted.isEmpty else { throw Failure.noModels(name) }
 
         let scratch = FileManager.default.temporaryDirectory
-            .appending(path: "khayt-archive-\(UUID().uuidString)")
+            .appending(path: "\(scratchPrefix)\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
 
-        var out: [URL] = []
-        var papersOut: [URL] = []
-        for entry in wanted + papers {
-            // FLATTENED ON PURPOSE, to the member's own last component.
-            //
-            // The scan has already refused a traversal, so this is belt and
-            // braces rather than the only guard — but it is the cheap kind: a
-            // name that cannot contain a separator cannot escape the scratch
-            // directory whatever else is wrong with it. The archive's folder
-            // structure is not lost, it is simply not what groups the models:
-            // the archive's own name is, below.
-            let leaf = (entry.name as NSString).lastPathComponent
-            guard !leaf.isEmpty, leaf != ".", leaf != ".." else { continue }
-            let dest = uniqueName(in: scratch, leaf: leaf)
-            // Bounded by what the scan allowed the whole archive to unpack to,
-            // on BOTH sizes (`Zip.data` checks each before reading).
-            guard let data = try? Zip.data(of: entry, in: url, limit: Self.unpackedBudget) else { continue }
-            do { try data.write(to: dest) } catch { continue }
-            if Self.documentKinds.contains(dest.pathExtension.lowercased()) {
-                papersOut.append(dest)
-            } else {
-                out.append(dest)
+        // Written OFF the main actor, each member at its own path inside the
+        // scratch folder (`unpackedPath`), so a zipped collection is planned
+        // exactly as the same collection in a folder: thirty models stay
+        // thirty, and two `body.stl` in two folders stay two (#3043 review).
+        let written = await PinWork.run { () -> (models: [URL], papers: [URL], extras: [URL], bytes: Int) in
+            var models: [URL] = [], papersOut: [URL] = [], extras: [URL] = []
+            var bytes = 0
+            for entry in wanted + papers + beside {
+                guard let dest = Self.unpackedPath(entry.name, in: scratch) else { continue }
+                // Bounded by what the scan allowed the whole archive to unpack to,
+                // on BOTH sizes (`Zip.data` checks each before reading).
+                guard let data = try? Zip.data(of: entry, in: url, limit: Self.unpackedBudget) else { continue }
+                do {
+                    try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try data.write(to: dest, options: .withoutOverwriting)
+                } catch { continue }
+                bytes += data.count
+                let kind = dest.pathExtension.lowercased()
+                if Self.documentKinds.contains(kind) { papersOut.append(dest) }
+                else if LibraryImport.kinds.contains(kind) { models.append(dest) }
+                else { extras.append(dest) }
             }
+            return (models, papersOut, extras, bytes)
         }
-        guard !out.isEmpty else {
+        guard !written.models.isEmpty else {
             try? FileManager.default.removeItem(at: scratch)
             throw Failure.noModels(name)
         }
 
-        return Expanded(models: out, documents: papersOut, scratch: scratch,
-                        group: url.deletingPathExtension().lastPathComponent)
+        return Expanded(models: written.models, documents: written.papers, extras: written.extras, bytes: written.bytes,
+                        scratch: scratch, group: url.deletingPathExtension().lastPathComponent)
     }
 
-    /// Two members called `head.stl` in different folders both want that name
-    /// once they are flattened. The second becomes `head-2.stl`.
-    private static func uniqueName(in dir: URL, leaf: String) -> URL {
-        let base = (leaf as NSString).deletingPathExtension
-        let ext = (leaf as NSString).pathExtension
-        var candidate = dir.appending(path: leaf)
-        var n = 2
-        while FileManager.default.fileExists(atPath: candidate.path) {
-            let next = ext.isEmpty ? "\(base)-\(n)" : "\(base)-\(n).\(ext)"
-            candidate = dir.appending(path: next)
-            n += 1
+    /// Every scratch folder this app unpacks into starts with this, so one
+    /// left behind (the app quit mid-import) is found and swept at launch.
+    nonisolated static let scratchPrefix = "khayt-archive-"
+
+    /// Scratch folders older than a day: an import that ended cleaned its own,
+    /// so these are what a quit or a crash left behind.
+    nonisolated static func sweepStaleScratch(in dir: URL = FileManager.default.temporaryDirectory,
+                                              olderThan age: TimeInterval = 86_400, now: Date = Date()) {
+        // lock: system — removes only Khayt's own archive scratch folders in the temporary directory, never the book or the shop's files.
+        let names = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for url in names where url.lastPathComponent.hasPrefix(scratchPrefix) {
+            let when = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? now
+            if now.timeIntervalSince(when) > age { try? FileManager.default.removeItem(at: url) }
         }
-        return candidate
+    }
+
+    /// Where a member is written inside `scratch`: its own relative path, each
+    /// part a plain name — never absolute, never `..`, never empty — and the
+    /// result still inside `scratch`. Nil refuses the member. A member already
+    /// written under that path (an archive may name one twice) keeps the first.
+    nonisolated static func unpackedPath(_ member: String, in scratch: URL) -> URL? {
+        guard !member.hasPrefix("/"), !member.hasPrefix("\\") else { return nil }
+        var parts: [String] = []
+        for raw in member.split(separator: "/", omittingEmptySubsequences: true).map(String.init) {
+            if raw == "." { continue }
+            guard raw != "..", !raw.contains("\\"), !raw.contains("\0") else { return nil }
+            parts.append(raw)
+        }
+        guard !parts.isEmpty else { return nil }
+        let dest = parts.reduce(scratch) { $0.appending(path: $1) }.standardizedFileURL
+        let base = scratch.standardizedFileURL.path
+        guard dest.path.hasPrefix(base.hasSuffix("/") ? base : base + "/") else { return nil }
+        guard !FileManager.default.fileExists(atPath: dest.path) else { return nil }
+        return dest
     }
 
     // MARK: - RAR, 7-Zip and gzipped tar, through libarchive
@@ -258,7 +309,7 @@ enum ArchiveImport {
         }
 
         let scratch = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appending(path: "khayt-archive-\(UUID().uuidString)")
+            .appending(path: "\(scratchPrefix)\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
 
         // `-x` extracts, `-f` names the archive, `-C` puts it in the scratch.
@@ -321,8 +372,10 @@ enum ArchiveImport {
         // name, as it is for a zip.
         var models: [URL] = []
         var documents: [URL] = []
+        var extras: [URL] = []
+        var bytes = 0
         let walker = FileManager.default.enumerator(at: scratch,
-                                                    includingPropertiesForKeys: Self.fileKeys,
+                                                    includingPropertiesForKeys: Self.fileKeys + [.fileSizeKey],
                                                     options: [.skipsHiddenFiles])
         while let next = walker?.nextObject() as? URL {
             // A REGULAR FILE INSIDE THE SCRATCH, or it is not ours to import.
@@ -336,7 +389,10 @@ enum ArchiveImport {
                 models.append(next)
             } else if Self.documentKinds.contains(ext) {
                 documents.append(next)
+            } else if Self.pictureKinds.contains(ext) || Self.noteKinds.contains(ext) {
+                extras.append(next)
             }
+            bytes += (try? next.resourceValues(forKeys: [.fileSizeKey]).fileSize).flatMap { $0 } ?? 0
         }
         guard !models.isEmpty else {
             try? FileManager.default.removeItem(at: scratch)
@@ -346,7 +402,7 @@ enum ArchiveImport {
             $0.path.localizedStandardCompare($1.path) == .orderedAscending
         }, documents: documents.sorted {
             $0.path.localizedStandardCompare($1.path) == .orderedAscending
-        }, scratch: scratch,
+        }, extras: extras, bytes: bytes, scratch: scratch,
            // The archive's own name, decorations stripped — and its bare name
            // if the rule finds nothing in it worth calling a group. Spelled
            // as a person would (`ImportGrouping.display`): a zip is how a

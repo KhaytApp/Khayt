@@ -319,6 +319,10 @@ final class Activator: NSObject, NSApplicationDelegate {
         // Yesterday's feedback reports — a masked book and a picture of the
         // window each — out of the temporary directory. See `Feedback`.
         DispatchQueue.global(qos: .utility).async { Feedback.sweepOldDrafts() }
+        // Archive scratch folders an import left behind when the app quit
+        // mid-way (`ArchiveImport.sweepStaleScratch`; an import that ends
+        // clears its own).
+        DispatchQueue.global(qos: .utility).async { ArchiveImport.sweepStaleScratch() }
         // ⌘→, ⌘← and ⌘⌫ go to the text being typed before the menu bar can
         // take them (`TypingKeys`).
         TypingKeys.install()

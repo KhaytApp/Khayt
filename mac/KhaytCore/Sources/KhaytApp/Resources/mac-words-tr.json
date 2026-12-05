@@ -4500,8 +4500,6 @@
  "mac.ir_pictures_one": "{n} resim",
  "mac.ir_stopped_none": "İçe aktarma durduruldu — hiçbir şey eklenmedi.",
  "mac.ir_stopped_rest": "Durduruldu — kalanı içe aktarılmadı.",
- "mac.ir_parts_known_one": "{n} parça zaten kitaplığınızdaydı, bu yüzden yeni modele eklenmedi.",
- "mac.ir_parts_known": "{n} parça zaten kitaplığınızdaydı, bu yüzden yeni modellere eklenmedi.",
  "mac.ir_pictures": "{n} resim",
  "mac.lh_not_dups": "Kopya değil",
  "mac.lh_dups_after_all": "Aslında kopya",
@@ -4509,5 +4507,11 @@
  "mac.lh_show_dismissed_one": "Elenen {n} benzeri göster",
  "mac.lh_show_dismissed": "Elenen {n} benzeri göster",
  "mac.lh_hide_dismissed_one": "Elenen {n} benzeri gizle",
- "mac.lh_hide_dismissed": "Elenen {n} benzeri gizle"
+ "mac.lh_hide_dismissed": "Elenen {n} benzeri gizle",
+ "mac.import_archives_budget": "Bu arşivler tek bir içe aktarmanın açabileceğinden fazlasını içeriyor. Kalanlar olduğu gibi bırakıldı — daha küçük gruplar halinde içe aktarın.",
+ "mac.ir_known_named": "{names}: zaten kitaplığınızdaydı, bu yüzden yeni modellere eklenmedi.",
+ "mac.ir_twice_named": "{names}: aynı dosya bir klasörde iki kez vardı, bir kez tutuldu.",
+ "mac.ir_shared_one": "{n} parça modellerinizden biriyle paylaşılıyor.",
+ "mac.ir_versions_keep": "Sürüm olarak tut",
+ "mac.ir_shared": "{n} parça modellerinizle paylaşılıyor."
 }
