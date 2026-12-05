@@ -261,6 +261,79 @@
     }
    },
    {
+    "name": "marked only on the SECOND member: dismissed (either side counts)",
+    "models": [
+     {
+      "id": "L",
+      "title": "L",
+      "presence": "here",
+      "contentHash": "h1",
+      "geometryKey": "1000:5000.0:60x40x30"
+     },
+     {
+      "id": "R",
+      "title": "R",
+      "presence": "here",
+      "contentHash": "h2",
+      "geometryKey": "1000:5000.0:60x40x30",
+      "notDuplicateOf": [
+       "L"
+      ]
+     }
+    ],
+    "out": {
+     "sameFile": [],
+     "looksSame": [],
+     "dismissed": [
+      [
+       "L",
+       "R"
+      ]
+     ]
+    }
+   },
+   {
+    "name": "the first member marks both others, the other pair unmarked: still looks the same",
+    "models": [
+     {
+      "id": "A",
+      "title": "A",
+      "presence": "here",
+      "contentHash": "h1",
+      "geometryKey": "1000:5000.0:60x40x30",
+      "notDuplicateOf": [
+       "B",
+       "C"
+      ]
+     },
+     {
+      "id": "B",
+      "title": "B",
+      "presence": "here",
+      "contentHash": "h2",
+      "geometryKey": "1000:5000.0:60x40x30"
+     },
+     {
+      "id": "C",
+      "title": "C",
+      "presence": "here",
+      "contentHash": "h3",
+      "geometryKey": "1000:5000.0:60x40x30"
+     }
+    ],
+    "out": {
+     "sameFile": [],
+     "looksSame": [
+      [
+       "A",
+       "B",
+       "C"
+      ]
+     ],
+     "dismissed": []
+    }
+   },
+   {
     "name": "a mark naming a model that is gone is ignored",
     "models": [
      {
@@ -416,6 +489,38 @@
      ],
      "R": [
       "L"
+     ]
+    }
+   },
+   {
+    "name": "sort order: UTF-16 code units — upper case before lower, ASCII before Arabic",
+    "current": {},
+    "ids": [
+     "pf-b",
+     "PF-A",
+     "نموذج",
+     "pf-a"
+    ],
+    "out": {
+     "pf-b": [
+      "PF-A",
+      "pf-a",
+      "نموذج"
+     ],
+     "PF-A": [
+      "pf-a",
+      "pf-b",
+      "نموذج"
+     ],
+     "نموذج": [
+      "PF-A",
+      "pf-a",
+      "pf-b"
+     ],
+     "pf-a": [
+      "PF-A",
+      "pf-b",
+      "نموذج"
      ]
     }
    }

@@ -21,6 +21,8 @@ const cases = {
     { name: 'three, every pair marked: dismissed', models: [m('A', 'h1', { notDuplicateOf: ['B', 'C'] }), m('B', 'h2', { notDuplicateOf: ['C'] }), m('C', 'h3')] },
     { name: 'a new look-alike joins: back', models: [m('L', 'h1', { notDuplicateOf: ['R'] }), m('R', 'h2', { notDuplicateOf: ['L'] }), m('N', 'h4')] },
     { name: 'the same bytes are never dismissed', models: [m('A', 'h1', { notDuplicateOf: ['B'] }), m('B', 'h1', { notDuplicateOf: ['A'] })] },
+    { name: 'marked only on the SECOND member: dismissed (either side counts)', models: [m('L', 'h1'), m('R', 'h2', { notDuplicateOf: ['L'] })] },
+    { name: 'the first member marks both others, the other pair unmarked: still looks the same', models: [m('A', 'h1', { notDuplicateOf: ['B', 'C'] }), m('B', 'h2'), m('C', 'h3')] },
     { name: 'a mark naming a model that is gone is ignored', models: [m('L', 'h1', { notDuplicateOf: ['GONE'] }), m('R', 'h2')] },
     { name: 'notDuplicateOf not a list', models: [m('L', 'h1', { notDuplicateOf: 'R' }), m('R', 'h2')] },
   ].map((c) => ({ ...c, out: H.duplicates(c.models) })),
@@ -30,6 +32,7 @@ const cases = {
     { name: 'three', current: {}, ids: ['C', 'A', 'B', 'A'] },
     { name: 'one id: nothing', current: {}, ids: ['L'] },
     { name: 'junk ignored', current: { L: ['R', 7, ''] }, ids: ['L', 'R', '', null] },
+    { name: 'sort order: UTF-16 code units — upper case before lower, ASCII before Arabic', current: {}, ids: ['pf-b', 'PF-A', 'نموذج', 'pf-a'] },
   ].map((c) => ({ ...c, out: H.markNotDuplicates(c.current, c.ids) })),
   unmark: [
     { name: 'two, back to none', current: { L: ['R'], R: ['L'] }, ids: ['L', 'R'] },

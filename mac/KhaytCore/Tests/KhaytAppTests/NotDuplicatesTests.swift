@@ -45,6 +45,10 @@ extension LibraryEditPerfTests {
             #expect(marked == ["PF-L": ["PF-R"], "PF-R": ["PF-L"]], "marks: \(marked)")
             #expect(shop.libraryHealthGroups?.contains { $0.kind == .looksSame } != true, "still listed after Not duplicates")
             #expect(shop.libraryHealthDismissed == [["PF-L", "PF-R"]])
+            // Said again: nothing changes, so nothing is written (no rev bumped, no sync).
+            let before = try Data(contentsOf: url)
+            await shop.markNotDuplicates(["PF-L", "PF-R"])
+            #expect(try Data(contentsOf: url) == before, "a write that changed nothing")
             // And back: "They are duplicates after all".
             await shop.markNotDuplicates(["PF-L", "PF-R"], undo: true)
             let left = try Self.marks(url)

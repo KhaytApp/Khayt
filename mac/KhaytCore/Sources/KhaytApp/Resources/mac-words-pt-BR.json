@@ -4472,8 +4472,8 @@
  "mac.lh_not_dups": "Não são duplicados",
  "mac.lh_dups_after_all": "São duplicados, afinal",
  "mac.lh_said_not_dups": "Você disse que não são duplicados",
- "mac.lh_show_dismissed_one": "Mostrar {n} semelhante descartado",
- "mac.lh_show_dismissed": "Mostrar {n} semelhantes descartados",
- "mac.lh_hide_dismissed_one": "Ocultar {n} semelhante descartado",
- "mac.lh_hide_dismissed": "Ocultar {n} semelhantes descartados"
+ "mac.lh_show_dismissed_one": "Mostrar {n} grupo de semelhantes descartado",
+ "mac.lh_show_dismissed": "Mostrar {n} grupos de semelhantes descartados",
+ "mac.lh_hide_dismissed_one": "Ocultar {n} grupo de semelhantes descartado",
+ "mac.lh_hide_dismissed": "Ocultar {n} grupos de semelhantes descartados"
 }

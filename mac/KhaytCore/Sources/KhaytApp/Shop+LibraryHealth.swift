@@ -200,27 +200,23 @@ extension Shop {
     /// Kept on each member's record (`notDuplicateOf`), so it travels wherever
     /// the records do, Khayt Cloud included. `undo`: "They are duplicates
     /// after all". One write; a mark naming a model the library no longer has
-    /// is dropped while the record is written.
+    /// is dropped while the record is written. Nothing is written when
+    /// nothing would change. Sync is last-writer-wins per record, so a mark
+    /// or its undo can be lost to a concurrent edit of the same model on
+    /// another computer — rare, visible, and the shop can say it again.
     func markNotDuplicates(_ ids: [String], undo: Bool = false) async {
         // lock: callers — LibraryHealthView
         guard permitted("inventory", "edit") else { return }
         guard let build = source.build, Set(ids).count > 1 || undo else { return }
+        // Nothing to say: the book is not touched at all (no write, no rev, no sync).
+        guard !Self.notDuplicateEdits(fileRows, ids, undo: undo).isEmpty else { return }
         do {
             try await StoreWriter.updateOffMain(build) { root -> Bool in
                 guard case .array(var rows)? = root["printFiles"] else { return false }
-                var known = Set<String>(), at: [String: Int] = [:]
-                for (i, row) in rows.enumerated() {
-                    guard case .object(let rec) = row, case .string(let id)? = rec["id"] else { continue }
-                    known.insert(id)
-                    if at[id] == nil { at[id] = i }
-                }
-                let current = Shop.notDuplicateMarks(rows).mapValues { $0.filter(known.contains) }
-                let next = undo ? LibraryHealth.unmarkNotDuplicates(current, ids)
-                                : LibraryHealth.markNotDuplicates(current, ids.filter(known.contains))
-                for (id, list) in next {
-                    guard let i = at[id], case .object(var rec) = rows[i] else { continue }
-                    let kept = list.filter(known.contains)
-                    rec["notDuplicateOf"] = kept.isEmpty ? nil : .array(kept.map(JSONValue.string))
+                // Worked out again from the book as it is now, inside the write.
+                for (i, value) in Shop.notDuplicateEdits(rows, ids, undo: undo) {
+                    guard case .object(var rec) = rows[i] else { continue }
+                    rec["notDuplicateOf"] = value
                     rows[i] = .object(rec)
                 }
                 root["printFiles"] = .array(rows)
@@ -232,6 +228,29 @@ extension Shop {
         } catch {
             writeProblem = self.said(error)
         }
+    }
+
+    /// What marking (or unmarking) `ids` changes in `rows`: the row index and
+    /// its new `notDuplicateOf` (nil to remove it), only for rows that change.
+    /// A mark naming a model the library no longer has is dropped.
+    nonisolated static func notDuplicateEdits(_ rows: [JSONValue], _ ids: [String], undo: Bool) -> [(Int, JSONValue?)] {
+        var known = Set<String>(), at: [String: Int] = [:]
+        for (i, row) in rows.enumerated() {
+            guard case .object(let rec) = row, case .string(let id)? = rec["id"] else { continue }
+            known.insert(id)
+            if at[id] == nil { at[id] = i }
+        }
+        let current = notDuplicateMarks(rows).mapValues { $0.filter(known.contains) }
+        let next = undo ? LibraryHealth.unmarkNotDuplicates(current, ids)
+                        : LibraryHealth.markNotDuplicates(current, ids.filter(known.contains))
+        var out: [(Int, JSONValue?)] = []
+        for (id, list) in next.sorted(by: { $0.key < $1.key }) {
+            guard let i = at[id], case .object(let rec) = rows[i] else { continue }
+            let kept = list.filter(known.contains)
+            let value: JSONValue? = kept.isEmpty ? nil : .array(kept.map(JSONValue.string))
+            if rec["notDuplicateOf"] != value { out.append((i, value)) }
+        }
+        return out
     }
 
     /// The page, over the library's grid. Nothing is written by opening it.
