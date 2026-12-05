@@ -88,9 +88,14 @@ final class KhaytAPIClient: ObservableObject {
     /// the owner, and a phone with no Mac has no grant to ask: there the
     /// cloud role decides, as before. A phone that may not push still pulls,
     /// and its edits stay pending (item 12, the owner's import, takes them).
+    ///
+    /// Paired by number is `pairedByCode`, OR a Mac role still held (#3035
+    /// review): a wrong PIN typed later clears `pairedByCode` but leaves the
+    /// role, and that phone is no owner. A role not known yet (a phone the
+    /// Mac revoked) reads as viewer: no push.
     func mayPushBookToCloud(_ session: CloudSession) -> Bool {
         guard session.canWrite else { return false }
-        if settings.pairedByCode { return settings.can("book:write") }
+        if settings.pairedByCode || settings.deviceRole != nil { return settings.can("book:write") }
         return true
     }
 
@@ -1429,8 +1434,8 @@ final class KhaytAPIClient: ObservableObject {
             #endif
             var next = session
             var pushed: CloudSync.Pushed?
-            if mayPushBookToCloud(session) {
-                let result = try await sync.push(session)
+            if session.canWrite {
+                let result = try await sync.push(session, holdsAGrant: mayPushBookToCloud(session))
                 next = result.0; pushed = result.1
             } else {
                 let result = try await sync.pull(session)

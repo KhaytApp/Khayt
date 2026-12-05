@@ -80,6 +80,10 @@ struct CloudSync {
         case needsTheMac
         /// A viewer's sign-in: it reads and never sends.
         case readOnly
+        /// A phone the Mac it is paired with does not let write the book
+        /// (`KhaytAPIClient.mayPushBookToCloud`): it reads, and its edits wait
+        /// on the phone for the owner, never sent up the chain.
+        case heldForOwner
         /// The pull before the send was refused (`Refusal`): nothing was sent.
         case refused(Refusal)
     }
@@ -378,12 +382,17 @@ struct CloudSync {
 
     /// Send this phone's changes. Pulls first, so the send is measured against
     /// the cloud as it is; a race is pulled again and retried once.
-    func push(_ session: CloudSession) async throws -> (CloudSession, Pushed) {
+    ///
+    /// `holdsAGrant`: whether this phone may write the book at all, which the
+    /// cloud role alone does not say (`KhaytAPIClient.mayPushBookToCloud`).
+    /// Asked for at every call, so no caller can send without deciding it.
+    func push(_ session: CloudSession, holdsAGrant: Bool) async throws -> (CloudSession, Pushed) {
         guard session.canWrite else { return (session, .readOnly) }
         var (s, pulled) = try await pull(session)
         // Nothing goes up over a pull that was refused: `seenRev` would be
         // the other shop's, or none.
         if case .refused(let why) = pulled { return (s, .refused(why)) }
+        guard holdsAGrant else { return (s, .heldForOwner) }
         for attempt in 0..<2 {
             guard let baseline = book.baseline() else { return (s, .nothingToSend) }
             // Measured from a snapshot, and that snapshot is what `markSynced`
