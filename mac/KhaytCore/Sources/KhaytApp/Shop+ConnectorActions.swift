@@ -29,6 +29,7 @@ extension Shop {
     /// Live connectors on this Mac: switched on, valid, granted, and signed by
     /// Khayt (checked now, never read from a flag).
     func liveConnectors() async -> [JSONValue] {
+        if let liveConnectorsForTests { return liveConnectorsForTests }
         guard let engine else { return [] }
         var out: [JSONValue] = []
         for entry in connectorEntries {
