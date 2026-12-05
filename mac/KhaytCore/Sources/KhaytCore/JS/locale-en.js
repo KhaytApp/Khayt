@@ -5959,6 +5959,7 @@
   "plg.first_lead": "This is the first time this computer sends for {name}. It sends these, and only these:",
   "plg.first_once": "Khayt asks once on each computer, and again if what {name} receives changes.",
   "plg.first_keys": "Its key {names} goes only to {host}. The key itself stays on this computer.",
+  "plg.first_keys_any": "Any of its keys may go to {host}. The keys themselves stay on this computer.",
   "plg.first_send": "Send",
   "plg.first_confirm": "Confirm",
   "plg.hold_row": "Confirm on this computer to start sending. Events wait until you do.",

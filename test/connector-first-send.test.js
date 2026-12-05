@@ -133,3 +133,20 @@ test('grantWithin: a narrower grant keeps a device\'s yes, a wider one asks agai
   assert.equal(M.grantWithin(null, g), false);
   assert.equal(M.grantWithin(g, null), false);
 });
+
+test('a route-less grant is the widest: it never stays within a grant that has routes', () => {
+  const withRoutes = { version: '1', fields: ['a'], domains: ['x.example', 'y.example'], routes: ['x.example a', 'x.example secret:KEY'] };
+  const routeless = { version: '1', fields: ['a'], domains: ['x.example', 'y.example'] };
+  assert.equal(M.grantWithin(routeless, withRoutes), false, 'a reverted or older grant kept the yes');
+  assert.equal(M.grantWithin(withRoutes, routeless), false, 'a named key is not covered by secret:*');
+  assert.deepEqual(M.grantRouteList(routeless).sort(), ['x.example a', 'x.example secret:*', 'y.example a', 'y.example secret:*']);
+  assert.notEqual(M.grantCanonical(routeless), M.grantCanonical(Object.assign({}, routeless, { routes: [] })));
+});
+
+test('connectorShopKey: the cloud shop, else the book, else nothing', () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  assert.equal(M.connectorShopKey({ cloud: { url: 'https://Cloud.Example.com:443/x', shopId: 'S' }, bookId: id }), 'cloud:https://cloud.example.com|S');
+  assert.equal(M.connectorShopKey({ bookId: id.toUpperCase() }), 'book:' + id);
+  assert.equal(M.connectorShopKey({ bookId: 'b' }), '', 'a bookId that is not a UUID is no shop');
+  assert.equal(M.connectorShopKey({}), '');
+});

@@ -817,12 +817,64 @@
     const list = (k) => (Array.isArray(granted[k]) ? granted[k] : [])
       .filter((v) => typeof v === 'string').slice().sort();
     const parts = ['g2', typeof granted.version === 'string' ? granted.version : ''];
-    for (const k of ['fields', 'domains', 'scopes', 'routes']) {
+    for (const k of ['fields', 'domains', 'scopes']) {
       const l = list(k);
       parts.push(String(l.length), ...l);
     }
+    // Routes as the grant means them: a grant with no routes list sends every
+    // field and every key to every domain (grantedRoutes), the WIDEST grant —
+    // never the same string as an explicit empty list.
+    const r = grantRouteList(granted).slice().sort();
+    parts.push(String(r.length), ...r);
     parts.push(Number.isSafeInteger(granted.refresh) ? String(granted.refresh) : '0');
     return parts.map((p) => p.length + ':' + p).join('');
+  }
+
+  /**
+   * A grant's routes as it means them, strings only: its `routes` list when it
+   * has one, else what `grantedRoutes` reads a route-less grant as — each
+   * field to each domain, and 'host secret:*' per domain. (grantedRoutes keeps
+   * non-strings and coerces numbers; this list is what a device confirms, so
+   * it keeps strings only, which another language can match exactly.)
+   */
+  function grantRouteList(g) {
+    if (!isObj(g)) return [];
+    const strings = (a) => (Array.isArray(a) ? a : []).filter((v) => typeof v === 'string');
+    if (Array.isArray(g.routes)) return strings(g.routes);
+    const out = [];
+    for (const h of strings(g.domains)) {
+      for (const f of strings(g.fields)) out.push(h + ' ' + f);
+      out.push(h + ' secret:*');
+    }
+    return [...new Set(out)];
+  }
+
+  /**
+   * Which SHOP a device's yes to a connector belongs to (#3020 re-review;
+   * Dev Hub's rule, the same on every device): 'cloud:<origin>|<shopId>' for a
+   * book signed in to Khayt Cloud, else 'book:<settings.bookId>' (a UUID,
+   * lowercased), else ''
+   * (none yet: the first yes writes `settings.bookId` once, a lowercase UUID,
+   * and nothing ever replaces it). <origin> is the http(s) URL's scheme and
+   * host lowercased, with its port unless it is the scheme's default — for an
+   * ASCII URL with no spaces only, so every language reads it the same.
+   */
+  function connectorShopKey(settings) {
+    const s = isObj(settings) ? settings : {};
+    const c = isObj(s.cloud) ? s.cloud : {};
+    if (typeof c.shopId === 'string' && c.shopId && typeof c.url === 'string' && /^https?:\/\/[\x21-\x7e]+$/i.test(c.url)) {
+      let origin = '';
+      try {
+        const u = new URL(c.url);
+        if ((u.protocol === 'http:' || u.protocol === 'https:') && u.hostname && !u.hostname.startsWith('[')) origin = u.origin.toLowerCase();
+      } catch (_) { origin = ''; }
+      if (origin) return 'cloud:' + origin + '|' + c.shopId;
+    }
+    // A UUID only (8-4-4-4-12 hex, read lowercase): what the desktop keeps from
+    // disk across a window save, so a hand-edited or junk id is no shop on any
+    // device, rather than a shop on one and none on another.
+    if (typeof s.bookId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.bookId)) return 'book:' + s.bookId.toLowerCase();
+    return '';
   }
 
   /**
@@ -837,10 +889,16 @@
   function grantWithin(next, confirmed) {
     if (!isObj(next) || !isObj(confirmed)) return false;
     const list = (g, k) => (Array.isArray(g[k]) ? g[k] : []).filter((v) => typeof v === 'string');
-    for (const k of ['fields', 'domains', 'scopes', 'routes']) {
+    for (const k of ['fields', 'domains', 'scopes']) {
       const have = new Set(list(confirmed, k));
       if (!list(next, k).every((v) => have.has(v))) return false;
     }
+    // Routes as each grant MEANS them (#3020 re-review): one with no routes
+    // list sends every field and 'secret:*' to every domain. Compared as whole
+    // "host what" pairs, so a key or field re-pointed to another host is
+    // wider, and 'secret:*' is covered only by an equal 'secret:*'.
+    const haveRoutes = new Set(grantRouteList(confirmed));
+    if (!grantRouteList(next).every((v) => haveRoutes.has(v))) return false;
     const every = (g) => (Number.isSafeInteger(g.refresh) && g.refresh > 0 ? g.refresh : 0);
     if (every(next) > 0 && (every(confirmed) === 0 || every(next) < every(confirmed))) return false;
     return true;
@@ -934,7 +992,7 @@
     FIELD_TYPES, FIELD_ATTACH, SETTING_TYPES, SETTING_KINDS, ACTION_KINDS, SECRET_KINDS, SCOPES, RESERVED_SCOPES, EVENTS, BODY_FORMATS, LIMITS, TOP_KEYS,
     REFRESH, REFRESH_METHODS, NOW_MAX_DAYS, AUTH_ENCODINGS, nowDays,
     validateManifest, permissionsOf, routesOf, diffPermissions, grantFor, consentRows, refreshConsent, refreshEvery, categoryOf, checkEntry, mayWriteFields,
-    canonicalJSON, manifestJsonSchema, isAllowedHost, placeholders, policyLinks, reviewProblems, grantCanonical, grantWithin,
+    canonicalJSON, manifestJsonSchema, isAllowedHost, placeholders, policyLinks, reviewProblems, grantCanonical, grantWithin, grantRouteList, connectorShopKey,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') globalThis.KhaytPluginManifest = api;

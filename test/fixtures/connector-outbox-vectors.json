@@ -3586,6 +3586,142 @@
     "out": true
    },
    {
+    "name": "routes gone: read as every field and key to every host — wider",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ]
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example secret:KEY"
+     ]
+    },
+    "out": false
+   },
+   {
+    "name": "routes added where there were none, with a named key: asks again (secret:* does not cover it)",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ],
+     "routes": [
+      "x.example a",
+      "x.example secret:KEY"
+     ]
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ]
+    },
+    "out": false
+   },
+   {
+    "name": "both route-less, the same",
+    "next": {
+     "version": "2",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example"
+     ]
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example"
+     ]
+    },
+    "out": true
+   },
+   {
+    "name": "a named key is not covered by secret:*",
+    "next": {
+     "version": "1",
+     "routes": [
+      "x.example secret:KEY"
+     ]
+    },
+    "confirmed": {
+     "version": "1",
+     "domains": [
+      "x.example"
+     ]
+    },
+    "out": false
+   },
+   {
+    "name": "secret:* covered by an equal secret:*",
+    "next": {
+     "version": "1",
+     "routes": [
+      "x.example secret:*"
+     ]
+    },
+    "confirmed": {
+     "version": "1",
+     "domains": [
+      "x.example"
+     ]
+    },
+    "out": true
+   },
+   {
+    "name": "an explicit empty routes list",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "routes": []
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a"
+     ],
+     "domains": [
+      "x.example"
+     ],
+     "routes": [
+      "x.example a"
+     ]
+    },
+    "out": true
+   },
+   {
     "name": "no next",
     "next": null,
     "confirmed": {
@@ -3649,7 +3785,7 @@
       "fields.write"
      ]
     },
-    "out": "2:g25:1.2.01:214:customer.phone12:order.number1:29:a.example9:b.example1:112:fields.write1:01:0"
+    "out": "2:g25:1.2.01:214:customer.phone12:order.number1:29:a.example9:b.example1:112:fields.write1:624:a.example customer.phone22:a.example order.number18:a.example secret:*24:b.example customer.phone22:b.example order.number18:b.example secret:*1:0"
    },
    {
     "name": "non-strings dropped, missing lists empty",
@@ -3779,6 +3915,37 @@
     "out": "2:g20:1:01:01:01:01:0"
    },
    {
+    "name": "route-less: every field and key to every domain",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "b",
+      "a"
+     ],
+     "domains": [
+      "y.example",
+      "x.example"
+     ]
+    },
+    "out": "2:g21:11:21:a1:b1:29:x.example9:y.example1:01:611:x.example a11:x.example b18:x.example secret:*11:y.example a11:y.example b18:y.example secret:*1:0"
+   },
+   {
+    "name": "explicit empty routes differ from none",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "b",
+      "a"
+     ],
+     "domains": [
+      "y.example",
+      "x.example"
+     ],
+     "routes": []
+    },
+    "out": "2:g21:11:21:a1:b1:29:x.example9:y.example1:01:01:0"
+   },
+   {
     "name": "routes not a list",
     "granted": {
      "version": "1",
@@ -3899,6 +4066,308 @@
    {
     "s": "2026-12-02T10:60:00Z",
     "out": null
+   }
+  ],
+  "dateParseRiyadh": {
+   "tz": "Asia/Riyadh",
+   "cases": [
+    {
+     "s": "2026-12-02",
+     "out": 1796169600000
+    },
+    {
+     "s": "2026-12",
+     "out": 1796083200000
+    },
+    {
+     "s": "2026",
+     "out": 1767225600000
+    },
+    {
+     "s": "2026-12-02T10:00",
+     "out": 1796194800000
+    },
+    {
+     "s": "2026-12-02T10:00:00",
+     "out": 1796194800000
+    },
+    {
+     "s": "2026-12-02T10:00:00z",
+     "out": 1796205600000
+    },
+    {
+     "s": "2026-12-02T10:00:00Z",
+     "out": 1796205600000
+    },
+    {
+     "s": "Wed, 02 Dec 2026 10:00:00 GMT",
+     "out": 1796205600000
+    },
+    {
+     "s": "02 Dec 2026 10:00:00 GMT",
+     "out": 1796205600000
+    },
+    {
+     "s": "2026-12-02T10:00:00.123Z",
+     "out": 1796205600123
+    },
+    {
+     "s": "2026-12-02T10:00:00.1Z",
+     "out": 1796205600100
+    },
+    {
+     "s": "2026-12-02T10:00:00.123456Z",
+     "out": 1796205600123
+    },
+    {
+     "s": "2026-12-02T13:00:00+03:00",
+     "out": 1796205600000
+    },
+    {
+     "s": "2026-12-02T10:00:00+0300",
+     "out": 1796194800000
+    },
+    {
+     "s": "2026-12-02T05:00:00-05:00",
+     "out": 1796205600000
+    },
+    {
+     "s": "2024-02-29T00:00:00Z",
+     "out": 1709164800000
+    },
+    {
+     "s": "2026-12-31T23:59:59.999Z",
+     "out": 1798761599999
+    },
+    {
+     "s": "1969-12-31T23:59:59Z",
+     "out": -1000
+    },
+    {
+     "s": "٢٠٢٦-١٢-٠٢T10:00:00Z",
+     "out": null
+    },
+    {
+     "s": "1764669600000",
+     "out": null
+    },
+    {
+     "s": "",
+     "out": null
+    },
+    {
+     "s": " 2026-12-02T10:00:00Z ",
+     "out": null
+    },
+    {
+     "s": "yesterday",
+     "out": null
+    },
+    {
+     "s": "bogus",
+     "out": null
+    },
+    {
+     "s": "2026-13-02T10:00:00Z",
+     "out": null
+    },
+    {
+     "s": "2026-12-32T10:00:00Z",
+     "out": null
+    },
+    {
+     "s": "2026-12-02T25:00:00Z",
+     "out": null
+    },
+    {
+     "s": "2026-12-02T10:60:00Z",
+     "out": null
+    },
+    {
+     "s": "2026-12-02 10:00:00",
+     "out": 1796194800000
+    },
+    {
+     "s": "2026/12/02",
+     "out": 1796158800000
+    },
+    {
+     "s": "Dec 2 2026",
+     "out": 1796158800000
+    },
+    {
+     "s": "+002026-12-02T10:00:00Z",
+     "out": 1796205600000
+    },
+    {
+     "s": "2026-12-02T10:00:00.5",
+     "out": 1796194800500
+    }
+   ]
+  },
+  "connectorShopKey": [
+   {
+    "name": "cloud: origin lowercased, default port gone",
+    "settings": {
+     "cloud": {
+      "url": "HTTPS://Cloud.KhaytApp.com:443/v1/x?y=1",
+      "shopId": "S-1"
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "cloud:https://cloud.khaytapp.com|S-1"
+   },
+   {
+    "name": "cloud: another port kept",
+    "settings": {
+     "cloud": {
+      "url": "http://192.168.1.5:8080",
+      "shopId": "S-1"
+     }
+    },
+    "out": "cloud:http://192.168.1.5:8080|S-1"
+   },
+   {
+    "name": "cloud: http default port gone",
+    "settings": {
+     "cloud": {
+      "url": "http://example.com:80/",
+      "shopId": "S-1"
+     }
+    },
+    "out": "cloud:http://example.com|S-1"
+   },
+   {
+    "name": "cloud: credentials are not the origin",
+    "settings": {
+     "cloud": {
+      "url": "https://user:pass@cloud.example.com/",
+      "shopId": "S-1"
+     }
+    },
+    "out": "cloud:https://cloud.example.com|S-1"
+   },
+   {
+    "name": "cloud with no shopId: the book",
+    "settings": {
+     "cloud": {
+      "url": "https://cloud.example.com",
+      "shopId": ""
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "book:11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "cloud url not http(s): the book",
+    "settings": {
+     "cloud": {
+      "url": "ftp://cloud.example.com",
+      "shopId": "S-1"
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "book:11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "cloud url with a space: the book",
+    "settings": {
+     "cloud": {
+      "url": "https://cloud.example.com/a b",
+      "shopId": "S-1"
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "book:11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "cloud url not ASCII: the book",
+    "settings": {
+     "cloud": {
+      "url": "https://خيط.example",
+      "shopId": "S-1"
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "book:11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "cloud url an IPv6 literal: the book",
+    "settings": {
+     "cloud": {
+      "url": "https://[::1]:8443",
+      "shopId": "S-1"
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "book:11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "cloud url not a URL: the book",
+    "settings": {
+     "cloud": {
+      "url": "https://",
+      "shopId": "S-1"
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "book:11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "shopId not a string: the book",
+    "settings": {
+     "cloud": {
+      "url": "https://cloud.example.com",
+      "shopId": 7
+     },
+     "bookId": "11111111-2222-4333-8444-555555555555"
+    },
+    "out": "book:11111111-2222-4333-8444-555555555555"
+   },
+   {
+    "name": "book only",
+    "settings": {
+     "bookId": "0e7c1c5e-3a0b-4f0e-9a5e-0c9f3b1d2a10"
+    },
+    "out": "book:0e7c1c5e-3a0b-4f0e-9a5e-0c9f3b1d2a10"
+   },
+   {
+    "name": "bookId not a string",
+    "settings": {
+     "bookId": 12
+    },
+    "out": ""
+   },
+   {
+    "name": "bookId upper case: read lowercase",
+    "settings": {
+     "bookId": "0E7C1C5E-3A0B-4F0E-9A5E-0C9F3B1D2A10"
+    },
+    "out": "book:0e7c1c5e-3a0b-4f0e-9a5e-0c9f3b1d2a10"
+   },
+   {
+    "name": "bookId not a UUID: no shop",
+    "settings": {
+     "bookId": "x"
+    },
+    "out": ""
+   },
+   {
+    "name": "bookId a UUID with junk around it: no shop",
+    "settings": {
+     "bookId": " 0e7c1c5e-3a0b-4f0e-9a5e-0c9f3b1d2a10"
+    },
+    "out": ""
+   },
+   {
+    "name": "nothing yet",
+    "settings": {},
+    "out": ""
+   },
+   {
+    "name": "no settings",
+    "settings": null,
+    "out": ""
    }
   ]
  }
