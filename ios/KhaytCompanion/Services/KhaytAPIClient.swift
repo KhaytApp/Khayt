@@ -38,9 +38,14 @@ final class KhaytAPIClient: ObservableObject {
     /// Edits are held but the Mac answering has not been confirmed yet, so
     /// nothing is asked: the waiting strip says so.
     @Published var heldWaitsForTheMac = false
-    /// Changes the Mac refused by its own rule (#87), by name and reason:
-    /// said until dismissed, like `notKeptOnMac`.
-    @Published var notSavedOnMac: String?
+    /// Changes the Mac refused by its own rule (#87), with what each held
+    /// (amount, day, what it was for) so a refused new expense can be entered
+    /// again. Kept across launches; only dismissing the strip drops it (or a
+    /// wipe of the shop: Sign out, another book).
+    @Published var notSavedOnMac: String? = UserDefaults.standard.string(forKey: KhaytAPIClient.notSavedKey) {
+        didSet { UserDefaults.standard.set(notSavedOnMac, forKey: Self.notSavedKey) }
+    }
+    nonisolated static let notSavedKey = "khayt.notSavedOnMac"
     /// Edits the cloud push held back: made from an older copy than the one
     /// now here, they wait for the Mac's own route to judge them.
     @Published var waitingForTheMac = 0
@@ -755,6 +760,7 @@ final class KhaytAPIClient: ObservableObject {
         PendingRoutes.clearAll()
         // Another book: what the last one did not keep is not this one's (#2933 D3).
         dismissNotKept()
+        notSavedOnMac = nil
         try book.replaceBaseline(with: store)
         try book.replaceLibrary(SampleShop.library())
         settings.host = ""
@@ -1195,8 +1201,24 @@ final class KhaytAPIClient: ObservableObject {
         }
     }
 
-    /// What a person calls a refused record, from `store`.
+    /// What a person calls a refused record, from `store`. An expense is
+    /// told by what it held, so it can be entered again: its amount in the
+    /// shop's currency, its day, and what it was for.
     nonisolated static func refusedName(_ key: String, in store: [String: JSONValue]) -> String {
+        if key.hasPrefix("expenses/"), let row = ImportHold.row(store, key) {
+            var currency: String?
+            if case .object(let s)? = store["settings"], case .string(let c)? = s["currency"] { currency = c }
+            var parts: [String] = []
+            if case .number(let n)? = row["amount"], n.isFinite { parts.append(Money.text(n, currency)) }
+            if case .string(let d)? = row["date"], !d.isEmpty { parts.append(d) }
+            func text(_ k: String) -> String? {
+                if case .string(let v)? = row[k] { let t = v.trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t }
+                return nil
+            }
+            if let note = text("note") { parts.append(String(note.prefix(60))) }
+            else if let cat = text("category") { parts.append(L10n.tr("exp.cat.\(cat)")) }
+            if !parts.isEmpty { return ImportOnce.stripBidi(parts.joined(separator: " · ")) }
+        }
         let slash = key.firstIndex(of: "/") ?? key.endIndex
         let collection = String(key[..<slash])
         let id = slash < key.endIndex ? String(key[key.index(after: slash)...]) : key
@@ -1250,7 +1272,9 @@ final class KhaytAPIClient: ObservableObject {
                 let name = Self.refusedName(r.key, in: ImportHold.row(measured, r.key) != nil ? measured : before.baseline)
                 lines.append(Self.notSavedLine(name, r))
             }
-            notSavedOnMac = lines.joined(separator: "\n")
+            // Added to what is already said: a later refusal never hides an
+            // earlier one the person has not dismissed.
+            notSavedOnMac = ([notSavedOnMac].compactMap { $0 } + lines).joined(separator: "\n")
         }
         // A key both refused and named stale is said once, as refused.
         let staleOnly = stale.filter { !keys.contains($0.key) }
@@ -1644,7 +1668,7 @@ final class KhaytAPIClient: ObservableObject {
             sync.withheldForMac = { [weak self] keys in self?.waitingForTheMac = keys.count }
             // The names go with the count: another shop's must not come back (a
             // PIN-paired Mac's identity is "", so the shop check cannot tell).
-            sync.switchedShop = { [weak self] in self?.dismissNotKept(); PendingRoutes.clearAll() }
+            sync.switchedShop = { [weak self] in self?.dismissNotKept(); self?.notSavedOnMac = nil; PendingRoutes.clearAll() }
             var saves = true
             #if DEBUG
             if let fake = cloudFetchForTesting { sync.fetch = fake; saves = cloudSavesForTesting }
@@ -1951,6 +1975,7 @@ final class KhaytAPIClient: ObservableObject {
         delivering?.task.cancel()
         followUp?.task.cancel()
         dismissNotKept()
+        notSavedOnMac = nil
         let session = cloud
         let push = liveActivityPush
         signOutOfCloud()

@@ -21,7 +21,7 @@ final class ExpenseRefused409Tests: XCTestCase {
         book = CompanionBook(directory: dir)
         StaleMac.reset()
         CompanionBook.editsRefused = nil
-        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey, KhaytAPIClient.notSavedKey] { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.en)
     }
 
@@ -29,7 +29,7 @@ final class ExpenseRefused409Tests: XCTestCase {
         if let saved, let s = settings {
             (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
         }
-        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey, KhaytAPIClient.notSavedKey] { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.system)
         StaleMac.reset()
         CompanionBook.editsRefused = nil
@@ -88,7 +88,9 @@ final class ExpenseRefused409Tests: XCTestCase {
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-NEW","reason":"filed_period","period":"2026-Q3"}]}"#),
                             (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
         let api = client()
-        let said = L10n.format("expense.not_saved.filed_period", "Late receipt · 2026-09-02", "\u{2066}2026-Q3\u{2069}")
+        // Told by what it held, so it can be entered again (Dev Hub).
+        let said = L10n.format("expense.not_saved.filed_period", Money.text(40, nil) + " · 2026-09-02 · Late receipt",
+                               "\u{2066}2026-Q3\u{2069}")
         // Said on the strip, not thrown once the rest has gone: a caller
         // flushing first (a void) does not stop over it (review finding 1).
         _ = try await api.sendPendingChanges()
@@ -99,6 +101,34 @@ final class ExpenseRefused409Tests: XCTestCase {
         XCTAssertTrue(StaleMac.posted.last?.contains("C-2") ?? false)
         XCTAssertEqual(api.notSavedOnMac, said)
         XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// The line stays until the person dismisses it: across a relaunch, and
+    /// a later refusal adds to it rather than replacing it. Sign out drops it.
+    func testTheRefusedLineStaysUntilDismissed() async throws {
+        try book.replace(with: Self.macShop, scope: nil)
+        try book.appendRecord(collection: "expenses", record: ["id": .string("E-A"), "date": .string("2026-09-02"),
+                                                               "category": .string("shipping"), "amount": .number(115), "note": .string("")])
+        try macHolds(Self.macShop)
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-A","reason":"filed_period","period":"2026-Q3"}]}"#)]
+        let api = client()
+        _ = try await api.sendPendingChanges()
+        let first = try XCTUnwrap(api.notSavedOnMac)
+        XCTAssertNotEqual(L10n.tr("exp.cat.shipping"), "exp.cat.shipping", "a real category name")
+        XCTAssertTrue(first.contains(Money.text(115, nil)) && first.contains("2026-09-02") && first.contains(L10n.tr("exp.cat.shipping")),
+                      "amount, day and what it was for: \(first)")
+        // Relaunched: still said.
+        XCTAssertEqual(client().notSavedOnMac, first)
+        // A second refusal adds a line.
+        try book.appendRecord(collection: "expenses", record: ["id": .string("E-B"), "date": .string("2026-08-01"),
+                                                               "category": .string("filament"), "amount": .number(20), "note": .string("Spool")])
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-B","reason":"filed_period","period":"2026-Q3"}]}"#)]
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(api.notSavedOnMac?.components(separatedBy: "\n").count, 2)
+        XCTAssertTrue(api.notSavedOnMac?.hasPrefix(first) == true, "the first is not hidden")
+        // Dismissed: gone, and gone after a relaunch.
+        api.notSavedOnMac = nil
+        XCTAssertNil(client().notSavedOnMac)
     }
 
     /// An edit and a delete of a Q3 expense: each takes the Mac's copy.
