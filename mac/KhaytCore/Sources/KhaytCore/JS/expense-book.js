@@ -220,6 +220,43 @@
    * `settings.settingsLostAt` is set by the app that saw the loss and cleared when the shop saves
    * its settings again; `ctx.settingsLoaded === false` says the same for this run only.
    */
+  /**
+   * A REAL calendar day in the YYYY-MM-DD form (Dev Hub, Dec 5): not "2026-13-10", not "2026-02-31",
+   * not an instant, not empty. An expense's date decides which VAT return it belongs to, so one
+   * that is not a day cannot be placed, and is refused rather than let past the filed-period check.
+   */
+  function isExpenseDay(d) {
+    if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+    const y = +d.slice(0, 4), m = +d.slice(5, 7), day = +d.slice(8, 10);
+    if (m < 1 || m > 12 || day < 1) return false;
+    const t = new Date(Date.UTC(y, m - 1, day));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day;
+  }
+
+  /**
+   * The filed mark a stored date that is NOT a real day still falls in, read EXACTLY as the VAT return
+   * reads an expense (lib/vat-return.js: the raw string, `e.date >= from && e.date <= to`): "2026-08",
+   * "2026-08-1" and "2026-08-" all sort inside a filed Q3, so they ARE in that return, while
+   * coveringMark (a day's first ten characters) does not see them. Null for anything else.
+   */
+  function rawFiledMarkOn(settings, raw) {
+    const VP = vatPeriodsModule();
+    if (!VP || !settings || typeof raw !== 'string') return null;
+    for (const m of VP.filedMarks(settings)) if (raw >= m.from && raw <= m.to) return m;
+    return null;
+  }
+
+  /** Is a stored date in a filed return either way it can be read (its first ten characters, or raw)? */
+  function heldByFiled(settings, raw) {
+    return filedMarkOn(settings, raw) || rawFiledMarkOn(settings, raw);
+  }
+
+  /** Does the shop have any filed VAT return (a readable one)? */
+  function hasFiledPeriods(settings) {
+    const VP = vatPeriodsModule();
+    return !!(VP && settings && VP.filedMarks(settings).length);
+  }
+
   function settingsLost(settings, ctx) {
     return (ctx && ctx.settingsLoaded === false) || !!(settings && settings.settingsLostAt);
   }
@@ -229,6 +266,14 @@
     const settings = (ctx || {}).settings;
     if (!settings || typeof settings !== 'object' || !vatPeriodsModule()) return { refused: 'no_settings' };
     if (settingsLost(settings, ctx)) return { refused: 'settings_lost' };
+    // A date that is not a day, in a shop that has filed returns. Inside a filed return as the
+    // return itself reads it (raw), or by its first ten characters (an instant): that return, said
+    // as filed_period. Otherwise where it belongs cannot be told, so the owner fixes the date first
+    // (an edit to a valid open day is allowed). With nothing filed the delete goes ahead as before.
+    if (!isExpenseDay(expense.date) && hasFiledPeriods(settings)) {
+      const held = heldByFiled(settings, expense.date);
+      return held ? { refused: 'filed_period', period: held.period } : { refused: 'bad_date' };
+    }
     const mark = filedMarkOn(settings, expense.date);
     return mark ? { refused: 'filed_period', period: mark.period } : null;
   }
@@ -241,6 +286,8 @@
    */
   function addRefusal(day, ctx) {
     const c = ctx || {};
+    // An expense needs a real date, filed returns or not (Dev Hub, Dec 5): checked first.
+    if (!isExpenseDay(day)) return { refused: 'bad_date' };
     const settings = c.settings;
     if (!settings || typeof settings !== 'object' || !vatPeriodsModule()) return { refused: 'no_settings' };
     if (settingsLost(settings, c)) return { refused: 'settings_lost' };
@@ -254,6 +301,10 @@
     const made = newExpense(input, { id: expense.id, today: expense.date });
     if (made.refused) return made;
     const e = made.expense;
+    // The date it would have after this edit must be a real day. An expense whose stored date is
+    // not one is fixed exactly this way: an edit to a valid day (an open one; a filed one is still
+    // refused below), so the old bad date alone never blocks the edit that repairs it.
+    if (!isExpenseDay(e.date)) return { refused: 'bad_date' };
     const was = expense.category;
     if (typeof was === 'string' && was && trim(input && input.category) === was && !CATEGORIES.includes(normaliseCategory(was))) {
       e.category = was;
@@ -270,7 +321,9 @@
       // Fails closed (#2951 read): a caller that cannot say which returns are filed may not move money.
       if (!c.settings || typeof c.settings !== 'object' || !vatPeriodsModule()) return { refused: 'no_settings' };
       if (settingsLost(c.settings, c)) return { refused: 'settings_lost' };
-      const mark = filedMarkOn(c.settings, expense.date) || filedMarkOn(c.settings, e.date);
+      // The OLD date as the filed return reads it too: a truncated "2026-08" is in a filed Q3, and
+      // moving it out (or changing its amount) would change a return already sent.
+      const mark = heldByFiled(c.settings, expense.date) || filedMarkOn(c.settings, e.date);
       if (mark) return { refused: 'filed_period', period: mark.period };
     }
     // The SHOP's day, as the caller keeps it (`ctx.today`, YYYY-MM-DD): a UTC slice of `now` is
@@ -402,7 +455,7 @@
     });
   }
 
-  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, editExpense, deleteRefusal, addRefusal, recurrence, comeRound, due, overBudget, totals, budgetProgress };
+  const api = { CATEGORIES, CATEGORY_ALIASES, RECURRING, normaliseCategory, categoryOf, nextDueDate, newExpense, editExpense, deleteRefusal, addRefusal, isExpenseDay, recurrence, comeRound, due, overBudget, totals, budgetProgress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   // The file is named for the global it assigns, which is the rule KhaytCore's
   // loader checks. Both this and the Expenses TAB wanted the obvious name, and
