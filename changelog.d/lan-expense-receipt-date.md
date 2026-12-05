@@ -1,0 +1,1 @@
+- Expenses: a receipt scanned with the phone is filed on the receipt's own date, not on the day you scanned it, so last month's receipt lands in last month's VAT period, as on the Mac. A receipt dated inside a VAT return you've already filed is refused, and one with no date is filed today as before.

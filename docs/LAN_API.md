@@ -897,8 +897,9 @@ Record an expense, with an optional photographed receipt. **Requires owner PIN.*
 The only endpoint that accepts binary, so most of its behaviour is what it
 refuses.
 
-**Body:** `amount` (**required**, > 0), plus optional `category`, `note`,
-`orderId`, `locationId`, and `receiptBase64` — a base64 JPEG, PNG or PDF.
+**Body:** `amount` (**required**, > 0), plus optional `date` (the receipt's day,
+`YYYY-MM-DD`), `category`, `note`, `orderId`, `locationId`, and `receiptBase64` — a
+base64 JPEG, PNG or PDF.
 
 **The image is identified by its own first bytes**, never by a declared type or
 filename. A caller can claim anything; a file header is harder to fake, and this
@@ -917,17 +918,19 @@ get **413**.
 **The receipt is written before the expense record**, so a failed write leaves no
 row pointing at a file that does not exist.
 
-**The `date` is set by the desktop** using the shop's calendar day, as everywhere
-else.
+**The `date` is the receipt's** when the phone sends one (a receipt scanned a month later
+belongs to the day it was paid, and to that day's VAT period, as the Mac files it); the shop's
+calendar day only when none is sent (absent, null or empty).
 
 **Never into a filed VAT return** (`lib/expense-book.js addRefusal`, Dec 2026). The
-expense's day (today) is judged against the settings on disk, inside the same write: an
+expense's day is judged against the settings on disk, inside the same write: a date that is not a
+real `YYYY-MM-DD` day is refused (`bad_date`, never quietly moved to today); an
 expense the shop's filed return already covers, or one while the settings are defaults that
 replaced lost ones, is refused and nothing is saved (a receipt already written is removed).
 
 **Response 201:** `{ "ok": true, "entry": { ... } }`
 **Response 400/413/415:** no amount / too large / not an accepted file type.
-**Response 409:** `{ "error": "expense_refused", "reason": "filed_period" | "settings_lost" | "no_settings", "period": "2026-Q4" | null }`.
+**Response 409:** `{ "error": "expense_refused", "reason": "filed_period" | "bad_date" | "settings_lost" | "no_settings", "period": "2026-Q4" | null }`.
 On the desktop only, for now; the Mac's route follows (it calls the same rule).
 
 An open desktop is notified over `lan-expense-added`.
