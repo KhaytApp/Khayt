@@ -98,6 +98,8 @@ final class PrintAlertCenter: NSObject, UNUserNotificationCenterDelegate {
     /// is open — the same words Apple would show on a locked phone (Apple's
     /// own copy is held back while the stream is open, so it is said once).
     func announceIntake(at: String) async {
+        // Off the live channel after Sign out: the old shop's (`ShopGate`).
+        guard ShopGate.mayWrite else { return }
         let id = "intake." + (at.isEmpty ? ISO8601DateFormatter().string(from: Date()) : at)
         ShopFeed.shared.add(FeedItem(id: id, kind: "intake", title: L10n.tr("PUSH_INTAKE"),
                                      at: ISO8601DateFormatter().date(from: at) ?? Date(), tone: .attention,
@@ -121,6 +123,7 @@ final class PrintAlertCenter: NSObject, UNUserNotificationCenterDelegate {
     ]
 
     func announceShop(kind: String, key: String, at: String, ref: [String: String]?) async {
+        guard ShopGate.mayWrite else { return }
         let id = kind + "." + (at.isEmpty ? ISO8601DateFormatter().string(from: Date()) : at)
         var body = L10n.tr(key)
         if kind == "quote-decision", let d = ref?["decision"] {
@@ -178,6 +181,8 @@ final class PrintAlertCenter: NSObject, UNUserNotificationCenterDelegate {
             let status = queue.first { $0.id == event.orderId }?.status
             let content = Self.content(for: event, orderStatus: status)
             let id = "print.\(event.machineId).\(event.at)"
+            // The queue was asked over the network: Sign out may have landed.
+            guard ShopGate.mayWrite else { return }
             ShopFeed.shared.add(ShopFeed.item(for: event, id: id, tr: L10n.tr))
             try? await UNUserNotificationCenter.current()
                 .add(UNNotificationRequest(identifier: id, content: content, trigger: nil))

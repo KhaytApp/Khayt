@@ -45,16 +45,13 @@ enum ShopTraces {
         // Shared invoices and quoted model files.
         removeTempCopies()
         // Cookies a shop's pages set (the Mac's web pages set one), and the
-        // HTTP cache of `URLSession.shared` (the cloud sync, the live channel):
-        // the shop's answers, kept where nothing else here looks (#3029).
+        // shared HTTP cache: what older builds kept of the shop's answers
+        // (the Mac's, the cloud's), where nothing else here looks (#3029).
+        // This build keeps none there (`ShopHTTP`, `urlCache = nil`).
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         URLCache.shared.removeAllCachedResponses()
         // And by date: the call above can miss a response stored moments ago.
         URLCache.shared.removeCachedResponses(since: .distantPast)
-        // And its memory, which those calls can leave answering: a fresh
-        // cache in its place, over the same (now empty) store on disk.
-        let old = URLCache.shared
-        URLCache.shared = URLCache(memoryCapacity: old.memoryCapacity, diskCapacity: old.diskCapacity, directory: nil)
     }
 
     /// Delete the shop's papers and quoted files from `dir`. Returns how many

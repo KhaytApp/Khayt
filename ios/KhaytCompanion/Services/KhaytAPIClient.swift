@@ -1277,6 +1277,13 @@ final class KhaytAPIClient: ObservableObject {
     /// settings landed.
     @discardableResult
     func refreshMacSettings(into book: CompanionBook) async -> Bool {
+        // Tagged: settings that come back after Sign out are not written (`ShopGate`).
+        await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+            await refreshMacSettingsTagged(into: book)
+        }
+    }
+
+    private func refreshMacSettingsTagged(into book: CompanionBook) async -> Bool {
         func done(_ outcome: SyncDiagnostics.SettingsOutcome) -> Bool {
             SyncDiagnostics.record(outcome)
             return outcome == .ok
@@ -1436,7 +1443,7 @@ final class KhaytAPIClient: ObservableObject {
             sync.switchedShop = { [weak self] in self?.dismissNotKept(); PendingRoutes.clearAll() }
             var saves = true
             #if DEBUG
-            if let fake = cloudFetchForTesting { sync.fetch = fake; saves = false }
+            if let fake = cloudFetchForTesting { sync.fetch = fake; saves = cloudSavesForTesting }
             #endif
             var next = session
             var pushed: CloudSync.Pushed?
@@ -1584,6 +1591,9 @@ final class KhaytAPIClient: ObservableObject {
     /// set, the round's session is NOT saved, so a test never writes over the
     /// simulator's own sign-in (Keychain and shared defaults).
     var cloudFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
+    /// Tests that check the session is NOT saved again (#3029 race) let the
+    /// faked round save, on a simulator whose sign-in they set aside first.
+    var cloudSavesForTesting = false
     #endif
 
     /// Stop the shop's alerts reaching this phone — before signing out, while
@@ -1702,6 +1712,10 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     func signOutOfCloud() {
+        // A cloud round still out must not save this sign-in again, nor fold
+        // its answer into the book (#3029 re-review): the gate moves on.
+        ShopGate.forget {}
+        NotificationCenter.default.post(name: .khaytSignedOut, object: self)
         if let session = cloud { Task { await unregisterForPush(session) } }
         pushProblem = nil
         Task { await ShopBadge.shared.clear() }
@@ -1757,7 +1771,9 @@ final class KhaytAPIClient: ObservableObject {
     /// does not unpair a phone, and an address left from an abandoned pairing
     /// or a Mac that signed this phone out is no link at all.
     var cloudSignOutLeavesShop: Bool {
-        let pairedWithAMac = settings.device != nil || !settings.pin.isEmpty
+        // And only once pairing succeeded (`isPaired`): a PIN typed into the
+        // pairing field and abandoned is no link either.
+        let pairedWithAMac = settings.isPaired && (settings.device != nil || !settings.pin.isEmpty)
         return !pairedWithAMac && !settings.isSampleShop
     }
 

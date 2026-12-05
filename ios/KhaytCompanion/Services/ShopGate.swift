@@ -20,6 +20,25 @@ import Foundation
 /// A write with no tag (an edit made on a screen, a first pairing) is not a
 /// sync coming back late, and passes; an edit to a book that is no longer there
 /// is refused by `requiring:` instead.
+/// The session the cloud sync and the live channel use: nothing kept on the
+/// phone beside the book (no HTTP cache, no cookies), so Sign out has nothing
+/// of theirs to find (#3029 review). `URLSession.shared` kept both.
+enum ShopHTTP {
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        return URLSession(configuration: config)
+    }()
+}
+
+extension Notification.Name {
+    /// Posted as the phone signs out of a shop or of Khayt Cloud: the pollers
+    /// and the live channel drop what they have under way.
+    static let khaytSignedOut = Notification.Name("khayt.signedOut")
+}
+
 enum ShopGate {
     enum Refusal: Error, Equatable {
         /// The shop this work was started for has been signed out of.
@@ -42,6 +61,15 @@ enum ShopGate {
     static func isCurrent(_ generation: Int) -> Bool {
         lock.lock(); defer { lock.unlock() }
         return generation == current
+    }
+
+    /// For a writer on the main actor (the widget, the feed, an alert): may
+    /// the work running now still write? Work with no tag may; work tagged
+    /// with a generation Sign out has moved past may not. Checked and written
+    /// in one main-actor turn, it cannot interleave with Sign out.
+    static var mayWrite: Bool {
+        guard let started = startedUnder else { return true }
+        return isCurrent(started)
     }
 
     /// Write one of the shop's files, unless the sync it belongs to started

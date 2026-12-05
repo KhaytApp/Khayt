@@ -37,7 +37,7 @@ struct CloudSync {
 
     let book: CompanionBook
     let engine: KhaytEngine
-    var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+    var fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await ShopHTTP.session.data(for: $0) }
     /// Told which of this phone's unsent edits (`collection/id`) a pull
     /// replaced with the cloud's copy (`BookReader.notKeptKeys`), so the phone
     /// can say so as it does for the Mac's pull (#2914 follow-up), and not say
@@ -171,7 +171,7 @@ struct CloudSync {
     /// `GET /v1/shops/{id}/events?since=` — the cloud keeps a shop's newest
     /// fifty for a day ("Shop events" in khayt-cloud's contract).
     static func events(_ session: CloudSession, since: String,
-                       fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) })
+                       fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await ShopHTTP.session.data(for: $0) })
         async throws -> [ShopEvent] {
         let tail = "/events?since=" + (since.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? since)
         let request = try CloudReader.request(CloudReader.Connection(url: session.url, shopId: session.shopId, storedToken: ""),

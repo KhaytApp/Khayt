@@ -260,7 +260,7 @@ struct CompanionBook {
         guard revs != baseRevs() else { return }
         if revs.isEmpty { try? FileManager.default.removeItem(at: baseRevsURL); return }
         if let data = try? JSONEncoder().encode(revs) {
-            _ = try? ShopGate.write { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
+            _ = try? ShopGate.write(requiring: url) { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
         }
     }
 
@@ -289,7 +289,7 @@ struct CompanionBook {
         guard let hours, let data = try? JSONEncoder().encode(hours) else {
             try? FileManager.default.removeItem(at: macHoursURL); return
         }
-        _ = try? ShopGate.write {
+        _ = try? ShopGate.write(requiring: url) {
             try data.write(to: macHoursURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
     }
@@ -334,7 +334,7 @@ struct CompanionBook {
 
     func replaceLibrary(_ rows: [JSONValue]) throws {
         let data = try JSONEncoder().encode(rows)
-        try ShopGate.write { try data.write(to: libraryURL, options: .atomic) }
+        try ShopGate.write(requiring: url) { try data.write(to: libraryURL, options: .atomic) }
         try? FileManager.default.removeItem(at: oldLibraryURL)
     }
 
@@ -360,14 +360,14 @@ struct CompanionBook {
         // AFTER the book, and only if it landed. A scope written beside a book
         // that failed to write would describe records that are not there.
         if let scope, let described = try? JSONEncoder().encode(scope) {
-            _ = try? ShopGate.write { try described.write(to: scopeURL, options: [.atomic]) }
+            _ = try? ShopGate.write(requiring: url) { try described.write(to: scopeURL, options: [.atomic]) }
         }
         // The baseline is the same bytes, written at the one moment the two are
         // known to agree. NOT `try?` — a pull whose baseline did not land would
         // leave the phone unable to tell its own edits from the Mac's, and the
         // next outbox would either send nothing or send everything. Failing the
         // pull is the safe direction: a phone with no book asks for one again.
-        try ShopGate.write { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
+        try ShopGate.write(requiring: url) { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
         // A book taken whole has no edits of this phone's in it.
         writeBaseRevs([:])
         writeAlertIndex(store)
@@ -388,7 +388,7 @@ struct CompanionBook {
                 rows.append(row)
             }
         }
-        _ = try? ShopGate.write { AlertIndex.write(AlertIndex.build(from: rows), to: directory) }
+        _ = try? ShopGate.write(requiring: url) { AlertIndex.write(AlertIndex.build(from: rows), to: directory) }
         // The badge follows the book: worked out again on the main actor.
         NotificationCenter.default.post(name: .khaytBookChanged, object: directory)
     }
@@ -435,7 +435,7 @@ struct CompanionBook {
     /// changed which part that is.
     func writeScope(_ scope: BookScope.Taken?) {
         if let scope, let described = try? JSONEncoder().encode(scope) {
-            _ = try? ShopGate.write { try described.write(to: scopeURL, options: [.atomic]) }
+            _ = try? ShopGate.write(requiring: url) { try described.write(to: scopeURL, options: [.atomic]) }
         }
     }
 

@@ -9,13 +9,17 @@ import UserNotifications
 /// name). This is the whole-phone check rather than one per place: the shop
 /// is written everywhere a real one lands, with one marker in every value,
 /// then Sign out runs, then every file under the app's home and its App Group,
-/// both defaults domains, the Keychain items, Spotlight, notifications, the
-/// HTTP cache and cookies are searched for it. A new place that keeps shop
-/// data and is not forgotten fails here, whatever it is called.
+/// both defaults domains, every Keychain item of the app's, Spotlight, the
+/// alerts, the HTTP cache and the cookies are searched for it. A new place
+/// that keeps shop data and is not forgotten fails here, whatever it is called.
+///
+/// The races (#3029 review): work that was out when Sign out landed (a cloud
+/// round, a pull from the Mac, a Spotlight index) is held until after it,
+/// then let go, and must write nothing back.
 ///
 /// It runs on the developer's simulator, in the app's own container: what the
-/// app held before (a real sign-in, a real book) is set aside first and put
-/// back after (`Snapshot`), so running it costs nobody their data (#3029 nit 9).
+/// app held before (a real sign-in, a real book, connector keys) is set aside
+/// first and put back after (`Snapshot`), so running it costs nobody their data.
 @MainActor
 final class SignOutLeavesNoShopTests: XCTestCase {
     /// Unique to this test: found anywhere after Sign out, it was left behind.
@@ -25,20 +29,29 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     private var snapshot: Snapshot?
     private let spotlight = MarkedIndex()
 
-    /// The Keychain items a shop or a sign-in leaves.
+    /// Every Keychain item of the app's starts with one of these: the shop's
+    /// and the cloud's (`khayt.`), the connectors' keys (`plugin.`).
+    static let keychainPrefixes = ["khayt.", "plugin."]
+    /// The ones a sign-in or a pairing leaves, checked by name after Sign out.
     private static let keychainItems = ["khayt.cloud.token", "khayt.cloud.dek", "khayt.lanDevice", "khayt.lanPin"]
+    private static let host = "10.77.0.9"
 
     override func setUp() async throws {
-        snapshot = try Snapshot.take(keychain: Self.keychainItems)
+        snapshot = try Snapshot.take(keychainPrefixes: Self.keychainPrefixes)
         ShopTraces.spotlightForTesting = spotlight
+        HeldMac.reset()
     }
 
     override func tearDown() async throws {
         ShopTraces.spotlightForTesting = nil
+        HeldMac.reset()
         if let s = settings, let saved {
             (s.host, s.port, s.pin, s.shopLabel, s.phoneName, s.isPaired, s.isSampleShop) = saved
         }
-        try snapshot?.restore()
+        if let snapshot {
+            let failed = snapshot.restore()
+            XCTAssertEqual(failed, [], "the simulator's own data was not all put back")
+        }
     }
 
     func testNothingFromTheShopRemainsAfterSignOut() async throws {
@@ -72,23 +85,46 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try await expectNoShopLeft()
     }
 
-    /// Paired is a credential, not an address (#3029 review, 3): an address
-    /// with no key or PIN is no link, and a key with the address cleared is.
+    /// Paired is a credential from a pairing that succeeded, not an address
+    /// (#3029 review, 3 and the nit): an address with no key or PIN is no
+    /// link; a PIN typed and abandoned is none either; a key with the
+    /// address cleared is one.
     func testPairedMeansACredentialNotAnAddress() async throws {
         let s = ConnectionSettings()
         settings = s
         saved = (s.host, s.port, s.pin, s.shopLabel, s.phoneName, s.isPaired, s.isSampleShop)
         let api = KhaytAPIClient(settings: s, book: CompanionBook(directory: FileManager.default.temporaryDirectory))
         s.isSampleShop = false
-        s.host = "10.77.0.9"; s.pin = ""
+        s.isPaired = true; s.host = Self.host; s.pin = ""
         XCTAssertTrue(api.cloudSignOutLeavesShop, "an address left from an abandoned pairing is no Mac")
-        s.pin = "12345678"; s.host = ""
+        s.isPaired = false; s.pin = "12345678"
+        XCTAssertTrue(api.cloudSignOutLeavesShop, "a PIN typed into pairing and abandoned is no Mac")
+        s.isPaired = true; s.host = ""
         XCTAssertFalse(api.cloudSignOutLeavesShop, "a cleared address field does not unpair the phone")
     }
 
-    /// Blocker 1 of the #3029 review: a cloud round out when Sign out lands
-    /// came back and wrote the whole shop into a fresh book, and the session
-    /// with it. The round's fetch is held until after Sign out.
+    /// `Snapshot` puts the App Group's defaults back through
+    /// `persistentDomain(forName:)`: that has to reach the same store the
+    /// app reads through `UserDefaults(suiteName:)`, on this simulator.
+    func testTheSnapshotReachesTheAppGroupDefaults() throws {
+        let group = try XCTUnwrap(UserDefaults(suiteName: CompanionBook.appGroupID))
+        let probe = "khayt.zq7.snapshotProbe"
+        group.set("seen", forKey: probe)
+        defer { group.removeObject(forKey: probe) }
+        let domain = try XCTUnwrap(UserDefaults.standard.persistentDomain(forName: CompanionBook.appGroupID))
+        XCTAssertEqual(domain[probe] as? String, "seen", "the domain read is the group's")
+        var without = domain
+        without[probe] = nil
+        UserDefaults.standard.setPersistentDomain(without, forName: CompanionBook.appGroupID)
+        XCTAssertNil(UserDefaults(suiteName: CompanionBook.appGroupID)?.string(forKey: probe), "the domain written is the group's")
+    }
+
+    // ── Races: work out when Sign out lands writes nothing back ────────────
+
+    /// Blocker 1: a cloud round out when Sign out lands came back and wrote
+    /// the whole shop into a fresh book. Its fetch is held until after Sign
+    /// out, and held so that cancelling the round does not end it: the round
+    /// carries on and tries to write, and the gate is what stops it.
     func testACloudRoundThatComesBackAfterSignOutWritesNothing() async throws {
         let api = try await plantShop(pairedWithMac: false)
         let session = try XCTUnwrap(api.cloud)
@@ -96,40 +132,101 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try cloud.setBase(["settings": .object(["shopName": .string("\(marker) Cloud shop"), "currency": .string("SAR")]),
                            "clients": .array([.object(["id": .string("C-9"), "name": .string("\(marker) Cloud client"),
                                                        "rev": .number(1)])])], rev: 1)
-        let held = AsyncStream<Void>.makeStream()
-        let out = expectation(description: "the round's first request is out")
-        nonisolated(unsafe) var first = true
+        let hold = Hold()
+        api.cloudSavesForTesting = true
         api.cloudFetchForTesting = { request in
-            if first {
-                first = false
-                out.fulfill()
-                for await _ in held.stream { break }
-            }
+            await hold.once()
             return try cloud.answer(request)
         }
         let round = Task { await api.syncThroughCloud() }
-        await fulfillment(of: [out], timeout: 10)
+        await hold.reached()
         XCTAssertTrue(api.cloudRoundRunning, "the buttons are held while it runs")
         api.leaveCloud()
-        held.continuation.yield()
-        held.continuation.finish()
+        hold.release()
         _ = await round.value
+        XCTAssertGreaterThan(cloud.requests.count, 0, "the round went on after Sign out, to its write")
         XCTAssertFalse(try CompanionBook.inSharedContainer().exists, "the round brought the shop back")
         XCTAssertNil(api.cloud, "the round signed the phone in again")
+        XCTAssertNil(CloudSession.load(), "the round saved the sign-in again")
         XCTAssertNil(api.cloudProblem, "a round refused for Sign out is not a problem to show")
         try await expectNoShopLeft()
     }
 
+    /// The session itself: a round that writes nothing (a viewer, the cloud
+    /// with nothing new) reaches the save. Signed out of the cloud on a phone
+    /// paired with a Mac meanwhile, it must not save the sign-in again.
+    func testACloudRoundWithNothingToWriteDoesNotSignThePhoneInAgain() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        let viewer = CloudSession(url: "https://cloud.test", shopId: "\(marker)-shop", token: "tok-\(marker)",
+                                  dek: Data(repeating: 7, count: 32), role: "viewer", seenRev: nil)
+        viewer.save()
+        api.setCloudForTesting(viewer)
+        let cloud = CloudSyncTests.FakeCloud(dek: viewer.dek)
+        let hold = Hold()
+        api.cloudSavesForTesting = true
+        api.cloudFetchForTesting = { request in
+            await hold.once()
+            return try cloud.answer(request)
+        }
+        let round = Task { await api.syncThroughCloud() }
+        await hold.reached()
+        api.leaveCloud()
+        XCTAssertNil(KeychainHelper.get("khayt.cloud.token"))
+        hold.release()
+        _ = await round.value
+        XCTAssertNil(api.cloud, "the round signed the phone in again")
+        XCTAssertNil(CloudSession.load(), "the round saved the sign-in again")
+        XCTAssertNil(KeychainHelper.get("khayt.cloud.token"), "the token is back in the Keychain")
+        api.unpair()
+        try await expectNoShopLeft()
+    }
+
+    /// A pull from the Mac out when Sign out lands: the Mac's answer is held
+    /// at the stub until after it.
+    func testAPullFromTheMacThatComesBackAfterSignOutWritesNothing() async throws {
+        let api = try await plantShop(pairedWithMac: true, protocols: [HeldMac.self])
+        let book = try CompanionBook.inSharedContainer()
+        HeldMac.store = ["settings": .object(["shopName": .string("\(marker) Mac shop"), "currency": .string("SAR")]),
+                         "clients": .array([.object(["id": .string("C-8"), "name": .string("\(marker) Mac client"),
+                                                     "rev": .number(1)])])]
+        let pull = Task { try? await api.pullBook(into: book) }
+        await HeldMac.hold.reached()
+        api.unpair()
+        HeldMac.hold.release()
+        _ = await pull.value
+        XCTAssertTrue(HeldMac.answered, "the Mac's answer reached the phone after Sign out")
+        XCTAssertFalse(book.exists, "the pull brought the shop back")
+        try await expectNoShopLeft()
+    }
+
+    /// A Spotlight index under way when Sign out lands (S1): its jobs were
+    /// read before; it is held before it writes them, and must not.
+    func testASpotlightIndexUnderWayAtSignOutDoesNotPutTheJobsBack() async throws {
+        let api = try await plantShop(pairedWithMac: true)
+        JobSearch.forget(spotlight)           // the ten-minute wait, reset
+        let hold = Hold()
+        spotlight.beforeWrite = { await hold.once() }
+        let index = Task { await JobSearch.index(into: spotlight) }
+        await hold.reached()
+        api.unpair()
+        hold.release()
+        await index.value
+        XCTAssertFalse(spotlight.holds(marker), "the index put the shop's jobs back in Spotlight")
+        try await expectNoShopLeft()
+    }
+
+    // ── The shop, planted ──────────────────────────────────────────────────
+
     /// A shop written everywhere a real one lands, with `marker` in every
     /// value, and a cloud sign-in saved like a real one.
-    private func plantShop(pairedWithMac: Bool) async throws -> KhaytAPIClient {
+    private func plantShop(pairedWithMac: Bool, protocols: [AnyClass] = []) async throws -> KhaytAPIClient {
         let s = ConnectionSettings()
         settings = s
         saved = (s.host, s.port, s.pin, s.shopLabel, s.phoneName, s.isPaired, s.isSampleShop)
         s.isSampleShop = false
         if pairedWithMac {
             // Where the shop is, what it is called, and the key to it.
-            s.host = "10.77.0.9"; s.port = 3300; s.pin = "\(marker)PIN"; s.isPaired = true
+            s.host = Self.host; s.port = 3300; s.pin = "\(marker)PIN"; s.isPaired = true
             s.shopLabel = "\(marker) Workshop"; s.phoneName = "\(marker) iPhone"
             KeychainHelper.set("\(marker)-device-key", for: "khayt.lanDevice")
         } else {
@@ -142,19 +239,22 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try book.replace(with: [
             "settings": .object(["shopName": .string("\(marker) Workshop"), "currency": .string("SAR")]),
             "printLog": .array([.object(["id": .string("\(marker)-J1"), "status": .string("printing"),
-                                         "project": .string("\(marker) bracket"), "rev": .number(1)])]),
+                                         "project": .string("\(marker) bracket"), "client": .string("\(marker) Client"),
+                                         "date": .string("2026-12-01"), "rev": .number(1)])]),
             "clients": .array([.object(["id": .string("C-1"), "name": .string("\(marker) Client"), "rev": .number(1)])]),
         ], scope: nil)
         // An unsent edit: the outbox lives in the book, against its baseline.
         try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("\(marker) unsent") }
 
-        let api = KhaytAPIClient(settings: s, book: book)
+        let api = KhaytAPIClient(settings: s, protocols: protocols, book: book)
         // The cloud sign-in, saved where the app keeps it (defaults and Keychain).
         let session = CloudSession(url: "https://cloud.test", shopId: "\(marker)-shop", token: "tok-\(marker)",
                                    dek: Data(repeating: 7, count: 32), role: "owner", seenRev: nil)
         session.save()
         api.setCloudForTesting(session)
         SyncDiagnostics.cloudRound(shopId: "\(marker)-shop")
+        // A connector's key, which lives only on this phone.
+        KeychainHelper.set("\(marker)-connector-key", for: "plugin.zq7.apiKey")
         // The names of edits the Mac did not keep; a manager's unanswered action.
         api.noteNotKept([BookReader.Dropped(key: "clients/C-1", name: "\(marker) Client", deleted: false)])
         PendingRoutes.hold(.init(shop: "\(marker)-shop", form: "pay:\(marker)-J1", key: "k", digest: "d", amount: 40))
@@ -174,14 +274,13 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             UNNotificationRequest(identifier: "\(marker)-alert", content: alert,
                                   trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)))
         // An HTTP-cached answer, as an older build's session kept them, and a cookie.
-        let cachedURL = URL(string: "http://10.77.0.9:3300/api/store")!
+        let cachedURL = URL(string: "http://\(Self.host):3300/api/store")!
         let cached = CachedURLResponse(
             response: HTTPURLResponse(url: cachedURL, statusCode: 200, httpVersion: "HTTP/1.1",
                                       headerFields: ["Content-Type": "application/json"])!,
             data: Data(#"{"store":{"clients":[{"name":"\#(marker) Client"}]}}"#.utf8))
         URLCache.shared.storeCachedResponse(cached, for: URLRequest(url: cachedURL))
-        XCTAssertNotNil(URLCache.shared.cachedResponse(for: URLRequest(url: cachedURL)))
-        if let cookie = HTTPCookie(properties: [.domain: "10.77.0.9", .path: "/", .name: "khayt",
+        if let cookie = HTTPCookie(properties: [.domain: Self.host, .path: "/", .name: "khayt",
                                                 .value: marker, .expires: Date().addingTimeInterval(3600)]) {
             HTTPCookieStorage.shared.setCookie(cookie)
         }
@@ -190,10 +289,11 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         try FileManager.default.createDirectory(at: paper, withIntermediateDirectories: true)
         try Data("\(marker) invoice".utf8).write(to: paper.appending(path: "INV-1.pdf"))
 
-        // The planted shop is really there: the search works.
-        let planted = try await placesHolding(marker)
-        for place in ["khayt-store.json", "alert-index.json", "Keychain: khayt.cloud.token", "Spotlight",
-                      "HTTP cache", "cookies", "pending-manager-routes.json", "group defaults: khayt.widget.snapshot"] {
+        // The planted shop is really there: the search finds every kind of place.
+        let planted = try await placesHolding(marker, memoryCache: true)
+        for place in ["khayt-store.json", "alert-index.json", "Keychain: khayt.cloud.token", "Keychain: plugin.zq7.apiKey",
+                      "Spotlight", "HTTP cache", "cookies", "pending-manager-routes.json",
+                      "group defaults: khayt.widget.snapshot"] {
             XCTAssertTrue(planted.contains(place), "\(place) was not planted: \(planted)")
         }
         if pairedWithMac {
@@ -202,22 +302,27 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         return api
     }
 
-    /// The client keeps no HTTP cache of the Mac's answers at all.
-    func testTheClientKeepsNoHTTPCache() throws {
-        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "KhaytCompanion/Services/KhaytAPIClient.swift"), encoding: .utf8)
-        let start = try XCTUnwrap(src.range(of: "let config = URLSessionConfiguration.default"))
-        XCTAssertTrue(src[start.lowerBound...].prefix(900).contains("config.urlCache = nil"))
-        // Sign out empties the shared HTTP cache (what older builds and
-        // `URLSession.shared` kept) with the shop's other traces.
-        let traces = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "KhaytCompanion/Services/ShopTraces.swift"), encoding: .utf8)
+    /// The client keeps no HTTP cache of the Mac's answers at all, nor the
+    /// cloud's session, and Sign out empties the shared one.
+    func testNoHTTPCacheIsKept() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func source(_ name: String) throws -> String {
+            try String(contentsOf: root.appending(path: "KhaytCompanion/Services/\(name).swift"), encoding: .utf8)
+        }
+        let client = try source("KhaytAPIClient")
+        let start = try XCTUnwrap(client.range(of: "let config = URLSessionConfiguration.default"))
+        XCTAssertTrue(client[start.lowerBound...].prefix(900).contains("config.urlCache = nil"))
+        XCTAssertNil(ShopHTTP.session.configuration.urlCache)
+        XCTAssertNil(ShopHTTP.session.configuration.httpCookieStorage)
+        XCTAssertFalse(try source("CloudSync").contains("URLSession.shared"))
+        XCTAssertFalse(try source("LiveChannel").contains("URLSession.shared"))
+        let traces = try source("ShopTraces")
         XCTAssertTrue(traces.contains("URLCache.shared.removeAllCachedResponses()"))
         XCTAssertTrue(traces.contains("HTTPCookieStorage.shared.removeCookies(since: .distantPast)"))
     }
 
-    /// Some of the forgetting runs in tasks (the cache is an actor): wait for
-    /// it to finish, bounded, rather than for a fixed time.
+    /// Some of the forgetting runs in tasks (the cache is an actor, the HTTP
+    /// cache's disk store): wait for it, bounded, rather than a fixed time.
     private func expectNoShopLeft(file: StaticString = #filePath, line: UInt = #line) async throws {
         let deadline = Date().addingTimeInterval(10)
         var left = try await placesHolding(marker)
@@ -235,10 +340,13 @@ final class SignOutLeavesNoShopTests: XCTestCase {
 
     /// Every place that holds `needle`: each file under the app's home and
     /// its App Group container, each value in the app's and the App Group's
-    /// defaults (their own plist files are read through the defaults, which
-    /// flush lazily), the Keychain items, Spotlight (the stand-in), the alerts
-    /// waiting, the HTTP cache and the cookies.
-    private func placesHolding(_ needle: String) async throws -> [String] {
+    /// defaults (their plist files are read through the defaults, which flush
+    /// lazily), every Keychain item of the app's, Spotlight (the stand-in),
+    /// the alerts, the cookies, and — when planting — the HTTP cache's answer
+    /// as the cache gives it. After Sign out the cache is judged by its files
+    /// on disk, which the walk reads: no session of this build reads the
+    /// shared cache, and its memory can answer for a moment after it is emptied.
+    private func placesHolding(_ needle: String, memoryCache: Bool = false) async throws -> [String] {
         let fm = FileManager.default
         let bytes = Data(needle.utf8)
         var roots: [URL] = [URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)]
@@ -249,8 +357,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         for root in roots {
             guard let walk = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]) else { continue }
             for case let url as URL in walk {
-                // The snapshot taken before the shop was planted holds none of it,
-                // but is no place of the app's: skipped.
+                // The snapshot taken before the shop was planted holds none of
+                // it, and is no place of the app's: skipped.
                 if url.path.contains(Snapshot.folderName) { walk.skipDescendants(); continue }
                 guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
                       url.pathExtension != "plist" || !url.path.contains("/Preferences/"),
@@ -267,15 +375,18 @@ final class SignOutLeavesNoShopTests: XCTestCase {
                 if text.contains(needle) { found.append("\(label): \(key)") }
             }
         }
-        for item in Self.keychainItems where KeychainHelper.get(item)?.contains(needle) == true {
-            found.append("Keychain: \(item)")
+        for prefix in Self.keychainPrefixes {
+            for item in KeychainHelper.accounts(prefix: prefix) where KeychainHelper.get(item)?.contains(needle) == true {
+                found.append("Keychain: \(item)")
+            }
         }
         if spotlight.holds(needle) { found.append("Spotlight") }
         let waiting = await UNUserNotificationCenter.current().pendingNotificationRequests()
         if waiting.contains(where: { $0.content.title.contains(needle) }) { found.append("alerts waiting") }
         let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
         if delivered.contains(where: { $0.request.content.title.contains(needle) }) { found.append("alerts delivered") }
-        if let cached = URLCache.shared.cachedResponse(for: URLRequest(url: URL(string: "http://10.77.0.9:3300/api/store")!)),
+        if memoryCache,
+           let cached = URLCache.shared.cachedResponse(for: URLRequest(url: URL(string: "http://\(Self.host):3300/api/store")!)),
            cached.data.range(of: bytes) != nil {
             found.append("HTTP cache")
         }
@@ -364,34 +475,128 @@ final class SignOutLeavesNoShopTests: XCTestCase {
     }
 }
 
-/// Spotlight, as what it holds: the jobs indexed, until everything is deleted.
+/// A point some work stops at until the test lets it go — and that ignores
+/// cancellation, so cancelling the work does not end the wait early: the
+/// race is then decided by what the work does next, not by the cancel.
+final class Hold: @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiting: CheckedContinuation<Void, Never>?
+    private var arrived: CheckedContinuation<Void, Never>?
+    private var hasArrived = false
+    private var released = false
+    private var used = false
+
+    /// The first caller waits here until `release`; later callers pass.
+    func once() async {
+        lock.lock()
+        guard !used else { lock.unlock(); return }
+        used = true
+        lock.unlock()
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if released { lock.unlock(); c.resume(); return }
+            waiting = c
+            hasArrived = true
+            let a = arrived; arrived = nil
+            lock.unlock()
+            a?.resume()
+        }
+    }
+
+    /// Wait until the work is held.
+    func reached() async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            lock.lock()
+            if hasArrived { lock.unlock(); c.resume(); return }
+            arrived = c
+            lock.unlock()
+        }
+    }
+
+    func release() {
+        lock.lock()
+        released = true
+        let w = waiting; waiting = nil
+        lock.unlock()
+        w?.resume()
+    }
+}
+
+/// Spotlight, as what it holds: the jobs indexed, until everything is
+/// deleted. `beforeWrite` runs as an index is about to write (a race test
+/// holds it there).
 final class MarkedIndex: JobIndex, @unchecked Sendable {
     private var titles: [String] = []
-    func deleteJobs() async throws { titles = [] }
+    var beforeWrite: (() async -> Void)?
+    func deleteJobs() async throws {
+        await beforeWrite?()
+        titles = []
+    }
     func indexJobs(_ jobs: [JobSearchEntity]) async throws { titles += jobs.map { "\($0.id) \($0.title) \($0.client)" } }
     func deleteEverything() { titles = [] }
     func holds(_ needle: String) -> Bool { titles.contains { $0.contains(needle) } }
 }
 
+/// A Mac whose `GET /api/store` answer is held until the test lets it go.
+final class HeldMac: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var store: [String: JSONValue] = [:]
+    nonisolated(unsafe) static var hold = Hold()
+    nonisolated(unsafe) static var answered = false
+    static func reset() { store = [:]; hold = Hold(); answered = false }
+
+    private struct Pull: Encodable {
+        let whole: Bool
+        let scope: BookScope.Taken
+        let store: [String: JSONValue]
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "10.77.0.9" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let path = request.url?.path ?? ""
+        guard request.httpMethod == "GET", path == "/api/store" else {
+            let response = HTTPURLResponse(url: request.url!, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"error":"not here"}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        Task { [self] in
+            await Self.hold.once()
+            let taken = BookScope.take(from: Self.store)
+            let body = (try? JSONEncoder().encode(Pull(whole: false, scope: taken.taken, store: taken.store))) ?? Data()
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+                                           headerFields: ["Content-Type": "application/json"])!
+            Self.answered = true
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+}
+
 /// What the app held on this simulator before a test planted a shop, put back
-/// after: its files (home and App Group), both defaults domains, the Keychain
-/// items, and the cookies.
+/// after: its files (home and App Group), both defaults domains, every
+/// Keychain item of the app's, and the cookies. Put back item by item: one
+/// that fails does not stop the rest, and each failure is named.
 struct Snapshot {
     static let folderName = "signout-test-snapshot"
     private let folder: URL
-    private let places: [(live: URL, copy: URL)]
+    private let places: [(live: URL, copy: URL?)]
     private let standard: [String: Any]?
     private let group: [String: Any]?
-    private let keychain: [String: String?]
+    private let prefixes: [String]
+    private let keychain: [String: String]
     private let cookies: [HTTPCookie]
 
-    static func take(keychain items: [String]) throws -> Snapshot {
+    static func take(keychainPrefixes prefixes: [String]) throws -> Snapshot {
         let fm = FileManager.default
         let folder = fm.temporaryDirectory.appending(path: "\(folderName)-\(UUID().uuidString)", directoryHint: .isDirectory)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-        var live: [URL] = []
         // Not Caches: what is there is rebuilt from the shop, and the HTTP
         // cache's database is open while the app runs.
+        var live: [URL] = []
         for dir in [FileManager.SearchPathDirectory.applicationSupportDirectory, .documentDirectory] {
             live += fm.urls(for: dir, in: .userDomainMask)
         }
@@ -399,37 +604,58 @@ struct Snapshot {
             live.append(groupURL.appending(path: "Book", directoryHint: .isDirectory))
             live.append(groupURL.appending(path: "Library/Application Support", directoryHint: .isDirectory))
         }
-        var places: [(URL, URL)] = []
-        for (i, url) in live.enumerated() where fm.fileExists(atPath: url.path(percentEncoded: false)) {
-            let copy = folder.appending(path: "\(i)", directoryHint: .isDirectory)
-            try fm.copyItem(at: url, to: copy)
-            places.append((url, copy))
+        var places: [(URL, URL?)] = []
+        for (i, url) in live.enumerated() {
+            if fm.fileExists(atPath: url.path(percentEncoded: false)) {
+                let copy = folder.appending(path: "\(i)", directoryHint: .isDirectory)
+                try fm.copyItem(at: url, to: copy)
+                places.append((url, copy))
+            } else {
+                places.append((url, nil))      // absent before: absent after
+            }
+        }
+        var held: [String: String] = [:]
+        for prefix in prefixes {
+            for item in KeychainHelper.accounts(prefix: prefix) {
+                if let value = KeychainHelper.get(item) { held[item] = value }
+            }
         }
         let bundle = Bundle.main.bundleIdentifier ?? ""
-        var held: [String: String?] = [:]
-        for item in items { held[item] = KeychainHelper.get(item) }
         return Snapshot(folder: folder, places: places,
                         standard: UserDefaults.standard.persistentDomain(forName: bundle),
                         group: UserDefaults.standard.persistentDomain(forName: CompanionBook.appGroupID),
-                        keychain: held, cookies: HTTPCookieStorage.shared.cookies ?? [])
+                        prefixes: prefixes, keychain: held, cookies: HTTPCookieStorage.shared.cookies ?? [])
     }
 
-    func restore() throws {
+    /// Returns what could not be put back (empty when all was).
+    func restore() -> [String] {
         let fm = FileManager.default
+        var failed: [String] = []
         for (live, copy) in places {
             try? fm.removeItem(at: live)
-            try fm.copyItem(at: copy, to: live)
+            guard let copy else { continue }
+            do {
+                try fm.createDirectory(at: live.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try fm.copyItem(at: copy, to: live)
+            } catch {
+                failed.append("\(live.lastPathComponent): \(error.localizedDescription)")
+            }
         }
-        try? fm.removeItem(at: folder)
         let bundle = Bundle.main.bundleIdentifier ?? ""
         if let standard { UserDefaults.standard.setPersistentDomain(standard, forName: bundle) }
         else { UserDefaults.standard.removePersistentDomain(forName: bundle) }
         if let group { UserDefaults.standard.setPersistentDomain(group, forName: CompanionBook.appGroupID) }
         else { UserDefaults.standard.removePersistentDomain(forName: CompanionBook.appGroupID) }
+        for prefix in prefixes {
+            for item in KeychainHelper.accounts(prefix: prefix) where keychain[item] == nil { KeychainHelper.delete(item) }
+        }
         for (item, value) in keychain {
-            if let value { KeychainHelper.set(value, for: item) } else { KeychainHelper.delete(item) }
+            KeychainHelper.set(value, for: item)
+            if KeychainHelper.get(item) != value { failed.append("Keychain \(item)") }
         }
         for cookie in HTTPCookieStorage.shared.cookies ?? [] { HTTPCookieStorage.shared.deleteCookie(cookie) }
         for cookie in cookies { HTTPCookieStorage.shared.setCookie(cookie) }
+        try? fm.removeItem(at: folder)
+        return failed
     }
 }
