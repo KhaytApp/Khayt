@@ -786,3 +786,19 @@ test('a gated shop whose refusal is a 403 errors instead — the status is load-
   await b.backend.push(fresh);
   assert.equal((await device(server2, 'shopA', dek).backend.pull()).store.clients.length, 2);
 });
+
+test('pull reports tieStamp only when the reply says exactly true (a truthy string or 1 is not the shop\'s answer)', async () => {
+  for (const [value, want] of [[true, true], [false, false], [undefined, false], ['true', false], [1, false]]) {
+    const server = makeDeltaServer();
+    const dek = freshDek();
+    const a = device(server, 'shopT', dek);
+    await a.backend.push(stamped(a.engine, { clients: [{ id: 'c1', name: 'Acme' }] }));
+    const b = device({ handle: async (req) => {
+      const res = await server.handle(req);
+      if (req.method === 'GET' && res.status === 200 && value !== undefined) res.body = Object.assign({}, res.body, { tieStamp: value });
+      return res;
+    } }, 'shopT', dek);
+    const r = await b.backend.pull();
+    assert.equal(r.tieStamp, want, `tieStamp ${JSON.stringify(value)} → ${want}`);
+  }
+});

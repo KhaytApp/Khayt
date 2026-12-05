@@ -194,7 +194,9 @@
     // (~0.2-0.5 s on a 16k-model library) for no change. Every caller pushes
     // straight after (syncNow re-pushes; enableCloudAutoSync calls syncNow),
     // so a server that is behind still gets this side's records.
-    if (!merged.applied && !merged.removed && !merged.recorded && !(merged.stamped && merged.stamped.length)) return { ok: true, rev: r.rev, merged, unchanged: true };
+    // A tie settled by stamping (stampTies) is counted in `applied`, the side this device kept as
+    // well as the side it took, so a stamp is never "nothing changed": it is saved and re-pushed.
+    if (!merged.applied && !merged.removed && !merged.recorded) return { ok: true, rev: r.rev, merged, unchanged: true };
     deps.applySnapshot(local);
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
