@@ -55,6 +55,16 @@ const cases = {
     { name: 'non-strings dropped, missing lists empty', granted: { version: 3, fields: ['x', 7, null] } },
     { name: 'no grant', granted: null },
     { name: 'UTF-16 order (upper before lower)', granted: { version: 'v', fields: ['b', 'B', 'a', 'Ä'] } },
+    { name: 'routes counted, sorted', granted: { version: '1', fields: ['f'], routes: ['b.example secret:KEY', 'a.example f'] } },
+    { name: 'a routes-only change', granted: { version: '1', fields: ['f'], routes: ['a.example f', 'a.example secret:KEY'] } },
+    { name: 'refresh counted', granted: { version: '1', fields: ['f'], refresh: 30 } },
+    { name: 'refresh not a safe whole number reads 0', granted: { version: '1', fields: ['f'], refresh: 1.5 } },
+    { name: 'refresh a string reads 0', granted: { version: '1', fields: ['f'], refresh: '30' } },
+    { name: 'a comma inside a value', granted: { version: '1', fields: ['a,b'] } },
+    { name: 'a bar inside a value', granted: { version: '1', fields: ['a|d=x'] } },
+    { name: 'non-ASCII: lengths in UTF-16 units', granted: { version: '١٫٠', fields: ['طلب.رقم', '😀'] } },
+    { name: 'an empty grant', granted: {} },
+    { name: 'routes not a list', granted: { version: '1', routes: 'a.example f' } },
   ].map((c) => ({ ...c, out: M.grantCanonical(c.granted) })),
 };
 

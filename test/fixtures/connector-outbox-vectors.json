@@ -2895,7 +2895,7 @@
       "fields.write"
      ]
     },
-    "out": "v=1.2.0|f=customer.phone,order.number|d=a.example,b.example|s=fields.write"
+    "out": "2:g25:1.2.01:214:customer.phone12:order.number1:29:a.example9:b.example1:112:fields.write1:01:0"
    },
    {
     "name": "non-strings dropped, missing lists empty",
@@ -2907,7 +2907,7 @@
       null
      ]
     },
-    "out": "v=|f=x|d=|s="
+    "out": "2:g20:1:11:x1:01:01:01:0"
    },
    {
     "name": "no grant",
@@ -2925,7 +2925,112 @@
       "Ä"
      ]
     },
-    "out": "v=v|f=B,a,b,Ä|d=|s="
+    "out": "2:g21:v1:41:B1:a1:b1:Ä1:01:01:01:0"
+   },
+   {
+    "name": "routes counted, sorted",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "f"
+     ],
+     "routes": [
+      "b.example secret:KEY",
+      "a.example f"
+     ]
+    },
+    "out": "2:g21:11:11:f1:01:01:211:a.example f20:b.example secret:KEY1:0"
+   },
+   {
+    "name": "a routes-only change",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "f"
+     ],
+     "routes": [
+      "a.example f",
+      "a.example secret:KEY"
+     ]
+    },
+    "out": "2:g21:11:11:f1:01:01:211:a.example f20:a.example secret:KEY1:0"
+   },
+   {
+    "name": "refresh counted",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "f"
+     ],
+     "refresh": 30
+    },
+    "out": "2:g21:11:11:f1:01:01:02:30"
+   },
+   {
+    "name": "refresh not a safe whole number reads 0",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "f"
+     ],
+     "refresh": 1.5
+    },
+    "out": "2:g21:11:11:f1:01:01:01:0"
+   },
+   {
+    "name": "refresh a string reads 0",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "f"
+     ],
+     "refresh": "30"
+    },
+    "out": "2:g21:11:11:f1:01:01:01:0"
+   },
+   {
+    "name": "a comma inside a value",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "a,b"
+     ]
+    },
+    "out": "2:g21:11:13:a,b1:01:01:01:0"
+   },
+   {
+    "name": "a bar inside a value",
+    "granted": {
+     "version": "1",
+     "fields": [
+      "a|d=x"
+     ]
+    },
+    "out": "2:g21:11:15:a|d=x1:01:01:01:0"
+   },
+   {
+    "name": "non-ASCII: lengths in UTF-16 units",
+    "granted": {
+     "version": "١٫٠",
+     "fields": [
+      "طلب.رقم",
+      "😀"
+     ]
+    },
+    "out": "2:g23:١٫٠1:27:طلب.رقم2:😀1:01:01:01:0"
+   },
+   {
+    "name": "an empty grant",
+    "granted": {},
+    "out": "2:g20:1:01:01:01:01:0"
+   },
+   {
+    "name": "routes not a list",
+    "granted": {
+     "version": "1",
+     "routes": "a.example f"
+    },
+    "out": "2:g21:11:01:01:01:01:0"
    }
   ]
  }

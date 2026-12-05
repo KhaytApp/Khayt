@@ -106,18 +106,33 @@ public enum ConnectorOutbox {
         return (withQueued(list, item: .object(bare), nextAttemptAt: iso(nowMs + holdRecheckMs)), false)
     }
 
-    /// `grantCanonical(granted)`: `v=…|f=…|d=…|s=…`, each list sorted — what a
-    /// device confirms before its own first send. '' for no grant.
+    /// `grantCanonical(granted)`, form 'g2': the netstring list of ['g2',
+    /// version, n, ...fields, n, ...domains, n, ...scopes, n, ...routes,
+    /// refresh], each part as its UTF-16 length, ':', the part — what a device
+    /// confirms before its own first send. Lists sorted by UTF-16 code unit,
+    /// non-strings dropped; refresh only as a safe whole number, else 0.
+    /// '' for no grant.
     public static func grantCanonical(_ granted: JSONValue) -> String {
         guard case .object(let g) = granted else { return "" }
-        func sorted(_ k: String) -> String {
-            guard case .array(let a)? = g[k] else { return "" }
+        func list(_ k: String) -> [String] {
+            guard case .array(let a)? = g[k] else { return [] }
             return a.compactMap { if case .string(let s) = $0 { return s }; return nil }
                 .sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }   // JS sort(): UTF-16 order
-                .joined(separator: ",")
         }
-        let v: String = { if case .string(let s)? = g["version"] { return s }; return "" }()
-        return "v=\(v)|f=\(sorted("fields"))|d=\(sorted("domains"))|s=\(sorted("scopes"))"
+        var parts: [String] = ["g2", { if case .string(let s)? = g["version"] { return s }; return "" }()]
+        for k in ["fields", "domains", "scopes", "routes"] {
+            let l = list(k)
+            parts.append(String(l.count))
+            parts += l
+        }
+        // Number.isSafeInteger: finite, whole, |n| ≤ 2^53 − 1. String(-0) is "0".
+        let refresh: String = {
+            guard case .number(let n)? = g["refresh"], n.isFinite, n == n.rounded(.towardZero),
+                  abs(n) <= 9_007_199_254_740_991 else { return "0" }
+            return String(Int64(n))
+        }()
+        parts.append(refresh)
+        return parts.map { String($0.utf16.count) + ":" + $0 }.joined()
     }
 
     // MARK: - JavaScript dates, spelt out

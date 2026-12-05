@@ -36,10 +36,18 @@ test('consent writes grantedAt, once, at the injected clock', () => {
   assert.equal(H.consentedEntry(Object.assign({}, e, { ext: { other: 1 } }), LAMHA, T0).ext.other, 1);
 });
 
-test('grantCanonical: version, fields, domains, scopes — sorted, so order never matters', () => {
+test('grantCanonical: version, fields, domains, scopes, routes, refresh — sorted, so order never matters', () => {
   const g = M.grantFor(LAMHA);
   const c = M.grantCanonical(g);
-  assert.match(c, /^v=1\.1\.1\|f=[^|]*\|d=app\.lamha\.sa\|s=fields\.write$/);
+  assert.ok(c.startsWith('2:g25:1.1.1'), c);
+  assert.ok(c.includes('12:app.lamha.sa') && c.includes('12:fields.write'), c);
+  // Netstring form: no separator inside a value can make two grants alike.
+  assert.notEqual(M.grantCanonical({ version: '1', fields: ['a,b'] }), M.grantCanonical({ version: '1', fields: ['a', 'b'] }));
+  assert.notEqual(M.grantCanonical({ version: '1', fields: ['a|d=x'] }), M.grantCanonical({ version: '1', fields: ['a'], domains: ['x'] }));
+  // A route (a key to a host) or a refresh changes what is confirmed.
+  assert.notEqual(M.grantCanonical(Object.assign({}, g, { routes: (g.routes || []).concat(['app.lamha.sa secret:API_KEY']) })), c);
+  assert.notEqual(M.grantCanonical(Object.assign({}, g, { refresh: 30 })), c);
+  assert.equal(M.grantCanonical(Object.assign({}, g, { refresh: 1.5 })), M.grantCanonical(Object.assign({}, g, { refresh: 0 })));
   const shuffled = Object.assign({}, g, { fields: g.fields.slice().reverse() });
   assert.equal(M.grantCanonical(shuffled), c);
   // A wider grant reads differently: every device asks again.
