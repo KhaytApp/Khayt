@@ -5957,6 +5957,7 @@
   "plg.first_title": "Envoyer à {name} depuis cet ordinateur ?",
   "plg.first_lead": "C’est le premier envoi de cet ordinateur vers {name}. Il envoie ceci, et seulement ceci :",
   "plg.first_once": "Khayt demande une fois sur chaque ordinateur, et à nouveau si ce que reçoit {name} change.",
+  "plg.first_keys": "Sa clé {names} ne va qu’à {host}. La clé elle-même reste sur cet ordinateur.",
   "plg.first_send": "Envoyer",
   "plg.first_confirm": "Confirmer",
   "plg.hold_row": "Confirmez sur cet ordinateur pour commencer les envois. Les événements attendent d’ici là.",

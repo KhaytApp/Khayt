@@ -68,6 +68,8 @@ const cases = {
       { name: 'one more domain', next: { ...g, domains: ['x.example', 'y.example'] }, confirmed: g },
       { name: 'one more scope', next: { ...g, scopes: ['fields.write', 'jobs.write'] }, confirmed: g },
       { name: 'a key to a host', next: { ...g, routes: [...g.routes, 'x.example secret:KEY'] }, confirmed: g },
+      { name: 'the same hosts and keys, one key re-pointed to the other host', next: { ...g, domains: ['x.example', 'y.example'], routes: ['y.example secret:KEY', 'x.example a'] }, confirmed: { ...g, domains: ['x.example', 'y.example'], routes: ['x.example secret:KEY', 'y.example a'] } },
+      { name: 'a field re-pointed to the other host', next: { ...g, domains: ['x.example', 'y.example'], routes: ['y.example a'] }, confirmed: { ...g, domains: ['x.example', 'y.example'], routes: ['x.example a'] } },
       { name: 'refresh less often', next: { ...g, refresh: 60 }, confirmed: g },
       { name: 'refresh more often', next: { ...g, refresh: 15 }, confirmed: g },
       { name: 'no refresh now', next: { ...g, refresh: undefined }, confirmed: g },

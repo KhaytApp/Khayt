@@ -5957,6 +5957,7 @@
   "plg.first_title": "このコンピュータから {name} に送信しますか？",
   "plg.first_lead": "このコンピュータが {name} に送信するのは初めてです。送信するのは次の内容だけです：",
   "plg.first_once": "Khayt はコンピュータごとに一度確認し、{name} が受け取る内容が変わると再度確認します。",
+  "plg.first_keys": "キー {names} は {host} にのみ送られます。キー自体はこのコンピュータに残ります。",
   "plg.first_send": "送信",
   "plg.first_confirm": "確認",
   "plg.hold_row": "送信を始めるには、このコンピュータで確認してください。それまでイベントは待機します。",

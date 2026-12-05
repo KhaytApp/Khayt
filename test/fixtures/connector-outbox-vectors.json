@@ -3254,6 +3254,88 @@
     "out": false
    },
    {
+    "name": "the same hosts and keys, one key re-pointed to the other host",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "y.example secret:KEY",
+      "x.example a"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example secret:KEY",
+      "y.example a"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
+    "name": "a field re-pointed to the other host",
+    "next": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "y.example a"
+     ],
+     "refresh": 30
+    },
+    "confirmed": {
+     "version": "1",
+     "fields": [
+      "a",
+      "b"
+     ],
+     "domains": [
+      "x.example",
+      "y.example"
+     ],
+     "scopes": [
+      "fields.write"
+     ],
+     "routes": [
+      "x.example a"
+     ],
+     "refresh": 30
+    },
+    "out": false
+   },
+   {
     "name": "refresh less often",
     "next": {
      "version": "1",

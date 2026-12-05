@@ -45,7 +45,10 @@ extension Shop {
     /// sends: its grant asks for no more than the one confirmed (`grantWithin`
     /// — an update that narrows keeps the yes, one that widens asks again). A
     /// developer connector lives on this Mac only and was agreed here.
-    func connectorConfirmed(_ entry: JSONValue) async -> Bool {
+    func connectorConfirmed(_ entry: JSONValue) async -> Bool { connectorConfirmedNow(entry) }
+
+    /// `connectorConfirmed`, for a view's body.
+    func connectorConfirmedNow(_ entry: JSONValue) -> Bool {
         guard let id = Shop.plainString(Self.object(entry)["id"]) else { return false }
         if isDevConnector(id) { return true }
         let grant = Self.object(entry)["granted"] ?? .null
@@ -111,6 +114,27 @@ extension Shop {
         }
     }
 
+    /// Events in the book's outbox waiting for THIS Mac's yes: held, or failed
+    /// for want of it, for a connector this Mac has not confirmed (another
+    /// Mac's held event, for a connector confirmed here, is not this Mac's to
+    /// ask about). For the sidebar's notice (#3020 review 5).
+    var connectorEventsAwaitingYes: Int {
+        guard case .array(let outbox)? = settingsDict["pluginOutbox"] else { return 0 }
+        var confirmed: [String: Bool] = [:]
+        return outbox.reduce(0) { n, row in
+            let o = Self.object(row)
+            guard let id = Shop.plainString(o["id"]), !isDevConnector(id) else { return n }
+            let failed = Self.object(o["failed"])
+            let waiting = o["failed"] == nil ? Self.object(o["held"]).isEmpty == false
+                                             : failed["message"] == .string("not_confirmed")
+            guard waiting else { return n }
+            if confirmed[id] == nil {
+                confirmed[id] = anyConnectorEntry(id).map(connectorConfirmedNow) ?? true
+            }
+            return confirmed[id] == true ? n : n + 1
+        }
+    }
+
     func forgetConnectorConfirmation(_ id: String) {
         var mine = connectorYeses
         guard mine.removeValue(forKey: connectorConfirmedKey(id)) != nil else { return }
@@ -167,9 +191,33 @@ extension Shop {
     }
 }
 
-/// Frame B: before the FIRST send from this Mac (a button press), or from the
-/// row's Confirm… (frame E): what goes where, the maker's links, once per
-/// computer. `send` runs the press after the yes; nil for confirm only.
+extension Shop {
+    /// The keys a grant sends, by NAME (never a value), one line per host, in
+    /// the grant's own order: from its routes, "host secret:NAME" (frame B,
+    /// #3020 review 3). A route that is not a key is a field, shown above.
+    nonisolated static func connectorKeyLines(_ granted: JSONValue) -> [(host: String, names: [String])] {
+        guard case .object(let g) = granted, case .array(let routes)? = g["routes"] else { return [] }
+        var out: [(host: String, names: [String])] = []
+        for case .string(let r) in routes {
+            guard let space = r.firstIndex(of: " ") else { continue }
+            let host = String(r[..<space]), rest = r[r.index(after: space)...]
+            guard rest.hasPrefix("secret:") else { continue }
+            let name = String(rest.dropFirst("secret:".count))
+            guard !host.isEmpty, !name.isEmpty else { continue }
+            if let i = out.firstIndex(where: { $0.host == host }) {
+                if !out[i].names.contains(name) { out[i].names.append(name) }
+            } else {
+                out.append((host, [name]))
+            }
+        }
+        return out
+    }
+}
+
+/// Frame B (299:221, as B-desktop): before the FIRST send from this Mac (a
+/// button press), or from the row's Confirm… (frame E): what goes where, the
+/// keys by name, what else it may do, the refresh, the maker's links, once
+/// per computer. `send` runs the press after the yes; nil for confirm only.
 struct ConnectorFirstSendSheet: View {
     let shop: Shop
     let entry: JSONValue
@@ -188,19 +236,15 @@ struct ConnectorFirstSendSheet: View {
             if let offer {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        // The same rows as "What it sends", keys and all (#3010
-                        // review): what this Mac is about to agree to send.
-                        ForEach(ConnectorWhatItSendsSheet.hostLines(offer, words: shop.words), id: \.host) { row in
+                        // What this Mac is about to agree to send, host by host.
+                        ForEach(offer.rows) { row in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(row.host).font(.body.monospaced().weight(.medium))
-                                if row.fields.isEmpty && row.keys.isEmpty {
+                                if row.fields.isEmpty {
                                     Text(shop.words.callIt("plg.consent_link_only")).font(.callout).foregroundStyle(.secondary)
                                 } else {
-                                    ForEach(row.fields, id: \.self) { f in Text("• " + f).font(.callout) }
-                                    ForEach(row.keys, id: \.self) { k in
-                                        Label(shop.words.callIt("mac.plg_sends_key", ["name": .string(k)]), systemImage: "key")
-                                            .font(.callout)
-                                    }
+                                    Text(row.fields.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                             .padding(10)
@@ -209,18 +253,38 @@ struct ConnectorFirstSendSheet: View {
                         }
                     }
                 }
-                .frame(maxHeight: 240)
+                .frame(maxHeight: 200)
+                // Its keys, by name only, and where each goes.
+                ForEach(Shop.connectorKeyLines(Shop.object(entry)["granted"] ?? .null), id: \.host) { line in
+                    Text(shop.words.callIt("plg.first_keys", ["names": .string(line.names.map { "“\($0)”" }.joined(separator: ", ")),
+                                                              "host": .string(line.host)]))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // What else it may do: confirmed with the rest.
+                if !offer.scopes.isEmpty {
+                    Text(shop.words.callIt("plg.consent_scopes") + ": "
+                         + offer.scopes.map { shop.words.callIt("plg.scope." + $0) }.joined(separator: ", "))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // Confirming turns its refresh on, so it is said here too.
+                if let line = offer.refreshLine {
+                    Text(line).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
             } else {
                 ProgressView().controlSize(.small)
             }
-            Text(shop.words.callIt("plg.first_once", ["name": .string(name)]))
+            Text(shop.words.callIt("plg.first_once", ["name": .string(name)]) + " " + Shop.agreedLine(entry, words: shop.words))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button(shop.words.callIt("common.cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(working)              // a yes on its way is not taken back half way
                 Button(shop.words.callIt(send == nil ? "plg.first_confirm" : "plg.first_send")) {
                     working = true
                     Task {

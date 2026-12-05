@@ -5957,6 +5957,7 @@
   "plg.first_title": "Von diesem Computer an {name} senden?",
   "plg.first_lead": "Dieser Computer sendet zum ersten Mal an {name}. Er sendet dies, und nur dies:",
   "plg.first_once": "Khayt fragt einmal auf jedem Computer und erneut, wenn sich ändert, was {name} erhält.",
+  "plg.first_keys": "Sein Schlüssel {names} geht nur an {host}. Der Schlüssel selbst bleibt auf diesem Computer.",
   "plg.first_send": "Senden",
   "plg.first_confirm": "Bestätigen",
   "plg.hold_row": "Auf diesem Computer bestätigen, um das Senden zu starten. Ereignisse warten so lange.",

@@ -4466,5 +4466,8 @@
  "mac.inv_print_again": "Réimprimer",
  "mac.inv_credit_up_to": "{title} (jusqu’à {amount})",
  "mac.plg_sends_key": "Votre {name} (la clé elle-même n'est jamais affichée)",
- "mac.plg_what_unavailable": "Les détails de ce connecteur ne sont pas disponibles pour le moment."
+ "mac.plg_what_unavailable": "Les détails de ce connecteur ne sont pas disponibles pour le moment.",
+ "mac.plg_awaiting_yes_one": "1 événement de connecteur attend l’accord de ce Mac",
+ "mac.plg_awaiting_yes_two": "2 événements de connecteur attendent l’accord de ce Mac",
+ "mac.plg_awaiting_yes_other": "{n} événements de connecteur attendent l’accord de ce Mac"
 }

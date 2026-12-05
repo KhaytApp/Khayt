@@ -5957,6 +5957,7 @@
   "plg.first_title": "要从这台电脑发送到 {name} 吗？",
   "plg.first_lead": "这是这台电脑第一次发送到 {name}。只会发送以下内容：",
   "plg.first_once": "Khayt 会在每台电脑上询问一次；如果 {name} 收到的内容有变，会再次询问。",
+  "plg.first_keys": "其密钥 {names} 只发送到 {host}。密钥本身留在这台电脑上。",
   "plg.first_send": "发送",
   "plg.first_confirm": "确认",
   "plg.hold_row": "在这台电脑上确认后才会开始发送。在此之前事件会等待。",
