@@ -26,6 +26,8 @@ const P = require('../lib/portal-owner.js');
 
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'portal-payment-vectors.json');
 const SETTINGS = { currency: 'SAR', enableVat: true, vatRate: 15 };
+/** An exclusive shop: a 1000 price is a 1150 bill. */
+const EXCLUSIVE = { currency: 'SAR', tax: { name: 'VAT', mode: 'exclusive', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } };
 const TODAY = '2026-11-04';
 const AT = Date.parse('2026-11-03T10:00:00.000Z');
 const DAY = 86400000;
@@ -61,6 +63,14 @@ const CASES = [
     order: byHand({ paidAt: '2026-10-30' }), payment: paid() },
   { name: 'a figure 0.02 off: not the same, recorded without asking', for: 'recorded', ask: false,
     order: byHand(), payment: paid({ amount: '300.02' }) },
+  { name: 'a figure 0.01 off: the same (one halala), the question', for: 'matched', ask: true,
+    order: byHand(), payment: paid({ amount: '300.01' }) },
+  { name: 'one halala off where floats disagree (250.10 typed, 250.11 paid): the same', for: 'matched', ask: true,
+    order: byHand({ paidAmount: 250.10 }), payment: paid({ amount: '250.11' }) },
+  { name: 'another, capped: 900 paid on a 1150 bill, 300 more: records the 250 owed', for: 'recorded', ask: true,
+    settings: EXCLUSIVE, order: byHand({ paidAmount: 900, depositAmount: 300 }), payment: paid(), ctx: { another: true } },
+  { name: 'another on a voided invoice already paid in full: recorded all the same (never dropped as settled), flagged paidAfterVoid', for: 'recorded', ask: true,
+    order: byHand({ paidAmount: 1000, depositAmount: 300, paymentStatus: 'paid', voidedAt: '2026-11-03T12:00:00.000Z' }), payment: paid(), ctx: { another: true } },
   { name: 'another, but this payment is already on the job: already (once per key)', for: 'already', ask: false,
     order: byHand({ portalPayments: [{ key: 'ref:moyasar:pay_1', outcome: 'matched', amount: 300, recorded: 0, day: '2026-11-03' }] }),
     payment: paid(), ctx: { another: true } },
@@ -82,14 +92,15 @@ function build() {
     const ctxIn = Object.assign({ today: TODAY }, c.ctx || {});
     const items = [{ token: 'tok1', kind: 'quote', action: null, payment: c.payment }];
     const order = clone(c.order);
-    const q = P.portalPaymentQuestion(clone(items), 'tok1', clone(order), Object.assign({ settings: SETTINGS, clients: [] }, ctxIn));
-    const r = P.recordPortalPayment(clone(items), 'tok1', order, Object.assign({ settings: SETTINGS, clients: [] }, ctxIn));
+    const settings = c.settings || SETTINGS;
+    const q = P.portalPaymentQuestion(clone(items), 'tok1', clone(order), Object.assign({ settings, clients: [] }, ctxIn));
+    const r = P.recordPortalPayment(clone(items), 'tok1', order, Object.assign({ settings, clients: [] }, ctxIn));
     if (r.outcome !== c.for) throw new Error(`${c.name}: the rule answered ${r.outcome}, the case is for ${c.for}`);
     if (q.ask !== c.ask) throw new Error(`${c.name}: the question ${q.ask ? 'applies' : 'does not apply'}, the case says ${c.ask}`);
     const notes = Array.isArray(order.portalPayments) ? order.portalPayments : [];
     out.push({
       name: c.name,
-      settings: SETTINGS,
+      settings,
       ctx: ctxIn,
       order: c.order,
       payment: c.payment,
@@ -98,7 +109,7 @@ function build() {
         outcome: r.outcome,
         amount: r.amount,
         key: r.key || '',
-        order: pick(order, ['paidAmount', 'paidAt', 'paymentStatus']),
+        order: pick(order, ['paidAmount', 'paidAt', 'paymentStatus', 'paidAfterVoid']),
         note: notes.length > (c.order.portalPayments || []).length ? notes[notes.length - 1] : null,
       },
     });
@@ -106,7 +117,8 @@ function build() {
   return {
     about: 'lib/portal-owner.js portalPaymentQuestion + recordPortalPayment (with { another: true }). '
       + 'Written by scripts/write-portal-payment-vectors.js from the JavaScript; do not edit by hand. '
-      + 'A payment\'s `at` is ms, read as a day in UTC (TZ=UTC). MATCH_DAYS is 3; amounts within 0.01 are the same. '
+      + 'A payment\'s `at` is ms, read as a day in UTC (TZ=UTC). MATCH_DAYS is 3; amounts within ONE HALALA are the same, '
+      + 'compared as whole halalas (Math.round(x*100)), never as floats. '
       + '`another` is honoured only when it is the boolean true. `expect.note` is the entry appended to order.portalPayments, or null.',
     matchDays: 3,
     vectors: out,

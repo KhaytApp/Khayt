@@ -13,6 +13,7 @@ require('../lib/order-money.js');
 require('../lib/order-payment.js');
 const P = require('../lib/portal-owner.js');
 const V = require('./fixtures/portal-payment-vectors.json');
+const { replay } = require('./helpers/portal-payment-replay.js');
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -22,21 +23,21 @@ test('the vectors are what the rule says (regenerate with scripts/write-portal-p
 
 test('the vectors cover every outcome the question was asked for', () => {
   const names = V.vectors.map((v) => v.name.split(':')[0]);
-  for (const want of ['recorded', 'already', 'settled', 'no_amount', 'clamped', 'matched-same', 'another']) {
+  for (const want of ['recorded', 'already', 'settled', 'no_amount', 'clamped', 'matched-same', 'another',
+    'another, capped', 'another on a voided invoice already paid in full', 'a figure 0.01 off']) {
     assert.ok(names.includes(want), want);
   }
 });
 
-test('every vector replays against the lib, in this run\'s own time zone too (days come from the vector, not the clock)', () => {
-  for (const v of V.vectors) {
-    const items = [{ token: 'tok1', kind: 'quote', action: null, payment: v.payment }];
-    const ctx = Object.assign({ settings: v.settings, clients: [] }, v.ctx);
-    if (new Date(v.payment.at || 0).getTimezoneOffset() !== 0 && v.payment.at) continue;   // day read locally: UTC runs only
-    const order = clone(v.order);
-    assert.deepEqual(P.portalPaymentQuestion(clone(items), 'tok1', clone(order), ctx), v.expect.question, v.name);
-    const r = P.recordPortalPayment(clone(items), 'tok1', order, ctx);
-    assert.equal(r.outcome, v.expect.outcome, v.name);
-    assert.equal(r.amount, v.expect.amount, v.name);
+test('every vector replays in this run\'s own time zone (paidAt re-anchored on the payment\'s local day)', () => {
+  assert.deepEqual(replay(), []);
+});
+
+test('and in Kiritimati (+14), Riyadh (+3) and Los Angeles (-8): the 3-day boundary, the halala and `another` hold in every zone', { timeout: 60000 }, () => {
+  const helper = path.join(__dirname, 'helpers', 'portal-payment-replay.js');
+  for (const TZ of ['Pacific/Kiritimati', 'Asia/Riyadh', 'America/Los_Angeles']) {
+    const out = execFileSync(process.execPath, [helper], { env: Object.assign({}, process.env, { TZ }), encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(out), [], TZ);
   }
 });
 
@@ -67,6 +68,9 @@ test('Another, then Same on a second look: once per key — the second look is a
   assert.equal(P.recordPortalPayment(items, 'tok1', order, ctx).outcome, 'recorded');
   assert.equal(order.paidAmount, 600);
   assert.equal(order.portalPayments.at(-1).another, true, 'the note says a person called it another payment');
+  for (const x of V.vectors.filter((y) => y.ctx.another === true && y.expect.outcome !== 'recorded')) {
+    assert.ok(!x.expect.note || x.expect.note.another === undefined, x.name + ': another is noted only on what it recorded');
+  }
   assert.equal(P.recordPortalPayment(items, 'tok1', order, Object.assign({}, ctx, { another: false })).outcome, 'already');
   assert.equal(P.recordPortalPayment(items, 'tok1', order, ctx).outcome, 'already');
   assert.equal(order.paidAmount, 600);
