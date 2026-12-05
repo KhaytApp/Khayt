@@ -58,6 +58,13 @@ function topLevelNames(source) {
     const open = line.indexOf('/*');
     if (open !== -1) { line = line.slice(0, open); inBlockComment = true; }
     line = line.replace(/\/\/.*$/, '');
+    // A paren inside a regex character class is not code: `/[-._)]+/` once
+    // read as an unclosed paren, and every name after it in the module was
+    // reported as top-level (Dec 4, lib/import-grouping.js). Each `[...]` on
+    // the line is blanked — an array literal's own parens balance, so
+    // blanking one changes nothing. (Strings are left alone: blanking them
+    // line by line misreads multi-line templates and quotes in regexes.)
+    line = line.replace(/\[(?:\\.|[^[\]\\])*\]/g, '[]');
     if (depth === 0) {
       const m = /^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/.exec(line.trim());
       if (m) out.push(m[1]);
@@ -107,4 +114,8 @@ test('the guard can actually see a top-level declaration', () => {
   assert.deepEqual(topLevelNames("(function (global) {\n  const api = { a: 1 };\n})(this);\n"), []);
   // Comments do not count, however they are written.
   assert.deepEqual(topLevelNames("/* const api = 1; */\n// const api = 2;\n(function () {\n})();\n"), []);
+  // Brackets inside a regex class or a string are not code (Dec 4).
+  assert.deepEqual(topLevelNames("(function () {\n  const a = s.replace(/^\\d+(?:\\s*[-._)]+)/, '');\n  const b = s.replace(/[[(][^\\])]*[\\])]/g, ' ');\n  function inside() {}\n})();\n"), []);
+  // …and the guard still sees a top-level name after such a line.
+  assert.deepEqual(topLevelNames("const re = /[)]/;\nconst after = 1;\n"), ['re', 'after']);
 });
