@@ -208,6 +208,9 @@ extension Shop {
         // waiting on a sheet nobody can see.
         if pendingImportReview != nil { answerImportReview(nil) }
         pendingImportReview = nil
+        // The portal payment questions: put away, never answered. Each stays
+        // held in its sidecar, asked again after the next sign-in.
+        reviewingPortalQuestions = false
         sharingByLink = nil; showingVaultLinks = false
         showingVaultProducts = false; makingProduct = nil
         addingConsumable = false; addingExpense = false; addingMachine = false; addingSpool = false
