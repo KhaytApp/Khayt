@@ -88,10 +88,10 @@ final class ExpenseRefused409Tests: XCTestCase {
         StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-NEW","reason":"filed_period","period":"2026-Q3"}]}"#),
                             (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
         let api = client()
-        let said = L10n.format("expense.not_saved.filed_period", "Late receipt · 2026-09-02", "2026-Q3")
-        do { _ = try await api.sendPendingChanges(); XCTFail("a refusal is said") } catch {
-            XCTAssertEqual(error.localizedDescription, said)
-        }
+        let said = L10n.format("expense.not_saved.filed_period", "Late receipt · 2026-09-02", "\u{2066}2026-Q3\u{2069}")
+        // Said on the strip, not thrown once the rest has gone: a caller
+        // flushing first (a void) does not stop over it (review finding 1).
+        _ = try await api.sendPendingChanges()
         XCTAssertNil(try row("expenses", "E-NEW"), "removed from the phone's outbox")
         XCTAssertEqual(try row("clients", "C-2")?["notes"], .string("phone"))
         XCTAssertEqual(StaleMac.posted.count, 2)
@@ -118,7 +118,8 @@ final class ExpenseRefused409Tests: XCTestCase {
             try macHolds(Self.macShop)
             StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-Q3","reason":"filed_period","period":"2026-Q3"}]}"#)]
             let api = client()
-            do { _ = try await api.sendPendingChanges(); XCTFail("said") } catch {}
+            _ = try await api.sendPendingChanges()
+            XCTAssertNotNil(api.notSavedOnMac)
             XCTAssertEqual(try row("expenses", "E-Q3")?["amount"], .number(100), deleting ? "delete undone" : "edit undone")
             XCTAssertFalse(ImportHold.tombstoned(try book.read(), "expenses/E-Q3"))
             XCTAssertNil(book.baseRevs()["expenses/E-Q3"])
@@ -163,6 +164,40 @@ final class ExpenseRefused409Tests: XCTestCase {
         _ = try await api.sendPendingChanges()
         XCTAssertEqual(try row("expenses", "E-Q3")?["amount"], .number(100))
         XCTAssertNil(api.notSavedOnMac)
+    }
+
+    /// Re-edited while the send was out (the date fixed into Q4): the new
+    /// edit is not the one refused. It stays, and goes on the resend (review finding 2).
+    func testAnExpenseEditedAgainDuringTheSendKeepsTheNewEdit() async throws {
+        try book.replace(with: Self.macShop, scope: nil)
+        try book.appendRecord(collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
+                                                               "category": .string("filament"), "amount": .number(40), "note": .string("Late")])
+        try macHolds(Self.macShop)
+        let book = self.book!
+        StaleMac.whileSending = { try? book.updateRecord(collection: "expenses", id: "E-NEW") { $0["date"] = .string("2026-10-02") } }
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-NEW","reason":"filed_period","period":"2026-Q3"}]}"#),
+                            (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(try row("expenses", "E-NEW")?["date"], .string("2026-10-02"), "the fix is kept")
+        XCTAssertNil(api.notSavedOnMac, "the edit refused is not the one there now")
+        XCTAssertTrue(StaleMac.posted.last?.contains("2026-10-02") ?? false, "sent again, to be judged again")
+    }
+
+    /// A refusal naming anything but an expense is not one this phone acts
+    /// on: the batch stays pending, nothing undone (review finding 3).
+    func testARefusalOfANonExpenseUndoesNothing() async throws {
+        try book.replace(with: Self.macShop, scope: nil)
+        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try macHolds(Self.macShop)
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"clients","id":"C-2","reason":"filed_period"}]}"#)]
+        let api = client()
+        do { _ = try await api.sendPendingChanges(); XCTFail("not a refusal this phone takes") } catch {}
+        XCTAssertEqual(try row("clients", "C-2")?["notes"], .string("phone"))
+        XCTAssertNil(api.notSavedOnMac)
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 1, "kept pending")
+        XCTAssertNil(KhaytAPIClient.refusedRecords(Data(#"{"error":"refused","refused":[{"collection":"clients","id":"C-2","reason":"x"}]}"#.utf8), status: 409))
     }
 
     /// Every 409 in the Mac's own fixture (#3061) reads as refusals.

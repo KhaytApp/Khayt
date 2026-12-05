@@ -1019,9 +1019,10 @@ final class KhaytAPIClient: ObservableObject {
         if let (refused, alsoStale) = Self.refusedRecords(data, status: http.statusCode) {
             // A strict send (a void, a credit note) is one change; refused, it
             // is handed back whole for its caller to undo, said with the reason.
-            if strict, let first = refused.first { throw KhaytAPIError.server(Self.notSavedLine(first.key, first)) }
-            return try await undoRefused(refused, stale: alsoStale, sent: BookReader.sentKeys(of: outbox), in: book,
-                                         reader: reader, round: staleRound, holder: holder)
+            if strict { throw KhaytAPIError.server(refused.first.map { Self.notSavedLine(Self.refusedName($0.key, in: (try? book.read()) ?? [:]), $0) }
+                                                  ?? L10n.format("expense.not_saved.other", "")) }
+            return try await undoRefused(refused, stale: alsoStale, sent: BookReader.sentKeys(of: outbox), measured: measured,
+                                         in: book, reader: reader, round: staleRound, holder: holder)
         }
         if let stale = Self.staleRecords(data, status: http.statusCode) {
             // A strict send (a void, a credit note) is one change made on the
@@ -1164,6 +1165,9 @@ final class KhaytAPIClient: ObservableObject {
             var reason = "", period: String?
             if case .string(let s)? = r["reason"] { reason = s }
             if case .string(let p)? = r["period"] { period = p }
+            // The contract covers expenses only: a refusal naming anything
+            // else is not one this phone acts on (review of #87, finding 3).
+            guard c == "expenses" else { return nil }
             refused.append(RefusedRecord(key: c + "/" + id, reason: reason, period: period))
         }
         var stale: [StaleRecord] = []
@@ -1180,8 +1184,9 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static func notSavedLine(_ name: String, _ r: RefusedRecord) -> String {
         switch r.reason {
         case "filed_period":
-            if let p = r.period, p.range(of: #"^\d{4}(-(Q[1-4]|H[12]|\d{2}))?$"#, options: .regularExpression) != nil {
-                return L10n.format("expense.not_saved.filed_period", name, p)
+            if let p = r.period, p.range(of: #"^[0-9]{4}(-(Q[1-4]|H[12]|[0-9]{2}))?$"#, options: .regularExpression) != nil {
+                // Isolated, so "2026-Q3" keeps its order inside Arabic text.
+                return L10n.format("expense.not_saved.filed_period", name, "\u{2066}" + p + "\u{2069}")
             }
             return L10n.format("expense.not_saved.filed", name)
         case "bad_date": return L10n.format("expense.not_saved.bad_date", name)
@@ -1190,11 +1195,20 @@ final class KhaytAPIClient: ObservableObject {
         }
     }
 
+    /// What a person calls a refused record, from `store`.
+    nonisolated static func refusedName(_ key: String, in store: [String: JSONValue]) -> String {
+        let slash = key.firstIndex(of: "/") ?? key.endIndex
+        let collection = String(key[..<slash])
+        let id = slash < key.endIndex ? String(key[key.index(after: slash)...]) : key
+        return ImportOnce.stripBidi(BookReader.recordName(collection, ImportHold.row(store, key), id: id))
+    }
+
     /// Undo what the Mac refused, take what it named stale, send the rest.
     /// Only keys this phone SENT are touched. A new record the Mac never had
     /// leaves the phone (it was only ever in this phone's outbox, never in
     /// anything the Mac holds); an edit or delete takes the Mac's copy.
-    private func undoRefused(_ refused: [RefusedRecord], stale: [StaleRecord], sent: Set<String>, in book: CompanionBook,
+    private func undoRefused(_ refused: [RefusedRecord], stale: [StaleRecord], sent: Set<String>,
+                             measured: [String: JSONValue], in book: CompanionBook,
                              reader: BookReader, round: Int, holder: UUID?) async throws -> Int? {
         guard round < Self.staleRoundsCap else {
             let said = L10n.tr("sync.mac_stale_cap")
@@ -1208,37 +1222,48 @@ final class KhaytAPIClient: ObservableObject {
             await refreshPendingCount()
             throw error
         }
-        let mine = refused.filter { sent.contains($0.key) }
-        let keys = Set(mine.map(\.key))
+        var mine = refused.filter { sent.contains($0.key) }
         var lines: [String] = []
-        if !keys.isEmpty {
-            var swapped = false
-            for _ in 1...3 {
-                let local = try book.read()
-                let next = ImportHold.overlay(local, from: macStore, keys: keys)
-                if try next == local || book.swap(from: local, to: next) { swapped = true; break }
+        var keys: Set<String> = []
+        var swapped = mine.isEmpty
+        for _ in 1...3 where !swapped {
+            let local = try book.read()
+            // Edited again while the send was out (a date fixed into Q4): the
+            // new edit is not the one refused. Left as it is, it goes on the
+            // resend and is judged again (review of #87, finding 2).
+            // Compared with the book as the send measured it (`measured`), not
+            // after: what was refused is what was sent.
+            let untouched = mine.filter {
+                ImportHold.row(local, $0.key) == ImportHold.row(measured, $0.key)
+                    && ImportHold.tombstoned(local, $0.key) == ImportHold.tombstoned(measured, $0.key)
             }
-            guard swapped else { throw CompanionBook.Failure.busy }
+            keys = Set(untouched.map(\.key))
+            let next = ImportHold.overlay(local, from: macStore, keys: keys)
+            if try next == local || book.swap(from: local, to: next) { swapped = true; mine = untouched }
+        }
+        guard swapped else { throw CompanionBook.Failure.busy }
+        if !keys.isEmpty {
             var revs = book.baseRevs()
             for key in keys { revs[key] = nil }
             book.writeBaseRevs(revs)
             for r in mine {
-                let slash = r.key.firstIndex(of: "/") ?? r.key.endIndex
-                let collection = String(r.key[..<slash])
-                let id = slash < r.key.endIndex ? String(r.key[r.key.index(after: slash)...]) : r.key
-                let row = ImportHold.row(before.local, r.key) ?? ImportHold.row(before.baseline, r.key)
-                lines.append(Self.notSavedLine(ImportOnce.stripBidi(BookReader.recordName(collection, row, id: id)), r))
+                let name = Self.refusedName(r.key, in: ImportHold.row(measured, r.key) != nil ? measured : before.baseline)
+                lines.append(Self.notSavedLine(name, r))
             }
             notSavedOnMac = lines.joined(separator: "\n")
         }
-        if !stale.isEmpty {
-            let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
+        // A key both refused and named stale is said once, as refused.
+        let staleOnly = stale.filter { !keys.contains($0.key) }
+        if !staleOnly.isEmpty {
+            let named = Dictionary(staleOnly.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
             noteNotKept(try await reader.takeUpstream(named, sent: sent, from: macStore, before: before))
         }
         await refreshPendingCount()
+        // The refusal is said on the strip (`notSavedOnMac`), NOT thrown once
+        // the rest has gone: a caller flushing first (a void) must not stop
+        // over an unrelated expense (review of #87, finding 1).
         let resent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)
-        if !lines.isEmpty { throw KhaytAPIError.server(lines.joined(separator: "\n")) }
-        if let said = notKeptOnMac, !stale.isEmpty { throw KhaytAPIError.server(said) }
+        if let said = notKeptOnMac, !staleOnly.isEmpty { throw KhaytAPIError.server(said) }
         return resent
     }
 
