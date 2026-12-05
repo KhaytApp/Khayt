@@ -1432,6 +1432,9 @@ final class Words {
         "mac.spool_repair_apply_one": ["en": "Re-price {n} product", "ar": "إعادة تسعير منتج واحد"],
         "mac.spool_repair_apply_two": ["en": "Re-price {n} products", "ar": "إعادة تسعير منتجَين"],
         "mac.ws_prices_held": ["en": "Prices changed — review before publishing", "ar": "تغيّرت الأسعار — راجعها قبل النشر"],
+        "mac.plg_awaiting_yes_one": ["en": "{n} connector event waits for this Mac's OK", "ar": "حدث موصل واحد ينتظر موافقة هذا الماك"],
+        "mac.plg_awaiting_yes_two": ["en": "{n} connector events wait for this Mac's OK", "ar": "حدثا موصل ينتظران موافقة هذا الماك"],
+        "mac.plg_awaiting_yes": ["en": "{n} connector events wait for this Mac's OK", "ar": "{n} أحداث موصلات تنتظر موافقة هذا الماك"],
         "mac.ws_prices_held_hint": ["en": "Your live store was not updated: these prices changed without being saved in a product. Publish to list them, or fix the product first.", "ar": "لم يُحدَّث متجرك: تغيّرت هذه الأسعار دون حفظها في منتج. انشر لعرضها، أو صحّح المنتج أولاً."],
         "mac.lock_lost":     ["en": "Another app has this book open now, so this Mac has stopped changing it. Close the book there, then reopen it here to make changes.", "ar": "دفترك مفتوح الآن في تطبيق آخر، لذا توقّف هذا الماك عن تعديله. أغلق الدفتر هناك ثم افتحه هنا من جديد لتجري تغييرات."],
         "mac.read_only":     ["en": "Opened read-only",          "ar": "مفتوح للقراءة فقط"],
@@ -7079,6 +7082,8 @@ final class Words {
         "cl.stmt_range_title", "cl.stmt_print", "cl.stmt_period", "cl.stmt_this_month", "cl.stmt_last_3m",
         "cl.stmt_this_year", "cl.stmt_all_time", "cl.stmt_from", "cl.stmt_to", "cl.stmt_range_hint",
         "cl.stmt_bad_range",
+        "plg.first_title", "plg.first_lead", "plg.first_once", "plg.first_keys", "plg.first_keys_any", "plg.first_send", "plg.first_confirm",
+        "plg.hold_row", "plg.hold_confirm", "plg.not_confirmed_failed", "plg.agreed_on",
         // The Library's Colour and File type menus (`LibraryFilterBar`):
         // their titles, Multicolour and Other. (`inv.color` is further down.)
         "brl.sort_type", "plan.material_label", "inv.type_other",

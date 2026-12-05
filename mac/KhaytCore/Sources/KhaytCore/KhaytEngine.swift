@@ -9064,8 +9064,10 @@ public actor KhaytEngine {
 
     /// The entry once the shop has agreed to `manifest`: granted exactly what
     /// it was shown, keeping `prev`'s settings and on/off switch.
-    public func pluginConsentedEntry(prev: JSONValue, manifest: JSONValue) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytPluginHost.consentedEntry(ARG0, ARG1)", [prev, manifest], as: JSONValue.self)
+    /// `ext.grantedAt` records `now` — WHEN the shop agreed (v1.1).
+    public func pluginConsentedEntry(prev: JSONValue, manifest: JSONValue, now: Date = Date()) throws -> JSONValue {
+        try runtime.call2("globalThis.KhaytPluginHost.consentedEntry(ARG0, ARG1, ARG2)",
+                          [prev, manifest, .number((now.timeIntervalSince1970 * 1000).rounded())], as: JSONValue.self)
     }
 
     /// `settings.plugins` with `entry` in its place (by id), or added.
@@ -9082,40 +9084,6 @@ public actor KhaytEngine {
     /// signature verdict (`Connectors.reviewedBy`), never a stored flag.
     public func pluginStateOf(_ entry: JSONValue, reviewed: Bool) throws -> String {
         try runtime.call2("globalThis.KhaytPluginHost.stateOf(ARG0, ARG1)", [entry, .bool(reviewed)], as: String.self)
-    }
-
-    /// `settings.pluginOutbox` with `item` queued for `nextAttemptAt` (one per delivery).
-    public func pluginQueued(_ list: JSONValue, item: JSONValue, nextAttemptAt: String) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytPluginHost.withQueued(ARG0, ARG1, ARG2)",
-                          [list, item, .string(nextAttemptAt)], as: JSONValue.self)
-    }
-
-    /// `settings.pluginOutbox` without `delivery`.
-    /// An event the service turned down: kept, marked `failed`, never retried
-    /// on its own (`lib/plugin-host.js withFailed`).
-    public func pluginFailed(_ list: JSONValue, item: JSONValue, at: String, message: String) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytPluginHost.withFailed(ARG0, ARG1, ARG2, ARG3)",
-                          [list, item, .string(at), .string(message)], as: JSONValue.self)
-    }
-
-    /// The shop pressed Retry on a failed event: due now (`withRetried`).
-    public func pluginRetried(_ list: JSONValue, delivery: String, nowIso: String) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytPluginHost.withRetried(ARG0, ARG1, ARG2)",
-                          [list, .string(delivery), .string(nowIso)], as: JSONValue.self)
-    }
-
-    /// The events a service turned down (`failedQueued`).
-    public func pluginFailedQueued(_ list: JSONValue) throws -> [JSONValue] {
-        try runtime.call2("globalThis.KhaytPluginHost.failedQueued(ARG0)", [list], as: [JSONValue].self)
-    }
-
-    public func pluginUnqueued(_ list: JSONValue, delivery: String) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytPluginHost.withoutQueued(ARG0, ARG1)", [list, .string(delivery)], as: JSONValue.self)
-    }
-
-    /// The queued connector events whose time has come.
-    public func pluginDue(_ list: JSONValue, nowMs: Double) throws -> [JSONValue] {
-        try runtime.call2("globalThis.KhaytPluginHost.dueQueued(ARG0, ARG1)", [list, .number(nowMs)], as: [JSONValue].self)
     }
 
     /// The entry with the shop's settings for it changed (`entry.config`):

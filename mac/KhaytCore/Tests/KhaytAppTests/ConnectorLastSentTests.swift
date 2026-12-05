@@ -107,7 +107,7 @@ struct ConnectorLastSentTests {
         #expect(!refresh.contains("noteConnectorSent(id) }\n        }"), "a stamp inside the per-job loop")
         // No send point writes a time directly any more.
         #expect(!actions.contains("noteConnectorSent("))
-        #expect(try Self.source("Shop+Connectors.swift").contains("if ok { forgetConnectorSent(id) }"))
+        #expect(try Self.source("Shop+Connectors.swift").contains("if ok { forgetConnectorSent(id)"), "removing a connector no longer forgets its time")
     }
 
     @Test("What it sends names the shop's key with the host it goes to, never its value")
@@ -151,7 +151,9 @@ struct ConnectorLastSentTests {
         #expect(b.connectorLastSent("app.khayt.lamha") == at, "book B's empty list erased book A's time")
         // And the list's reload never prunes.
         let settings = try Self.source("ConnectorSettings.swift")
-        #expect(settings.contains("private func reload() async { rows = await shop.connectorRows() }"))
+        #expect(settings.contains("rows = await shop.connectorRows()"))
+        #expect(!settings.contains("pruneConnectorSent"), "the list's reload prunes times again")
+        #expect(!settings.contains("forgetConnectorSent"), "the settings list forgets a connector's last-sent time; only removing the connector may")
         #expect(!(try Self.source("Shop+ConnectorLastSent.swift")).contains("func pruneConnectorSent"))
     }
 

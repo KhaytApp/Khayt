@@ -520,6 +520,19 @@ struct ShellSidebar: View {
                     }
                     .disabled(!shop.lockAllows("cloud", "edit"))
             }
+            if shop.connectorEventsAwaitingYes > 0 {
+                // Nothing leaves a Mac the owner has not confirmed on; what a
+                // connector was asked to send waits — said here, where the
+                // shop looks, not only in a row deep in Settings. Tapping it
+                // opens Integrations, where Confirm… is.
+                noticeLine(shop.words.counting(shop.connectorEventsAwaitingYes, "mac.plg_awaiting_yes"),
+                           "hand.raised", Role.lateOnNavy,
+                           help: shop.words.callIt("plg.hold_row"))
+                    .onTapGesture {
+                        shop.settingsPane = .integrations
+                        SettingsOpener.open?()
+                    }
+            }
             if let crash = shop.lastCrash {
                 // Clicking it says it has been read.
                 noticeLine(shop.words.callIt("mac.last_crash"),

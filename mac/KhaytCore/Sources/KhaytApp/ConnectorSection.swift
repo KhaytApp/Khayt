@@ -17,6 +17,14 @@ struct ConnectorSection: View {
     @State private var typed: [String: String] = [:]
     @State private var busy: String?
     @State private var said: (ok: Bool, text: String)?
+    /// A press waiting for this Mac's first-send yes (v1.1, Figma 283:221 B).
+    @State private var asking: Asking?
+
+    struct Asking: Identifiable {
+        let id = UUID()
+        let entry: JSONValue
+        let button: ConnectorButton
+    }
 
     private var collection: String { attach == "order" ? "printLog" : "clients" }
 
@@ -63,6 +71,10 @@ struct ConnectorSection: View {
             }
         }
         .task(id: recordId) { await reload() }
+        .shopSheet(item: $asking) { ask in
+            ConnectorFirstSendSheet(shop: shop, entry: ask.entry, name: Shop.connectorName(ask.entry, words: shop.words),
+                                    send: { await send(ask.button) })
+        }
     }
 
     private func binding(_ row: ConnectorFieldRow) -> Binding<String> {
@@ -85,6 +97,16 @@ struct ConnectorSection: View {
     }
 
     private func press(_ button: ConnectorButton) async {
+        // This Mac has not said yes to what this connector sends: ask first,
+        // and send only after it does (v1.1, gap 3).
+        if let entry = await shop.connectorNeedingConfirmation(button.entryId) {
+            asking = Asking(entry: entry, button: button)
+            return
+        }
+        await send(button)
+    }
+
+    private func send(_ button: ConnectorButton) async {
         busy = button.id
         defer { busy = nil }
         let answer = await shop.pressConnector(button, jobId: jobId, clientId: attach == "customer" ? recordId : nil)

@@ -226,6 +226,7 @@ extension Shop {
             try await Self.withConsented(offer.manifest, in: plugins, engine: engine)
         }
         connectorOffer = nil
+        if ok, let entry = anyConnectorEntry(offer.manifestId) { await confirmConnector(entry) }
         return ok ? words.callIt("plg.installed").replacingOccurrences(of: "{name}", with: offer.name)
                   : (settingsProblem ?? words.callIt("mac.move_sample"))
     }
@@ -254,7 +255,7 @@ extension Shop {
         if ok, let manifest {
             await connectorSecrets.removeAll(pluginId: id, names: Self.connectorSecretsDeclared(manifest).map(\.name))
         }
-        if ok { forgetConnectorSent(id) }
+        if ok { forgetConnectorSent(id); forgetConnectorConfirmation(id) }
     }
 
     /// Keep keys for a connector on this Mac. Only names its manifest declares
