@@ -1968,3 +1968,8 @@
 "exp.date.future" = "この日付は未来の日付です。レシートの日付を選んでください。";
 "expense.refused.future_date" = "この日付は未来の日付です。レシートの日付を選んでください。何も保存されていません。";
 "expense.check_unreadable" = "この iPhone はこの経費を確認するためのショップのコピーを読み込めませんでした。何も送信されておらず、経費はこのまま残っています。";
+"expense.not_saved.filed_period" = "保存されていません：%1$@。VAT 期間 %2$@ は申告済みです。";
+"expense.not_saved.filed" = "保存されていません：%@。その VAT 期間は申告済みです。";
+"expense.not_saved.bad_date" = "保存されていません：%@。日付が実在しない日です。";
+"expense.not_saved.settings" = "保存されていません：%@。先に Mac の設定を確認する必要があります。";
+"expense.not_saved.other" = "保存されていません：%@。Mac が拒否しました。";

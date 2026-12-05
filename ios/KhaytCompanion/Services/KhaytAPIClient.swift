@@ -38,6 +38,9 @@ final class KhaytAPIClient: ObservableObject {
     /// Edits are held but the Mac answering has not been confirmed yet, so
     /// nothing is asked: the waiting strip says so.
     @Published var heldWaitsForTheMac = false
+    /// Changes the Mac refused by its own rule (#87), by name and reason:
+    /// said until dismissed, like `notKeptOnMac`.
+    @Published var notSavedOnMac: String?
     /// Edits the cloud push held back: made from an older copy than the one
     /// now here, they wait for the Mac's own route to judge them.
     @Published var waitingForTheMac = 0
@@ -1007,6 +1010,19 @@ final class KhaytAPIClient: ObservableObject {
         // after the pull). The same batch would be refused forever. The Mac's
         // copy comes down; each named record takes it (this phone's edit to it
         // dropped, and said by name); the rest goes again.
+        // REFUSED (409, #87): the Mac's own rule refused an expense in the
+        // batch (a filed VAT period, a date that is not a day, settings lost)
+        // and applied NOTHING. Never rebased: each refused change is undone
+        // here (a new one leaves the phone's outbox, an edit or delete takes
+        // the Mac's copy) and said by name with its reason; stale ones in the
+        // same answer are taken as for a stale 409; the rest goes again.
+        if let (refused, alsoStale) = Self.refusedRecords(data, status: http.statusCode) {
+            // A strict send (a void, a credit note) is one change; refused, it
+            // is handed back whole for its caller to undo, said with the reason.
+            if strict, let first = refused.first { throw KhaytAPIError.server(Self.notSavedLine(first.key, first)) }
+            return try await undoRefused(refused, stale: alsoStale, sent: BookReader.sentKeys(of: outbox), in: book,
+                                         reader: reader, round: staleRound, holder: holder)
+        }
         if let stale = Self.staleRecords(data, status: http.statusCode) {
             // A strict send (a void, a credit note) is one change made on the
             // Mac's copy a moment ago. Refused stale, the Mac changed that job
@@ -1118,12 +1134,113 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static func deltaBody(_ outbox: KhaytEngine.Outbox, baseRevs: [String: Double]) -> [String: JSONValue] {
         var body = BookReader.wire(outbox, baseRevs: baseRevs)
         body["handlesStale"] = .bool(true)
+        // This phone takes the 409 `refused` (#87): without it the Mac applies
+        // a refused expense and keeps a sync loss instead.
+        body["handlesRefused"] = .bool(true)
         return body
     }
 
     /// A strict send the Mac refused `stale`: the records changed there since
     /// this phone's copy. Nothing of it was applied.
     struct ChangedOnMac: Error {}
+
+    /// A record the Mac refused: `collection/id`, the shared rule's reason,
+    /// and the filed period when that is the reason.
+    struct RefusedRecord: Equatable, Sendable {
+        let key: String
+        let reason: String
+        let period: String?
+    }
+
+    /// The Mac's 409 `refused` (#87): every refused record, and the stale
+    /// ones it named in the same answer. Nil for any other answer.
+    nonisolated static func refusedRecords(_ data: Data, status: Int) -> ([RefusedRecord], [StaleRecord])? {
+        guard status == 409, errorCode(data) == "refused",
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data),
+              case .array(let rows)? = o["refused"] else { return nil }
+        var refused: [RefusedRecord] = []
+        for case .object(let r) in rows {
+            guard case .string(let c)? = r["collection"], case .string(let id)? = r["id"], !c.isEmpty, !id.isEmpty else { continue }
+            var reason = "", period: String?
+            if case .string(let s)? = r["reason"] { reason = s }
+            if case .string(let p)? = r["period"] { period = p }
+            refused.append(RefusedRecord(key: c + "/" + id, reason: reason, period: period))
+        }
+        var stale: [StaleRecord] = []
+        if case .array(let srows)? = o["stale"] {
+            for case .object(let r) in srows {
+                guard case .string(let c)? = r["collection"], case .string(let id)? = r["id"], !c.isEmpty, !id.isEmpty else { continue }
+                stale.append(StaleRecord(key: c + "/" + id, gone: r["rev"] == nil || r["rev"] == .null))
+            }
+        }
+        return (refused, stale)
+    }
+
+    /// The line for a change the Mac refused: its name, and why.
+    nonisolated static func notSavedLine(_ name: String, _ r: RefusedRecord) -> String {
+        switch r.reason {
+        case "filed_period":
+            if let p = r.period, p.range(of: #"^\d{4}(-(Q[1-4]|H[12]|\d{2}))?$"#, options: .regularExpression) != nil {
+                return L10n.format("expense.not_saved.filed_period", name, p)
+            }
+            return L10n.format("expense.not_saved.filed", name)
+        case "bad_date": return L10n.format("expense.not_saved.bad_date", name)
+        case "settings_lost", "no_settings": return L10n.format("expense.not_saved.settings", name)
+        default: return L10n.format("expense.not_saved.other", name)
+        }
+    }
+
+    /// Undo what the Mac refused, take what it named stale, send the rest.
+    /// Only keys this phone SENT are touched. A new record the Mac never had
+    /// leaves the phone (it was only ever in this phone's outbox, never in
+    /// anything the Mac holds); an edit or delete takes the Mac's copy.
+    private func undoRefused(_ refused: [RefusedRecord], stale: [StaleRecord], sent: Set<String>, in book: CompanionBook,
+                             reader: BookReader, round: Int, holder: UUID?) async throws -> Int? {
+        guard round < Self.staleRoundsCap else {
+            let said = L10n.tr("sync.mac_stale_cap")
+            macRefused = said
+            await refreshPendingCount()
+            throw KhaytAPIError.server(said)
+        }
+        let before = try await reader.beforePull()
+        var macStore: [String: JSONValue] = [:]
+        do { _ = try await pullBook(into: book, holder: holder, store: { macStore = $0 }) } catch {
+            await refreshPendingCount()
+            throw error
+        }
+        let mine = refused.filter { sent.contains($0.key) }
+        let keys = Set(mine.map(\.key))
+        var lines: [String] = []
+        if !keys.isEmpty {
+            var swapped = false
+            for _ in 1...3 {
+                let local = try book.read()
+                let next = ImportHold.overlay(local, from: macStore, keys: keys)
+                if try next == local || book.swap(from: local, to: next) { swapped = true; break }
+            }
+            guard swapped else { throw CompanionBook.Failure.busy }
+            var revs = book.baseRevs()
+            for key in keys { revs[key] = nil }
+            book.writeBaseRevs(revs)
+            for r in mine {
+                let slash = r.key.firstIndex(of: "/") ?? r.key.endIndex
+                let collection = String(r.key[..<slash])
+                let id = slash < r.key.endIndex ? String(r.key[r.key.index(after: slash)...]) : r.key
+                let row = ImportHold.row(before.local, r.key) ?? ImportHold.row(before.baseline, r.key)
+                lines.append(Self.notSavedLine(ImportOnce.stripBidi(BookReader.recordName(collection, row, id: id)), r))
+            }
+            notSavedOnMac = lines.joined(separator: "\n")
+        }
+        if !stale.isEmpty {
+            let named = Dictionary(stale.map { ($0.key, $0.gone) }, uniquingKeysWith: { $0 && $1 })
+            noteNotKept(try await reader.takeUpstream(named, sent: sent, from: macStore, before: before))
+        }
+        await refreshPendingCount()
+        let resent = try await sendPendingChanges(staleRound: round + 1, holder: holder, strict: false)
+        if !lines.isEmpty { throw KhaytAPIError.server(lines.joined(separator: "\n")) }
+        if let said = notKeptOnMac, !stale.isEmpty { throw KhaytAPIError.server(said) }
+        return resent
+    }
 
     private func rebaseStale(_ stale: [StaleRecord], sent: Set<String>, in book: CompanionBook, reader: BookReader,
                              round: Int, holder: UUID?) async throws -> Int? {

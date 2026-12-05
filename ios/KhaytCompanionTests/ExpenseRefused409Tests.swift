@@ -1,0 +1,193 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// The Mac refuses an expense in a delta batch by its own rule (#87, 409
+/// `refused`): a filed VAT period, a date that is not a day, settings lost.
+/// It applies NOTHING of the batch. The phone never rebases a refused change:
+/// a new expense leaves its outbox (the Mac never had it), an edit or delete
+/// takes the Mac's copy; each is said by name with its reason; stale records
+/// in the same answer are taken as for a stale 409; the rest goes again.
+@MainActor
+final class ExpenseRefused409Tests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var settings: ConnectionSettings?
+    private var saved: (String, Int, String, Bool, Bool, Bool, String?)?
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appending(path: "refused-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        StaleMac.reset()
+        CompanionBook.editsRefused = nil
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
+        L10n.setLanguage(.en)
+    }
+
+    override func tearDownWithError() throws {
+        if let saved, let s = settings {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved
+        }
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
+        L10n.setLanguage(.system)
+        StaleMac.reset()
+        CompanionBook.editsRefused = nil
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    private func client() -> KhaytAPIClient {
+        let s = ConnectionSettings()
+        settings = s
+        saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        s.host = StaleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, protocols: [StaleMac.self], book: book)
+        api.setCloudForTesting(nil)
+        return api
+    }
+
+    private static let settingsQ3: JSONValue = .object([
+        "enableVat": .bool(true), "vatFilingFrequency": .string("quarterly"),
+        "vatFiledPeriods": .array([.object(["period": .string("2026-Q3"), "filedAt": .string("2026-10-12T09:00:00.000Z")])]),
+    ])
+
+    private static func expense(_ id: String, _ date: String, amount: Double, note: String, rev: Double) -> JSONValue {
+        .object(["id": .string(id), "date": .string(date), "category": .string("filament"), "amount": .number(amount),
+                 "note": .string(note), "rev": .number(rev)])
+    }
+
+    private static let macShop: [String: JSONValue] = [
+        "settings": settingsQ3,
+        "expenses": .array([expense("E-Q3", "2026-08-10", amount: 100, note: "Spools", rev: 1)]),
+        "clients": .array([.object(["id": .string("C-2"), "name": .string("Omar"), "notes": .string("blue"), "rev": .number(1)])]),
+    ]
+
+    private func macHolds(_ store: [String: JSONValue]) throws {
+        let taken = BookScope.take(from: store)
+        StaleMac.store = try JSONEncoder().encode(RefusedPull(whole: false, scope: taken.taken, store: taken.store))
+    }
+
+    private func row(_ c: String, _ id: String) throws -> [String: JSONValue]? { ImportHold.row(try book.read(), c + "/" + id) }
+
+    func testTheBodySaysThePhoneTakesARefusal() {
+        let body = KhaytAPIClient.deltaBody(KhaytEngine.Outbox(deltas: [], tombstones: [], cursor: .null, settingsDiffer: false), baseRevs: [:])
+        XCTAssertEqual(body["handlesRefused"], .bool(true))
+        XCTAssertEqual(body["handlesStale"], .bool(true))
+    }
+
+    /// A new expense in a filed Q3: it leaves the phone (the Mac never had
+    /// it), said by name and period; Omar's edit goes on the resend.
+    func testARefusedNewExpenseLeavesThePhoneAndIsSaid() async throws {
+        try book.replace(with: Self.macShop, scope: nil)
+        try book.appendRecord(collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
+                                                               "category": .string("filament"), "amount": .number(40),
+                                                               "note": .string("Late receipt")])
+        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try macHolds(Self.macShop)
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-NEW","reason":"filed_period","period":"2026-Q3"}]}"#),
+                            (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        let said = L10n.format("expense.not_saved.filed_period", "Late receipt · 2026-09-02", "2026-Q3")
+        do { _ = try await api.sendPendingChanges(); XCTFail("a refusal is said") } catch {
+            XCTAssertEqual(error.localizedDescription, said)
+        }
+        XCTAssertNil(try row("expenses", "E-NEW"), "removed from the phone's outbox")
+        XCTAssertEqual(try row("clients", "C-2")?["notes"], .string("phone"))
+        XCTAssertEqual(StaleMac.posted.count, 2)
+        XCTAssertFalse(StaleMac.posted.last?.contains("E-NEW") ?? true, "never sent again")
+        XCTAssertTrue(StaleMac.posted.last?.contains("C-2") ?? false)
+        XCTAssertEqual(api.notSavedOnMac, said)
+        XCTAssertEqual(api.pendingCount, 0)
+    }
+
+    /// An edit and a delete of a Q3 expense: each takes the Mac's copy.
+    func testARefusedEditOrDeleteTakesTheMacsCopy() async throws {
+        for deleting in [false, true] {
+            StaleMac.reset()
+            try book.replace(with: Self.macShop, scope: nil)
+            if deleting {
+                // Removed through the book's writer, which records the tombstone.
+                try book.update { root in
+                    guard case .array(let rows)? = root["expenses"] else { return }
+                    root["expenses"] = .array(rows.filter { if case .object(let o) = $0 { return o["id"] != .string("E-Q3") }; return true })
+                }
+            } else {
+                try book.updateRecord(collection: "expenses", id: "E-Q3") { $0["amount"] = .number(250) }
+            }
+            try macHolds(Self.macShop)
+            StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-Q3","reason":"filed_period","period":"2026-Q3"}]}"#)]
+            let api = client()
+            do { _ = try await api.sendPendingChanges(); XCTFail("said") } catch {}
+            XCTAssertEqual(try row("expenses", "E-Q3")?["amount"], .number(100), deleting ? "delete undone" : "edit undone")
+            XCTAssertFalse(ImportHold.tombstoned(try book.read(), "expenses/E-Q3"))
+            XCTAssertNil(book.baseRevs()["expenses/E-Q3"])
+            await api.refreshPendingCount()
+            XCTAssertEqual(api.pendingCount, 0, "nothing left to send")
+        }
+    }
+
+    /// Refused and stale in one answer: both handled after one pull, the rest sent.
+    func testRefusedAndStaleInOneAnswer() async throws {
+        var shop = Self.macShop
+        shop["clients"] = .array([.object(["id": .string("C-2"), "name": .string("Omar"), "notes": .string("blue"), "rev": .number(1)]),
+                                  .object(["id": .string("C-3"), "name": .string("Lina"), "notes": .string("blue"), "rev": .number(1)])])
+        try book.replace(with: shop, scope: nil)
+        try book.appendRecord(collection: "expenses", record: ["id": .string("E-NEW"), "date": .string("2026-09-02"),
+                                                               "category": .string("filament"), "amount": .number(40), "note": .string("Late")])
+        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try book.updateRecord(collection: "clients", id: "C-3") { $0["notes"] = .string("phone") }
+        var mac = shop
+        mac["clients"] = .array([.object(["id": .string("C-2"), "name": .string("Omar"), "notes": .string("paid on the Mac"), "rev": .number(2)]),
+                                 .object(["id": .string("C-3"), "name": .string("Lina"), "notes": .string("blue"), "rev": .number(1)])])
+        try macHolds(mac)
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-NEW","reason":"filed_period","period":"2026-Q3"}],"stale":[{"collection":"clients","id":"C-2","baseRev":1,"rev":2}]}"#),
+                            (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        do { _ = try await api.sendPendingChanges(); XCTFail("said") } catch {}
+        XCTAssertNil(try row("expenses", "E-NEW"))
+        XCTAssertEqual(try row("clients", "C-2")?["notes"], .string("paid on the Mac"), "stale: the Mac's copy")
+        XCTAssertEqual(api.notKeptNames, ["Omar"])
+        XCTAssertTrue(StaleMac.posted.last?.contains("C-3") ?? false, "the rest went")
+        XCTAssertFalse(StaleMac.posted.last?.contains("E-NEW") ?? true)
+    }
+
+    /// A key the phone never sent is never touched, whatever the Mac names.
+    func testAKeyNotSentIsNeverTouched() async throws {
+        try book.replace(with: Self.macShop, scope: nil)
+        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+        try macHolds(Self.macShop)
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-Q3","reason":"filed_period","period":"2026-Q3"}]}"#),
+                            (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
+        let api = client()
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(try row("expenses", "E-Q3")?["amount"], .number(100))
+        XCTAssertNil(api.notSavedOnMac)
+    }
+
+    /// Every 409 in the Mac's own fixture (#3061) reads as refusals.
+    func testTheMacsFixtureRefusalsAreRead() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "test/fixtures/expense-deltas-refused.json")
+        guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
+              case .array(let cases)? = root["cases"] else { return XCTFail("fixture") }
+        var read = 0
+        for case .object(let c) in cases {
+            guard case .object(let e)? = c["expect"], e["status"] == .number(409), let body = e["body"] else { continue }
+            let data = try JSONEncoder().encode(body)
+            let parsed = try XCTUnwrap(KhaytAPIClient.refusedRecords(data, status: 409))
+            guard case .object(let b) = body, case .array(let named)? = b["refused"] else { continue }
+            XCTAssertEqual(parsed.0.count, named.count)
+            if case .array(let stale)? = b["stale"] { XCTAssertEqual(parsed.1.count, stale.count) }
+            XCTAssertTrue(parsed.0.allSatisfy { $0.key.hasPrefix("expenses/") && !$0.reason.isEmpty })
+            read += 1
+        }
+        XCTAssertGreaterThanOrEqual(read, 7)
+    }
+}
+
+private struct RefusedPull: Encodable {
+    let whole: Bool
+    let scope: BookScope.Taken
+    let store: [String: JSONValue]
+}

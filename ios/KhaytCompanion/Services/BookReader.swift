@@ -792,6 +792,8 @@ actor BookReader {
         switch collection {
         case "printLog": named = [text("project") ?? text("title"), text("client")]
         case "clients": named = [text("name")]
+        // An expense has no name: what it was for, and its day.
+        case "expenses": named = [text("note") ?? text("category"), text("date")]
         default: named = [text("name") ?? text("title") ?? text("material")]
         }
         let parts = named.compactMap { $0 }.map { String($0.prefix(60)) }

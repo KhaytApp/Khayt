@@ -112,6 +112,7 @@ struct ConnectionBanner: View {
                           title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),
                           line: L10n.tr("cloud.waiting_for_mac.line"), action: false)
                 }
+                if let refused = api.notSavedOnMac { notKeptStrip(refused) { api.notSavedOnMac = nil } }
                 if let decided = api.ownerDecided { notKeptStrip(decided) { api.ownerDecided = nil } }
                 if let note = api.notKeptOnMac { notKeptStrip(note) { api.dismissNotKept() } }
                 if api.savedNotShown { notKeptStrip(L10n.tr("route.saved_not_shown")) { api.savedNotShown = false } }

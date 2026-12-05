@@ -1968,3 +1968,8 @@
 "exp.date.future" = "Esta fecha está en el futuro. Elige la fecha del recibo.";
 "expense.refused.future_date" = "Esta fecha está en el futuro. Elige la fecha del recibo. No se guardó nada.";
 "expense.check_unreadable" = "Este iPhone no pudo leer su copia del taller para revisar este gasto. No se envió nada y tu gasto sigue aquí.";
+"expense.not_saved.filed_period" = "No guardado: %1$@. El periodo de IVA %2$@ ya está declarado.";
+"expense.not_saved.filed" = "No guardado: %@. Su periodo de IVA ya está declarado.";
+"expense.not_saved.bad_date" = "No guardado: %@. Su fecha no es un día real.";
+"expense.not_saved.settings" = "No guardado: %@. Primero hay que revisar los ajustes del Mac.";
+"expense.not_saved.other" = "No guardado: %@. El Mac lo rechazó.";
