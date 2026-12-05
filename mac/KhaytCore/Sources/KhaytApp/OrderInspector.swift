@@ -518,6 +518,9 @@ struct JobDetail: View {
                     .font(.callout)
                 }
             }
+            // A portal payment a person has to answer: the same figure the shop
+            // typed in (Figma page 31, E). Asked here as on the banner's list.
+            PortalQuestionBlock(shop: shop, jobId: job.id)
             // A deposit the portal recorded, for the shop that had typed it in
             // by hand already: taken back, and never recorded again. Offered on
             // a voided invoice too — taking a duplicate back is not a payment.

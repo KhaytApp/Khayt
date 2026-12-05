@@ -4513,5 +4513,20 @@
  "mac.ir_twice_named": "{names}: el mismo archivo dos veces en una carpeta; se conservó una vez.",
  "mac.ir_shared_one": "{n} pieza se comparte con uno de tus modelos.",
  "mac.ir_versions_keep": "Mantener como versiones",
- "mac.ir_shared": "{n} piezas se comparten con tus modelos."
+ "mac.ir_shared": "{n} piezas se comparten con tus modelos.",
+ "portalq.already": "Este pago del portal ya está en el trabajo. No cambió nada.",
+ "portalq.another": "Otro pago",
+ "portalq.another_done": "Registrados {amount} recibidos por el portal el {day}, como otro pago. Pagado ahora: {paid}.",
+ "portalq.another_settled": "El trabajo ya no debe nada, así que esto no se añadió como pago. Si el cliente pagó dos veces de verdad, reembolse los {amount} de más desde su panel de {provider}.",
+ "portalq.another_settled_log": "pago del portal {amount} del {day} no añadido: trabajo ya pagado",
+ "portalq.ask": "¿El mismo pago u otro?",
+ "portalq.line": "Llegaron {amount} por el portal el {day}. Ya se registraron {amount} el {recorded}.",
+ "portalq.overpaid_recorded": "Registrado como importe a devolver al cliente: {amount}",
+ "portalq.provider_generic": "proveedor de pagos",
+ "portalq.review_intro": "Cada uno llegó por el portal del cliente por el mismo importe que un pago introducido a mano en los últimos 3 días. No se registra nada hasta que responda.",
+ "portalq.review_title": "Pagos del portal por responder",
+ "portalq.same": "Mismo pago",
+ "portalq.same_done": "Anotado: los {amount} del portal son el pago ya registrado el {day}. No se añadió nada.",
+ "portalq.waiting_n": "{n} pagos del portal necesitan respuesta: ¿el mismo pago ya registrado u otro?",
+ "portalq.waiting_n_one": "{n} pago del portal necesita respuesta: ¿el mismo pago ya registrado u otro?"
 }

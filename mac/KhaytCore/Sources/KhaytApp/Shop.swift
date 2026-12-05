@@ -1812,6 +1812,7 @@ final class Shop {
             // What sync took and nobody has reviewed, from the copies on
             // disk — a relaunch does not count as having looked.
             reloadSyncLosses(for: next.build)
+            refreshPortalQuestions()
             await readSlicers()
             if overtaken() { return }
             remeasureIfDue()
@@ -3360,6 +3361,12 @@ final class Shop {
     var reviewingSyncLosses = false
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []
+
+    /// Portal payments waiting for a person's answer (`PortalQuestions`).
+    var portalQuestions: [PortalQuestions.Entry] = []
+    var reviewingPortalQuestions = false
+    /// Questions being answered right now (by `Entry.id`).
+    @ObservationIgnored var portalAnswering: Set<String> = []
 
     // Stored for "The shop's published delivery dates" (Shop+Cloud.swift).
     var leadTimeTask: Task<Void, Never>?

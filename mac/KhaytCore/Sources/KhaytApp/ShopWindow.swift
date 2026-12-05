@@ -804,6 +804,7 @@ struct WindowSheets: ViewModifier {
             .shopSheet(isPresented: $shop.planningBatch) { BatchSheet(shop: shop) }
             .shopSheet(isPresented: $shop.reviewingDeposits) { DepositAuditSheet(shop: shop) }
             .shopSheet(isPresented: $shop.reviewingSyncLosses) { SyncLossesSheet(shop: shop) }
+            .shopSheet(isPresented: $shop.reviewingPortalQuestions) { PortalQuestionsSheet(shop: shop) }
             // What a slicer sent (`SlicerInboxSheet`). A job asked for from it
             // opens once this sheet has gone.
             .shopSheet(isPresented: $shop.showingSlicerInbox,

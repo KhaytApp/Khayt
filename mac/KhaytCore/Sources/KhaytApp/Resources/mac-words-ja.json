@@ -4513,5 +4513,20 @@
  "mac.ir_twice_named": "{names}: 同じファイルが1つのフォルダに2つあったため、1つだけ残しました。",
  "mac.ir_shared_one": "{n}個のパーツを既存のモデルと共有しています。",
  "mac.ir_versions_keep": "バージョンとして保持",
- "mac.ir_shared": "{n}個のパーツを既存のモデルと共有しています。"
+ "mac.ir_shared": "{n}個のパーツを既存のモデルと共有しています。",
+ "portalq.already": "このポータル支払いはすでにジョブにあります。変更はありません。",
+ "portalq.another": "別の支払い",
+ "portalq.another_done": "{day} にポータルで受け取った {amount} を別の支払いとして記録しました。現在の支払済み：{paid}。",
+ "portalq.another_settled": "このジョブにはもう未払いがないため、支払いとして追加しませんでした。顧客が本当に二重に支払った場合は、{provider} のダッシュボードから余分な {amount} を返金してください。",
+ "portalq.another_settled_log": "{day} のポータル支払い {amount} は追加せず：ジョブは支払済み",
+ "portalq.ask": "同じ支払いですか、それとも別の支払いですか？",
+ "portalq.line": "{day} にポータルから {amount} が届きました。{recorded} に {amount} がすでに記録されています。",
+ "portalq.overpaid_recorded": "顧客への返金予定として記録しました：{amount}",
+ "portalq.provider_generic": "決済サービス",
+ "portalq.review_intro": "いずれも、3日以内に手入力された支払いと同じ金額で顧客ポータルから届きました。回答するまで何も記録しません。",
+ "portalq.review_title": "回答が必要なポータルの支払い",
+ "portalq.same": "同じ支払い",
+ "portalq.same_done": "記録しました：ポータルからの {amount} は {day} に記録済みの支払いです。何も追加していません。",
+ "portalq.waiting_n": "ポータルからの支払い {n} 件に回答が必要です：記録済みの支払いと同じですか、それとも別の支払いですか？",
+ "portalq.waiting_n_one": "ポータルからの支払い {n} 件に回答が必要です：記録済みの支払いと同じですか、それとも別の支払いですか？"
 }
