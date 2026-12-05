@@ -1952,3 +1952,9 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "Só o telefone do proprietário pode fazer isso: o Mac só aceita dele, ou faça no Mac. Nada foi alterado.";
+
+/* Item 12: edits handed to the owner */
+"import.waiting.line" = "O dono decide quais manter. Até lá, elas ficam neste iPhone.";
+"import.decided.some" = "O dono manteve %1$d das suas alterações e não manteve %2$d: %3$@. Este iPhone agora mostra a cópia do Mac.";
+"import.other_mac.line" = "Este iPhone agora está pareado com outro Mac. Enviar para o dono dele?";
+"import.send" = "Enviar";

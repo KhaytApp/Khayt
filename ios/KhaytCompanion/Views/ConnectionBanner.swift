@@ -98,6 +98,15 @@ struct ConnectionBanner: View {
                           title: L10n.tr("connection.unreachable"), line: L10n.tr("connection.banner.unreachable"),
                           action: true)
                 }
+                // Item 12: edits handed to the owner (frames 339:3, 339:21, 339:40).
+                if api.heldForAnotherMac > 0 {
+                    anotherMacStrip
+                } else if api.heldForOwnerCount > 0 {
+                    strip(tint: KhaytDesign.note, loud: false,
+                          title: L10n.count("import.waiting", api.heldForOwnerCount),
+                          line: L10n.tr("import.waiting.line"), action: false)
+                }
+                if let decided = api.ownerDecided { notKeptStrip(decided) { api.ownerDecided = nil } }
                 if let note = api.notKeptOnMac { notKeptStrip(note) { api.dismissNotKept() } }
                 if api.savedNotShown { notKeptStrip(L10n.tr("route.saved_not_shown")) { api.savedNotShown = false } }
             }
@@ -166,6 +175,36 @@ struct ConnectionBanner: View {
     }
 
     private var pending: String { L10n.format("sync.pending", api.pendingCount) }
+
+    /// Edits held for a Mac this phone is no longer paired with (frame 339:40):
+    /// offered to this one's owner, never sent there unasked.
+    private var anotherMacStrip: some View {
+        HStack(spacing: 10) {
+            Circle().fill(KhaytDesign.attention).frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L10n.count("import.other_mac", api.heldForAnotherMac))
+                    .font(.khayt(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(KhaytDesign.attention)
+                Text(L10n.tr("import.other_mac.line"))
+                    .font(.khayt(11, relativeTo: .caption2))
+                    .foregroundStyle(KhaytDesign.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button(L10n.tr("import.send")) { Task { await api.sendHeldToThisMac() } }
+                .font(.khayt(12, .semibold, relativeTo: .caption))
+                .foregroundStyle(KhaytDesign.brand)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(KhaytDesign.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                .tapTarget()
+        }
+        .padding(.horizontal, KhaytDesign.pad)
+        .padding(.vertical, 7)
+        .background(KhaytDesign.attention.opacity(0.14))
+        .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+    }
 
     /// The paired Mac's name answers at a new address. Moving there asks the
     /// person for the PIN (no stored one is sent), so it waits for them — see `ConnectionHealth.followTheMac`.

@@ -642,13 +642,15 @@ struct SettingsMacPage: View {
         .confirmationDialog(L10n.tr("settings.unpair.title"), isPresented: $confirmUnpair, titleVisibility: .visible) {
             Button(Self.signOutLabel(unsent: unsentAtSignOut), role: .destructive) { api.unpair() }
         } message: {
-            Text(Self.signOutMessage(unsent: unsentAtSignOut))
+            Text(Self.signOutMessage(unsent: unsentAtSignOut, held: api.heldAtSignOut))
         }
         #if DEBUG
         .onAppear {
             // `-KhaytSignOutShot 3`: the dialog as it shows with 3 edits
             // unsent, for the screenshot against frame 330:22.
             let n = UserDefaults.standard.integer(forKey: "KhaytSignOutShot")
+            // `-KhaytSignOutHeldShot 2` with it: 2 of them with the owner (frame 339:60).
+            api.heldAtSignOut = UserDefaults.standard.integer(forKey: "KhaytSignOutHeldShot")
             if n > 0 { unsentAtSignOut = n; confirmUnpair = true }
         }
         #endif
@@ -767,10 +769,16 @@ struct SettingsMacPage: View {
         return L10n.count("settings.unpair.delete_n", unsent)
     }
 
-    static func signOutMessage(unsent: Int?) -> String {
+    static func signOutMessage(unsent: Int?, held: Int = 0) -> String {
         let what = L10n.tr("settings.unpair.footer")
         guard let unsent else { return what + "\n\n" + L10n.tr("settings.unpair.unsent_unknown") }
-        return unsent > 0 ? what + "\n\n" + L10n.count("settings.unpair.unsent", unsent) : what
+        return unsent > 0 ? what + "\n\n" + L10n.count("settings.unpair.unsent", unsent) + heldLine(held) : what
+    }
+
+    /// Of the edits a Sign out deletes, those handed to the owner on the Mac
+    /// and not decided yet (item 12, frame 339:60): their own line.
+    static func heldLine(_ held: Int) -> String {
+        held > 0 ? "\n" + L10n.count("settings.unpair.held", held) : ""
     }
 
     private func testConnection() async {
@@ -873,7 +881,7 @@ struct SettingsCloudPage: View {
         .confirmationDialog(L10n.tr("cloud.leave.title"), isPresented: $confirmLeave, titleVisibility: .visible) {
             Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }
         } message: {
-            Text(Self.leaveMessage(unsent: unsentAtLeave))
+            Text(Self.leaveMessage(unsent: unsentAtLeave, held: api.heldAtSignOut))
         }
         #if DEBUG
         .onAppear {
@@ -884,10 +892,10 @@ struct SettingsCloudPage: View {
         #endif
     }
 
-    static func leaveMessage(unsent: Int?) -> String {
+    static func leaveMessage(unsent: Int?, held: Int = 0) -> String {
         let what = L10n.tr("cloud.leave.message")
         guard let unsent else { return what + "\n\n" + L10n.tr("cloud.leave.unsent_unknown") }
-        return unsent > 0 ? what + "\n\n" + L10n.count("cloud.leave.unsent", unsent) : what
+        return unsent > 0 ? what + "\n\n" + L10n.count("cloud.leave.unsent", unsent) + SettingsMacPage.heldLine(held) : what
     }
 }
 

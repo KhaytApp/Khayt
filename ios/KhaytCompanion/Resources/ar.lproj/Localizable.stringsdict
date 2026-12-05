@@ -434,5 +434,125 @@
 			<string>%d تعديل على هذا الـ iPhone لم تصل إلى سحابة خيط بعد. تسجيل الخروج يحذفها. اضغط «مزامنة الآن» أولاً لإرسالها.</string>
 		</dict>
 	</dict>
+	<key>settings.unpair.held</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا شيء منها بانتظار قرار المالك على الماك.</string>
+			<key>one</key>
+			<string>واحد منها بانتظار قرار المالك على الماك.</string>
+			<key>two</key>
+			<string>اثنان منها بانتظار قرار المالك على الماك.</string>
+			<key>few</key>
+			<string>%d منها بانتظار قرار المالك على الماك.</string>
+			<key>many</key>
+			<string>%d منها بانتظار قرار المالك على الماك.</string>
+			<key>other</key>
+			<string>%d منها بانتظار قرار المالك على الماك.</string>
+		</dict>
+	</dict>
+	<key>import.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا تعديلات بانتظار المالك على الماك</string>
+			<key>one</key>
+			<string>تعديل واحد بانتظار المالك على الماك</string>
+			<key>two</key>
+			<string>تعديلان بانتظار المالك على الماك</string>
+			<key>few</key>
+			<string>%d تعديلات بانتظار المالك على الماك</string>
+			<key>many</key>
+			<string>%d تعديلاً بانتظار المالك على الماك</string>
+			<key>other</key>
+			<string>%d تعديل بانتظار المالك على الماك</string>
+		</dict>
+	</dict>
+	<key>import.decided.all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لم يكن هناك ما يقرره المالك.</string>
+			<key>one</key>
+			<string>أبقى المالك على تعديلك. يعرض هذا الـ iPhone الآن نسخة الماك.</string>
+			<key>two</key>
+			<string>أبقى المالك على تعديليك. يعرض هذا الـ iPhone الآن نسخة الماك.</string>
+			<key>few</key>
+			<string>أبقى المالك على تعديلاتك الـ %d. يعرض هذا الـ iPhone الآن نسخة الماك.</string>
+			<key>many</key>
+			<string>أبقى المالك على تعديلاتك الـ %d. يعرض هذا الـ iPhone الآن نسخة الماك.</string>
+			<key>other</key>
+			<string>أبقى المالك على تعديلاتك الـ %d. يعرض هذا الـ iPhone الآن نسخة الماك.</string>
+		</dict>
+	</dict>
+	<key>import.could_not_apply</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string></string>
+			<key>one</key>
+			<string>تعذّر تطبيق تعديل واحد على الماك، ونسختك محفوظة لدى المالك هناك.</string>
+			<key>two</key>
+			<string>تعذّر تطبيق تعديلين على الماك، ونسختك محفوظة لدى المالك هناك.</string>
+			<key>few</key>
+			<string>تعذّر تطبيق %d تعديلات على الماك، ونسختك محفوظة لدى المالك هناك.</string>
+			<key>many</key>
+			<string>تعذّر تطبيق %d تعديلاً على الماك، ونسختك محفوظة لدى المالك هناك.</string>
+			<key>other</key>
+			<string>تعذّر تطبيق %d تعديل على الماك، ونسختك محفوظة لدى المالك هناك.</string>
+		</dict>
+	</dict>
+	<key>import.other_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا تعديلات كانت بانتظار ماك آخر</string>
+			<key>one</key>
+			<string>تعديل واحد كان بانتظار ماك آخر</string>
+			<key>two</key>
+			<string>تعديلان كانا بانتظار ماك آخر</string>
+			<key>few</key>
+			<string>%d تعديلات كانت بانتظار ماك آخر</string>
+			<key>many</key>
+			<string>%d تعديلاً كانت بانتظار ماك آخر</string>
+			<key>other</key>
+			<string>%d تعديل كانت بانتظار ماك آخر</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

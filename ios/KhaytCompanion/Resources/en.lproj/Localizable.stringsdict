@@ -290,5 +290,85 @@
 			<string>%d changes on this phone haven’t reached Khayt Cloud yet. Signing out deletes them. Tap Sync now first to send them.</string>
 		</dict>
 	</dict>
+	<key>settings.unpair.held</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 of them is waiting for the owner to decide on the Mac.</string>
+			<key>other</key>
+			<string>%d of them are waiting for the owner to decide on the Mac.</string>
+		</dict>
+	</dict>
+	<key>import.waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change is waiting for the owner on the Mac</string>
+			<key>other</key>
+			<string>%d changes are waiting for the owner on the Mac</string>
+		</dict>
+	</dict>
+	<key>import.decided.all</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>The owner kept your change. This phone now shows the Mac’s copy.</string>
+			<key>other</key>
+			<string>The owner kept your %d changes. This phone now shows the Mac’s copy.</string>
+		</dict>
+	</dict>
+	<key>import.could_not_apply</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 couldn’t be applied on the Mac; the owner has your version there.</string>
+			<key>other</key>
+			<string>%d couldn’t be applied on the Mac; the owner has your version there.</string>
+		</dict>
+	</dict>
+	<key>import.other_mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change was waiting for another Mac</string>
+			<key>other</key>
+			<string>%d changes were waiting for another Mac</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

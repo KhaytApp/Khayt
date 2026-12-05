@@ -295,6 +295,9 @@ struct CloudSync {
         for _ in 1...3 {
             let local = try book.read()
             let attempt = try await engine.foldDeltas(base: local, deltas: forBook)
+            // An edit handed to the owner (item 12) stays as this phone has
+            // it: the cloud's copy does not outrank what the owner has not seen.
+            let kept = ImportHold.keep(attempt.store, local: local, held: try ImportHold.read(book))
             // This phone's unsent edits that the cloud's newer copy replaced in
             // the fold. With no baseline, only those noted as edited (N1).
             var replaced: Set<String> = []
@@ -302,11 +305,11 @@ struct CloudSync {
             if only?.isEmpty != true {
                 let outbox = try await BookReader.outbox(engine, local: local, server: before)
                 if !outbox.isEmpty {
-                    replaced = BookReader.notKeptKeys(outbox, baseline: before, result: attempt.store, only: only)
+                    replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
                 }
             }
             // A change carries the whole record, file paths and all: off again.
-            if try book.swap(from: local, to: BookScope.trimmed(attempt.store)) {
+            if try book.swap(from: local, to: BookScope.trimmed(kept)) {
                 // …and into the baseline, so none of it reads as pending.
                 if let seen { try book.replaceBaseline(with: seen) }
                 folded = attempt; lost = replaced; break
@@ -402,7 +405,9 @@ struct CloudSync {
             guard let baseline = book.baseline() else { return (s, .nothingToSend) }
             // Measured from a snapshot, and that snapshot is what `markSynced`
             // records as sent: an edit made during the send stays pending.
-            let measured = try book.read()
+            // Held for the owner (item 12): measured as the baseline has them,
+            // so the cloud never carries them and `markSynced` keeps them pending.
+            let measured = ImportHold.sendable(try book.read(), baseline: baseline, held: try ImportHold.read(book))
             let outbox = try await BookReader.outbox(engine, local: measured, server: baseline)
             guard !outbox.isEmpty else { return (s, .nothingToSend) }
             guard let base = s.seenRev else { return (s, .needsTheMac) }

@@ -1,0 +1,487 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// Item 12, "import once" (design rev 4 §2): a manager's or operator's edits
+/// the Mac refuses (403 `book:write`) are handed to the owner ONCE, and held.
+///
+/// Dev Hub's rule, pinned here: no held change is ever dropped or overwritten
+/// on the phone until the Mac has confirmed it was cleared for that exact key,
+/// across sends, pulls, app restarts and re-pairing. Only Sign out and Unpair,
+/// confirmed with the held edits counted on their own line, wipe them.
+@MainActor
+final class ImportHoldTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var settings: ConnectionSettings?
+    private var saved: (String, Int, String, Bool, Bool, Bool, String?, String)?
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory
+            .appending(path: "import-hold-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        OwnerMac.reset()
+        CompanionBook.editsRefused = nil
+        L10n.setLanguage(.en)
+    }
+
+    override func tearDownWithError() throws {
+        if let saved, let s = settings {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole, s.macIdentityKey) = saved
+        }
+        L10n.setLanguage(.system)
+        OwnerMac.reset()
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    private func client(role: String = "manager", mac: String = "mac-A") -> KhaytAPIClient {
+        let s = settings ?? ConnectionSettings()
+        if settings == nil {
+            settings = s
+            saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole, s.macIdentityKey)
+        }
+        s.host = OwnerMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.pairedByCode = true; s.deviceRole = role
+        s.macIdentityKey = mac
+        let api = KhaytAPIClient(settings: s, protocols: [OwnerMac.self], book: book)
+        api.setCloudForTesting(nil)
+        return api
+    }
+
+    private static func person(_ id: String, _ name: String, notes: String, rev: Double) -> JSONValue {
+        .object(["id": .string(id), "name": .string(name), "notes": .string(notes), "rev": .number(rev)])
+    }
+
+    /// Sara and Omar from the Mac (rev 1), both edited on this phone.
+    private func phoneWithEdits() throws {
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR")]),
+            "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1),
+                               Self.person("C-2", "Omar", notes: "blue", rev: 1)]),
+        ], scope: nil)
+        try book.updateRecord(collection: "clients", id: "C-1") { $0["notes"] = .string("phone") }
+        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+    }
+
+    private func macHolds(_ people: [JSONValue]) throws {
+        let store: [String: JSONValue] = ["settings": .object(["currency": .string("SAR")]), "clients": .array(people)]
+        let taken = BookScope.take(from: store)
+        OwnerMac.store = try JSONEncoder().encode(OwnerPull(whole: false, scope: taken.taken, store: taken.store))
+    }
+
+    private func notes(_ id: String) throws -> JSONValue? { ImportHold.row(try book.read(), "clients/" + id)?["notes"] }
+
+    /// Hand the two edits over: the Mac refuses the send, takes the request.
+    private func handedOver(_ api: KhaytAPIClient) async throws -> String {
+        OwnerMac.deltas = [(403, #"{"error":"forbidden","reason":"role-scope","required":"book:write"}"#)]
+        _ = try await api.sendPendingChanges()
+        let held = try ImportHold.read(book)
+        XCTAssertEqual(held.count, 1)
+        return held.first?.requestId ?? ""
+    }
+
+    // MARK: - The handoff
+
+    func testRefusedEditsAreHandedToTheOwnerOnceAndNeverSentAgain() async throws {
+        try phoneWithEdits()
+        let api = client()
+        let id = try await handedOver(api)
+        XCTAssertEqual(OwnerMac.posts.count, 1, "one request")
+        let post = try XCTUnwrap(OwnerMac.posts.first)
+        XCTAssertEqual(post.idempotencyKey, id, "the request id is the Idempotency-Key")
+        guard case .object(let body) = post.body, case .object(let digests)? = body["digests"],
+              case .array(let deltas)? = body["deltas"], case .object(let names)? = body["names"] else {
+            return XCTFail("body shape")
+        }
+        XCTAssertEqual(Set(digests.keys), ["clients:C-1", "clients:C-2"], "wire keys are collection:id")
+        XCTAssertEqual(deltas.count, 2)
+        XCTAssertEqual(names["clients:C-1"], .string("Sara"))
+        XCTAssertEqual(body["requestId"], .string(id))
+        XCTAssertTrue(try ImportHold.read(book).first?.accepted == true, "202: the Mac holds it")
+        XCTAssertEqual(api.pendingCount, 0, "nothing waits to be SENT")
+        XCTAssertEqual(api.heldForOwnerCount, 2, "both wait for the owner")
+        XCTAssertNil(api.macRefused, "handed over, not refused in a loop")
+
+        // The next send carries nothing held: the Mac's delta route is not asked again.
+        let before = OwnerMac.deltaPosts
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(OwnerMac.deltaPosts, before)
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+    }
+
+    /// The Mac's book changed under a held edit: the pull does not replace it.
+    func testAPullNeverOverwritesAHeldEdit() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        // Newer on the Mac by every measure a fold weighs: rev and clock.
+        var sara = ["id": JSONValue.string("C-1"), "name": .string("Sara"), "notes": .string("paid on the Mac"),
+                    "rev": .number(9), "updatedAt": .string("2099-01-01T00:00:00.000Z")]
+        sara["clientSince"] = .string("2026-01-01")
+        try macHolds([.object(sara), Self.person("C-2", "Omar", notes: "blue", rev: 1)])
+        _ = try await api.pullBook(into: book)
+        XCTAssertEqual(try notes("C-1"), .string("phone"), "the owner has not decided: the phone's edit stays")
+        XCTAssertEqual(try notes("C-2"), .string("phone"))
+        XCTAssertEqual(api.heldForOwnerCount, 2)
+        // And a send after that pull still carries neither.
+        let before = OwnerMac.deltaPosts
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(OwnerMac.deltaPosts, before)
+    }
+
+    /// Relaunched, and paired again with the same Mac: still held, still unsent.
+    func testHeldEditsSurviveARestartAndRePairing() async throws {
+        try phoneWithEdits()
+        _ = try await handedOver(client())
+        // A new client over the same book: what a relaunch is.
+        let relaunched = client()
+        await relaunched.refreshHeld()
+        XCTAssertEqual(relaunched.heldForOwnerCount, 2)
+        // Paired again with the same Mac (a new PIN typed): the PIN change
+        // clears the identity key until the Mac proves itself again.
+        settings?.pin = "87654321"
+        settings?.macIdentityKey = "mac-A"
+        await relaunched.settleWithOwner()
+        XCTAssertEqual(try ImportHold.read(book).count, 1)
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+        XCTAssertEqual(relaunched.heldForAnotherMac, 0, "the same Mac")
+    }
+
+    // MARK: - The decision
+
+    func testADecisionClearsTheNamedKeysAndIsForgottenOnlyWhenTheMacConfirms() async throws {
+        try phoneWithEdits()
+        let api = client()
+        let id = try await handedOver(api)
+        // Omar is edited AGAIN after the handover: a new edit, not the one decided.
+        try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone again") }
+        try macHolds([Self.person("C-1", "Sara", notes: "phone", rev: 2),
+                      Self.person("C-2", "Omar", notes: "blue", rev: 1)])
+        OwnerMac.decision = #"{"status":"decided","taken":["clients:C-1"],"declined":["clients:C-2"],"stale":[],"couldNotApply":[],"decidedAt":"2026-12-05T12:00:00.000Z"}"#
+        OwnerMac.deleteStatus = 500
+        await api.settleWithOwner()
+        XCTAssertEqual(try notes("C-1"), .string("phone"), "taken: the Mac's copy, which is the phone's edit")
+        XCTAssertEqual(try notes("C-2"), .string("phone again"), "edited again since: the new edit stays")
+        var held = try ImportHold.read(book)
+        XCTAssertEqual(held.count, 1, "the Mac has not confirmed: the stub stays")
+        XCTAssertEqual(held.first?.clearedHere, true)
+        XCTAssertEqual(OwnerMac.deletes, [id])
+        XCTAssertEqual(api.heldForOwnerCount, 0)
+        XCTAssertEqual(api.ownerDecided, L10n.format("import.decided.some", 1, 1, "Omar"))
+
+        OwnerMac.deleteStatus = 204
+        await api.settleWithOwner()
+        held = try ImportHold.read(book)
+        XCTAssertTrue(held.isEmpty, "confirmed: forgotten")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ImportHold.url(book).path))
+    }
+
+    /// couldNotApply: the owner ticked it and the Mac's own rule refused it.
+    /// Cleared like the rest (design §2.4; the Mac keeps this phone's copy as
+    /// a sync loss the owner has seen), and NOT sent again: the same rule
+    /// would refuse it again.
+    func testCouldNotApplyIsClearedAndNotSentAgain() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        try macHolds([Self.person("C-1", "Sara", notes: "blue", rev: 1),
+                      Self.person("C-2", "Omar", notes: "phone", rev: 2)])
+        OwnerMac.decision = #"{"status":"decided","taken":["clients:C-2"],"declined":[],"stale":[],"couldNotApply":["clients:C-1"],"decidedAt":"2026-12-05T12:00:00.000Z"}"#
+        await api.settleWithOwner()
+        XCTAssertEqual(try notes("C-1"), .string("blue"), "the Mac's copy")
+        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0, "nothing to send again")
+        XCTAssertEqual(api.ownerDecided,
+                       L10n.count("import.decided.all", 1) + " " + L10n.count("import.could_not_apply", 1))
+    }
+
+    /// A role without `import:write` (403): withdrawn, pending, said.
+    func testARoleWithoutTheScopeLeavesTheEditsPending() async throws {
+        try phoneWithEdits()
+        OwnerMac.postStatus = 403
+        let api = client(role: "viewer")
+        OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
+        _ = try await api.sendPendingChanges()
+        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+    }
+
+    /// A decision naming a key the request never held is not a decision.
+    func testADecisionNamingAnUnknownKeyClearsNothing() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        OwnerMac.decision = #"{"status":"decided","taken":["clients:C-1","clients:C-9"],"declined":["clients:C-2"],"stale":[],"couldNotApply":[]}"#
+        await api.settleWithOwner()
+        XCTAssertEqual(try ImportHold.read(book).first?.clearedHere, false)
+        XCTAssertEqual(api.heldForOwnerCount, 2)
+        XCTAssertTrue(OwnerMac.deletes.isEmpty)
+    }
+
+    /// The Mac lost the request (404): sent again, same id.
+    func testAnUnknownRequestIsSentAgain() async throws {
+        try phoneWithEdits()
+        let api = client()
+        let id = try await handedOver(api)
+        OwnerMac.getStatus = 404
+        await api.settleWithOwner()
+        XCTAssertEqual(OwnerMac.posts.count, 2)
+        XCTAssertEqual(OwnerMac.posts.last?.idempotencyKey, id)
+        XCTAssertEqual(api.heldForOwnerCount, 2)
+    }
+
+    /// A Mac without the route: withdrawn, the edits pending as before and
+    /// said, never dropped.
+    func testAMacWithoutTheRouteLeavesTheEditsPending() async throws {
+        try phoneWithEdits()
+        OwnerMac.postStatus = 404
+        let api = client()
+        OwnerMac.deltas = [(403, #"{"reason":"role-scope","required":"book:write"}"#)]
+        _ = try await api.sendPendingChanges()
+        XCTAssertTrue(try ImportHold.read(book).isEmpty)
+        XCTAssertEqual(api.pendingCount, 2)
+        XCTAssertEqual(api.macRefused, L10n.tr("role.needs_owner_phone"))
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+    }
+
+    // MARK: - The ways out
+
+    /// Paired with a different Mac: held, offered, and sent only when asked.
+    func testADifferentMacIsOfferedTheEditsNotSentThemUnasked() async throws {
+        try phoneWithEdits()
+        _ = try await handedOver(client())
+        let api = client(mac: "mac-B")
+        OwnerMac.posts = []
+        await api.settleWithOwner()
+        XCTAssertEqual(api.heldForAnotherMac, 2)
+        XCTAssertTrue(OwnerMac.posts.isEmpty, "never sent to another Mac unasked")
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+        await api.sendHeldToThisMac()
+        XCTAssertEqual(OwnerMac.posts.count, 1)
+        XCTAssertEqual(api.heldForAnotherMac, 0)
+        XCTAssertEqual(try ImportHold.read(book).first?.macIdentityKey, "mac-B")
+    }
+
+    /// A floor phone keeps its book while anything is held, even with
+    /// nothing pending to send.
+    func testAFloorPhoneKeepsItsBookWhileEditsAreHeld() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        settings?.deviceRole = "operator"
+        api.followRole()
+        XCTAssertTrue(book.exists, "held edits are this person's work")
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+    }
+
+    /// The Mac removed this phone (401): nothing held is touched.
+    func testARemovedDeviceDropsNothing() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        OwnerMac.getStatus = 401
+        await api.settleWithOwner()
+        XCTAssertEqual(try ImportHold.read(book).count, 1)
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+    }
+
+    /// Sign out counts the held edits, on their own line; confirmed, it wipes them.
+    func testSignOutCountsHeldEditsAndWipesThemOnlyWhenConfirmed() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        // Sara edited again (the same record: one change), Lina added (a new one).
+        try book.updateRecord(collection: "clients", id: "C-1") { $0["name"] = .string("Sara A.") }
+        try book.appendRecord(collection: "clients", record: ["id": .string("C-3"), "name": .string("Lina")])
+        let n = await api.unsentBeforeSignOut()
+        XCTAssertEqual(n, 3, "Sara, Omar (held) and Lina, each once")
+        XCTAssertEqual(api.heldAtSignOut, 2)
+        let message = SettingsMacPage.signOutMessage(unsent: n, held: api.heldAtSignOut)
+        XCTAssertTrue(message.contains(L10n.count("settings.unpair.held", 2)))
+        XCTAssertEqual(SettingsMacPage.signOutLabel(unsent: n), L10n.count("settings.unpair.delete_n", 3))
+        // Nothing is wiped until the person confirms.
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ImportHold.url(book).path))
+        book.forget()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ImportHold.url(book).path), "confirmed Sign out wipes them")
+    }
+
+    /// An unreadable hold file is not "nothing held": sends and pulls fail
+    /// rather than release the edits, and Sign out cannot count it.
+    func testAnUnreadableHoldFileReleasesNothing() async throws {
+        try phoneWithEdits()
+        let api = client()
+        _ = try await handedOver(api)
+        try Data("not json".utf8).write(to: ImportHold.url(book))
+        let before = OwnerMac.deltaPosts
+        do { _ = try await api.sendPendingChanges(); XCTFail("must not send past an unreadable hold") } catch {}
+        XCTAssertEqual(OwnerMac.deltaPosts, before)
+        let n = await api.unsentBeforeSignOut()
+        XCTAssertNil(n, "unknown, not zero")
+    }
+
+    // MARK: - Through Khayt Cloud
+
+    /// A phone allowed to push to the cloud (the owner's role) with an edit
+    /// held for the owner: the push carries nothing held (the second layer
+    /// after #3035), and a newer cloud copy does not replace it.
+    private func cloudPhone() throws -> (KhaytAPIClient, CloudSyncTests.FakeCloud) {
+        try phoneWithEdits()
+        let api = client(role: "owner")
+        // C-1 handed over as the phone has it.
+        let digest = try XCTUnwrap(ImportHold.digest(try book.read(), "clients/C-1"))
+        try ImportHold.write([ImportHold.Request(requestId: "r1", body: .object(["digests": .object(["clients:C-1": .string(digest)])]),
+                                                 macIdentityKey: "mac-A", sentAt: Date(), accepted: true,
+                                                 decision: nil, clearedHere: false)], to: book)
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        let cloud = CloudSyncTests.FakeCloud(dek: key)
+        try cloud.setBase(["settings": .object(["currency": .string("SAR")]),
+                           "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1),
+                                              Self.person("C-2", "Omar", notes: "blue", rev: 1)])], rev: 1)
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: "owner", seenRev: nil))
+        api.cloudFetchForTesting = { try cloud.answer($0) }
+        return (api, cloud)
+    }
+
+    func testACloudPushCarriesNoHeldEdit() async throws {
+        let (api, cloud) = try cloudPhone()
+        defer { api.setCloudForTesting(nil) }
+        _ = await api.syncThroughCloud()
+        let pushed = cloud.requests.filter { $0.httpMethod == "POST" && ($0.url?.path.hasSuffix("/deltas") ?? false) }
+        XCTAssertEqual(pushed.count, 1, "Omar's edit goes up")
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 0)
+        XCTAssertEqual(api.heldForOwnerCount, 1, "Sara's stays held, not marked sent")
+        // Still held after the push: the baseline did not move past it.
+        let baseline = try XCTUnwrap(book.baseline())
+        XCTAssertEqual(ImportHold.row(baseline, "clients/C-1")?["notes"], .string("blue"))
+    }
+
+    func testACloudPullNeverOverwritesAHeldEdit() async throws {
+        let (api, cloud) = try cloudPhone()
+        defer { api.setCloudForTesting(nil) }
+        // A first round: the base, so the next one folds the chain (a warm pull).
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+        try cloud.append(["deltas": .array([.object(["collection": .string("clients"), "record": .object([
+            "id": .string("C-1"), "name": .string("Sara"), "notes": .string("cloud"), "rev": .number(9),
+            "updatedAt": .string("2099-01-01T00:00:00.000Z")])])]),
+                          "tombstones": .array([]), "cursor": .object(["rev": .number(0), "ts": .string("")])])
+        _ = await api.syncThroughCloud()
+        XCTAssertEqual(try notes("C-1"), .string("phone"), "the owner has not decided")
+    }
+
+    // MARK: - Pure rules
+
+    func testRequestsFollowTheSharedSplitAndFingerprint() throws {
+        let local: [String: JSONValue] = ["clients": .array([
+            .object(["id": .string("b"), "name": .string("\u{202E}Bee"), "rev": .number(1)]),
+            .object(["id": .string("a"), "name": .string("Ay"), "rev": .number(1)]),
+        ])]
+        let outbox = KhaytEngine.Outbox(deltas: [
+            .object(["collection": .string("clients"), "record": .object(["id": .string("b"), "name": .string("\u{202E}Bee"), "rev": .number(1)])]),
+            .object(["collection": .string("clients"), "record": .object(["id": .string("a"), "name": .string("Ay"), "rev": .number(1)])]),
+        ], tombstones: [.object(["collection": .string("clients"), "id": .string("z")])], cursor: .null, settingsDiffer: false)
+        var n = 0
+        let requests = ImportHold.requests(outbox: outbox, baseRevs: ["clients/a": 1], local: local,
+                                           measuredAt: Date(timeIntervalSince1970: 0), newId: { n += 1; return "r\(n)" })
+        XCTAssertEqual(requests.count, 1)
+        let r = try XCTUnwrap(requests.first)
+        guard case .object(let d)? = r["digests"], case .object(let names)? = r["names"],
+              case .array(let deltas)? = r["deltas"], case .object(let revs)? = r["baseRevs"] else { return XCTFail() }
+        XCTAssertEqual(d["clients:z"], .string(ImportHold.tombstoneDigest))
+        XCTAssertEqual(d["clients:a"], .string(ImportOnce.fingerprint(["id": .string("a"), "name": .string("Ay"), "rev": .number(1)])))
+        XCTAssertEqual(names["clients:b"], .string("Bee"), "bidi controls stripped")
+        XCTAssertEqual(revs["clients:a"], .number(1))
+        // UTF-16 key order, as `splitKeys` sorts.
+        let ids: [JSONValue] = deltas.compactMap {
+            guard case .object(let o) = $0, case .object(let rec)? = o["record"] else { return nil }
+            return rec["id"]
+        }
+        XCTAssertEqual(ids, [JSONValue.string("a"), .string("b")])
+    }
+
+    func testSendableKeepsAFrozenKeyAtTheBaselineAndKeepPutsItBack() {
+        let baseline: [String: JSONValue] = ["clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1)])]
+        let local: [String: JSONValue] = ["clients": .array([Self.person("C-1", "Sara", notes: "phone", rev: 1)])]
+        let request = ImportHold.Request(requestId: "r", body: .object(["digests": .object([
+            "clients:C-1": .string(ImportOnce.fingerprint(["id": .string("C-1"), "name": .string("Sara"), "notes": .string("phone"), "rev": .number(1)]))])]),
+            macIdentityKey: nil, sentAt: Date(), accepted: true, decision: nil, clearedHere: false)
+        XCTAssertEqual(ImportHold.sendable(local, baseline: baseline, held: [request]), baseline)
+        let upstream: [String: JSONValue] = ["clients": .array([Self.person("C-1", "Sara", notes: "mac", rev: 2)])]
+        XCTAssertEqual(ImportHold.keep(upstream, local: local, held: [request]), local)
+        // Edited again since: no longer frozen, sent like any edit.
+        let again: [String: JSONValue] = ["clients": .array([Self.person("C-1", "Sara", notes: "again", rev: 1)])]
+        XCTAssertEqual(ImportHold.sendable(again, baseline: baseline, held: [request]), again)
+    }
+}
+
+private struct OwnerPull: Encodable {
+    let whole: Bool
+    let scope: BookScope.Taken
+    let store: [String: JSONValue]
+}
+
+/// The owner's Mac: the delta route refuses (403), the import route takes requests.
+final class OwnerMac: URLProtocol, @unchecked Sendable {
+    struct Post { let idempotencyKey: String?; let body: JSONValue? }
+    static let host = "khayt-owner.invalid"
+    nonisolated(unsafe) static var store: Data?
+    nonisolated(unsafe) static var deltas: [(Int, String)] = []
+    nonisolated(unsafe) static var deltaPosts = 0
+    nonisolated(unsafe) static var posts: [Post] = []
+    nonisolated(unsafe) static var postStatus = 202
+    nonisolated(unsafe) static var getStatus = 200
+    nonisolated(unsafe) static var decision: String?
+    nonisolated(unsafe) static var deleteStatus = 204
+    nonisolated(unsafe) static var deletes: [String] = []
+    static func reset() {
+        store = nil; deltas = []; deltaPosts = 0; posts = []; postStatus = 202; getStatus = 200
+        decision = nil; deleteStatus = 204; deletes = []
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        var status = 404, body = Data(#"{"error":"Not found"}"#.utf8)
+        let path = request.url?.path ?? ""
+        let prefix = KhaytAPIClient.importRequestPath + "/"
+        if path == "/api/store", let store = Self.store {
+            status = 200; body = store
+        } else if path == "/api/store/deltas" {
+            Self.deltaPosts += 1
+            let (s, b) = Self.deltas.isEmpty ? (200, #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#) : Self.deltas.removeFirst()
+            status = s; body = Data(b.utf8)
+        } else if path == KhaytAPIClient.importRequestPath, request.httpMethod == "POST" {
+            let data = Self.bodyData(request)
+            Self.posts.append(Post(idempotencyKey: request.value(forHTTPHeaderField: "Idempotency-Key"),
+                                   body: try? JSONDecoder().decode(JSONValue.self, from: data)))
+            status = Self.postStatus; body = Data(#"{"status":"waiting"}"#.utf8)
+        } else if path.hasPrefix(prefix), request.httpMethod == "GET" {
+            status = Self.getStatus
+            body = Data((Self.getStatus == 200 ? (Self.decision ?? #"{"status":"waiting"}"#) : #"{"error":"x"}"#).utf8)
+        } else if path.hasPrefix(prefix), request.httpMethod == "DELETE" {
+            Self.deletes.append(String(path.dropFirst(prefix.count)))
+            status = Self.deleteStatus; body = Data()
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func bodyData(_ request: URLRequest) -> Data {
+        if let d = request.httpBody { return d }
+        guard let stream = request.httpBodyStream else { return Data() }
+        stream.open(); defer { stream.close() }
+        var data = Data(), buf = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+        return data
+    }
+}

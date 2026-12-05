@@ -168,11 +168,15 @@ actor BookReader {
         // otherwise be missing from `merged`, and gone. See `CompanionBook.swap`.
         for _ in 1...3 {
             let local = try book.read()
+            let held = try ImportHold.read(book)
             var merged = upstream
             let outbox = try await Self.outbox(engine(), local: local, server: baseline)
             if !outbox.isEmpty {
                 merged = try await engine().foldDeltas(base: upstream, deltas: [outbox.wire]).store
             }
+            // An edit handed to the owner stays as this phone has it, whatever
+            // the Mac's copy now says, until the owner's decision clears it.
+            merged = ImportHold.keep(merged, local: local, held: held)
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
             let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
@@ -651,7 +655,9 @@ actor BookReader {
     func pendingSnapshot() async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
                                              baseRevs: [String: Double])? {
         guard let baseline = book.baseline() else { return nil }
-        let local = try book.read()
+        // Held for the owner (item 12): measured as the baseline has them, so
+        // they are never sent and `markSynced` never moves past them.
+        let local = ImportHold.sendable(try book.read(), baseline: baseline, held: try ImportHold.read(book))
         let outbox = try await Self.outbox(engine(), local: local, server: baseline)
         let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
         book.writeBaseRevs(revs)
