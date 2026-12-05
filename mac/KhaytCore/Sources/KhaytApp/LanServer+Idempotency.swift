@@ -176,6 +176,9 @@ final class LanIdempotencyStore {
 }
 
 extension LanServer {
+    /// Set by a route on an answer the Idempotency-Key must not keep; never sent.
+    nonisolated static let notKeptHeader = "X-Khayt-Not-Kept"
+
 
     nonisolated static let idempotentPaths: Set<String> = ["/api/orders", "/api/inventory", "/api/waste", "/api/expense"]
 
@@ -273,8 +276,10 @@ extension LanServer {
             again.headers["Idempotency-Replayed"] = "true"
             return again
         case .run:
-            let answer = await handler()
-            if answer.status >= 500 {
+            var answer = await handler()
+            // Never kept: a server failure, or an answer its route marks as one
+            // the next try must ask again (`notKeptHeader`, stripped here).
+            if answer.status >= 500 || answer.headers.removeValue(forKey: Self.notKeptHeader) != nil {
                 idempotency.abort(id)
             } else {
                 idempotency.finish(id, answer, now: host.now())

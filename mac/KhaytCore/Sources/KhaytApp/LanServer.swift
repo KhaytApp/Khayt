@@ -1803,7 +1803,12 @@ final class LanServer {
             }
             return await once(request, path: path) {
                 let (status, body) = await host.addExpense!(request.body)
-                return .json(status, body)
+                var answer = Response.json(status, body)
+                // A refusal (a filed return, a lost setting) is NOT kept against the
+                // key: the phone keeps its key, and a kept 409 would answer the same
+                // draft for 48 h after the owner fixed the cause (#3006 read).
+                if status == 409 { answer.headers[Self.notKeptHeader] = "1" }
+                return answer
             }
 
         case (_, true) where host.libraryThumb != nil && Self.libraryPath(path)?.action == "thumb":
