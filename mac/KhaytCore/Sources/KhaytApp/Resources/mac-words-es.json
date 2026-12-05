@@ -4467,6 +4467,8 @@
  "mac.inv_credit_up_to": "{title} (hasta {amount})",
  "mac.plg_sends_key": "Tu {name} (la clave en sí nunca se muestra)",
  "mac.plg_what_unavailable": "Los detalles de este conector no están disponibles ahora.",
+ "mac.plg_awaiting_yes_one": "{n} evento de conector espera el OK de este Mac",
+ "mac.plg_awaiting_yes": "{n} eventos de conector esperan el OK de este Mac",
  "mac.lh_not_dups": "No son duplicados",
  "mac.lh_dups_after_all": "Sí son duplicados",
  "mac.lh_said_not_dups": "Dijiste que no son duplicados",

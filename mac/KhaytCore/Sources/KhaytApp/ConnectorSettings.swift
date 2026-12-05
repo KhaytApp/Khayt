@@ -20,6 +20,10 @@ struct ConnectorSettings: View {
     @State private var removing: ConnectorRow?
     /// The installed connector whose "What it sends" is open.
     @State private var whatItSends: ConnectorRow?
+    /// Connectors this Mac has not confirmed (v1.1, gap 3), and the one whose
+    /// Confirm… is open.
+    @State private var unconfirmed: Set<String> = []
+    @State private var confirming: ConnectorRow?
     /// Settings being typed, per connector: key → text ("true"/"" for a box).
     @State private var drafts: [String: [String: String]] = [:]
     /// The update sheet, opened only from Review update.
@@ -77,6 +81,11 @@ struct ConnectorSettings: View {
                 }
             }
         }
+        .shopSheet(item: $confirming) { row in
+            if let entry = shop.anyConnectorEntry(row.id) {
+                ConnectorFirstSendSheet(shop: shop, entry: entry, name: row.name, send: nil)
+            }
+        }
         .shopSheet(item: $whatItSends) { row in
             ConnectorWhatItSendsSheet(shop: shop, entry: shop.anyConnectorEntry(row.id), name: row.name, id: row.id)
         }
@@ -111,6 +120,20 @@ struct ConnectorSettings: View {
             if row.dev {
                 Label(shop.words.callIt("plg.dev_badge"), systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Khayt.attention)
+            }
+            // Not confirmed on this Mac yet (v1.1, Figma 283:221 E): nothing
+            // leaves it, events wait — and one press confirms.
+            if unconfirmed.contains(row.id), row.state == "on" {
+                HStack(spacing: 10) {
+                    Text(shop.words.callIt("plg.hold_row"))
+                        .font(.caption.weight(.medium)).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(shop.words.callIt("plg.hold_confirm")) { confirming = row }
+                        .controlSize(.small)
+                }
+                .padding(8)
+                .background(Khayt.recessed, in: RoundedRectangle(cornerRadius: 8))
             }
             // When it last sent from this Mac, and what it sends, read-only
             // (v1.1, Figma 283:221 C/D).
@@ -269,7 +292,15 @@ struct ConnectorSettings: View {
         return await shop.offerConnector(data, dev: dev)
     }
 
-    private func reload() async { rows = await shop.connectorRows() }
+    private func reload() async {
+        rows = await shop.connectorRows()
+        var waiting = Set<String>()
+        for row in rows {
+            guard let entry = shop.anyConnectorEntry(row.id), !(await shop.connectorConfirmed(entry)) else { continue }
+            waiting.insert(row.id)
+        }
+        unconfirmed = waiting
+    }
 }
 
 /// What a connector will send, and where, before it is installed: one row per
@@ -393,7 +424,8 @@ struct ConnectorFailedEvents: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.event + " · " + item.orderId).font(.caption)
-                                Text(item.message.isEmpty ? shop.words.callIt("plg.failed_nomsg") : item.message)
+                                Text(item.message.isEmpty ? shop.words.callIt("plg.failed_nomsg")
+                                     : item.message == "not_confirmed" ? shop.words.callIt("plg.not_confirmed_failed") : item.message)
                                     .font(.caption).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }

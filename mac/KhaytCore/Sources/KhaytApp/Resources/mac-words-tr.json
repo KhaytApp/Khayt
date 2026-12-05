@@ -4467,6 +4467,8 @@
  "mac.inv_credit_up_to": "{title} ({amount} tutarına kadar)",
  "mac.plg_sends_key": "{name} anahtarınız (anahtarın kendisi asla gösterilmez)",
  "mac.plg_what_unavailable": "Bu bağlayıcının ayrıntıları şu anda kullanılamıyor.",
+ "mac.plg_awaiting_yes_one": "{n} bağlayıcı olayı bu Mac'in onayını bekliyor",
+ "mac.plg_awaiting_yes": "{n} bağlayıcı olayı bu Mac'in onayını bekliyor",
  "mac.lh_not_dups": "Kopya değil",
  "mac.lh_dups_after_all": "Aslında kopya",
  "mac.lh_said_not_dups": "Bunların kopya olmadığını söylediniz",

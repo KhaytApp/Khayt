@@ -197,6 +197,12 @@
 
   /* ── THE STATE BESIDE THE ENTRIES ─────────────────────────────────────── */
 
+  /** `{ grantedAt }` from an entry's `ext`, for a Revert snapshot; {} without one. */
+  function grantedAtOf(entry) {
+    const at = isObj(entry) && isObj(entry.ext) ? entry.ext.grantedAt : undefined;
+    return typeof at === 'string' ? { grantedAt: at } : {};
+  }
+
   function stateOf(settings, id) {
     const u = isObj(settings) && isObj(settings.connectorUpdates) ? settings.connectorUpdates : {};
     const all = isObj(u.connectors) ? u.connectors : {};
@@ -376,7 +382,7 @@
         const H = hostLib();
         // A withdrawn version is never kept: not for Revert, not as a fallback.
         if (knownRevoked(state, entry.version)) { delete state.previous; state.previousWithdrawn = entry.version; }
-        else { state.previous = { version: entry.version, manifest: entry.manifest, granted: entry.granted }; delete state.previousWithdrawn; }
+        else { state.previous = { version: entry.version, manifest: entry.manifest, granted: entry.granted, ...grantedAtOf(entry) }; delete state.previousWithdrawn; }
         state.updatedAt = iso(now);
         state.updatedFrom = entry.version;
         if (isObj(state.pending) && compareVersions(state.pending.version, manifest.version) <= 0) delete state.pending;
@@ -411,11 +417,11 @@
     if (!entry || !isObj(state.pending) || !isObj(state.pending.manifest)) return { ok: false, settings: s0 };
     const manifest = state.pending.manifest;
     if (knownRevoked(state, entry.version)) { delete state.previous; state.previousWithdrawn = entry.version; }
-    else { state.previous = { version: entry.version, manifest: entry.manifest, granted: entry.granted }; delete state.previousWithdrawn; }
+    else { state.previous = { version: entry.version, manifest: entry.manifest, granted: entry.granted, ...grantedAtOf(entry) }; delete state.previousWithdrawn; }
     state.updatedAt = iso(now);
     state.updatedFrom = entry.version;
     delete state.pending;
-    const next = unrevoked(Object.assign(hostLib().consentedEntry(entry, manifest), { config: configFor(entry.config, manifest) }), state);
+    const next = unrevoked(Object.assign(hostLib().consentedEntry(entry, manifest, now), { config: configFor(entry.config, manifest) }), state);
     delete state.revoked;
     return { ok: true, settings: withBoth(s0, next, state) };
   }
@@ -450,6 +456,11 @@
     if (knownRevoked(state, prev.version)) return { ok: false, settings: s0, reason: 'revoked' };
     let back = Object.assign({}, entry, { version: prev.version, manifest: prev.manifest, granted: prev.granted,
                                           config: configFor(entry.config, prev.manifest) });
+    // Back to the previous grant, and to WHEN that one was agreed (v1.1); a
+    // grant kept before grantedAt existed has none.
+    const ext = Object.assign({}, isObj(back.ext) ? back.ext : {});
+    if (typeof prev.grantedAt === 'string') ext.grantedAt = prev.grantedAt; else delete ext.grantedAt;
+    if (Object.keys(ext).length) back.ext = ext; else delete back.ext;
     // Reverting AWAY from a withdrawn version: the switch the revocation
     // turned off comes back as the shop had it, and the record goes with the
     // version it was about.

@@ -4467,6 +4467,8 @@
  "mac.inv_credit_up_to": "{title}（最大 {amount}）",
  "mac.plg_sends_key": "あなたの{name}（キー自体は表示されません）",
  "mac.plg_what_unavailable": "このコネクタの詳細は現在利用できません。",
+ "mac.plg_awaiting_yes_one": "{n}件のコネクタイベントがこのMacの承認を待っています",
+ "mac.plg_awaiting_yes": "{n}件のコネクタイベントがこのMacの承認を待っています",
  "mac.lh_not_dups": "重複ではない",
  "mac.lh_dups_after_all": "やはり重複している",
  "mac.lh_said_not_dups": "重複ではないと指定しました",

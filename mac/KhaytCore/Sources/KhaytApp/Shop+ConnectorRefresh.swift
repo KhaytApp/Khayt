@@ -45,6 +45,9 @@ extension Shop {
             let e = Self.object(entry)
             guard let id = Shop.plainString(e["id"]),
                   case .object(let refresh)? = Self.object(e["manifest"])["refresh"] else { continue }
+            // An unconfirmed Mac neither asks nor counts as having asked (v1.1,
+            // gap 3) — so it can never stand in the confirmed one's way.
+            guard await connectorConfirmed(entry) else { continue }
             var runs = devConnectorDefaults.dictionary(forKey: Self.connectorRefreshRunsKey) as? [String: Double] ?? [:]
             let nowMs = now.timeIntervalSince1970 * 1000
             guard (try? await engine.pluginRefreshDue(.object(refresh), lastRunMs: runs[id] ?? 0, nowMs: nowMs)) == true else {

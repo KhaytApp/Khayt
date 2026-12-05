@@ -4467,6 +4467,8 @@
  "mac.inv_credit_up_to": "{title}（最多 {amount}）",
  "mac.plg_sends_key": "您的{name}（不会显示密钥本身）",
  "mac.plg_what_unavailable": "此连接器的详细信息暂时不可用。",
+ "mac.plg_awaiting_yes_one": "{n} 个连接器事件正在等待这台 Mac 确认",
+ "mac.plg_awaiting_yes": "{n} 个连接器事件正在等待这台 Mac 确认",
  "mac.lh_not_dups": "不是重复",
  "mac.lh_dups_after_all": "其实是重复的",
  "mac.lh_said_not_dups": "你说过这些不是重复",

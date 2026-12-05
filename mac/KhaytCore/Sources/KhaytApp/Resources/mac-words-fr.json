@@ -4467,6 +4467,8 @@
  "mac.inv_credit_up_to": "{title} (jusqu’à {amount})",
  "mac.plg_sends_key": "Votre {name} (la clé elle-même n'est jamais affichée)",
  "mac.plg_what_unavailable": "Les détails de ce connecteur ne sont pas disponibles pour le moment.",
+ "mac.plg_awaiting_yes_one": "{n} événement de connecteur attend l’accord de ce Mac",
+ "mac.plg_awaiting_yes": "{n} événements de connecteur attendent l’accord de ce Mac",
  "mac.lh_not_dups": "Pas des doublons",
  "mac.lh_dups_after_all": "Ce sont des doublons finalement",
  "mac.lh_said_not_dups": "Vous avez indiqué que ce ne sont pas des doublons",
