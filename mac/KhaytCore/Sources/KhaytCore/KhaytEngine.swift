@@ -11612,16 +11612,21 @@ public actor KhaytEngine {
     public func portalRefresh(order: JSONValue, settings: [String: JSONValue],
                               clients: [JSONValue], shopName: String,
                               shopAddress: String, stages: [String],
+                              orders: [JSONValue], today: String,
                               now: Date) throws -> PortalRefresh? {
+        // `orders` and `today` as the desktop passes them (renderer/
+        // integrations.js): credits carried in from other jobs lower what is
+        // asked, and a quote past its last day asks no deposit (#85).
         try runtime.call2("""
             KhaytPortalRefresh.requestFor(ARG0, {
               settings: ARG1, clients: ARG2,
-              shopName: ARG3, shopAddress: ARG4, stages: ARG5, now: ARG6
+              shopName: ARG3, shopAddress: ARG4, stages: ARG5, now: ARG6,
+              orders: ARG7, today: ARG8
             })
             """,
             [order, .object(settings), .array(clients), .string(shopName),
              .string(shopAddress), .array(stages.map { .string($0) }),
-             .number(now.timeIntervalSince1970 * 1000)],
+             .number(now.timeIntervalSince1970 * 1000), .array(orders), .string(today)],
             as: PortalRefresh?.self)
     }
 
@@ -11869,17 +11874,20 @@ public actor KhaytEngine {
     /// that makes it so. Nil when the order cannot be built.
     public func portalPayload(order: JSONValue, settings: [String: JSONValue],
                               clients: [JSONValue], shopName: String,
-                              shopAddress: String, stages: [String]) throws -> PortalRefresh? {
+                              shopAddress: String, stages: [String],
+                              orders: [JSONValue], today: String) throws -> PortalRefresh? {
         try runtime.call2("""
             (function (o, ctx) {
               if (!o || !o.trackingToken) return null;
               var built = KhaytPortalRefresh.payloadFor(o, ctx);
               return { kind: built.kind, payload: built.payload, intakeId: built.intakeId,
-                       customerEmail: built.customerEmail, pubToken: String(o.trackingToken) };
-            })(ARG0, { settings: ARG1, clients: ARG2, shopName: ARG3, shopAddress: ARG4, stages: ARG5 })
+                       customerEmail: built.customerEmail, pubToken: String(o.trackingToken),
+                       due: built.due || null };
+            })(ARG0, { settings: ARG1, clients: ARG2, shopName: ARG3, shopAddress: ARG4, stages: ARG5,
+                       orders: ARG6, today: ARG7 })
             """,
             [order, .object(settings), .array(clients), .string(shopName),
-             .string(shopAddress), .array(stages.map { .string($0) })],
+             .string(shopAddress), .array(stages.map { .string($0) }), .array(orders), .string(today)],
             as: PortalRefresh?.self)
     }
 

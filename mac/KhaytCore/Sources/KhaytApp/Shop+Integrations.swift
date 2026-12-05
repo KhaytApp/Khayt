@@ -351,6 +351,7 @@ extension Shop {
                             words.callIt("track.done", fallback: "Done"),
                             words.callIt("track.ready", fallback: "Ready for pickup"),
                         ],
+                        orders: orderRows, today: Self.localDay(),
                         now: Date()) {
                         went = await deliver(.portal(m))
                     }
