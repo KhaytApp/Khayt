@@ -96,6 +96,14 @@ final class SignOutLeavesNoShopTests: XCTestCase {
                                      at: Date(), tone: .done, unread: true))
         WidgetSnapshotStore.save(WidgetSnapshot(shopName: "\(marker) Workshop", queued: 1, printing: 1, post: 0, qc: 0,
                                                 completedToday: 0, connected: true, updatedAt: Date(), prints: nil))
+        // An HTTP-cached answer, as an older build's session kept them.
+        let cachedURL = URL(string: "http://10.77.0.9:3300/api/store")!
+        let cached = CachedURLResponse(
+            response: HTTPURLResponse(url: cachedURL, statusCode: 200, httpVersion: "HTTP/1.1",
+                                      headerFields: ["Content-Type": "application/json"])!,
+            data: Data(#"{"store":{"clients":[{"name":"\#(marker) Client"}]}}"#.utf8))
+        URLCache.shared.storeCachedResponse(cached, for: URLRequest(url: cachedURL))
+        XCTAssertNotNil(URLCache.shared.cachedResponse(for: URLRequest(url: cachedURL)))
         // A shared invoice in the temporary folder.
         let paper = FileManager.default.temporaryDirectory.appending(path: "khayt-paper-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: paper, withIntermediateDirectories: true)
@@ -104,6 +112,16 @@ final class SignOutLeavesNoShopTests: XCTestCase {
         // The planted shop is really there: the search works.
         XCTAssertFalse(try placesHolding(marker).isEmpty, "the check would pass on an empty phone")
         return api
+    }
+
+    /// The client keeps no HTTP cache of the Mac's answers at all.
+    func testTheClientKeepsNoHTTPCache() throws {
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "KhaytCompanion/Services/KhaytAPIClient.swift"), encoding: .utf8)
+        let start = try XCTUnwrap(src.range(of: "let config = URLSessionConfiguration.default"))
+        XCTAssertTrue(src[start.lowerBound...].prefix(900).contains("config.urlCache = nil"))
+        let unpair = try XCTUnwrap(src.range(of: "    func unpair() {"))
+        XCTAssertTrue(src[unpair.lowerBound...].prefix(900).contains("URLCache.shared.removeAllCachedResponses()"))
     }
 
     /// Some of the forgetting runs in tasks (the cache is an actor): wait for
@@ -116,6 +134,8 @@ final class SignOutLeavesNoShopTests: XCTestCase {
             left = try placesHolding(marker)
         }
         XCTAssertEqual(left, [], "the shop outlived Sign out in these places", file: file, line: line)
+        XCTAssertNil(URLCache.shared.cachedResponse(for: URLRequest(url: URL(string: "http://10.77.0.9:3300/api/store")!)),
+                     "the HTTP cache kept the Mac's answer", file: file, line: line)
     }
 
     /// Every file under the app's own folders and its App Group container,

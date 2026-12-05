@@ -524,6 +524,11 @@ final class KhaytAPIClient: ObservableObject {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 30
+        // No HTTP cache: the phone keeps its own book and answer cache, which
+        // Sign out deletes. The system's would keep the Mac's answers (the
+        // whole book from `/api/store`, the library's pictures) on disk where
+        // Sign out never looked (privacy ticket Dec 5, #3029).
+        config.urlCache = nil
         if !protocols.isEmpty { config.protocolClasses = protocols + (config.protocolClasses ?? []) }
         // Every request to the Mac carries the PIN or this phone's signature,
         // so none may follow a redirect to another host — see `NoRedirects`.
@@ -1685,6 +1690,8 @@ final class KhaytAPIClient: ObservableObject {
         let push = liveActivityPush
         signOutOfCloud()
         settings.unpair()
+        // Whatever an older build's HTTP cache kept of the Mac's answers.
+        URLCache.shared.removeAllCachedResponses()
         // `settings.unpair()` deleted the book.
         refreshHoldsBook()
         // Spotlight, the feed, the widgets, delivered alerts, shared papers.
