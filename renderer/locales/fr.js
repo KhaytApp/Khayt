@@ -7077,5 +7077,16 @@
   "intake.claimed_elsewhere": "Un autre ordinateur importe cette demande en ce moment.",
   "intake.gone_elsewhere": "Cette demande n'est plus en attente : elle a été importée ou écartée sur un autre ordinateur.",
   "intake.claim_unanswered": "Khayt Cloud n’a pas pu dire si un autre ordinateur importe cette demande. Réessayez dans un instant.",
+  "intake.looks_like_title": "Est-ce un client que vous avez déjà ?",
+  "intake.looks_like_email": "Cette demande a donné l'e-mail de {name}, un client déjà dans votre fichier. N'importe qui peut taper un e-mail : le devis a donc été classé sur un client à part.",
+  "intake.looks_like_phone": "Cette demande a donné le numéro de {name}, un client déjà dans votre fichier. Un foyer peut partager un numéro : le devis a donc été classé sur un client à part.",
+  "intake.looks_like_both": "Cette demande a donné l'e-mail et le numéro de {name}, un client déjà dans votre fichier. Le devis reste classé sur un client à part tant que vous n'avez pas confirmé que c'est bien cette personne.",
+  "intake.looks_like_gave": "La demande a donné : {contact}",
+  "intake.looks_like_link": "Lier : c'est {name}. Mettre le devis à son nom.",
+  "intake.looks_like_keep": "Garder séparé : c'est quelqu'un d'autre.",
+  "intake.looks_like_pick": "Choisissez Lier ou Garder séparé.",
+  "intake.looks_like_badge": "Ressemble à {name} ?",
+  "intake.looks_like_kept_used": "{name} conservé : il a d'autres enregistrements.",
+  "intake.looks_like_kept_edited": "{name} conservé : modifié après l'import.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

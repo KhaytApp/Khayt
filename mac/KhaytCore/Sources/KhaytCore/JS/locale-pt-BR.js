@@ -7078,5 +7078,16 @@
   "intake.claimed_elsewhere": "Outro computador está importando esta solicitação agora.",
   "intake.gone_elsewhere": "Esta solicitação não está mais aguardando: foi importada ou descartada em outro computador.",
   "intake.claim_unanswered": "O Khayt Cloud não conseguiu dizer se outro computador está importando esta solicitação. Tente de novo em instantes.",
+  "intake.looks_like_title": "É um cliente que você já tem?",
+  "intake.looks_like_email": "Este pedido informou o e-mail de {name}, um cliente que já está no seu cadastro. Qualquer pessoa pode digitar um e-mail, então o orçamento foi registrado em um cliente próprio.",
+  "intake.looks_like_phone": "Este pedido informou o telefone de {name}, um cliente que já está no seu cadastro. Um telefone pode ser de uma família inteira, então o orçamento foi registrado em um cliente próprio.",
+  "intake.looks_like_both": "Este pedido informou o e-mail e o telefone de {name}, um cliente que já está no seu cadastro. Mesmo assim, o orçamento fica em um cliente próprio até você confirmar que é essa pessoa.",
+  "intake.looks_like_gave": "O pedido informou: {contact}",
+  "intake.looks_like_link": "Vincular: é {name}. Colocar o orçamento no nome dessa pessoa.",
+  "intake.looks_like_keep": "Manter separado: é outra pessoa.",
+  "intake.looks_like_pick": "Escolha Vincular ou Manter separado.",
+  "intake.looks_like_badge": "Parece {name}?",
+  "intake.looks_like_kept_used": "{name} mantido: tem outros registros.",
+  "intake.looks_like_kept_edited": "{name} mantido: foi editado depois da importação.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
