@@ -1062,7 +1062,7 @@
       }
     },
     {
-      "name": "an accepted quote whose deposit is not yet paid: the deposit (the page links the deposit payment)",
+      "name": "an accepted quote whose deposit is not yet paid: the TOTAL (the page of an order charges its balance; a deposit button is on a quote only)",
       "settings": {
         "currency": "SAR",
         "enableVat": true,
@@ -1089,8 +1089,73 @@
         "cloudDeposit": 300
       },
       "expect": {
-        "kind": "deposit",
-        "minor": 30000,
+        "kind": "total",
+        "minor": 100000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "an accepted quote with part of its deposit paid: the balance",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "pending",
+        "price": 1000,
+        "paidAmount": 100,
+        "trackingToken": "tok1",
+        "quoteAcceptedAt": "2026-11-04",
+        "cloudDeposit": 300
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 90000,
+        "code": "SAR"
+      }
+    },
+    {
+      "name": "a leftover cloudDeposit on an order that was never a quote: the balance (never the deposit)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 100000,
         "code": "SAR"
       }
     },

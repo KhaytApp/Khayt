@@ -585,6 +585,10 @@
           {
             "key": "printLog:o1",
             "type": "accounting"
+          },
+          {
+            "key": "printLog:o1",
+            "type": "republish_portal"
           }
         ]
       }
@@ -2409,6 +2413,10 @@
           {
             "key": "printLog:n1",
             "type": "accounting"
+          },
+          {
+            "key": "printLog:n1",
+            "type": "republish_portal"
           }
         ]
       }
@@ -4372,6 +4380,10 @@
           {
             "key": "printLog:o1",
             "type": "accounting"
+          },
+          {
+            "key": "printLog:o1",
+            "type": "republish_portal"
           }
         ]
       }
@@ -7310,7 +7322,8 @@
     "types": [
       "webhook",
       "email",
-      "accounting"
+      "accounting",
+      "republish_portal"
     ]
   },
   "stub": {

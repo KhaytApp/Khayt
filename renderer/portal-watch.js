@@ -54,12 +54,31 @@ function portalWatchConfigured() {
   return !!(c.enabled && c.shopId);
 }
 
+/**
+ * A published quote past its last day is republished ONCE (lib/portal-refresh.js
+ * expiredQuotesToRepublish): its page and the `due` the cloud matches payments against must stop
+ * asking for the deposit, and nothing else republishes a quote the day after it expires.
+ */
+function republishExpiredQuotes(today) {
+  if (typeof KhaytPortalRefresh === 'undefined' || !KhaytPortalRefresh.expiredQuotesToRepublish) return 0;
+  if (typeof republishPortalIfPublished !== 'function') return 0;
+  const due = KhaytPortalRefresh.expiredQuotesToRepublish(typeof printLog !== 'undefined' ? printLog : [],
+    today || (typeof localDateStr === 'function' ? localDateStr() : ''));
+  for (const o of due) {
+    republishPortalIfPublished(o.id);
+    o.portalExpiryPublished = o.quoteExpiresAt;
+  }
+  if (due.length && typeof saveAll === 'function') saveAll();
+  return due.length;
+}
+
 /** One look at the portal for every job waiting on it. `opts.force` skips the minute gap. */
 async function checkPortalNow(opts) {
   const o = opts || {};
   const now = typeof o.now === 'number' ? o.now : Date.now();
   if (_portalWatchBusy || typeof KhaytPortalOwner === 'undefined') return;
   if (!window.hubAPI || !window.hubAPI.cloudPublishedList || !portalWatchConfigured()) return;
+  republishExpiredQuotes();
   if (now < _portalWatchNotBefore) return;
   if (!o.force && _portalWatchedAt && now - _portalWatchedAt < PORTAL_WATCH_MIN_GAP_MS) return;
   const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
@@ -101,5 +120,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, PORTAL_WATCH_EVERY_MS };
 }

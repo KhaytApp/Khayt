@@ -68,3 +68,66 @@ test('the desktop performs it: payment effects, void and credit note, and the jo
   assert.match(read('lib/lan-owed.js'), /republish_portal: 1/);
   assert.match(read('renderer/lan-owed-drain.js'), /case 'republish_portal':/);
 });
+
+// ── #3044 re-review items (Dev Hub, Dec 5) ───────────────────────────────────
+require('../lib/currencies.js');
+const PR = require('../lib/portal-refresh.js');
+const SAR = { currency: 'SAR' };
+
+test('cashDue is cashDueRaw, rounded: one formula', () => {
+  for (const o of [job({ giftCardDiscount: 199.995 }), job({ creditNotes: [{ id: 'CN', amount: 333.333 }] }), job({ paidAmount: 50 })]) {
+    const raw = Pay.cashDueRaw(o, ctx).cash;
+    assert.equal(Pay.cashDue(o, ctx).cash, Math.round(raw * 100) / 100);
+  }
+});
+
+test('a quote\'s page deposit is what due asks: capped at the cash owed, and absent when nothing is owed', () => {
+  const q = (over) => job(Object.assign({ status: 'quote', cloudDeposit: 300, trackingToken: 't' }, over));
+  const pairs = [[q(), '300.00', 30000], [q({ giftCardDiscount: 900 }), '100.00', 10000], [q({ giftCardDiscount: 1000 }), undefined, null]];
+  for (const [o, page, minor] of pairs) {
+    const built = PR.payloadFor(o, { settings: SAR, clients: [], orders: [] });
+    assert.equal(built.payload.depositAmount, page);
+    assert.equal(built.due ? built.due.minor : null, minor);
+  }
+});
+
+test('an accepted quote (an order now): the page charges its balance, and due says the same, never the deposit', () => {
+  const o = job({ status: 'pending', quoteAcceptedAt: '2026-11-04', cloudDeposit: 300, trackingToken: 't' });
+  const built = PR.payloadFor(o, { settings: SAR, clients: [], orders: [] });
+  assert.equal(built.payload.depositAmount, undefined, 'the deposit button is on a quote only');
+  assert.equal(built.payload.balanceDue, '1000.00');
+  assert.deepEqual(built.due, { kind: 'total', minor: 100000, code: 'SAR' });
+});
+
+test('an expired published quote is owed ONE republish per expiry date', () => {
+  const q = (over) => Object.assign({ id: 'Q1', status: 'quote', cloudPublished: true, trackingToken: 't', quoteExpiresAt: '2026-12-04' }, over || {});
+  const ids = (list, today) => PR.expiredQuotesToRepublish(list, today).map((o) => o.id);
+  assert.deepEqual(ids([q()], '2026-12-05'), ['Q1'], 'past its last day');
+  assert.deepEqual(ids([q()], '2026-12-04'), [], 'its last day is still open');
+  assert.deepEqual(ids([q({ portalExpiryPublished: '2026-12-04' })], '2026-12-05'), [], 'already republished for this expiry');
+  assert.deepEqual(ids([q({ portalExpiryPublished: '2026-11-01' })], '2026-12-05'), ['Q1'], 'a changed expiry is owed again');
+  assert.deepEqual(ids([q({ cloudPublished: false }), q({ status: 'pending' }), q({ portalTakedownPending: true }), q({ quoteExpiresAt: '' })], '2026-12-05'), []);
+  assert.deepEqual(ids([q()], ''), [], 'no today, no answer');
+});
+
+test('the desktop sweep republishes each once, stamps it, and saves', () => {
+  const W = require('../renderer/portal-watch.js');
+  const g = globalThis;
+  const saved = { p: g.printLog, r: g.republishPortalIfPublished, s: g.saveAll, R: g.KhaytPortalRefresh };
+  const sent = [];
+  let saves = 0;
+  try {
+    g.KhaytPortalRefresh = PR;
+    g.printLog = [{ id: 'Q1', status: 'quote', cloudPublished: true, trackingToken: 't', quoteExpiresAt: '2026-12-04' }];
+    g.republishPortalIfPublished = (id) => sent.push(id);
+    g.saveAll = () => { saves++; };
+    assert.equal(W.republishExpiredQuotes('2026-12-05'), 1);
+    assert.equal(W.republishExpiredQuotes('2026-12-05'), 0, 'not twice');
+    assert.deepEqual(sent, ['Q1']);
+    assert.equal(g.printLog[0].portalExpiryPublished, '2026-12-04');
+    assert.equal(saves, 1);
+  } finally {
+    g.printLog = saved.p; g.republishPortalIfPublished = saved.r; g.saveAll = saved.s; g.KhaytPortalRefresh = saved.R;
+  }
+  assert.match(read('renderer/portal-watch.js'), /portalWatchConfigured\(\)\) return;\n  republishExpiredQuotes\(\);/);
+});

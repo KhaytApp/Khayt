@@ -279,10 +279,16 @@
       payload.amount = billed.toFixed(2);
       if (symbol) payload.currency = symbol;
     }
-    // Deposit, stored on the order so it survives a status auto-refresh.
+    // Deposit, stored on the order so it survives a status auto-refresh. The page's pay-deposit
+    // button charges this figure, so it is capped at the CASH still owed, as `due` is (a gift card
+    // or a credit note that covers part of the job lowers it); nothing owed, no deposit asked.
     if (isQuote && +o.cloudDeposit) {
-      payload.depositAmount = (+o.cloudDeposit).toFixed(2);
-      if (!payload.currency && symbol) payload.currency = symbol;
+      // (A quote with no price yet owes nothing by the arithmetic: its deposit stands as asked.)
+      const asked = +o.price > 0 ? Math.min(+o.cloudDeposit, cashOwedRaw(o, c)) : +o.cloudDeposit;
+      if (asked > 0.005) {
+        payload.depositAmount = asked.toFixed(2);
+        if (!payload.currency && symbol) payload.currency = symbol;
+      }
     }
     // An http(s) address only, as the balance's pay link below already was: this
     // goes onto a public page, and a `javascript:` link is not a way to pay.
@@ -385,13 +391,15 @@
    *
    *   a quote with a deposit (`cloudDeposit`) not yet paid, not past     deposit, the deposit
    *     its last day (`ctx.today` vs `quoteExpiresAt`)
-   *   an accepted quote whose deposit is not yet paid                   deposit, the deposit
-   *     (the page still links the deposit payment)
    *   an accepted quote (`quoteAcceptedAt`) with nothing yet paid        total, the cash owed
    *   an order still owing CASH (cashOwedRaw > 0)                        balance, that cash
    *     — completed and delivered orders included: pay on delivery
    *   a quote without a deposit; an expired quote; anything the          none
    *     payment rule reads as paid; cancelled; voided or credited
+   *
+   * An ACCEPTED quote is an order, and the page charges an order's BALANCE (the cloud's /p shows a
+   * pay-deposit button on a quote only), so its `due` is the balance or the total, whatever
+   * `cloudDeposit` it kept: `due` says what the page actually charges (#3044 re-review).
    *
    * A DECLINED quote is not known to the book (a decline leaves the job a quote); the cloud,
    * which holds the customer's answer, drops it there.
@@ -414,7 +422,8 @@
       : settings.currency;
     if (!/^[A-Z]{3}$/.test(String(code || ''))) return null;
     const paid = Math.max(0, +o.paidAmount || 0);
-    const owed = cashOwedRaw(o, c);
+    // A quote with no price yet owes nothing by the arithmetic, but its page asks the deposit as set.
+    const owed = (o.status === 'quote' && !(+o.price > 0)) ? Infinity : cashOwedRaw(o, c);
     if (!(owed > 0)) return null;   // under half a minor unit rounds to 0 below, and is none
     const deposit = +o.cloudDeposit || 0;
     const accepted = typeof o.quoteAcceptedAt === 'string' && !!o.quoteAcceptedAt;
@@ -424,10 +433,7 @@
     if (o.status === 'quote') {
       if (!depositOwed || quoteExpired(o, c.today)) return null;
       kind = 'deposit';
-      amount = Math.min(deposit, owed);
-    } else if (accepted && depositOwed) {
-      kind = 'deposit';
-      amount = Math.min(deposit, owed);
+      amount = Math.min(deposit, owed);   // the page's deposit button charges this same figure
     } else {
       kind = (accepted && !(paid > 0)) ? 'total' : 'balance';
       amount = owed;
@@ -435,6 +441,22 @@
     const minor = Cur.toMinor(amount, code);
     if (!(Number.isSafeInteger(minor) && minor > 0)) return null;
     return { kind, minor, code };
+  }
+
+  /**
+   * The published quotes whose last day has PASSED since their page was last published, so their
+   * `due` (a deposit) must come off: nothing else republishes a quote on the day after it expires
+   * (#3044 re-review). `today`: the shop's local YYYY-MM-DD. A job is owed this ONCE per expiry
+   * date: the caller stamps `portalExpiryPublished = quoteExpiresAt` when it republishes, so a
+   * changed expiry is owed again and an unchanged one never twice. → the jobs, in book order.
+   */
+  function expiredQuotesToRepublish(orders, today) {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if (typeof today !== 'string' || !day.test(today)) return [];
+    return (Array.isArray(orders) ? orders : []).filter((o) => o && o.status === 'quote'
+      && o.cloudPublished === true && o.portalTakedownPending !== true
+      && typeof o.trackingToken === 'string' && o.trackingToken
+      && quoteExpired(o, today) && o.portalExpiryPublished !== o.quoteExpiresAt);
   }
 
   /**
@@ -465,7 +487,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, dueFor, requestFor, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, requestFor, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
