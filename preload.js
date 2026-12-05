@@ -408,6 +408,9 @@ const hubAPI = {
   pluginCheck: (manifest) => ipcRenderer.invoke('hub:plugin-check', manifest),
   pluginReviewed: (manifests) => ipcRenderer.invoke('hub:plugin-reviewed', manifests),
   pluginSend: (req) => ipcRenderer.invoke('hub:plugin-send', req),
+  // This computer's confirmation before a connector's first send: read and confirm only, never the file.
+  connectorConfirmed: () => ipcRenderer.invoke('hub:connector-confirmed'),
+  connectorConfirm: (id) => ipcRenderer.invoke('hub:connector-confirm', String(id || '')),
   // Connector updates: the check (off unless KHAYT_CONNECTOR_UPDATES=1) and the shop's answers.
   connectorUpdatesCheck: () => ipcRenderer.invoke('hub:connector-updates-check'),
   connectorUpdate: (req) => ipcRenderer.invoke('hub:connector-update', req),

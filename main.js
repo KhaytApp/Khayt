@@ -8837,12 +8837,57 @@ ipcMain.handle('hub:plugin-reviewed', async (_e, manifests) => {
   }
   return out;
 });
+// THIS COMPUTER'S confirmation before a connector's first send (v1.1, gap 3): kept in userData,
+// never the book, per book and per connector, as the grant's canonical form. Main decides with
+// the grant read from DISK, so nothing the window says can stand in for the shop's yes, and
+// nothing leaves this computer until it has confirmed (Dev Hub (a)).
+const ConnectorConfirmations = require('./lib/main/connector-confirmations');
+const connectorConfirmations = ConnectorConfirmations.createConfirmations({
+  file: path.join(app.getPath('userData'), 'connector-confirmations.json'),
+});
+const PluginManifestMain = require('./lib/plugin-manifest.js');
+function connectorBookKey() { try { return ConnectorConfirmations.bookKeyOf(dataFilePath()); } catch (_) { return ''; } }
+function connectorConfirmedHere(entry) {
+  if (!entry || typeof entry.id !== 'string') return false;
+  return connectorConfirmations.isConfirmed(connectorBookKey(), entry.id, PluginManifestMain.grantCanonical(entry.granted));
+}
+
+/** Which installed connectors this computer has confirmed: { [id]: true|false }. Prunes the rest. */
+ipcMain.handle('hub:connector-confirmed', async () => {
+  if (!CONNECTORS_ON) return {};
+  try {
+    const plugins = ((readStoreDecryptedFromDisk() || {}).settings || {}).plugins || [];
+    const ids = plugins.filter((p) => p && typeof p.id === 'string').map((p) => p.id);
+    try { connectorConfirmations.prune(connectorBookKey(), ids); } catch (_) { /* never blocks the answer */ }
+    const out = {};
+    for (const p of plugins) if (p && typeof p.id === 'string') out[p.id] = connectorConfirmedHere(p);
+    return out;
+  } catch (_) { return {}; }
+});
+
+/** The shop pressed Send / Confirm on this computer: it confirms the grant ON DISK, as it is now. */
+ipcMain.handle('hub:connector-confirm', async (_e, id) => {
+  if (!CONNECTORS_ON) return { ok: false, refused: 'off' };
+  try {
+    const plugins = ((readStoreDecryptedFromDisk() || {}).settings || {}).plugins || [];
+    const entry = plugins.find((p) => p && p.id === id);
+    if (!entry) return { ok: false, refused: 'missing' };
+    const canonical = PluginManifestMain.grantCanonical(entry.granted);
+    if (!canonical) return { ok: false, refused: 'no_grant' };
+    connectorConfirmations.confirm(connectorBookKey(), entry.id, canonical);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+});
+
 ipcMain.handle('hub:plugin-send', async (_e, req) => {
   if (!CONNECTORS_ON) return { ok: false, refused: 'off' };
   try {
     const r = req && typeof req === 'object' ? req : {};
     const disk = readStoreDecryptedFromDisk();
     const entry = ((disk && disk.settings && disk.settings.plugins) || []).find((p) => p && p.id === r.id);
+    // Not confirmed on this computer: nothing is sent. The window shows the first-send sheet for
+    // a button, and holds an event in the outbox (lib/plugin-host.js withHeld).
+    if (entry && !connectorConfirmedHere(entry)) return { ok: false, refused: 'not_confirmed' };
     const trigger = r.action ? { action: String(r.action) } : { event: String(r.event || '') };
     const out = await pluginSend.send({ entry, trigger, records: r.records || {}, delivery: r.delivery, settings: disk && disk.settings });
     if (out.ok && out.method === 'OPEN') {
