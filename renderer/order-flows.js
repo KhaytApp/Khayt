@@ -1503,6 +1503,11 @@ function runPaymentEffects(order, effects) {
       case 'accounting':
         if (typeof maybePushAccounting === 'function') maybePushAccounting(order);
         break;
+      // The customer's portal page shows what is owed (and the cloud matches payments against it):
+      // published again, when the job is published (lib/portal-refresh.js requestFor decides).
+      case 'republish_portal':
+        if (typeof republishPortalIfPublished === 'function') republishPortalIfPublished(order.id);
+        break;
       default:
         console.warn('[order-payment] no handler for effect', e.type);
     }
@@ -2325,6 +2330,11 @@ function openOrderEditor(orderId) {
         if (!ok) return false;
       }
 
+      // What the job is billed, BEFORE this save: a change republishes the customer's portal page
+      // below (it shows what is owed, and the cloud matches payments against it).
+      const moneyOf = (o) => JSON.stringify([o.price, o.discountPct, o.shippingCost, o.extraLines || null, o.giftCardDiscount || 0, o.currency || null]);
+      const moneyBefore = moneyOf(order);
+
       // Feature 8: Record edit history before overwriting
       const existingOrder = printLog.find(o => o.id === order.id);
       if (existingOrder) {
@@ -2428,6 +2438,8 @@ function openOrderEditor(orderId) {
       // money — lib/order-edit.js.
       const typedPrice = String(document.querySelector('[data-f="priceOverride"]')?.value ?? '').trim();
       if (typedPrice !== '') {
+        // Its effects are the editor's own (save, render, toast) plus a republish, which the
+        // editor's save below does for any money change.
         EditRules().applyEdit(order, { price: Math.max(0, +typedPrice || 0) }, { now: Date.now(), id: uid('edit'), settings });
       }
       // Persist extra lines (after price recalculation to use correct prev
@@ -2454,6 +2466,7 @@ function openOrderEditor(orderId) {
         }
       });
       saveAll();
+      if (moneyOf(order) !== moneyBefore && typeof republishPortalIfPublished === 'function') republishPortalIfPublished(order.id);
       renderLogs(); renderPortfolio(); renderDashboard(); renderAnalytics();
       toast(t('common.save'), 'success');
       return true;

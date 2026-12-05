@@ -1,5 +1,5 @@
 {
-  "about": "lib/portal-refresh.js dueFor and lib/currencies.js toMinor (payments design rev 3, `due`). Written by scripts/write-portal-due-vectors.js from the JavaScript; do not edit by hand. `expect` is the `due` published top-level beside customerEmail (never inside payload), or null for none. The amount is the CASH still owed: what is due, less credit notes, gift cards and credits carried in (otherOrders: the rest of the book, which a carry is read against), less what is paid; none when the job reads paid. `today` (when given) is the shop's local day, against a quote's quoteExpiresAt. minor = sign(x) * round-half-away(|x| * 10^digits) on the IEEE double (Swift: (abs(x) * scale).rounded()); 1.005 SAR is 100 because the double is 1.00499...; null for anything but a number or plain decimal text.",
+  "about": "lib/portal-refresh.js dueFor and lib/currencies.js toMinor (payments design rev 3, `due`). Written by scripts/write-portal-due-vectors.js from the JavaScript; do not edit by hand. `expect` is the `due` published top-level beside customerEmail (never inside payload), or null for none. `page` is what the public page asks (depositAmount on a quote, balanceDue on an order, null when absent), printed from the same minor units at the currency's decimals. A quote asks what is LEFT of its deposit after what was paid (capped at the cash owed), and nothing past its last day (`today`). The amount is the CASH still owed: what is due, less credit notes, gift cards and credits carried in (otherOrders: the rest of the book, which a carry is read against), less what is paid; none when the job reads paid. `today` (when given) is the shop's local day, against a quote's quoteExpiresAt. minor = sign(x) * round-half-away(|x| * 10^digits) on the IEEE double (Swift: (abs(x) * scale).rounded()); 1.005 SAR is 100 because the double is 1.00499...; null for anything but a number or plain decimal text.",
   "minorDigits": {
     "KWD": 3,
     "BHD": 3,
@@ -41,10 +41,14 @@
         "kind": "deposit",
         "minor": 30000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": "300.00",
+        "balanceDue": null
       }
     },
     {
-      "name": "a quote with part of the deposit typed in: still the deposit (the link asks it whole)",
+      "name": "a quote with 100 of its 300 deposit paid: the 200 left",
       "settings": {
         "currency": "SAR",
         "enableVat": true,
@@ -71,8 +75,12 @@
       },
       "expect": {
         "kind": "deposit",
-        "minor": 30000,
+        "minor": 20000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": "200.00",
+        "balanceDue": null
       }
     },
     {
@@ -101,7 +109,43 @@
         "trackingToken": "tok1",
         "cloudDeposit": 300
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
+    },
+    {
+      "name": "a quote paid MORE than its deposit: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 450,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300
+      },
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "a quote without a deposit (awaiting a decision): none",
@@ -129,7 +173,11 @@
         "trackingToken": "tok1",
         "cloudDeposit": 0
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "an accepted quote, nothing paid, an exclusive shop: total, price + tax",
@@ -170,6 +218,10 @@
         "kind": "total",
         "minor": 115000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "1150.00"
       }
     },
     {
@@ -211,6 +263,10 @@
         "kind": "balance",
         "minor": 85000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "850.00"
       }
     },
     {
@@ -242,6 +298,10 @@
         "kind": "balance",
         "minor": 60000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "600.00"
       }
     },
     {
@@ -273,6 +333,10 @@
         "kind": "balance",
         "minor": 74950,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "749.50"
       }
     },
     {
@@ -304,6 +368,10 @@
         "kind": "balance",
         "minor": 100000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
       }
     },
     {
@@ -335,6 +403,10 @@
         "kind": "balance",
         "minor": 1,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
       }
     },
     {
@@ -362,7 +434,11 @@
         "paidAmount": 1000,
         "trackingToken": "tok1"
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "less than half a halala owing: none",
@@ -389,7 +465,11 @@
         "paidAmount": 999.996,
         "trackingToken": "tok1"
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "cancelled, still owing: none",
@@ -416,7 +496,11 @@
         "paidAmount": 0,
         "trackingToken": "tok1"
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "a voided invoice, still owing: none",
@@ -444,7 +528,11 @@
         "trackingToken": "tok1",
         "voidedAt": "2026-11-04T09:00:00.000Z"
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "a credited invoice, still owing: none",
@@ -478,7 +566,11 @@
           }
         ]
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "a job in Kuwaiti dinars: three digits (fils)",
@@ -510,6 +602,10 @@
         "kind": "balance",
         "minor": 12345,
         "code": "KWD"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "12.345"
       }
     },
     {
@@ -542,6 +638,10 @@
         "kind": "balance",
         "minor": 1500,
         "code": "JPY"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "1500"
       }
     },
     {
@@ -575,6 +675,10 @@
         "kind": "balance",
         "minor": 8000,
         "code": "EUR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "80.00"
       }
     },
     {
@@ -608,6 +712,10 @@
         "kind": "balance",
         "minor": 100000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "1000.00"
       }
     },
     {
@@ -639,6 +747,10 @@
         "kind": "balance",
         "minor": 29,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "0.29"
       }
     },
     {
@@ -667,7 +779,11 @@
         "trackingToken": "tok1",
         "giftCardDiscount": 1000
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "a gift card covering part, part paid: the cash left",
@@ -699,6 +815,10 @@
         "kind": "balance",
         "minor": 50000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "500.00"
       }
     },
     {
@@ -732,7 +852,11 @@
           }
         ]
       },
-      "expect": null
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      }
     },
     {
       "name": "a 300 credit note, nothing paid: 700",
@@ -769,6 +893,10 @@
         "kind": "balance",
         "minor": 70000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "700.00"
       }
     },
     {
@@ -807,6 +935,10 @@
         "kind": "balance",
         "minor": 60000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "600.00"
       },
       "otherOrders": [
         {
@@ -852,6 +984,10 @@
         }
       },
       "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      },
       "otherOrders": [
         {
           "id": "V",
@@ -899,6 +1035,10 @@
         "kind": "balance",
         "minor": 6672,
         "code": "KWD"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "6.672"
       }
     },
     {
@@ -930,6 +1070,10 @@
         "kind": "balance",
         "minor": 100000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "1000.00"
       }
     },
     {
@@ -962,10 +1106,14 @@
         "kind": "balance",
         "minor": 1235,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "12.35"
       }
     },
     {
-      "name": "a quote past its last day: none",
+      "name": "a quote past its last day: none (and its page asks no deposit)",
       "settings": {
         "currency": "SAR",
         "enableVat": true,
@@ -992,6 +1140,44 @@
         "quoteExpiresAt": "2026-11-04"
       },
       "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      },
+      "today": "2026-11-05"
+    },
+    {
+      "name": "a quote past its last day with part paid: none",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 100,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300,
+        "quoteExpiresAt": "2026-11-04"
+      },
+      "expect": null,
+      "page": {
+        "depositAmount": null,
+        "balanceDue": null
+      },
       "today": "2026-11-05"
     },
     {
@@ -1026,6 +1212,10 @@
         "minor": 30000,
         "code": "SAR"
       },
+      "page": {
+        "depositAmount": "300.00",
+        "balanceDue": null
+      },
       "today": "2026-11-04"
     },
     {
@@ -1059,10 +1249,14 @@
         "kind": "deposit",
         "minor": 30000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": "300.00",
+        "balanceDue": null
       }
     },
     {
-      "name": "an accepted quote whose deposit is not yet paid: the deposit (the page links the deposit payment)",
+      "name": "an accepted quote whose deposit is not yet paid: the TOTAL (the page of an order charges its balance; a deposit button is on a quote only)",
       "settings": {
         "currency": "SAR",
         "enableVat": true,
@@ -1089,9 +1283,86 @@
         "cloudDeposit": 300
       },
       "expect": {
-        "kind": "deposit",
-        "minor": 30000,
+        "kind": "total",
+        "minor": 100000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "1000.00"
+      }
+    },
+    {
+      "name": "an accepted quote with part of its deposit paid: the balance",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "pending",
+        "price": 1000,
+        "paidAmount": 100,
+        "trackingToken": "tok1",
+        "quoteAcceptedAt": "2026-11-04",
+        "cloudDeposit": 300
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 90000,
+        "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "900.00"
+      }
+    },
+    {
+      "name": "a leftover cloudDeposit on an order that was never a quote: the balance (never the deposit)",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "clients": [
+        {
+          "id": "C-JPY",
+          "name": "Tanaka",
+          "currency": "JPY"
+        },
+        {
+          "id": "C-SAR",
+          "name": "Noura"
+        }
+      ],
+      "order": {
+        "id": "ORD-1",
+        "status": "printing",
+        "price": 1000,
+        "paidAmount": 0,
+        "trackingToken": "tok1",
+        "cloudDeposit": 300
+      },
+      "expect": {
+        "kind": "balance",
+        "minor": 100000,
+        "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "1000.00"
       }
     },
     {
@@ -1125,6 +1396,10 @@
         "kind": "balance",
         "minor": 70000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": null,
+        "balanceDue": "700.00"
       }
     },
     {
@@ -1158,6 +1433,10 @@
         "kind": "deposit",
         "minor": 10000,
         "code": "SAR"
+      },
+      "page": {
+        "depositAmount": "100.00",
+        "balanceDue": null
       }
     }
   ],
