@@ -458,6 +458,20 @@ private struct Provenance: View {
                     .foregroundStyle(Khayt.attention).font(.caption).lineLimit(1)
                     .help(backupProblem)
             }
+            // Connector events waiting for THIS Mac's yes (#3020): nothing
+            // leaves a Mac the owner has not confirmed on, so what a
+            // connector was asked to send waits — said here, where the shop
+            // looks. Tapping it opens Integrations, where Confirm… is.
+            let awaitingYes = shop.connectorEventsAwaitingYes
+            if awaitingYes > 0 {
+                Label(shop.words.counting(awaitingYes, "mac.plg_awaiting_yes"), systemImage: "hand.raised")
+                    .foregroundStyle(Khayt.attention).font(.caption).lineLimit(1)
+                    .help(shop.words.callIt("plg.hold_row"))
+                    .onTapGesture {
+                        shop.settingsPane = .integrations
+                        SettingsOpener.open?()
+                    }
+            }
             // What the app said as it died last time. One line, like every
             // other line here; the reason is in the tooltip, and clicking it
             // says it has been read.

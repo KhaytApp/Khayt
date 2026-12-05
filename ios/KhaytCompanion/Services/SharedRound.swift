@@ -17,6 +17,11 @@ final class SharedRound<Value: Sendable>: Sendable {
         task = Task { @MainActor in await work() }
     }
 
+    #if DEBUG
+    /// Callers waiting now: a test's explicit "everyone has joined" signal.
+    var waitingForTesting: Int { state.withLock { $0.waiting } }
+    #endif
+
     /// Wait for the round as one of its callers.
     func join() async -> Value {
         state.withLock { $0.waiting += 1 }
