@@ -89,6 +89,10 @@ function keychainSigner() {
 }
 
 function signManifest(manifest, sign, keys) {
+  // A NEW review links the maker's own privacy policy and terms (v1.1). The
+  // apps still run a manifest signed before that; Khayt signs none without.
+  const missing = M.reviewProblems(manifest);
+  if (missing.length) throw new Error('not signed — a review needs:\n  ' + missing.join('\n  '));
   const unsigned = Object.assign({}, manifest); delete unsigned.signature;
   const signed = Object.assign({}, unsigned, { signature: sign(M.canonicalJSON(unsigned)) });
   if (!verify(signed, keys)) throw new Error('the signing key is not one of lib SIGNING_KEYS; nothing written');

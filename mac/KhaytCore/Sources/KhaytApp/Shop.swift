@@ -1743,11 +1743,15 @@ final class Shop {
             if overtaken() { return }
             await readMachineDeleteVerdicts(root)
             if overtaken() { return }
+            // A book a TEST loads must reach nothing outside the process —
+            // no printer, camera, cloud, Keychain or backup (`reachesOutOnLoad`,
+            // Dec 4: a harness copy of a real book polled its printers).
+            let reachesOut = next.build != nil && reachesOutOnLoad
             // Ask the machines what they are doing — but never for the sample
             // shop, whose printers are somebody else's addresses on somebody
             // else's network.
             printers.source = next.build
-            if next.build != nil {
+            if reachesOut {
                 printers.start(shop: self)
                 cameras.start(shop: self)
             } else {
@@ -1760,36 +1764,36 @@ final class Shop {
             }
             // The shop's published delivery dates. Not for the sample book,
             // whose cloud settings belong to nobody.
-            if next.build != nil { startPublishingLeadTime() } else { stopPublishingLeadTime() }
-            if next.build != nil { startWatchingPlugs() } else { stopWatchingPlugs() }
-            if next.build != nil { startPublishingCustomerRecords() } else { stopPublishingCustomerRecords() }
+            if reachesOut { startPublishingLeadTime() } else { stopPublishingLeadTime() }
+            if reachesOut { startWatchingPlugs() } else { stopWatchingPlugs() }
+            if reachesOut { startPublishingCustomerRecords() } else { stopPublishingCustomerRecords() }
             // What customers did with their portal links: approvals and deposits.
-            if next.build != nil { startWatchingPortal() } else { stopWatchingPortal() }
+            if reachesOut { startWatchingPortal() } else { stopWatchingPortal() }
             // Tabby / Tamara links the customer may have paid: finished and recorded.
-            if next.build != nil { startWatchingBnpl() } else { stopWatchingBnpl() }
-            if next.build != nil { startPollingWhatsAppReports() } else { stopPollingWhatsAppReports() }
+            if reachesOut { startWatchingBnpl() } else { stopWatchingBnpl() }
+            if reachesOut { startPollingWhatsAppReports() } else { stopPollingWhatsAppReports() }
             // The web store's paid orders in, and their progress back out.
             // Not for the sample, whose cloud belongs to nobody.
-            if next.build != nil { startWatchingWebStoreOrders() } else { stopWatchingWebStoreOrders() }
+            if reachesOut { startWatchingWebStoreOrders() } else { stopWatchingWebStoreOrders() }
             // The KPI email, webhook retries and failed accounting pushes.
-            if next.build != nil { startIntegrationsPass() } else { stopIntegrationsPass() }
+            if reachesOut { startIntegrationsPass() } else { stopIntegrationsPass() }
             // Another book's requests are not this one's: counted afresh, and
             // its first read is a new baseline rather than a burst of alerts.
             quoteRequestsWaiting = 0
             quoteRequestsSeen = nil
             quoteFilesMissing = []
-            if next.build != nil { await restoreCloudKey() }
+            if reachesOut { await restoreCloudKey() }
             if overtaken() { return }
             // After the key: the launch check seals with it. Never for the
             // sample shop, which is not a book anybody wants back.
-            if next.build != nil { startOffsiteBackups() } else { stopOffsiteBackups() }
+            if reachesOut { startOffsiteBackups() } else { stopOffsiteBackups() }
             // NOT `resetWebStore()` here. It ran on every load, so it cancelled
             // the republish `webStoreFollow` had scheduled a moment earlier in
             // this same load and forgot the store was live: a live store never
             // followed a single change. A different book was already forgotten
             // above; the same book keeps its store, and is asked about it again
             // only when nothing is known.
-            if next.build != nil, anotherStore || webStoreLive == nil {
+            if reachesOut, anotherStore || webStoreLive == nil {
                 Task { await self.refreshWebStore() }
             }
             refreshSyncStatus()
@@ -1931,7 +1935,7 @@ final class Shop {
         if case .array(let people)? = root["clients"] { clients = people } else { clients = [] }
         guard let owed = try? await engine.owedByOrder(
             rows, settings: Self.settings(root), clients: clients,
-            currencies: Invoice.currencyTable(self)), ticket == loadGeneration else { return }
+            currencies: Invoice.currencyTable(self), orders: rows), ticket == loadGeneration else { return }
         patchOrders { if let amount = owed[$0.id] { $0.owedResolved = amount } }
         // Kept whole, not just on the rows: `payment-reminder` asks what each
         // order still owes, converted, and this is the converted answer.
@@ -1940,22 +1944,67 @@ final class Shop {
         // Billed − Paid is the Owed beside it (`Customer.billed`).
         if let billedPaid = try? await engine.billedAndPaidByOrder(
             rows, settings: Self.settings(root), clients: clients,
-            currencies: Invoice.currencyTable(self)), ticket == loadGeneration {
+            currencies: Invoice.currencyTable(self), orders: rows), ticket == loadGeneration {
             patchOrders { $0.billedPaidResolved = billedPaid[$0.id] }
         }
         // And each job's figures in its OWN currency, for the rows that print
         // money beside the job's currency mark — owed, billed, and the price
         // net of tax a margin is worked on. Same crossing pattern: once a load.
-        let figures = try? await engine.orderFigures(rows, settings: Self.settings(root), clients: clients)
+        let figures = try? await engine.orderFigures(rows, settings: Self.settings(root), clients: clients,
+                                                     orders: rows)
         guard ticket == loadGeneration else { return }
         if let figures {
             patchOrders { $0.figures = figures[$0.id] }
         }
+        await resolveCarries(rows, settings: Self.settings(root), clients: clients, ticket: ticket)
         let jobs: [JSONValue]
         if case .array(let rows)? = root["printLog"] { jobs = rows } else { jobs = [] }
         let fleet: [JSONValue]
         if case .array(let m)? = root["machines"] { fleet = m } else { fleet = [] }
         await resolveLate(jobs, machines: fleet, settings: Self.settings(root), now: Date())
+    }
+
+    /// Money paid after a void, NET of the carries live jobs point at (#2981):
+    /// what each voided job still owes back, what was carried beyond it, and
+    /// on a job carried ONTO, how much and from which. One crossing for the
+    /// whole book — `owedBackOf` needs every job, and a row read alone would
+    /// count carried money as still owed back.
+    private func resolveCarries(_ rows: [JSONValue], settings: [String: JSONValue],
+                                clients: [JSONValue], ticket: Int) async {
+        guard let engine, rows.contains(where: Self.holdsAfterVoidMoney) else { return }
+        guard let facts = try? await engine.carryFacts(rows, settings: settings, clients: clients),
+              ticket == loadGeneration else { return }
+        patchOrders { job in
+            guard let f = facts[job.id] else { return }
+            job.paidAfterVoid = f.owedBack > 0.004 ? f.owedBack : nil
+            job.carryExcess = f.excess
+            job.carriedIn = f.carriedIn
+            job.carriedFromJob = f.carriedFrom
+            job.carriedAmount = f.carriedAmount ?? 0
+            job.carryProblem = f.problem
+            job.paidBeforeVoid = f.paidBeforeVoid ?? 0
+        }
+    }
+
+    /// Whether a job holds money owed back after a void, or a carry, at all —
+    /// so a book with neither (most) never crosses into the engine for this.
+    /// Money paid BEFORE the void is owed back too (Turki, Dec 4): a voided or
+    /// fully credited job with anything paid holds it, record or not.
+    nonisolated static func holdsAfterVoidMoney(_ row: JSONValue) -> Bool {
+        guard case .object(let o) = row else { return false }
+        if case .object? = o["paidAfterVoid"] { return true }
+        if case .object? = o["carriedFrom"] { return true }
+        func set(_ key: String) -> Bool {
+            switch o[key] {
+            case .string(let s)?: return !s.isEmpty
+            case .bool(true)?: return true
+            case .number(let n)?: return n != 0
+            default: return false
+            }
+        }
+        guard set("voidedAt") || set("creditedAt") else { return false }
+        for key in ["paidAmount", "paidAtVoid"] { if case .number(let n)? = o[key], n > 0.004 { return true } }
+        return false
     }
 
     /// Ask the attention engine which jobs are late, and put it on the rows.
@@ -2732,9 +2781,9 @@ final class Shop {
     /// A job whose money paid after a void is having a refund RECORDED
     /// ("Record a refund you made…", Shop+PaidAfterVoid.swift).
     var pendingRefundAfterVoid: PendingHold?
-    /// A voided job about to be invoiced afresh — asked first, because the
-    /// money received stays owed back on the old one.
-    var pendingReinvoice: Order?
+    /// A voided job whose money paid after the void is being carried onto
+    /// another job ("Carry to a job…", #2981).
+    var pendingCarry: PendingHold?
     /// The jobs list shows only jobs with money paid after a void still owed
     /// back (the desktop's log filter "Paid after void").
     var paidAfterVoidOnly = false
@@ -3642,8 +3691,15 @@ final class Shop {
     var connectorFetch: (@Sendable (URL, Int) async throws -> Data)?
     /// Where this Mac keeps its dev connectors (`DevConnectors`); tests use their own suite.
     var devConnectorDefaults: UserDefaults = .standard
+    /// False for a book loaded by a TEST harness: the load starts nothing
+    /// that reaches outside the process — printers, cameras, publishers,
+    /// watchers, the integrations pass, the cloud key, backups (Dec 4: a
+    /// perf run on a copy of a real book polled the shop's printers).
+    var reachesOutOnLoad = true
     /// Bumped on every write to the dev connectors, which the book's reload never sees.
     var devConnectorsRev = 0
+    /// Bumped when a connector's "Last sent" time is written or pruned.
+    var connectorSentRev = 0
     /// How a connector's POST leaves this Mac. Nil is `WebhookClient`; tests
     /// put a stand-in here so no request reaches the network.
     var connectorPost: Shop.ConnectorPost?

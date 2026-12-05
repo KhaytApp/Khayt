@@ -196,6 +196,7 @@ async function rejectQuote(orderId) {
   if (!order || !R) return;
   const verdict = R.canDeleteOrder(order);
   if (!verdict.ok) {
+    if (verdict.reason === 'carried') { toast(t('pav.carry_remove_first'), 'warning', 7000); return; }
     const cancel = await confirmModal(
       t(verdict.reason === 'paid' ? 'oe.delete_refused_paid' : 'oe.delete_refused_invoiced', { id: orderId }),
       { okText: t('oe.cancel_job') },
@@ -487,7 +488,7 @@ function reminderMessage(order, client) {
   const code = typeof orderCurrency === 'function' ? orderCurrency(order) : settings.currency;
   const owed = typeof orderOwedRaw === 'function'
     ? orderOwedRaw(order) : Math.max(0, (+order.price || 0) - (+order.paidAmount || 0));
-  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client) : { amount: owed };
+  const asked = R ? R.reminderAmount(order, owed, settings, Date.now(), client, printLog) : { amount: owed };
   const symbol = ((typeof CURRENCIES !== 'undefined' && CURRENCIES[code]) || {}).symbol || code;
   const name = client ? localName(client) : (order.project || '');
   const tpl = waTemplates.find(w => w.id === 'tpl-payment');

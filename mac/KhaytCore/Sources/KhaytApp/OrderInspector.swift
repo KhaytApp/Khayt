@@ -403,43 +403,89 @@ struct JobDetail: View {
             // Money that came in after the invoice was voided or credited (a
             // pay-later or portal payment already taken): recorded, never
             // refused (#2960), and the shop told to refund or re-invoice it.
-            // The desktop's line and its two actions (Figma 220:151 A): what
-            // came in and when, then refund it or invoice again — until a
-            // recorded refund leaves nothing owed back.
-            if job.paidAfterVoid != nil {
+            // The desktop's line and its actions (Figma 220:151 A, #2981): what
+            // came in and when; then refund it, carry it to a job, or invoice
+            // again — until nothing is owed back. Carried beyond what was owed
+            // back (two computers), it says so and offers Fix.
+            if job.paidAfterVoid != nil || job.carryExcess > 0.004 {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(shop.words.callIt("jp.pav_line", [
-                        "amount": .string(Money.text(job.paidAfterVoidReceived ?? job.paidAfterVoid ?? 0, job.currency)),
-                        "date": .string(JobPage.dayText(job.paidAfterVoidAt, words: shop.words) ?? ""),
-                    ]), systemImage: "exclamationmark.triangle.fill")
+                    // Paid before the void, then what came in after it -
+                    // the desktop's order (jp.pav_before_line, Dec 4).
+                    let lines = Self.pavLines(job, words: shop.words)
+                    Label(lines[0], systemImage: "exclamationmark.triangle.fill")
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(Khayt.late)
-                    Text(shop.words.callIt("jp.pav_sub"))
-                        .font(.caption).foregroundStyle(.secondary)
-                    // What is left to hand back after recorded refunds — the
-                    // desktop's "Owed back" row (300 in, 100 refunded: 200).
-                    DetailLine(shop.words.callIt("jp.owed_back"),
-                               Money.text(job.paidAfterVoid ?? 0, job.currency), strong: true)
+                    ForEach(lines.dropFirst(), id: \.self) { line in
+                        Text(line).font(.callout.weight(.semibold)).foregroundStyle(Khayt.late)
+                    }
+                    if let owedBack = job.paidAfterVoid {
+                        Text(shop.words.callIt("jp.pav_sub"))
+                            .font(.caption).foregroundStyle(.secondary)
+                        // What is left to hand back, net of refunds and carries.
+                        DetailLine(shop.words.callIt("jp.owed_back"), Money.text(owedBack, job.currency), strong: true)
+                    }
+                    if job.carryExcess > 0.004 {
+                        Text(shop.words.callIt("pav.carry_excess",
+                                               ["amount": .string(Money.text(job.carryExcess, job.currency))]))
+                            .font(.caption).foregroundStyle(Khayt.attention)
+                    }
                     HStack(spacing: 8) {
-                        // Recording a refund is invoicing's (`permitted("invoicing",
-                        // "edit")`): offered only to whoever may save it, so an
-                        // operator is not handed a sheet whose Save is refused.
-                        if shop.canReverseInvoices {
-                            Button(shop.words.callIt("jp.pav_refund")) {
-                                shop.pendingRefundAfterVoid = Shop.PendingHold(id: job.id, project: job.project)
+                        // Moving or recording money is invoicing's (`permitted(
+                        // "invoicing", "edit")`): offered only to whoever may save
+                        // it, so an operator is not handed a sheet whose Save is refused.
+                        if job.paidAfterVoid != nil {
+                            if shop.canReverseInvoices {
+                                Button(shop.words.callIt("jp.pav_refund")) {
+                                    shop.pendingRefundAfterVoid = Shop.PendingHold(id: job.id, project: job.project)
+                                }
+                                Button(shop.words.callIt("pav.carry_btn")) {
+                                    shop.pendingCarry = Shop.PendingHold(id: job.id, project: job.project)
+                                }
+                            }
+                            if shop.canMoveJobs {
+                                Button(shop.words.callIt("jp.pav_new_invoice")) {
+                                    Task { await shop.reinvoiceAfterVoid(job.id) }
+                                }
                             }
                         }
-                        if shop.canMoveJobs {
-                            Button(shop.words.callIt("jp.pav_new_invoice")) {
-                                Task { await shop.reinvoiceAfterVoid(job.id) }
-                            }
+                        if job.carryExcess > 0.004, shop.canReverseInvoices {
+                            Button(shop.words.callIt("pav.carry_fix")) { Task { await shop.fixCarryExcess(job.id) } }
                         }
                     }
                     .controlSize(.small)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            if shop.canMoveJobs {
+            // On the job money was CARRIED ONTO: said, with its way back — and,
+            // when it counts for less than was carried (#2981 second read,
+            // `carryProblemOf`), why, in the desktop's words.
+            if job.carriedFromJob != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(shop.words.callIt("pav.carried_from", [
+                            "ref": .string(job.carriedFromJob.map { shop.reference(ofJob: $0) } ?? ""),
+                        ]))
+                        .font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(Money.text(job.carriedIn, job.currency)).monospacedDigit().foregroundStyle(.secondary)
+                        if shop.canReverseInvoices {
+                            Button(shop.words.callIt("pav.carry_remove")) { Task { await shop.removeCarry(job.id) } }
+                                .controlSize(.small)
+                        }
+                    }
+                    if let problem = job.carryProblem {
+                        Text(shop.words.callIt("pav.carry_cant_" + problem, [
+                            "amount": .string(Money.text(job.carriedAmount, job.currency)),
+                            "counts": .string(Money.text(job.carriedIn, job.currency)),
+                        ]))
+                        .font(.caption).foregroundStyle(Khayt.attention)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            // A voided invoice is owed nothing and offered nothing: no payment,
+            // checkout or reminder (Figma page 31, state C).
+            if shop.canMoveJobs, !job.voided {
                 // Where somebody is already reading what is owed. ⇧⌘P does the
                 // same thing from anywhere; this is the one place the question
                 // "has this been paid" is actually being asked.
@@ -471,23 +517,31 @@ struct JobDetail: View {
                     .buttonStyle(.link)
                     .font(.callout)
                 }
-                // A deposit the portal recorded, for the shop that had typed it
-                // in by hand already: taken back, and never recorded again.
-                if let key = shop.undoablePortalDeposit(job.id) {
-                    Button(shop.words.callIt("mac.undo_portal_deposit")) {
-                        Task { await shop.undoPortalDeposit(job.id, key: key) }
-                    }
-                    .buttonStyle(.link)
-                    .font(.callout)
+            }
+            // A deposit the portal recorded, for the shop that had typed it in
+            // by hand already: taken back, and never recorded again. Offered on
+            // a voided invoice too — taking a duplicate back is not a payment.
+            if shop.canMoveJobs, let key = shop.undoablePortalDeposit(job.id) {
+                Button(shop.words.callIt("mac.undo_portal_deposit")) {
+                    Task { await shop.undoPortalDeposit(job.id, key: key) }
                 }
+                .buttonStyle(.link)
+                .font(.callout)
             }
             // Beside the figures it states. Not behind `canMoveJobs`: showing
             // the document writes nothing, and the sample shop is the one book
             // most people will look at an invoice in first.
             // A quote's paper is a quotation, and the link says so.
-            Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
-                .buttonStyle(.link)
-                .font(.callout)
+            // An invoiced job's invoice, and what can be done with it, in a
+            // block of its own (`InvoiceBlock`, Figma page 31). A quote, and a
+            // job with no invoice yet, keep the plain link.
+            if job.status != "quote", Shop.hasInvoice(job) {
+                InvoiceBlock(shop: shop, job: job)
+            } else {
+                Button(shop.words.callIt(job.status == "quote" ? "doc.quotation" : "doc.invoice")) { shop.showInvoice(job.id) }
+                    .buttonStyle(.link)
+                    .font(.callout)
+            }
             // Before the work is invoiced: the same paper as a request for
             // payment, which numbers nothing (`showProforma`).
             if Shop.offersProforma(job), !shop.professionalOnly("proforma") {
@@ -791,6 +845,36 @@ struct JobMachineLine: View {
         if let d = f.date(from: iso) { return d }
         f.formatOptions = [.withInternetDateTime]
         return f.date(from: iso)
+    }
+}
+
+extension JobDetail {
+    /// The money lines over the owed-back figure: paid before the void (when
+    /// anything was), then after it (when anything came in). Never empty.
+    @MainActor
+    static func pavLines(_ job: Order, words: Words) -> [String] {
+        var out: [String] = []
+        if job.paidBeforeVoid > 0.004 {
+            out.append(words.callIt("jp.pav_before_line",
+                                    ["amount": .string(Money.text(job.paidBeforeVoid, job.currency))]))
+        }
+        if job.paidAfterVoidReceived != nil || out.isEmpty { out.append(pavLine(job, words: words)) }
+        return out
+    }
+
+    /// What came in after the void, said truly — the desktop's `pavLine`
+    /// (#2960 final read): one receipt with its day; several as the total,
+    /// how many, and the LAST day.
+    @MainActor
+    static func pavLine(_ job: Order, words: Words) -> String {
+        let amount = Money.text(job.paidAfterVoidReceived ?? job.paidAfterVoid ?? 0, job.currency)
+        let day = JobPage.dayText(job.paidAfterVoidAt, words: words) ?? ""
+        if job.paidAfterVoidReceipts < 2 {
+            return words.callIt("jp.pav_line", ["amount": .string(amount), "date": .string(day)])
+        }
+        return words.callIt("jp.pav_line_many", ["amount": .string(amount),
+                                                 "n": .number(Double(job.paidAfterVoidReceipts)),
+                                                 "date": .string(day)])
     }
 }
 

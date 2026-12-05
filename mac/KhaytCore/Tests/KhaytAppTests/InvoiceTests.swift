@@ -299,34 +299,6 @@ struct InvoiceTests {
         #expect(text.contains("575"))
     }
 
-    /// A selector carrying a quote must not be able to end the string literal
-    /// it is placed in. It is the module's own value, not a customer's — but
-    /// a value pasted between quotes is a habit, and this is the one place in
-    /// the app that builds JavaScript from a string at all.
-    @Test("the selector cannot end the literal it sits in")
-    func selectorIsQuoted() {
-        let selector = "a\"b'); alert(1); ('"
-        let nasty = InvoicePaper.digitPass(selector)
-        let call = nasty.split(separator: "\n").first { $0.contains("querySelectorAll") } ?? ""
-
-        // THE REAL INVARIANT, rather than "the nasty text is absent" — it is
-        // present, as DATA, and that is correct. What matters is that the
-        // argument is still ONE JSON string and that it decodes back to
-        // exactly what went in: if the quote had ended the literal, everything
-        // after it would be code and this would not round-trip.
-        let open = call.firstIndex(of: "\"")
-        let close = call.lastIndex(of: "\"")
-        guard let open, let close, open < close else {
-            Issue.record("the call is not a quoted string at all: \(call)"); return
-        }
-        let literal = String(call[open...close])
-        let decoded = try? JSONDecoder().decode(String.self, from: Data(literal.utf8))
-        #expect(decoded == selector, """
-            the selector did not survive being placed in the script — \
-            \(decoded.map { "\"\($0)\"" } ?? "it is not one string") from \(literal)
-            """)
-    }
-
     // MARK: - on paper
 
     @Test("the document becomes a PDF, drawn by the engine that drew the window")

@@ -457,3 +457,60 @@ test('applyDeltas counts what it records: a new tombstone, a raised one, a trim;
   assert.equal(S.applyDeltas(s, { deltas: [], tombstones: [{ id: 'a', collection: 'clients', rev: 3 }] }).recorded, 1, 'raised');
   assert.equal(S.applyDeltas(s, { deltas: [], tombstones: [{ id: 'b', collection: 'clients', rev: 1 }] }).recorded, 1, 'new');
 });
+
+/* Tie stamping is gated on the pull reply (#3018): the merge stamps an equal-rev tie only when
+ * THAT reply says tieStamp === true (every device in the shop stamps). Driven through pullMerge
+ * and syncNow here, not a re-implementation of them. */
+const TIE_LOCAL = { clients: [{ id: 'c1', name: 'Local', rev: 2, updatedAt: '2026-12-02T10:00:00.000Z' }], tombstones: [] };
+const TIE_SERVER = { clients: [{ id: 'c1', name: 'Server', rev: 2, updatedAt: '2026-12-02T09:00:00.000Z' }], tombstones: [] };
+
+for (const [label, extra, stamps] of [
+  ['tieStamp true', { tieStamp: true }, true],
+  ['tieStamp false', { tieStamp: false }, false],
+  ['tieStamp absent', {}, false],
+  ['tieStamp "true" (a string, not true)', { tieStamp: 'true' }, false],
+]) {
+  test(`pullMerge, a tie this device wins locally, reply with ${label}: ${stamps ? 'stamped rev + 1 and SAVED' : 'kept as it is, nothing saved'}`, async () => {
+    const { deps, calls, getState } = makeDeps({ initialState: clone(TIE_LOCAL) });
+    deps.pull = async () => Object.assign({ ok: true, store: clone(TIE_SERVER), rev: 5 }, extra);
+    sync.configure(deps);
+    const r = await sync.pullMerge();
+    assert.equal(r.ok, true);
+    assert.equal(getState().clients[0].name, 'Local', 'the newer local copy wins the tie either way');
+    assert.equal(getState().clients[0].rev, stamps ? 3 : 2);
+    assert.equal(calls.saved, stamps ? 1 : 0, stamps ? 'a stamp is a change: saved' : 'off: as without the gate, nothing saved');
+  });
+}
+
+test('pullMerge, a tie the INCOMING copy wins, reply with tieStamp true: taken at rev + 1; absent: taken at its rev', async () => {
+  for (const [extra, rev] of [[{ tieStamp: true }, 3], [{}, 2]]) {
+    const { deps, getState } = makeDeps({ initialState: clone(TIE_SERVER) });
+    deps.pull = async () => Object.assign({ ok: true, store: clone(TIE_LOCAL), rev: 5 }, extra);
+    sync.configure(deps);
+    await sync.pullMerge();
+    assert.deepEqual([getState().clients[0].name, getState().clients[0].rev], ['Local', rev]);
+    sync.stop();
+  }
+});
+
+test('syncNow: a tie won locally and stamped (reply tieStamp true) is what the re-push sends', async () => {
+  const pushed = [];
+  const { deps } = makeDeps({
+    initialState: clone(TIE_LOCAL),
+    pull: async () => ({ ok: true, store: clone(TIE_SERVER), rev: 5, tieStamp: true }),
+    push: async (snap) => { pushed.push(clone(snap)); return pushed.length === 1 ? { conflict: true, rev: 5 } : { ok: true, rev: 6 }; },
+  });
+  sync.configure(deps);
+  const r = await sync.syncNow();
+  assert.equal(r.ok, true);
+  assert.equal(pushed.length, 2, 'refused, pulled and merged, pushed again');
+  assert.deepEqual([pushed[1].clients[0].name, pushed[1].clients[0].rev], ['Local', 3], 'the winning edit goes out at a higher rev, so it reaches the other devices');
+});
+
+test('main hands the whole pull result to the renderer (tieStamp must reach pullMerge)', () => {
+  const fs = require('node:fs'); const path = require('node:path');
+  const mainJs = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  const at = mainJs.indexOf("ipcMain.handle('hub:cloud-pull'");
+  assert.match(mainJs.slice(at, at + 300), /return \{ ok: true, \.\.\.\(await outboundGate\.lastPull\(\(\) => cloudBackend\.pull\(\)\)\) \}/,
+    'the pull result is spread whole; picking fields would drop tieStamp and leave the gate off for good');
+});

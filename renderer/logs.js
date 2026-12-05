@@ -41,7 +41,7 @@ function getFilteredLogs() {
     if (!showArchivedOrders && log.archived) return false;
     if (logStatusFilter && log.status !== logStatusFilter) return false;
     // "Paid after void": money in after a void, not yet refunded (lib/order-payment.js owedBackOf).
-    if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log) > 0)) return false; }
+    if (logPayFilter === 'after_void') { if (!(globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog) > 0)) return false; }
     else if (logPayFilter && payStatus(log) !== logPayFilter) return false;
     if (!inRange(log.date, logRangeFilter, 'log')) return false;
     if (logTagFilter && !(log.tags || []).includes(logTagFilter)) return false;
@@ -235,6 +235,14 @@ function renderLogs() {
     const logKitBadge = log.kitId
       ? `<span class="split-badge" title="${escapeHtml(t('kit.badge_title') || 'Part of a kit')}">🧩 ${escapeHtml(kitOf ? kitOf.name : (t('kit.orphaned') || 'kit deleted'))}</span>`
       : '';
+    // A typed request filed on a customer of its own, which looks like one
+    // already in the book: the shop's Link or Keep separate is still owed
+    // (renderer/integrations.js openContactSuggestion).
+    const suggested = log.contactSuggestion && log.contactSuggestion.clientId && log.contactSuggestion.clientId !== log.clientId
+      ? clients.find((c) => c && c.id === log.contactSuggestion.clientId) : null;
+    const logSuggestBadge = suggested
+      ? ` <button type="button" class="split-badge" data-act="contact-suggest" data-id="${escapeHtml(log.id)}">🔗 ${escapeHtml(t('intake.looks_like_badge', { name: localName(suggested) }))}</button>`
+      : '';
     // Profit margin estimation
     const partsCost = jobCostForMargin(log);
     const netRevenue = orderNetRevenue(log);
@@ -248,13 +256,13 @@ function renderLogs() {
       <td style="width:32px;padding:8px 6px;"><input type="checkbox" class="log-sel" data-id="${log.id}" style="width:auto;" ${isSel ? 'checked' : ''}></td>
       <td style="font-family: var(--font-num); font-size: 12px; color: var(--text-dim); white-space:nowrap;">${escapeHtml(formatPrintDate(log.date))}</td>
       <td>
-        ${getPriorityLevel(log) !== 'normal' ? priorityBadgeHtml(log) + ' ' : ''}<strong>${escapeHtml(log.project)}</strong>${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${logSplitBadge}${logSubBadge}${logKitBadge}
+        ${getPriorityLevel(log) !== 'normal' ? priorityBadgeHtml(log) + ' ' : ''}<strong>${escapeHtml(log.project)}</strong>${log.dueDate && !KhaytOrderStatus.isFinished(log) && log.status !== 'cancelled' ? ' ' + formatDueDateBadge(log.dueDate) : ''}${logSplitBadge}${logSubBadge}${logKitBadge}${logSuggestBadge}
         ${logOperator ? `<span class="operator-badge">👤 ${escapeHtml(logOperator.name)}</span>` : ''}
         ${(log.tags && log.tags.length > 0) ? `<div style="margin-top:3px;">${renderTagChips(log.tags, true)}</div>` : ''}
         <div style="font-family: var(--font-num); font-size: 11.5px; color: var(--text-muted);">${escapeHtml(jobRef(log))}${photoCount ? ` · ${photoCount}📷` : ''}${fileCount ? ` · ${fileCount}📎` : ''}${log.notes ? ' · 📝' : ''}</div>
       </td>
       <td>
-        <span class="badge ${escapeHtml(log.status)}">${escapeHtml(t('queue.' + log.status))}</span>${globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log) > 0 ? ` <span class="pav-pill">${escapeHtml(t('log.paid_after_void'))}</span>` : ''}${log.deliveredAt ? ` <span style="font-size:10px; color:var(--st-done-ink);">✓ ${escapeHtml(t('queue.delivered'))}</span>` : ''}
+        <span class="badge ${escapeHtml(log.status)}">${escapeHtml(t('queue.' + log.status))}</span>${globalThis.KhaytOrderPayment && KhaytOrderPayment.owedBackOf(log, printLog) > 0 ? ` <span class="pav-pill">${escapeHtml(t('log.paid_after_void'))}</span>` : ''}${log.deliveredAt ? ` <span style="font-size:10px; color:var(--st-done-ink);">✓ ${escapeHtml(t('queue.delivered'))}</span>` : ''}
         ${KhaytOrderStatus.isFinished(log) && log.completedAt ? `<div style="font-size:10.5px; color:var(--text-muted); margin-top:2px;">✓ ${escapeHtml(t('ord.completed_at'))}: ${escapeHtml(formatPrintDate(log.completedAt))}</div>` : ''}
         ${log.qcPassedAt ? `<div style="margin-top:2px;"><span class="qc-badge">✅ ${escapeHtml(t('ord.qc_passed'))}</span>${log.qcNotes ? `<span style="font-size:11px;color:var(--text-muted);margin-inline-start:5px;">${escapeHtml(log.qcNotes)}</span>` : ''}</div>` : ''}
         ${(log.milestoneInvoices && log.milestoneInvoices.length > 0) ? `<div style="margin-top:2px;font-size:10.5px;color:var(--primary);">📄 ${log.milestoneInvoices.length} ${escapeHtml(t('ord.milestone_invoices'))}</div>` : ''}

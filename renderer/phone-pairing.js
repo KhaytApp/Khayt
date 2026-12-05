@@ -121,7 +121,7 @@ function openDialog(onClose, opts) {
   overlay.className = 'modal-backdrop confirm-modal-overlay';
   overlay.style.zIndex = '10040';
   (document.getElementById('modalMount') || document.body).appendChild(overlay);
-  const memo = { chosen: null, asked: null, lastPending: null, end: null, address: '' };
+  const memo = { chosen: null, asked: null, lastPending: null, end: null, address: '', openedAt: 0, everAsked: false };
 
   const close = async (stopWindow) => {
     if (_timer) { clearInterval(_timer); _timer = null; }
@@ -175,7 +175,8 @@ function openDialog(onClose, opts) {
         <div class="pp-sub">${esc(tr(slicer ? 'ca.pair_instructions' : 'pp.instructions'))}</div>
         <div class="field"><label>${esc(tr('pp.address_label'))}</label>
           <div class="pp-addr"><input type="text" readonly dir="ltr" value="${esc(memo.address)}"><button type="button" class="btn" data-pp-act="copy">${esc(tr('pp.copy'))}</button></div></div>
-        <div class="pp-sub">${esc(tr(slicer ? 'ca.pair_note' : 'pp.older_note'))}</div>`;
+        <div class="pp-sub">${esc(tr(slicer ? 'ca.pair_note' : 'pp.older_note'))}</div>
+        ${global.KhaytConnectHelp ? global.KhaytConnectHelp.noneYetHtml(memo.openedAt, memo.everAsked, slicer ? 'slicer' : 'phone') : ''}`;
       foot = `<span style="flex:1"></span><button type="button" class="btn" data-pp-act="stop">${esc(tr('pp.stop'))}</button>`;
     }
     overlay.innerHTML = `<div class="modal modal-form pp-dialog" role="dialog" aria-modal="true" aria-labelledby="ppTitle" style="max-width:560px;">${head}<div class="modal-body">${body}</div><div class="modal-footer">${foot}</div></div>`;
@@ -226,6 +227,7 @@ function openDialog(onClose, opts) {
       memo.denied = null;
     }
     memo.lastPending = p;
+    if (p || (st && st.pending)) memo.everAsked = true;   // something reached this computer: no "can't connect" note
     if (memo.end && _timer) { clearInterval(_timer); _timer = null; }
     draw(st || { open: false });
   };
@@ -241,6 +243,7 @@ function openDialog(onClose, opts) {
       draw({});
       return;
     }
+    memo.openedAt = Date.now();
     draw(opened);
     _timer = setInterval(tick, 1000);
   })();

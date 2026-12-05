@@ -64,7 +64,9 @@ extension Shop {
     /// Whether a job offers "Pay later link": Tabby or Tamara switched on, as
     /// the desktop's card button is offered on any job then.
     func offersBnpl(_ job: Order?) -> Bool {
-        job != nil && Self.bnplProviders.contains(where: bnplEnabled)
+        // Never on a voided invoice: there is nothing to pay.
+        guard let job, !job.voided else { return false }
+        return Self.bnplProviders.contains(where: bnplEnabled)
     }
 
     /// The shop's key for a provider, opened from the book — never what a
@@ -93,6 +95,8 @@ extension Shop {
         guard Self.bnplProviders.contains(provider) else { return BnplLinkOutcome(problem: "Unknown provider") }
         guard source.build != nil else { return BnplLinkOutcome(problem: words.callIt("mac.move_sample")) }
         guard let engine, let raw = portalRecord(id) else { return BnplLinkOutcome(problem: words.callIt("mac.move_gone")) }
+        // A voided invoice is asked for no money (#2954 read).
+        if Self.invoiceVoided(.object(raw)) { return BnplLinkOutcome(problem: words.callIt("inv.already_voided")) }
         let result: BnplResult
         let args: JSONValue
         do {
@@ -249,7 +253,8 @@ extension Shop {
             // refused (#2960) — refusing would drop money already taken.
             let done = try await engine.recordPayment(
                 order: checked.order, amount: pay.amount, method: pay.method,
-                paidAt: pay.paidAt ?? today, today: today, settings: settings, received: true)
+                paidAt: pay.paidAt ?? today, today: today, settings: settings, received: true,
+                orders: Self.rows(root, "printLog"))
             afterVoid = done.paidAfterVoid == true
             try Self.throwIfRefused(done, words: self.words, settings: settings)
             if let asked = done.webhookEffects, !asked.isEmpty {

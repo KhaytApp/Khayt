@@ -728,11 +728,16 @@ function ensureLanNetworkAccess() {
   };
 }
 
-async function startLanServer() {
+async function startLanServer(opts) {
   syncLanApiFromFormIfPresent();
   ensureLanNetworkAccess();
   const lan = settings.lanApi || {};
   const bindLan = lan.bindLan || settings.onlineEnabled;
+  // Windows, once: say Windows is about to ask, and what to tick (renderer/connect-help.js, A).
+  // The start at launch passes { boot: true }: that server has opened before, so it is not said.
+  if (bindLan && typeof window !== 'undefined' && window.KhaytConnectHelp) {
+    try { await window.KhaytConnectHelp.beforeOpening(opts); } catch (_) { /* a notice never stops the server */ }
+  }
   // Main reads the book from disk and will not start on one without settings
   // (#2592: it used to write an empty book over one it could not read). A save
   // still waiting out saveAll's 300 ms would not be there yet, so write it now.
@@ -924,42 +929,16 @@ function exportAccountingCSV() {
   const rowCur = (o) => (typeof orderCurrency === 'function' ? orderCurrency(o) : currencySymbol());
   const cur = currencySymbol(); // base currency — used by the expense rows below
 
-  // Revenue entries (completed invoices)
+  // Each finished job's entries: lib/journal-rows.js (invoice, credit notes, cash, gift cards, the
+  // void, money after a void as the customer's credit, refunds of it, and a carry onto this job with
+  // its later adjustment), so every job balances and Customer Credit / A/R net to what the book says.
   printLog.filter(o => KhaytOrderStatus.isFinished(o)).forEach(o => {
-    // A journal must balance, so the split has to match how the shop prices:
-    // under exclusive pricing the debit to receivables is price + tax, not price.
-    const _t = KhaytTax.computeTax(+o.price || 0, KhaytTax.profileFromSettings(settings));
-    const subtotal = _t.subtotal;
-    const vat = _t.taxTotal;
-    // Debit Accounts Receivable
-    const oc = rowCur(o);
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Accounts Receivable', (+o.price||0).toFixed(2), '', vat.toFixed(2), oc]);
-    // Credit Revenue
-    rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', escapeHtml(o.project||o.client||'Order'), 'Revenue', '', subtotal.toFixed(2), '', oc]);
-    // Credit VAT Payable. The VAT column is left BLANK here: it is already carried on the
-    // A/R row above, and repeating it made a sum of that column double-count the VAT.
-    if (vat > 0) rows.push([o.date||o.timestamp?.split('T')[0]||'', o.id, 'Invoice', 'VAT Payable', 'VAT Payable', '', vat.toFixed(2), '', oc]);
-    // Credit notes: a credited or voided invoice used to stay fully booked as revenue,
-    // with its A/R never clearing.
-    for (const cn of (o.creditNotes || [])) {
-      const amt = +cn.amount || 0;
-      if (!(amt > 0)) continue;
-      const cnDate = (cn.date || cn.at || o.date || '').slice(0, 10);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Revenue', amt.toFixed(2), '', '', oc]);
-      rows.push([cnDate, cn.id || o.id, 'Credit Note', escapeHtml(cn.reason || 'Credit note'), 'Accounts Receivable', '', amt.toFixed(2), '', oc]);
-    }
-    // Payment entries
-    if (o.paidAmount > 0) {
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Cash / Bank', (+o.paidAmount||0).toFixed(2), '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Payment for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', (+o.paidAmount||0).toFixed(2), '', oc]);
-    }
-    if ((+o.giftCardDiscount || 0) > 0) {
-      // Clear the gift-card-settled portion from A/R against the gift-card liability,
-      // otherwise the exported ledger leaves that portion open forever.
-      const gd = (+o.giftCardDiscount).toFixed(2);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Gift Card Liability', gd, '', '', oc]);
-      rows.push([o.paidAt?.split('T')[0]||o.date||'', o.id, 'Payment', `Gift card redeemed for ${escapeHtml(jobRef(o))}`, 'Accounts Receivable', '', gd, '', oc]);
-    }
+    const profile = KhaytTax.profileFromSettings(settings);
+    for (const r of KhaytJournalRows.journalRowsFor(o, {
+      orders: printLog, settings, clients, currency: rowCur(o), today: localDateStr(),
+      docText: escapeHtml, jobRef,
+      net: (p) => { const t = KhaytTax.computeTax(p, profile); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; },
+    })) rows.push(r);
   });
 
   // Expense entries
@@ -972,6 +951,8 @@ function exportAccountingCSV() {
   });
 
   downloadBlob(new Blob([rows.map(r => r.map(csvEsc).join(',')).join('\n')], { type: 'text/csv' }), 'khayt-accounting-journal.csv');
+  // Not inside the CSV (a free-text row breaks an accounting import): said once, as it downloads.
+  toast(t('an.accounting_reimport_note'), 'info', 9000);
   toast(t('notify.journal_exported'), 'success');
 }
 
@@ -1379,7 +1360,7 @@ async function aiDraftReply(orderId) {
  *  it reads, and the five timeline words. */
 function buildPortalPayload(order) {
   return KhaytPortalRefresh.payloadFor(order, {
-    settings, clients,
+    settings, clients, orders: printLog,
     shopName: shopField('biz') || 'Khayt',
     shopAddress: shopField('addr') || '',
     stages: [
@@ -1692,7 +1673,7 @@ function recordPortalDepositFrom(items, pubToken, order) {
     toast(t('cloud.portal_deposit_recorded', { amount }), 'success', 10000, {
       undo: () => {
         const back = KhaytPortalOwner.undoPortalPayment(order, out.key,
-          { settings, clients, now: new Date().toISOString() });
+          { settings, clients, orders: printLog, now: new Date().toISOString() });
         if (!back.ok) return;
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();
@@ -2370,23 +2351,123 @@ function trackShipment(trackingNumber, carrier) {
   }
 
   // Find-or-create a client from the request's name/contact.
+  // A STORE order goes on the customer whose email or phone it gave (phones
+  // compared with their country, `phoneKey`); anyone else is a new customer,
+  // filed as from online (lib/webstore-order.js `customerFor`, the Mac's rule
+  // too). A request somebody TYPED (the quote form, the order form) is never
+  // put on a customer already in the book: anybody can type Sara's email. It
+  // gets a customer of its own holding the contact it gave, and
+  // `contactSuggestionOf` says who it looks like, for the shop to Link or
+  // Keep separate (openContactSuggestion).
   function clientFromIntake(p) {
-    const name = (p.name || '').trim();
-    const contact = (p.contact || '').trim();
-    if (!name && !contact) return null;
-    const isEmail = /@/.test(contact);
-    if (contact) {
-      const ex = clients.find(c => isEmail
-        ? String(c.email || '').trim().toLowerCase() === contact.toLowerCase()
-        : String(c.phone || '').trim() === contact);
-      if (ex) return ex.id;
-    }
-    const created = {
-      id: uid('CLI'), nameEn: name || contact, nameAr: '',
-      phone: isEmail ? '' : contact, email: isEmail ? contact : '', source: 'online',
-    };
+    const W = webstoreApi();
+    const looksLike = W.contactSuggestionOf(p, clients);
+    const who = W.customerFor(p, looksLike ? [] : clients);
+    if (!who) return { clientId: null, suggestion: null };
+    if (who.clientId) return { clientId: who.clientId, suggestion: null };
+    // The same requester again while their first request still waits for the
+    // shop's answer: the customer made for that one, not one more duplicate.
+    // lib/webstore-order.js madeForPending, the Mac's rule too.
+    const again = looksLike ? W.madeForPending(p, { clients, printLog }) : null;
+    if (again) return { clientId: again.clientId, suggestion: { ...looksLike, madeClientId: again.clientId, madeAs: again.madeAs } };
+    const created = { id: uid('CLI'), ...who.create, source: 'online' };
+    // What it was made as, for madeCustomerUntouched when the shop Links.
+    const { id: _madeId, ...madeAs } = created;
     clients.push(created);
-    return created.id;
+    return { clientId: created.id, suggestion: looksLike ? { ...looksLike, madeClientId: created.id, madeAs } : null };
+  }
+
+  /** lib/webstore-order.js, however this file was loaded. */
+  function webstoreApi() {
+    return global.KhaytWebstoreOrder
+      || (() => { try { return require('../lib/webstore-order.js'); } catch (e) { return null; } })();
+  }
+
+  /**
+   * The job's pending "looks like" customer, when there still is one to ask
+   * about (lib/quote-followup.js contactSuggestionPending, the Mac's rule too).
+   */
+  function pendingSuggestion(order) {
+    const F = global.KhaytQuoteFollowUp
+      || (() => { try { return require('../lib/quote-followup.js'); } catch (e) { return null; } })();
+    if (!F || !F.contactSuggestionPending(order, clients)) return null;
+    const s = order.contactSuggestion;
+    return { ...s, target: clients.find((c) => c && c.id === s.clientId) };
+  }
+
+  /**
+   * "This looks like Sara, link?" — Link puts the quote on the customer the
+   * request looks like; Keep separate leaves it on its own. Closing it decides
+   * nothing: the badge stays on the job. Link is ticked first only when the
+   * request gave that customer's email AND phone, and is still the shop's to
+   * press. Nothing is linked without it.
+   */
+  function openContactSuggestion(orderId) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!s) return false;
+    const name = localName(s.target) || s.name || '';
+    const made = order.clientId ? clients.find((c) => c && c.id === order.clientId) : null;
+    const gave = [made && made.email, made && made.phone].filter(Boolean).join(' · ');
+    openFormModal({
+      title: t('intake.looks_like_title'),
+      sizeLg: false,
+      saveLabel: t('common.save'),
+      bodyHtml: `
+        <p style="margin-bottom:12px;">${escapeHtml(t('intake.looks_like_' + s.matched, { name }))}</p>
+        ${gave ? `<p style="font-size:12.5px;color:var(--text-muted);margin:-4px 0 12px;">${escapeHtml(t('intake.looks_like_gave', { contact: gave }))}</p>` : ''}
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;margin-bottom:8px;">
+          <input type="radio" name="contactSuggest" value="link" ${s.preselect ? 'checked' : ''} style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_link', { name }))}</span>
+        </label>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;cursor:pointer;">
+          <input type="radio" name="contactSuggest" value="keep" style="width:auto;margin-top:3px;">
+          <span>${escapeHtml(t('intake.looks_like_keep'))}</span>
+        </label>`,
+      onSave(modal) {
+        const pick = modal.querySelector('input[name="contactSuggest"]:checked')?.value;
+        if (!pick) { toast(t('intake.looks_like_pick'), 'info'); return false; }
+        resolveContactSuggestion(orderId, pick === 'link');
+        return true;
+      },
+    });
+    return true;
+  }
+
+  /**
+   * The shop's answer. Link: the job goes on the customer it looked like, and
+   * the customer the import made for it is removed only when it is untouched
+   * and nothing else uses it; otherwise it stays, and the shop is told why.
+   * Keep separate: the job stays where it is. Either way the question is gone.
+   */
+  function resolveContactSuggestion(orderId, link) {
+    const order = printLog.find((o) => o && o.id === orderId);
+    const s = pendingSuggestion(order);
+    if (!order || !order.contactSuggestion) return false;
+    if (link && s) {
+      const was = order.clientId;
+      order.clientId = s.target.id;
+      const made = s.madeClientId && s.madeClientId === was ? clients.find((c) => c && c.id === s.madeClientId) : null;
+      if (made) {
+        // lib/webstore-order.js madeClientRemovable: the Mac's decision too.
+        const book = {
+          clients, printLog,
+          waitingList: typeof waitingList !== 'undefined' ? waitingList : [],
+          waitingListHistory: typeof waitingListHistory !== 'undefined' ? waitingListHistory : [],
+          giftCards: typeof giftCards !== 'undefined' ? giftCards : [],
+          loyaltyLedger: typeof loyaltyLedger !== 'undefined' ? loyaltyLedger : [],
+        };
+        const verdict = webstoreApi().madeClientRemovable(book, order);
+        const name = localName(made) || made.email || made.phone || '';
+        if (verdict.ok) clients = clients.filter((c) => c.id !== made.id);
+        else if (verdict.reason === 'edited') toast(t('intake.looks_like_kept_edited', { name }), 'info', 8000);
+        else toast(t('intake.looks_like_kept_used', { name }), 'info', 8000);
+      }
+    }
+    delete order.contactSuggestion;
+    saveAll();
+    if (typeof renderLogs === 'function') renderLogs();
+    return true;
   }
 
   // The instant price the quote form showed the customer, signed by Khayt Cloud
@@ -2575,6 +2656,9 @@ function trackShipment(trackingNumber, carrier) {
       if (r.already) toast(t('intake.already_recorded'), 'info');
       else toast(r.soldFromShelf ? `${t('intake.record_sale')} ✓` : t('intake.imported'), 'success');
       if (typeof switchTab === 'function') switchTab('logs-tab');
+      // The question is asked once the requests list has closed (it shares
+      // the one modal mount); unanswered, it waits as the job's badge.
+      if (r.suggested) setTimeout(() => openContactSuggestion(r.jobId), 0);
       return true;
     } finally { intakeInFlight.delete(it.id); }
   }
@@ -2796,7 +2880,7 @@ function trackShipment(trackingNumber, carrier) {
       }
     }
     const meta = metas[0] || null;
-    const clientId = clientFromIntake(p);
+    const { clientId, suggestion } = clientFromIntake(p);
     const notes = [
       p.description || '',
       p.qty ? `Qty: ${p.qty}` : '',
@@ -2833,6 +2917,13 @@ function trackShipment(trackingNumber, carrier) {
       paidAmount: 0,
       notes: notes,
       internalNotes: automatic ? `↳ ${t('intake.requests')} · ${t('qfe.auto_imported')}` : `↳ ${t('intake.requests')}`,
+      // On a customer of its own, though its email or phone is a customer
+      // already in the book: who it looks like, for the shop to Link or Keep
+      // separate (openContactSuggestion). Never linked by the import.
+      ...(suggestion ? { contactSuggestion: {
+        clientId: suggestion.clientId, name: suggestion.name, matched: suggestion.matched,
+        preselect: suggestion.preselect, madeClientId: suggestion.madeClientId, madeAs: suggestion.madeAs,
+      } } : {}),
       // Which request this came from (and when the cloud filed it), as the Mac
       // stamps it: a second pass finds it instead of making it again, and the
       // customer's quote page links back to their request (portal-refresh).
@@ -2910,7 +3001,7 @@ function trackShipment(trackingNumber, carrier) {
     rememberImported(it);
     // Every file is saved with the quote, so the request (and its files on the cloud) may go: a
     // several-file request at level 4, which only this path sends (khayt-cloud #237).
-    return { ok: true, jobId: order.id, soldFromShelf, fileGone, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
+    return { ok: true, jobId: order.id, soldFromShelf, fileGone, suggested: !!suggestion, drained: await dismissIntake(it.id, c, true, metas.length > 1 ? 4 : 3) };
   }
 
   /**
@@ -2990,6 +3081,8 @@ function trackShipment(trackingNumber, carrier) {
     openStoreLinesModal,
     openOrderRequestsModal,
     importIntakeAsQuote,
+    openContactSuggestion,
+    resolveContactSuggestion,
     takeIntakeAsQuote,
     renewIntakeHolds,
     intakeRefusalText,

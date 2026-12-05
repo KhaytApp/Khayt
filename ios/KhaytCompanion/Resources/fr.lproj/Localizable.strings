@@ -20,6 +20,9 @@
 "sync.pending" = "%d modification(s) sur cet iPhone en attente du Mac.";
 "sync.mac_refused" = "Le Mac n’en a pas accepté %d. Elles restent sur cet iPhone et seront renvoyées.";
 "sync.mac_newer" = "Modifié d’abord sur le Mac, donc les modifications de cet iPhone n’ont pas été conservées (%d). La version du Mac est affichée.";
+"sync.mac_newer.named" = "Modifiés d’abord sur le Mac, les changements de ce téléphone n’ont pas été conservés pour : %@. La version du Mac est affichée ; refaites-les s’ils sont encore nécessaires.";
+"sync.deleted_on_mac" = "%@ (supprimé sur le Mac)";
+"sync.mac_stale_cap" = "Le Mac a continué de modifier ces fiches pendant l’envoi, donc l’envoi s’est arrêté pour l’instant. Vos autres changements sont toujours sur ce téléphone et seront renvoyés.";
 "connection.error.reach_status" = "Impossible de joindre %@. Même Wi‑Fi ? Ordinateur → Réglages → API LAN : activée, écoute sur toutes les interfaces, notez l’IP et le port.";
 "settings.host_required" = "Saisissez l’adresse IP de votre ordinateur.";
 "settings.host_invalid" = "Adresse non valide. Utilisez par ex. 192.168.1.42 (pas une URL complète avec http://).";
@@ -1115,6 +1118,10 @@
 "printphotos.why.not_found" = "Le Mac n’a plus cette commande.";
 "printphotos.why.old_mac" = "Mettez Khayt à jour sur le Mac pour ajouter des photos depuis le téléphone.";
 "expense.needs_mac" = "Ce Mac ne peut pas encore recevoir une dépense avec photo du reçu depuis le téléphone. Rien n’a été enregistré, et votre dépense est toujours là.";
+"expense.refused.filed_period" = "Cette période de TVA (%@) est déjà déclarée sur l’ordinateur. Rien n’a été enregistré, et votre dépense est toujours là.";
+"expense.refused.filed" = "Cette période de TVA est déjà déclarée sur l’ordinateur. Rien n’a été enregistré, et votre dépense est toujours là.";
+"expense.refused.settings" = "Les réglages de l’ordinateur doivent être vérifiés avant d’ajouter des dépenses. Rien n’a été enregistré, et votre dépense est toujours là.";
+"expense.refused.other" = "L’ordinateur a refusé cette dépense. Rien n’a été enregistré, et votre dépense est toujours là.";
 "quote.needs_mac" = "Ce Mac ne peut pas encore calculer un devis pour le téléphone. Rien n’a été envoyé. La calculatrice de ce téléphone fonctionne sans lui.";
 "printphotos.why.read_only" = "L’atelier est en lecture seule sur le Mac pour le moment : il ne peut pas recevoir de photo.";
 "printphotos.why.too_large" = "Cette photo est trop grande pour le Mac. Essayez-en une plus petite.";
@@ -1797,6 +1804,44 @@
 "move.unconfirmed.unknown" = "Le Mac n’a pas répondu à temps. Le changement a peut-être été enregistré ; tirez pour actualiser et vérifier.";
 "move.already_on_mac" = "Le Mac avait déjà déplacé ce travail : rien de plus n’a été retiré du stock.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Note de crédit…";
+"reversal.credit.title" = "Note de crédit";
+"reversal.credit.paper" = "Note de crédit";
+"reversal.credit.ref" = "Commande référencée: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Montant du crédit (%@)";
+"reversal.credit.amount.plain" = "Montant du crédit";
+"reversal.credit.reason" = "Motif";
+"reversal.credit.reason.placeholder" = "ex. Pièce défectueuse, annulation";
+"reversal.credit.room" = "Jusqu’à %@ peuvent encore être crédités.";
+"reversal.credit.generate" = "Générer la note de crédit";
+"reversal.credit.nothing_left" = "Il ne reste rien à créditer sur cette commande.";
+"reversal.credit.changed" = "Ce travail a changé sur le Mac depuis que vous l’avez ouvert : %@ peuvent encore être crédités. Rien n’a été émis. Vérifiez le montant et réessayez.";
+"reversal.credit.voided_meanwhile" = "Cette facture a été annulée sur le Mac, elle ne peut donc pas être créditée. Rien n’a été émis.";
+"reversal.credit.no_invoice_meanwhile" = "Ce travail n’a plus de facture sur le Mac (il a été annulé ou est redevenu un devis), il ne peut donc pas être crédité. Rien n’a été émis.";
+"reversal.void.menu" = "Annuler la facture…";
+"reversal.void.menu.sub" = "Retire la facture de %@, définitivement";
+"reversal.void.title" = "Annuler la facture";
+"reversal.void.confirm" = "Annuler la facture pour la commande %@ ? Cette action est irréversible.";
+"reversal.void.reason" = "Motif (optionnel)";
+"reversal.void.reason.placeholder" = "ex. client annulé, facture en doublon…";
+"reversal.void.waste" = "Matériau de commande annulée";
+"reversal.void.waste.amount" = "%1$@ g de %2$@ vont au journal des rebuts";
+"reversal.void.waste_note" = "Matériau de commande annulée";
+"reversal.void.note" = "La facture reste dans le registre, marquée annulée, et sort du chiffre d’affaires de l’atelier.";
+"reversal.void.button" = "Annuler la facture";
+"reversal.void.already" = "Cette facture est déjà annulée.";
+"reversal.money.voided" = "Annulée";
+"reversal.money.reason" = "Motif";
+"reversal.pill.void" = "Annulée";
+"reversal.needs_book" = "Il faut le registre de l’atelier sur ce téléphone : associez-le à l’app Khayt sur le Mac.";
+"reversal.needs_mac" = "Annuler ou émettre un avoir se fait avec le Mac : soyez sur le Wi-Fi de l’atelier, Khayt ouvert sur le Mac. Rien n’a été modifié.";
+"reversal.mac_refused" = "Le Mac ne l’a pas accepté, donc rien n’a été modifié. Réessayez.";
+"reversal.mac_changed" = "Le Mac vient de modifier cette commande. Vérifiez-la et réessayez.";
+"reversal.mac_no_answer" = "Le Mac n’a pas répondu, donc ce téléphone n’a rien modifié. Le Mac l’a peut-être accepté : vérifiez la commande avant de réessayer.";
+"reversal.busy" = "Le téléphone se synchronise avec le Mac. Réessayez dans un instant. Rien n’a été modifié.";
+"reversal.undo_failed" = "Le Mac ne l’a pas accepté, et ce téléphone n’a pas pu remettre la commande comme avant. Ne partagez rien pour l’instant : actualisez la commande et vérifiez-la sur le Mac.";
+"reversal.walk_in" = "Client sans rendez-vous";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Connectez-vous à Khayt Cloud pour voir le Vault de l’atelier.";

@@ -63,7 +63,13 @@ extension Shop {
     /// or nil when it may go.
     func jobDeleteRefusal(_ id: Order.ID) -> String? {
         guard let reason = deleteVerdicts?.orders[id] else { return nil }
-        return words.callIt(reason == "paid" ? "mac.delete_job_paid" : "mac.delete_job_invoiced")
+        switch reason {
+        case "paid": return words.callIt("mac.delete_job_paid")
+        // Money carried onto it from a voided invoice: removing the carry first
+        // records the removal (journal follow-up, Dec 4).
+        case "carried": return words.callIt("pav.carry_remove_first")
+        default: return words.callIt("mac.delete_job_invoiced")
+        }
     }
 
     /// What the job inspector offers at its foot for taking a job away — the

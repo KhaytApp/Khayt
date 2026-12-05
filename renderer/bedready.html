@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="fonts/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
   <!-- features css: renderer/css/*.css, alphabetical (renderer/css/README.md) -->
+  <link rel="stylesheet" href="css/connect-help.css" />
   <!-- /features css -->
 <!-- The invoice, which the native Mac app prints from the same rules. -->
 <link rel="stylesheet" href="invoice.css">
@@ -2103,7 +2104,9 @@
 <script src="../lib/print-date.js"></script>
 <script src="../lib/invoice-document.js"></script>
 <script src="build.js"></script>
+<script src="../lib/inventory-list.js"></script>
 <script src="inventory.js"></script>
+<script src="inventory-list-ui.js"></script>
 <!-- machines.js renders the camera panel guarded on `typeof KhaytWebcam`, and the
      webcam IPC in main is not flavour-gated. Only this tag was missing, so Bed Ready
      could monitor a printer it could not look at. -->
@@ -2194,6 +2197,8 @@
      calls it; loaded so the read is a real one (check-globals-loaded). -->
 <script src="../lib/shelf-sale.js"></script>
 <script src="../lib/carriers.js"></script>
+<!-- webstore-order.js reads it (madeClientRemovable), behind the same check. -->
+<script src="../lib/privacy.js"></script>
 <script src="../lib/webstore-order.js"></script>
 <script src="../lib/store-order-job.js"></script>
 <script src="kanban.js"></script>
@@ -2218,6 +2223,8 @@
 <script src="bedready-alerts.js"></script>
 <script src="queue-list.js"></script>
 <script src="app-exports.js"></script>
+<!-- "Phone can't connect?" under Settings › Paired phones, which Bed Ready shows too (connect-help.js). -->
+<script src="connect-help.js"></script>
 <script src="settings.js"></script>
 <script src="../lib/location-pl.js"></script>
 <script src="../lib/site-filter.js"></script>

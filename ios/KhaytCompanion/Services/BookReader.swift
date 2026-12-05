@@ -270,7 +270,7 @@ actor BookReader {
             return o
         }
         let owedBy = try await engine.owedByOrder(open.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies, orders: orders)
         func text(_ v: JSONValue?) -> String {
             if case .string(let s)? = v { return s }
             return ""
@@ -348,7 +348,8 @@ actor BookReader {
         }
         let canOwe = theirs.filter { !["quote", "cancelled"].contains(text($0["status"])) }
         let owedBy = try await engine.owedByOrder(canOwe.map(JSONValue.object), settings: settings,
-                                                  clients: clients, currencies: currencies)
+                                                  clients: clients, currencies: currencies,
+                                                  orders: rows("printLog"))
         let finished: Set<String> = ["completed", "delivered", "shipped", "cancelled"]
         func job(_ o: [String: JSONValue]) -> CustomerSummary.Job {
             let jid = text(o["id"])
@@ -440,7 +441,8 @@ actor BookReader {
             if case .object(let o) = $0 { return PaymentTerms.owesAtAll(o) }
             return false
         }
-        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies)
+        let owedBy = try await engine.owedByOrder(canOwe, settings: settings, clients: clients, currencies: currencies,
+                                                  orders: orders)
         let owing = owedBy.values.filter { $0 > 0.005 }
 
         // How far back the book reaches: from the SCOPE, not from the oldest
@@ -662,13 +664,133 @@ actor BookReader {
     /// baseline does not hold: this phone created it. Only records still in
     /// the outbox are kept, so a note for an edit upstream outranked or that
     /// went another way does not linger.
+    /// The Mac refused a send as STALE (409, `lib/sync.js staleDeltas`): these
+    /// records changed there since this phone's base. Each takes the Mac's
+    /// copy as it came down (`upstream`, just adopted), or leaves the phone
+    /// when the Mac no longer has it, so this phone's edit to it is dropped,
+    /// never re-sent over the Mac's change. No field is merged: a record is
+    /// whole, and a money field derived from another (a void's `paidAtVoid`)
+    /// would be wrong on the Mac's copy. Returns the records an edit was
+    /// really dropped from, with what the person would call them, so the
+    /// loss is said by name. Only keys with a held or baseline rev are taken:
+    /// a record this phone created is never stale, and never dropped here.
+    struct Dropped: Equatable, Sendable {
+        let key: String
+        let name: String
+        let deleted: Bool
+    }
+
+    /// The book as it was before the pull that came first: what this phone
+    /// had edited, and the base it was edited from. The pull's own fold may
+    /// already have taken the Mac's copy of a record; its edit is named too.
+    struct BeforePull: Sendable {
+        let local: [String: JSONValue]
+        let baseline: [String: JSONValue]
+        let held: [String: Double]
+    }
+
+    func beforePull() throws -> BeforePull {
+        BeforePull(local: try book.read(), baseline: book.baseline() ?? [:], held: book.baseRevs())
+    }
+
+    /// `stale` is what the Mac named: each `collection/id`, and whether the
+    /// Mac no longer has it (its `rev` null). Only keys this phone SENT in the
+    /// refused batch are taken (`sent`): a name the phone never sent drops or
+    /// names nothing. Absence from the pull is NOT absence from the Mac: the
+    /// pull is the scope's working set (open jobs, the newest finished), so a
+    /// job the Mac changed and finished may be left out of it while still
+    /// there. Only `gone` says the Mac deleted it.
+    func takeUpstream(_ stale: [String: Bool], sent: Set<String>, from upstream: [String: JSONValue],
+                      before: BeforePull) throws -> [Dropped] {
+        let held = before.held, baseline = before.baseline
+        let keys = Set(stale.keys).intersection(sent)
+        for _ in 1...3 {
+            let local = try book.read()
+            var next = local
+            var dropped: [Dropped] = []
+            var resolved: Set<String> = []
+            for key in keys.sorted() {
+                guard let slash = key.firstIndex(of: "/") else { continue }
+                let collection = String(key[..<slash]), id = String(key[key.index(after: slash)...])
+                func row(_ store: [String: JSONValue]) -> [String: JSONValue]? {
+                    guard case .array(let rows)? = store[collection] else { return nil }
+                    for case .object(let r) in rows where r["id"] == .string(id) { return r }
+                    return nil
+                }
+                // Created here, never on the Mac: not this phone's edit OF a Mac record.
+                guard held[key] != nil || row(baseline) != nil else { continue }
+                let gone = stale[key] ?? false
+                let mine = row(before.local), now = row(local), pulled = row(upstream)
+                resolved.insert(key)
+                // On the Mac, newer, but outside what the pull brought: this
+                // phone's edit or delete of it is dropped all the same, and the
+                // record leaves the phone (it is outside the working set; the
+                // baseline does not hold it either, so leaving is not a delete).
+                let outOfScope = pulled == nil && !gone
+                // What this phone had is what the Mac has: no edit was lost.
+                if !outOfScope, mine.map(JSONValue.object) == pulled.map(JSONValue.object) { continue }
+                if now.map(JSONValue.object) != pulled.map(JSONValue.object) {
+                    guard case .array(var rows) = next[collection] ?? .array([]) else { continue }
+                    let at = rows.firstIndex { if case .object(let r) = $0 { return r["id"] == .string(id) }; return false }
+                    switch (at, pulled) {
+                    case (let at?, let theirs?): rows[at] = .object(theirs)
+                    case (let at?, nil): rows.remove(at: at)
+                    case (nil, let theirs?): rows.append(.object(theirs))
+                    case (nil, nil): break
+                    }
+                    next[collection] = .array(rows)
+                }
+                // A delete of it waiting here goes too, unless the Mac deleted
+                // it as well: the Mac's copy stands (a stale delete is a stale
+                // edit, review Dec 4; out of the pull is not deleted, #3013).
+                if !gone, case .array(let stones)? = next["tombstones"] {
+                    next["tombstones"] = .array(stones.filter {
+                        guard case .object(let t) = $0 else { return true }
+                        return !(t["collection"] == .string(collection) && t["id"] == .string(id))
+                    })
+                }
+                dropped.append(Dropped(key: key, name: Self.recordName(collection, mine ?? pulled ?? row(baseline), id: id),
+                                       deleted: gone))
+            }
+            let unchanged = next == local
+            if try unchanged || book.swap(from: local, to: next) {
+                // From the revs AS THE PULL LEFT THEM, not the snapshot: the
+                // pull noted every other edit's base, and only the records
+                // resolved here lose theirs (their copy is the Mac's now, so a
+                // later edit is based on the Mac's rev). Review Dec 4, #3014;
+                // a key not resolved keeps its base (#3013 review).
+                var revs = book.baseRevs()
+                for key in resolved { revs[key] = nil }
+                book.writeBaseRevs(revs)
+                return dropped
+            }
+        }
+        throw CompanionBook.Failure.busy
+    }
+
+    /// What a person calls a record: a job by its project and customer, a
+    /// customer by name, anything else by its name or id.
+    nonisolated static func recordName(_ collection: String, _ record: [String: JSONValue]?, id: String) -> String {
+        func text(_ k: String) -> String? {
+            if case .string(let s)? = record?[k] { let t = s.trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t }
+            return nil
+        }
+        let named: [String?]
+        switch collection {
+        case "printLog": named = [text("project") ?? text("title"), text("client")]
+        case "clients": named = [text("name")]
+        default: named = [text("name") ?? text("title") ?? text("material")]
+        }
+        let parts = named.compactMap { $0 }.map { String($0.prefix(60)) }
+        return parts.isEmpty ? id : parts.joined(separator: " · ")
+    }
+
     nonisolated static func baseRevs(of outbox: KhaytEngine.Outbox, baseline: [String: JSONValue],
                                      held: [String: Double]) -> [String: Double] {
         var out: [String: Double] = [:]
-        for case .object(let d) in outbox.deltas {
-            guard case .string(let collection)? = d["collection"], case .object(let r)? = d["record"],
-                  case .string(let id)? = r["id"] else { continue }
-            let key = collection + "/" + id
+        for key in sentKeys(of: outbox).sorted() {
+            guard let slash = key.firstIndex(of: "/") else { continue }
+            let collection = String(key[..<slash]), id = String(key[key.index(after: slash)...])
             if let rev = held[key] { out[key] = rev; continue }
             guard case .array(let rows)? = baseline[collection] else { continue }
             for case .object(let row) in rows where row["id"] == .string(id) {
@@ -677,6 +799,21 @@ actor BookReader {
             }
         }
         return out
+    }
+
+    /// Every `collection/id` an outbox carries: an edit's record, and a
+    /// delete's tombstone — both judged against the base they were made from
+    /// (the Mac checks tombstones too).
+    nonisolated static func sentKeys(of outbox: KhaytEngine.Outbox) -> Set<String> {
+        let edited: [(String, String)] = outbox.deltas.compactMap {
+            guard case .object(let d) = $0, case .string(let c)? = d["collection"], case .object(let r)? = d["record"],
+                  case .string(let id)? = r["id"] else { return nil }
+            return (c, id)
+        } + outbox.tombstones.compactMap {
+            guard case .object(let t) = $0, case .string(let c)? = t["collection"], case .string(let id)? = t["id"] else { return nil }
+            return (c, id)
+        }
+        return Set(edited.map { $0.0 + "/" + $0.1 })
     }
 
     /// The outbox with `baseRev` on each delta of a record this phone edited
@@ -691,7 +828,13 @@ actor BookReader {
             d["baseRev"] = .number(rev)
             return .object(d)
         }
-        return KhaytEngine.Outbox(deltas: deltas, tombstones: outbox.tombstones,
+        let tombstones: [JSONValue] = outbox.tombstones.map { stone in
+            guard case .object(var t) = stone, case .string(let collection)? = t["collection"],
+                  case .string(let id)? = t["id"], let rev = baseRevs[collection + "/" + id] else { return stone }
+            t["baseRev"] = .number(rev)
+            return .object(t)
+        }
+        return KhaytEngine.Outbox(deltas: deltas, tombstones: tombstones,
                                   cursor: outbox.cursor, settingsDiffer: outbox.settingsDiffer)
     }
 

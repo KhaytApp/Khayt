@@ -1,21 +1,30 @@
 import Foundation
 import KhaytCore
 
-// ── MONEY PAID AFTER A VOID: REFUND IT, OR INVOICE AGAIN ──────────────────
+// ── MONEY PAID AFTER A VOID: REFUND IT, OR CARRY IT TO A JOB ──────────────
 //
 // A pay-later or portal payment that lands after the invoice was voided or
 // credited is recorded, never refused (#2960), and the job carries
 // `paidAfterVoid`. The desktop asks the shop to do something about it on the
-// job page (`renderer/job-page.js`, Figma 220:151): "Record a refund you
-// made…" and "New invoice". These are the same two, by the same rules:
+// job page (`renderer/job-page.js`, Figma 220:151, #2981). These are the same
+// actions, by the same rules (`lib/order-payment.js`):
 //
-//   refund      `KhaytOrderPayment.recordRefundAfterVoid` — it RECORDS a refund
-//               already made (amount, day, how). It never moves money or calls
-//               a payment provider, and the voided invoice is not touched.
-//   new invoice the job duplicated for the same customer and parts, the voided
-//               one untouched; asked first while money is still owed back, in
-//               the desktop's words (`pav.reinvoice_stays`), so nobody records
-//               the money twice.
+//   refund      `recordRefundAfterVoid` — RECORDS a refund already made (amount,
+//               day, how). It never moves money; the voided invoice is untouched.
+//   carry       `carryAfterVoid` — the shop PICKS an open job in the same
+//               currency, and ONE fact is written, on that job: `carriedFrom`.
+//               It counts there towards what is paid (like a gift card: not
+//               cash, not revenue), and is no longer owed back here. Voiding or
+//               deleting that job brings it back, by itself.
+//   remove      `removeCarry` — off the job it was carried onto, with Undo.
+//   fix         `carriesToUndo` — two computers can carry more than was owed
+//               back; the NEWEST carries come off until it is within.
+//   new invoice the job duplicated for the same customer and parts. It moves no
+//               money: carrying is its own step, once the new job is logged.
+//
+// What is owed back NETS the carries live jobs point at, so every question is
+// asked of the WHOLE book (`owedBackOf(order, orders)`); `Shop.resolveCarries`
+// puts the answers on the rows at each load.
 extension Shop {
 
     /// The ways a refund is made, in the desktop's order (its refund sheet's).
@@ -27,9 +36,10 @@ extension Shop {
         guard permitted("invoicing", "edit") else { return false }
         let currency = orders.first { $0.id == id }?.currency ?? currency
         let wrote = await writeToOneOrder(id, named: words.callIt("pav.refund_title"),
-                                          as: .person("invoicing", "edit")) { order, engine, _ in
+                                          as: .person("invoicing", "edit")) { order, engine, root in
             let done = try await engine.recordRefundAfterVoid(
-                order: order, amount: amount, at: Self.localDay(day), method: method)
+                order: order, amount: amount, at: Self.localDay(day), method: method,
+                orders: Self.rows(root, "printLog"))
             // Refused by the rule: nothing is written, and the shop is told why
             // in the desktop's own words.
             if let refused = done.refused {
@@ -44,37 +54,178 @@ extension Shop {
         return wrote
     }
 
-    /// The jobs with money paid after a void still owed back, newest first:
-    /// the Owing report's list under its total (the desktop's `backRows`).
-    /// The WHOLE book, as the desktop's Owing row counts it — not only the
-    /// branch on screen: money owed back is the shop's, whichever branch
-    /// took it.
+    /// The voided jobs that still need something done: money owed back, or
+    /// carried beyond it — the Owing report's list (the desktop's `backRows`),
+    /// newest first. The WHOLE book, as the desktop counts it.
     var owedBackJobs: [Order] {
-        orders.filter { $0.paidAfterVoid != nil }
+        orders.filter { $0.paidAfterVoid != nil || $0.carryExcess > 0.004 }
             .sorted { ($0.paidAfterVoidAt ?? "") > ($1.paidAfterVoidAt ?? "") }
     }
 
     /// What all of them owe back, in the SHOP's currency, each at its own
-    /// saved rate — the desktop's Owing row (`owedBackOf` → `orderToBase`).
-    /// Nil with no engine.
+    /// saved rate — the desktop's Owing row. Handed the WHOLE book, because
+    /// what each owes back nets the carries the others hold. Nil with no engine.
     func owedBackTotal() async -> Double? {
         guard let engine else { return nil }
-        let ids = Set(owedBackJobs.map(\.id))
-        guard !ids.isEmpty else { return 0 }
-        let rows = orderRows.filter { Self.recordId($0).map(ids.contains) ?? false }
-        return try? await engine.owedBackInBase(orders: rows, settings: settingsDict, clients: clientRows)
+        guard !owedBackJobs.isEmpty else { return 0 }
+        return try? await engine.owedBackInBase(orders: orderRows, settings: settingsDict, clients: clientRows)
     }
 
-    /// "New invoice": while money is still owed back, ask first (the desktop
-    /// says the money stays owed back here); with nothing owed back, duplicate
-    /// straight away, as the desktop does.
+    /// "New invoice": the job again, for the same customer and parts, in the
+    /// new-job sheet. It moves no money — the desktop's wording says to carry
+    /// it once the new job is logged (`pav.reinvoice_then_carry`).
     func reinvoiceAfterVoid(_ id: Order.ID) async {
-        guard let job = orders.first(where: { $0.id == id }) else { return }
-        if Self.reinvoiceAsksFirst(job) { pendingReinvoice = job; return }
         await duplicateJob(id)
+        if moveProblem == nil { moveNotices = [words.callIt("pav.reinvoice_then_carry")] }
     }
 
-    /// Whether "New invoice" asks first: only while money is still owed back
-    /// (the desktop's `openReinvoiceAfterVoid`); once refunded, it just copies.
-    nonisolated static func reinvoiceAsksFirst(_ job: Order) -> Bool { job.paidAfterVoid != nil }
+    // MARK: - Carry to a job (#2981)
+
+    /// Where the money can be carried: jobs in the same currency that are
+    /// open (not voided, credited, a quote or cancelled) and carry nothing yet;
+    /// this customer's first, then newest — the desktop's picker, capped at 200.
+    func carryTargets(for id: Order.ID) -> [Order] {
+        guard let from = orders.first(where: { $0.id == id }) else { return [] }
+        let mine = from.currency.isEmpty ? currency : from.currency
+        return orders.filter { job in
+            job.id != id && !job.voided && !job.credited && job.status != "quote" && job.status != "cancelled"
+                && job.carriedFromJob == nil && !Self.carries(orderRow(job.id))
+                && (job.currency.isEmpty ? currency : job.currency) == mine
+        }
+        .sorted { a, b in
+            let aMine = a.clientId != nil && a.clientId == from.clientId
+            let bMine = b.clientId != nil && b.clientId == from.clientId
+            if aMine != bMine { return aMine }
+            return a.date > b.date
+        }
+        .prefix(200).map { $0 }
+    }
+
+    /// Whether a stored job already holds a carry, live or not.
+    nonisolated static func carries(_ row: JSONValue?) -> Bool {
+        guard case .object(let o)? = row, case .object? = o["carriedFrom"] else { return false }
+        return true
+    }
+
+    /// Carry what was paid after the void on `fromId` onto `toId`. One fact,
+    /// written on `toId`; the voided job is not touched. True when it is in
+    /// the book. Moving money is invoicing's, as a payment is.
+    @discardableResult
+    func carryAfterVoid(from fromId: Order.ID, to toId: Order.ID, amount: Double) async -> Bool {
+        guard permitted("invoicing", "edit") else { return false }
+        let fromCurrency = orders.first { $0.id == fromId }?.currency ?? currency
+        var owed: [KhaytEngine.WebhookDelivery] = []
+        let wrote = await writeToOneOrder(toId, named: words.callIt("pav.carry_title"),
+                                          as: .person("invoicing", "edit")) { order, engine, root in
+            let book = Self.rows(root, "printLog")
+            guard let from = book.first(where: { Self.recordId($0) == fromId }) else {
+                throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
+            }
+            let settings = Self.settings(root)
+            let clients = Self.rows(root, "clients")
+            // A carry that settles the job owes its "paid" webhook, as a payment
+            // does — so it asks what a payment asks, before anything is written.
+            // But NOT about email (#2981 read): no money was received today, it
+            // moved, and a carry sends no "payment received" email — a shop
+            // whose mail the Mac cannot send must still be able to carry.
+            let reaches = ((try? await engine.paymentOutbound(order: order, settings: settings, clients: clients)) ?? [])
+                .filter { $0.channel != "email" }
+            let cannotSend = await Self.channelsThisAppCannotSend(reaches, settings: settings, engine: engine)
+            if !cannotSend.isEmpty { throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend)) }
+
+            let done = try await engine.carryAfterVoid(
+                from: from, to: order, id: Self.carryId(), amount: amount, at: Self.localDay(),
+                orders: book, settings: settings, clients: clients)
+            if done.refused != nil {
+                throw MoveRefused(sentence: self.words.callIt(done.refusedKey ?? "pav.carry_bad", [
+                    "amount": .string(Money.text(done.owed ?? amount, fromCurrency)),
+                    "from": .string(done.from ?? ""), "to": .string(done.to ?? ""),
+                ]))
+            }
+            if let asked = done.webhookEffects, !asked.isEmpty {
+                owed = (try? await engine.webhookDeliveries(
+                    order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
+                    shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
+                    clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:], in: clients),
+                    currency: Self.shopCurrencyOf(settings),
+                    at: ISO8601DateFormatter().string(from: Date()),
+                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+            }
+            return OneOrderEdit(order: done.order)
+        }
+        guard wrote else { return false }
+        moveNotices = [words.callIt("pav.carried", ["amount": .string(Money.text(amount, fromCurrency))])]
+        if !owed.isEmpty { await fire(owed) }
+        await pushAccountingIfOwed(toId)
+        await republishPortalIfPublished(toId)
+        return true
+    }
+
+    /// `'carry-' + 12 hex`, the id the desktop gives a carry.
+    nonisolated static func carryId() -> String {
+        "carry-" + (0..<6).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+    }
+
+    /// Take the carry off a job: the money is owed back on the voided job
+    /// again. Edit ▸ Undo puts it back (the edit is undoable, as the desktop's
+    /// toast offers).
+    @discardableResult
+    func removeCarry(_ id: Order.ID, notice: String = "pav.carry_removed") async -> Bool {
+        guard permitted("invoicing", "edit") else { return false }
+        let wrote = await writeToOneOrder(id, named: words.callIt("pav.carry_remove"),
+                                          as: .person("invoicing", "edit")) { order, engine, root in
+            let out = try await engine.removeCarry(order, settings: Self.settings(root),
+                                                   orders: Self.rows(root, "printLog"),
+                                                   now: ISO8601DateFormatter().string(from: Date()))
+            guard out.removed != nil else { throw MoveRefused(sentence: self.words.callIt("pav.carry_bad")) }
+            return OneOrderEdit(order: out.order)
+        }
+        if wrote { moveNotices = [words.callIt(notice)] }
+        return wrote
+    }
+
+    /// Fix a voided job carried beyond what it owed back: the NEWEST carries
+    /// come off until it is within (`carriesToUndo`), each its own undoable edit.
+    ///
+    /// ONE write and ONE Undo for all of them, and one notice (#2981 read): a
+    /// Fix that took three carries off was three Edit ▸ Undo steps to put back.
+    /// Which carries come off is decided against the book ON DISK.
+    func fixCarryExcess(_ id: Order.ID) async {
+        moveProblem = nil
+        guard permitted("invoicing", "edit"), let engine else { return }
+        guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
+        var undo: [ChangedRecord] = []
+        var removed = 0
+        do {
+            try await StoreWriter.update(
+                storeURL: build.storeURL,
+                owns: { StoreLock.weOwnIt(build) },
+                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
+            ) { root in
+                undo = []; removed = 0   // the book moved and this runs again: one entry
+                let book = Self.rows(root, "printLog")
+                guard let voided = book.first(where: { Self.recordId($0) == id }) else { return }
+                let settings = Self.settings(root)
+                // One moment for the whole Fix: every carry it takes off is
+                // dated the same, as one act of the shop's.
+                let now = ISO8601DateFormatter().string(from: Date())
+                var changed: [JSONValue] = []
+                for jobId in try await engine.carriesToUndo(voided, orders: book) {
+                    guard let job = book.first(where: { Self.recordId($0) == jobId }) else { continue }
+                    let out = try await engine.removeCarry(job, settings: settings, orders: book, now: now)
+                    if out.removed != nil { changed.append(out.order); removed += 1 }
+                }
+                guard !changed.isEmpty else { return }
+                Self.write(&root, "printLog", changed: changed, before: book, into: &undo)
+            }
+        } catch let refusal as MoveRefused {
+            moveProblem = refusal.sentence; return
+        } catch {
+            moveProblem = self.said(error); return
+        }
+        guard removed > 0 else { return }
+        registerMoveUndo(undo, named: words.callIt("pav.carry_fix"))
+        await load(source)
+        moveNotices = [words.callIt("pav.carry_fixed")]
+    }
 }

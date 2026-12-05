@@ -18,6 +18,8 @@ struct ConnectorSettings: View {
     @State private var result: String?
     @State private var keys: [String: [String: String]] = [:]
     @State private var removing: ConnectorRow?
+    /// The installed connector whose "What it sends" is open.
+    @State private var whatItSends: ConnectorRow?
     /// Settings being typed, per connector: key → text ("true"/"" for a box).
     @State private var drafts: [String: [String: String]] = [:]
     /// The update sheet, opened only from Review update.
@@ -75,6 +77,9 @@ struct ConnectorSettings: View {
                 }
             }
         }
+        .shopSheet(item: $whatItSends) { row in
+            ConnectorWhatItSendsSheet(shop: shop, entry: shop.anyConnectorEntry(row.id), name: row.name, id: row.id)
+        }
         .task(id: shop.settingsValue) { await reload() }
         .onChange(of: shop.devConnectorsRev) { Task { await reload() } }
         .onChange(of: devMode) { Task { await reload() } }
@@ -106,6 +111,17 @@ struct ConnectorSettings: View {
             if row.dev {
                 Label(shop.words.callIt("plg.dev_badge"), systemImage: "exclamationmark.triangle")
                     .font(.caption).foregroundStyle(Khayt.attention)
+            }
+            // When it last sent from this Mac, and what it sends, read-only
+            // (v1.1, Figma 283:221 C/D).
+            HStack(spacing: 10) {
+                Text(Shop.lastSentText(shop.connectorLastSent(row.id), words: shop.words))
+                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Spacer()
+                if row.state != "invalid" {
+                    Button(shop.words.callIt("plg.what_it_sends")) { whatItSends = row }
+                        .controlSize(.small)
+                }
             }
             if let w = row.update.withdrawn {
                 Text(shop.words.callIt("plg.upd_revoked", ["v": .string(w.version)]) + (w.reason.isEmpty ? "" : " " + w.reason))
@@ -295,6 +311,7 @@ struct ConnectorConsentSheet: View {
             if let line = Self.updatesLine(offer, words: shop.words) {
                 Text(line).font(.callout).foregroundStyle(.secondary)
             }
+            ConnectorPolicyLinks(shop: shop, name: offer.name, links: offer.policies)
             Text(shop.words.callIt("plg.consent_lead")).font(.callout)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -535,5 +552,47 @@ struct ConnectorUpdateLists: View {
             .foregroundStyle(Khayt.pending)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(Color.primary.opacity(0.06), in: Capsule())
+    }
+}
+
+
+/// "How Lamha handles what it receives: Privacy policy ↗ · Terms ↗" — the
+/// maker's own pages, above what a connector sends (v1.1, Figma 283:221 A).
+/// A manifest signed before the fields existed says its maker gave none,
+/// rather than being refused (Dev Hub, Dec 4). Links open in the browser.
+struct ConnectorPolicyLinks: View {
+    let shop: Shop
+    let name: String
+    let links: KhaytEngine.PolicyLinks?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let links, links.given {
+                Text(shop.words.callIt("plg.policy_lead", ["name": .string(name)]))
+                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    if let url = links.privacy.flatMap(Self.https) {
+                        Link(shop.words.callIt("plg.policy_privacy") + " \u{2197}", destination: url)
+                    }
+                    if let url = links.terms.flatMap(Self.https) {
+                        Link(shop.words.callIt("plg.policy_terms") + " \u{2197}", destination: url)
+                    }
+                }
+                .font(.callout.weight(.medium))
+            } else {
+                Text(shop.words.callIt("plg.policy_none"))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Khayt.recessed, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// Only an https page is ever opened — the lib checked it, and this is
+    /// the second lock on the same door.
+    static func https(_ s: String) -> URL? {
+        guard let url = URL(string: s), url.scheme == "https", url.host != nil else { return nil }
+        return url
     }
 }

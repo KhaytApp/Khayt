@@ -20,6 +20,9 @@
 "sync.pending" = "%d change(s) on this phone, waiting for the Mac.";
 "sync.mac_refused" = "The Mac did not take %d of them. They stay on this phone and are sent again.";
 "sync.mac_newer" = "Changed on the Mac first, so this phone's changes there were not kept (%d). The Mac's version is shown now.";
+"sync.mac_newer.named" = "Changed on the Mac first, so this phone’s changes to these were not kept: %@. The Mac’s version is shown now; redo them if they’re still needed.";
+"sync.deleted_on_mac" = "%@ (deleted on the Mac)";
+"sync.mac_stale_cap" = "The Mac kept changing these records while this phone was sending, so it stopped trying for now. Your other changes are still on this phone and will be sent again.";
 "connection.error.reach_status" = "Cannot reach %@. Same Wi‑Fi? Desktop → Settings → LAN API: enabled, listen on all interfaces, note the IP and port.";
 "settings.host_required" = "Enter your computer's IP address.";
 "settings.host_invalid" = "Invalid address. Use e.g. 192.168.1.42 (not a full URL with http://).";
@@ -1115,6 +1118,10 @@
 "printphotos.why.not_found" = "The Mac doesn’t have this job any more.";
 "printphotos.why.old_mac" = "Update Khayt on the Mac to add photos from the phone.";
 "expense.needs_mac" = "This Mac can’t take an expense with a receipt photo from the phone yet. Nothing was saved, and your expense is still here.";
+"expense.refused.filed_period" = "This VAT period (%@) is already filed on the computer. Nothing was saved, and your expense is still here.";
+"expense.refused.filed" = "This VAT period is already filed on the computer. Nothing was saved, and your expense is still here.";
+"expense.refused.settings" = "The computer’s settings need checking before expenses can be added. Nothing was saved, and your expense is still here.";
+"expense.refused.other" = "The computer refused this expense. Nothing was saved, and your expense is still here.";
 "quote.needs_mac" = "This Mac can’t price a quote for the phone yet. Nothing was sent. The calculator on this phone works without it.";
 "printphotos.why.read_only" = "The shop is read-only on the Mac right now, so it can’t take a photo.";
 "printphotos.why.too_large" = "That photo is too large for the Mac. Try a smaller one.";
@@ -1797,6 +1804,44 @@
 "move.unconfirmed.unknown" = "The Mac did not answer in time. The move may have saved; pull to refresh to check.";
 "move.already_on_mac" = "The Mac had already moved this job, so nothing more was taken off the shelf.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Credit note…";
+"reversal.credit.title" = "Credit note";
+"reversal.credit.paper" = "Credit note";
+"reversal.credit.ref" = "Referenced order: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Credit amount (%@)";
+"reversal.credit.amount.plain" = "Credit amount";
+"reversal.credit.reason" = "Reason";
+"reversal.credit.reason.placeholder" = "e.g. Defective part, order cancellation";
+"reversal.credit.room" = "Up to %@ can still be credited.";
+"reversal.credit.generate" = "Generate credit note";
+"reversal.credit.nothing_left" = "Nothing is left to credit on this job.";
+"reversal.credit.changed" = "This job changed on the Mac since you opened it: %@ can still be credited now. Nothing was issued. Check the amount and try again.";
+"reversal.credit.voided_meanwhile" = "This invoice was voided on the Mac, so it can’t be credited. Nothing was issued.";
+"reversal.credit.no_invoice_meanwhile" = "This job no longer has an invoice on the Mac (it was cancelled or turned back into a quote), so it can’t be credited. Nothing was issued.";
+"reversal.void.menu" = "Void invoice…";
+"reversal.void.menu.sub" = "Takes %@’s invoice back, for good";
+"reversal.void.title" = "Void invoice";
+"reversal.void.confirm" = "Void invoice for order %@? This cannot be undone.";
+"reversal.void.reason" = "Reason (optional)";
+"reversal.void.reason.placeholder" = "e.g. client cancelled, duplicate invoice…";
+"reversal.void.waste" = "Material from voided order";
+"reversal.void.waste.amount" = "%1$@ g %2$@ goes on the waste log";
+"reversal.void.waste_note" = "Material from voided order";
+"reversal.void.note" = "The invoice stays in the book, marked void, and leaves the shop’s revenue.";
+"reversal.void.button" = "Void invoice";
+"reversal.void.already" = "This invoice has already been voided.";
+"reversal.money.voided" = "Voided";
+"reversal.money.reason" = "Reason";
+"reversal.pill.void" = "Void";
+"reversal.needs_book" = "Needs the shop’s book on this phone: pair with the Khayt Mac app.";
+"reversal.needs_mac" = "Voiding or crediting is done with the Mac: be on the shop’s Wi-Fi with Khayt open on the Mac. Nothing was changed.";
+"reversal.mac_refused" = "The Mac did not take it, so nothing was changed. Try again.";
+"reversal.mac_changed" = "The Mac changed this job just now. Check it and try again.";
+"reversal.mac_no_answer" = "The Mac did not answer, so this phone changed nothing. The Mac may have taken it: check the job before trying again.";
+"reversal.busy" = "The phone is syncing with the Mac. Try again in a moment. Nothing was changed.";
+"reversal.undo_failed" = "The Mac did not take it, and this phone could not put the job back. Share nothing yet: refresh the job, and check it on the Mac.";
+"reversal.walk_in" = "Walk-in customer";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Sign in to Khayt Cloud to see the shop’s Vault.";

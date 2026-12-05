@@ -233,7 +233,7 @@ function acceptHtml(st) {
           <button type="button" class="btn small" data-ca-copy="key">${esc(tr('common.copy'))}</button>
           <button type="button" class="btn ghost small" data-ca-key="new">${esc(tr('ca.key_new'))}</button></div>`
       : '';
-    body = `${addr}${key}<div class="ca-sub ca-ok">● ${esc(tr('ca.accept_on_line'))}</div>`;
+    body = `${addr}${key}<div class="ca-sub ca-ok">● ${esc(tr('ca.accept_on_line'))}</div>${global.KhaytConnectHelp ? `<div class="ca-sub">${global.KhaytConnectHelp.linkHtml('slicer')}</div>` : ''}`;
   }
   return `<div class="card ca-card ca-accept">
       <div class="ca-switch-row">

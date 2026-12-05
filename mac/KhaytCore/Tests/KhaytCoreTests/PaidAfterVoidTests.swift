@@ -70,7 +70,7 @@ struct PaidAfterVoidTests {
     func refundRecorded() async throws {
         let engine = try KhaytEngine()
         let done = try await engine.recordRefundAfterVoid(order: Self.flagged(300), amount: 100,
-                                                          at: "2026-12-04", method: "transfer")
+                                                          at: "2026-12-04", method: "transfer", orders: [Self.flagged(300)])
         #expect(done.refused == nil)
         guard case .object(let o) = done.order, case .object(let flag)? = o["paidAfterVoid"],
               case .array(let refunds)? = flag["refunds"] else { Issue.record("no refund on the job"); return }
@@ -83,15 +83,17 @@ struct PaidAfterVoidTests {
     @Test("more than is owed back, or nothing owed back: refused, nothing changed")
     func refundRefused() async throws {
         let engine = try KhaytEngine()
-        let over = try await engine.recordRefundAfterVoid(order: Self.flagged(300, refunded: 200), amount: 150,
-                                                          at: "2026-12-04", method: "cash")
+        // 1000 paid, 300 of it after the void (an older record: no paidAtVoid,
+        // so 700 before), 200 refunded: 800 owed back (Turki, Dec 4).
+        let over = try await engine.recordRefundAfterVoid(order: Self.flagged(300, refunded: 200), amount: 900,
+                                                          at: "2026-12-04", method: "cash", orders: [])
         #expect(over.refused == "bad_amount")
-        #expect(over.owed == 100)
+        #expect(over.owed == 800)
         let none = try await engine.recordRefundAfterVoid(order: Self.voided(), amount: 10,
-                                                          at: "2026-12-04", method: "cash")
+                                                          at: "2026-12-04", method: "cash", orders: [])
         #expect(none.refused == "nothing_owed_back")
         let zero = try await engine.recordRefundAfterVoid(order: Self.flagged(300), amount: 0,
-                                                          at: "2026-12-04", method: "cash")
+                                                          at: "2026-12-04", method: "cash", orders: [])
         #expect(zero.refused == "bad_amount")
     }
 
@@ -100,8 +102,29 @@ struct PaidAfterVoidTests {
         let engine = try KhaytEngine()
         let settings: [String: JSONValue] = ["currency": .string("SAR")]
         let rows: [JSONValue] = [Self.flagged(300), Self.flagged(300, refunded: 100), Self.voided()]
-        #expect(try await engine.owedBackInBase(orders: rows, settings: settings, clients: []) == 500)
+        // Each flagged job owes back all 1000 it took (700 before the void +
+        // 300 after); 100 refunded off the second; the unpaid void owes none.
+        #expect(try await engine.owedBackInBase(orders: rows, settings: settings, clients: []) == 1900)
         #expect(try await engine.owedBackInBase(orders: [], settings: settings, clients: []) == 0)
+    }
+
+    /// Turki, Dec 4: money paid BEFORE a void is owed back too — with no
+    /// paid-after-void record on the job at all.
+    @Test("a job paid only before its void owes it back, and the Owing total counts it")
+    func paidOnlyBeforeTheVoid() async throws {
+        let engine = try KhaytEngine()
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        let job: JSONValue = .object(["id": .string("B"), "status": .string("completed"), "price": .number(500),
+                                      "currency": .string("SAR"), "paidAmount": .number(300),
+                                      "voidedAt": .string("2026-12-01")])
+        let facts = try await engine.carryFacts([job], settings: settings, clients: [])
+        #expect(facts["B"]?.owedBack == 300)
+        #expect(facts["B"]?.paidBeforeVoid == 300)
+        #expect(try await engine.owedBackInBase(orders: [job], settings: settings, clients: []) == 300)
+        // Never voided: nothing owed back, and no fact at all.
+        guard case .object(var live) = job else { return }
+        live["voidedAt"] = nil
+        #expect(try await engine.carryFacts([.object(live)], settings: settings, clients: [])["B"] == nil)
     }
 
     /// A job saved in a customer's currency is counted at the rate it was
@@ -114,7 +137,8 @@ struct PaidAfterVoidTests {
         eur["fxRate"] = .number(4.1)
         let total = try await engine.owedBackInBase(orders: [.object(eur), Self.flagged(300)],
                                                     settings: settings, clients: [])
-        #expect(total == 710, "\(total)")
+        // EUR: 1000 back (900 before + 100 after) at 4.1 = 4100; SAR: 1000.
+        #expect(total == 5100, "\(total)")
     }
 
     /// "New invoice" copies the job for the same customer and parts — and
@@ -126,9 +150,10 @@ struct PaidAfterVoidTests {
         row["project"] = .string("Desk organiser")
         row["paidAt"] = .string("2026-11-20")
         row["paymentMethod"] = .string("tabby")
+        row["carriedFrom"] = .object(["jobId": .string("V0"), "amount": .number(50), "id": .string("c0")])
         let input = try await engine.duplicateJobInput(.object(row))
         #expect(input["project"] == .string("Desk organiser"))
-        for money in ["paidAmount", "paidAfterVoid", "paidAt", "paymentMethod", "voidedAt", "receipts", "refunds"] {
+        for money in ["paidAmount", "paidAfterVoid", "paidAt", "paymentMethod", "voidedAt", "receipts", "refunds", "carriedFrom"] {
             #expect(input[money] == nil || input[money] == .null || input[money] == .number(0),
                     Comment(rawValue: "\(money) carried onto the new invoice: \(String(describing: input[money]))"))
         }

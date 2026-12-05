@@ -413,7 +413,7 @@ extension SampleShopTests {
         var reconciled = 0
 
         for file in files {
-            let read = try await engine.printParts(.object(file))
+            let read = PrintFileParts.summary(.object(file))
             if read.multi { kits += 1 } else { single += 1 }
             if read.multi, read.totalSize == nil { unknownTotal += 1 }
             // The awkward case: `sourceFile` names a file that is not in

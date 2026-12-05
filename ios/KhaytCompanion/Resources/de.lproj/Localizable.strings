@@ -20,6 +20,9 @@
 "sync.pending" = "%d Änderung(en) auf diesem iPhone warten auf den Mac.";
 "sync.mac_refused" = "Der Mac hat %d davon nicht übernommen. Sie bleiben auf diesem iPhone und werden erneut gesendet.";
 "sync.mac_newer" = "Zuerst am Mac geändert, daher wurden die Änderungen dieses iPhones nicht übernommen (%d). Jetzt wird die Version des Mac angezeigt.";
+"sync.mac_newer.named" = "Zuerst auf dem Mac geändert, daher wurden die Änderungen dieses iPhones daran nicht übernommen: %@. Jetzt wird die Mac-Version angezeigt; wiederhole sie, falls noch nötig.";
+"sync.deleted_on_mac" = "%@ (auf dem Mac gelöscht)";
+"sync.mac_stale_cap" = "Der Mac hat diese Einträge während des Sendens weiter geändert, daher wurde es vorerst abgebrochen. Deine anderen Änderungen sind noch auf diesem iPhone und werden erneut gesendet.";
 "connection.error.reach_status" = "%@ ist nicht erreichbar. Gleiches WLAN? Desktop → Einstellungen → LAN-API: aktiviert, auf allen Schnittstellen, IP und Port notieren.";
 "settings.host_required" = "Gib die IP-Adresse deines Computers ein.";
 "settings.host_invalid" = "Ungültige Adresse. Beispiel: 192.168.1.42 (keine vollständige URL mit http://).";
@@ -1115,6 +1118,10 @@
 "printphotos.why.not_found" = "Der Mac hat diesen Auftrag nicht mehr.";
 "printphotos.why.old_mac" = "Aktualisiere Khayt auf dem Mac, um Fotos vom iPhone hinzuzufügen.";
 "expense.needs_mac" = "Dieser Mac kann noch keine Ausgabe mit Belegfoto vom iPhone annehmen. Nichts wurde gespeichert, deine Ausgabe ist noch hier.";
+"expense.refused.filed_period" = "Dieser USt-Zeitraum (%@) ist auf dem Computer bereits gemeldet. Nichts wurde gespeichert, deine Ausgabe ist noch hier.";
+"expense.refused.filed" = "Dieser USt-Zeitraum ist auf dem Computer bereits gemeldet. Nichts wurde gespeichert, deine Ausgabe ist noch hier.";
+"expense.refused.settings" = "Die Einstellungen auf dem Computer müssen geprüft werden, bevor Ausgaben hinzugefügt werden können. Nichts wurde gespeichert, deine Ausgabe ist noch hier.";
+"expense.refused.other" = "Der Computer hat diese Ausgabe abgelehnt. Nichts wurde gespeichert, deine Ausgabe ist noch hier.";
 "quote.needs_mac" = "Dieser Mac kann für das iPhone noch kein Angebot berechnen. Nichts wurde gesendet. Der Rechner auf diesem iPhone funktioniert auch ohne ihn.";
 "printphotos.why.read_only" = "Die Werkstatt ist auf dem Mac gerade schreibgeschützt und kann kein Foto annehmen.";
 "printphotos.why.too_large" = "Dieses Foto ist zu groß für den Mac. Versuche ein kleineres.";
@@ -1797,6 +1804,44 @@
 "move.unconfirmed.unknown" = "Der Mac hat nicht rechtzeitig geantwortet. Die Änderung wurde vielleicht gespeichert; zum Prüfen nach unten ziehen.";
 "move.already_on_mac" = "Der Mac hatte diesen Auftrag schon verschoben, daher wurde nichts weiter vom Lager genommen.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Gutschrift…";
+"reversal.credit.title" = "Gutschrift";
+"reversal.credit.paper" = "Gutschrift";
+"reversal.credit.ref" = "Referenzauftrag: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Gutschriftsbetrag (%@)";
+"reversal.credit.amount.plain" = "Gutschriftsbetrag";
+"reversal.credit.reason" = "Grund";
+"reversal.credit.reason.placeholder" = "z.B. Defektes Teil, Stornierung";
+"reversal.credit.room" = "Bis zu %@ können noch gutgeschrieben werden.";
+"reversal.credit.generate" = "Gutschrift erstellen";
+"reversal.credit.nothing_left" = "Für diesen Auftrag ist nichts mehr gutzuschreiben.";
+"reversal.credit.changed" = "Dieser Auftrag hat sich auf dem Mac geändert, seit du ihn geöffnet hast: Jetzt können noch %@ gutgeschrieben werden. Es wurde nichts ausgestellt. Prüfe den Betrag und versuche es erneut.";
+"reversal.credit.voided_meanwhile" = "Diese Rechnung wurde auf dem Mac storniert und kann nicht gutgeschrieben werden. Es wurde nichts ausgestellt.";
+"reversal.credit.no_invoice_meanwhile" = "Dieser Auftrag hat auf dem Mac keine Rechnung mehr (er wurde storniert oder wieder zum Angebot gemacht) und kann nicht gutgeschrieben werden. Es wurde nichts ausgestellt.";
+"reversal.void.menu" = "Rechnung stornieren…";
+"reversal.void.menu.sub" = "Nimmt die Rechnung von %@ endgültig zurück";
+"reversal.void.title" = "Rechnung stornieren";
+"reversal.void.confirm" = "Rechnung für Auftrag %@ stornieren? Dies kann nicht rückgängig gemacht werden.";
+"reversal.void.reason" = "Grund (optional)";
+"reversal.void.reason.placeholder" = "z.B. Kunde hat storniert, Duplikatrechnung…";
+"reversal.void.waste" = "Material aus storniertem Auftrag";
+"reversal.void.waste.amount" = "%1$@ g %2$@ kommen ins Ausschussprotokoll";
+"reversal.void.waste_note" = "Material aus storniertem Auftrag";
+"reversal.void.note" = "Die Rechnung bleibt im Buch, als storniert markiert, und zählt nicht mehr zum Umsatz.";
+"reversal.void.button" = "Rechnung stornieren";
+"reversal.void.already" = "Diese Rechnung ist bereits storniert.";
+"reversal.money.voided" = "Storniert";
+"reversal.money.reason" = "Grund";
+"reversal.pill.void" = "Storniert";
+"reversal.needs_book" = "Braucht das Buch der Werkstatt auf diesem Telefon: mit der Khayt-App auf dem Mac koppeln.";
+"reversal.needs_mac" = "Stornieren und Gutschriften laufen über den Mac: Sei im WLAN des Shops, mit Khayt auf dem Mac geöffnet. Nichts wurde geändert.";
+"reversal.mac_refused" = "Der Mac hat es nicht übernommen, daher wurde nichts geändert. Versuche es erneut.";
+"reversal.mac_changed" = "Der Mac hat diesen Auftrag gerade geändert. Prüfe ihn und versuche es erneut.";
+"reversal.mac_no_answer" = "Der Mac hat nicht geantwortet, daher hat dieses iPhone nichts geändert. Vielleicht hat der Mac es übernommen: Prüfe den Auftrag, bevor du es erneut versuchst.";
+"reversal.busy" = "Das iPhone gleicht gerade mit dem Mac ab. Versuche es gleich noch einmal. Nichts wurde geändert.";
+"reversal.undo_failed" = "Der Mac hat es nicht übernommen, und dieses iPhone konnte den Auftrag nicht zurücksetzen. Teile noch nichts: Aktualisiere den Auftrag und prüfe ihn auf dem Mac.";
+"reversal.walk_in" = "Laufkunde";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Melde dich bei Khayt Cloud an, um den Vault der Werkstatt zu sehen.";

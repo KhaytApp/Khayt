@@ -20,6 +20,9 @@
 "sync.pending" = "%d cambio(s) en este iPhone en espera del Mac.";
 "sync.mac_refused" = "El Mac no aceptó %d de ellos. Se quedan en este iPhone y se vuelven a enviar.";
 "sync.mac_newer" = "Se cambió antes en el Mac, así que no se conservaron los cambios de este iPhone (%d). Ahora se muestra la versión del Mac.";
+"sync.mac_newer.named" = "Se cambiaron primero en el Mac, así que no se conservaron los cambios de este teléfono en: %@. Ahora se muestra la versión del Mac; vuelve a hacerlos si aún los necesitas.";
+"sync.deleted_on_mac" = "%@ (eliminado en el Mac)";
+"sync.mac_stale_cap" = "El Mac siguió cambiando estos registros mientras este teléfono enviaba, así que dejó de intentarlo por ahora. Tus otros cambios siguen en este teléfono y se enviarán de nuevo.";
 "connection.error.reach_status" = "No se puede acceder a %@. ¿Misma red Wi‑Fi? Ordenador → Ajustes → API de red local: activada, escuchando en todas las interfaces; anota la IP y el puerto.";
 "settings.host_required" = "Introduce la dirección IP de tu ordenador.";
 "settings.host_invalid" = "Dirección no válida. Usa, por ejemplo, 192.168.1.42 (no una URL completa con http://).";
@@ -1115,6 +1118,10 @@
 "printphotos.why.not_found" = "El Mac ya no tiene este trabajo.";
 "printphotos.why.old_mac" = "Actualiza Khayt en el Mac para añadir fotos desde el teléfono.";
 "expense.needs_mac" = "Este Mac aún no puede recibir un gasto con foto del recibo desde el teléfono. No se guardó nada y tu gasto sigue aquí.";
+"expense.refused.filed_period" = "Este periodo de IVA (%@) ya está declarado en el ordenador. No se guardó nada y tu gasto sigue aquí.";
+"expense.refused.filed" = "Este periodo de IVA ya está declarado en el ordenador. No se guardó nada y tu gasto sigue aquí.";
+"expense.refused.settings" = "Hay que revisar los ajustes del ordenador antes de añadir gastos. No se guardó nada y tu gasto sigue aquí.";
+"expense.refused.other" = "El ordenador rechazó este gasto. No se guardó nada y tu gasto sigue aquí.";
 "quote.needs_mac" = "Este Mac aún no puede calcular un presupuesto para el teléfono. No se envió nada. La calculadora de este teléfono funciona sin él.";
 "printphotos.why.read_only" = "El taller está en solo lectura en el Mac ahora mismo, así que no puede recibir una foto.";
 "printphotos.why.too_large" = "Esa foto es demasiado grande para el Mac. Prueba con una más pequeña.";
@@ -1797,6 +1804,44 @@
 "move.unconfirmed.unknown" = "El Mac no respondió a tiempo. Puede que el cambio se haya guardado; desliza hacia abajo para comprobarlo.";
 "move.already_on_mac" = "El Mac ya había movido este trabajo, así que no se descontó nada más del inventario.";
 
+/* Void an invoice, issue a credit note (iPhone parity phase 1). Shared words from renderer/locales (cn.*, inv.void_*). */
+"reversal.credit.menu" = "Nota de crédito…";
+"reversal.credit.title" = "Nota de crédito";
+"reversal.credit.paper" = "Nota de crédito";
+"reversal.credit.ref" = "Pedido referenciado: %1$@ · %2$@ · %3$@";
+"reversal.credit.amount" = "Importe del crédito (%@)";
+"reversal.credit.amount.plain" = "Importe del crédito";
+"reversal.credit.reason" = "Motivo";
+"reversal.credit.reason.placeholder" = "p.ej. Pieza defectuosa, cancelación";
+"reversal.credit.room" = "Aún se pueden abonar hasta %@.";
+"reversal.credit.generate" = "Generar nota de crédito";
+"reversal.credit.nothing_left" = "No queda nada por abonar en este trabajo.";
+"reversal.credit.changed" = "Este trabajo cambió en el Mac desde que lo abriste: ahora aún se pueden abonar %@. No se emitió nada. Revisa el importe e inténtalo de nuevo.";
+"reversal.credit.voided_meanwhile" = "Esta factura se anuló en el Mac, así que no se puede abonar. No se emitió nada.";
+"reversal.credit.no_invoice_meanwhile" = "Este trabajo ya no tiene factura en el Mac (se canceló o volvió a ser un presupuesto), así que no se puede abonar. No se emitió nada.";
+"reversal.void.menu" = "Anular factura…";
+"reversal.void.menu.sub" = "Retira la factura de %@ para siempre";
+"reversal.void.title" = "Anular factura";
+"reversal.void.confirm" = "¿Anular la factura del pedido %@? Esta acción no se puede deshacer.";
+"reversal.void.reason" = "Motivo (opcional)";
+"reversal.void.reason.placeholder" = "p.ej. cliente canceló, factura duplicada…";
+"reversal.void.waste" = "Material de pedido anulado";
+"reversal.void.waste.amount" = "%1$@ g de %2$@ van al registro de desperdicio";
+"reversal.void.waste_note" = "Material de pedido anulado";
+"reversal.void.note" = "La factura queda en el libro, marcada como anulada, y sale de los ingresos del taller.";
+"reversal.void.button" = "Anular factura";
+"reversal.void.already" = "Esta factura ya está anulada.";
+"reversal.money.voided" = "Anulada";
+"reversal.money.reason" = "Motivo";
+"reversal.pill.void" = "Anulada";
+"reversal.needs_book" = "Necesita el libro del taller en este teléfono: vincúlalo con la app Khayt del Mac.";
+"reversal.needs_mac" = "Anular o abonar se hace con el Mac: conéctate a la Wi-Fi de la tienda con Khayt abierto en el Mac. No se cambió nada.";
+"reversal.mac_refused" = "El Mac no lo aceptó, así que no se cambió nada. Inténtalo de nuevo.";
+"reversal.mac_changed" = "El Mac acaba de cambiar este trabajo. Revísalo e inténtalo de nuevo.";
+"reversal.mac_no_answer" = "El Mac no respondió, así que este teléfono no cambió nada. Puede que el Mac lo haya aceptado: revisa el trabajo antes de volver a intentarlo.";
+"reversal.busy" = "El teléfono se está sincronizando con el Mac. Inténtalo de nuevo en un momento. No se cambió nada.";
+"reversal.undo_failed" = "El Mac no lo aceptó y este teléfono no pudo dejar el trabajo como estaba. No compartas nada aún: actualiza el trabajo y revísalo en el Mac.";
+"reversal.walk_in" = "Cliente sin cita";
 /* Khayt Vault (iPhone parity phase 7a). */
 "vault.title" = "Khayt Vault";
 "vault.signed_out" = "Inicia sesión en Khayt Cloud para ver el Vault del taller.";

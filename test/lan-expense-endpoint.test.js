@@ -53,7 +53,11 @@ before(async () => {
     ensureLanCalendarToken: () => ({ token: 'cal', generated: false }),
     writeStoreToDisk: async () => {},
     persistLanStoreUpdate: async (s) => { store = s; },
-    updateStoreOnDisk: async (fn) => { store = fn(store); return store; },
+    // As lib/store-io.js does (:680): a book with no settings object is not one to change.
+    updateStoreOnDisk: async (fn) => {
+      if (!store || typeof store !== 'object' || !store.settings || typeof store.settings !== 'object') throw new Error('store_unreadable');
+      store = fn(store); return store;
+    },
     getLanServerStore: () => store,
     setLanServerStore: (s) => { store = s; },
     getMainWindow: () => null,
@@ -212,3 +216,74 @@ test('the type sniffer reads headers, and rejects everything else', () => {
   assert.equal(sniffReceiptType(null), null);
   assert.equal(sniffReceiptType('a string'), null);
 });
+
+// ── #3000 read (Dev Hub, Dec 4): never into a VAT return already filed ─────────────────────────
+// The quarter of the day the SERVER stamps (lib/lan-server.js localDay), read the same way, so the
+// test holds in any time zone (#3006 read).
+const todayQuarter = () => {
+  const d = new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return `${local.slice(0, 4)}-Q${Math.floor((+local.slice(5, 7) - 1) / 3) + 1}`;
+};
+
+test('a phone expense into a FILED VAT return is refused (409), nothing is saved, and its receipt is not left behind', async () => {
+  store = freshStore();
+  store.settings = { vatFilingFrequency: 'quarterly', vatFiledPeriods: [{ period: todayQuarter(), filedAt: new Date().toISOString() }] };
+  const before = fs.readdirSync(RECEIPTS).length;
+  const res = await post({ amount: 40, category: 'materials', receiptBase64: JPEG.toString('base64') });
+  assert.equal(res.status, 409);
+  const body = await res.json();
+  assert.deepEqual([body.error, body.reason, body.period], ['expense_refused', 'filed_period', todayQuarter()]);
+  assert.equal(store.expenses.length, 0, 'not added');
+  assert.equal(fs.readdirSync(RECEIPTS).length, before, 'the receipt it wrote is removed');
+});
+
+test('a phone expense while the settings are defaults that replaced lost ones is refused (settings_lost)', async () => {
+  store = freshStore();
+  store.settings = { settingsLostAt: '2026-12-04T08:00:00.000Z' };
+  const res = await post({ amount: 40, category: 'materials' });
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).reason, 'settings_lost');
+  assert.equal(store.expenses.length, 0);
+});
+
+test('an open period still takes the phone expense', async () => {
+  store = freshStore();
+  store.settings = { vatFilingFrequency: 'quarterly', vatFiledPeriods: [{ period: '2001-Q1', filedAt: '2001-04-20T00:00:00.000Z' }] };
+  const res = await post({ amount: 40, category: 'materials' });
+  assert.equal(res.status, 201);
+  assert.equal(store.expenses.length, 1);
+});
+
+test('a refusal is NOT kept against the Idempotency-Key: fix the settings, the same key then records it (201)', async () => {
+  store = freshStore();
+  store.settings = { settingsLostAt: '2026-12-04T08:00:00.000Z' };
+  const send = () => fetch(`${BASE}/api/expense`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-khayt-pin': PIN, 'idempotency-key': 'draft-77' },
+    body: JSON.stringify({ amount: 40, category: 'materials' }),
+  });
+  const first = await send();
+  assert.equal(first.status, 409);
+  assert.equal(first.headers.get('idempotency-replayed'), null);
+  store.settings = { currency: 'SAR' };          // the owner checked and saved the settings
+  const again = await send();
+  assert.equal(again.status, 201, 'the rule ran again; the old 409 was not replayed');
+  assert.equal(store.expenses.length, 1);
+  const third = await send();
+  assert.equal(third.status, 201);
+  assert.equal(third.headers.get('idempotency-replayed'), 'true', 'a success IS kept: no second expense');
+  assert.equal(store.expenses.length, 1);
+});
+
+test('a book that cannot be read: 400, and the receipt this request wrote is removed', async () => {
+  store = freshStore();
+  const was = store;
+  store = null;                                   // updateStoreOnDisk's mutator gets nothing to read
+  const before = fs.readdirSync(RECEIPTS).length;
+  const res = await post({ amount: 40, category: 'materials', receiptBase64: JPEG.toString('base64') });
+  store = was;
+  assert.equal(res.status, 400);
+  assert.equal(fs.readdirSync(RECEIPTS).length, before, 'no receipt left behind');
+});
+
