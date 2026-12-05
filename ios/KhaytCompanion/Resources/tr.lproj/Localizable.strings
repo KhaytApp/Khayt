@@ -20,6 +20,9 @@
 "sync.pending" = "Bu iPhone’da Mac’i bekleyen %d değişiklik var.";
 "sync.mac_refused" = "Mac bunlardan %d tanesini almadı. Bu iPhone’da kalır ve yeniden gönderilir.";
 "sync.mac_newer" = "Önce Mac’te değiştirildi, bu yüzden bu iPhone’daki değişiklikler korunmadı (%d). Şimdi Mac’teki sürüm gösteriliyor.";
+"sync.mac_newer.named" = "Önce Mac’te değiştirildiği için bu telefonun şu kayıtlardaki değişiklikleri korunmadı: %@. Şimdi Mac’teki sürüm gösteriliyor; hâlâ gerekiyorsa yeniden yapın.";
+"sync.deleted_on_mac" = "%@ (Mac’te silindi)";
+"sync.mac_stale_cap" = "Bu telefon gönderirken Mac bu kayıtları değiştirmeye devam etti, bu yüzden şimdilik denemeyi bıraktı. Diğer değişiklikleriniz bu telefonda duruyor ve yeniden gönderilecek.";
 "connection.error.reach_status" = "%@ adresine ulaşılamıyor. Aynı Wi‑Fi’de misiniz? Masaüstünde Ayarlar → LAN API: etkin olsun, tüm arayüzlerde dinlesin; IP’yi ve bağlantı noktasını not edin.";
 "settings.host_required" = "Bilgisayarınızın IP adresini girin.";
 "settings.host_invalid" = "Geçersiz adres. Örneğin 192.168.1.42 biçimini kullanın (http:// ile tam URL olmasın).";
@@ -1834,6 +1837,7 @@
 "reversal.needs_book" = "Bu telefonda atölyenin defteri gerekir: Mac'teki Khayt uygulamasıyla eşleştirin.";
 "reversal.needs_mac" = "İptal ve alacak dekontu Mac ile yapılır: atölyenin Wi-Fi’ında olun ve Mac’te Khayt açık olsun. Hiçbir şey değişmedi.";
 "reversal.mac_refused" = "Mac bunu almadı, bu yüzden hiçbir şey değişmedi. Yeniden deneyin.";
+"reversal.mac_changed" = "Mac bu işi az önce değiştirdi. Kontrol edip yeniden deneyin.";
 "reversal.mac_no_answer" = "Mac yanıt vermedi, bu yüzden bu telefon hiçbir şeyi değiştirmedi. Mac almış olabilir: yeniden denemeden önce işi kontrol edin.";
 "reversal.busy" = "Telefon Mac ile eşitleniyor. Birazdan yeniden deneyin. Hiçbir şey değişmedi.";
 "reversal.undo_failed" = "Mac bunu almadı ve bu telefon işi eski haline getiremedi. Henüz hiçbir şey paylaşmayın: işi yenileyin ve Mac’te kontrol edin.";

@@ -7077,5 +7077,16 @@
   "intake.claimed_elsewhere": "جهاز آخر يستورد هذا الطلب الآن.",
   "intake.gone_elsewhere": "هذا الطلب لم يعد في الانتظار: استُورد أو أُغلق على جهاز آخر.",
   "intake.claim_unanswered": "تعذّر على سحابة خيط أن تحدد هل يستورد جهاز آخر هذا الطلب. حاول مرة أخرى بعد قليل.",
+  "intake.looks_like_title": "هل هذا عميل لديك بالفعل؟",
+  "intake.looks_like_email": "أعطى هذا الطلب البريد الإلكتروني لـ {name}، وهو عميل موجود في سجلك. يستطيع أي شخص كتابة بريد إلكتروني، لذا سُجّل عرض السعر على عميل مستقل.",
+  "intake.looks_like_phone": "أعطى هذا الطلب رقم جوال {name}، وهو عميل موجود في سجلك. قد يتشارك أفراد الأسرة رقمًا واحدًا، لذا سُجّل عرض السعر على عميل مستقل.",
+  "intake.looks_like_both": "أعطى هذا الطلب البريد الإلكتروني ورقم الجوال لـ {name} معًا، وهو عميل موجود في سجلك. ومع ذلك سُجّل عرض السعر على عميل مستقل حتى تؤكد أنه هو.",
+  "intake.looks_like_gave": "أعطى الطلب: {contact}",
+  "intake.looks_like_link": "ربط: هذا {name}. ضع عرض السعر عليه.",
+  "intake.looks_like_keep": "إبقاء منفصلًا: هذا شخص آخر.",
+  "intake.looks_like_pick": "اختر الربط أو الإبقاء منفصلًا.",
+  "intake.looks_like_badge": "يشبه {name}؟",
+  "intake.looks_like_kept_used": "أُبقي على {name}: لديه سجلات أخرى.",
+  "intake.looks_like_kept_edited": "أُبقي على {name}: عُدّل بعد الاستيراد.",
 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -598,11 +598,7 @@ extension Shop {
         if isDevConnector(item.id) { return }
         guard let engine, let build = source.build else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 settings["pluginOutbox"] = ConnectorOutbox.withFailed(settings["pluginOutbox"] ?? .array([]),
                                                                       item: item.json, at: StoreWriter.iso(Date()),
@@ -632,11 +628,7 @@ extension Shop {
         // lock: system — the shop asked to send again an event its own action made
         guard ConnectorsSwitch.isOn(), let engine, let build = source.build else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 settings["pluginOutbox"] = ConnectorOutbox.withRetried(settings["pluginOutbox"] ?? .array([]),
                                                                        delivery: delivery, nowIso: StoreWriter.iso(Date()))
@@ -654,11 +646,7 @@ extension Shop {
         // lock: system — the shop cleared the record of an event its service turned down
         guard let engine, let build = source.build else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 settings["pluginOutbox"] = ConnectorOutbox.withoutQueued(settings["pluginOutbox"] ?? .array([]),
                                                                          delivery: delivery)
@@ -686,11 +674,7 @@ extension Shop {
         let next = ConnectorQueued(delivery: item.delivery, id: item.id, event: item.event, orderId: item.orderId,
                                    attempt: item.attempt + 1)
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 let list = settings["pluginOutbox"] ?? .array([])
                 if let at {

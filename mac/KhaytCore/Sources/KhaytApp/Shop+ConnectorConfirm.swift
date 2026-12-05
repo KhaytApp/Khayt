@@ -45,11 +45,7 @@ extension Shop {
         if !connectorBookKey.isEmpty { return true }
         guard let build = source.build else { return false }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 guard ConnectorOutbox.connectorShopKey(.object(settings)).isEmpty else { return }
                 settings["bookId"] = .string(UUID().uuidString.lowercased())
@@ -140,11 +136,7 @@ extension Shop {
         let now = StoreWriter.iso(Date())
         guard ConnectorOutbox.withHeldDue(outbox, id: id, nowIso: now) != outbox else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 settings["pluginOutbox"] = ConnectorOutbox.withHeldDue(settings["pluginOutbox"] ?? .array([]), id: id, nowIso: now)
                 root["settings"] = .object(settings)
@@ -198,11 +190,7 @@ extension Shop {
         if isDevConnector(item.id) { return }
         guard let build = source.build else { return }
         do {
-            try await StoreWriter.update(
-                storeURL: build.storeURL,
-                owns: { StoreLock.weOwnIt(build) },
-                whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
-            ) { root in
+            try await StoreWriter.updateOffMain(build) { root in
                 var settings = Self.settings(root)
                 let held = ConnectorOutbox.withHeld(settings["pluginOutbox"] ?? .array([]), item: item.json,
                                                     nowMs: Date().timeIntervalSince1970 * 1000)

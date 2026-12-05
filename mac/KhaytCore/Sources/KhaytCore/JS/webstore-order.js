@@ -132,20 +132,29 @@
     return { email: email.toLowerCase(), phone };
   }
 
+  /** `lib/whatsapp-message.js`, however this file was loaded. */
+  function waApi() {
+    if (global.KhaytWhatsappMessage) return global.KhaytWhatsappMessage;
+    try { return require('./whatsapp-message.js'); } catch (e) { return null; }
+  }
+
   /**
-   * A phone number as something to compare.
+   * A phone number as something to compare: the international number, digits
+   * only, as `lib/whatsapp-message.js normalizePhone` writes it.
    *
-   * Digits only, Arabic-Indic folded, and the LAST NINE kept: `+966 50 123
-   * 4567`, `0501234567` and `966501234567` are one Saudi mobile written three
-   * ways. Fewer than seven digits is not a number anybody can be found by.
+   * The COUNTRY IS KEPT. `+966 50 123 4567`, `0501234567` and `966501234567`
+   * are one Saudi mobile written three ways (a local `05…` is read as Saudi),
+   * but `+971 50 123 4567` is somebody else in another country. Comparing the
+   * last nine digits whatever the country made those two one customer.
+   *
+   * A number normalizePhone refuses (too short, or a local number that is not
+   * Saudi-shaped, so its country cannot be known) is not one anybody can be
+   * found by: ''.
    */
   function phoneKey(v) {
-    const digits = str(v)
-      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
-      .replace(/\D/g, '');
-    if (digits.length < 7) return '';
-    return digits.slice(-9);
+    const Wa = waApi();
+    const n = Wa && typeof Wa.normalizePhone === 'function' ? Wa.normalizePhone(str(v)) : null;
+    return n && n.ok ? n.digits : '';
   }
 
   /**
@@ -203,6 +212,178 @@
         source: 'online',
       },
     };
+  }
+
+  /**
+   * Who a typed request LOOKS LIKE, never who it is.
+   *
+   * Anybody can type anybody's email or phone into a quote form or the order
+   * form. A request that gives Sara's email is not Sara's request until a
+   * person says so: filed on her, its quote would be emailed to her, under her
+   * name, beside her orders. So a request that is not a store order is filed
+   * on a customer of its own, holding the contact it gave (`customerFor` with
+   * an empty book), and this says which customer it looks like, for the shop
+   * to Link or Keep separate.
+   *
+   * Store orders (`platformOf`) are not asked about: the platform took the
+   * order and the payment, and `customerFor` files them as it always has.
+   *
+   * Returns null when the request looks like nobody in the book, else
+   * `{ clientId, name, matched, preselect }`:
+   *   - `matched` 'both' (the same customer's email AND phone), 'email' or
+   *     'phone';
+   *   - `preselect` true only for 'both': the shop's Link may be offered
+   *     first, but is still the shop's to press. A shared family phone, or an
+   *     email alone, is never pre-selected.
+   * A NAME ALONE NEVER MATCHES.
+   */
+  function contactSuggestionOf(payload, clients) {
+    const p = payload || {};
+    if (platformOf(p)) return null;
+    const { email, phone } = contactOf(p);
+    const key = phoneKey(phone);
+    const rows = Array.isArray(clients) ? clients : [];
+    const byEmail = email ? rows.find((c) => c && c.id && lower(c.email) === email) : null;
+    const byPhone = key ? rows.find((c) => c && c.id && phoneKey(c.phone) === key) : null;
+    // Email first when they name two customers: an address is one person's,
+    // a phone is often a household's.
+    const hit = byEmail || byPhone;
+    if (!hit) return null;
+    const both = !!(byEmail && byPhone && byEmail.id === byPhone.id);
+    return {
+      clientId: str(hit.id),
+      name: str(hit.nameEn) || str(hit.nameAr) || str(hit.name),
+      matched: both ? 'both' : (byEmail ? 'email' : 'phone'),
+      preselect: both,
+    };
+  }
+
+  /**
+   * Whether the customer an import made for a typed request is still exactly
+   * as the import made it: the same fields with the same values as `madeAs`
+   * (`contactSuggestion.madeAs`), the id and the save's own `rev`/`updatedAt`
+   * aside. A note, an address or a tag the shop added since is the shop's
+   * work: Link keeps a customer that is not untouched. One rule for the
+   * desktop and the Mac.
+   */
+  function madeCustomerUntouched(made, madeAs) {
+    if (!made || typeof made !== 'object' || !madeAs || typeof madeAs !== 'object') return false;
+    const own = { id: 1, rev: 1, updatedAt: 1 };
+    const keys = Object.keys(made).filter((k) => !own[k]);
+    for (const k of Object.keys(madeAs)) if (keys.indexOf(k) === -1) keys.push(k);
+    const same = (a, b) => JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+    return keys.every((k) => same(made[k], madeAs[k]));
+  }
+
+  /** `lib/quote-followup.js`, however this file was loaded. */
+  function followUpApi() {
+    if (global.KhaytQuoteFollowUp) return global.KhaytQuoteFollowUp;
+    try { return require('./quote-followup.js'); } catch (e) { return null; }
+  }
+
+  /**
+   * Whether a request's contact is the same requester as a made customer:
+   * EVERY contact the request gives matches (the email any case, the phone as
+   * `phoneKey` reads it), and the emails never differ. A phone alone is the
+   * same requester only when neither side has an email: Ali and Bader on one
+   * family phone, with two addresses, are two people.
+   */
+  function sameRequester(email, key, made) {
+    const madeEmail = lower(made && made.email);
+    const madeKey = phoneKey(made && made.phone);
+    if (!email && !key) return false;
+    if (email && email !== madeEmail) return false;
+    if (!email && madeEmail) return false;
+    if (key && key !== madeKey) return false;
+    return true;
+  }
+
+  /**
+   * The customer an earlier import made for the SAME requester, while that
+   * request's "looks like" is still unanswered: a repeat request reuses it
+   * instead of making one more duplicate. One rule for the desktop and the Mac.
+   *
+   * `store` is `{ clients, printLog }`. Only a customer a job is still on
+   * (`job.clientId === contactSuggestion.madeClientId`) whose suggestion is
+   * pending (lib/quote-followup.js contactSuggestionPending), and only the
+   * SAME requester (`sameRequester`): a household shares a phone, and a
+   * brother's request filed on his sister's made customer would send her his
+   * quote. A name alone never matches.
+   *
+   * Returns `{ clientId, madeAs }` (madeAs copied from that job's suggestion,
+   * for madeCustomerUntouched later), or null.
+   */
+  function madeForPending(payload, store) {
+    const st = store || {};
+    const { email, phone } = contactOf(payload);
+    const key = phoneKey(phone);
+    if (!email && !key) return null;
+    const clients = Array.isArray(st.clients) ? st.clients : [];
+    const F = followUpApi();
+    for (const o of Array.isArray(st.printLog) ? st.printLog : []) {
+      const s = o && o.contactSuggestion;
+      if (!s || !str(s.madeClientId) || str(o.clientId) !== str(s.madeClientId)) continue;
+      if (!F || !F.contactSuggestionPending(o, clients)) continue;
+      const made = clients.find((c) => c && str(c.id) === str(s.madeClientId));
+      if (!made) continue;
+      if (sameRequester(email, key, made)) {
+        return { clientId: str(made.id), madeAs: s.madeAs && typeof s.madeAs === 'object' ? { ...s.madeAs } : null };
+      }
+    }
+    return null;
+  }
+
+  /** `lib/privacy.js`, however this file was loaded. */
+  function privacyApi() {
+    if (global.KhaytPrivacy) return global.KhaytPrivacy;
+    try { return require('./privacy.js'); } catch (e) { return null; }
+  }
+
+  /**
+   * Whether Link may delete the customer the import made for this job, and
+   * why not. ONE decision for the desktop and the Mac, so they cannot drift on
+   * what counts.
+   *
+   * `store` is the book's collections: `{ clients, printLog, waitingList,
+   * waitingListHistory, giftCards, loyaltyLedger }`. `job` is the job being
+   * linked, before or after its `clientId` moves (the job itself never counts
+   * as a use).
+   *
+   * Returns `{ ok, reason }`:
+   *   - `{ ok: true, reason: '' }`: untouched and unused, so delete it;
+   *   - `reason: 'none'`: the job has no made customer to talk about;
+   *   - `'gone'`: that customer is no longer in the book;
+   *   - `'used'`: something else points at it, as a customer erase counts it
+   *     (lib/privacy.js planClientErasure: other jobs, the waiting list and
+   *     its history, logged messages, gift cards, loyalty);
+   *   - `'edited'`: changed since the import (`madeCustomerUntouched`
+   *     against `contactSuggestion.madeAs`);
+   *   - `'unknown'`: the erase plan could not be read, so it is kept.
+   * Never deletes anything itself.
+   */
+  function madeClientRemovable(store, job) {
+    const st = store || {};
+    const sug = job && job.contactSuggestion;
+    const madeId = sug && str(sug.madeClientId);
+    if (!madeId) return { ok: false, reason: 'none' };
+    const made = (Array.isArray(st.clients) ? st.clients : []).find((c) => c && str(c.id) === madeId);
+    if (!made) return { ok: false, reason: 'gone' };
+    const P = privacyApi();
+    if (!P || typeof P.planClientErasure !== 'function') return { ok: false, reason: 'unknown' };
+    const others = (Array.isArray(st.printLog) ? st.printLog : []).filter((o) => o && o !== job && !(job.id && o.id === job.id));
+    let plan;
+    try {
+      plan = P.planClientErasure(madeId, {
+        clients: st.clients, printLog: others,
+        waitingList: st.waitingList || [], waitingListHistory: st.waitingListHistory || [],
+        giftCards: st.giftCards || [], loyaltyLedger: st.loyaltyLedger || [],
+      }, 'full');
+    } catch (e) { return { ok: false, reason: 'unknown' }; }
+    const n = (plan && plan.counts) || {};
+    const cards = ((plan && plan.unlinkGiftCardIds) || []).length + ((plan && plan.keepGiftCardIds) || []).length;
+    if (n.orders || n.intake || n.communications || n.loyaltyLedger || cards) return { ok: false, reason: 'used' };
+    if (!madeCustomerUntouched(made, sug.madeAs)) return { ok: false, reason: 'edited' };
+    return { ok: true, reason: '' };
   }
 
   // ── Back out: where the job has got to ─────────────────────────────────
@@ -461,7 +642,7 @@
 
   const api = {
     PLATFORMS, PAID_WHEN_PLACED,
-    platformOf, paidState, decide, contactOf, phoneKey, customerFor,
+    platformOf, paidState, decide, contactOf, phoneKey, customerFor, contactSuggestionOf, madeCustomerUntouched, madeClientRemovable, madeForPending,
     storeStatusOf, scopedRef, statusFor, fingerprint, pending,
     linePrices, paidTotal,
   };

@@ -355,22 +355,37 @@ final class DeliverOnceTests: XCTestCase {
 
     /// #2942 read, N5: one caller giving up (a screen's task torn down)
     /// does not cancel the round another is waiting on.
+    ///
+    /// Deterministic (merge queue, #3024: 2 ≠ 1): the first round's POST is
+    /// HELD at the stub, and the screen is cancelled only once it and the
+    /// save are both waiting on the follow-up. It used to sleep 50 + 20 + 20
+    /// ms; on a slow runner the first round had ended by then, so the save
+    /// queued a round of its own and the screen was the follow-up's only
+    /// caller — cancelling it then rightly cut that round mid-send, and the
+    /// save's round sent again. The design held; the timing did not.
     func testOneCallerCancelledLeavesTheRoundForTheOthers() async throws {
         let api = try client()
-        OnceMac.delay = 0.3
         OnceMac.failNext = 1
+        let inFlight = expectation(description: "the first round's POST is in flight")
+        OnceMac.hold { inFlight.fulfill() }
         // A round in flight (it will fail); the screen and the save both join
         // the one follow-up queued behind it.
         let first = Task { await api.deliverPending() }
-        try await Task.sleep(for: .milliseconds(50))
+        await fulfillment(of: [inFlight], timeout: 10)
         let screen = Task { await api.deliverPending() }
-        try await Task.sleep(for: .milliseconds(20))
         let save = Task { await api.deliverPending() }
-        try await Task.sleep(for: .milliseconds(20))
+        var spins = 0
+        while api.followUpWaitingForTesting < 2 {
+            spins += 1
+            guard spins < 100_000 else { return XCTFail("the screen and the save never both joined the follow-up") }
+            await Task.yield()
+        }
         screen.cancel()
+        OnceMac.release()
         await save.value
         await screen.value
         await first.value
+        XCTAssertEqual(OnceMac.attempts, 2, "the failed round, then the one follow-up")
         XCTAssertEqual(OnceMac.sends, 1, "the follow-up the save waited on was cancelled with the screen")
         XCTAssertEqual(api.pendingCount, 0)
     }

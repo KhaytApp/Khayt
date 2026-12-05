@@ -4467,7 +4467,6 @@
  "mac.inv_credit_up_to": "{title} (bis {amount})",
  "mac.plg_sends_key": "Ihr {name} (der Schlüssel selbst wird nie angezeigt)",
  "mac.plg_what_unavailable": "Die Details dieses Connectors sind gerade nicht verfügbar.",
- "mac.plg_awaiting_yes_one": "1 Connector-Ereignis wartet auf das OK dieses Macs",
- "mac.plg_awaiting_yes_two": "2 Connector-Ereignisse warten auf das OK dieses Macs",
- "mac.plg_awaiting_yes_other": "{n} Connector-Ereignisse warten auf das OK dieses Macs"
+ "mac.plg_awaiting_yes_one": "{n} Connector-Ereignis wartet auf das OK dieses Macs",
+ "mac.plg_awaiting_yes": "{n} Connector-Ereignisse warten auf das OK dieses Macs"
 }
