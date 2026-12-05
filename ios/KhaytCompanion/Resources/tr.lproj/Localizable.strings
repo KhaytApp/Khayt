@@ -398,6 +398,8 @@
 "cloud.sign_out" = "Khayt Cloud oturumunu kapat";
 "cloud.leave.title" = "Khayt Cloud oturumu kapatılsın mı?";
 "cloud.leave.message" = "Bu iPhone ile eşlenmiş bir Mac yok, bu yüzden Khayt Cloud dükkâna tek bağlantısı. Oturumu kapatmak, dükkânın defterini ve bağlayıcıların anahtarlarını da bu iPhone’dan siler.";
+"settings.unpair.unsent_unknown" = "Bu iPhone’daki değişiklikler henüz Mac’e ulaşmamış olabilir: sayılamadılar. Oturumu kapatmak onları siler.";
+"cloud.leave.unsent_unknown" = "Bu iPhone’daki değişiklikler henüz Khayt Cloud’a ulaşmamış olabilir: sayılamadılar. Oturumu kapatmak onları siler.";
 "cloud.sync_now" = "Şimdi eşitle";
 "cloud.shop" = "Dükkân";
 "cloud.role" = "Rol";

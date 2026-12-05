@@ -175,9 +175,9 @@ enum JobSearch {
 
     /// Unpairing: nothing of the shop stays in Spotlight, and the next shop
     /// is indexed at once rather than ten minutes on.
-    static func forget(_ spotlight: CSSearchableIndex = .default()) {
+    static func forget(_ spotlight: any JobIndex = CSSearchableIndex.default()) {
         indexedAt = nil
-        spotlight.deleteAllSearchableItems(completionHandler: nil)
+        spotlight.deleteEverything()
     }
 }
 
@@ -185,9 +185,12 @@ enum JobSearch {
 protocol JobIndex {
     func deleteJobs() async throws
     func indexJobs(_ jobs: [JobSearchEntity]) async throws
+    /// Everything this app put in the index, jobs or not: unpairing.
+    func deleteEverything()
 }
 
 extension CSSearchableIndex: JobIndex {
+    func deleteEverything() { deleteAllSearchableItems(completionHandler: nil) }
     func deleteJobs() async throws { try await deleteAppEntities(ofType: JobSearchEntity.self) }
     func indexJobs(_ jobs: [JobSearchEntity]) async throws { try await indexAppEntities(jobs) }
 }

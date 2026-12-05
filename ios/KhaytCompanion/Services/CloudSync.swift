@@ -333,8 +333,8 @@ struct CloudSync {
         return .wrongShop(macShop: mac, email: maskedEmail(linked.email))
     }
 
-    /// An email as a hint, never the address: `turki@gmail.com` is
-    /// `t***@g***.com`. Nil for no email, a masked one, or one that is not
+    /// An email as a hint, never the address: `someone@example.com` is
+    /// `s***@e***.com`. Nil for no email, a masked one, or one that is not
     /// an address.
     nonisolated static func maskedEmail(_ email: String?) -> String? {
         guard let email = email?.trimmingCharacters(in: .whitespacesAndNewlines), email != secretMask,

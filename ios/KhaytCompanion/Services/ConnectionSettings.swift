@@ -408,6 +408,10 @@ final class ConnectionSettings: ObservableObject {
         signedOutByMac = false
         needsPairAgain = false
         KeychainHelper.delete(Keys.pinKeychain)
+        // By hand too, not only through `device = nil`: that does nothing when
+        // the credential was never read (stored by another build, or not
+        // decodable), and the item alone still reads as paired (#3029 review).
+        KeychainHelper.delete(Keys.deviceKeychain)
         // The offline cache holds the shop's client list, orders and inventory.
         // Dropping the PIN while leaving that on disk would mean "unpaired" only
         // stops new reads, and everything already fetched stays readable.

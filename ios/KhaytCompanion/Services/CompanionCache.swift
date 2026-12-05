@@ -67,7 +67,12 @@ actor CompanionCache {
 
     /// Remember the answer to `path`. Failures are swallowed on purpose — a
     /// cache that cannot write must never break a request that already worked.
-    func store<T: Codable>(_ value: T, for path: String) {
+    ///
+    /// `startedUnder`: the sign-out generation the request began in. An answer
+    /// that comes back after Sign out is not kept (#3029 review): checked here,
+    /// on the cache's own actor, after the wipe moved the generation on.
+    func store<T: Codable>(_ value: T, for path: String, startedUnder: Int? = nil) {
+        if let startedUnder, !ShopGate.isCurrent(startedUnder) { return }
         let entry = Entry(storedAt: Date(), value: value)
         guard let data = try? JSONEncoder().encode(entry) else { return }
         try? data.write(to: url(for: path), options: [.atomic, .completeFileProtection])

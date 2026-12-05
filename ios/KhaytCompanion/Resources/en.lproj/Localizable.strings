@@ -398,6 +398,8 @@
 "cloud.sign_out" = "Sign out of Khayt Cloud";
 "cloud.leave.title" = "Sign out of Khayt Cloud?";
 "cloud.leave.message" = "No Mac is paired with this phone, so Khayt Cloud is its only link to the shop. Signing out also deletes the shop’s book from this phone, along with the connectors’ keys.";
+"settings.unpair.unsent_unknown" = "Changes on this phone may not have reached the Mac yet: they couldn’t be counted. Signing out deletes them.";
+"cloud.leave.unsent_unknown" = "Changes on this phone may not have reached Khayt Cloud yet: they couldn’t be counted. Signing out deletes them.";
 "cloud.sync_now" = "Sync now";
 "cloud.shop" = "Shop";
 "cloud.role" = "Role";

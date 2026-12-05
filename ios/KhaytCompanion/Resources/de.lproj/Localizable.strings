@@ -398,6 +398,8 @@
 "cloud.sign_out" = "Von Khayt Cloud abmelden";
 "cloud.leave.title" = "Von Khayt Cloud abmelden?";
 "cloud.leave.message" = "Mit diesem iPhone ist kein Mac gekoppelt, daher ist Khayt Cloud seine einzige Verbindung zum Shop. Beim Abmelden wird auch das Buch des Shops von diesem iPhone gelöscht, zusammen mit den Schlüsseln der Verbindungen.";
+"settings.unpair.unsent_unknown" = "Änderungen auf diesem iPhone haben den Mac vielleicht noch nicht erreicht: Sie ließen sich nicht zählen. Beim Abmelden werden sie gelöscht.";
+"cloud.leave.unsent_unknown" = "Änderungen auf diesem iPhone haben Khayt Cloud vielleicht noch nicht erreicht: Sie ließen sich nicht zählen. Beim Abmelden werden sie gelöscht.";
 "cloud.sync_now" = "Jetzt synchronisieren";
 "cloud.shop" = "Shop";
 "cloud.role" = "Rolle";

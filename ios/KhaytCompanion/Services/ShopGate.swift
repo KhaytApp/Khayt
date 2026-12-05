@@ -1,0 +1,65 @@
+import Foundation
+
+/// What stops a sync still in flight from writing the shop back after Sign out
+/// (#3029 review, blocker 1).
+///
+/// A cloud round or a pull from the Mac reads the book, awaits the network,
+/// and writes. Sign out could land during that await: the wipe ran, then the
+/// round came back and wrote the WHOLE shop into a fresh book (a cloud pull
+/// adopts everything when there is no book), and the session with it. The
+/// phone was signed in again with the shop on it.
+///
+/// So the book's files are written only through `write`, under one lock that
+/// `forget` also takes, and a sync tags its writes with the generation it
+/// started under (`startedUnder`, a task-local, so it follows the work through
+/// actors and `OffMain`). Sign out moves the generation on, inside the lock,
+/// before it deletes anything. A write is then either BEFORE the wipe (and the
+/// wipe deletes it) or AFTER it with an old generation (and is refused): there
+/// is no third order.
+///
+/// A write with no tag (an edit made on a screen, a first pairing) is not a
+/// sync coming back late, and passes; an edit to a book that is no longer there
+/// is refused by `requiring:` instead.
+enum ShopGate {
+    enum Refusal: Error, Equatable {
+        /// The shop this work was started for has been signed out of.
+        case signedOut
+    }
+
+    private static let lock = NSRecursiveLock()
+    nonisolated(unsafe) private static var current = 0
+
+    /// The generation a sync started under; nil for work that is not a sync.
+    @TaskLocal static var startedUnder: Int?
+
+    /// Now. A sync reads it as it starts.
+    static var generation: Int {
+        lock.lock(); defer { lock.unlock() }
+        return current
+    }
+
+    /// Whether work started under `generation` may still write.
+    static func isCurrent(_ generation: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return generation == current
+    }
+
+    /// Write one of the shop's files, unless the sync it belongs to started
+    /// before a Sign out — or, with `requiring`, unless that file is gone.
+    static func write<T>(requiring file: URL? = nil, _ body: () throws -> T) throws -> T {
+        lock.lock(); defer { lock.unlock() }
+        if let started = startedUnder, started != current { throw Refusal.signedOut }
+        if let file, !FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
+            throw Refusal.signedOut
+        }
+        return try body()
+    }
+
+    /// Sign out: the generation moves on, then `wipe` runs, both inside the
+    /// lock, so no write is half-way through either.
+    static func forget(_ wipe: () -> Void) {
+        lock.lock(); defer { lock.unlock() }
+        current += 1
+        wipe()
+    }
+}

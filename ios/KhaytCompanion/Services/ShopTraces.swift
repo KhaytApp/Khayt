@@ -22,9 +22,18 @@ enum ShopTraces {
     /// `InvoicePage.pdfFile` and `QuotedFile.copy`.
     nonisolated static let tempPrefixes = ["khayt-paper-", "quote-"]
 
+    #if DEBUG
+    /// Tests: Spotlight as a stand-in they can read back.
+    nonisolated(unsafe) static var spotlightForTesting: (any JobIndex)?
+    #endif
+
     static func forget() {
         // Spotlight: every job, from this shop or the sample one.
+        #if DEBUG
+        if let fake = spotlightForTesting { JobSearch.forget(fake) } else { JobSearch.forget() }
+        #else
         JobSearch.forget()
+        #endif
         // The feed of what happened.
         ShopFeed.shared.clear()
         // The Home Screen widget's copy of the queue and the prints.
@@ -35,6 +44,17 @@ enum ShopTraces {
         centre.removeAllPendingNotificationRequests()
         // Shared invoices and quoted model files.
         removeTempCopies()
+        // Cookies a shop's pages set (the Mac's web pages set one), and the
+        // HTTP cache of `URLSession.shared` (the cloud sync, the live channel):
+        // the shop's answers, kept where nothing else here looks (#3029).
+        HTTPCookieStorage.shared.removeCookies(since: .distantPast)
+        URLCache.shared.removeAllCachedResponses()
+        // And by date: the call above can miss a response stored moments ago.
+        URLCache.shared.removeCachedResponses(since: .distantPast)
+        // And its memory, which those calls can leave answering: a fresh
+        // cache in its place, over the same (now empty) store on disk.
+        let old = URLCache.shared
+        URLCache.shared = URLCache(memoryCapacity: old.memoryCapacity, diskCapacity: old.diskCapacity, directory: nil)
     }
 
     /// Delete the shop's papers and quoted files from `dir`. Returns how many

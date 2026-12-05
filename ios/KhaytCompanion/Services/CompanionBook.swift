@@ -68,6 +68,16 @@ struct CompanionBook {
         if let why = Self.editsRefused { throw KhaytAPIError.server(why) }
     }
 
+    /// Every change to the book itself goes through here: past the sign-out
+    /// gate (`ShopGate`), and only into a book that is still there.
+    private func storeUpdate(recordingDeletes: Bool = true,
+                             _ mutate: (inout [String: JSONValue]) throws -> Void) throws {
+        try ShopGate.write(requiring: url) {
+            try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
+                                   recordingDeletes: recordingDeletes, mutate: mutate)
+        }
+    }
+
     /// The folder this book lives in.
     ///
     /// Injectable for one reason: a write path whose only trial run was on a
@@ -250,7 +260,7 @@ struct CompanionBook {
         guard revs != baseRevs() else { return }
         if revs.isEmpty { try? FileManager.default.removeItem(at: baseRevsURL); return }
         if let data = try? JSONEncoder().encode(revs) {
-            try? data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection])
+            _ = try? ShopGate.write { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
         }
     }
 
@@ -279,7 +289,9 @@ struct CompanionBook {
         guard let hours, let data = try? JSONEncoder().encode(hours) else {
             try? FileManager.default.removeItem(at: macHoursURL); return
         }
-        try? data.write(to: macHoursURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        _ = try? ShopGate.write {
+            try data.write(to: macHoursURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
     }
 
     /// What this phone was told it has — and, more usefully, has not.
@@ -321,7 +333,8 @@ struct CompanionBook {
     }
 
     func replaceLibrary(_ rows: [JSONValue]) throws {
-        try JSONEncoder().encode(rows).write(to: libraryURL, options: .atomic)
+        let data = try JSONEncoder().encode(rows)
+        try ShopGate.write { try data.write(to: libraryURL, options: .atomic) }
         try? FileManager.default.removeItem(at: oldLibraryURL)
     }
 
@@ -341,18 +354,20 @@ struct CompanionBook {
         guard next.count <= StoreWriter.maxStoreBytes else {
             throw StoreWriter.Refusal.tooLarge(next.count)
         }
-        try StoreWriter.atomicWrite(next, to: url)
+        // The one write that may create a book: a sync that started before a
+        // Sign out must not bring the shop back (`ShopGate`).
+        try ShopGate.write { try StoreWriter.atomicWrite(next, to: url) }
         // AFTER the book, and only if it landed. A scope written beside a book
         // that failed to write would describe records that are not there.
         if let scope, let described = try? JSONEncoder().encode(scope) {
-            try? described.write(to: scopeURL, options: [.atomic])
+            _ = try? ShopGate.write { try described.write(to: scopeURL, options: [.atomic]) }
         }
         // The baseline is the same bytes, written at the one moment the two are
         // known to agree. NOT `try?` — a pull whose baseline did not land would
         // leave the phone unable to tell its own edits from the Mac's, and the
         // next outbox would either send nothing or send everything. Failing the
         // pull is the safe direction: a phone with no book asks for one again.
-        try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection])
+        try ShopGate.write { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
         // A book taken whole has no edits of this phone's in it.
         writeBaseRevs([:])
         writeAlertIndex(store)
@@ -373,7 +388,7 @@ struct CompanionBook {
                 rows.append(row)
             }
         }
-        AlertIndex.write(AlertIndex.build(from: rows), to: directory)
+        _ = try? ShopGate.write { AlertIndex.write(AlertIndex.build(from: rows), to: directory) }
         // The badge follows the book: worked out again on the main actor.
         NotificationCenter.default.post(name: .khaytBookChanged, object: directory)
     }
@@ -385,10 +400,7 @@ struct CompanionBook {
     func update(_ mutate: (inout [String: JSONValue]) throws -> Void) throws {
         try refuseIfReadOnly()
         var after: [String: JSONValue]?
-        try StoreWriter.update(storeURL: url,
-                               owns: { true },
-                               whoHasIt: { nil },
-                               mutate: { root in try mutate(&root); after = root })
+        try storeUpdate { root in try mutate(&root); after = root }
         if let after { writeAlertIndex(after) }
     }
 
@@ -411,8 +423,7 @@ struct CompanionBook {
     /// a merge removes, it removes because of a tombstone it already carries.
     func swap(from expected: [String: JSONValue], to next: [String: JSONValue]) throws -> Bool {
         var current = true
-        try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil },
-                               recordingDeletes: false) { root in
+        try storeUpdate(recordingDeletes: false) { root in
             guard root == expected else { current = false; return }
             root = next
         }
@@ -424,7 +435,7 @@ struct CompanionBook {
     /// changed which part that is.
     func writeScope(_ scope: BookScope.Taken?) {
         if let scope, let described = try? JSONEncoder().encode(scope) {
-            try? described.write(to: scopeURL, options: [.atomic])
+            _ = try? ShopGate.write { try described.write(to: scopeURL, options: [.atomic]) }
         }
     }
 
@@ -446,7 +457,7 @@ struct CompanionBook {
         try refuseIfReadOnly()
         struct Unchanged: Error {}
         do {
-            try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+            try storeUpdate { root in
                 guard case .array(var rows)? = root[collection],
                       let index = rows.firstIndex(where: {
                           if case .object(let o) = $0, case .string(let rowId)? = o["id"] { return rowId == id }
@@ -489,7 +500,7 @@ struct CompanionBook {
             }
             guard ids.insert(id).inserted else { throw BookWriter.Refusal.idTaken }
         }
-        try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+        try storeUpdate { root in
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
             let taken = rows.contains {
@@ -512,7 +523,7 @@ struct CompanionBook {
     func insertRecord(collection: String, atFront: Bool,
                       make: ([JSONValue]) throws -> [String: JSONValue]) throws {
         try refuseIfReadOnly()
-        try StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { root in
+        try storeUpdate { root in
             var rows: [JSONValue] = []
             if case .array(let had)? = root[collection] { rows = had }
             var record = try make(rows)
@@ -536,7 +547,7 @@ struct CompanionBook {
     /// copy alone. See `CloudSync`.
     func replaceBaseline(with store: [String: JSONValue]) throws {
         let data = try JSONEncoder().encode(store)
-        try data.write(to: baselineURL, options: [.atomic, Self.baselineProtection])
+        try ShopGate.write(requiring: url) { try data.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
     }
 
     /// Put the Mac's `settings` into the book AND the baseline, leaving every
@@ -602,21 +613,25 @@ struct CompanionBook {
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.
     func forget() {
-        PhoneOutbound.forgotten()
-        // The baseline is a second full copy of the shop's records — same client
-        // list, same prices. It goes with everything else.
-        try? FileManager.default.removeItem(at: baselineURL)
-        try? FileManager.default.removeItem(at: libraryURL)
-        try? FileManager.default.removeItem(at: oldLibraryURL)
-        try? FileManager.default.removeItem(at: scopeURL)
-        try? FileManager.default.removeItem(at: macHoursURL)
-        try? FileManager.default.removeItem(at: baseRevsURL)
-        try? FileManager.default.removeItem(at: url)
-        try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
-        // The notification extension's index (job id → stage, up to 2,000
-        // jobs) is written beside the book from it, and goes with it (privacy
-        // audit Dec 2: it outlived Sign out until the app was deleted).
-        try? FileManager.default.removeItem(at: AlertIndex.url(in: directory))
+        // Inside the gate: the generation moves on first, so a sync still in
+        // flight cannot write any of this back (#3029 review, `ShopGate`).
+        ShopGate.forget {
+            PhoneOutbound.forgotten()
+            // The baseline is a second full copy of the shop's records — same client
+            // list, same prices. It goes with everything else.
+            try? FileManager.default.removeItem(at: baselineURL)
+            try? FileManager.default.removeItem(at: libraryURL)
+            try? FileManager.default.removeItem(at: oldLibraryURL)
+            try? FileManager.default.removeItem(at: scopeURL)
+            try? FileManager.default.removeItem(at: macHoursURL)
+            try? FileManager.default.removeItem(at: baseRevsURL)
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
+            // The notification extension's index (job id → stage, up to 2,000
+            // jobs) is written beside the book from it, and goes with it (privacy
+            // audit Dec 2: it outlived Sign out until the app was deleted).
+            try? FileManager.default.removeItem(at: AlertIndex.url(in: directory))
+        }
     }
 }
 

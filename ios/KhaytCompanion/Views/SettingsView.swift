@@ -625,7 +625,7 @@ struct SettingsMacPage: View {
     @State private var confirmUnpair = false
     /// Edits on this phone the Mac does not have yet, counted as Sign out is
     /// tapped: signing out deletes them with the book (frame 330:22).
-    @State private var unsentAtSignOut = 0
+    @State private var unsentAtSignOut: Int? = 0
 
     var body: some View {
         SettingsPage {
@@ -755,17 +755,21 @@ struct SettingsMacPage: View {
                 .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(KhaytDesign.late.opacity(0.4), lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .disabled(api.cloudRoundRunning)
         .padding(.top, 22)
     }
 
     /// The dialog's destructive button: says what it deletes when edits are
     /// waiting, so nobody taps "Sign out" and loses them unawares.
-    static func signOutLabel(unsent: Int) -> String {
-        unsent > 0 ? L10n.count("settings.unpair.delete_n", unsent) : L10n.tr("settings.unpair")
+    /// `unsent` nil: the count could not be read, which is not "nothing".
+    static func signOutLabel(unsent: Int?) -> String {
+        guard let unsent, unsent > 0 else { return L10n.tr("settings.unpair") }
+        return L10n.count("settings.unpair.delete_n", unsent)
     }
 
-    static func signOutMessage(unsent: Int) -> String {
+    static func signOutMessage(unsent: Int?) -> String {
         let what = L10n.tr("settings.unpair.footer")
+        guard let unsent else { return what + "\n\n" + L10n.tr("settings.unpair.unsent_unknown") }
         return unsent > 0 ? what + "\n\n" + L10n.count("settings.unpair.unsent", unsent) : what
     }
 
@@ -791,7 +795,7 @@ struct SettingsCloudPage: View {
     @State private var cloudSyncing = false
     /// A phone with no Mac leaving the shop: asked first (frame 333:2).
     @State private var confirmLeave = false
-    @State private var unsentAtLeave = 0
+    @State private var unsentAtLeave: Int? = 0
 
     var body: some View {
         SettingsPage {
@@ -852,6 +856,7 @@ struct SettingsCloudPage: View {
                         SettingsPieces.row(L10n.tr("cloud.sign_out"), last: true) { EmptyView() }
                     }
                     .buttonStyle(.plain)
+                    .disabled(cloudSyncing || api.cloudRoundRunning)
                 } else {
                     Button { showCloudSignIn = true } label: {
                         SettingsPieces.row(L10n.tr("cloud.sign_in"), last: true) { SettingsPieces.chevron }
@@ -879,8 +884,9 @@ struct SettingsCloudPage: View {
         #endif
     }
 
-    static func leaveMessage(unsent: Int) -> String {
+    static func leaveMessage(unsent: Int?) -> String {
         let what = L10n.tr("cloud.leave.message")
+        guard let unsent else { return what + "\n\n" + L10n.tr("cloud.leave.unsent_unknown") }
         return unsent > 0 ? what + "\n\n" + L10n.count("cloud.leave.unsent", unsent) : what
     }
 }
