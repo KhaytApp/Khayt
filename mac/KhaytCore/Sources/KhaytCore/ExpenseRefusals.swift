@@ -36,7 +36,9 @@ public enum ExpenseRefusals {
         let parts = d.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return false }
         let (y, m, day) = (parts[0], parts[1], parts[2])
-        guard (1...12).contains(m), day >= 1 else { return false }
+        // JavaScript's `Date.UTC` reads a year below 100 as 1900 + year, so the
+        // lib's round trip fails and such a date is not a day (#3059 vectors).
+        guard y >= 100, (1...12).contains(m), day >= 1 else { return false }
         return day <= daysIn(month: m, year: y)
     }
 

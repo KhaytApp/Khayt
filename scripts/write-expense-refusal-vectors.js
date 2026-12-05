@@ -55,6 +55,10 @@ const DAYS = [
   ['malformed: 31 February', '2026-02-31'],
   ['malformed: 29 February in a common year', '2026-02-29'],
   ['a real leap day, inside no filed period', '2024-02-29'],
+  // Years 0000-0099: Date.UTC maps them to 19xx, so isExpenseDay cannot confirm them as the day written: not a day (Mac lane, Dec 5)
+  ['a year below 100 (0099): not a day', '0099-01-01'],
+  ['a year below 100 (0050): not a day', '0050-06-15'],
+  ['the first year it reads (0100): a real day, inside no filed period', '0100-01-01'],
   // TRUNCATED: not a day, but the VAT return counts it by its raw string (vat-return.js), so it IS in a filed Q3
   ['truncated to the month, inside the filed quarter as the return reads it', '2026-08'],
   ['truncated day, inside the filed quarter as the return reads it', '2026-08-1'],
@@ -121,6 +125,8 @@ const EDITS = [
   ['BAD DATE stored, a note-only edit keeping it: refused bad_date', 'quarterly_q3_filed', base('2026-13-10'), { note: 'x' }],
   ['a good expense edited to a malformed date: refused bad_date', 'quarterly_q3_filed', base('2026-10-05'), { date: '2026-02-31' }],
   ['BAD DATE stored, no filed periods, fixed to a valid day: allowed', 'no_filed_periods', base('yesterday'), { date: '2026-10-05' }],
+  ['a year below 100 stored (0050-06-15), a note-only edit keeping it: refused bad_date', 'quarterly_q3_filed', base('0050-06-15'), { note: 'x' }],
+  ['a year below 100 stored (0050-06-15), fixed to an open day: allowed', 'quarterly_q3_filed', base('0050-06-15'), { date: '2026-10-05' }],
   // A TRUNCATED stored date is IN the filed return (vat-return.js reads the raw string): it may not be moved out or changed
   ['TRUNCATED "2026-08" stored (in filed Q3 as the return reads it), moved to an open day: refused filed_period', 'quarterly_q3_filed', base('2026-08'), { date: '2026-10-05' }],
   ['TRUNCATED "2026-08-1" stored, moved to an open day with the amount changed: refused filed_period', 'quarterly_q3_filed', base('2026-08-1'), { date: '2026-10-05', amount: 230 }],
