@@ -98,6 +98,42 @@ test('a slow-clock MACHINE edit (renderer/machines.js writes its own ISO now fir
   assert.equal(book.machines[0].updatedAt, '2026-12-02T11:00:00.002Z');
 });
 
+test('a merge that brings a LATER copy (noteSynced) sets the parent time: a slow-clock edit, no reseed, is after it', () => {
+  const T = (h) => `2026-12-02T${String(h).padStart(2, '0')}:00:00.000Z`;
+  const D = load(); D.setScope('note-synced-at');
+  const book = { printLog: [{ id: 'J1', rev: 8, updatedAt: T(9), note: 'old' }], tombstones: [] };
+  D.seedIndex(book);
+  D.applyDeltas(book, { deltas: [{ collection: 'printLog', record: { id: 'J1', rev: 9, updatedAt: T(11), note: 'newer' } }], tombstones: [] });
+  // No reseed. An editor on a slow clock writes its own time and changes the content.
+  Object.assign(book.printLog[0], { note: 'edited', updatedAt: T(7) });
+  stampAt(D, book, T(7));
+  assert.equal(book.printLog[0].updatedAt, '2026-12-02T11:00:00.001Z', 'after the merged copy (11:00), not the seeded one (09:00)');
+});
+
+test('a tie settled by stamping (noteStamped) sets the parent time: a slow-clock edit, no reseed, is after it', () => {
+  const T = (h) => `2026-12-02T${String(h).padStart(2, '0')}:00:00.000Z`;
+  const D = load(); D.setScope('note-stamped-at');
+  const book = { printLog: [{ id: 'J1', rev: 8, updatedAt: T(9), note: 'ours' }], tombstones: [] };
+  D.seedIndex(book);
+  D.applyDeltas(book, { deltas: [{ collection: 'printLog', record: { id: 'J1', rev: 8, updatedAt: T(11), note: 'theirs' } }], tombstones: [] }, { stampTies: true });
+  assert.equal(book.printLog[0].rev, 9);
+  Object.assign(book.printLog[0], { note: 'edited', updatedAt: T(7) });
+  stampAt(D, book, T(7));
+  assert.equal(book.printLog[0].updatedAt, '2026-12-02T11:00:00.001Z', 'after the stamped copy (11:00)');
+});
+
+test('an editor writing a SLOW time with no content change cannot lower the parent time', () => {
+  const T = (h) => `2026-12-02T${String(h).padStart(2, '0')}:00:00.000Z`;
+  const D = load(); D.setScope('no-lower');
+  const book = { machines: [{ id: 'M1', rev: 4, updatedAt: T(11), name: 'Prusa' }], tombstones: [] };
+  D.seedIndex(book);
+  book.machines[0].updatedAt = T(7);          // a time only: no content change, nothing stamped
+  assert.deepEqual(stampAt(D, book, T(7)).changed, []);
+  book.machines[0].name = 'Prusa CORE One';    // then a real edit
+  stampAt(D, book, T(7));
+  assert.equal(book.machines[0].updatedAt, '2026-12-02T11:00:00.001Z', 'still after 11:00, not the slow 07:00 written in between');
+});
+
 test('with the tie stamp off (as shipped), the rule changes nothing but the time an edit carries', () => {
   const T = (h) => `2026-12-02T${String(h).padStart(2, '0')}:00:00.000Z`;
   const D = load(); D.setScope('c5-off');

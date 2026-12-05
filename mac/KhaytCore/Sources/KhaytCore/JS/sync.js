@@ -339,6 +339,15 @@
    */
   const ISO_MS_Z = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
   const UPDATED_AT_AHEAD_MS = 24 * 3600 * 1000;
+  /** The later of two updatedAt values for the index's `at`: an exact ISO form beats any other, and
+   *  two exact forms compare as strings (= as times); undefined when neither is a string. */
+  function laterAt(a, b) {
+    const okA = typeof a === 'string' && ISO_MS_Z.test(a), okB = typeof b === 'string' && ISO_MS_Z.test(b);
+    if (okA && okB) return a > b ? a : b;
+    if (okA) return a;
+    if (okB) return b;
+    return typeof b === 'string' ? b : (typeof a === 'string' ? a : undefined);
+  }
   function nextUpdatedAt(prev, now) {
     const n = Date.parse(now);
     if (!Number.isFinite(n)) return now;
@@ -369,23 +378,30 @@
         const key = coll + ':' + rec.id;
         const fp = fingerprint(rec, coll);
         const prev = lastIndex.get(key);
+        let stampedNow = false;
         if (prev === undefined) {
           rec.rev = (typeof rec.rev === 'number' ? rec.rev : 0) + 1;
           rec.updatedAt = nextUpdatedAt(rec.updatedAt, now);
+          stampedNow = true;
           summary.created.push({ collection: coll, id: rec.id });
         } else if (prev.fp !== fp) {
           rec.rev = (typeof rec.rev === 'number' ? rec.rev : 0) + 1;
           // The parent's time as the index last saw it, not the edited record's: some editors
           // write updatedAt themselves before this runs, and that would hide the parent's.
           rec.updatedAt = nextUpdatedAt(typeof prev.at === 'string' ? prev.at : rec.updatedAt, now);
+          stampedNow = true;
           summary.changed.push({ collection: coll, id: rec.id });
         }
         // Carry the synced baseline across the rebuild. stampChanges runs on EVERY
         // save, so dropping it here would erase the baseline the moment the shop
         // made the very local edit we want to be able to report as lost.
         const e = { fp, rev: revOf(rec) }; // fp excludes reserved fields — stable post-stamp
-        if (typeof rec.updatedAt === 'string') e.at = rec.updatedAt;
-        else if (prev && typeof prev.at === 'string') e.at = prev.at;
+        // `at`: the time this save stamped; for a record it left alone, the LATER of what the index
+        // held and what the record says, so an editor that writes a slow time without changing
+        // the content cannot lower the next edit's parent time (exact ISO forms compare as times).
+        if (stampedNow) e.at = rec.updatedAt;
+        else e.at = laterAt(prev && prev.at, rec.updatedAt);
+        if (e.at === undefined) delete e.at;
         if (prev && typeof prev.syncedRev === 'number') e.syncedRev = prev.syncedRev;
         next.set(key, e);
       }
