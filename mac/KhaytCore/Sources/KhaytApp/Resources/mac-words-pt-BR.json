@@ -959,6 +959,7 @@
  "mac.import_models_hint": "Adicione modelos de uma pasta — ou arraste-os para a biblioteca.",
  "mac.import_move_originals": "Movê-los para a biblioteca do Khayt (os originais vão para a Lixeira)",
  "mac.import_nothing": "Nada lá que o Khayt consiga ler.",
+ "mac.import_archives_budget": "Estes arquivos compactados contêm mais do que uma importação consegue abrir. O restante ficou como estava — importe em lotes menores.",
  "mac.import_originals_hint": "Mover envia cada original para a Lixeira depois que sua cópia na biblioteca for verificada. No iCloud Drive ou no Dropbox, isso o remove de todos os dispositivos.",
  "mac.import_originals_title": "Ao adicionar modelos",
  "mac.import_progress": "Importando {done} de {total} — {name}",

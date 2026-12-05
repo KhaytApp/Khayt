@@ -959,6 +959,7 @@
  "mac.import_models_hint": "Fügen Sie Modelle aus einem Ordner hinzu – oder ziehen Sie sie auf die Bibliothek.",
  "mac.import_move_originals": "In die Bibliothek von Khayt verschieben (Originale kommen in den Papierkorb)",
  "mac.import_nothing": "Dort ist nichts, was Khayt lesen kann.",
+ "mac.import_archives_budget": "Diese Archive enthalten mehr, als ein Import öffnen kann. Der Rest bleibt unverändert – importiere ihn in kleineren Portionen.",
  "mac.import_originals_hint": "Beim Verschieben kommt jedes Original in den Papierkorb, sobald seine Kopie in der Bibliothek geprüft wurde. In iCloud Drive oder Dropbox entfernt das es von jedem Gerät.",
  "mac.import_originals_title": "Beim Hinzufügen von Modellen",
  "mac.import_progress": "Import {done} von {total} – {name}",

@@ -959,6 +959,7 @@
  "mac.import_models_hint": "Bir klasörden model ekleyin — veya kitaplığa sürükleyin.",
  "mac.import_move_originals": "Khayt'in kitaplığına taşı (orijinaller Çöp Sepeti'ne gider)",
  "mac.import_nothing": "Orada Khayt'in okuyabileceği bir şey yok.",
+ "mac.import_archives_budget": "Bu arşivler tek bir içe aktarmanın açabileceğinden fazlasını içeriyor. Kalanlar olduğu gibi bırakıldı — daha küçük gruplar halinde içe aktarın.",
  "mac.import_originals_hint": "Taşımak, kitaplıktaki kopyası doğrulandıktan sonra her orijinali Çöp Sepeti'ne gönderir. iCloud Drive veya Dropbox'ta bu onu her cihazdan kaldırır.",
  "mac.import_originals_title": "Model eklerken",
  "mac.import_progress": "{total} içinden {done} içe aktarılıyor — {name}",

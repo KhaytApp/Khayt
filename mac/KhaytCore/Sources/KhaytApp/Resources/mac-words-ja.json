@@ -959,6 +959,7 @@
  "mac.import_models_hint": "フォルダからモデルを追加します。ライブラリにドラッグしても追加できます。",
  "mac.import_move_originals": "Khaytのライブラリに移動する（元のファイルはゴミ箱へ）",
  "mac.import_nothing": "Khaytが読み取れるものがありません。",
+ "mac.import_archives_budget": "これらのアーカイブは1回の読み込みで開ける量を超えています。残りはそのままにしました。少しずつ分けて読み込んでください。",
  "mac.import_originals_hint": "移動すると、ライブラリ内のコピーを確認した後で、元のファイルがゴミ箱に送られます。iCloud DriveやDropboxでは、すべてのデバイスから削除されます。",
  "mac.import_originals_title": "モデルを追加するとき",
  "mac.import_progress": "{total} 件中 {done} 件を読み込み中 — {name}",

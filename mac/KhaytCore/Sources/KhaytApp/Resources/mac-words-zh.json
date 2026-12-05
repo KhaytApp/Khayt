@@ -959,6 +959,7 @@
  "mac.import_models_hint": "从文件夹添加模型——或将它们拖到模型库上。",
  "mac.import_move_originals": "移入 Khayt 的模型库（原文件移到废纸篓）",
  "mac.import_nothing": "那里没有 Khayt 能读取的内容。",
+ "mac.import_archives_budget": "这些压缩包的内容超出一次导入能打开的量。其余的保持原样——请分小批导入。",
  "mac.import_originals_hint": "移动会在模型库中的副本核对无误后，将每个原文件移到废纸篓。在 iCloud 云盘或 Dropbox 中，这会将其从所有设备上移除。",
  "mac.import_originals_title": "添加模型时",
  "mac.import_progress": "正在导入 {done}/{total}——{name}",

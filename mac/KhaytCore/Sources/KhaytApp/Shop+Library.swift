@@ -1098,13 +1098,27 @@ extension Shop {
         let planBase = (chosen.first(where: { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }) ?? chosen.first)?
             .deletingLastPathComponent().standardizedFileURL
         var unpacked: [UnpackedArchive] = []
+        // Chosen archives speak up; ones FOUND in a chosen folder say nothing
+        // when they hold no models (a Downloads folder is mostly not prints).
+        let chosenArchives = Set(chosen.map { $0.standardizedFileURL.path })
+        var spent = 0
         for url in archives {
+            // Stop, between archives: the ones not opened yet are left alone.
+            if importCancelled { break }
+            // The whole import's budget, across every archive it opens.
+            if spent > ArchiveImport.importBudget {
+                refusals.append(words.callIt("mac.import_archives_budget"))
+                break
+            }
+            let quiet = !chosenArchives.contains(url.standardizedFileURL.path)
             do {
-                let out = try await ArchiveImport.expand(url, engine: engine)
+                let out = try await ArchiveImport.expand(url, engine: engine, quietIfEmpty: quiet)
                 scratches.append(out.scratch)
+                spent += out.bytes
                 if let planBase {
+                    // Its renders and notes too: the plan reads them as it reads a folder's.
                     unpacked.append(UnpackedArchive(prefix: Self.archivePrefix(url, base: planBase), scratch: out.scratch,
-                                                    files: out.models + out.documents))
+                                                    files: out.models + out.documents + out.extras))
                 }
                 // Grouped by the archive's own name, the way a folder of models
                 // is grouped by the folder — see `ImportGrouping`.
@@ -1114,6 +1128,7 @@ extension Shop {
                                                  documents: out.documents)
                     .map { var f = $0; f.keepOriginal = true; return f }
             } catch let refusal as ArchiveImport.Failure {
+                if quiet, case .noModels = refusal { continue }
                 refusals.append(refusal.description)
             } catch {
                 refusals.append(self.said(error))
@@ -1122,6 +1137,8 @@ extension Shop {
         // The scratch copies are imported as kept originals (copied in, never
         // trashed), and deleted here with the rest of the scratch folder.
         defer { for dir in scratches { try? FileManager.default.removeItem(at: dir) } }
+        // Stop pressed while archives were opening: nothing is asked or written.
+        if importCancelled { importNote = words.callIt("mac.ir_stopped_none"); return }
 
         guard !files.isEmpty else {
             // A refused archive is a reason, not an absence. "Nothing to
