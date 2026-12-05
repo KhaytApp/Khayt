@@ -386,6 +386,7 @@
     const seen = Array.isArray(order.portalPayments) ? order.portalPayments : [];
     // A key under a CURRENCY MISMATCH is not consumed: nothing was recorded, and once the job's currency
     // agrees (or the owner fixes it) the same payment is recorded then.
+    // (Notes of a mismatch only exist where overpaidWrites is on: without it this is main's check.)
     if (seen.some((p) => p && p.key === key && p.outcome !== 'currency_mismatch')) {
       return { outcome: 'already', amount: 0, key, effects: [], notices: [] };
     }
@@ -404,8 +405,16 @@
     // (not the part the bill could take, not a customer credit) and the key is not consumed. The owner
     // is told; a later look that sees the same mismatch says nothing new (`repeat`).
     const said = typeof payment.currency === 'string' ? payment.currency.trim().toUpperCase() : '';
-    if (said && (!code || said !== String(code).toUpperCase())) {
-      const repeat = seen.some((p) => p && p.key === key && p.outcome === 'currency_mismatch');
+    // OVERPAID money (and this mismatch rule with it) is the business of a host that keeps it
+    // (`ctx.overpaidWrites`, the desktop until the Mac's Swift readers land, #3055 review): without
+    // it, today's behaviour exactly.
+    const keepsOverpaid = c.overpaidWrites === true;
+    if (keepsOverpaid && said && (!code || said !== String(code).toUpperCase())) {
+      // A repeat is the SAME payment seen again: same key, amount and currency. A `tok:` key (no
+      // reference, no time) is shared by every payment on the link, so a second, different mismatched
+      // payment is never mistaken for a repeat.
+      const repeat = seen.some((p) => p && p.key === key && p.outcome === 'currency_mismatch'
+        && p.amount === amount && p.paidIn === said);
       if (!repeat) {
         const entry = { key, outcome: 'currency_mismatch', amount, recorded: 0, day, paidIn: said };
         if (code) entry.currency = String(code);
@@ -415,11 +424,11 @@
       return { outcome: 'currency_mismatch', amount, key, paidIn: said, currency: code || null, repeat,
         effects: [], notices: [{ type: 'currency_mismatch', key: 'pay.currency_mismatch', paidIn: said }] };
     }
-    // OVERPAID money is written only by a host that keeps it (`ctx.overpaidWrites`, the desktop until
-    // the Mac's Swift readers land, #3055 review): without it, today's behaviour exactly.
-    const keepsOverpaid = c.overpaidWrites === true;
-    const note = (outcome, recorded, overpaid) => {
+    const note = (outcome, recorded, overpaid, added) => {
       const entry = { key, outcome, amount, recorded: roundIn(recorded), day };
+      // EXACTLY what this payment added to paidAmount, unrounded: the undo takes back this and nothing
+      // else (a bill at 10.125 undoes to 9, never 8.995).
+      if (added !== undefined && keepsOverpaid) entry.added = added;
       if (overpaid > 0) entry.overpaid = roundIn(overpaid);
       if (code) entry.currency = String(code);
       if (order.fxRate != null && Number.isFinite(+order.fxRate)) entry.fxRate = +order.fxRate;
@@ -469,14 +478,29 @@
     const toJob = keepsOverpaid && !voided ? Math.min(amount, roundIn(room)) : amount;
     const r = Pay.recordPayment(order, { amount: roundIn(paid + toJob), method: 'other', paidAt: day || null },
       { today: c.today, settings: c.settings, orders: c.orders, received: true });
-    const recorded = roundIn((+order.paidAmount || 0) - paid);
-    const excess = roundIn(amount - recorded);
+    const added = (+order.paidAmount || 0) - paid;
+    const recorded = roundIn(added);
+    // Judged UNROUNDED against half a minor unit, then rounded: a bill at 10.125 taking 1.13 leaves a
+    // 0.005 gap that is rounding, not money paid above the bill.
+    const excessRaw = amount - added;
+    const excess = roundIn(excessRaw);
     let overpaid = 0;
-    if (keepsOverpaid && !voided && excess > halfUnit && typeof Pay.addOverpaid === 'function'
+    if (keepsOverpaid && !voided && excessRaw > halfUnit && excess > 0 && typeof Pay.addOverpaid === 'function'
       && Pay.addOverpaid(order, { key, at: day || null, amount: excess, method: 'other' })) overpaid = excess;
-    note('recorded', recorded, overpaid);
+    note('recorded', recorded, overpaid, added);
     const notices = (r.notices || []).concat(overpaid > 0 ? [{ type: 'overpaid', key: 'pay.overpaid', amount: overpaid }] : []);
     return { outcome: 'recorded', amount: recorded, overpaid, key, effects: r.effects, notices };
+  }
+
+  /**
+   * The portal payments on this job left UNRECORDED for a currency mismatch and not resolved since
+   * (no later note under the same key records it). → [{ key, amount, paidIn, currency, day }].
+   */
+  function unresolvedMismatches(order) {
+    const seen = order && Array.isArray(order.portalPayments) ? order.portalPayments : [];
+    const settled = new Set(seen.filter((p) => p && p.outcome !== 'currency_mismatch').map((p) => p.key));
+    return seen.filter((p) => p && p.outcome === 'currency_mismatch' && !settled.has(p.key))
+      .map((p) => ({ key: p.key, amount: p.amount, paidIn: p.paidIn || '', currency: p.currency || '', day: p.day || '' }));
   }
 
   /**
@@ -500,7 +524,8 @@
     if (!entry) return { ok: false, amount: 0 };
     // To the fils (three decimals hold every currency), not the halala.
     const milli = (v) => Math.round((+v || 0) * 1000) / 1000;
-    const back = milli(entry.recorded);
+    // Exactly what it added when the note says so (`added`); an older note, its rounded figure.
+    const back = typeof entry.added === 'number' && Number.isFinite(entry.added) ? entry.added : milli(entry.recorded);
     const Pay0 = sibling('KhaytOrderPayment');
     const over = milli(entry.overpaid);
     if (over > 0 && Pay0 && typeof Pay0.owedBackOf === 'function') {
@@ -514,7 +539,7 @@
       if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
       else delete order.overpaid;
     }
-    const paid = Math.max(0, milli((+order.paidAmount || 0) - back));
+    const paid = Math.max(0, typeof entry.added === 'number' ? (+order.paidAmount || 0) - back : milli((+order.paidAmount || 0) - back));
     order.paidAmount = paid;
     if (!(paid > 0)) { order.paidAt = null; order.paymentMethod = null; }
     const Pay = sibling('KhaytOrderPayment');
@@ -525,7 +550,7 @@
   }
 
   const api = { portalUrl, paths, trialGate, depositForm, responseFor, responseLine, errorFor, linkNote, threadFrom, httpUrl, portalPaymentQuestion,
-    recordPortalPayment, undoPortalPayment, paymentKey, paymentAmount, MATCH_DAYS };
+    recordPortalPayment, undoPortalPayment, unresolvedMismatches, paymentKey, paymentAmount, MATCH_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytPortalOwner = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

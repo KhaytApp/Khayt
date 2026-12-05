@@ -49,17 +49,22 @@
           "type": "Overpaid",
           "account": "Cash / Bank",
           "dr": 300,
-          "cr": null
+          "cr": null,
+          "drText": "300.00",
+          "crText": ""
         },
         {
           "day": "2026-11-03",
           "type": "Overpaid",
           "account": "Customer Credit",
           "dr": null,
-          "cr": 300
+          "cr": 300,
+          "drText": "",
+          "crText": "300.00"
         }
       ],
-      "customerCredit": 300
+      "customerCredit": 300,
+      "owedBackAll": 300
     },
     {
       "name": "2. CLAMP EXCESS: 900 paid on 1150, 300 arrives: 250 recorded, 50 owed back",
@@ -108,17 +113,22 @@
           "type": "Overpaid",
           "account": "Cash / Bank",
           "dr": 50,
-          "cr": null
+          "cr": null,
+          "drText": "50.00",
+          "crText": ""
         },
         {
           "day": "2026-11-03",
           "type": "Overpaid",
           "account": "Customer Credit",
           "dr": null,
-          "cr": 50
+          "cr": 50,
+          "drText": "",
+          "crText": "50.00"
         }
       ],
-      "customerCredit": 50
+      "customerCredit": 50,
+      "owedBackAll": 50
     },
     {
       "name": "3. UNCONFIRMED settled: noted, nothing recorded, nothing owed back (may be the money typed in by hand)",
@@ -235,31 +245,40 @@
           "type": "Overpaid",
           "account": "Cash / Bank",
           "dr": 50,
-          "cr": null
+          "cr": null,
+          "drText": "50.00",
+          "crText": ""
         },
         {
           "day": "2026-11-03",
           "type": "Overpaid",
           "account": "Customer Credit",
           "dr": null,
-          "cr": 50
+          "cr": 50,
+          "drText": "",
+          "crText": "50.00"
         },
         {
           "day": "2026-11-10",
           "type": "Refund",
           "account": "Customer Credit",
           "dr": 30,
-          "cr": null
+          "cr": null,
+          "drText": "30.00",
+          "crText": ""
         },
         {
           "day": "2026-11-10",
           "type": "Refund",
           "account": "Cash / Bank",
           "dr": null,
-          "cr": 30
+          "cr": 30,
+          "drText": "",
+          "crText": "30.00"
         }
       ],
-      "customerCredit": 20
+      "customerCredit": 20,
+      "owedBackAll": 20
     },
     {
       "name": "5. CARRY 50 onto job B: B covers 50 with it, A owes back nothing; a second carry onto B is refused (B already carries)",
@@ -539,45 +558,58 @@
           "type": "Owed back",
           "account": "Accounts Receivable",
           "dr": 1150,
-          "cr": null
+          "cr": null,
+          "drText": "1150.00",
+          "crText": ""
         },
         {
           "day": "2026-11-12",
           "type": "Owed back",
           "account": "Customer Credit",
           "dr": null,
-          "cr": 1150
+          "cr": 1150,
+          "drText": "",
+          "crText": "1150.00"
         },
         {
           "day": "2026-11-13",
           "type": "Refund",
           "account": "Customer Credit",
           "dr": 1200,
-          "cr": null
+          "cr": null,
+          "drText": "1200.00",
+          "crText": ""
         },
         {
           "day": "2026-11-13",
           "type": "Refund",
           "account": "Cash / Bank",
           "dr": null,
-          "cr": 1200
+          "cr": 1200,
+          "drText": "",
+          "crText": "1200.00"
         },
         {
           "day": "2026-11-03",
           "type": "Overpaid",
           "account": "Cash / Bank",
           "dr": 50,
-          "cr": null
+          "cr": null,
+          "drText": "50.00",
+          "crText": ""
         },
         {
           "day": "2026-11-03",
           "type": "Overpaid",
           "account": "Customer Credit",
           "dr": null,
-          "cr": 50
+          "cr": 50,
+          "drText": "",
+          "crText": "50.00"
         }
       ],
-      "customerCredit": 0
+      "customerCredit": 0,
+      "owedBackAll": 0
     },
     {
       "name": "8. CREDIT NOTE after overpaid: the 50 stays owed back (the credit note's own A/R credit is the job's A/R balance, not overpaid)",
@@ -677,12 +709,14 @@
         {
           "outcome": "currency_mismatch",
           "amount": 300,
-          "overpaid": 0
+          "overpaid": 0,
+          "repeat": false
         },
         {
           "outcome": "currency_mismatch",
           "amount": 300,
-          "overpaid": 0
+          "overpaid": 0,
+          "repeat": true
         }
       ],
       "after": [
@@ -741,7 +775,8 @@
         {
           "outcome": "currency_mismatch",
           "amount": 300,
-          "overpaid": 0
+          "overpaid": 0,
+          "repeat": false
         },
         {
           "outcome": "recorded",
@@ -948,7 +983,29 @@
           "overpaidRefunded": 0,
           "owedBack": 0.155
         }
-      ]
+      ],
+      "journal": [
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Cash / Bank",
+          "dr": 0.155,
+          "cr": null,
+          "drText": "0.155",
+          "crText": ""
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 0.155,
+          "drText": "",
+          "crText": "0.155"
+        }
+      ],
+      "customerCredit": 0.155,
+      "owedBackAll": 0.155
     },
     {
       "name": "16. WITHOUT the desktop's flag (the Mac until its port): exactly as before — the clamp records 250, nothing owed back",
@@ -973,6 +1030,356 @@
             "amount": "300",
             "ref": "moyasar:p16",
             "at": 1793700000000
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 0
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "18. MANUAL re-save after a credit note: paid 1150, credited 100, the sheet re-saved at 1150 is allowed; 1200 refused; lowering allowed",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 1150,
+          "paymentStatus": "paid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "credit",
+          "amount": 100
+        },
+        {
+          "step": "manual",
+          "amount": 1150,
+          "refuseOverCap": true
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true
+        },
+        {
+          "step": "manual",
+          "amount": 1000,
+          "refuseOverCap": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        },
+        {
+          "refused": "over_owed",
+          "cap": 1150
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 1000,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "19. UNDO restores EXACTLY what the payment added: a 10.125 bill, 9 paid, 1.125 arrives and is undone: 9, not 8.995; the 0.005 rounding is not overpaid",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 10.125,
+          "paidAmount": 9,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "1.125",
+            "ref": "moyasar:p19",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "undo",
+          "ref": "p19"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 1.13,
+          "overpaid": 0
+        },
+        {
+          "ok": true,
+          "amount": 1.125
+        }
+      ],
+      "after": [
+        {
+          "paid": 10.125,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 9,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "20. FILS through a CARRY: 0.155 dinar owed back, 0.125 carried to another KWD job, 0.030 left; the journal prints three decimals",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 12.345,
+          "paidAmount": 12,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "currency": "KWD",
+          "paidAt": "2026-10-01"
+        },
+        {
+          "id": "B",
+          "status": "completed",
+          "price": 1,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tokB",
+          "currency": "KWD"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "0.500",
+            "ref": "moyasar:p20",
+            "at": 1793700000000,
+            "currency": "KWD"
+          }
+        },
+        {
+          "step": "carry",
+          "to": "B",
+          "amount": 0.125
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 0.345,
+          "overpaid": 0.155
+        },
+        {
+          "carried": 0.125
+        }
+      ],
+      "after": [
+        {
+          "paid": 12.345,
+          "overpaidIn": 0.155,
+          "overpaidRefunded": 0,
+          "owedBack": 0.155
+        },
+        {
+          "paid": 12.345,
+          "overpaidIn": 0.155,
+          "overpaidRefunded": 0,
+          "owedBack": 0.03
+        }
+      ],
+      "journal": [
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Cash / Bank",
+          "dr": 0.155,
+          "cr": null,
+          "drText": "0.155",
+          "crText": ""
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 0.155,
+          "drText": "",
+          "crText": "0.155"
+        }
+      ],
+      "customerCredit": 0.03,
+      "owedBackAll": 0.03
+    },
+    {
+      "name": "21. MISMATCHES under one link with no reference or time (a tok: key): a DIFFERENT second payment is not a repeat; the same one again is",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "currency": "USD"
+          }
+        },
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "400",
+            "currency": "USD"
+          }
+        },
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "400",
+            "currency": "USD"
+          }
+        }
+      ],
+      "results": [
+        {
+          "outcome": "currency_mismatch",
+          "amount": 300,
+          "overpaid": 0,
+          "repeat": false
+        },
+        {
+          "outcome": "currency_mismatch",
+          "amount": 400,
+          "overpaid": 0,
+          "repeat": false
+        },
+        {
+          "outcome": "currency_mismatch",
+          "amount": 400,
+          "overpaid": 0,
+          "repeat": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        },
+        {
+          "paid": 900,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0
+        }
+      ]
+    },
+    {
+      "name": "22. a MISMATCH WITHOUT the flag (the Mac until its port): as main — the clamp records 250, no mismatch note",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p22",
+            "at": 1793700000000,
+            "currency": "USD"
           }
         }
       ],

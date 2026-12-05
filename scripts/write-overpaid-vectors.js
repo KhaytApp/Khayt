@@ -43,7 +43,7 @@ function run(c) {
       // Swift readers land) behaves exactly as before, which a story pins with `withoutFlag`.
       const flags = Object.assign({}, st.another ? { another: true } : {}, c.withoutFlag ? {} : { overpaidWrites: true });
       r = PO.recordPortalPayment([{ token: 'tok', payment: st.payment }], 'tok', a, Object.assign({}, ctx, flags));
-      r = { outcome: r.outcome, amount: r.amount, overpaid: r.overpaid || 0 };
+      r = Object.assign({ outcome: r.outcome, amount: r.amount, overpaid: r.overpaid || 0 }, r.outcome === 'currency_mismatch' ? { repeat: !!r.repeat } : {});
     } else if (st.step === 'refund') {
       r = Pay.recordRefund(a, { amount: st.amount, at: st.at || '2026-11-10' }, book, ctx);
       r = r.refused ? { refused: r.refused } : { ok: true };
@@ -121,10 +121,33 @@ const CASES = [
     for: { paid: 950, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
   { name: '15. FILS: a Kuwaiti dinar job, 12.000 paid on 12.345, 0.500 arrives: 0.345 recorded, 0.155 owed back to the fils',
     book: [job({ currency: 'KWD', price: 12.345, paidAmount: 12, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal('0.500', 'p15', { currency: 'KWD' })],
-    for: { paid: 12.345, overpaidIn: 0.155, overpaidRefunded: 0, owedBack: 0.155 } },
+    for: { paid: 12.345, overpaidIn: 0.155, overpaidRefunded: 0, owedBack: 0.155 }, journal: true },
   { name: '16. WITHOUT the desktop\'s flag (the Mac until its port): exactly as before — the clamp records 250, nothing owed back',
     withoutFlag: true,
     book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p16')],
+    for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '18. MANUAL re-save after a credit note: paid 1150, credited 100, the sheet re-saved at 1150 is allowed; 1200 refused; lowering allowed',
+    book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01' })],
+    steps: [{ step: 'credit', amount: 100 }, { step: 'manual', amount: 1150, refuseOverCap: true }, { step: 'manual', amount: 1200, refuseOverCap: true }, { step: 'manual', amount: 1000, refuseOverCap: true }],
+    for: { paid: 1000, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '19. UNDO restores EXACTLY what the payment added: a 10.125 bill, 9 paid, 1.125 arrives and is undone: 9, not 8.995; the 0.005 rounding is not overpaid',
+    book: [job({ price: 10.125, paidAmount: 9, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal('1.125', 'p19'), { step: 'undo', ref: 'p19' }],
+    for: { paid: 9, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '20. FILS through a CARRY: 0.155 dinar owed back, 0.125 carried to another KWD job, 0.030 left; the journal prints three decimals',
+    book: [job({ currency: 'KWD', price: 12.345, paidAmount: 12, paymentStatus: 'partial', paidAt: '2026-10-01' }), job({ id: 'B', currency: 'KWD', price: 1, trackingToken: 'tokB' })],
+    steps: [portal('0.500', 'p20', { currency: 'KWD' }), { step: 'carry', to: 'B', amount: 0.125 }],
+    for: { paid: 12.345, overpaidIn: 0.155, overpaidRefunded: 0, owedBack: 0.03 }, journal: true },
+  { name: '21. MISMATCHES under one link with no reference or time (a tok: key): a DIFFERENT second payment is not a repeat; the same one again is',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [
+      { step: 'portal', payment: { status: 'paid', amount: '300', currency: 'USD' } },
+      { step: 'portal', payment: { status: 'paid', amount: '400', currency: 'USD' } },
+      { step: 'portal', payment: { status: 'paid', amount: '400', currency: 'USD' } }],
+    for: { paid: 900, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '22. a MISMATCH WITHOUT the flag (the Mac until its port): as main — the clamp records 250, no mismatch note',
+    withoutFlag: true,
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })], steps: [portal(300, 'p22', { currency: 'USD' })],
     for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
   { name: '17. an UNDO is refused while its overpaid money is carried onto another job (the carry is stamped sourceKind overpaid)',
     book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' }), job({ id: 'B', price: 200, trackingToken: 'tokB' })],
@@ -150,13 +173,17 @@ function build() {
     if (JSON.stringify(end) !== JSON.stringify(c.for)) throw new Error(`${c.name}: ended ${JSON.stringify(end)}, the case is for ${JSON.stringify(c.for)}`);
     const v = { name: c.name, book: c.book, steps: c.steps, results, after };
     if (c.journal) {
-      const a = book.find((o) => o.id === 'A');
-      const rows = J.journalRowsFor(a, { orders: book, currency: 'SAR' });
+      // The whole BOOK: a carry's rows sit on the job it went ONTO, so the check is book-wide:
+      // Customer Credit over every job = what every job owes back.
+      const rows = [].concat(...book.map((o) => J.journalRowsFor(o, { orders: book, currency: o.currency || 'SAR' })));
       const cc = rows.filter((r) => r[4] === 'Customer Credit').reduce((s, r) => s + (+r[6] || 0) - (+r[5] || 0), 0);
-      if (Math.abs(cc - end.owedBack) > 0.005) throw new Error(`${c.name}: Customer Credit ${cc} is not what is owed back ${end.owedBack}`);
+      const owedAll = book.reduce((s, o) => s + Pay.owedBackOf(o, book, { settings: SETTINGS, orders: book }), 0);
+      if (Math.abs(cc - owedAll) > 0.0005) throw new Error(`${c.name}: Customer Credit ${cc} is not what the book owes back ${owedAll}`);
+      // `drText`/`crText`: as the export PRINTS them, at the currency's own digits.
       v.journal = rows.filter((r) => /Overpaid|Refund|Owed back|Receipt after void/.test(r[2]))
-        .map((r) => ({ day: r[0], type: r[2], account: r[4], dr: r[5] === '' ? null : +r[5], cr: r[6] === '' ? null : +r[6] }));
-      v.customerCredit = Math.round(cc * 100) / 100;
+        .map((r) => ({ day: r[0], type: r[2], account: r[4], dr: r[5] === '' ? null : +r[5], cr: r[6] === '' ? null : +r[6], drText: r[5], crText: r[6] }));
+      v.customerCredit = Math.round(cc * 1000) / 1000;
+      v.owedBackAll = Math.round(owedAll * 1000) / 1000;
     }
     return v;
   });

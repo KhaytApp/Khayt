@@ -26,7 +26,8 @@ test('the vectors cover every case the design names', () => {
   const names = V.vectors.map((v) => v.name).join('\n');
   for (const want of ['ANOTHER on a settled job', 'CLAMP EXCESS', 'UNCONFIRMED settled', 'REFUND', 'CARRY', 'UNDO of', 'UNDO after',
     'VOID after overpaid', 'CREDIT NOTE after overpaid', 'ANOTHER CURRENCY', 'ONE RECEIPT PER KEY', 'MANUAL payment above the cap',
-    'GIFT CARD', 'PARTIAL CREDIT NOTE', 'MANUAL cap is OWED NOW', 'FILS', 'WITHOUT the desktop', 'key was not consumed']) {
+    'GIFT CARD', 'PARTIAL CREDIT NOTE', 'MANUAL cap is OWED NOW', 'FILS', 'WITHOUT the desktop', 'key was not consumed',
+    'MANUAL re-save after a credit note', 'UNDO restores EXACTLY', 'FILS through a CARRY', 'MISMATCHES under one link', 'MISMATCH WITHOUT the flag']) {
     assert.ok(names.includes(want), want);
   }
   assert.ok(V.vectors.filter((v) => v.journal).length >= 4, 'journal rows for the ANOTHER, clamp, refund and void cases');
@@ -127,4 +128,30 @@ test('a carry made from overpaid money is STAMPED sourceKind overpaid when made,
   const old = Object.assign({}, B, { carriedFrom: Object.assign({}, B.carriedFrom) });
   delete old.carriedFrom.sourceKind;
   assert.equal(Pay.effectiveCarry(old, [A, old], ctx), 0);
+});
+
+test('a currency mismatch is NOT silent: the watcher keeps the job, and the attention bar says it until it is recorded', () => {
+  const PO = require('../lib/portal-owner.js');
+  globalThis.KhaytPortalOwner = PO;
+  const W = require('../renderer/portal-watch.js');
+  // no deposit asked: only the unresolved mismatch keeps it watched
+  const mismatched = { id: 'J', cloudPublished: true, trackingToken: 't', status: 'pending',
+    portalPayments: [{ key: 'ref:x', outcome: 'currency_mismatch', amount: 300, paidIn: 'USD', currency: 'SAR' }] };
+  assert.deepEqual(W.portalJobsToWatch([mismatched]).map((x) => x.id), ['J'], 'still watched');
+  const recordedOnly = Object.assign({}, mismatched, { portalPayments: [{ key: 'ref:y', outcome: 'recorded', amount: 300 }] });
+  assert.deepEqual(W.portalJobsToWatch([recordedOnly]), [], 'nothing unresolved, nothing asked: not watched');
+  assert.equal(PO.unresolvedMismatches(mismatched).length, 1);
+  const resolved = Object.assign({}, mismatched, { portalPayments: mismatched.portalPayments.concat([{ key: 'ref:x', outcome: 'recorded', amount: 300 }]) });
+  assert.equal(PO.unresolvedMismatches(resolved).length, 0, 'recorded since: resolved');
+  const A = require('../lib/attention.js');
+  const att = A.selectAttention({ machines: [], orders: [], now: Date.parse('2026-12-05T10:00:00Z'),
+    portalMismatch: [{ order: Object.assign({ project: 'Vase' }, mismatched), paidIn: 'USD', currency: 'SAR' }] });
+  assert.deepEqual(att.items.filter((i) => i.kind === 'portal_mismatch'), [{ severity: 'warn', kind: 'portal_mismatch', id: 'J', name: 'Vase', paidIn: 'USD', currency: 'SAR' }]);
+  const dash = read('renderer/dashboard.js');
+  const builds = (dash.match(/KhaytAttention\.selectAttention\(\{/g) || []).length;
+  assert.equal((dash.match(/portalMismatch: portalMismatchesOf\(/g) || []).length, builds, 'every attention bar build passes it');
+  assert.match(dash, /if \(a\.kind === 'portal_mismatch'\) return t\('dash\.attn_mismatch'/);
+  for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    assert.match(read(`renderer/locales/${lang}.js`), /"dash\.attn_mismatch": "[^"]*\{name\}[^"]*\{paid\}[^"]*\{job\}[^"]*"/, lang);
+  }
 });

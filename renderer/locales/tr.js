@@ -5007,6 +5007,7 @@
   "dash.attn_error": "{name} bir hata bildirdi",
   "dash.attn_overdue": "{name} gecikti",
   "dash.attn_nozzle": "{name}: nozul değişmeli",
+  "dash.attn_mismatch": "{name}: {paid} cinsinden bir çevrimiçi ödeme kaydedilmedi (iş {job} cinsinden)",
   "fm.nozzle_due": "Nozul {g} g'ı geçti — parçalar hatalı çıkmaya başlar",
   "queue.grp_attention": "İlgi bekliyor",
   "queue.grp_running": "Çalışıyor",

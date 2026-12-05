@@ -219,8 +219,11 @@
     if (c.refuseOverCap === true && !voided && c.received !== true) {
       // OWED NOW, the one figure the portal's room uses too (#3055 review): the bill less credit notes,
       // gift cards and carries (cashDueRaw), never the bill alone, or a gift card's share is recorded as cash.
-      const cap = milli(cashDueRaw(order, c).cash);
-      if (numberOf(p.amount) > cap + 0.0005) {
+      // Only an INCREASE beyond what is owed now is refused (#3055 re-review): a job paid 1150 and then
+      // credit-noted 100 can still re-save its own sheet (or lower it); typing 1200 is refused.
+      const owedNow = Math.max(0, milli(cashDueRaw(order, c).cash - paidBefore));
+      const cap = milli(paidBefore + owedNow);
+      if (numberOf(p.amount) - paidBefore > owedNow + 0.0005) {
         return {
           refused: 'over_owed',
           cap,
@@ -402,6 +405,8 @@
     return M && typeof M.orderCurrency === 'function' ? M.orderCurrency(o, ctx) : (o && o.currency) || null;
   };
   const cents = (n) => Math.round(numberOf(n) * 100) / 100;
+  /** Money to the fils: three decimals hold every currency's minor unit (KWD 3, SAR 2, JPY 0). */
+  const milli = (n) => Math.round((+n || 0) * 1000) / 1000;
   const needBook = (orders) => {
     if (!Array.isArray(orders)) throw new TypeError('owed back needs the book: pass every job (orders)');
   };
@@ -490,8 +495,6 @@
   // portal (lib/portal-owner.js recordPortalPayment: a confirmed ANOTHER payment on a settled job,
   // and the excess over the bill), one receipt per key: deduped on write (addOverpaid) and on read.
 
-  /** Money to the fils: three decimals hold every currency's minor unit (KWD 3, SAR 2, JPY 0). */
-  const milli = (n) => Math.round((+n || 0) * 1000) / 1000;
 
   /** The overpaid receipts that count: one per key, in the order written. */
   function overpaidReceipts(order) {
@@ -585,7 +588,7 @@
   /** What the job still has to cover WITHOUT its carry, in its own currency (never below 0). */
   function roomForCarry(job, ctx) {
     const due = Math.max(0, dueOf(job, ctx) - creditedOf(job, ctx));
-    return Math.max(0, cents(due - numberOf(job.paidAmount) - numberOf(job.giftCardDiscount)));
+    return Math.max(0, milli(due - numberOf(job.paidAmount) - numberOf(job.giftCardDiscount)));
   }
 
   /**
@@ -605,8 +608,8 @@
     if (!(old.voidedAt || old.creditedAt) && c.sourceKind !== 'overpaid') return { reason: 'old_not_voided', counts: 0 };
     const oc = currencyOf(old, ctx), nc = currencyOf(job, ctx);
     if (!c.currency || !oc || !nc || oc !== c.currency || nc !== c.currency) return { reason: 'currency', counts: 0 };
-    const counts = Math.min(cents(c.amount), roomForCarry(job, ctx));
-    return counts + 0.005 < cents(c.amount) ? { reason: 'capped', counts: cents(counts) } : null;
+    const counts = Math.min(milli(c.amount), roomForCarry(job, ctx));
+    return counts + 0.0005 < milli(c.amount) ? { reason: 'capped', counts: milli(counts) } : null;
   }
 
   // The book comes ONLY from ctx.orders, passed explicitly by every caller (Dev Hub, Dec 4): never
@@ -629,7 +632,7 @@
   function effectiveCarry(job, orders, ctx) {
     if (!carryStands(job)) return 0;
     const p = carryProblemOf(job, orders, ctx);
-    return p ? p.counts : cents(job.carriedFrom.amount);
+    return p ? p.counts : milli(job.carriedFrom.amount);
   }
 
   /** The carries out of job `jobId` that count, oldest first (at, then id): `{ job, amount, at, id }`. */
@@ -656,7 +659,7 @@
     needBook(orders);
     if (!order || !order.id) return 0;
     const carried = carriedOutOf(order.id, orders, ctx).reduce((s, c) => s + c.amount, 0);
-    return Math.max(0, cents(carried - owedBackBeforeCarries(order)));
+    return Math.max(0, milli(carried - owedBackBeforeCarries(order)));
   }
 
   /** The newest carries whose removal brings the job back within what it owed back. */
@@ -731,13 +734,13 @@
     const fromCur = currencyOf(fromOrder, c), toCur = currencyOf(toOrder, c);
     if (!fromCur || !toCur || fromCur !== toCur) return no('currency', 'pav.carry_currency', { from: fromCur || '?', to: toCur || '?' });
     const owed = owedBackOf(fromOrder, c.orders, c);
-    const amount = cents(o.amount);
+    const amount = milli(o.amount);   // to the fils: a Kuwaiti dinar's 0.125 carries as 0.125
     if (!(owed > 0)) return no('nothing_owed_back', 'pav.nothing_owed');
-    if (!(amount > 0) || amount > owed + 0.005) return no('bad_amount', 'pav.bad_amount', { owed });
+    if (!(amount > 0) || amount > owed + 0.0005) return no('bad_amount', 'pav.bad_amount', { owed });
     // No more than the picked job still has to cover: carrying 300 onto a job billed 100 would
     // count 100 there and leave 200 owed back, so it is refused as typed (#2981 second read).
     const room = roomForCarry(toOrder, c);
-    if (amount > room + 0.005) return no('over_due', 'pav.carry_over_due', { room });
+    if (amount > room + 0.0005) return no('over_due', 'pav.carry_over_due', { room });
     toOrder.carriedFrom = { jobId: fromOrder.id, amount, currency: fromCur || null, id: String(o.id), at: o.at || null };
     // Where it came from, as it stands NOW: a live job's money above the bill (overpaid) or a void.
     if (!(fromOrder.voidedAt || fromOrder.creditedAt) && overpaidIn(fromOrder) > 0) toOrder.carriedFrom.sourceKind = 'overpaid';

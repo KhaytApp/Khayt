@@ -5008,6 +5008,7 @@
   "dash.attn_error": "{name} reported an error",
   "dash.attn_overdue": "{name} is overdue",
   "dash.attn_nozzle": "{name}: nozzle due for replacement",
+  "dash.attn_mismatch": "{name}: an online payment in {paid} wasn't recorded (the job is in {job})",
   "fm.nozzle_due": "Nozzle past {g} g — parts will start coming out wrong",
   "queue.grp_attention": "Needs attention",
   "queue.grp_running": "Running",

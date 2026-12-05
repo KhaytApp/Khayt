@@ -5007,6 +5007,7 @@
   "dash.attn_error": "أبلغت {name} عن خطأ",
   "dash.attn_overdue": "تأخر تسليم {name}",
   "dash.attn_nozzle": "{name}: الفوهة تحتاج استبدالاً",
+  "dash.attn_mismatch": "{name}: لم تُسجَّل دفعة إلكترونية بعملة {paid} (المهمة بعملة {job})",
   "fm.nozzle_due": "الفوهة تجاوزت {g} غ — ستبدأ القطع بالخروج خاطئة",
   "queue.grp_attention": "يحتاج تدخلاً",
   "queue.grp_running": "قيد التشغيل",

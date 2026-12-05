@@ -5007,6 +5007,7 @@
   "dash.attn_error": "{name} 报告了错误",
   "dash.attn_overdue": "{name} 已逾期",
   "dash.attn_nozzle": "{name}：喷嘴需更换",
+  "dash.attn_mismatch": "{name}：一笔 {paid} 的线上付款未记录（任务货币为 {job}）",
   "fm.nozzle_due": "喷嘴已超过 {g} g——打印件将开始出现偏差",
   "queue.grp_attention": "需要处理",
   "queue.grp_running": "进行中",
