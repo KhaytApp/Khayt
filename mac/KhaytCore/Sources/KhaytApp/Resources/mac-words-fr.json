@@ -4513,5 +4513,20 @@
  "mac.ir_twice_named": "{names} : le même fichier deux fois dans un dossier, conservé une fois.",
  "mac.ir_shared_one": "{n} pièce est partagée avec l'un de vos modèles.",
  "mac.ir_versions_keep": "Garder comme versions",
- "mac.ir_shared": "{n} pièces sont partagées avec vos modèles."
+ "mac.ir_shared": "{n} pièces sont partagées avec vos modèles.",
+ "portalq.already": "Ce paiement du portail figure déjà sur le travail. Rien n’a changé.",
+ "portalq.another": "Autre paiement",
+ "portalq.another_done": "{amount} reçus par le portail le {day} enregistrés comme un autre paiement. Payé maintenant : {paid}.",
+ "portalq.another_settled": "Le travail ne doit plus rien, ce n’a donc pas été ajouté comme paiement. Si le client a vraiment payé deux fois, remboursez les {amount} en trop depuis votre tableau de bord {provider}.",
+ "portalq.another_settled_log": "paiement du portail {amount} du {day} non ajouté : travail déjà payé",
+ "portalq.ask": "Le même paiement, ou un autre ?",
+ "portalq.line": "{amount} sont arrivés par le portail le {day}. {amount} avaient déjà été enregistrés le {recorded}.",
+ "portalq.overpaid_recorded": "Enregistré comme dû au client : {amount}",
+ "portalq.provider_generic": "prestataire de paiement",
+ "portalq.review_intro": "Chacun est arrivé par le portail client pour le même montant qu’un paiement saisi à la main dans les 3 jours. Rien n’est enregistré avant votre réponse.",
+ "portalq.review_title": "Paiements du portail à traiter",
+ "portalq.same": "Même paiement",
+ "portalq.same_done": "Noté : les {amount} du portail sont le paiement déjà enregistré le {day}. Rien n’a été ajouté.",
+ "portalq.waiting_n": "{n} paiements du portail attendent une réponse : le même qu’un paiement déjà enregistré, ou un autre ?",
+ "portalq.waiting_n_one": "{n} paiement du portail attend une réponse : le même qu’un paiement déjà enregistré, ou un autre ?"
 }

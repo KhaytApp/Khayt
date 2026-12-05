@@ -4513,5 +4513,20 @@
  "mac.ir_twice_named": "{names}：同一文件在一个文件夹中出现两次，已保留一份。",
  "mac.ir_shared_one": "有 {n} 个部件与您的一个模型共用。",
  "mac.ir_versions_keep": "保留为版本",
- "mac.ir_shared": "有 {n} 个部件与您的模型共用。"
+ "mac.ir_shared": "有 {n} 个部件与您的模型共用。",
+ "portalq.already": "这笔门户付款已在工单上。没有任何变化。",
+ "portalq.another": "另一笔付款",
+ "portalq.another_done": "已将 {day} 通过门户收到的 {amount} 记为另一笔付款。现已付：{paid}。",
+ "portalq.another_settled": "该工单已无欠款，因此没有作为付款加入。如果客户确实付了两次，请在你的 {provider} 后台退还多付的 {amount}。",
+ "portalq.another_settled_log": "{day} 的门户付款 {amount} 未加入：工单已付清",
+ "portalq.ask": "是同一笔付款，还是另一笔？",
+ "portalq.line": "{day} 通过门户收到 {amount}。{recorded} 已记录过 {amount}。",
+ "portalq.overpaid_recorded": "已记为应退还给客户的款项：{amount}",
+ "portalq.provider_generic": "支付服务商",
+ "portalq.review_intro": "每一笔都通过客户门户到账，金额与 3 天内手动录入的一笔付款相同。在你回答之前不会记录任何内容。",
+ "portalq.review_title": "待回答的门户付款",
+ "portalq.same": "同一笔付款",
+ "portalq.same_done": "已备注：来自门户的 {amount} 就是 {day} 已记录的那笔付款。没有新增任何金额。",
+ "portalq.waiting_n": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？",
+ "portalq.waiting_n_one": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？"
 }

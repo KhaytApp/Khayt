@@ -4513,5 +4513,20 @@
  "mac.ir_twice_named": "{names}: aynı dosya bir klasörde iki kez vardı, bir kez tutuldu.",
  "mac.ir_shared_one": "{n} parça modellerinizden biriyle paylaşılıyor.",
  "mac.ir_versions_keep": "Sürüm olarak tut",
- "mac.ir_shared": "{n} parça modellerinizle paylaşılıyor."
+ "mac.ir_shared": "{n} parça modellerinizle paylaşılıyor.",
+ "portalq.already": "Bu portal ödemesi zaten işte kayıtlı. Hiçbir şey değişmedi.",
+ "portalq.another": "Başka bir ödeme",
+ "portalq.another_done": "{day} tarihinde portaldan alınan {amount} başka bir ödeme olarak kaydedildi. Şu an ödenen: {paid}.",
+ "portalq.another_settled": "İşin artık borcu yok, bu yüzden bu ödeme olarak eklenmedi. Müşteri gerçekten iki kez ödediyse fazladan {amount} tutarını {provider} panelinizden iade edin.",
+ "portalq.another_settled_log": "{day} tarihli {amount} portal ödemesi eklenmedi: iş zaten ödendi",
+ "portalq.ask": "Aynı ödeme mi, başka bir ödeme mi?",
+ "portalq.line": "{day} tarihinde portaldan {amount} geldi. {recorded} tarihinde {amount} zaten kaydedilmişti.",
+ "portalq.overpaid_recorded": "Müşteriye borç olarak kaydedildi: {amount}",
+ "portalq.provider_generic": "ödeme sağlayıcı",
+ "portalq.review_intro": "Her biri, 3 gün içinde elle girilen bir ödemeyle aynı tutarda müşteri portalından geldi. Siz yanıtlayana kadar hiçbir şey kaydedilmez.",
+ "portalq.review_title": "Yanıt bekleyen portal ödemeleri",
+ "portalq.same": "Aynı ödeme",
+ "portalq.same_done": "Not edildi: portaldan gelen {amount}, {day} tarihinde kaydedilen ödemedir. Hiçbir şey eklenmedi.",
+ "portalq.waiting_n": "{n} portal ödemesi yanıt bekliyor: daha önce kaydedilen ödemeyle aynı mı, yoksa başka bir ödeme mi?",
+ "portalq.waiting_n_one": "{n} portal ödemesi yanıt bekliyor: daha önce kaydedilen ödemeyle aynı mı, yoksa başka bir ödeme mi?"
 }

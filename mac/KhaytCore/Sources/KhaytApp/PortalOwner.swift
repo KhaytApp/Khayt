@@ -326,9 +326,23 @@ extension Shop {
     ///
     /// `quiet` is the timer: a refusal is not put on screen every fifteen
     /// minutes; "Check portal" says it.
+    ///
+    /// `asking` (payments design rev 3, R1; Figma page 31 D–F): a payment of the
+    /// same figure the shop already typed in, within three days, is NOT
+    /// recorded here — not even as `matched`, which would use its key up — but
+    /// held as a question for a person (`PortalQuestions`). `another` is that
+    /// person's answer, passed to the shared rule only when they said so.
     @discardableResult
-    func recordPortalDeposit(_ id: Order.ID, items: JSONValue, token: String, quiet: Bool) async -> String? {
+    func recordPortalDeposit(_ id: Order.ID, items: JSONValue, token: String, quiet: Bool,
+                             another: Bool = false, asking: Bool = true) async -> String? {
         guard let engine, let raw = portalRecord(id), source.build != nil else { return nil }
+        if asking {
+            let q = PortalPaymentQuestion.ask(items: items, pubToken: token, order: .object(raw), today: Self.localDay())
+            if q.ask {
+                holdPortalQuestion(id, items: items, token: token, question: q, order: raw)
+                return nil
+            }
+        }
         // A look before the write: almost every check finds nothing new, and
         // a write that changes nothing still takes the book's lock.
         guard let peek = try? await engine.portalRecordPayment(
@@ -351,7 +365,7 @@ extension Shop {
             let clients = Self.rows(root, "clients")
             let done = try await engine.portalRecordPayment(
                 items: items, pubToken: token, order: order, today: Self.localDay(),
-                settings: settings, clients: clients)
+                settings: settings, clients: clients, another: another)
             result = done
             guard done.changesTheJob else { return OneOrderEdit(order: order) }
             if done.outcome == "recorded" {
@@ -377,13 +391,14 @@ extension Shop {
                     statusLabel: self.words.callIt("mac.payment_received_label"))
             }
             return OneOrderEdit(order: done.order,
-                                activity: "\(id) → " + self.portalDepositSentence(done))
+                                activity: "\(id) → " + self.portalDepositSentence(done, another: another, log: true, answered: !asking))
         }
         guard wrote, let done = result, done.changesTheJob else {
             if quiet { moveProblem = keptProblem; moveNotices = keptNotices }
             return nil
         }
-        let said = portalDepositSentence(done)
+        let said = portalDepositSentence(done, another: another, item: PortalQuestions.item(in: items, token: token),
+                                         answered: !asking)
         moveNotices = (quiet ? keptNotices : []) + [said]
         // Paid after the invoice was voided or credited: recorded, and said —
         // the shop owes a refund or a new invoice (#2960). The job page keeps
@@ -437,8 +452,47 @@ extension Shop {
     }
 
     /// What happened to a portal payment, in the shop's words.
-    func portalDepositSentence(_ done: KhaytEngine.PortalPayment) -> String {
+    func portalDepositSentence(_ done: KhaytEngine.PortalPayment, another: Bool = false, log: Bool = false,
+                               item: JSONValue? = nil, answered: Bool = false) -> String {
         let amount: [String: JSONValue] = ["amount": .string(Money.text(done.amount, done.currency))]
+        let order: [String: JSONValue] = { if case .object(let o) = done.order { return o }; return [:] }()
+        // A person's answer to "Same payment, or another?" says what it did in
+        // the words the question was asked in (Figma page 31, F).
+        if answered, done.outcome == "matched" {
+            return words.callIt("portalq.same_done", ["amount": amount["amount"]!,
+                                                      "day": .string(Self.plainString(order["paidAt"]).map { String($0.prefix(10)) } ?? "")])
+        }
+        if answered, another, done.outcome == "recorded" {
+            let day: String = {
+                guard case .array(let notes)? = order["portalPayments"], case .object(let n)? = notes.last,
+                      case .string(let d)? = n["day"] else { return "" }
+                return d
+            }()
+            let paid: Double = { if case .number(let n)? = order["paidAmount"] { return n }; return 0 }()
+            return words.callIt("portalq.another_done", ["amount": amount["amount"]!, "day": .string(day),
+                                                         "paid": .string(Money.text(paid, done.currency))])
+        }
+        // Another, said by a person, on a job that owes nothing more: real money
+        // came twice. The rule keeps it off the job; the shop is told what to do
+        // (Dev Hub, Dec 5; Figma page 31 F), and the job's log keeps the fact.
+        // Chosen by the OUTCOME the rule returned, never by the answer given
+        // (Dev Hub, Dec 5): the text can never say "not added" when the rule
+        // recorded it. `overpaid` (#3055, once the lib carries it): owed back.
+        if done.outcome == "overpaid" {
+            return words.callIt("portalq.overpaid_recorded", amount)
+        }
+        if another, done.outcome == "settled" {
+            let day: String = {
+                guard case .object(let o) = done.order, case .array(let notes)? = o["portalPayments"],
+                      case .object(let n)? = notes.last, case .string(let d)? = n["day"] else { return "" }
+                return d
+            }()
+            if log {
+                return words.callIt("portalq.another_settled_log", ["amount": amount["amount"]!, "day": .string(day)])
+            }
+            let provider = item.flatMap(PortalQuestions.provider) ?? words.callIt("portalq.provider_generic")
+            return words.callIt("portalq.another_settled", ["amount": amount["amount"]!, "provider": .string(provider)])
+        }
         switch done.outcome {
         case "recorded": return words.callIt("cloud.portal_deposit_recorded", amount)
         case "matched": return words.callIt("cloud.portal_deposit_matched", amount)

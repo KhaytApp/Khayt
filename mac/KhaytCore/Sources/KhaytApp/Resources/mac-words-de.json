@@ -4513,5 +4513,20 @@
  "mac.ir_twice_named": "{names}: dieselbe Datei zweimal in einem Ordner, einmal behalten.",
  "mac.ir_shared_one": "{n} Teil wird mit einem Ihrer Modelle geteilt.",
  "mac.ir_versions_keep": "Als Versionen behalten",
- "mac.ir_shared": "{n} Teile werden mit Ihren Modellen geteilt."
+ "mac.ir_shared": "{n} Teile werden mit Ihren Modellen geteilt.",
+ "portalq.already": "Diese Portalzahlung ist bereits beim Auftrag. Es hat sich nichts geändert.",
+ "portalq.another": "Weitere Zahlung",
+ "portalq.another_done": "{amount}, am {day} über das Portal eingegangen, als weitere Zahlung erfasst. Jetzt bezahlt: {paid}.",
+ "portalq.another_settled": "Der Auftrag schuldet nichts mehr, daher wurde dies nicht als Zahlung erfasst. Wenn der Kunde wirklich doppelt bezahlt hat, erstatten Sie die zusätzlichen {amount} über Ihr {provider}-Dashboard.",
+ "portalq.another_settled_log": "Portalzahlung {amount} am {day} nicht erfasst: Auftrag bereits bezahlt",
+ "portalq.ask": "Dieselbe Zahlung oder eine weitere?",
+ "portalq.line": "{amount} kam am {day} über das Portal. {amount} wurde bereits am {recorded} erfasst.",
+ "portalq.overpaid_recorded": "Als dem Kunden geschuldet erfasst: {amount}",
+ "portalq.provider_generic": "Zahlungsanbieter-",
+ "portalq.review_intro": "Jede kam über das Kundenportal mit demselben Betrag wie eine innerhalb von 3 Tagen von Hand erfasste Zahlung. Nichts wird erfasst, bevor Sie antworten.",
+ "portalq.review_title": "Zu beantwortende Portalzahlungen",
+ "portalq.same": "Dieselbe Zahlung",
+ "portalq.same_done": "Vermerkt: Die {amount} aus dem Portal sind die bereits am {day} erfasste Zahlung. Es wurde nichts hinzugefügt.",
+ "portalq.waiting_n": "{n} Portalzahlungen brauchen eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?",
+ "portalq.waiting_n_one": "{n} Portalzahlung braucht eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?"
 }
