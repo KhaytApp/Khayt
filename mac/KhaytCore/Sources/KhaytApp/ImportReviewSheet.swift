@@ -127,9 +127,9 @@ struct ImportReviewSheet: View {
         Binding(get: { review.choices[key] ?? value }, set: { review.choices[key] = $0 })
     }
 
-    private func picker(_ binding: Binding<String>) -> some View {
+    private func picker(_ binding: Binding<String>, together: String = "combine") -> some View {
         Picker("", selection: binding) {
-            Text(say("mac.ir_combine")).tag("combine")
+            Text(say(together == "versions" ? "mac.ir_versions_keep" : "mac.ir_combine")).tag(together)
             Text(say("mac.ir_separate")).tag("separate")
         }
         .pickerStyle(.segmented)
@@ -148,7 +148,11 @@ struct ImportReviewSheet: View {
             Text(verbatim: g.files.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: " · ")
                  + (g.files.count > 3 ? " …" : ""))
                 .font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1)
-            if g.kind != "variants" {
+            if g.kind == "variants" {
+                // Frame F (300:221): kept as versions of one model, or each
+                // a model of its own (follow-up 8).
+                picker(choiceBinding(g.key, default: review.versionChoice(g)), together: "versions")
+            } else {
                 picker(choiceBinding(g.key, default: review.choice(g)))
             }
         }

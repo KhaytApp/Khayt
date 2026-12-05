@@ -4,6 +4,9 @@ import Foundation
 /// English and Arabic here; the other languages in `mac-words-*.json`.
 enum ImportReviewWords {
     nonisolated static let table: [String: [String: String]] = [
+        "mac.ir_pictures_one": ["en": "{n} picture", "ar": "صورة واحدة"],
+        "mac.ir_pictures_two": ["en": "{n} pictures", "ar": "صورتان"],
+        "mac.ir_pictures": ["en": "{n} pictures", "ar": "{n} صور"],
         "mac.ir_title": ["en": "Review the import", "ar": "راجِع الاستيراد"],
         "mac.ir_lead": ["en": "We’ll make {models} models from {files} files in “{folder}”.",
                         "ar": "سنصنع {models} نموذجًا من {files} ملفًا في «{folder}»."],
@@ -23,9 +26,6 @@ enum ImportReviewWords {
                             "ar": "نحفظ اختياراتك لهذا المجلد. إن تغيّرت ملفاته سنسألك من جديد."],
         "mac.ir_import": ["en": "Import {n} models", "ar": "استيراد {n} نموذجًا"],
         "mac.ir_meta_parts": ["en": "1 model · {n} parts", "ar": "نموذج واحد · {n} أجزاء"],
-        "mac.ir_pictures_one": ["en": "{n} picture", "ar": "صورة واحدة"],
-        "mac.ir_pictures_two": ["en": "{n} pictures", "ar": "صورتان"],
-        "mac.ir_pictures": ["en": "{n} pictures", "ar": "{n} صور"],
         "mac.ir_meta_versions": ["en": "{n} versions, one stack", "ar": "{n} إصدارات، رزمة واحدة"],
         "mac.ir_meta_collection": ["en": "Collection · {n} models", "ar": "مجموعة · {n} نماذج"],
         "mac.ir_collection_why": ["en": "Each subfolder is a print; this folder becomes the group. Keep separate: no group.",
@@ -42,9 +42,12 @@ enum ImportReviewWords {
         "mac.ir_why_no_signal": ["en": "Nothing says these are one print.", "ar": "لا شيء يدل على أنها طباعة واحدة."],
         "mac.ir_scanning": ["en": "Looking through the files…", "ar": "نطّلع على الملفات…"],
         "mac.ir_cancelled": ["en": "Import cancelled — nothing was added.", "ar": "أُلغي الاستيراد — لم يُضف شيء."],
-        "mac.ir_parts_known_one": ["en": "{n} part was already in your library, so it was left out of the new model.", "ar": "كان جزء واحد في مكتبتك من قبل، فلم يُضف إلى النموذج الجديد."],
-        "mac.ir_parts_known_two": ["en": "{n} parts were already in your library, so they were left out of the new models.", "ar": "كان جزآن في مكتبتك من قبل، فلم يُضافا إلى النماذج الجديدة."],
-        "mac.ir_parts_known": ["en": "{n} parts were already in your library, so they were left out of the new models.", "ar": "كانت {n} أجزاء في مكتبتك من قبل، فلم تُضف إلى النماذج الجديدة."],
+        "mac.ir_known_named": ["en": "{names}: already in your library, so left out of the new models.", "ar": "{names}: موجودة في مكتبتك من قبل، فلم تُضف إلى النماذج الجديدة."],
+        "mac.ir_twice_named": ["en": "{names}: the same file twice in one folder, kept once.", "ar": "{names}: الملف نفسه مرتين في مجلد واحد، أُبقي مرة واحدة."],
+        "mac.ir_shared_one": ["en": "{n} part is shared with one of your models.", "ar": "جزء واحد مشترك مع أحد نماذجك."],
+        "mac.ir_shared_two": ["en": "{n} parts are shared with your models.", "ar": "جزآن مشتركان مع نماذجك."],
+        "mac.ir_shared": ["en": "{n} parts are shared with your models.", "ar": "{n} أجزاء مشتركة مع نماذجك."],
+        "mac.ir_versions_keep": ["en": "Keep as versions", "ar": "أبقِها نسخًا"],
         "mac.ir_stopped_none": ["en": "Import stopped — nothing was added.", "ar": "أُوقف الاستيراد — لم يُضف شيء."],
         "mac.ir_stopped_rest": ["en": "Stopped — the rest was not imported.", "ar": "أُوقف — لم يُستورد الباقي."],
     ]
