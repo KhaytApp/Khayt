@@ -12,14 +12,16 @@ import KhaytCore
 /// payment was gone, `applied: 1`, and the void's paidAtVoid was worked out
 /// without it. The phone says which rev it edited (`baseRev`, BookReader
 /// .annotated); the Mac now refuses when that is not the job's rev here.
-@MainActor
-@Suite(.serialized)
-struct StalePhoneWriteTests {
+/// In `LibraryEditPerfTests`, which is `@Suite(.serialized)`: a store-backed
+/// shop sets the support folder, so these may not run beside another such
+/// suite (as a suite of their own they did, and each wrote into the other's
+/// book: "Another app took the book" and the race tests' lost edits).
+extension LibraryEditPerfTests {
 
-    static let payment: JSONValue = .object(["id": .string("PAY-1"), "amount": .number(40),
+    static let stalePayment: JSONValue = .object(["id": .string("PAY-1"), "amount": .number(40),
                                              "date": .string("2026-12-04"), "method": .string("cash")])
 
-    static func job(rev: Double, payments: [JSONValue] = [], status: String = "completed",
+    static func staleJob(rev: Double, payments: [JSONValue] = [], status: String = "completed",
                     updatedAt: String = "2026-12-04T09:00:00.000Z") -> JSONValue {
         .object(["id": .string("J-1"), "project": .string("Bracket"), "price": .number(100),
                  "status": .string(status), "payments": .array(payments),
@@ -29,10 +31,10 @@ struct StalePhoneWriteTests {
     /// The phone's void, made from the copy it pulled (`baseRev`), sent with
     /// its clock ahead of the Mac's.
     /// `handlesStale`: the phone says it can read a 409 (#3013 onwards).
-    static func phoneVoid(baseRev: Double?, rev: Double, handlesStale: Bool = true) -> [String: JSONValue] {
+    static func stalePhoneVoid(baseRev: Double?, rev: Double, handlesStale: Bool = true) -> [String: JSONValue] {
         var delta: [String: JSONValue] = [
             "collection": .string("printLog"),
-            "record": job(rev: rev, status: "voided", updatedAt: "2027-01-01T00:00:00.000Z"),
+            "record": staleJob(rev: rev, status: "voided", updatedAt: "2027-01-01T00:00:00.000Z"),
         ]
         if let baseRev { delta["baseRev"] = .number(baseRev) }
         var out: [String: JSONValue] = ["deltas": .array([.object(delta)]), "tombstones": .array([]), "cursor": .null]
@@ -42,7 +44,7 @@ struct StalePhoneWriteTests {
 
     /// A real LAN server whose fold is the app's own `Shop.foldFromPhone` on
     /// this shop's book — not a copy of its check (#3017 review).
-    static func realServer(_ shop: Shop) async throws -> (LanServer, UInt16) {
+    static func staleRealServer(_ shop: Shop) async throws -> (LanServer, UInt16) {
         let engine = try #require(shop.engine)
         var host = LanServer.Host(store: { shop.lanBook }, pin: "24682468", engine: engine,
                                   now: { Date() }, nowText: { "09:16" }, icon: { LanServer.bundledIcon($0) })
@@ -55,7 +57,7 @@ struct StalePhoneWriteTests {
         return (server, port)
     }
 
-    static func send(_ payload: [String: JSONValue], port: UInt16) async throws -> (status: Int, body: Data) {
+    static func staleSend(_ payload: [String: JSONValue], port: UInt16) async throws -> (status: Int, body: Data) {
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/store/deltas")!)
         request.httpMethod = "POST"
         request.httpBody = try JSONEncoder().encode(JSONValue.object(payload))
@@ -65,13 +67,13 @@ struct StalePhoneWriteTests {
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
     }
 
-    static func rows(_ url: URL, _ collection: String) throws -> [JSONValue] {
+    static func staleRows(_ url: URL, _ collection: String) throws -> [JSONValue] {
         let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
         if case .array(let r)? = root[collection] { return r }
         return []
     }
 
-    static func jobInBook(_ url: URL) throws -> [String: JSONValue] {
+    static func staleJobInBook(_ url: URL) throws -> [String: JSONValue] {
         let root = try JSONDecoder().decode([String: JSONValue].self, from: Data(contentsOf: url))
         guard case .array(let rows)? = root["printLog"],
               case .object(let o)? = rows.first(where: { if case .object(let r) = $0 { return r["id"] == .string("J-1") }; return false })
@@ -80,26 +82,26 @@ struct StalePhoneWriteTests {
     }
 
     @Test("the rule: a delta whose baseRev is not its record's rev here is stale; no baseRev never is")
-    func rule() {
-        let root: [String: JSONValue] = ["printLog": .array([Self.job(rev: 8, payments: [Self.payment])])]
-        #expect(Shop.staleWrites(Self.phoneVoid(baseRev: 7, rev: 8), root: root)
+    func staleRule() {
+        let root: [String: JSONValue] = ["printLog": .array([Self.staleJob(rev: 8, payments: [Self.stalePayment])])]
+        #expect(Shop.staleWrites(Self.stalePhoneVoid(baseRev: 7, rev: 8), root: root)
                 == [.init(collection: "printLog", id: "J-1", baseRev: .number(7), rev: 8)])
-        #expect(Shop.staleWrites(Self.phoneVoid(baseRev: 8, rev: 9), root: root).isEmpty, "made from the Mac's copy")
-        #expect(Shop.staleWrites(Self.phoneVoid(baseRev: nil, rev: 9), root: root).isEmpty, "an older phone: folds as before")
+        #expect(Shop.staleWrites(Self.stalePhoneVoid(baseRev: 8, rev: 9), root: root).isEmpty, "made from the Mac's copy")
+        #expect(Shop.staleWrites(Self.stalePhoneVoid(baseRev: nil, rev: 9), root: root).isEmpty, "an older phone: folds as before")
         // A record the phone CREATED carries no baseRev: it lands (Dev Hub).
-        #expect(Shop.staleWrites(Self.phoneVoid(baseRev: nil, rev: 1), root: ["printLog": .array([])]).isEmpty)
+        #expect(Shop.staleWrites(Self.stalePhoneVoid(baseRev: nil, rev: 1), root: ["printLog": .array([])]).isEmpty)
         // One that carries a baseRev and is gone from the book was deleted since the pull: stale, rev null.
-        #expect(Shop.staleWrites(Self.phoneVoid(baseRev: 3, rev: 4), root: ["printLog": .array([])])
+        #expect(Shop.staleWrites(Self.stalePhoneVoid(baseRev: 3, rev: 4), root: ["printLog": .array([])])
                 == [.init(collection: "printLog", id: "J-1", baseRev: .number(3), rev: nil)])
         // "7" is 7.
-        var asText = Self.phoneVoid(baseRev: nil, rev: 8)
+        var asText = Self.stalePhoneVoid(baseRev: nil, rev: 8)
         if case .array(var ds)? = asText["deltas"], case .object(var d) = ds[0] {
             d["baseRev"] = .string("8"); ds[0] = .object(d); asText["deltas"] = .array(ds)
         }
         #expect(Shop.staleWrites(asText, root: root).isEmpty)
         // The book's rev is revOf: a string "7" is 0, so baseRev 7 does not match it.
         let textRev: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J-1"), "rev": .string("7")])])]
-        #expect(Shop.staleWrites(Self.phoneVoid(baseRev: 7, rev: 8), root: textRev)
+        #expect(Shop.staleWrites(Self.stalePhoneVoid(baseRev: 7, rev: 8), root: textRev)
                 == [.init(collection: "printLog", id: "J-1", baseRev: .number(7), rev: 0)])
         // Tombstones carry baseRev too. A stale delete is refused; a delete of a
         // record already gone is not (it happened). Deltas first, then tombstones.
@@ -113,7 +115,7 @@ struct StalePhoneWriteTests {
             ]),
         ]
         let withClients: [String: JSONValue] = [
-            "printLog": .array([Self.job(rev: 8)]),
+            "printLog": .array([Self.staleJob(rev: 8)]),
             "clients": .array([.object(["id": .string("C-1"), "rev": .number(4)]),
                                .object(["id": .string("C-2"), "rev": .number(9)])]),
         ]
@@ -130,48 +132,48 @@ struct StalePhoneWriteTests {
     }
 
     @Test("the Mac records a payment after the phone's pull; the phone's void at the old baseRev is refused; the payment stays")
-    func paymentKept() async throws {
+    func stalePaymentKept() async throws {
         var root = PerfBook.synthesize(models: 0)
-        root["printLog"] = .array([Self.job(rev: 7)])
+        root["printLog"] = .array([Self.staleJob(rev: 7)])
         try await withPerfBook(root) { shop, url in
             // 1. The phone pulls (rev 7). 2. The Mac records a payment: rev 8.
             try await StoreWriter.update(storeURL: url, owns: { true }, whoHasIt: { nil }) { r in
-                r["printLog"] = .array([Self.job(rev: 8, payments: [Self.payment])])
+                r["printLog"] = .array([Self.staleJob(rev: 8, payments: [Self.stalePayment])])
             }
             // 3. The phone's void, made from rev 7.
             do {
-                _ = try await shop.foldFromPhone(Self.phoneVoid(baseRev: 7, rev: 8))
+                _ = try await shop.foldFromPhone(Self.stalePhoneVoid(baseRev: 7, rev: 8))
                 Issue.record("a void made from rev 7 was applied over rev 8")
             } catch let stale as Shop.StalePhoneWrite {
                 #expect(stale.records == [.init(collection: "printLog", id: "J-1", baseRev: .number(7), rev: 8)])
             }
-            var job = try Self.jobInBook(url)
-            #expect(job["payments"] == .array([Self.payment]), "the Mac's payment was replaced")
+            var job = try Self.staleJobInBook(url)
+            #expect(job["payments"] == .array([Self.stalePayment]), "the Mac's payment was replaced")
             #expect(job["status"] == .string("completed") && job["rev"] == .number(8), "nothing was applied")
 
             // 4. The phone pulls again (rev 8) and voids that copy: it lands.
-            let folded = try await shop.foldFromPhone(Self.phoneVoid(baseRev: 8, rev: 9))
+            let folded = try await shop.foldFromPhone(Self.stalePhoneVoid(baseRev: 8, rev: 9))
             #expect(folded.applied == 1)
-            job = try Self.jobInBook(url)
+            job = try Self.staleJobInBook(url)
             #expect(job["status"] == .string("voided") && job["rev"] == .number(9))
         }
     }
 
     @Test("over the route, through the REAL foldFromPhone: 409 with the exact body, nothing written; then 200")
-    func route() async throws {
+    func staleRoute() async throws {
         var root = PerfBook.synthesize(models: 0)
-        root["printLog"] = .array([Self.job(rev: 8, payments: [Self.payment])])
+        root["printLog"] = .array([Self.staleJob(rev: 8, payments: [Self.stalePayment])])
         try await withPerfBook(root) { shop, url in
-            let (server, port) = try await Self.realServer(shop)
+            let (server, port) = try await Self.staleRealServer(shop)
             defer { server.stop() }
             // A stale delta, then a stale delta with a non-number baseRev, in that order.
-            var batch = Self.phoneVoid(baseRev: 7, rev: 8)
+            var batch = Self.stalePhoneVoid(baseRev: 7, rev: 8)
             if case .array(var ds)? = batch["deltas"] {
                 ds.append(.object(["collection": .string("printLog"), "baseRev": .string("abc"),
                                    "record": .object(["id": .string("J-2"), "rev": .number(2)])]))
                 batch["deltas"] = .array(ds)
             }
-            let refused = try await Self.send(batch, port: port)
+            let refused = try await Self.staleSend(batch, port: port)
             #expect(refused.status == 409)
             let body = try JSONDecoder().decode([String: JSONValue].self, from: refused.body)
             #expect(Set(body.keys) == ["error", "stale"])
@@ -180,29 +182,29 @@ struct StalePhoneWriteTests {
                 .object(["collection": .string("printLog"), "id": .string("J-1"), "baseRev": .number(7), "rev": .number(8)]),
                 .object(["collection": .string("printLog"), "id": .string("J-2"), "baseRev": .null, "rev": .null]),
             ]), "the list, its order or its keys changed: \(String(decoding: refused.body, as: UTF8.self))")
-            var job = try Self.jobInBook(url)
-            #expect(job["payments"] == .array([Self.payment]) && job["status"] == .string("completed"))
+            var job = try Self.staleJobInBook(url)
+            #expect(job["payments"] == .array([Self.stalePayment]) && job["status"] == .string("completed"))
 
-            let landed = try await Self.send(Self.phoneVoid(baseRev: 8, rev: 9), port: port)
+            let landed = try await Self.staleSend(Self.stalePhoneVoid(baseRev: 8, rev: 9), port: port)
             #expect(landed.status == 200 && String(decoding: landed.body, as: UTF8.self).contains(#""applied":1"#))
-            job = try Self.jobInBook(url)
+            job = try Self.staleJobInBook(url)
             #expect(job["status"] == .string("voided"))
         }
     }
 
     @Test("only handlesStale: true refuses; absent, false or \"true\" folds as before, and the loss is still kept")
-    func gatedOnTheCapability() async throws {
+    func staleGatedOnTheCapability() async throws {
         for flag: JSONValue? in [nil, .bool(false), .string("true")] {
             var root = PerfBook.synthesize(models: 0)
-            root["printLog"] = .array([Self.job(rev: 8, payments: [Self.payment])])
+            root["printLog"] = .array([Self.staleJob(rev: 8, payments: [Self.stalePayment])])
             try await withPerfBook(root) { shop, url in
-                var batch = Self.phoneVoid(baseRev: 7, rev: 9, handlesStale: false)
+                var batch = Self.stalePhoneVoid(baseRev: 7, rev: 9, handlesStale: false)
                 if let flag { batch["handlesStale"] = flag }
                 #expect(!Shop.handlesStale(batch))
                 // A void at an older base from a phone that cannot read a 409:
                 // today's behaviour — folded — not a refusal.
                 _ = try await shop.foldFromPhone(batch)
-                #expect(try Self.jobInBook(url)["status"] == .string("voided"), "flag \(String(describing: flag))")
+                #expect(try Self.staleJobInBook(url)["status"] == .string("voided"), "flag \(String(describing: flag))")
                 // And what the void replaced (the payment) is kept, to be put back.
                 let kept = (try? FileManager.default.contentsOfDirectory(
                     at: SyncLosses.directory(for: url), includingPropertiesForKeys: nil)) ?? []
@@ -212,29 +214,29 @@ struct StalePhoneWriteTests {
     }
 
     @Test("a mixed batch, fresh and stale, through the real fold: NOTHING of it is applied")
-    func mixedBatch() async throws {
+    func staleMixedBatch() async throws {
         var root = PerfBook.synthesize(models: 0)
-        root["printLog"] = .array([Self.job(rev: 8, payments: [Self.payment]),
+        root["printLog"] = .array([Self.staleJob(rev: 8, payments: [Self.stalePayment]),
                                    .object(["id": .string("J-9"), "status": .string("pending"), "rev": .number(3)])])
         try await withPerfBook(root) { shop, url in
-            var batch = Self.phoneVoid(baseRev: 7, rev: 9)          // stale
+            var batch = Self.stalePhoneVoid(baseRev: 7, rev: 9)          // stale
             if case .array(var ds)? = batch["deltas"] {             // fresh, listed first
                 ds.insert(.object(["collection": .string("printLog"), "baseRev": .number(3),
                                    "record": .object(["id": .string("J-9"), "status": .string("printing"), "rev": .number(4)])]), at: 0)
                 batch["deltas"] = .array(ds)
             }
             await #expect(throws: Shop.StalePhoneWrite.self) { _ = try await shop.foldFromPhone(batch) }
-            let rows = try Self.rows(url, "printLog")
+            let rows = try Self.staleRows(url, "printLog")
             #expect(rows.contains { if case .object(let o) = $0 { return o["id"] == .string("J-9") && o["status"] == .string("pending") }; return false },
                     "the fresh delta of a refused batch was applied")
-            #expect(try Self.jobInBook(url)["status"] == .string("completed"))
+            #expect(try Self.staleJobInBook(url)["status"] == .string("completed"))
         }
     }
 
     @Test("a stale tombstone through the real fold: the record is not removed, nor anything else in the batch")
-    func staleTombstone() async throws {
+    func staleStaleTombstone() async throws {
         var root = PerfBook.synthesize(models: 0)
-        root["printLog"] = .array([Self.job(rev: 8, payments: [Self.payment]),
+        root["printLog"] = .array([Self.staleJob(rev: 8, payments: [Self.stalePayment]),
                                    .object(["id": .string("J-9"), "status": .string("pending"), "rev": .number(3)])])
         try await withPerfBook(root) { shop, url in
             let batch: [String: JSONValue] = [
@@ -250,7 +252,7 @@ struct StalePhoneWriteTests {
             } catch let stale as Shop.StalePhoneWrite {
                 #expect(stale.records == [.init(collection: "printLog", id: "J-1", baseRev: .number(7), rev: 8)])
             }
-            let ids = try Self.rows(url, "printLog").compactMap { row -> String? in
+            let ids = try Self.staleRows(url, "printLog").compactMap { row -> String? in
                 if case .object(let o) = row, case .string(let id)? = o["id"] { return id }; return nil
             }
             #expect(Set(ids) == ["J-1", "J-9"], "a record was removed by a refused batch: \(ids)")
@@ -258,9 +260,9 @@ struct StalePhoneWriteTests {
     }
 
     @Test("a race: the book moves while the fold runs; the re-run sees the payment and refuses")
-    func raceRefuses() async throws {
+    func staleRaceRefuses() async throws {
         var root = PerfBook.synthesize(models: 0)
-        root["printLog"] = .array([Self.job(rev: 8)])
+        root["printLog"] = .array([Self.staleJob(rev: 8)])
         try await withPerfBook(root) { shop, url in
             // The phone's void is made from rev 8 — current when the fold first reads.
             // Between that read and the swap, the Mac records a payment (rev 9).
@@ -281,19 +283,19 @@ struct StalePhoneWriteTests {
             StoreWriter.afterMutateForTests = { at in ours(at); previous?(at) }
             defer { StoreWriter.afterMutateForTests = previous }
             do {
-                _ = try await shop.foldFromPhone(Self.phoneVoid(baseRev: 8, rev: 9))
+                _ = try await shop.foldFromPhone(Self.stalePhoneVoid(baseRev: 8, rev: 9))
                 Issue.record("the re-run did not see the payment written under it")
             } catch let stale as Shop.StalePhoneWrite {
                 #expect(stale.records == [.init(collection: "printLog", id: "J-1", baseRev: .number(8), rev: 9)])
             }
             #expect(moved, "the hook never ran: the race was not exercised")
-            let job = try Self.jobInBook(url)
+            let job = try Self.staleJobInBook(url)
             #expect(job["status"] == .string("completed") && job["rev"] == .number(9), "the payment written mid-fold was replaced")
         }
     }
 
     @Test("jsNumber reads a baseRev as lib/sync.js base() does")
-    func jsNumberLikeTheLib() {
+    func staleJsNumberLikeTheLib() {
         let nan: [JSONValue] = [.bool(true), .bool(false), .string(""), .string("  "), .string("8\u{200B}"),
                                 .string("1e400"), .string("abc"), .string("Infinity"), .object([:]), .array([])]
         for v in nan { #expect(Shop.jsNumber(v).isNaN, "\(v)") }
