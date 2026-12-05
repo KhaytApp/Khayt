@@ -1357,6 +1357,16 @@ function openPaymentModal(orderId) {
     paymentMethod: order.paymentMethod || 'cash',
     paidAt:        order.paidAt || localDateStr()
   };
+  // In the job's own currency, at its own digits (a dinar's fils, a yen's none).
+  const payCode = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
+    ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
+  const payDigits = typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.minorDigits && payCode ? KhaytCurrencies.minorDigits(payCode) : 2;
+  const payStep = payDigits > 0 ? (1 / Math.pow(10, payDigits)).toFixed(payDigits) : '1';
+  const fmtPay = (v) => (typeof fmtMoneyIn === 'function' ? fmtMoneyIn(v, payCode) : String(v));
+  // A first payment starts at what is owed now, never above it (a credit note or gift card lowers it).
+  if (!(+order.paidAmount > 0) && typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.manualCap) {
+    draft.paidAmount = Math.min(draft.paidAmount, KhaytOrderPayment.manualCap(order, { settings, orders: printLog }).cap);
+  }
 
   const methodOptions = ['cash','mada','transfer','stcpay','applepay','visa','other']
     .map(m => `<option value="${m}" ${draft.paymentMethod === m ? 'selected' : ''}>${escapeHtml(t('pay.method.' + m))}</option>`)
@@ -1384,7 +1394,7 @@ function openPaymentModal(orderId) {
     <div class="inline-pair">
       <div>
         <label>${escapeHtml(t('pay.amount_paid'))} (${escapeHtml(currencySymbol())})</label>
-        <input type="number" data-f="paidAmount" min="0" max="${+order.price || 0}" step="0.01" value="${draft.paidAmount}">
+        <input type="number" data-f="paidAmount" min="0" step="${payStep}" value="${draft.paidAmount}">
       </div>
       <div>
         <label>${escapeHtml(t('pay.payment_method'))}</label>
@@ -1400,12 +1410,27 @@ function openPaymentModal(orderId) {
       </div>
       <button type="button" class="btn small ghost" id="_payApplyGift" style="margin-bottom:1px;">${escapeHtml(t('applyGiftCard'))}</button>
     </div>
+    <div id="_payOver" class="pay-over" role="alert" hidden></div>
     <div id="_paySummary">${paySummaryHtml()}</div>
     <p style="font-size:11.5px; color:var(--text-muted); margin:10px 0 0;">
       ${escapeHtml(jobRef(order))} · ${escapeHtml(order.project)} · ${fmtPrice(fullAmount)}
     </p>
     ${depositNote}
   `;
+
+  // The sheet's own reading of the one cap rule (lib/order-payment.js manualCap): over it, the
+  // refusal names the figure owed (the bill less credit notes, gift cards and carries) and Save is off.
+  function showOver(modal) {
+    const box = modal.querySelector('#_payOver');
+    const save = modal.querySelector('.modal-save');
+    const P = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment : null;
+    if (!box || !P || !P.manualCap) return;
+    const m = P.manualCap(order, { settings, orders: printLog });
+    const over = !order.voidedAt && !order.creditedAt && draft.paidAmount - m.paidBefore > m.owedNow + 0.0005;
+    box.hidden = !over;
+    if (over) box.innerHTML = `<b>${escapeHtml(t('pay.over_owed_head', { cap: fmtPay(m.cap) }))}</b><span>${escapeHtml(t('pay.over_owed_sub', { cap: fmtPay(m.cap) }))}</span>`;
+    if (save) save.disabled = over;
+  }
 
   openFormModal({
     title: t('pay.modal_title'),
@@ -1417,18 +1442,16 @@ function openPaymentModal(orderId) {
         input.addEventListener('input', () => {
           const rawVal = input.type === 'number' ? num(input.value, 0) : input.value;
           if (input.dataset.f === 'paidAmount') {
-            // The most cash the order can take in total: price + tax for a shop
-            // that adds it on top, less any credit or gift card
-            // (lib/order-payment.js cashDue). The field is the TOTAL paid.
-            const cap = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.cashDue)
-              ? KhaytOrderPayment.cashDue(order, { settings, orders: printLog }).cash
-              : (+order.price || 0);
-            draft.paidAmount = Math.min(Math.max(0, rawVal), cap);
+            // The field is the TOTAL paid. Above what is owed it is never cut in silence (Figma 223:175):
+            // the box keeps what was typed, says the figure owed, and Save waits until it is within.
+            draft.paidAmount = Math.max(0, rawVal);
+            showOver(modal);
           } else {
             draft[input.dataset.f] = rawVal;
           }
         });
       });
+      showOver(modal);
       const refreshSummary = () => {
         const el = modal.querySelector('#_paySummary');
         if (el) el.innerHTML = paySummaryHtml();
@@ -1463,10 +1486,7 @@ function openPaymentModal(orderId) {
         // less what a carry covers.
       }, { today: localDateStr(), settings, orders: printLog, refuseOverCap: true });
       if (out.refused === 'over_owed') {
-        const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
-          ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
-        const cap = typeof fmtMoneyIn === 'function' ? fmtMoneyIn(out.cap, code) : String(out.cap);
-        toast(t('pay.over_owed', { cap }), 'error', 12000);
+        toast(t('pay.over_owed', { cap: fmtPay(out.cap) }), 'error', 12000);
         return false;
       }
       runPaymentEffects(order, out.effects);

@@ -836,13 +836,7 @@
           "overpaidIn": 50,
           "overpaidRefunded": 0,
           "owedBack": 50,
-          "unresolved": [
-            {
-              "key": "ref:moyasar:p9b",
-              "amount": 300,
-              "paidIn": "USD"
-            }
-          ]
+          "unresolved": []
         }
       ]
     },

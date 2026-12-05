@@ -70,6 +70,31 @@
     return lines.join(' · ');
   }
 
+  /**
+   * Money that came in ABOVE the bill (order.overpaid, lib/order-payment.js), as Figma 223:154 says
+   * it: "SAR 50.00 came in above the bill (3 Nov 2026, online payment)." Empty when none.
+   */
+  function overpaidLine(o) {
+    const OP = global.KhaytOrderPayment;
+    const rc = OP && OP.overpaidReceipts ? OP.overpaidReceipts(o) : [];
+    if (!rc.length) return '';
+    const total = money(o, OP.overpaidIn(o));
+    if (rc.length > 1) {
+      return t('jp.overpaid_line_many', { amount: total, n: rc.length, date: day(rc.map((r) => r && r.at).filter(Boolean).sort().pop()) || '' });
+    }
+    const how = rc[0].method && rc[0].method !== 'portal' ? t('pay.method.' + rc[0].method) : t('jp.overpaid_online');
+    return t('jp.overpaid_line', { amount: total, date: day(rc[0].at) || '', how });
+  }
+
+  /** The amount box's step at the job currency's own digits (0.001 for a dinar, 1 for a yen). */
+  function amountStep(o) {
+    const Money = global.KhaytOrderMoney;
+    const Cur = global.KhaytCurrencies;
+    const code = Money && Money.orderCurrency ? Money.orderCurrency(o, { settings: global.settings, clients: global.clients }) : o.currency;
+    const d = Cur && Cur.minorDigits && code ? Cur.minorDigits(code) : 2;
+    return d > 0 ? (1 / Math.pow(10, d)).toFixed(d) : '1';
+  }
+
   function moneyHtml(o, steps) {
     const quote = steps.stage === 'quote';
     const paid = +o.paidAmount || 0;
@@ -93,17 +118,18 @@
     // What is still owed back NETS the carries live jobs point at (#2981: owedBackOf needs the book).
     const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book) : 0;
     const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book) : 0;
-    // On a voided or credited job only, as before: money paid ABOVE the bill on a live job (overpaid)
-    // is owed back too, but its own card is the next PR (Figma first); its words here would say "void".
+    // ONE card for everything owed back (Figma 223:151): after a void or credit note its line; money
+    // that came in ABOVE the bill (overpaid) its own line, on a live job (frame A) or beside the void's.
     const reversed = !!(o.voidedAt || o.creditedAt);
-    const pav = reversed && (owedBack > 0 || excess > 0) ? `<div class="jp-pav" role="alert">
-        <b>${escapeHtml(pavLine(o))}</b>
-        ${owedBack > 0 ? `<span>${escapeHtml(t('jp.pav_sub'))}</span>` : ''}
+    const lines = [reversed ? pavLine(o) : '', overpaidLine(o)].filter(Boolean);
+    const pav = (owedBack > 0 || excess > 0) && lines.length ? `<div class="jp-pav" role="alert">
+        ${lines.map((l) => `<b>${escapeHtml(l)}</b>`).join('')}
+        ${owedBack > 0 ? `<span>${escapeHtml(t(reversed ? 'jp.pav_sub' : 'jp.overpaid_sub'))}</span>` : ''}
         ${excess > 0 ? `<span class="jp-pav-excess">${escapeHtml(t('pav.carry_excess', { amount: money(o, excess) }))}</span>` : ''}
         <div class="jp-actions">
           ${owedBack > 0 ? `<button type="button" class="btn small" data-jp="pav-refund">${escapeHtml(t('jp.pav_refund'))}</button>
           <button type="button" class="btn small" data-jp="pav-carry">${escapeHtml(t('pav.carry_btn'))}</button>
-          <button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}
+          ${reversed ? `<button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}` : ''}
           ${excess > 0 ? `<button type="button" class="btn small" data-jp="pav-fix">${escapeHtml(t('pav.carry_fix'))}</button>` : ''}</div>
       </div>` : '';
     // On the job money was carried ONTO: what COUNTS (lib/order-payment.js effectiveCarry), with its
@@ -379,12 +405,13 @@
       title: t('pav.refund_title'),
       saveLabel: t('pav.refund_save'),
       bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.refund_note'))}</p>
-        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="0.01" value="${escapeHtml(String(owed))}"></label>
+        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="${amountStep(o)}" value="${escapeHtml(String(owed))}"></label>
         <label>${escapeHtml(t('pav.refund_date'))}<input type="date" id="pavDate" value="${escapeHtml(today)}"></label>
         <label>${escapeHtml(t('pav.refund_method'))}<select id="pavMethod">${methods.map((m) => `<option value="${m}">${escapeHtml(t('pay.method.' + m))}</option>`).join('')}</select></label>`,
       onSave(modal) {
         const v = (s) => modal.querySelector(s) && modal.querySelector(s).value;
-        const out = OP.recordRefundAfterVoid(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings });
+        // recordRefund: a voided job's refund where it always went (paidAfterVoid), a live job's off its overpaid money.
+        const out = OP.recordRefund(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings, orders: global.printLog || [] });
         if (out.refused) { global.toast(t(out.refused === 'bad_amount' ? 'pav.bad_amount' : 'pav.nothing_owed', { amount: money(o, owed) }), 'error'); return false; }
         if (typeof global.saveAll === 'function') global.saveAll();
         global.toast(t('pav.refund_saved'), 'success');
@@ -441,11 +468,11 @@
       sizeLg: false,
       bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.carry_note', { amount: money(o, owed) }))}</p>
         <label>${escapeHtml(t('pav.carry_to'))}<select id="pavCarryTo">${open.map((j) => `<option value="${escapeHtml(j.id)}">${escapeHtml(label(j))}</option>`).join('')}</select></label>
-        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavCarryAmount" min="0" step="0.01" value="${escapeHtml(String(owed))}"></label>`,
+        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavCarryAmount" min="0" step="${amountStep(o)}" value="${escapeHtml(String(owed))}"></label>`,
       onSave(modal) {
         const to = book.find((j) => j && j.id === modal.querySelector('#pavCarryTo').value);
         const tag = Array.from(global.crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join('');
-        const out = OP.carryAfterVoid(o, to, { id: 'carry-' + tag, amount: modal.querySelector('#pavCarryAmount').value, at: global.localDateStr() },
+        const out = OP.carryOwedBack(o, to, { id: 'carry-' + tag, amount: modal.querySelector('#pavCarryAmount').value, at: global.localDateStr() },
           { orders: book, settings: global.settings, clients: global.clients });
         if (out.refused) {
           global.toast(t(out.notices && out.notices[0] ? out.notices[0].key : 'pav.carry_bad', { amount: money(o, owed), from: out.from || '', to: out.to || '' }), 'error');

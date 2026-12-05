@@ -47,8 +47,10 @@ function portalJobsToWatch(jobs) {
     // it is recorded (#3055 re-review), so the owner's fix is picked up.
     const notes = Array.isArray(o.portalPayments) ? o.portalPayments : [];
     const depositIn = notes.some((p) => p && p.outcome !== 'currency_mismatch');
-    const mismatched = typeof KhaytPortalOwner !== 'undefined' && KhaytPortalOwner.unresolvedMismatches
-      ? KhaytPortalOwner.unresolvedMismatches(o).length > 0 : false;
+    // ...and after one is dismissed, until the job is paid or closed (watchAfterMismatch).
+    const PO = typeof KhaytPortalOwner !== 'undefined' ? KhaytPortalOwner : null;
+    const mismatched = PO && PO.unresolvedMismatches
+      ? PO.unresolvedMismatches(o).length > 0 || (!!PO.watchAfterMismatch && PO.watchAfterMismatch(o)) : false;
     if (o.status === 'quote' || (depositAsked && !depositIn) || mismatched) out.push({ id: o.id, token: o.trackingToken });
   }
   return out;

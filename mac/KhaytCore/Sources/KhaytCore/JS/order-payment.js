@@ -221,8 +221,7 @@
       // gift cards and carries (cashDueRaw), never the bill alone, or a gift card's share is recorded as cash.
       // Only an INCREASE beyond what is owed now is refused (#3055 re-review): a job paid 1150 and then
       // credit-noted 100 can still re-save its own sheet (or lower it); typing 1200 is refused.
-      const owedNow = Math.max(0, milli(cashDueRaw(order, c).cash - paidBefore));
-      const cap = milli(paidBefore + owedNow);
+      const { owedNow, cap } = manualCap(order, c);
       if (numberOf(p.amount) - paidBefore > owedNow + 0.0005) {
         return {
           refused: 'over_owed',
@@ -545,6 +544,17 @@
    * job keeps its refunds where they always were (paidAfterVoid, recordRefundAfterVoid); a job that is
    * not voided refunds its OVERPAID money. Refused above what is owed back. → as recordRefundAfterVoid.
    */
+  /**
+   * The most the Record payment sheet may save as the job's TOTAL paid (`cap`), and what is owed now
+   * beyond what is already paid (`owedNow`): the one rule recordPayment's refuseOverCap applies, for
+   * the sheet to disable Save and name the figure while the box is over it (Figma 223:175).
+   */
+  function manualCap(order, ctx) {
+    const paidBefore = numberOf(order && order.paidAmount);
+    const owedNow = Math.max(0, milli(cashDueRaw(order, ctx || {}).cash - paidBefore));
+    return { owedNow, cap: milli(paidBefore + owedNow), paidBefore };
+  }
+
   function recordRefund(order, refund, orders, ctx) {
     if (order && (order.voidedAt || order.creditedAt)) return recordRefundAfterVoid(order, refund, orders, ctx);
     const r = refund || {};
@@ -775,7 +785,7 @@
   }
 
   const api = { statusOf, isOutstanding, cashDue, cashDueRaw, recordPayment, clearPayment, outboundFor, owedBackOf, owedBackBeforeCarries, paidBeforeVoidOf,
-    overpaidReceipts, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, carryOwedBack: carryAfterVoid,
+    overpaidReceipts, overpaidIn, overpaidRefunded, addOverpaid, recordRefund, manualCap, carryOwedBack: carryAfterVoid,
     carriedOutOf, carryExcessOf, carriesToUndo, carriedInOf, effectiveCarry, carryProblemOf, recordRefundAfterVoid, carryAfterVoid, removeCarry,
     logPaymentChange, paymentLogFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
