@@ -242,5 +242,53 @@
 			<string>%d canceladas não contadas</string>
 		</dict>
 	</dict>
+	<key>settings.unpair.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 alteração neste iPhone ainda não chegou ao Mac. Desconectar a apaga. Conecte-se primeiro ao Wi-Fi da loja para enviá-la.</string>
+			<key>other</key>
+			<string>%d alterações neste iPhone ainda não chegaram ao Mac. Desconectar as apaga. Conecte-se primeiro ao Wi-Fi da loja para enviá-las.</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Desconectar e apagar 1 alteração</string>
+			<key>other</key>
+			<string>Desconectar e apagar %d alterações</string>
+		</dict>
+	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 alteração neste iPhone ainda não chegou ao Khayt Cloud. Sair a apaga. Toque em “Sincronizar agora” primeiro para enviá-la.</string>
+			<key>other</key>
+			<string>%d alterações neste iPhone ainda não chegaram ao Khayt Cloud. Sair as apaga. Toque em “Sincronizar agora” primeiro para enviá-las.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

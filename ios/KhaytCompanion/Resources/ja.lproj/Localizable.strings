@@ -396,6 +396,10 @@
 "cloud.title" = "Khayt Cloud";
 "cloud.sign_in" = "Khayt Cloudにサインイン";
 "cloud.sign_out" = "Khayt Cloudからサインアウト";
+"cloud.leave.title" = "Khayt Cloudからサインアウトしますか？";
+"cloud.leave.message" = "このiPhoneにはMacがペアリングされていないため、Khayt Cloudがショップとの唯一のつながりです。サインアウトすると、ショップの帳簿とコネクタのキーもこのiPhoneから削除されます。";
+"settings.unpair.unsent_unknown" = "このiPhoneの変更がまだMacに届いていない可能性があります（件数を確認できませんでした）。サインアウトすると削除されます。";
+"cloud.leave.unsent_unknown" = "このiPhoneの変更がまだKhayt Cloudに届いていない可能性があります（件数を確認できませんでした）。サインアウトすると削除されます。";
 "cloud.sync_now" = "今すぐ同期";
 "cloud.shop" = "店舗";
 "cloud.role" = "役割";

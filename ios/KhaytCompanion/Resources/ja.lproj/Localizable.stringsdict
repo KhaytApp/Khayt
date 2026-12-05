@@ -212,5 +212,47 @@
 			<string>キャンセル %d は対象外</string>
 		</dict>
 	</dict>
+	<key>settings.unpair.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>このiPhoneの%d件の変更はまだMacに届いていません。サインアウトすると削除されます。送信するには、先にショップのWi-Fiに接続してください。</string>
+		</dict>
+	</dict>
+	<key>settings.unpair.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>サインアウトして%d件の変更を削除</string>
+		</dict>
+	</dict>
+	<key>cloud.leave.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>このiPhoneの%d件の変更はまだKhayt Cloudに届いていません。サインアウトすると削除されます。送信するには、先に「今すぐ同期」をタップしてください。</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

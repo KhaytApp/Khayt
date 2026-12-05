@@ -67,6 +67,9 @@ final class CompanionNotifications: ObservableObject {
         asOf: Date = Date(),
         money: WidgetMoney? = nil
     ) {
+        // A poll that comes back after Sign out says nothing and draws no
+        // widget: its shop is gone (#3029 review, `ShopGate`).
+        guard ShopGate.mayWrite else { return }
         // Nothing in the sample shop happens, so nothing in it is news.
         let real = !settings.isSampleShop
         if real, settings.notifyQueueChanges {
@@ -129,6 +132,7 @@ final class CompanionNotifications: ObservableObject {
     /// widget keeps its last figures (it shows their age, and greys them once
     /// they are old). An unpaired phone keeps none of a shop's money.
     func saveDisconnectedSnapshot(shopName: String, keepMoney: Bool = true) {
+        guard ShopGate.mayWrite else { return }
         WidgetSnapshotStore.save(
             WidgetSnapshot(
                 shopName: shopName,
@@ -149,6 +153,7 @@ final class CompanionNotifications: ObservableObject {
     private(set) var posted: [String] = []
 
     private func post(id: String, title: String, body: String) {
+        guard ShopGate.mayWrite else { return }
         posted.append(id)
         let tone: FeedItem.Tone = id == "khayt.overdue" || id == "khayt.offline" ? .late
             : id == "khayt.lowstock" ? .attention : .none

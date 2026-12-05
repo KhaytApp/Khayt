@@ -524,6 +524,11 @@ final class KhaytAPIClient: ObservableObject {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 30
+        // No HTTP cache: the phone keeps its own book and answer cache, which
+        // Sign out deletes. The system's would keep the Mac's answers (the
+        // whole book from `/api/store`, the library's pictures) on disk where
+        // Sign out never looked (privacy ticket Dec 5, #3029).
+        config.urlCache = nil
         if !protocols.isEmpty { config.protocolClasses = protocols + (config.protocolClasses ?? []) }
         // Every request to the Mac carries the PIN or this phone's signature,
         // so none may follow a redirect to another host — see `NoRedirects`.
@@ -597,13 +602,14 @@ final class KhaytAPIClient: ObservableObject {
         // with `x-khayt-reply-mac` over this nonce; the phone believes the
         // block only when that verifies (`PhoneOutbound.StatusNetwork.read`).
         if let device = usableDevice, let url = try? makeURL(path: Self.statusPath) {
+            let started = ShopGate.generation
             let nonce = MacIdentity.nonce()
             if let (data, response) = try? await send(url, method: "GET", body: nil, auth: .device(device), nonce: nonce),
                let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
                let status = try? JSONDecoder().decode(ShopStatus.self, from: data) {
                 PhoneOutbound.statusAnswer(.read(device, nonce: nonce, status: http.statusCode, body: data,
                                                  replyMac: http.value(forHTTPHeaderField: "x-khayt-reply-mac")))
-                await CompanionCache.shared.store(status, for: Self.statusPath)
+                await CompanionCache.shared.store(status, for: Self.statusPath, startedUnder: started)
                 servingCachedSince = nil
                 return status
             }
@@ -803,6 +809,15 @@ final class KhaytAPIClient: ObservableObject {
     @discardableResult
     func pullBook(into book: CompanionBook, holder: UUID? = nil,
                   store seen: (([String: JSONValue]) -> Void)? = nil) async throws -> Int {
+        // Tagged: a pull that comes back after Sign out writes nothing
+        // (`ShopGate`, #3029 review).
+        try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+            try await pullBookTagged(into: book, holder: holder, store: seen)
+        }
+    }
+
+    private func pullBookTagged(into book: CompanionBook, holder: UUID?,
+                                store seen: (([String: JSONValue]) -> Void)?) async throws -> Int {
         guard mayUseBook(holder) else { throw KhaytAPIError.server(L10n.tr("reversal.busy")) }
         bookTraffic += 1
         defer { bookTraffic -= 1 }
@@ -899,7 +914,11 @@ final class KhaytAPIClient: ObservableObject {
         guard mayUseBook(holder) else { return nil }
         bookTraffic += 1
         defer { bookTraffic -= 1 }
-        return try await sendPendingChanges(staleRound: 0, holder: holder, strict: strict)
+        // Tagged: its writes after the send (`markSynced`, a stale rebase)
+        // are refused if Sign out lands meanwhile (`ShopGate`).
+        return try await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+            try await sendPendingChanges(staleRound: 0, holder: holder, strict: strict)
+        }
     }
 
     /// Rounds of "stale, take the Mac's copy, send the rest" one send makes
@@ -1258,6 +1277,13 @@ final class KhaytAPIClient: ObservableObject {
     /// settings landed.
     @discardableResult
     func refreshMacSettings(into book: CompanionBook) async -> Bool {
+        // Tagged: settings that come back after Sign out are not written (`ShopGate`).
+        await ShopGate.$startedUnder.withValue(ShopGate.startedUnder ?? ShopGate.generation) {
+            await refreshMacSettingsTagged(into: book)
+        }
+    }
+
+    private func refreshMacSettingsTagged(into book: CompanionBook) async -> Bool {
         func done(_ outcome: SyncDiagnostics.SettingsOutcome) -> Bool {
             SyncDiagnostics.record(outcome)
             return outcome == .ok
@@ -1382,15 +1408,28 @@ final class KhaytAPIClient: ObservableObject {
         if let running = cloudRound { return await running.join() }
         let round = SharedRound { await self.oneCloudRound() }
         cloudRound = round
+        cloudRoundRunning = true
         let result = await round.join()
-        if cloudRound === round { cloudRound = nil }
+        if cloudRound === round { cloudRound = nil; cloudRoundRunning = false }
         return result
     }
 
     /// The round `syncThroughCloud` callers share while it runs.
     private var cloudRound: SharedRound<CloudSync.Pushed?>?
+    /// A cloud round is out: the Sign out buttons wait for it (#3029 review).
+    /// The gate (`ShopGate`) is what makes a late round harmless; this keeps
+    /// the person from racing one in the first place.
+    @Published private(set) var cloudRoundRunning = false
 
     private func oneCloudRound() async -> CloudSync.Pushed? {
+        // Tagged, and checked again before anything is kept: a round that
+        // comes back after Sign out must not save the session or the shop
+        // (#3029 review, blocker 1; `ShopGate`).
+        let started = ShopGate.generation, cloudStarted = ShopGate.cloudGeneration
+        return await ShopGate.$startedUnder.withValue(started) { await oneCloudRoundTagged(started, cloudStarted) }
+    }
+
+    private func oneCloudRoundTagged(_ started: Int, _ cloudStarted: Int) async -> CloudSync.Pushed? {
         // The round's Task may start after a hold began (`holdingTheBook`).
         guard mayUseBook(nil) else { return nil }
         bookTraffic += 1
@@ -1408,7 +1447,7 @@ final class KhaytAPIClient: ObservableObject {
             sync.switchedShop = { [weak self] in self?.dismissNotKept(); PendingRoutes.clearAll() }
             var saves = true
             #if DEBUG
-            if let fake = cloudFetchForTesting { sync.fetch = fake; saves = false }
+            if let fake = cloudFetchForTesting { sync.fetch = fake; saves = cloudSavesForTesting }
             #endif
             var next = session
             var pushed: CloudSync.Pushed?
@@ -1420,6 +1459,9 @@ final class KhaytAPIClient: ObservableObject {
                 next = result.0
                 if case .refused(let why) = result.1 { pushed = .refused(why) } else { pushed = .readOnly }
             }
+            // Signed out (of the shop, or of the cloud) while the round was
+            // out: its session is not kept.
+            guard ShopGate.isCurrent(started), ShopGate.cloudIsCurrent(cloudStarted) else { return nil }
             if saves { next.save() }
             cloud = next
             // A whole pull can be this phone's first book.
@@ -1435,6 +1477,10 @@ final class KhaytAPIClient: ObservableObject {
             cloudNeedsSignIn = false
             await refreshPendingCount()
             return pushed
+        } catch let error where !ShopGate.isCurrent(started) || !ShopGate.cloudIsCurrent(cloudStarted) {
+            // Signed out meanwhile (its writes refused): not a problem to show.
+            _ = error
+            return nil
         } catch CloudReader.Failure.unauthorised {
             cloudNeedsSignIn = true
             cloudProblem = L10n.tr("cloud.signed_out")
@@ -1550,6 +1596,9 @@ final class KhaytAPIClient: ObservableObject {
     /// set, the round's session is NOT saved, so a test never writes over the
     /// simulator's own sign-in (Keychain and shared defaults).
     var cloudFetchForTesting: ((URLRequest) async throws -> (Data, URLResponse))?
+    /// Tests that check the session is NOT saved again (#3029 race) let the
+    /// faked round save, on a simulator whose sign-in they set aside first.
+    var cloudSavesForTesting = false
     #endif
 
     /// Stop the shop's alerts reaching this phone — before signing out, while
@@ -1600,6 +1649,12 @@ final class KhaytAPIClient: ObservableObject {
         let engine = try await reader.sharedEngine()
         let session = try await CloudSync.signIn(url: url, email: email, password: password,
                                                  passphrase: passphrase, engine: engine)
+        // From the sample shop, a real sign-in leaves it first (#3029 review):
+        // otherwise the real shop was adopted over the sample book while the
+        // phone still called itself the sample, and signing out of the cloud
+        // then kept the real shop, counting nothing unsent. Synchronous up to
+        // `cloud = session` below, so the screen never passes through pairing.
+        if settings.isSampleShop { unpair() }
         // Signing in again — to another shop, or as someone else — withdraws
         // this phone from the old sign-in FIRST, while its credential still
         // works: otherwise the old shop kept alerting a phone that had moved
@@ -1662,6 +1717,12 @@ final class KhaytAPIClient: ObservableObject {
     }
 
     func signOutOfCloud() {
+        // A cloud round still out must not save this sign-in again (#3029
+        // re-review): the cloud's count moves on. Not the shop's: a phone
+        // paired with a Mac keeps its book, and a fold already under way
+        // finishes whole (`ShopGate.signedOutOfCloud`).
+        ShopGate.signedOutOfCloud()
+        NotificationCenter.default.post(name: .khaytSignedOut, object: self)
         if let session = cloud { Task { await unregisterForPush(session) } }
         pushProblem = nil
         Task { await ShopBadge.shared.clear() }
@@ -1684,6 +1745,11 @@ final class KhaytAPIClient: ObservableObject {
     /// the one that registered them — so the phone is unpaired at once and
     /// the network catches up behind it.
     func unpair() {
+        // A sync still out stops here: cancelled, and whatever it brings back
+        // is refused by the gate `settings.unpair()` moves on (`ShopGate`).
+        cloudRound?.task.cancel()
+        delivering?.task.cancel()
+        followUp?.task.cancel()
         dismissNotKept()
         let session = cloud
         let push = liveActivityPush
@@ -1699,6 +1765,47 @@ final class KhaytAPIClient: ObservableObject {
         lastSync = nil
         macSettingsAt = nil
         Task { await push?.forgetShop(session: session) }
+    }
+
+    /// Whether "Sign out of Khayt Cloud" is this phone leaving the shop. With
+    /// no Mac paired, the cloud is its only link: signing out and keeping the
+    /// book would leave the shop on the phone with no way to it, the same leak
+    /// as an unpair that kept it (privacy ticket Dec 5). With a Mac paired too,
+    /// the book is the Mac link's, and stays.
+    ///
+    /// Paired means a CREDENTIAL for a Mac (a device key, or the owner PIN),
+    /// not an address (#3029 review): an address field cleared or half typed
+    /// does not unpair a phone, and an address left from an abandoned pairing
+    /// or a Mac that signed this phone out is no link at all.
+    var cloudSignOutLeavesShop: Bool {
+        // And only once pairing succeeded (`isPaired`): a PIN typed into the
+        // pairing field and abandoned is no link either.
+        let pairedWithAMac = settings.isPaired && (settings.device != nil || !settings.pin.isEmpty)
+        return !pairedWithAMac && !settings.isSampleShop
+    }
+
+    /// "Sign out of Khayt Cloud": the whole unpair when that leaves the shop,
+    /// the sign-in alone otherwise.
+    func leaveCloud() {
+        if cloudSignOutLeavesShop { unpair() } else { signOutOfCloud() }
+    }
+
+    /// What Sign out would delete that has not reached the shop yet: this
+    /// phone's book outbox, counted fresh, and a manager's route actions still
+    /// unanswered (`PendingRoutes`: a payment among them, perhaps), which the
+    /// unpair clears too (#3029 review). None in the sample shop. Nil when
+    /// the outbox cannot be read: not "nothing", so the dialog warns anyway.
+    func unsentBeforeSignOut() async -> Int? {
+        guard !settings.isSampleShop else { return 0 }
+        let routes = PendingRoutes.all().count
+        guard mayWriteBook, holdsBookOnDisk, let reader else { return routes }
+        do {
+            let outbox = try await reader.pendingChanges()
+            pendingCount = outbox?.count ?? 0
+            return pendingCount + routes
+        } catch {
+            return nil
+        }
     }
 
     /// How many edits are waiting to reach the Mac, for a screen that says so.
@@ -2650,6 +2757,7 @@ final class KhaytAPIClient: ObservableObject {
         if let down = libraryMacDownSince, Date().timeIntervalSince(down) < 60 { return kept.map { use($0.data) } }
         guard let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) else { return nil }
         let answer: (Data, URLResponse)
+        let started = ShopGate.generation
         do {
             answer = try await request(path: "/api/library/\(encoded)/thumb", method: "GET", body: nil, requiresPin: true)
         } catch {
@@ -2666,7 +2774,7 @@ final class KhaytAPIClient: ObservableObject {
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200? where !data.isEmpty && data.count < 4_000_000:
             let small = LibraryThumbs.shrink(data) ?? data
-            await thumbShelf.put(id, small)
+            await thumbShelf.put(id, small, startedUnder: started)
             return use(small)
         case 404?:
             // The model has no picture any more.
@@ -3279,6 +3387,7 @@ final class KhaytAPIClient: ObservableObject {
      * rather than pretended away.
      */
     private func get<T: Codable>(_ path: String, requiresPin: Bool, as type: T.Type) async throws -> T {
+        let started = ShopGate.generation
         do {
             let (data, response) = try await request(path: path, method: "GET", body: nil, requiresPin: requiresPin)
             guard let http = response as? HTTPURLResponse else { throw KhaytAPIError.transport(URLError(.badServerResponse)) }
@@ -3286,7 +3395,7 @@ final class KhaytAPIClient: ObservableObject {
                 throw try decodeAPIError(data, status: http.statusCode)
             }
             let value = try JSONDecoder().decode(T.self, from: data)
-            await CompanionCache.shared.store(value, for: path)
+            await CompanionCache.shared.store(value, for: path, startedUnder: started)
             servingCachedSince = nil
             return value
         } catch {

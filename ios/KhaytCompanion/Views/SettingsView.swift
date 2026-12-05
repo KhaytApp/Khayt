@@ -623,6 +623,9 @@ struct SettingsMacPage: View {
     @State private var securing = false
     @State private var secureAnswer: String?
     @State private var confirmUnpair = false
+    /// Edits on this phone the Mac does not have yet, counted as Sign out is
+    /// tapped: signing out deletes them with the book (frame 330:22).
+    @State private var unsentAtSignOut: Int? = 0
 
     var body: some View {
         SettingsPage {
@@ -637,10 +640,18 @@ struct SettingsMacPage: View {
         }
         .settingsPageTitle(L10n.tr("settings.phones_wifi"))
         .confirmationDialog(L10n.tr("settings.unpair.title"), isPresented: $confirmUnpair, titleVisibility: .visible) {
-            Button(L10n.tr("settings.unpair"), role: .destructive) { api.unpair() }
+            Button(Self.signOutLabel(unsent: unsentAtSignOut), role: .destructive) { api.unpair() }
         } message: {
-            Text(L10n.tr("settings.unpair.footer"))
+            Text(Self.signOutMessage(unsent: unsentAtSignOut))
         }
+        #if DEBUG
+        .onAppear {
+            // `-KhaytSignOutShot 3`: the dialog as it shows with 3 edits
+            // unsent, for the screenshot against frame 330:22.
+            let n = UserDefaults.standard.integer(forKey: "KhaytSignOutShot")
+            if n > 0 { unsentAtSignOut = n; confirmUnpair = true }
+        }
+        #endif
     }
 
     /// The Mac's address and PIN, folded away: set once at pairing, and only
@@ -730,7 +741,12 @@ struct SettingsMacPage: View {
     }
 
     private var unpairButton: some View {
-        Button(role: .destructive) { confirmUnpair = true } label: {
+        Button(role: .destructive) {
+            Task {
+                unsentAtSignOut = await api.unsentBeforeSignOut()
+                confirmUnpair = true
+            }
+        } label: {
             Text(L10n.tr("settings.unpair"))
                 .font(.khayt(15.5, .semibold, relativeTo: .body))
                 .foregroundStyle(KhaytDesign.late)
@@ -739,7 +755,22 @@ struct SettingsMacPage: View {
                 .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(KhaytDesign.late.opacity(0.4), lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .disabled(api.cloudRoundRunning)
         .padding(.top, 22)
+    }
+
+    /// The dialog's destructive button: says what it deletes when edits are
+    /// waiting, so nobody taps "Sign out" and loses them unawares.
+    /// `unsent` nil: the count could not be read, which is not "nothing".
+    static func signOutLabel(unsent: Int?) -> String {
+        guard let unsent, unsent > 0 else { return L10n.tr("settings.unpair") }
+        return L10n.count("settings.unpair.delete_n", unsent)
+    }
+
+    static func signOutMessage(unsent: Int?) -> String {
+        let what = L10n.tr("settings.unpair.footer")
+        guard let unsent else { return what + "\n\n" + L10n.tr("settings.unpair.unsent_unknown") }
+        return unsent > 0 ? what + "\n\n" + L10n.count("settings.unpair.unsent", unsent) : what
     }
 
     private func testConnection() async {
@@ -762,6 +793,9 @@ struct SettingsCloudPage: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @State private var showCloudSignIn = false
     @State private var cloudSyncing = false
+    /// A phone with no Mac leaving the shop: asked first (frame 333:2).
+    @State private var confirmLeave = false
+    @State private var unsentAtLeave: Int? = 0
 
     var body: some View {
         SettingsPage {
@@ -806,10 +840,23 @@ struct SettingsCloudPage: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(cloudSyncing)
-                    Button { api.signOutOfCloud() } label: {
+                    Button {
+                        // With no Mac paired the cloud is this phone's only link to
+                        // the shop: signing out leaves it, book and all, so it asks.
+                        // Paired with a Mac too, the book stays for the Mac.
+                        if api.cloudSignOutLeavesShop {
+                            Task {
+                                unsentAtLeave = await api.unsentBeforeSignOut()
+                                confirmLeave = true
+                            }
+                        } else {
+                            api.signOutOfCloud()
+                        }
+                    } label: {
                         SettingsPieces.row(L10n.tr("cloud.sign_out"), last: true) { EmptyView() }
                     }
                     .buttonStyle(.plain)
+                    .disabled(cloudSyncing || api.cloudRoundRunning)
                 } else {
                     Button { showCloudSignIn = true } label: {
                         SettingsPieces.row(L10n.tr("cloud.sign_in"), last: true) { SettingsPieces.chevron }
@@ -823,6 +870,24 @@ struct SettingsCloudPage: View {
         }
         .settingsPageTitle(L10n.tr("cloud.title"))
         .sheet(isPresented: $showCloudSignIn) { CloudSignInSheet() }
+        .confirmationDialog(L10n.tr("cloud.leave.title"), isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button(SettingsMacPage.signOutLabel(unsent: unsentAtLeave), role: .destructive) { api.leaveCloud() }
+        } message: {
+            Text(Self.leaveMessage(unsent: unsentAtLeave))
+        }
+        #if DEBUG
+        .onAppear {
+            // `-KhaytLeaveCloudShot 3`: the dialog with 3 edits unsent (frame 333:2).
+            let n = UserDefaults.standard.integer(forKey: "KhaytLeaveCloudShot")
+            if n > 0 { unsentAtLeave = n; confirmLeave = true }
+        }
+        #endif
+    }
+
+    static func leaveMessage(unsent: Int?) -> String {
+        let what = L10n.tr("cloud.leave.message")
+        guard let unsent else { return what + "\n\n" + L10n.tr("cloud.leave.unsent_unknown") }
+        return unsent > 0 ? what + "\n\n" + L10n.count("cloud.leave.unsent", unsent) : what
     }
 }
 

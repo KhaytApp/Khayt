@@ -158,26 +158,32 @@ enum JobSearch {
         // An index that was under way when the lock changed is stale: it may
         // hold customers the lock now hides (or lack ones it now shows). It
         // drops its write; the lock's own index replaces what is there.
-        let mine = generation
+        // And one under way when the phone signed out: its jobs are a shop
+        // that is gone (#3029 review), checked again right before it writes.
+        let mine = generation, shop = ShopGate.generation
         let jobs = await JobSearchQuery.all()
         guard mine == generation else { return }
-        await reindex(jobs, into: spotlight)
+        await reindex(jobs, into: spotlight, while: { mine == generation && ShopGate.isCurrent(shop) })
     }
 
     /// Counts the lock's changes, so a stale index can tell it is one.
     private static var generation = 0
 
-    static func reindex(_ jobs: [JobSearchEntity], into spotlight: any JobIndex) async {
+    static func reindex(_ jobs: [JobSearchEntity], into spotlight: any JobIndex,
+                        while current: () -> Bool = { true }) async {
+        guard current() else { return }
         try? await spotlight.deleteJobs()
-        guard !jobs.isEmpty else { return }
+        guard !jobs.isEmpty, current() else { return }
         try? await spotlight.indexJobs(jobs)
     }
 
     /// Unpairing: nothing of the shop stays in Spotlight, and the next shop
     /// is indexed at once rather than ten minutes on.
-    static func forget(_ spotlight: CSSearchableIndex = .default()) {
+    static func forget(_ spotlight: any JobIndex = CSSearchableIndex.default()) {
+        // An index under way is stale from here: it drops its write.
+        generation += 1
         indexedAt = nil
-        spotlight.deleteAllSearchableItems(completionHandler: nil)
+        spotlight.deleteEverything()
     }
 }
 
@@ -185,9 +191,12 @@ enum JobSearch {
 protocol JobIndex {
     func deleteJobs() async throws
     func indexJobs(_ jobs: [JobSearchEntity]) async throws
+    /// Everything this app put in the index, jobs or not: unpairing.
+    func deleteEverything()
 }
 
 extension CSSearchableIndex: JobIndex {
+    func deleteEverything() { deleteAllSearchableItems(completionHandler: nil) }
     func deleteJobs() async throws { try await deleteAppEntities(ofType: JobSearchEntity.self) }
     func indexJobs(_ jobs: [JobSearchEntity]) async throws { try await indexAppEntities(jobs) }
 }

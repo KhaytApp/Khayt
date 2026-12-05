@@ -192,6 +192,12 @@ final class ReportsTests: XCTestCase {
 
     func testTheMacsHoursAreKeptBesideTheBookAndForgotten() throws {
         XCTAssertNil(book.macHours(), "none until a Mac sends them")
+        // Beside the book, so only with one (#3029, `ShopGate`): a pull that
+        // comes back after Sign out finds no book and keeps no hours.
+        book.writeMacHours(["M-1": 42.5])
+        XCTAssertNil(book.macHours(), "hours kept beside a book that is not there")
+        // As a pull does: the book first, then the hours it came with.
+        try book.replace(with: ["settings": .object([:]), "printLog": .array([])], scope: nil)
         book.writeMacHours(["M-1": 42.5])
         XCTAssertEqual(book.macHours(), ["M-1": 42.5])
         book.writeMacHours(nil)
