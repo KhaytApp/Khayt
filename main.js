@@ -8838,89 +8838,50 @@ ipcMain.handle('hub:plugin-reviewed', async (_e, manifests) => {
   return out;
 });
 // THIS COMPUTER'S confirmation before a connector's first send (v1.1, gap 3): kept in userData,
-// never the book, per book and per connector, keeping the grant it said yes to; it holds while
-// the connector asks for no more (grantWithin), as on the Mac. Main decides with the grant read
-// from DISK, so nothing the window says can stand in for the shop's yes, and nothing leaves this
-// computer until it has confirmed (Dev Hub (a)).
+// never the book, per SHOP and per connector (lib/plugin-manifest.js connectorShopKey), keeping
+// the grant it said yes to; it holds while the connector asks for no more (grantWithin), as on
+// the Mac. The handlers decide with what is ON DISK (lib/main/connector-ipc.js), so nothing the
+// window says can stand in for the shop's yes, and nothing leaves this computer until it has
+// confirmed (Dev Hub (a)).
 const ConnectorConfirmations = require('./lib/main/connector-confirmations');
 const connectorConfirmations = ConnectorConfirmations.createConfirmations({
   file: path.join(app.getPath('userData'), 'connector-confirmations.json'),
 });
-// WHICH SHOP a yes belongs to (#3020 re-review 2, the rule agreed with the Mac): the Khayt Cloud
-// shop, scoped by the cloud's address, when the book is signed in; otherwise the book's own id
-// (settings.bookId, written once on the first confirm, never regenerated). Never the file's path:
-// another shop's book saved at the same path would inherit the yes. '' when neither: nothing is
-// confirmed then. The rule is the shared one (lib/plugin-manifest.js connectorShopKey), so every
-// device computes the same key.
 const BOOK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PluginManifestMain = require('./lib/plugin-manifest.js');
-function connectorShopKey(settings) { return PluginManifestMain.connectorShopKey(settings); }
-function connectorConfirmedHere(entry, settings) {
-  if (!entry || typeof entry.id !== 'string') return false;
-  return connectorConfirmations.isConfirmed(connectorShopKey(settings), entry.id, entry.granted);
-}
-
-/** Which installed connectors this computer has confirmed: { [id]: true|false }. Prunes the rest. */
-ipcMain.handle('hub:connector-confirmed', async () => {
-  if (!CONNECTORS_ON) return {};
-  try {
-    const settings = (readStoreDecryptedFromDisk() || {}).settings || {};
-    const plugins = settings.plugins || [];
-    const ids = plugins.filter((p) => p && typeof p.id === 'string').map((p) => p.id);
-    try { connectorConfirmations.prune(connectorShopKey(settings), ids); } catch (_) { /* never blocks the answer */ }
-    const out = {};
-    for (const p of plugins) if (p && typeof p.id === 'string') out[p.id] = connectorConfirmedHere(p, settings);
-    return out;
-  } catch (_) { return {}; }
+const connectorIpc = require('./lib/main/connector-ipc').createConnectorIpc({
+  on: CONNECTORS_ON,
+  readDisk: () => readStoreDecryptedFromDisk(),
+  updateStoreOnDisk: (mutate) => updateStoreOnDisk(mutate),
+  confirmations: connectorConfirmations,
+  pluginSend,
+  isAllowedExternalUrl: (url) => isAllowedExternalUrl(url),
+  // outbound-exempt: browser — hands the address to the person's own browser
+  openExternal: (url) => shell.openExternal(url),
+  newId: () => require('crypto').randomUUID(),
 });
 
-/** The shop pressed Send / Confirm on this computer: it confirms the grant ON DISK, as it is now. */
-ipcMain.handle('hub:connector-confirm', async (_e, id) => {
-  if (!CONNECTORS_ON) return { ok: false, refused: 'off' };
+/** Which installed connectors this computer has confirmed: { [id]: true|false }. */
+ipcMain.handle('hub:connector-confirmed', async () => connectorIpc.confirmed());
+/** Send / Confirm on this computer: { id, grant } — the grant the sheet showed. */
+ipcMain.handle('hub:connector-confirm', async (_e, req) => connectorIpc.confirm(req));
+ipcMain.handle('hub:plugin-send', async (_e, req) => connectorIpc.send(req));
+
+/**
+ * The window REPLACED the book (an import, a restore it ran, a reset): the book on disk gets the
+ * id that book came with when it has a valid one, else a fresh one, written by MAIN. A window
+ * save never changes a valid id on disk (lib/store-io.js keepBookIdFromDisk), so this is the one
+ * way it changes, and only when the book itself was replaced. Returns the id now on disk.
+ */
+ipcMain.handle('hub:replace-book-id', async (_e, candidate) => {
   try {
-    let settings = (readStoreDecryptedFromDisk() || {}).settings || {};
-    const plugins = settings.plugins || [];
-    const entry = plugins.find((p) => p && p.id === id);
-    if (!entry) return { ok: false, refused: 'missing' };
-    // Off the cloud and no id yet: the book gets its own, ONCE, written by main inside the store's
-    // write chain (an id already there, from any writer, is kept), and handed back to the window
-    // so its next save carries it (lib/store-io.js keepBookIdFromDisk keeps it meanwhile).
-    if (!connectorShopKey(settings)) {
-      const next = await updateStoreOnDisk((cur) => {
-        const st = (cur && cur.settings) || {};
-        if (typeof st.bookId === 'string' && BOOK_ID_RE.test(st.bookId)) return cur;
-        return { ...cur, settings: { ...st, bookId: require('crypto').randomUUID() } };
-      });
-      settings = (next && next.settings) || ((readStoreDecryptedFromDisk() || {}).settings) || {};
-    }
-    const shop = connectorShopKey(settings);
-    if (!shop) return { ok: false, refused: 'no_shop' };
-    const live = plugins.filter((p) => p && typeof p.id === 'string').map((p) => p.id);
-    if (!connectorConfirmations.confirm(shop, entry.id, entry.granted, live)) return { ok: false, refused: 'no_grant' };
-    return { ok: true, bookId: typeof settings.bookId === 'string' ? settings.bookId : undefined };
+    const id = typeof candidate === 'string' && BOOK_ID_RE.test(candidate) ? candidate.toLowerCase() : require('crypto').randomUUID();
+    const next = await updateStoreOnDisk((cur) => {
+      const st = (cur && cur.settings) || {};
+      if (st.bookId === id) return cur;
+      return { ...cur, settings: { ...st, bookId: id } };
+    });
+    return { ok: true, bookId: (next && next.settings && next.settings.bookId) || id };
   } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
-});
-
-ipcMain.handle('hub:plugin-send', async (_e, req) => {
-  if (!CONNECTORS_ON) return { ok: false, refused: 'off' };
-  try {
-    const r = req && typeof req === 'object' ? req : {};
-    const disk = readStoreDecryptedFromDisk();
-    const entry = ((disk && disk.settings && disk.settings.plugins) || []).find((p) => p && p.id === r.id);
-    // Not confirmed on this computer: nothing is sent. The window shows the first-send sheet for
-    // a button, and holds an event in the outbox (lib/plugin-host.js withHeld).
-    if (entry && !connectorConfirmedHere(entry, disk && disk.settings)) return { ok: false, refused: 'not_confirmed' };
-    const trigger = r.action ? { action: String(r.action) } : { event: String(r.event || '') };
-    const out = await pluginSend.send({ entry, trigger, records: r.records || {}, delivery: r.delivery, settings: disk && disk.settings });
-    if (out.ok && out.method === 'OPEN') {
-      if (!isAllowedExternalUrl(out.url)) return { ok: false, refused: 'url' };
-      // outbound-exempt: browser — hands the address to the person's own browser
-      await shell.openExternal(out.url);
-    }
-    return out;
-  } catch (e) {
-    return { ok: false, error: String((e && e.message) || e) };
-  }
 });
 
 // ── Connector updates (lib/plugin-update.js, lib/main/connector-updates.js) ──

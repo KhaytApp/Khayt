@@ -410,7 +410,10 @@ const hubAPI = {
   pluginSend: (req) => ipcRenderer.invoke('hub:plugin-send', req),
   // This computer's confirmation before a connector's first send: read and confirm only, never the file.
   connectorConfirmed: () => ipcRenderer.invoke('hub:connector-confirmed'),
-  connectorConfirm: (id) => ipcRenderer.invoke('hub:connector-confirm', String(id || '')),
+  // { id, grant }: the grant the first-send sheet SHOWED; main confirms only if the disk's is within it.
+  connectorConfirm: (id, grant) => ipcRenderer.invoke('hub:connector-confirm', { id: String(id || ''), grant: grant && typeof grant === 'object' ? grant : null }),
+  // The window replaced the book (import, restore, reset): main writes that book's id, or a fresh one.
+  replaceBookId: (candidate) => ipcRenderer.invoke('hub:replace-book-id', typeof candidate === 'string' ? candidate : null),
   // Connector updates: the check (off unless KHAYT_CONNECTOR_UPDATES=1) and the shop's answers.
   connectorUpdatesCheck: () => ipcRenderer.invoke('hub:connector-updates-check'),
   connectorUpdate: (req) => ipcRenderer.invoke('hub:connector-update', req),

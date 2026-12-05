@@ -417,7 +417,8 @@ test('every field writer (updateStoreOnDisk / persistLanStoreUpdate) that touche
   const root = path.join(__dirname, '..');
   const LISTED = {
     'main.js': ['connectorUpdates.applyPrepared',                     // connector updates (settings.connectorUpdates…)
-      'bookId: require(\'crypto\').randomUUID()'],                    // settings.bookId, ONCE, on the first connector confirm (#3020)
+      'settings: { ...st, bookId: id }'],                               // settings.bookId when the window REPLACED the book (hub:replace-book-id)
+    'lib/main/connector-ipc.js': ['bookId: deps.newId()'],            // settings.bookId, ONCE, on the first connector confirm (#3020)
     'lib/lan-server.js': ['ApiTokens.markUsed',                       // an API token's lastUsedAt
       'LanOwed.',                                                     // settings.lanOwed: what a LAN move owes, and done (lib/lan-owed.js)
       'EB.addRefusal'],                                               // READS settings only (filed VAT returns) to refuse a phone expense; writes expenses

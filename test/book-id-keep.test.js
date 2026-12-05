@@ -33,11 +33,18 @@ test('a window copy cannot replace it with something that is not an id, nor clea
   }
 });
 
-test('a window copy holding a DIFFERENT valid id is a replaced book (import, restore, reset): its id is taken, never the old shop\'s', () => {
+test('a window copy holding a DIFFERENT valid id cannot change the disk\'s (a stale copy, or a cloud merge applied in the window)', () => {
   const io = harness();
   io.putOnDisk({ settings: { bookId: A } });
   const out = io.mergeStoreSecretsFromDisk({ settings: { bookId: B } });
-  assert.equal(out.settings.bookId, B);
+  assert.equal(out.settings.bookId, A, 'only main changes a valid id, when the book is replaced (hub:replace-book-id)');
+});
+
+test('no valid id on disk yet: a valid one from the window is kept, junk is dropped', () => {
+  const io = harness();
+  io.putOnDisk({ settings: {} });
+  assert.equal(io.mergeStoreSecretsFromDisk({ settings: { bookId: B } }).settings.bookId, B);
+  assert.equal('bookId' in io.mergeStoreSecretsFromDisk({ settings: { bookId: 'x' } }).settings, false);
 });
 
 test('neither has one: none is invented on a save (main writes it on the first confirm)', () => {
@@ -60,20 +67,25 @@ test('a restore takes the BACKUP\'s id; a backup from before ids gets a new one,
   assert.notEqual(got, A, 'an id-less backup is a book of its own');
 });
 
-test('the window gives every replaced book its own id: the file\'s, or a fresh one', () => {
+test('the window asks MAIN to write a replaced book\'s id: the file\'s own when valid, else none (main makes a fresh one)', async () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'renderer/app-state.js'), 'utf8');
   const fn = src.slice(src.indexOf('function giveReplacedBookAnId'), src.indexOf('function replaceStoreFromSnapshot'));
-  const ctx = { crypto: globalThis.crypto, settings: { bookId: B } };
+  const asked = [];
+  const ctx = { crypto: globalThis.crypto, Promise, settings: { bookId: B },
+    window: { hubAPI: { replaceBookId: async (c) => { asked.push(c); return { ok: true, bookId: c || '33333333-3333-4333-8333-333333333333' }; } } } };
   vm.createContext(ctx);
   vm.runInContext(fn + '; this.give = giveReplacedBookAnId;', ctx);
-  ctx.give();
+  await ctx.give();
   assert.equal(ctx.settings.bookId, B, 'an imported book keeps the id it came with');
   ctx.settings = {};
-  ctx.give();
-  assert.match(ctx.settings.bookId, UUID, 'one without gets a fresh one');
+  await ctx.give();
+  assert.deepEqual(asked, [B, null]);
+  assert.equal(ctx.settings.bookId, '33333333-3333-4333-8333-333333333333', 'one without gets the fresh id main wrote');
   // Every import, restore and the reset call it; the reload of THIS book from disk does not.
   const settingsJs = fs.readFileSync(path.join(__dirname, '..', 'renderer/settings.js'), 'utf8');
   const replaces = (settingsJs.match(/if \(!replaceStoreFromSnapshot\(/g) || []).length;
   const gives = (settingsJs.match(/giveReplacedBookAnId\(\);/g) || []).length;
   assert.equal(gives, replaces + 1, 'each replace, plus the reset');
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.match(main, /ipcMain\.handle\('hub:replace-book-id'/);
 });

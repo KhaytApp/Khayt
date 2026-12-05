@@ -509,7 +509,7 @@ async function runPluginAction(id, actionId, attach, recs) {
   if (!_pluginConfirmedLoaded) await refreshPluginConfirmed();
   if (pluginConfirmedHere[id] !== true) {
     if (!(await pluginFirstSend(entry, 'send'))) return null;
-    if (!(await confirmPluginHere(entry))) return null;
+    if (!(await confirmPluginHere(entry, { mode: 'send' }))) return null;
   }
   // The main process reads the entry, and its keys, from disk.
   if (typeof flushSave === 'function') { try { await flushSave(); } catch (_) {} }
@@ -556,10 +556,16 @@ async function runPluginAction(id, actionId, attach, recs) {
 // window only mirrors the answer to draw the sheet and the row; it never decides.
 let pluginConfirmedHere = {};
 let _pluginConfirmedLoaded = false;
-async function refreshPluginConfirmed() {
-  try { pluginConfirmedHere = (window.hubAPI?.connectorConfirmed && await window.hubAPI.connectorConfirmed()) || {}; }
-  catch (_) { pluginConfirmedHere = {}; }
-  _pluginConfirmedLoaded = true;
+let _pluginConfirmedAsking = null;
+/** Asks main once at a time (main decrypts the book to answer): callers that arrive meanwhile share it. */
+function refreshPluginConfirmed() {
+  if (_pluginConfirmedAsking) return _pluginConfirmedAsking;
+  _pluginConfirmedAsking = (async () => {
+    try { pluginConfirmedHere = (window.hubAPI?.connectorConfirmed && await window.hubAPI.connectorConfirmed()) || {}; }
+    catch (_) { pluginConfirmedHere = {}; }
+    _pluginConfirmedLoaded = true;
+  })().finally(() => { _pluginConfirmedAsking = null; });
+  return _pluginConfirmedAsking;
 }
 
 /** The key NAMES (never values) a connector sends to each host, from its grant's routes. */
@@ -640,10 +646,18 @@ function pluginFirstSend(entry, mode) {
  * This computer says yes to what the connector sends now. Main confirms the grant it reads from
  * DISK, so what the window has not saved goes first. Then any events held for it go out.
  */
-async function confirmPluginHere(entry) {
+async function confirmPluginHere(entry, opts) {
   if (!entry || !window.hubAPI?.connectorConfirm) return false;
   if (typeof flushSave === 'function') { try { await flushSave(); } catch (_) {} }
-  const r = await window.hubAPI.connectorConfirm(entry.id);
+  // The grant the sheet SHOWED goes with the id: main confirms only if the grant on disk asks for
+  // no more. When it changed in between (a connector update applied by main), the sheet is shown
+  // again for what is really on disk, once.
+  const r = await window.hubAPI.connectorConfirm(entry.id, entry.granted);
+  if (r && r.refused === 'changed' && !(opts && opts.again) && r.manifest && r.granted) {
+    const fresh = Object.assign({}, entry, { manifest: r.manifest, granted: r.granted, version: r.version || entry.version });
+    if (!(await pluginFirstSend(fresh, (opts && opts.mode) || 'confirm'))) return false;
+    return confirmPluginHere(fresh, { again: true, mode: opts && opts.mode });
+  }
   // The book's id, if main just gave it one: this window's next save carries it.
   if (r && typeof r.bookId === 'string' && r.bookId) settings.bookId = r.bookId;
   await refreshPluginConfirmed();
@@ -678,7 +692,27 @@ function firePluginEvent(eventName, orderId) {
   } catch (_) { /* a connector must never break the action */ }
 }
 
+/**
+ * One delivery at a time, and only while the outbox still holds it AS SCHEDULED. A scheduled
+ * retry (an item that carries nextAttemptAt, i.e. taken from the outbox) is dropped when the
+ * outbox no longer has it (dismissed, sent), has it failed, or has re-scheduled it: so a hold's
+ * 48 h timer that outlives a confirm (which made it due now and sent it) sends nothing a second
+ * time, and a dismissed event never comes back. A fresh event (no nextAttemptAt) always goes.
+ * The Mac's connectorInFlight is the same guard.
+ */
+const _pluginInFlight = new Set();
 async function deliverPluginEvent(item) {
+  if (!item || !item.delivery) return;
+  if (item.nextAttemptAt !== undefined) {
+    const cur = (settings.pluginOutbox || []).find((p) => p && p.delivery === item.delivery);
+    if (!cur || (cur.failed && typeof cur.failed === 'object') || cur.nextAttemptAt !== item.nextAttemptAt) return;
+  }
+  if (_pluginInFlight.has(item.delivery)) return;
+  _pluginInFlight.add(item.delivery);
+  try { await deliverPluginEventNow(item); } finally { _pluginInFlight.delete(item.delivery); }
+}
+
+async function deliverPluginEventNow(item) {
   const Bus = (typeof KhaytWebhookBus !== 'undefined') ? KhaytWebhookBus : null;
   const order = (printLog || []).find((o) => o && o.id === item.orderId);
   if (!order || !window.hubAPI?.pluginSend) { clearPluginOutbox(item.delivery); return; }
@@ -726,15 +760,19 @@ async function deliverPluginEvent(item) {
   if (!again) { clearPluginOutbox(item.delivery); return; }
   const next = Object.assign({}, item, { attempt: item.attempt + 1 });
   const delay = Bus ? Bus.backoffDelayMs(next.attempt) : 30000;
-  persistPluginOutbox(next, delay);
-  setTimeout(() => deliverPluginEvent(next), delay);
+  // The timer carries the outbox's OWN copy (with its nextAttemptAt), so the guard above can tell
+  // a dismissed or re-scheduled retry from the one this timer was armed for.
+  const stored = persistPluginOutbox(next, delay);
+  setTimeout(() => deliverPluginEvent(stored), delay);
 }
 
 function persistPluginOutbox(item, delayMs) {
   const list = (settings.pluginOutbox || []).filter((p) => p && p.delivery !== item.delivery);
-  list.push(Object.assign({}, item, { nextAttemptAt: new Date(Date.now() + (delayMs || 0)).toISOString() }));
+  const stored = Object.assign({}, item, { nextAttemptAt: new Date(Date.now() + (delayMs || 0)).toISOString() });
+  list.push(stored);
   settings.pluginOutbox = list.slice(-200);
   saveAll();
+  return stored;
 }
 
 function clearPluginOutbox(delivery) {

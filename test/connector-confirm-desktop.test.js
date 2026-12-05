@@ -18,11 +18,11 @@ const SECRET_VALUE = 'lamha-test-token-DO-NOT-SHOW';
 
 function page({ confirmed = false, send } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="pluginSection"></div></body></html>');
-  const calls = { send: [], confirm: [], saved: 0, timers: [], toasts: [] };
+  const calls = { send: [], confirm: [], saved: 0, timers: [], timerFns: [], toasts: [] };
   const ctx = {
     window: dom.window, document: dom.window.document, console,
     crypto: globalThis.crypto, Date, JSON, Math, Object, Array, Promise, String, Number, Set, Map, RegExp, isNaN, Error,
-    setTimeout: (fn, ms) => { calls.timers.push(ms); return 0; }, clearTimeout: () => {},
+    setTimeout: (fn, ms) => { calls.timers.push(ms); calls.timerFns.push(fn); return 0; }, clearTimeout: () => {},
   };
   vm.createContext(ctx);
   for (const lib of ['lib/plugin-manifest.js', 'lib/plugin-host.js', 'lib/plugin-payload.js']) {
@@ -47,11 +47,17 @@ function page({ confirmed = false, send } = {}) {
   });
   ctx.window.hubAPI = {
     connectorConfirmed: async () => ({ [entry.id]: state.confirmed }),
-    connectorConfirm: async (id) => { calls.confirm.push(id); state.confirmed = true; return { ok: true }; },
+    connectorConfirm: async (id, grant) => {
+      calls.confirm.push(id);
+      if (state.diskGrant && !ctx.KhaytPluginManifest.grantWithin(state.diskGrant, grant)) {
+        return { ok: false, refused: 'changed', manifest: state.diskManifest || entry.manifest, granted: state.diskGrant, version: entry.version };
+      }
+      state.confirmed = true; return { ok: true };
+    },
     pluginSend: async (req) => { calls.send.push(req); return send ? send(req, state) : (state.confirmed ? { ok: true, reply: {} } : { ok: false, refused: 'not_confirmed' }); },
   };
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/plugins.js'), 'utf8'), ctx, { filename: 'renderer/plugins.js' });
-  return { ctx, dom, calls, entry, H, sheet: () => dom.window.document.querySelector('.plg-first-send') };
+  return { ctx, dom, calls, entry, H, state, sheet: () => dom.window.document.querySelector('.plg-first-send') };
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -107,7 +113,7 @@ test('Send on the sheet confirms THIS computer (main reads the grant from disk),
   await tick(); await tick();
   p.sheet().querySelector('[data-act="ok"]').click();
   await run;
-  assert.deepEqual(p.calls.confirm, [p.entry.id], 'only the id goes to main, never a grant string');
+  assert.deepEqual(p.calls.confirm, [p.entry.id], 'the id, with the grant the sheet showed');
   assert.equal(p.calls.send.length, 1);
 });
 
@@ -126,23 +132,110 @@ test('confirming releases the events held for that connector', async () => {
   assert.deepEqual(p.calls.send.map((r) => r.delivery), ['dlv_c'], 'what waited goes at once (withHeldDue)');
 });
 
-test('main refuses a send this computer has not confirmed, before anything is built; confirm takes only an id and reads the grant from disk', () => {
+test('a hold\'s 48 h timer that outlives a confirm sends NOTHING a second time; a dismissed event never comes back', async () => {
+  const p = page();
+  await p.ctx.deliverPluginEvent({ delivery: 'dlv_t', id: p.entry.id, event: 'order_shipped', orderId: 'J1', attempt: 1 });
+  assert.equal(p.calls.timerFns.length, 1, 'the hold armed its timer');
+  const holdTimer = p.calls.timerFns[0];
+  assert.equal(await p.ctx.confirmPluginHere(p.entry), true);
+  await tick(); await tick();
+  const sentAfterConfirm = p.calls.send.filter((r) => r.delivery === 'dlv_t').length;
+  await holdTimer(); await tick();
+  assert.equal(p.calls.send.filter((r) => r.delivery === 'dlv_t').length, sentAfterConfirm, 'exactly one send for it after the confirm');
+  // Dismissed while held: its timer finds nothing to send.
+  const q = page();
+  await q.ctx.deliverPluginEvent({ delivery: 'dlv_d', id: q.entry.id, event: 'order_shipped', orderId: 'J1', attempt: 1 });
+  const before = q.calls.send.length;
+  q.ctx.settings.pluginOutbox = q.ctx.settings.pluginOutbox.filter((x) => x.delivery !== 'dlv_d');   // Dismiss
+  await q.calls.timerFns[0](); await tick();
+  assert.equal(q.calls.send.length, before, 'a dismissed event is not sent by its old timer');
+});
+
+test('a delivery already in flight is not sent twice at once', { timeout: 5000 }, async () => {
+  const pending = [];
+  const release = () => { while (pending.length) pending.shift()({ ok: true, reply: {} }); };
+  const p = page({ confirmed: true, send: () => new Promise((r) => { pending.push(r); }) });
+  const item = { delivery: 'dlv_f', id: p.entry.id, event: 'order_shipped', orderId: 'J1', attempt: 1 };
+  const a = p.ctx.deliverPluginEvent(item);
+  const b = p.ctx.deliverPluginEvent(item);
+  await tick();
+  release(); await a; await b;
+  assert.equal(p.calls.send.length, 1);
+});
+
+test('the grant changed on disk between the sheet and the press: not confirmed unseen; the sheet is shown again', async () => {
+  const p = page();
+  // A connector update applied by main: a new manifest that also sends to example.com.
+  const widerManifest = JSON.parse(JSON.stringify(p.entry.manifest));
+  widerManifest.domains = (widerManifest.domains || []).concat(['example.com']);
+  widerManifest.events = (widerManifest.events || []).concat([{ event: 'order_shipped', url: 'https://example.com/hook', send: ['order.id'] }]);
+  p.state.diskManifest = widerManifest;
+  p.state.diskGrant = p.ctx.KhaytPluginManifest.grantFor(widerManifest);
+  assert.equal(p.ctx.KhaytPluginManifest.grantWithin(p.state.diskGrant, p.entry.granted), false, 'the new grant asks for more');
+  const run = p.ctx.confirmPluginHere(p.entry, { mode: 'confirm' });
+  await tick(); await tick();
+  assert.ok(p.sheet(), 'the sheet again, for what is really on disk');
+  assert.match(p.sheet().textContent, /example\.com/);
+  p.sheet().querySelector('[data-act="cancel"]').click();
+  assert.equal(await run, false);
+  assert.equal(p.state.confirmed, false, 'nothing confirmed');
+});
+
+/* ── main's handlers (lib/main/connector-ipc.js), by behaviour ── */
+
+function ipcWith({ confirmed }) {
+  const H = require('../lib/plugin-host.js');
+  const { createConnectorIpc } = require('../lib/main/connector-ipc.js');
+  const entry = H.consentedEntry(null, LAMHA);
+  const book = { settings: { bookId: '11111111-1111-4111-8111-111111111111', plugins: [entry] } };
+  const sent = [];
+  const yes = new Map();
+  const confirmations = {
+    isConfirmed: (shop, id) => yes.get(shop + '|' + id) === true,
+    confirm: (shop, id) => { yes.set(shop + '|' + id, true); return true; },
+    prune: () => 0,
+  };
+  if (confirmed) yes.set('book:11111111-1111-4111-8111-111111111111|' + entry.id, true);
+  const ipc = createConnectorIpc({
+    on: true, readDisk: () => JSON.parse(JSON.stringify(book)), updateStoreOnDisk: async (m) => m(book),
+    confirmations, pluginSend: { send: async (a) => { sent.push(a); return { ok: true, reply: {} }; } },
+    isAllowedExternalUrl: () => true, openExternal: async () => {}, newId: () => '22222222-2222-4222-8222-222222222222',
+  });
+  return { ipc, entry, sent };
+}
+
+test('main: an entry on disk this computer has NOT confirmed is refused, and pluginSend.send is never called', async () => {
+  const { ipc, entry, sent } = ipcWith({ confirmed: false });
+  const r = await ipc.send({ id: entry.id, action: LAMHA.actions[0].id, delivery: 'dlv_x', records: {} });
+  assert.deepEqual([r.ok, r.refused], [false, 'not_confirmed']);
+  assert.equal(sent.length, 0);
+});
+
+test('main: a confirmed entry is sent', async () => {
+  const { ipc, entry, sent } = ipcWith({ confirmed: true });
+  const r = await ipc.send({ id: entry.id, action: LAMHA.actions[0].id, delivery: 'dlv_y', records: {} });
+  assert.equal(r.ok, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].entry.id, entry.id, 'the entry from DISK');
+});
+
+test('main: confirm takes the SHOWN grant; a disk grant wider than it is refused as changed, the disk\'s handed back', async () => {
+  const { ipc, entry } = ipcWith({ confirmed: false });
+  const narrower = Object.assign({}, entry.granted, { domains: [], routes: [], fields: [] });
+  const r = await ipc.confirm({ id: entry.id, grant: narrower });
+  assert.deepEqual([r.ok, r.refused], [false, 'changed']);
+  assert.deepEqual(r.granted, entry.granted);
+  assert.equal((await ipc.confirm({ id: entry.id, grant: null })).refused, 'changed', 'no grant shown: nothing confirmed');
+  assert.equal((await ipc.confirm({ id: entry.id, grant: entry.granted })).ok, true, 'the grant that was shown: confirmed');
+  assert.equal((await ipc.send({ id: entry.id, action: LAMHA.actions[0].id, delivery: 'dlv_z', records: {} })).ok, true);
+});
+
+test('main.js registers the handlers from lib/main/connector-ipc.js, and the window passes an id and a grant, never a path', () => {
   const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
-  const send = main.slice(main.indexOf("ipcMain.handle('hub:plugin-send'"), main.indexOf("ipcMain.handle('hub:plugin-send'") + 900);
-  const refuse = send.indexOf("refused: 'not_confirmed'");
-  assert.ok(refuse > 0, 'main refuses not_confirmed');
-  assert.ok(refuse < send.indexOf('pluginSend.send('), 'before the request is built or sent');
-  const confirm = main.slice(main.indexOf("ipcMain.handle('hub:connector-confirm'"), main.indexOf("ipcMain.handle('hub:plugin-send'"));
-  assert.match(confirm, /readStoreDecryptedFromDisk\(\)/, 'the grant confirmed is the one on disk');
-  assert.match(confirm, /connectorConfirmations\.confirm\(shop, entry\.id, entry\.granted, live\)/, 'the grant on disk, kept whole for grantWithin');
-  // The shop a yes belongs to is the cloud shop or the book's own id, never where the file is.
-  const key = main.slice(main.indexOf('function connectorShopKey'), main.indexOf('function connectorConfirmedHere'));
-  assert.match(key, /PluginManifestMain\.connectorShopKey\(settings\)/, 'the shared rule, the same key on every device');
-  assert.doesNotMatch(key, /dataFilePath|bookKeyOf/, 'never the file path: another book at the same path would inherit the yes');
-  assert.match(confirm, /BOOK_ID_RE\.test\(st\.bookId\)\) return cur;/, 'an id already there, from any writer, is kept: written once');
+  assert.match(main, /ipcMain\.handle\('hub:plugin-send', async \(_e, req\) => connectorIpc\.send\(req\)\)/);
+  assert.match(main, /ipcMain\.handle\('hub:connector-confirm', async \(_e, req\) => connectorIpc\.confirm\(req\)\)/);
   const preload = fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8');
-  assert.match(preload, /connectorConfirm: \(id\) => ipcRenderer\.invoke\('hub:connector-confirm', String\(id \|\| ''\)\)/, 'the window passes an id, nothing else');
-  assert.doesNotMatch(preload, /connector-confirmations\.json/, 'and never learns the path');
+  assert.doesNotMatch(preload, /connector-confirmations\.json/);
 });
 
 test('a grant from before routes were kept names EVERY key for every host it lists (as grantedRoutes reads it)', () => {

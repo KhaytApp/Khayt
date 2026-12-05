@@ -600,7 +600,17 @@ const redactMachinesForExport = (arr) => KhaytStore.redactMachinesForExport(arr)
  */
 function giveReplacedBookAnId() {
   const ok = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-  if (settings && typeof settings === 'object' && !ok(settings.bookId)) settings.bookId = crypto.randomUUID();
+  if (!settings || typeof settings !== 'object') return Promise.resolve();
+  const candidate = ok(settings.bookId) ? settings.bookId : null;
+  // MAIN writes it (a window save never changes a valid id on disk: lib/store-io.js
+  // keepBookIdFromDisk). Whichever lands first, the save or this, the disk ends with this id.
+  if (window.hubAPI && typeof window.hubAPI.replaceBookId === 'function') {
+    return Promise.resolve(window.hubAPI.replaceBookId(candidate)).then((r) => {
+      if (r && r.ok && ok(r.bookId)) settings.bookId = r.bookId;
+    }).catch(() => { /* the next confirm gives the book an id if it still has none */ });
+  }
+  settings.bookId = candidate || crypto.randomUUID();
+  return Promise.resolve();
 }
 
 function replaceStoreFromSnapshot(store) {
