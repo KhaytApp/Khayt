@@ -447,21 +447,77 @@ struct ImportDecisionSafetyTests {
         #expect(ImportRequests.settle(p, ref: ref, run: "B", keep: true) == nil)
     }
 
-    @Test("after a crash, the prune settles a pending decision by whether the book holds what it took")
+    /// A book whose audit log carries (or not) one Apply's mark.
+    static func book(_ records: [JSONValue], mark: String?) -> [String: JSONValue] {
+        var b: [String: JSONValue] = ["printLog": .array(records)]
+        if let mark { b["auditLog"] = .array([.object(["id": .string("AL1"), "ref": .string(mark), "action": .string("import")])]) }
+        return b
+    }
+
+    @Test("after a crash, a pending decision is final ONLY when the book carries that Apply's own mark")
     func crashSettles() {
         let (f, ref) = Self.waiting()
-        let taken: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J1"), "rev": .number(5), "notes": .string("new")])])]
-        let stamp = ImportOnce.bookStamp(root: taken, taken: ["printLog:J1"])
-        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["taken": ["printLog:J1"]], stamp: stamp, now: Date().timeIntervalSince1970 * 1000)
-        let p = ImportRequests.pendingDecided(f, ref: ref, run: "A", stub: stub, losses: [], note: nil)!
         let now = Date().timeIntervalSince1970 * 1000
-        // The book has it: final.
-        let landed = ImportRequests.pruned(p, root: taken, now: now).file
+        let job: JSONValue = .object(["id": .string("J1"), "rev": .number(5), "notes": .string("new")])
+        let stamp = ImportOnce.bookStamp(root: ["printLog": .array([job])], taken: ["printLog:J1"])
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["taken": ["printLog:J1"]], stamp: stamp, now: now)
+        let p = ImportRequests.pendingDecided(f, ref: ref, run: "A", stub: stub, losses: [], note: nil)!
+        let mark = ImportRequests.runMark(requestId: "r1", run: "A")
+        // The book carries the mark: final.
+        let landed = ImportRequests.pruned(p, root: Self.book([job], mark: mark), now: now).file
         #expect(!landed.entries[0].waiting && landed.entries[0].pending == nil)
-        // The book does not (the write never happened): dropped, still waiting.
-        let before: [String: JSONValue] = ["printLog": .array([.object(["id": .string("J1"), "rev": .number(3), "notes": .string("old")])])]
-        let lost = ImportRequests.pruned(p, root: before, now: now).file
-        #expect(lost.entries[0].waiting && lost.entries[0].pending == nil)
+        // Even holding the very record, no mark means the write is not proven: dropped, still waiting.
+        let unproven = ImportRequests.pruned(p, root: Self.book([job], mark: nil), now: now).file
+        #expect(unproven.entries[0].waiting && unproven.entries[0].pending == nil)
+        // Another run's mark is not this one's.
+        let other = ImportRequests.pruned(p, root: Self.book([job], mark: ImportRequests.runMark(requestId: "r1", run: "B")), now: now).file
+        #expect(other.entries[0].waiting)
+    }
+
+    @Test("a crash before the swap on an Apply that only CREATES records is dropped, never read as taken (#3052 re-review B)")
+    func crashBeforeSwapNewOnly() {
+        let (f, ref) = Self.waiting()
+        let now = Date().timeIntervalSince1970 * 1000
+        let created: JSONValue = .object(["id": .string("C9"), "rev": .number(1), "name": .string("Acme")])
+        let stamp = ImportOnce.bookStamp(root: ["clients": .array([created])], taken: ["clients:C9"])
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["taken": ["clients:C9"]], stamp: stamp, now: now)
+        let p = ImportRequests.pendingDecided(f, ref: ref, run: "A", stub: stub, losses: [], note: nil)!
+        // The book as it was before the swap: no C9, no mark. Absence is not landing.
+        let out = ImportRequests.pruned(p, root: ["clients": .array([])], now: now).file
+        #expect(out.entries[0].waiting && out.entries[0].pending == nil,
+                "a create the Mac never made was finalised as taken")
+    }
+
+    @Test("a prune racing an Apply in flight leaves its request alone, both ways (#3052 re-review A)")
+    func pruneSkipsDeciding() {
+        let (f, ref) = Self.waiting()
+        let now = Date().timeIntervalSince1970 * 1000
+        let stub = ImportOnce.stub(request: ["requestId": .string("r1")], outcome: ["taken": ["printLog:J1"]], stamp: nil, now: now)
+        let p = ImportRequests.pendingDecided(f, ref: ref, run: "A", stub: stub, losses: [], note: nil)!
+        // The OLD book (before the swap), with or without the record: untouched while deciding.
+        for old in [Self.book([], mark: nil), Self.book([.object(["id": .string("J1"), "rev": .number(3)])], mark: nil)] {
+            let out = ImportRequests.pruned(p, root: old, now: now, deciding: [ref.id]).file
+            #expect(out == p, "a prune settled a decision still in flight")
+        }
+        // Once the Apply is done (not deciding), the committed book's mark settles it.
+        let done = ImportRequests.pruned(p, root: Self.book([], mark: ImportRequests.runMark(requestId: "r1", run: "A")), now: now).file
+        #expect(!done.entries[0].waiting)
+    }
+
+    @Test("a set-aside sidecar is listed until the owner has looked; looking keeps the file")
+    func asideListed() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "import-aside-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = dir.appending(path: "khayt-store.json")
+        try Data(#"{"entries":[{"x":1},{"x":2}],"#.utf8).write(to: ImportRequests.url(beside: book))
+        #expect(throws: ImportRequests.Unreadable.self) { try ImportRequests.load(beside: book) }
+        let aside = ImportRequests.setAside(beside: book)
+        #expect(aside.count == 1)
+        try ImportRequests.markAsideSeen(aside[0])
+        #expect(ImportRequests.setAside(beside: book).isEmpty)
+        let left = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(left.contains { $0.hasPrefix("import-requests.set-aside-") }, "the set-aside file was not kept")
     }
 
     @Test("a restore that lost what a CLEARED request took lists the keys as lost, and does not reopen it (#3052 review 3)")

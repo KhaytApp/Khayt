@@ -5248,6 +5248,8 @@ final class Words {
             "ar": "لم يُؤخذ؛ وتغيّر على هذا الماك منذ ذلك"],
         "import.why_lost_in_restore": ["en": "Taken, then lost when an older backup was restored",
             "ar": "أُخذ، ثم ضاع عند استعادة نسخة احتياطية أقدم"],
+        "import.aside_banner": ["en": "The phones' import list could not be read and was set aside as {file} ({n} requests). Decisions phones have not collected, and changes kept for you, are only in that file.",
+            "ar": "تعذّرت قراءة قائمة استيراد الهواتف فنُقلت جانبًا باسم {file} ({n} طلبات). القرارات التي لم تستلمها الهواتف، والتغييرات المحفوظة لك، موجودة في ذلك الملف وحده."],
         "mac.losses_banner":   ["en": "Sync {what}. A copy of each was kept.",
                               "ar": "{what}. حُفظت نسخة من كل منها."],
         "mac.losses_replaced_n": ["en": "replaced {n} records changed on this Mac",

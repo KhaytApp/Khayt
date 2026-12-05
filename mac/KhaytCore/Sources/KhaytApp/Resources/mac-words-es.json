@@ -18,6 +18,7 @@
  "import.already_decided": "Estos cambios ya se decidieron.",
  "import.apply_n": "Aplicar {n} cambios",
  "import.apply_n_one": "Aplicar {n} cambio",
+ "import.aside_banner": "No se pudo leer la lista de importación de los teléfonos y se apartó como {file} ({n} solicitudes). Las decisiones no recogidas y los cambios guardados para usted solo están en ese archivo.",
  "import.audit": "Cambios de un teléfono (solicitud {id}): {taken} aceptados, {declined} no aceptados.",
  "import.could_not_apply_n": "{n} cambios marcados no se pudieron aplicar en este Mac. Están en Pérdidas de sincronización.",
  "import.could_not_apply_n_one": "{n} cambio marcado no se pudo aplicar en este Mac. Está en Pérdidas de sincronización.",

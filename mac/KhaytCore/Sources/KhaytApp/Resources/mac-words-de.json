@@ -18,6 +18,7 @@
  "import.already_decided": "Über diese Änderungen wurde bereits entschieden.",
  "import.apply_n": "{n} Änderungen anwenden",
  "import.apply_n_one": "{n} Änderung anwenden",
+ "import.aside_banner": "Die Importliste der Telefone ließ sich nicht lesen und wurde als {file} beiseitegelegt ({n} Anfragen). Nicht abgeholte Entscheidungen und für Sie aufbewahrte Änderungen stehen nur in dieser Datei.",
  "import.audit": "Änderungen von einem Telefon (Anfrage {id}): {taken} übernommen, {declined} nicht übernommen.",
  "import.could_not_apply_n": "{n} angehakte Änderungen ließen sich auf diesem Mac nicht anwenden. Sie stehen unter Synchronisationsverlusten.",
  "import.could_not_apply_n_one": "{n} angehakte Änderung ließ sich auf diesem Mac nicht anwenden. Sie steht unter Synchronisationsverlusten.",

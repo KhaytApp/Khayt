@@ -80,6 +80,32 @@ enum ImportRequests {
         storeURL.deletingLastPathComponent().appending(path: fileName)
     }
 
+    static let asidePrefix = "import-requests.unreadable-"
+
+    /// Sidecars set aside because they could not be read, not yet seen by the
+    /// owner: what they held (undelivered decisions, kept losses) survives
+    /// only there, so the window says so until the owner has looked.
+    static func setAside(beside storeURL: URL) -> [URL] {
+        let dir = storeURL.deletingLastPathComponent()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.filter { $0.hasPrefix(asidePrefix) && $0.hasSuffix(".json") }.sorted().map { dir.appending(path: $0) }
+    }
+
+    /// How many requests a set-aside file seems to hold, read leniently; nil if not even that.
+    static func asideCount(_ url: URL) -> Int? {
+        guard let data = try? Data(contentsOf: url),
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let entries = o["entries"] as? [Any] else { return nil }
+        return entries.count
+    }
+
+    /// The owner has looked: kept, renamed so the banner stops (never deleted).
+    static func markAsideSeen(_ url: URL) throws {
+        let seen = url.deletingLastPathComponent()
+            .appending(path: url.lastPathComponent.replacingOccurrences(of: asidePrefix, with: "import-requests.set-aside-"))
+        try FileManager.default.moveItem(at: url, to: seen)
+    }
+
     /// The sidecar could not be read. It has been moved aside (kept, never
     /// overwritten); nothing is written until it is read again.
     struct Unreadable: Error, Equatable { let movedTo: URL? }
@@ -92,7 +118,7 @@ enum ImportRequests {
         guard let data = try? Data(contentsOf: at) else { return File() }
         if let file = try? JSONDecoder().decode(File.self, from: data) { return file }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let aside = at.deletingLastPathComponent().appending(path: "import-requests.unreadable-\(stamp).json")
+        let aside = at.deletingLastPathComponent().appending(path: "\(asidePrefix)\(stamp).json")
         let moved = (try? FileManager.default.moveItem(at: at, to: aside)) != nil
         throw Unreadable(movedTo: moved ? aside : nil)
     }
@@ -236,6 +262,20 @@ enum ImportRequests {
         return next
     }
 
+    /// The mark an Apply leaves IN the book's own write: its audit line's
+    /// `ref`. A pending decision is made final only on this positive evidence
+    /// (#3052 re-review): a missing record, or a fingerprint that differs, says
+    /// nothing about whether the write landed. Kept in `auditLog` (2,000
+    /// lines); a prune runs at the next load, long before that many writes.
+    static func runMark(requestId: String, run: String) -> String { "import:\(requestId):\(run)" }
+
+    /// Does the book carry this Apply's write?
+    static func bookCarries(_ root: [String: JSONValue], requestId: String, run: String) -> Bool {
+        guard case .array(let log)? = root["auditLog"] else { return false }
+        let mark = JSONValue.string(runMark(requestId: requestId, run: run))
+        return log.contains { if case .object(let o) = $0 { return o["ref"] == mark }; return false }
+    }
+
     /// The owner has seen what was not taken from one request.
     static func dismissedLosses(_ file: File, ref: Ref) -> File {
         var next = file
@@ -248,18 +288,22 @@ enum ImportRequests {
     /// One pruning pass (`ImportOnce.prune`) over the decided entries, against
     /// the book as it is. Run when the book is read and straight after a
     /// restore, so a restored book that lost a decision reopens it (R5).
-    static func pruned(_ file: File, root: [String: JSONValue], now: Double) -> (file: File, reopened: [String]) {
+    /// `deciding`: the requests an Apply or a decline is working on right now
+    /// (`Ref.id`). They are left exactly as they are: between the pending
+    /// write and the book's swap the book read here is the OLD one, and
+    /// settling against it would drop or finalise a decision still in flight.
+    static func pruned(_ file: File, root: [String: JSONValue], now: Double,
+                       deciding: Set<String> = []) -> (file: File, reopened: [String]) {
         var keep: [Entry] = []
         var reopened: [String] = []
         for e0 in file.entries {
             var e = e0
+            if deciding.contains(Ref(device: e.device, requestId: e.requestId).id) { keep.append(e); continue }
             // A decision written before a book write that may or may not have
-            // landed (a crash between them, #3052 review 7): final when the
-            // book holds what it took, dropped when it does not.
+            // landed (a crash between them, #3052 review 7): final ONLY when the
+            // book carries that Apply's own mark, dropped otherwise.
             if let p = e.pending {
-                var stamp: JSONValue?
-                if case .object(let s) = p.stub { stamp = s["stamp"] }
-                let landed = !ImportOnce.stampLost(root: root, stamp: stamp)
+                let landed = bookCarries(root, requestId: e.requestId, run: p.run)
                 e = settle(File(entries: [e]), ref: Ref(device: e.device, requestId: e.requestId),
                            run: p.run, keep: landed)?.entries.first ?? e
             }

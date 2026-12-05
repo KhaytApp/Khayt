@@ -18,6 +18,7 @@
  "import.already_decided": "これらの変更はすでに決定済みです。",
  "import.apply_n": "{n} 件の変更を反映",
  "import.apply_n_one": "{n} 件の変更を反映",
+ "import.aside_banner": "スマートフォンの取り込みリストを読み取れなかったため、{file} として退避しました（{n} 件のリクエスト）。未受信の決定と保管中の変更は、このファイルにしかありません。",
  "import.audit": "スマートフォンからの変更（リクエスト {id}）：{taken} 件を反映、{declined} 件は反映せず。",
  "import.could_not_apply_n": "チェックした変更のうち {n} 件はこの Mac で反映できませんでした。「同期で失われたもの」に載っています。",
  "import.could_not_apply_n_one": "チェックした変更のうち {n} 件はこの Mac で反映できませんでした。「同期で失われたもの」に載っています。",

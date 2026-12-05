@@ -18,6 +18,7 @@
  "import.already_decided": "Bu değişiklikler için zaten karar verildi.",
  "import.apply_n": "{n} değişikliği uygula",
  "import.apply_n_one": "{n} değişikliği uygula",
+ "import.aside_banner": "Telefonların içe aktarma listesi okunamadı ve {file} olarak ayrıldı ({n} istek). Alınmamış kararlar ve sizin için tutulan değişiklikler yalnızca o dosyada.",
  "import.audit": "Bir telefondan değişiklikler (istek {id}): {taken} alındı, {declined} alınmadı.",
  "import.could_not_apply_n": "İşaretlenen {n} değişiklik bu Mac'te uygulanamadı. Eşitleme kayıplarında listeleniyor.",
  "import.could_not_apply_n_one": "İşaretlenen {n} değişiklik bu Mac'te uygulanamadı. Eşitleme kayıplarında listeleniyor.",

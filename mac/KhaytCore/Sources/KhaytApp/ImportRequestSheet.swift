@@ -273,6 +273,28 @@ struct ImportKeptBanner: View {
     }
 }
 
+/// A sidecar that could not be read was set aside: what it held (decisions a
+/// phone has not collected, changes kept for the owner) is only there now.
+/// Said until the owner has looked (#3052 re-review).
+struct ImportAsideBanner: View {
+    let shop: Shop
+
+    var body: some View {
+        ForEach(shop.importAside, id: \.self) { url in
+            Banner(text: shop.words.callIt("import.aside_banner", [
+                       "file": .string(url.lastPathComponent),
+                       "n": .string(ImportRequests.asideCount(url).map(String.init) ?? "?"),
+                   ]),
+                   symbol: "exclamationmark.triangle", tint: Khayt.attention) {
+                Button(shop.words.callIt("mac.losses_show_file")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                }
+                Button(shop.words.callIt("import.kept_dismiss")) { shop.importAsideSeen(url) }
+            }
+        }
+    }
+}
+
 /// The kept list: per request, what was not taken and why, with Dismiss.
 struct ImportKeptSheet: View {
     @Bindable var shop: Shop

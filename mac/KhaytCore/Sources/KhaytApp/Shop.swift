@@ -3367,6 +3367,8 @@ final class Shop {
     var importWaiting: [ImportRequests.Entry] = []
     /// Decided requests whose not-taken changes the owner has not dismissed.
     var importKept: [ImportRequests.Entry] = []
+    /// Sidecars set aside because they could not be read, not yet looked at.
+    var importAside: [URL] = []
     var reviewingImportKept = false
     /// Prune the sidecar against the book on the next refresh: at launch, and
     /// after every restore (a restore that lost a decision reopens it).

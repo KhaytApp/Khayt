@@ -18,6 +18,7 @@
  "import.already_decided": "Ces modifications ont déjà été décidées.",
  "import.apply_n": "Appliquer {n} modifications",
  "import.apply_n_one": "Appliquer {n} modification",
+ "import.aside_banner": "La liste d’import des téléphones n’a pas pu être lue et a été mise de côté sous {file} ({n} demandes). Les décisions non récupérées et les modifications gardées pour vous ne sont que dans ce fichier.",
  "import.audit": "Modifications d’un téléphone (demande {id}) : {taken} reprises, {declined} non reprises.",
  "import.could_not_apply_n": "{n} modifications cochées n’ont pas pu être appliquées sur ce Mac. Elles figurent dans les pertes de synchronisation.",
  "import.could_not_apply_n_one": "{n} modification cochée n’a pas pu être appliquée sur ce Mac. Elle figure dans les pertes de synchronisation.",

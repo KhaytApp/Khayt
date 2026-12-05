@@ -90,7 +90,8 @@ extension Shop {
     /// (at launch, and by every restore: #3052 review 5), whenever a decision
     /// is pending, and when the caller hands the book in.
     func refreshImportRequests(root: [String: JSONValue]? = nil) {
-        guard let build = source.build else { importWaiting = []; importKept = []; return }
+        guard let build = source.build else { importWaiting = []; importKept = []; importAside = []; return }
+        importAside = ImportRequests.setAside(beside: build.storeURL)
         let url = ImportRequests.url(beside: build.storeURL)
         let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         guard modified != nil else { importWaiting = []; importKept = []; importSidecarSeen = nil; return }
@@ -98,7 +99,8 @@ extension Shop {
         guard var file = importFile(build) else { importWaiting = []; importKept = []; return }
         let prune = root != nil || importPruneDue || file.entries.contains { $0.pending != nil }
         if prune, StoreLock.weOwnIt(build), let book = root ?? (try? StoreWriter.readBook(build.storeURL))?.1 {
-            let pruned = ImportRequests.pruned(file, root: book, now: Date().timeIntervalSince1970 * 1000)
+            let pruned = ImportRequests.pruned(file, root: book, now: Date().timeIntervalSince1970 * 1000,
+                                               deciding: importDeciding)
             if pruned.file == file || (try? ImportRequests.save(pruned.file, beside: build.storeURL)) != nil {
                 file = pruned.file
                 importPruneDue = false
@@ -241,7 +243,8 @@ extension Shop {
                     "taken": .number(Double(a.outcome["taken"]?.count ?? 0)),
                     "declined": .number(Double((a.outcome["declined"]?.count ?? 0) + (a.outcome["stale"]?.count ?? 0)
                                                + (a.outcome["couldNotApply"]?.count ?? 0))),
-                ]), ref: ref.requestId, root: book, action: "import", actor: nil)
+                ]), ref: ImportRequests.runMark(requestId: ref.requestId, run: run), root: book,
+                    action: "import", actor: nil)
                 // The decision and what was NOT taken, kept BEFORE the book is
                 // swapped: if this cannot be written, nothing is (review 1, 7).
                 let stamp = ImportOnce.bookStamp(root: book, taken: a.outcome["taken"] ?? [])
@@ -347,6 +350,13 @@ extension Shop {
     }
 
     // MARK: - What was kept
+
+    /// The owner has looked at a set-aside sidecar: it is kept, the banner stops.
+    func importAsideSeen(_ url: URL) {
+        do { try ImportRequests.markAsideSeen(url) } catch { importOnceProblem = self.said(error) }
+        importSidecarSeen = nil
+        refreshImportRequests()
+    }
 
     /// The owner has seen one request's not-taken changes.
     func dismissImportLosses(_ ref: ImportRequests.Ref) {

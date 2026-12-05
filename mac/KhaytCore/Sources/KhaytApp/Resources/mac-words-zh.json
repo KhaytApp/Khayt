@@ -18,6 +18,7 @@
  "import.already_decided": "这些更改已经处理过了。",
  "import.apply_n": "应用 {n} 项更改",
  "import.apply_n_one": "应用 {n} 项更改",
+ "import.aside_banner": "无法读取手机的导入列表，已另存为 {file}（{n} 个请求）。手机尚未取走的决定和为你保留的更改只在该文件中。",
  "import.audit": "来自手机的更改（请求 {id}）：采用 {taken} 项，未采用 {declined} 项。",
  "import.could_not_apply_n": "有 {n} 项勾选的更改无法在这台 Mac 上应用，已列在“同步丢失”中。",
  "import.could_not_apply_n_one": "有 {n} 项勾选的更改无法在这台 Mac 上应用，已列在“同步丢失”中。",
