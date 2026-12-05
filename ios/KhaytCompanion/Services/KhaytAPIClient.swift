@@ -1931,8 +1931,11 @@ final class KhaytAPIClient: ObservableObject {
         // With a receipt it goes to the computer, which checks it too; asked
         // here first when this phone holds the book, so a day in a filed
         // return is refused before the photo travels.
+        guard let day = BookWriter.expenseDay(draft.date) else {
+            throw Self.expenseRefused(reason: "bad_date", period: nil)
+        }
         if let book, book.exists, let store = try? book.read() {
-            try BookWriter.refuseExpense(day: BookWriter.expenseDay(draft.date), store: store)
+            try BookWriter.refuseExpense(day: day, store: store)
         }
         let body = try Self.sortedEncoder.encode(draft)
         let (data, response) = try await request(
@@ -1974,6 +1977,8 @@ final class KhaytAPIClient: ObservableObject {
                 return .server(L10n.format("expense.refused.filed_period", period))
             }
             return .server(L10n.tr("expense.refused.filed"))
+        case "bad_date":
+            return .server(L10n.tr("expense.refused.bad_date"))
         case "settings_lost", "no_settings":
             return .server(L10n.tr("expense.refused.settings"))
         default:

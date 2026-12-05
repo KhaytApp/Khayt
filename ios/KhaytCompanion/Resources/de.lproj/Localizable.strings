@@ -1952,3 +1952,8 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "Das kann nur das Telefon des Inhabers: Der Mac übernimmt es nur von dort, oder erledige es am Mac. Nichts wurde geändert.";
+"expense.refused.bad_date" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs. Nichts wurde gespeichert.";
+"exp.date.label" = "Belegdatum";
+"exp.date.not_real" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs.";
+"exp.date.choose" = "Datum wählen";
+"exp.date.use" = "Dieses Datum verwenden";

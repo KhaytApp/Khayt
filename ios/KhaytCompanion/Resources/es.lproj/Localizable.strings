@@ -1952,3 +1952,8 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "Solo el teléfono del propietario puede hacer esto: el Mac solo lo acepta de ese teléfono, o hazlo en el Mac. No se cambió nada.";
+"expense.refused.bad_date" = "Esta fecha no es un día real. Elige la fecha del recibo. No se guardó nada.";
+"exp.date.label" = "Fecha del recibo";
+"exp.date.not_real" = "Esta fecha no es un día real. Elige la fecha del recibo.";
+"exp.date.choose" = "Elegir la fecha";
+"exp.date.use" = "Usar esta fecha";

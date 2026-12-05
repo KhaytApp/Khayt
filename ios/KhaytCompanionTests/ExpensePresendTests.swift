@@ -98,16 +98,35 @@ final class ExpensePresendTests: XCTestCase {
         XCTAssertEqual(made["date"], .string("2026-10-01"))
     }
 
-    /// A receipt's impossible or future date is not the expense's day: today
-    /// is, so a scanned receipt can always be saved (review finding 1).
-    func testAnImpossibleReceiptDayFallsBackToToday() {
+    /// A receipt's date that is not a real day is never quietly replaced
+    /// with today (that would file last quarter's receipt into the open
+    /// period, what #3047's fail-closed `bad_date` prevents): the sheet asks
+    /// for the real date, and the write refuses it, nothing saved. A future
+    /// date is still today; no date at all is today (Dev Hub, Dec 5).
+    func testAReceiptDayThatIsNotRealIsAskedForNeverReplaced() throws {
         let now = ISO8601DateFormatter().date(from: "2026-12-05T10:00:00Z")!
         let today = BookWriter.localDay(now)
-        XCTAssertEqual(BookWriter.expenseDay("2026-02-31", now: now), today)
-        XCTAssertEqual(BookWriter.expenseDay("2026-13-01", now: now), today)
+        XCTAssertNil(BookWriter.expenseDay("2026-02-31", now: now))
+        XCTAssertNil(BookWriter.expenseDay("2026-13-01", now: now))
+        XCTAssertNil(BookWriter.expenseDay("31/02/2026", now: now))
+        XCTAssertTrue(BookWriter.needsRealDay("2026-02-31"))
+        XCTAssertFalse(BookWriter.needsRealDay("2026-02-28"))
+        XCTAssertFalse(BookWriter.needsRealDay(nil))
         XCTAssertEqual(BookWriter.expenseDay("2027-01-01", now: now), today, "never a future day")
         XCTAssertEqual(BookWriter.expenseDay("2026-02-28", now: now), "2026-02-28")
         XCTAssertEqual(BookWriter.expenseDay(nil, now: now), today)
+
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "expenses": .array([])], scope: nil)
+        XCTAssertThrowsError(try BookWriter(book: book).addExpense(
+            ExpenseDraft(amount: 40, category: "materials", note: "", receiptBase64: nil, date: "2026-02-31"), now: now)) {
+            XCTAssertEqual($0.localizedDescription, L10n.tr("expense.refused.bad_date"))
+        }
+        guard case .array(let none)? = try book.read()["expenses"] else { return XCTFail() }
+        XCTAssertTrue(none.isEmpty, "nothing saved")
+        // The date the person picked is what is filed.
+        let made = try BookWriter(book: book).addExpense(
+            ExpenseDraft(amount: 40, category: "materials", note: "", receiptBase64: nil, date: "2026-02-21"), now: now)
+        XCTAssertEqual(made["date"], .string("2026-02-21"))
     }
 
     /// A book with no settings at all fails closed, as the shared rule does.
