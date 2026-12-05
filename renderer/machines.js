@@ -2229,11 +2229,20 @@ function openMaintLog(machineId) {
         const cost  = Math.max(0, +(modal.querySelector('#maintCost').value) || 0);
         const addExp = modal.querySelector('#maintAddExpense').checked;
         if (!note) { toast(t('maint.need_note'), 'error'); return; }
-        machMaintLog.unshift({ id: uid('MAINT'), machineId, date, note, cost });
+        // The expense goes through lib/expense-book.js newExpense, the record every add makes, and
+        // is not added into a filed VAT return. Refused, NOTHING is written (not the log entry
+        // either): the shop can untick "add as expense" to log the work alone.
+        let maintExpense = null;
         if (addExp && cost > 0) {
-          expenses.unshift({ id: uid('EXP'), date, category: 'maintenance', amount: cost,
-            note: `${machine.name}: ${note}` });
+          const made = KhaytExpenseBook.newExpense({ amount: cost, date, category: 'maintenance', note: `${machine.name}: ${note}` },
+            { id: uid('EXP'), today: localDateStr() });
+          if (made.refused) { toast(t('exp.amount_required'), 'error'); return; }
+          // Bed Ready loads this file without expenses.js, and keeps no VAT returns: no guard there.
+          if (typeof expenseAddRefused === 'function' && expenseAddRefused(made.expense.date)) return;
+          maintExpense = made.expense;
         }
+        machMaintLog.unshift({ id: uid('MAINT'), machineId, date, note, cost });
+        if (maintExpense) expenses.unshift(maintExpense);
         saveAll();
         modal.querySelector('#maintNote').value  = '';
         modal.querySelector('#maintCost').value  = '0';
