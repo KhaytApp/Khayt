@@ -4496,11 +4496,9 @@
  "mac.ir_scanning": "正在查看文件……",
  "mac.ir_cancelled": "已取消导入——未添加任何内容。",
  "mac.ir_pictures_one": "{n} 张图片",
- "mac.ir_pictures_other": "{n} 张图片",
- "mac.ir_pictures_two": "{n} 张图片",
  "mac.ir_stopped_none": "已停止导入 — 未添加任何内容。",
  "mac.ir_stopped_rest": "已停止 — 其余部分未导入。",
- "mac.ir_parts_known_one": "有 1 个部件已在您的模型库中，因此未加入新模型。",
- "mac.ir_parts_known_two": "有 2 个部件已在您的模型库中，因此未加入新模型。",
- "mac.ir_parts_known_other": "有 {n} 个部件已在您的模型库中，因此未加入新模型。"
+ "mac.ir_parts_known_one": "有 {n} 个部件已在您的模型库中，因此未加入新模型。",
+ "mac.ir_parts_known": "有 {n} 个部件已在您的模型库中，因此未加入新模型。",
+ "mac.ir_pictures": "{n} 张图片"
 }

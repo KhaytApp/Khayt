@@ -4496,11 +4496,9 @@
  "mac.ir_scanning": "Examen des fichiers…",
  "mac.ir_cancelled": "Importation annulée — rien n’a été ajouté.",
  "mac.ir_pictures_one": "{n} image",
- "mac.ir_pictures_other": "{n} images",
- "mac.ir_pictures_two": "{n} images",
  "mac.ir_stopped_none": "Importation arrêtée — rien n'a été ajouté.",
  "mac.ir_stopped_rest": "Arrêté — le reste n'a pas été importé.",
- "mac.ir_parts_known_one": "1 pièce était déjà dans votre bibliothèque ; elle n'a pas été ajoutée au nouveau modèle.",
- "mac.ir_parts_known_two": "2 pièces étaient déjà dans votre bibliothèque ; elles n'ont pas été ajoutées aux nouveaux modèles.",
- "mac.ir_parts_known_other": "{n} pièces étaient déjà dans votre bibliothèque ; elles n'ont pas été ajoutées aux nouveaux modèles."
+ "mac.ir_parts_known_one": "{n} pièce était déjà dans votre bibliothèque ; elle n'a pas été ajoutée au nouveau modèle.",
+ "mac.ir_parts_known": "{n} pièces étaient déjà dans votre bibliothèque ; elles n'ont pas été ajoutées aux nouveaux modèles.",
+ "mac.ir_pictures": "{n} images"
 }
