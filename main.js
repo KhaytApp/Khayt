@@ -8763,6 +8763,17 @@ ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
   catch (e) { return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null }; }
 });
 
+// What a cloud merge took from this book (lib/sync.js lossesFromConflicts), kept as named losses in
+// sync-conflicts/ beside the book, one sealed file per merge, as the Mac keeps them (lib/sync-losses.js).
+ipcMain.handle('hub:sync-keep-losses', async (_e, losses) => {
+  // The whole body sealed with the OS keychain key (safeStorage), not encryptForDisk, which seals
+  // only the store's secret fields (#3071 review). Without a keychain: private (0600) and marked so.
+  return require('./lib/sync-losses').keepLosses(ensureDir('sync-conflicts'), losses, {
+    fs, path, writePrivateSync,
+    seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
+  });
+});
+
 ipcMain.handle('hub:cloud-pull', async () => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
   try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
