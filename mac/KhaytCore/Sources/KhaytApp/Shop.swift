@@ -3371,6 +3371,14 @@ final class Shop {
     // Stored for "Syncing without being asked" (Shop+Cloud.swift).
     /// What the sidebar says about sync.
     var syncStatus: AutoSync.Status = .off
+    /// The last cloud call was refused with 401: the shop must sign in again.
+    /// Set by `sendToCloud`, cleared by a sync that goes through or a sign-in.
+    var cloudNeedsSignIn = false
+    #if DEBUG
+    /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
+    /// refused sign-in can be driven without a network. Not in a release build.
+    @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
+    #endif
 
     var syncTask: Task<Void, Never>?
     /// How many attempts have failed in a row, for the backoff.

@@ -1,0 +1,1 @@
+- iPhone: "low" stock on the inventory list, spool page and low filter now follows each spool's reorder point, then the shop's threshold, as the Mac and desktop do. Before, it was a fixed 200 g. An empty spool now counts as low, as it does there.

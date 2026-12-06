@@ -4599,5 +4599,13 @@
  "portalq.same": "Même paiement",
  "portalq.same_done": "Noté : les {amount} du portail sont le paiement déjà enregistré le {day}. Rien n’a été ajouté.",
  "portalq.waiting_n": "{n} paiements du portail attendent une réponse : le même qu’un paiement déjà enregistré, ou un autre ?",
- "portalq.waiting_n_one": "{n} paiement du portail attend une réponse : le même qu’un paiement déjà enregistré, ou un autre ?"
+ "portalq.waiting_n_one": "{n} paiement du portail attend une réponse : le même qu’un paiement déjà enregistré, ou un autre ?",
+ "mac.cloud_sign_in_again": "Khayt Cloud a besoin que vous vous reconnectiez. Vos modifications sont conservées et seront synchronisées ensuite.",
+ "mac.cloud_err_not_connected": "Ce registre n'est pas connecté à Khayt Cloud.",
+ "mac.cloud_err_bad_address": "{url} n'est pas une adresse à laquelle cette app se connecte.",
+ "mac.cloud_err_no_store_yet": "Khayt Cloud n'a encore rien pour cet atelier : rien ne lui a été envoyé.",
+ "mac.cloud_err_malformed": "La réponse de Khayt Cloud n'a pas la forme attendue par cette app : {what}",
+ "mac.cloud_err_no_base": "Khayt Cloud a envoyé des modifications mais aucun registre auquel les appliquer : rien n'a été appliqué.",
+ "mac.cloud_err_answered": "Khayt Cloud a répondu {code}{body}",
+ "mac.sync_sign_in": "Reconnectez-vous"
 }

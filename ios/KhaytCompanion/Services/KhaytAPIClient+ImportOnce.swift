@@ -223,7 +223,8 @@ extension KhaytAPIClient {
     /// The person chose to send edits held for another Mac to the one this
     /// phone is paired with now: the same requests, to this Mac.
     func sendHeldToThisMac() async {
-        guard let book, !settings.macIdentityKey.isEmpty, var all = try? ImportHold.read(book) else { return }
+        // Never the last shop's held edits to another shop's Mac (review of #3076, item 4).
+        guard let book, !otherShopEdits, !settings.macIdentityKey.isEmpty, var all = try? ImportHold.read(book) else { return }
         for i in all.indices where all[i].macIdentityKey != nil && all[i].macIdentityKey != settings.macIdentityKey {
             all[i] = ImportHold.Request(requestId: all[i].requestId, body: all[i].body,
                                         macIdentityKey: settings.macIdentityKey, sentAt: all[i].sentAt,

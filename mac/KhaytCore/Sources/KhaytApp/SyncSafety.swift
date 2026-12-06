@@ -440,10 +440,11 @@ enum SyncLosses {
                 out.append(SyncLoss(kind: .keptDeleted, collection: c, recordId: id,
                                     record: discarded, replacedBy: nil))
                 seen.insert(key)
-            } else if kind == "remote_over_local_edit" || (kind == nil && took) {
-                // `remote_over_local_edit` carries the local copy; an equal-rev
-                // tie that took the incoming one does not, so it is read from
-                // the book as it was.
+            } else if kind == "remote_over_local_edit" || kind == "tie_over_local_edit" || (kind == nil && took) {
+                // `remote_over_local_edit` and (since lib/sync.js names it)
+                // `tie_over_local_edit` carry the local copy; an older engine's
+                // equal-rev tie that took the incoming one does not, so it is
+                // read from the book as it was.
                 let mine: JSONValue? = kind == nil ? was[key].map(JSONValue.object) : conflict["discarded"]
                 guard let mine else { continue }
                 out.append(SyncLoss(kind: .replaced, collection: c, recordId: id,

@@ -4599,5 +4599,13 @@
  "portalq.same": "同じ支払い",
  "portalq.same_done": "記録しました：ポータルからの {amount} は {day} に記録済みの支払いです。何も追加していません。",
  "portalq.waiting_n": "ポータルからの支払い {n} 件に回答が必要です：記録済みの支払いと同じですか、それとも別の支払いですか？",
- "portalq.waiting_n_one": "ポータルからの支払い {n} 件に回答が必要です：記録済みの支払いと同じですか、それとも別の支払いですか？"
+ "portalq.waiting_n_one": "ポータルからの支払い {n} 件に回答が必要です：記録済みの支払いと同じですか、それとも別の支払いですか？",
+ "mac.cloud_sign_in_again": "Khayt Cloud に再度サインインしてください。変更は保持され、サインイン後に同期されます。",
+ "mac.cloud_err_not_connected": "このブックは Khayt Cloud に接続されていません。",
+ "mac.cloud_err_bad_address": "{url} はこのアプリが接続するアドレスではありません。",
+ "mac.cloud_err_no_store_yet": "Khayt Cloud にはまだこのショップのデータがありません。何も送信されていません。",
+ "mac.cloud_err_malformed": "Khayt Cloud の応答がこのアプリの想定する形式ではありません: {what}",
+ "mac.cloud_err_no_base": "Khayt Cloud は変更を送信しましたが、適用先のブックがないため何も適用されませんでした。",
+ "mac.cloud_err_answered": "Khayt Cloud の応答: {code}{body}",
+ "mac.sync_sign_in": "再サインインが必要"
 }
