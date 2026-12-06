@@ -1,0 +1,1 @@
+- Money: an amount exactly halfway between two cents (or fils) now rounds up, as on paper. 10.125 riyals showed 10.12 because of how the computer stores the number; it now shows 10.13.
