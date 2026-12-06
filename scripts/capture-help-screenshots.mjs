@@ -65,6 +65,8 @@ async function setLang(page, lang) {
   await page.evaluate((l) => {
     if (typeof settings !== 'undefined' && settings) settings.lang = l;
     if (typeof i18n !== 'undefined' && typeof i18n.set === 'function') i18n.set(l, { silent: true });
+    if (typeof applyTheme === 'function' && settings) applyTheme(settings.theme || 'light');
+    if (typeof applyDesignSettings === 'function') applyDesignSettings();
     if (typeof initialRender === 'function' && document.querySelector('#setup-wizard')?.style.display === 'none') initialRender();
     document.querySelector('#toastContainer')?.replaceChildren();
   }, lang);
@@ -89,24 +91,30 @@ async function shoot(page, slot, lang, target) {
   console.log(`  ${lang}/${slot.key}.png`);
 }
 
-/** Show a rendered document (the print area, or an HTML string) on screen, white, at A4-ish width. */
+/**
+ * The rendered document in the print area, captured AS PRINTED: under print media the app hides
+ * itself and the paper shows with its own print styles (on screen, the app's table styles bled into
+ * it: dark rows, dark text).
+ */
+async function shootPrinted(page, slot, lang) {
+  await page.emulateMedia({ media: 'print' });
+  await page.waitForTimeout(500);
+  try { await shoot(page, slot, lang, '#invoice-print-area'); }
+  finally { await page.emulateMedia({ media: 'screen' }); }
+}
+
+/** An HTML document (the VAT return) in a frame sized to its content, on white. */
 async function showDocument(page, html) {
-  await page.evaluate((h) => {
+  await page.evaluate((h) => new Promise((resolve) => {
     let host = document.getElementById('helpShotDoc');
     if (!host) { host = document.createElement('div'); host.id = 'helpShotDoc'; document.body.appendChild(host); }
-    host.setAttribute('style', 'position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#fff;color:#000;padding:24px;');
-    if (h !== null) host.innerHTML = '<iframe id="helpShotFrame" style="width:900px;height:1200px;border:0;background:#fff"></iframe>';
-    else {
-      const area = document.getElementById('invoice-print-area');
-      host.innerHTML = '';
-      const clone = area.cloneNode(true);
-      clone.id = 'helpShotPrint';
-      clone.setAttribute('style', 'display:block;width:860px;background:#fff;color:#000;');
-      host.appendChild(clone);
-    }
-    if (h !== null) document.getElementById('helpShotFrame').srcdoc = h;
-  }, html);
-  await page.waitForTimeout(900);
+    host.setAttribute('style', 'position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#fff;padding:0;');
+    host.innerHTML = '<iframe id="helpShotFrame" style="display:block;width:900px;height:400px;border:0;background:#fff"></iframe>';
+    const f = document.getElementById('helpShotFrame');
+    f.onload = () => { f.style.height = (f.contentDocument.documentElement.scrollHeight + 8) + 'px'; resolve(); };
+    f.srcdoc = h;
+  }), html);
+  await page.waitForTimeout(400);
 }
 async function hideDocument(page) {
   await page.evaluate(() => { document.getElementById('helpShotDoc')?.remove(); const a = document.getElementById('invoice-print-area'); if (a) a.innerHTML = ''; });
@@ -155,7 +163,12 @@ try {
     store.settings = Object.assign({}, store.settings, {
       firstRun: false, firstRunDone: true,
       // A VAT-registered Saudi shop, so the invoice is a TAX invoice with its QR code.
-      enableVat: true, vatRate: 15, enableZatca: true, vatNumber: '300000000000003',
+      // `vat` is the key the invoice reads (renderer/invoicing.js); Phase 2 needs a certificate,
+      // so the help's picture is the Phase 1 QR every registered shop gets.
+      enableVat: true, vatRate: 15, enableZatca: true, vat: '300000000000003',
+      // The look a new shop gets: the default design, light.
+      theme: 'light', designTheme: 'khayt',
+      zatcaPhase2: Object.assign({}, (store.settings && store.settings.zatcaPhase2) || {}, { enabled: false }),
     });
     const saved = await page.evaluate(async (s) => window.hubAPI.saveStore(s), store);
     if (!saved || !saved.ok) throw new Error('saveStore failed: ' + JSON.stringify(saved));
@@ -191,11 +204,12 @@ try {
             if (!o) return 'no completed job';
             await renderInvoiceForOrder(o);
             const a = document.getElementById('invoice-print-area');
-            return a && /<(img|svg|canvas)\b/i.test(a.innerHTML) ? 'ok' : 'no QR image found';
+            if (!a || !a.innerHTML) return 'nothing rendered';
+            // The document's own "no ZATCA QR code" box, not merely the absence of an image (a logo is one).
+            return a.textContent.includes(t('inv.qr_not_compliant')) ? 'the invoice says it has no ZATCA QR code' : 'ok';
           });
           if (ok !== 'ok') notes.push(`${lang}/${slot.key}: ${ok}`);
-          await showDocument(page, null);
-          await shoot(page, slot, lang, '#helpShotPrint');
+          await shootPrinted(page, slot, lang);
         } else if (slot.key === 'credit-note') {
           const ok = await page.evaluate(() => {
             const o = printLog.filter((x) => x && x.status === 'completed' && +x.price > 0)[1];
@@ -206,8 +220,7 @@ try {
           if (ok !== 'ok') notes.push(`${lang}/${slot.key}: ${ok}`);
           await page.waitForTimeout(400);
           await page.evaluate(() => { document.querySelector('#modalMount')?.replaceChildren(); });
-          await showDocument(page, null);
-          await shoot(page, slot, lang, '#helpShotPrint');
+          await shootPrinted(page, slot, lang);
         } else if (slot.key === 'vat-return-figures') {
           const html = await page.evaluate(() => {
             const year = new Date().getFullYear();
