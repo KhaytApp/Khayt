@@ -47,6 +47,9 @@ test('main: the new keyset is saved on the server before the session opens; any 
   const at = src.indexOf("ipcMain.handle('hub:cloud-recover'");
   assert.ok(at > 0, 'the recover handler exists');
   const body = src.slice(at, src.indexOf('\n});', at));
+  const get = body.indexOf('cloudClient.getKeyset(');
+  assert.ok(get > 0 && get < body.indexOf('cloudClient.recoverWithKey('), "re-wrapped from the server's keyset, fetched first");
+  assert.match(body, /cloudClient\.recoverWithKey\(base,/);
   const put = body.indexOf('cloudClient.putKeyset(');
   const open = body.indexOf('startCloudSession(');
   assert.ok(body.includes('cloudClient.recoverWithKey('));

@@ -8578,14 +8578,21 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
  * → { ok, keyset } | { ok: false, error: 'wrong_key' | 'too_short' | 'not_saved' }.
  */
 ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, recoveryKey, newPassphrase } = {}) => {
+  // Re-wrapped from the SERVER's keyset, not this computer's copy: another computer may have changed
+  // it since (joined an organisation), and uploading a stale copy would drop that slot. The local
+  // copy is used only when the server holds none.
+  let base = keyset;
+  try {
+    token = cloudToken(token, url);
+    base = (await cloudClient.getKeyset(url, shopId, token)) || keyset;
+  } catch (e) { return { ok: false, error: 'not_saved' }; }
   let next;
   try {
-    next = cloudClient.recoverWithKey(keyset, String(recoveryKey || ''), String(newPassphrase || ''));
+    next = cloudClient.recoverWithKey(base, String(recoveryKey || ''), String(newPassphrase || ''));
   } catch (e) {
     return { ok: false, error: /too short/.test(String(e && e.message)) ? 'too_short' : 'wrong_key' };
   }
   try {
-    token = cloudToken(token, url);
     await cloudClient.putKeyset(url, shopId, token, next.keyset);
   } catch (e) { return { ok: false, error: 'not_saved' }; }
   try {
