@@ -2233,6 +2233,18 @@ async function putCloudKeyset({ url, shopId, token, keyset }, whatFailed) {
   return false;
 }
 
+/**
+ * A pull was merged into the book: write the book NOW, then keep the pull's view only if that write
+ * landed (main: hub:cloud-commit-view, by the pull's id). A save that did not land DISCARDS the pull
+ * (hub:cloud-discard-pull): the backend goes back to before it, and the next pull asks again.
+ */
+async function commitOrDiscardPull(pullId) {
+  if (!window.hubAPI || typeof pullId !== 'number') return;
+  const saved = await flushSave();
+  if (saved === true) await window.hubAPI.cloudCommitView?.(pullId);
+  else await window.hubAPI.cloudDiscardPull?.(pullId);
+}
+
 function cloudSyncDeps() {
   return {
     buildSnapshot: () => buildStoreSnapshot(),
@@ -2244,10 +2256,7 @@ function cloudSyncDeps() {
     onLossesOverflow: (n) => toast(t('sync.losses_more', { n }), 'warning', 12000),
     // The book the pull was merged into is written NOW; only when that landed is the pulled view
     // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
-    commitView: async () => {
-      const saved = await flushSave();
-      if (saved !== false && window.hubAPI.cloudCommitView) await window.hubAPI.cloudCommitView();
-    },
+    commitView: (pullId) => commitOrDiscardPull(pullId),
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
   };
 }
@@ -3542,17 +3551,21 @@ function renderCloudSettings() {
       else result('✗ ' + (r.error || 'pull failed'), 'var(--danger)');
       return;
     }
-    if (!r.store) { result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
+    // This pull is the book only if the restore is written (#3091 review): its view is kept then
+    // (commitOrDiscardPull: the full replace is saved first), and FORGOTTEN on a cancel or a failure,
+    // so a pull nobody took never stops the views after it from being kept.
+    const forget = () => window.hubAPI.cloudDiscardPull?.(r.pullId);
+    if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
     const ok = await confirmModal(t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
-    if (!ok) return;
+    if (!ok) { await forget(); return; }
     const keepCloud = Object.assign({}, settings.cloud);
     try {
       // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
       // existing data untouched when it returns false, so do NOT save or report success.
-      if (!replaceStoreFromSnapshot(r.store)) { toast(t('set.restore_error') || 'Restore failed — the file could not be read', 'error'); return; }
+      if (!replaceStoreFromSnapshot(r.store)) { await forget(); toast(t('set.restore_error') || 'Restore failed — the file could not be read', 'error'); return; }
       await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
       settings.cloud = Object.assign({}, settings.cloud, keepCloud, { lastServerRev: r.rev }); // keep this device's token/login
-      saveAll();
+      await commitOrDiscardPull(r.pullId);   // saves the replaced book now; keeps the view only if it landed
       initialRender();
       loadSettingsIntoForm();
       applyTheme(settings.theme);
@@ -3562,6 +3575,7 @@ function renderCloudSettings() {
       toast((t('cloud.restored') || 'Restored from cloud') + ' (rev ' + r.rev + ')', 'success');
     } catch (e) {
       console.error('cloud restore:', e);
+      await forget();
       toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error');
     }
   });

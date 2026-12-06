@@ -47,14 +47,15 @@ test('(a) the pulled view is kept on disk only after commitView (the book was sa
   try {
     const server = blobServer({ clients: [{ id: 'C1', rev: 3, name: 'A' }] }, 5);
     const b = backend(server, dir);
-    await b.pull();
+    const r = await b.pull();
     const vc = createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek });
     assert.equal(vc.load(), null, 'not kept before the book is saved');
     assert.equal(vc.loadBaseline(), null);
-    assert.equal(b.commitView(), true);
+    assert.equal(b.commitView(r.pullId + 1), false, 'another pull\'s id commits nothing');
+    assert.equal(b.commitView(r.pullId), true);
     assert.equal(vc.load().rev, 5, 'kept once committed');
     assert.deepEqual(vc.loadBaseline(), { 'clients:C1': 3 });
-    assert.equal(b.commitView(), false, 'nothing pending: a second commit is a no-op');
+    assert.equal(b.commitView(r.pullId), false, 'nothing pending: a second commit is a no-op');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -63,8 +64,7 @@ test('(a) with NO view (missing or refused), the kept baseline still says what a
   try {
     const server = blobServer({ clients: [{ id: 'C1', rev: 3, name: 'A' }] }, 5);
     const first = backend(server, dir);
-    await first.pull();
-    first.commitView();
+    first.commitView((await first.pull()).pullId);
     // The view is lost (deleted, corrupt, or refused at the next launch); the baseline is not.
     fs.unlinkSync(createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek }).file);
     server.set({ clients: [{ id: 'C1', rev: 6, name: 'B (another device)' }] }, 9);
@@ -85,8 +85,7 @@ test('(a) a quit before the save: the next launch judges against the view BEFORE
   try {
     const server = blobServer({ clients: [{ id: 'C1', rev: 3, name: 'A' }] }, 5);
     const first = backend(server, dir);
-    await first.pull();
-    first.commitView();                                   // book saved after pull 1
+    first.commitView((await first.pull()).pullId);                                   // book saved after pull 1
     server.set({ clients: [{ id: 'C1', rev: 6, name: 'B' }] }, 9);
     await backend(server, dir).pull();                    // pull 2 ... and the app quits before saving
     const relaunch = backend(server, dir);
@@ -100,8 +99,7 @@ test('(b) a record with no numeric rev on the server gets a baseline of 0', asyn
   try {
     const server = blobServer({ clients: [{ id: 'C1', name: 'no rev' }] }, 5);
     const first = backend(server, dir);
-    await first.pull();
-    first.commitView();
+    first.commitView((await first.pull()).pullId);
     server.set({ clients: [{ id: 'C1', rev: 2, name: 'now with one' }] }, 9);
     fs.unlinkSync(createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek }).file);
     const r = await backend(server, dir).pull();
@@ -114,16 +112,17 @@ test('(c) a view that cannot be kept is said', async () => {
   const said = [];
   try {
     const server = blobServer({ clients: [{ id: 'C1', rev: 3 }] }, 5);
+    let distrusted = 0;
     const b = createCloudBackend({
       transport: (req) => server.handle(req), crypto: sc, shopId: 'S1', getDek: () => dek, sync: engine(), deltaWrites: false,
-      viewCache: { load: () => null, clear() {}, save: () => false, loadBaseline: () => null, saveBaseline: () => new Error('disk full') },
+      viewCache: { load: () => null, clear() {}, save: () => false, loadBaseline: () => null, saveBaseline: () => new Error('disk full'), distrustBaseline: () => { distrusted++; } },
       getLocalSnapshot: () => null, log: { warn: (...a) => said.push(a.join(' ')) },
     });
-    await b.pull();
-    b.commitView();
+    b.commitView((await b.pull()).pullId);
+    assert.equal(distrusted, 1, 'the stale baseline is marked untrusted');
     assert.equal(said.length, 2, said.join(' | '));
     assert.match(said[0], /server view could not be kept/);
-    assert.match(said[1], /baseline could not be kept on disk: disk full/);
+    assert.match(said[1], /baseline could not be kept on disk; overwrites are not reported until it is: disk full/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -157,25 +156,124 @@ test('(f) another device\'s edit refused by a delete here is `edit_refused`, not
   assert.ok(SL.cleanLosses([{ kind: 'edit_refused', collection: 'clients', recordId: 'C1', record: { id: 'C1' } }]).length === 1, 'kept on disk');
 });
 
-test('the window commits the view only after its save landed', () => {
+test('the window: commit after the save landed, discard when it did not; Restore commits or forgets its own pull', () => {
   const st = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'settings.js'), 'utf8');
-  assert.match(st, /commitView: async \(\) => \{\s*const saved = await flushSave\(\);\s*if \(saved !== false && window\.hubAPI\.cloudCommitView\) await window\.hubAPI\.cloudCommitView\(\);/);
+  const fn = st.slice(st.indexOf('async function commitOrDiscardPull('), st.indexOf('\n}\n', st.indexOf('async function commitOrDiscardPull(')));
+  assert.match(fn, /const saved = await flushSave\(\);\s*if \(saved === true\) await window\.hubAPI\.cloudCommitView\?\.\(pullId\);\s*else await window\.hubAPI\.cloudDiscardPull\?\.\(pullId\);/);
+  const restore = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 3200);
+  assert.match(restore, /if \(!ok\) \{ await forget\(\); return; \}/, 'a cancelled Restore forgets its pull');
+  assert.match(restore, /await commitOrDiscardPull\(r\.pullId\);/, 'a written Restore keeps it');
+  assert.match(restore, /catch \(e\) \{\s*console\.error\('cloud restore:', e\);\s*await forget\(\);/);
+  assert.doesNotMatch(restore.slice(0, restore.indexOf('catch (e)')), /\bsaveAll\(\)/, 'the restore is saved by the commit step, which waits for it');
   const cs = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'cloud-sync.js'), 'utf8');
-  assert.match(cs, /deps\.save\(\);\s*await commitView\(\);/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8'), /ipcMain\.handle\('hub:cloud-commit-view'/);
+  assert.match(cs, /if \(!merged\.applied && !merged\.removed && !merged\.recorded\) return \{ ok: true, rev: r\.rev, merged, unchanged: true \};/, 'an unchanged pull neither saves nor commits');
+  assert.match(cs, /deps\.save\(\);\s*await commitView\(r\.pullId\);/);
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.match(main, /if \(_flushedForQuit\) return \{ ok: false, skipped: 'quit-flush-already-completed' \};/, 'nothing written is not ok');
+  assert.match(main, /ipcMain\.handle\('hub:cloud-discard-pull'/);
+  const as = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'app-state.js'), 'utf8');
+  assert.match(as, /if \(res && res\.ok === false && res\.skipped\) return false;/, 'not landed, and not shown as a failure');
 });
 
-test('(a) a push between the pull and its commit does not keep the uncommitted view either', async () => {
-  const dir = tmp('push');
+/* ── #3091 review: one pull, one commit ─────────────────────────────────────────── */
+
+/** A server that takes pushes (blob PUT) and serves its store, its rev moving with each. */
+function liveServer(store, rev) {
+  let cur = { store, rev };
+  return {
+    peer(s) { cur = { store: s, rev: cur.rev + 1 }; },
+    async handle({ method, body }) {
+      if (method === 'GET') return { status: 200, body: { rev: cur.rev, ciphertext: sc.encryptStore(cur.store, dek), deltas: [] } };
+      if (method === 'PUT') {
+        if ((body.baseRev | 0) !== cur.rev) return { status: 409, body: { rev: cur.rev } };
+        cur = { store: sc.decryptStore(body.ciphertext, dek), rev: cur.rev + 1 };
+        return { status: 200, body: { rev: cur.rev } };
+      }
+      return { status: 405 };
+    },
+  };
+}
+
+test('THE REVIEW\'S REPRO: an uncommitted pull no longer stops later pushes from being kept', async () => {
+  const dir = tmp('repro');
   try {
-    const server = blobServer({ clients: [{ id: 'C1', rev: 3 }] }, 5);
+    const server = liveServer({ clients: [{ id: 'C1', rev: 1, name: 'A' }] }, 1);
     const b = backend(server, dir);
-    await b.pull();
-    const r = await b.push({ clients: [{ id: 'C1', rev: 3 }], tombstones: [] });
-    assert.equal(r.conflict, false);
+    b.commitView((await b.pull()).pullId);                             // rev 1, kept
+    await b.pull();                                                    // a pull nobody commits (a cancelled Restore)
+    const pushed = await b.push({ clients: [{ id: 'C1', rev: 2, name: 'A, edited here' }], tombstones: [] });
+    assert.equal(pushed.conflict, false);                              // rev 2 on the server
+    // Relaunch; a peer sends rev 3 of the record.
+    server.peer({ clients: [{ id: 'C1', rev: 3, name: 'A, edited elsewhere' }] });
+    fs.unlinkSync(createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek }).file);   // and the view is gone: the baseline speaks
+    const r = await backend(server, dir).pull();
+    assert.deepEqual(r.baseRevs, { 'clients:C1': 2 }, 'the push was kept: rev 2, not the stale rev 1');
+    // Judged against it, the book's own rev 2 is not "unsent": no false loss.
+    const S = engine();
+    const local = { clients: [{ id: 'C1', rev: 2, name: 'A, edited here' }], tombstones: [] };
+    const res = S.applyDeltas(local, S.extractDeltas(r.store, { rev: 0, ts: '' }), { baseRevs: r.baseRevs });
+    assert.deepEqual(res.conflicts, []);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('discardPull puts the backend back: the next pull asks for the same changes again', async () => {
+  const dir = tmp('discard');
+  try {
+    const server = liveServer({ clients: [{ id: 'C1', rev: 1 }] }, 1);
+    const b = backend(server, dir);
+    b.commitView((await b.pull()).pullId);
+    server.peer({ clients: [{ id: 'C1', rev: 2, name: 'new' }] });
+    const r2 = await b.pull();
+    assert.equal(b.serverRev(), 2);
+    assert.equal(b.discardPull(r2.pullId + 1), false, 'only its own id');
+    assert.equal(b.discardPull(r2.pullId), true);
+    assert.equal(b.serverRev(), 1, 'back to before that pull');
     const vc = createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek });
-    assert.equal(vc.load(), null, 'still waiting for the book to be saved');
-    b.commitView();
-    assert.equal(vc.load().rev, 6, 'kept with the push it now includes');
+    assert.equal(vc.load().rev, 1, 'nothing of the forgotten pull was kept');
+    const r3 = await b.pull();
+    assert.deepEqual(r3.baseRevs, { 'clients:C1': 1 }, 'judged again against what the book took');
+    assert.equal(b.commitView(r3.pullId), true);
+    assert.equal(vc.load().rev, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('overlapping pulls: only the latest pull\'s commit keeps the view; the earlier one\'s discard is a no-op', async () => {
+  const dir = tmp('overlap');
+  try {
+    const server = liveServer({ clients: [{ id: 'C1', rev: 1 }] }, 1);
+    const b = backend(server, dir);
+    const restorePull = await b.pull();                 // Restore asks first ...
+    const syncPull = await b.pull();                    // ... and an auto-sync pull lands meanwhile
+    assert.equal(b.commitView(restorePull.pullId), false, 'the older pull cannot commit the newer view');
+    assert.equal(b.discardPull(restorePull.pullId), false, 'nor discard it');
+    assert.equal(b.commitView(syncPull.pullId), true);
+    assert.equal(createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek }).load().rev, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a baseline marked untrusted is not loaded at the next launch, until a good write clears it', async () => {
+  const dir = tmp('untrusted');
+  try {
+    const vc = createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek });
+    assert.equal(vc.saveBaseline({ 'clients:C1': 3 }), true);
+    vc.distrustBaseline();
+    assert.equal(vc.loadBaseline(), null, 'older than the book: not judged against');
+    assert.equal(vc.saveBaseline({ 'clients:C1': 4 }), true);
+    assert.deepEqual(vc.loadBaseline(), { 'clients:C1': 4 }, 'a good write trusts it again');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('two pulls left pending (an unchanged merge commits nothing): a discard goes back to before the FIRST', async () => {
+  const dir = tmp('twopending');
+  try {
+    const server = liveServer({ clients: [{ id: 'C1', rev: 1 }] }, 1);
+    const b = backend(server, dir);
+    b.commitView((await b.pull()).pullId);                 // rev 1, kept
+    server.peer({ clients: [{ id: 'C1', rev: 2 }] });
+    await b.pull();                                         // rev 2: merged unchanged, never committed
+    server.peer({ clients: [{ id: 'C1', rev: 3 }] });
+    const r3 = await b.pull();                              // rev 3: its save fails
+    assert.equal(b.discardPull(r3.pullId), true);
+    assert.equal(b.serverRev(), 1, 'back to the last view a saved book took, so nothing is skipped');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
