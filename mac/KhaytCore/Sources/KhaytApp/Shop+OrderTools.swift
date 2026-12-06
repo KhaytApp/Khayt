@@ -342,24 +342,22 @@ extension Shop {
     /// Number a carried credit note in the book (`ensureCreditNoteNumber`),
     /// keeping the counter. → the note as numbered; nil when it could not be.
     func numberCarriedCreditNote(_ id: Order.ID, noteId: String) async -> JSONValue? {
-        guard let engine, let build = source.build, !noteId.isEmpty else { return nil }
+        guard let build = source.build, !noteId.isEmpty else { return nil }
         let year = Calendar.book.component(.year, from: Date())
-        var numbered: JSONValue?
+        let numbered: JSONValue?
         do {
             // lock: system — a number the tax sequence owes a paper about to be printed.
-            try await StoreWriter.update(storeURL: build.storeURL, owns: { StoreLock.weOwnIt(build) },
-                                         whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }) { root in
-                numbered = nil
+            // Off the main actor: the rule is native now, so nothing in it awaits.
+            numbered = try await StoreWriter.updateOffMain(build) { root -> JSONValue? in
                 let orders = Self.rows(root, "printLog")
-                guard let target = orders.first(where: { Self.recordId($0) == id }) else { return }
-                let out = try await engine.ensureCreditNoteNumber(order: target, noteId: noteId,
-                                                                  counter: Self.creditCounter(root),
-                                                                  year: year, book: orders)
-                guard out.ok, out.counter != nil else { return }
-                var undo: [ChangedRecord] = []
-                Self.write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
+                guard let target = orders.first(where: { Self.recordId($0) == id }) else { return nil }
+                // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
+                let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
+                                             year: year, book: orders)
+                guard out.ok, out.counter != nil, case .object(let job) = out.order else { return nil }
+                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
-                numbered = Self.creditNote(in: out.order, id: noteId)
+                return Self.creditNote(in: out.order, id: noteId)
             }
             await load(source)
         } catch {
@@ -374,22 +372,22 @@ extension Shop {
     /// shop; the owner corrects that one with a new credit note instead. No
     /// undo: taking it back would free a number for reuse. → the new number.
     func renumberCreditNote(_ id: Order.ID, noteId: String) async -> String? {
-        guard canMoveJobs, permitted("invoicing", "edit"), let build = source.build, let engine,
+        guard canMoveJobs, permitted("invoicing", "edit"), let build = source.build,
               !noteId.isEmpty else { return nil }
-        var given: String?
+        let thisYear = Calendar.book.component(.year, from: Date())
+        let given: String?
         do {
-            try await StoreWriter.update(storeURL: build.storeURL, owns: { StoreLock.weOwnIt(build) },
-                                         whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }) { root in
-                given = nil
+            // Off the main actor: the rule is native now, so nothing in it awaits.
+            given = try await StoreWriter.updateOffMain(build) { root -> String? in
                 let orders = Self.rows(root, "printLog")
-                guard let target = orders.first(where: { Self.recordId($0) == id }) else { return }
-                let out = try await engine.renumberCreditNote(order: target, noteId: noteId,
-                                                              counter: Self.creditCounter(root), book: orders)
-                guard out.ok, let number = out.number else { return }
-                var undo: [ChangedRecord] = []
-                Self.write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
+                guard let target = orders.first(where: { Self.recordId($0) == id }) else { return nil }
+                // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
+                let out = CreditNotes.renumber(order: target, noteId: noteId, counter: Self.creditCounter(root),
+                                               book: orders, thisYear: thisYear)
+                guard out.ok, let number = out.number, case .object(let job) = out.order else { return nil }
+                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
                 Self.keepCreditCounter(&root, out.counter)
-                given = number
+                return number
             }
             await load(source)
         } catch {

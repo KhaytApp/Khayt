@@ -81,9 +81,10 @@ struct CreditNoteNumberVectorTests {
         #expect(g.number == "CN-2026-0001")
         #expect(g.jobs.map(\.noteId) == ["cn-a", "cn-b"])
         #expect(g.jobs.map(\.sent) == [true, false])
-        let printed = try await engine.renumberCreditNote(order: book[0], noteId: "cn-a", counter: [:], book: book)
+        // Native, as the app calls it (CreditNotes, no engine hop).
+        let printed = CreditNotes.renumber(order: book[0], noteId: "cn-a", counter: [:], book: book, thisYear: 2026)
         #expect(!printed.ok && printed.refused == "out", "a printed note is never renumbered")
-        let unprinted = try await engine.renumberCreditNote(order: book[1], noteId: "cn-b", counter: [:], book: book)
+        let unprinted = CreditNotes.renumber(order: book[1], noteId: "cn-b", counter: [:], book: book, thisYear: 2026)
         #expect(unprinted.ok && unprinted.old == "CN-2026-0001" && unprinted.number == "CN-2026-0002")
     }
 

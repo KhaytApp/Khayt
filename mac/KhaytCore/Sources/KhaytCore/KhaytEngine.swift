@@ -9944,50 +9944,10 @@ public actor KhaytEngine {
             as: CreditIssued.self)
     }
 
-    /// What a credit-note number rule left behind: the job (its note changed),
-    /// the number it prints, and the shop's counter to write back (nil when the
-    /// shop's own counter was not used: a note of another year).
-    public struct CreditNumbered: Decodable, Sendable {
-        public let ok: Bool
-        public let refused: String?
-        public let order: JSONValue
-        public let old: String?
-        public let number: String?
-        public let counter: JSONValue?
-    }
-
-    /// "New number" for one credit note two computers both issued
-    /// (`renumberCreditNote`): refused `out` once it was printed or sent,
-    /// `gone` when the note is not on the job.
-    public func renumberCreditNote(order: JSONValue, noteId: String, counter: [String: JSONValue],
-                                   book: [JSONValue]) throws -> CreditNumbered {
-        try runtime.call2(
-            "(function (o, id, c, book) { var R = KhaytInvoiceReversal;"
-          + " var before = JSON.stringify([c.cnNumNext, c.cnNumYear]);"
-          + " var r = R.renumberCreditNote(o, id, c, book);"
-          + " var moved = JSON.stringify([c.cnNumNext, c.cnNumYear]) !== before;"
-          + " return { ok: !!r.ok, refused: r.refused || null, order: o, old: r.old || null, number: r.number || null,"
-          + "   counter: r.ok && moved ? { cnNumNext: c.cnNumNext, cnNumYear: c.cnNumYear } : null };"
-          + " })(ARG0, ARG1, ARG2, ARG3)",
-            [order, .string(noteId), .object(counter), .array(book)], as: CreditNumbered.self)
-    }
-
-    /// A CARRIED credit note (a split's share) numbered at its first print
-    /// (`ensureCreditNoteNumber`); any other note is left as it is. `number`
-    /// is what it prints either way.
-    public func ensureCreditNoteNumber(order: JSONValue, noteId: String, counter: [String: JSONValue],
-                                       year: Int, book: [JSONValue]) throws -> CreditNumbered {
-        try runtime.call2(
-            "(function (o, id, c, year, book) { var R = KhaytInvoiceReversal;"
-          + " var n = (o.creditNotes || []).filter(function (x) { return x && String(x.id) === String(id); })[0];"
-          + " if (!n) return { ok: false, refused: 'gone', order: o, old: null, number: null, counter: null };"
-          + " var had = n.number;"
-          + " var number = R.ensureCreditNoteNumber(o, n, c, book, year);"
-          + " return { ok: true, refused: null, order: o, old: null, number: number,"
-          + "   counter: n.number !== had ? { cnNumNext: c.cnNumNext, cnNumYear: c.cnNumYear } : null };"
-          + " })(ARG0, ARG1, ARG2, ARG3, ARG4)",
-            [order, .string(noteId), .object(counter), .number(Double(year)), .array(book)], as: CreditNumbered.self)
-    }
+    // Renumbering a credit note and numbering a carried one are native:
+    // `CreditNotes.renumber` / `CreditNotes.ensure` in OrderRecords.swift,
+    // called by the app directly (no engine hop), held to the lib by
+    // NativeCreditNumberTests and the credit-note vectors.
 
     /// The credit note a customer is handed — the desktop's document
     /// (`lib/invoice-reversal.js creditNoteHtml`), in the shop's language.

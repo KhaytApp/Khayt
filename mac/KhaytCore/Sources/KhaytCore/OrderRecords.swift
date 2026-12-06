@@ -79,6 +79,162 @@ public enum CreditNotes {
         if case .object(let n)? = note, case .string(let s)? = n["number"], !s.isEmpty { return s }
         return "CN-" + jobId
     }
+
+    // MARK: - Numbering, native (lib/invoice-reversal.js, #3075)
+    //
+    // The same rules as `allocateCreditNoteNumber`, `renumberCreditNote` and
+    // `ensureCreditNoteNumber`, in Swift so the Mac and the iPhone run them
+    // without the engine. Held to test/fixtures/credit-note-number-vectors.json
+    // by CreditNoteNumberVectorTests and NativeCreditNumberTests.
+
+    /// The answer of a renumber or an ensure: the job as written, the number
+    /// before (renumber), the number now, and the counter when it moved.
+    public struct Numbered: Sendable {
+        public let ok: Bool
+        public let refused: String?
+        public let order: JSONValue
+        public let old: String?
+        public let number: String?
+        /// `{cnNumNext, cnNumYear}` to write back into settings; nil: untouched.
+        public let counter: JSONValue?
+    }
+
+    /// JS `+v`, finite or 0 (the lib's `num`).
+    static func jsNum(_ v: JSONValue?) -> Double {
+        switch v {
+        case .number(let n)?: return n.isFinite ? n : 0
+        case .bool(let b)?: return b ? 1 : 0
+        case .string(let s)?:
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            if t.isEmpty { return 0 }
+            return Double(t).flatMap { $0.isFinite ? $0 : nil } ?? 0
+        default: return 0
+        }
+    }
+
+    /// JS truthiness of a stored field (`printedAt`, `sentAt`).
+    static func truthy(_ v: JSONValue?) -> Bool {
+        switch v {
+        case .string(let s)?: return !s.isEmpty
+        case .number(let n)?: return n != 0 && !n.isNaN
+        case .bool(let b)?: return b
+        case .object?, .array?: return true
+        default: return false
+        }
+    }
+
+    /// JS `String(x.id)` for the ids a note carries (strings, or numbers).
+    static func idString(_ v: JSONValue?) -> String {
+        switch v {
+        case .string(let s)?: return s
+        case .number(let n)?: return n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(n)
+        case .bool(let b)?: return b ? "true" : "false"
+        case .null?: return "null"
+        default: return "undefined"
+        }
+    }
+
+    /// The highest `CN-{year}-{seq}` sequence in the book (0 when none).
+    public static func highestSeq(_ book: [JSONValue], year: Int) -> Int {
+        let prefix = "CN-\(year)-"
+        var hi = 0
+        for case .object(let o) in book {
+            guard case .array(let notes)? = o["creditNotes"] else { continue }
+            for case .object(let n) in notes {
+                guard case .string(let s)? = n["number"], s.hasPrefix(prefix) else { continue }
+                let tail = s.dropFirst(prefix.count)
+                guard !tail.isEmpty, tail.allSatisfy({ $0.isASCII && $0.isNumber }), let seq = Int(tail) else { continue }
+                hi = max(hi, seq)
+            }
+        }
+        return hi
+    }
+
+    /// `allocateCreditNoteNumber`: the next `CN-{year}-{seq4}`, moving the
+    /// counter (it restarts in a new year) and past every number in the book.
+    public static func allocate(_ counter: inout [String: JSONValue], year: Int, book: [JSONValue]) -> String {
+        if counter["cnNumYear"] != .number(Double(year)) {
+            counter["cnNumYear"] = .number(Double(year))
+            counter["cnNumNext"] = .number(1)
+        }
+        let stored = jsNum(counter["cnNumNext"]).rounded(.down)
+        let floor = stored == 0 ? 1 : Int(stored)
+        let next = max(floor, highestSeq(book, year: year) + 1)
+        counter["cnNumNext"] = .number(Double(next + 1))
+        let digits = String(next)
+        return "CN-\(year)-" + String(repeating: "0", count: max(0, 4 - digits.count)) + digits
+    }
+
+    static func counterValue(_ c: [String: JSONValue]) -> JSONValue {
+        .object(["cnNumNext": c["cnNumNext"] ?? .null, "cnNumYear": c["cnNumYear"] ?? .null])
+    }
+
+    /// Where note `noteId` sits on the job, and the job's notes.
+    static func find(_ order: JSONValue, _ noteId: String) -> (o: [String: JSONValue], notes: [JSONValue], at: Int)? {
+        guard case .object(let o) = order, case .array(let notes)? = o["creditNotes"] else { return nil }
+        guard let at = notes.firstIndex(where: { n in
+            if case .object(let x) = n { return idString(x["id"]) == noteId }
+            return false
+        }) else { return nil }
+        return (o, notes, at)
+    }
+
+    /// `renumberCreditNote`: "New number" for one note two computers both
+    /// issued. Refused `out` once printed or sent, `gone` when not on the job.
+    /// The new number is from the note's OWN year; another year's counter is a
+    /// scratch copy, so this year's is not moved (and nil comes back).
+    public static func renumber(order: JSONValue, noteId: String, counter: [String: JSONValue],
+                                book: [JSONValue], thisYear: Int) -> Numbered {
+        guard let (o, notes, at) = find(order, noteId), case .object(var n) = notes[at] else {
+            return Numbered(ok: false, refused: "gone", order: order, old: nil, number: nil, counter: nil)
+        }
+        if truthy(n["printedAt"]) || truthy(n["sentAt"]) {
+            return Numbered(ok: false, refused: "out", order: order, old: nil, number: nil, counter: nil)
+        }
+        let old = number(jobId: idString(o["id"]), note: notes[at])
+        var year = thisYear
+        // /^CN-(\d{4})-/ — "CN-2026-" is enough.
+        if old.hasPrefix("CN-"), old.count >= 8 {
+            let y = old.dropFirst(3).prefix(4)
+            if y.count == 4, y.allSatisfy({ $0.isASCII && $0.isNumber }),
+               old.dropFirst(7).first == "-", let parsed = Int(y) { year = parsed }
+        }
+        let live = counter["cnNumYear"] == .number(Double(year))
+        var c = live ? counter : ["cnNumYear": .number(Double(year)), "cnNumNext": .number(1)]
+        let before = counterValue(counter)
+        let fresh = allocate(&c, year: year, book: book)
+        n["number"] = .string(fresh)
+        var written = notes
+        written[at] = .object(n)
+        var job = o
+        job["creditNotes"] = .array(written)
+        let moved = live && counterValue(c) != before
+        return Numbered(ok: true, refused: nil, order: .object(job), old: old, number: fresh,
+                        counter: moved ? counterValue(c) : nil)
+    }
+
+    /// `ensureCreditNoteNumber`: a CARRIED note (a split's share) is numbered
+    /// at its first print or send; any other note is left as it is. `number`
+    /// is what it prints either way.
+    public static func ensure(order: JSONValue, noteId: String, counter: [String: JSONValue],
+                              year: Int, book: [JSONValue]) -> Numbered {
+        guard let (o, notes, at) = find(order, noteId), case .object(var n) = notes[at] else {
+            return Numbered(ok: false, refused: "gone", order: order, old: nil, number: nil, counter: nil)
+        }
+        let has: Bool = { if case .string(let s)? = n["number"] { return !s.isEmpty }; return false }()
+        guard n["carried"] == .bool(true), !has else {
+            return Numbered(ok: true, refused: nil, order: order, old: nil,
+                            number: number(jobId: idString(o["id"]), note: notes[at]), counter: nil)
+        }
+        var c = counter
+        let fresh = allocate(&c, year: year, book: book)
+        n["number"] = .string(fresh)
+        var written = notes
+        written[at] = .object(n)
+        var job = o
+        job["creditNotes"] = .array(written)
+        return Numbered(ok: true, refused: nil, order: .object(job), old: nil, number: fresh, counter: counterValue(c))
+    }
 }
 
 /// An RMA recorded on a job, and what a linked reprint should cost.
