@@ -1,0 +1,1 @@
+- iPhone: sync stops instead of guessing when its notes of what each unsent change was made from can't be read. A pull writes its record of the Mac's copy before the book, so a failure in between can't make the Mac's changes look like the phone's own.
