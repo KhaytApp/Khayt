@@ -1968,3 +1968,15 @@
 "exp.date.future" = "这个日期在未来。请选择收据的日期。";
 "expense.refused.future_date" = "这个日期在未来。请选择收据的日期。没有保存任何内容。";
 "expense.check_unreadable" = "此 iPhone 无法读取它保存的店铺副本来检查这笔支出。没有发送任何内容，你的支出仍在这里。";
+"sync.other_shop_edits.title" = "这台 Mac 管理的是另一家店";
+"sync.other_shop_edits" = "此 iPhone 仍保存着上一家店的更改。它们不会发送到这里。请重新配对那家店的 Mac，或退出登录以删除它们。";
+"pair.sample.unsent_unknown" = "此 iPhone 无法统计未发送的更改。请先在设置中退出登录，再打开示例店铺。";
+"sync.unreadable_reply" = "无法读取 Mac 的回复，因此没有任何内容算作已发送。更改会留在此 iPhone 上并再次发送。";
+"diag.outcome.skipped_other_shop" = "已跳过：另一家店的 Mac";
+"sameshop.action" = "同一家店？";
+"sameshop.title" = "这是同一家店吗？";
+"sameshop.message" = "此 iPhone 的更改属于 %1$@。你配对的 Mac“%2$@”管理的是 %3$@。";
+"sameshop.message.unknown" = "此 iPhone 的更改属于 %1$@。你配对的 Mac 是“%2$@”，此 iPhone 无法判断它管理的是哪家店。";
+"sameshop.counts" = "等待中：%1$d 项待发送，%2$d 项在店主处。只有当这台 Mac 管理同一家店时才会发送给它。";
+"sameshop.other" = "如果是另一家店，请取消，并配对那家店的 Mac 或退出登录。";
+"sameshop.confirm" = "这是同一家店";

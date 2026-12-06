@@ -41,6 +41,10 @@ public struct InvoiceVoided: Decodable, Sendable {
     public let error: String?
     public let order: JSONValue
     public let waste: JSONValue?
+    /// The rule asked for the customer's page to be republished
+    /// (`republish_portal`): what the job is billed or owes moved. Nil from an
+    /// older bridge that did not say.
+    public let republish: Bool?
 }
 
 /// What a void would book as waste.
@@ -56,6 +60,10 @@ public struct CreditIssued: Decodable, Sendable {
     public let error: String?
     public let order: JSONValue
     public let note: JSONValue?
+    /// The rule asked for the customer's page to be republished
+    /// (`republish_portal`): what the job is billed or owes moved. Nil from an
+    /// older bridge that did not say.
+    public let republish: Bool?
     /// The note's own number (`CN-{year}-{seq4}`, #3075), when one was allocated.
     public var number: String? = nil
     /// The shop's credit-note counter after the allocation, to write back.

@@ -124,7 +124,9 @@ struct PairingView: View {
                 .padding(.top, 10)
             foot(L10n.tr("pair.use_cloud.footer"))
             quietLink(L10n.tr("pair.sample")) {
-                do { try api.openSampleShop() } catch { sampleFailure = error.localizedDescription }
+                Task {
+                    do { try await api.openSampleShopIfNothingUnsent() } catch { sampleFailure = error.localizedDescription }
+                }
             }
             .padding(.top, 10)
             foot(sampleFailure ?? L10n.tr("pair.sample.footer"))
@@ -622,6 +624,9 @@ struct PairingView: View {
         // pairing and leave its role, which then read as "no Mac".
         settings.pairedByCode = false
         settings.deviceRole = nil
+        // A Mac just paired: nothing is sent to it before a pull has shown
+        // whose book it keeps (sync audit P1b).
+        settings.pullBeforeSend = true
 
         // ── ENROL NOW, WHILE THE MAC'S PAIRING WINDOW IS OPEN ────────────
         //

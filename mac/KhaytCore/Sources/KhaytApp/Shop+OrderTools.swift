@@ -108,19 +108,23 @@ extension Shop {
         let refused = words.callIt("inv.already_voided")
         let gone = words.callIt("mac.move_gone")
         var undo: [ChangedRecord] = []
+        let owes = Flag()
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
+                owes.on = false
                 undo = try await Self.applyVoid(&root, id: id, reason: reason, logWaste: logWaste,
                                                 engine: engine, now: Date(), wasteId: Self.uid("W"),
                                                 today: Self.localDay(), wasteNote: note,
-                                                refused: refused, gone: gone)
+                                                refused: refused, gone: gone, republish: owes)
             }
             registerMoveUndo(undo, named: words.callIt("inv.void_btn"))
             await load(source)
+            // A voided invoice is asked for nothing: the page and its `due` must say so (#85).
+            if owes.on { await republishPortalIfPublished(id) }
             return true
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
@@ -134,7 +138,8 @@ extension Shop {
     /// asked for, the waste row at the top of `wasteLog`. Returns the undo.
     static func applyVoid(_ root: inout [String: JSONValue], id: String, reason: String, logWaste: Bool,
                           engine: KhaytEngine, now: Date, wasteId: String, today: String,
-                          wasteNote: String, refused: String, gone: String) async throws -> [ChangedRecord] {
+                          wasteNote: String, refused: String, gone: String,
+                          republish: Flag? = nil) async throws -> [ChangedRecord] {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == id }) else {
             throw MoveRefused(sentence: gone)
@@ -142,6 +147,7 @@ extension Shop {
         let out = try await engine.voidInvoice(target, reason: reason, now: now, logWaste: logWaste,
                                                wasteId: wasteId, today: today, wasteNote: wasteNote)
         guard out.ok else { throw MoveRefused(sentence: refused) }
+        if out.republish == true { republish?.on = true }
         var undo: [ChangedRecord] = []
         write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
         if let waste = out.waste, case .object(var row) = waste {
@@ -176,6 +182,7 @@ extension Shop {
         let gone = words.callIt("mac.move_gone")
         var undo: [ChangedRecord] = []
         var issued: JSONValue?
+        let owes = Flag()
         // What this paper says about whom and what, frozen onto the note as
         // it is issued (#2977): the values it is printed with below.
         let snapshot = await creditNoteContext(id)?.snapshot ?? [:]
@@ -186,15 +193,18 @@ extension Shop {
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
+                owes.on = false
                 let out = try await Self.applyCredit(&root, id: id, amount: amount, reason: reason,
                                                      engine: engine, now: Date(), noteId: Self.creditNoteId(),
                                                      nothing: nothing, gone: gone,
-                                                     issued: snapshot, language: language)
+                                                     issued: snapshot, language: language, republish: owes)
                 undo = out.undo
                 issued = out.note
             }
             registerMoveUndo(undo, named: words.callIt("cn.title"))
             await load(source)
+            // The job owes less cash: the page and its `due` follow (#85).
+            if owes.on { await republishPortalIfPublished(id) }
             if let issued { await showCreditNote(id, note: issued) }
             return true
         } catch let refusal as MoveRefused {
@@ -215,7 +225,7 @@ extension Shop {
                             engine: KhaytEngine, now: Date, noteId: String,
                             nothing: String, gone: String,
                             issued: [String: String]? = nil, language: String = "en",
-                            year: Int? = nil)
+                            republish: Flag? = nil, year: Int? = nil)
         async throws -> (undo: [ChangedRecord], note: JSONValue?) {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == id }) else {
@@ -230,6 +240,7 @@ extension Shop {
                                               issued: issued, settings: settings(root), language: language,
                                               counter: creditCounter(root), year: shopYear, book: orders)
         guard out.ok else { throw MoveRefused(sentence: nothing) }
+        if out.republish == true { republish?.on = true }
         var undo: [ChangedRecord] = []
         write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
         // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note

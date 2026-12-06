@@ -386,5 +386,53 @@
 			<string>%d cambios esperan al Mac</string>
 		</dict>
 	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 cambio de este iPhone no se ha entregado. Cierra sesión primero en Ajustes para abrir el taller de ejemplo.</string>
+			<key>other</key>
+			<string>%d cambios de este iPhone no se han entregado. Cierra sesión primero en Ajustes para abrir el taller de ejemplo.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Reemplazar y borrar 1 cambio</string>
+			<key>other</key>
+			<string>Reemplazar y borrar %d cambios</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 cambio de este iPhone no se ha entregado. Reemplazar el taller lo borra.</string>
+			<key>other</key>
+			<string>%d cambios de este iPhone no se han entregado. Reemplazar el taller los borra.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

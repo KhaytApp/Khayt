@@ -649,6 +649,7 @@ enum NeedsAttentionAction {
         case "machine": "printer.dotmatrix"
         case "nozzle": "wrench.adjustable"
         case "stock": "circle.dashed"
+        case "portal": "exclamationmark.icloud"
         default: "clock.badge.exclamationmark"
         }
     }
@@ -727,7 +728,7 @@ private struct NeedsAttention: View {
             HStack(spacing: 12) {
                 TodayTile(symbol: NeedsAttentionAction.symbol(item.kind), tint: tint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name ?? item.id)
+                    Text(title)
                         .font(.system(size: 14, weight: .semibold)).lineLimit(1)
                     HStack(spacing: 6) {
                         Text(subtitle).monospacedDigit().foregroundStyle(.secondary)
@@ -750,6 +751,13 @@ private struct NeedsAttention: View {
             .padding(.vertical, 8)
             .contentShape(Rectangle())
             .onTapGesture { go() }
+        }
+
+        /// The row's name: the thing itself, or for a customer page the cloud
+        /// refused, the desktop's sentence about it (dash.attn_portal).
+        private var title: String {
+            let name = item.name.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
+            return item.kind == "portal" ? shop.words.callIt("dash.attn_portal", ["name": .string(name)]) : name
         }
 
         /// What is wrong, in the fewest characters that say it: the order
