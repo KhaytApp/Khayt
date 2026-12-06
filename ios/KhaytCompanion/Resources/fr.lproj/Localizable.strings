@@ -1980,4 +1980,4 @@
 "sameshop.counts" = "En attente : %1$d à envoyer, %2$d chez le propriétaire. Elles ne vont à ce Mac que s’il tient le même atelier.";
 "sameshop.other" = "S’il s’agit d’un autre atelier, annulez, puis associez le Mac de cet atelier ou déconnectez-vous.";
 "sameshop.confirm" = "C’est le même atelier";
-"sync.notes_recovered" = "Cet iPhone n’a pas pu lire ses notes de synchronisation : la copie synchronisée est conservée à la place de vos modifications non envoyées (%d). Chaque modification non conservée est indiquée pour que vous puissiez la refaire.";
+"sync.notes_recovered" = "Cet iPhone n’a pas pu lire ses notes de synchronisation : vos modifications non envoyées (%d) attendent que le propriétaire les vérifie sur le Mac. Rien n’est perdu.";

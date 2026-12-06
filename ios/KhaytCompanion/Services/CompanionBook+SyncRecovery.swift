@@ -7,10 +7,10 @@ import KhaytCore
 // Failing closed on unreadable base-rev notes (P2-3) closed the stale win, but
 // a CORRUPT file never becomes readable: every send, pull and fold then threw
 // for good, and a LAN-only phone was never told. The way out keeps the rule
-// P2-3 protects: no pending edit is ever sent as fresh. The bad file is moved
-// aside, and every pending edit is noted one rev below the baseline's copy, so
-// each is judged stale — withheld for the Mac on a paired phone, which then
-// decides — and the shop is told how many (`syncNotesRecovered`).
+// P2-3 protects (no pending edit is ever sent as fresh) without losing work:
+// the bad file is moved aside, every pending edit is handed to the owner
+// (`ImportHold`, `BookReader.healSyncNotes`), and the shop is told how many
+// (`syncNotesRecovered`).
 
 extension CompanionBook {
     var syncNotesRecoveredURL: URL { directory.appending(path: "book-base-revs.recovered.json") }
@@ -27,35 +27,24 @@ extension CompanionBook {
         try? FileManager.default.removeItem(at: syncNotesRecoveredURL)
     }
 
-    /// Every pending edit noted stale: one rev below the copy the baseline
-    /// holds. A record this phone created has no base to be stale against,
-    /// and is left un-noted (it cannot replace a change made on the Mac).
-    nonisolated static func everyEditStale(_ keys: Set<String>, baseline: [String: JSONValue]) -> [String: Double] {
-        var out: [String: Double] = [:]
-        for key in keys {
-            guard let row = ImportHold.row(baseline, key) else { continue }
-            if case .number(let rev)? = row["rev"], rev.isFinite { out[key] = rev - 1 } else { out[key] = -1 }
-        }
-        return out
-    }
-
     /// Put a corrupt notes file right: moved aside (kept, for a look later),
-    /// `notes` written in its place, and the count added to what the strip
-    /// says. Nil, changing nothing, when the file is not corrupt (any more).
+    /// `notes` written in its place, and the edits `handedOver` to the owner
+    /// added to what the strip says. Nil, changing nothing, when the file is
+    /// not corrupt (any more).
     @discardableResult
-    func replaceCorruptBaseRevs(with notes: [String: Double], now: Date = Date()) throws -> Int? {
+    func replaceCorruptBaseRevs(with notes: [String: Double], handedOver: Int, now: Date = Date()) throws -> Int? {
         try ShopGate.write(requiring: url) {
             guard baseRevsState == .corrupt else { return nil }
             let aside = directory.appending(path: "book-base-revs.unreadable-\(Int(now.timeIntervalSince1970)).json")
             try? FileManager.default.removeItem(at: aside)
             try FileManager.default.moveItem(at: baseRevsURL, to: aside)
             try writeBaseRevs(notes)
-            let total = syncNotesRecovered + notes.count
+            let total = syncNotesRecovered + handedOver
             if total > 0 {
                 let data = try JSONEncoder().encode(total)
                 try data.write(to: syncNotesRecoveredURL, options: [.atomic, Self.baselineProtection])
             }
-            return notes.count
+            return handedOver
         }
     }
 }

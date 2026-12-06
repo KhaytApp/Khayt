@@ -309,11 +309,10 @@ final class SyncAuditTests: XCTestCase {
     /// empty, an edit's base would be the baseline's newer rev and a stale
     /// edit would pass the Mac's check. Nothing is sent or folded instead.
     /// A corrupt notes file (Dev Hub review of #3089, 1) is not a silent
-    /// strand: it is moved aside, every pending edit is noted one rev below
-    /// the baseline (stale, never sent as fresh), the shop is told, and sync
-    /// goes on. The Mac then refuses the edit stale, its copy is kept, and the
-    /// loss is named.
-    func testACorruptNotesFileIsPutRightWithEveryEditStale() async throws {
+    /// strand, and loses nothing: it is moved aside, every pending edit is
+    /// handed to the owner (import once) — held, never sent as fresh — the
+    /// shop is told, and sync goes on.
+    func testACorruptNotesFileHandsEveryEditToTheOwner() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
         try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         try Data("not json".utf8).write(to: book.baseRevsURL)
@@ -321,23 +320,25 @@ final class SyncAuditTests: XCTestCase {
         XCTAssertThrowsError(try book.baseRevs(), "fails closed until healed")
         let api = client()
         await api.refreshPendingCount()
-        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 3, "one below the baseline's rev 4: stale")
-        XCTAssertEqual(api.pendingCount, 1, "the edit is still here, counted")
+        let held = try ImportHold.read(book)
+        XCTAssertEqual(ImportHold.heldKeys(held), ["printLog/J-1"], "handed to the owner")
+        XCTAssertEqual(api.pendingCount, 0, "nothing left to send as fresh")
+        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 4, "its base: the last copy seen")
         XCTAssertEqual(api.syncNotesRecovered, 1)
         XCTAssertEqual(api.syncNotesRecoveredLine, L10n.format("sync.notes_recovered", 1), "the shop is told")
         let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("book-base-revs.unreadable-") }
         XCTAssertEqual(aside.count, 1, "the bad file kept aside")
-        // Sent with the stale base: the Mac refuses it, its copy is taken, the loss named.
-        try macHolds(shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")))
-        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":3,"rev":4}]}"#)]
-        _ = try? await api.sendPendingChanges()
-        XCTAssertTrue(StaleMac.posted.first?.contains("\"baseRev\":3") ?? false, "never sent as fresh")
-        XCTAssertNotNil(api.notKeptOnMac, "the loss is named")
+        // A pull does not fold over it: the edit stays as this phone has it.
+        try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T11:00:00.000Z")))
+        _ = try? await api.pullBook(into: book)
+        XCTAssertEqual(try local()?["notes"], .string("edit"), "nothing lost")
+        XCTAssertFalse(StaleMac.posted.contains { $0.contains("\"deltas\"") && !$0.contains("requestId") },
+                       "never sent as an ordinary edit")
+        // A second look finds it healed: nothing handed over twice.
+        await api.refreshPendingCount()
+        XCTAssertEqual(ImportHold.heldKeys(try ImportHold.read(book)).count, 1)
         api.dismissSyncNotesRecovered()
         XCTAssertNil(api.syncNotesRecoveredLine)
-        // No file at all is nothing noted.
-        try? FileManager.default.removeItem(at: book.baseRevsURL)
-        XCTAssertEqual(try book.baseRevs(), [:])
     }
 
     // MARK: - P2-4: a pull killed between the baseline and the book

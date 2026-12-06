@@ -1,2 +1,2 @@
 - iPhone: sync stops instead of guessing when its notes of what each unsent change was made from can't be read. A pull writes its record of the Mac's copy before the book, so a failure in between can't make the Mac's changes look like the phone's own.
-- iPhone: if its sync notes file is damaged, the phone sets it aside and carries on. It keeps the shop's synced copy over unsent changes it can no longer check, and names each change that wasn't kept. A pull cut short by the app being closed is put right at the next sync.
+- iPhone: if its sync notes file is damaged, the phone sets it aside and carries on. Its unsent changes wait for the owner to check them on the Mac, so nothing is lost. A pull cut short by the app being closed is put right at the next sync.

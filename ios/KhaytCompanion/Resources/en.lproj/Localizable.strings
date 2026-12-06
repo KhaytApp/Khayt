@@ -1980,4 +1980,4 @@
 "sameshop.counts" = "Waiting: %1$d to send, %2$d with the owner. They go to this Mac only if it keeps the same shop.";
 "sameshop.other" = "If it is another shop, Cancel, and pair that shop’s Mac or Sign out.";
 "sameshop.confirm" = "This is the same shop";
-"sync.notes_recovered" = "This phone couldn't read its sync notes, so the shop's synced copy is kept over your unsent changes (%d). Each change not kept is named, so you can make it again.";
+"sync.notes_recovered" = "This phone couldn't read its sync notes, so your unsent changes (%d) are waiting for the owner to check on the Mac. Nothing is lost.";

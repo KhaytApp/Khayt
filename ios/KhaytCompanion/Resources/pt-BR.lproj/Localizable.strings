@@ -1980,4 +1980,4 @@
 "sameshop.counts" = "Aguardando: %1$d para enviar, %2$d com o dono. Só vão para este Mac se ele guardar a mesma oficina.";
 "sameshop.other" = "Se for outra oficina, cancele e pareie o Mac daquela oficina ou saia.";
 "sameshop.confirm" = "É a mesma oficina";
-"sync.notes_recovered" = "Este iPhone não conseguiu ler suas notas de sincronização, então a cópia sincronizada é mantida no lugar das suas alterações não enviadas (%d). Cada alteração não mantida é indicada para que você possa refazê-la.";
+"sync.notes_recovered" = "Este iPhone não conseguiu ler suas notas de sincronização, então suas alterações não enviadas (%d) aguardam a verificação do proprietário no Mac. Nada se perde.";

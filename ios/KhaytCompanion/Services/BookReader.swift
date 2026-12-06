@@ -720,10 +720,36 @@ actor BookReader {
         case .unreadable: throw CompanionBook.Failure.baselineUnreadable
         case .absent: baseline = [:]
         }
-        // Every edit, held for the owner or not: noted stale is the careful side.
-        let outbox = try await Self.outbox(engine(), local: try book.read(), server: baseline)
-        let notes = CompanionBook.everyEditStale(Self.sentKeys(of: outbox), baseline: baseline)
-        return try book.replaceCorruptBaseRevs(with: notes, now: now)
+        // Every pending edit goes to the owner (import once, item 12): held
+        // from this moment, never sent as fresh and never folded over, and
+        // the owner applies or declines each on the Mac, whose plan checks
+        // each base. Not dropped: one broken sidecar file is no reason to
+        // lose the shop's work (Dev Hub review of #3089). The base each
+        // request names is the baseline's rev, the last copy this phone saw
+        // of the Mac's; the true one is what was lost.
+        let mine = try book.read(), held = try ImportHold.read(book)
+        let local = ImportHold.sendable(mine, baseline: baseline, held: held)
+        let outbox = try await Self.outbox(engine(), local: local, server: baseline)
+        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: [:])
+        let bodies = ImportHold.requests(outbox: outbox, baseRevs: revs, local: local, measuredAt: now,
+                                         newId: { UUID().uuidString.lowercased() })
+        var keys: Set<String> = []
+        if !bodies.isEmpty {
+            // The Mac this book came from: where the owner decides.
+            let mac = UserDefaults.standard.string(forKey: "khayt.bookMacIdentity").flatMap { $0.isEmpty ? nil : $0 }
+            var all = held.filter { !$0.isReleased }
+            for body in bodies {
+                guard case .string(let id)? = body["requestId"] else { continue }
+                let request = ImportHold.Request(requestId: id, body: .object(body), macIdentityKey: mac, sentAt: now,
+                                                 accepted: false, decision: nil, clearedHere: false)
+                keys.formUnion(request.keys)
+                all.append(request)
+            }
+            // Held FIRST: a kill before the notes are replaced heals again,
+            // and finds these already held.
+            try ImportHold.write(all, to: book)
+        }
+        return try book.replaceCorruptBaseRevs(with: revs, handedOver: keys.count, now: now)
     }
 
     func pendingChanges() async throws -> KhaytEngine.Outbox? {

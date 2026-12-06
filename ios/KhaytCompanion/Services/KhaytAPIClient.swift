@@ -2052,8 +2052,15 @@ final class KhaytAPIClient: ObservableObject {
     /// How many edits are waiting to reach the Mac, for a screen that says so.
     func refreshPendingCount() async {
         guard let reader else { return }
-        // After the snapshot below, which heals a corrupt notes file first.
-        defer { if let book { syncNotesRecovered = book.syncNotesRecovered } }
+        let recoveredBefore = book?.syncNotesRecovered ?? 0
+        // After the snapshot below, which heals a corrupt notes file first,
+        // handing its edits to the owner: posted to the Mac now.
+        defer {
+            if let book {
+                syncNotesRecovered = book.syncNotesRecovered
+                if syncNotesRecovered > recoveredBefore { Task { await settleWithOwner() } }
+            }
+        }
         // A failed read is not an empty outbox: the last count stands, so a
         // background refresh is not withdrawn over it (#2942 read, N4).
         let outbox: KhaytEngine.Outbox?
