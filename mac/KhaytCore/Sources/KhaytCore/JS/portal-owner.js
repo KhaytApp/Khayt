@@ -502,7 +502,8 @@
    * about again.
    *
    * `key`: the payment's key as portalPaymentQuestion / paymentKey gave it. `payment`: what the cloud
-   * reported. `ctx`: { settings, clients, today, now }.
+   * reported; `key` must be paymentKey(page token, payment), the token being `ctx.pubToken` or else the
+   * job's trackingToken. `ctx`: { settings, clients, today, now, pubToken? }.
    * → { ok: true, outcome: 'matched', amount, key, effects } | { ok: false, refused: 'already'|'not_paid'|'no_amount'|'bad_key' }
    */
   function notePortalPaymentSame(order, key, payment, ctx) {
@@ -510,6 +511,11 @@
     if (!order || typeof order !== 'object' || typeof key !== 'string' || !key) return { ok: false, refused: 'bad_key' };
     const pay = payment && typeof payment === 'object' ? payment : null;
     if (!pay || pay.status !== 'paid') return { ok: false, refused: 'not_paid' };
+    // The key must be THIS payment's, worked out as the record path works it out (paymentKey, with the
+    // job's page token): a note under another payment's key would make that payment answer `already`
+    // when it arrives, and it would be dropped (#3068 review).
+    const token = typeof c.pubToken === 'string' && c.pubToken ? c.pubToken : order.trackingToken;
+    if (key !== paymentKey(token, pay)) return { ok: false, refused: 'bad_key' };
     const seen = Array.isArray(order.portalPayments) ? order.portalPayments : [];
     if (seen.some((p) => p && p.key === key && p.outcome !== 'currency_mismatch')) return { ok: false, refused: 'already' };
     const Money = sibling('KhaytOrderMoney');

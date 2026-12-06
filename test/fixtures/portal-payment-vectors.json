@@ -1395,6 +1395,124 @@
       ]
     },
     {
+      "name": "same under ANOTHER payment's key: refused bad_key (the key must be this payment's, as paymentKey gives it), nothing written",
+      "key": "ref:moyasar:pay_OTHER",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "bad_key",
+          "amount": null,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": []
+        }
+      ]
+    },
+    {
+      "name": "same on a payment with no reference: its key is at:<token>:<ms> (the job's trackingToken), matched",
+      "key": "at:tok1:1793700000000",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 300,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "at:tok1:1793700000000",
+              "outcome": "matched",
+              "amount": 300,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a payment with no reference under ANOTHER page's at: key: refused bad_key (the token is part of the key)",
+      "key": "at:tokOTHER:1793700000000",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 300,
+        "trackingToken": "tok1"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "300",
+        "ref": "",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "bad_key",
+          "amount": null,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": []
+        }
+      ]
+    },
+    {
       "name": "same twice: the second is refused already",
       "key": "ref:moyasar:pay_1",
       "settings": {

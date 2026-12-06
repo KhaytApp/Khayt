@@ -106,6 +106,12 @@ const SAME_CASES = [
   { name: 'same, then UNDO: the note comes off (no money moves), and the next look records it',
     order: quote({ paidAmount: 0 }), payment: paid(),
     steps: [{ step: 'same', for: 'matched' }, { step: 'undo', for: 'unmatched' }, { step: 'record', for: 'recorded' }] },
+  { name: 'same under ANOTHER payment\'s key: refused bad_key (the key must be this payment\'s, as paymentKey gives it), nothing written',
+    order: quote({ paidAmount: 0 }), payment: paid(), key: 'ref:moyasar:pay_OTHER', steps: [{ step: 'same', for: 'bad_key' }] },
+  { name: 'same on a payment with no reference: its key is at:<token>:<ms> (the job\'s trackingToken), matched',
+    order: quote({ paidAmount: 0 }), payment: paid({ ref: '' }), key: 'at:tok1:' + AT, steps: [{ step: 'same', for: 'matched' }] },
+  { name: 'same on a payment with no reference under ANOTHER page\'s at: key: refused bad_key (the token is part of the key)',
+    order: quote({ paidAmount: 0 }), payment: paid({ ref: '' }), key: 'at:tokOTHER:' + AT, steps: [{ step: 'same', for: 'bad_key' }] },
   { name: 'same twice: the second is refused already',
     order: quote({ paidAmount: 0 }), payment: paid(), steps: [{ step: 'same', for: 'matched' }, { step: 'same', for: 'already' }] },
 ];
@@ -117,8 +123,9 @@ function buildSame() {
     const items = [{ token: 'tok1', kind: 'quote', action: null, payment: c.payment }];
     const steps = c.steps.map((st) => {
       let r; let got;
-      if (st.step === 'same') { r = P.notePortalPaymentSame(order, KEY, clone(c.payment), ctx); got = r.ok ? r.outcome : r.refused; }
-      else if (st.step === 'undo') { r = P.undoPortalPayment(order, KEY, ctx); got = r.unmatched ? 'unmatched' : (r.ok ? 'undone' : 'refused'); }
+      const key = c.key || KEY;
+      if (st.step === 'same') { r = P.notePortalPaymentSame(order, key, clone(c.payment), ctx); got = r.ok ? r.outcome : r.refused; }
+      else if (st.step === 'undo') { r = P.undoPortalPayment(order, key, ctx); got = r.unmatched ? 'unmatched' : (r.ok ? 'undone' : 'refused'); }
       else if (st.step === 'record') { r = P.recordPortalPayment(clone(items), 'tok1', order, ctx); got = r.outcome; }
       else throw new Error('step ' + st.step);
       if (got !== st.for) throw new Error(`${c.name}: ${st.step} answered ${got}, the case is for ${st.for}`);
@@ -129,7 +136,7 @@ function buildSame() {
       && !c.steps.some((s) => s.step === 'record' && s.for === 'recorded')) {
       throw new Error(`${c.name}: "same" moved money`);
     }
-    return { name: c.name, key: KEY, settings: SETTINGS, order: c.order, payment: c.payment, steps };
+    return { name: c.name, key: c.key || KEY, settings: SETTINGS, order: c.order, payment: c.payment, steps };
   });
 }
 
