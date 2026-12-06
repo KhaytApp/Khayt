@@ -1982,7 +1982,13 @@ final class KhaytAPIClient: ObservableObject {
         // here first when this phone holds the book, so a day in a filed
         // return is refused before the photo travels.
         guard let day = BookWriter.expenseDay(draft.date) else { throw BookWriter.dayRefusal(draft.date) }
-        if let book, book.exists, let store = try? book.read() {
+        // Read off the main actor. A book that is there but cannot be read is
+        // said, not skipped: the check would otherwise pass in silence.
+        if let book, book.exists {
+            let store: [String: JSONValue]
+            do { store = try await OffMain.run { try book.read() } } catch {
+                throw KhaytAPIError.server(L10n.tr("expense.check_unreadable"))
+            }
             try BookWriter.refuseExpense(day: day, store: store)
         }
         let body = try Self.sortedEncoder.encode(draft)

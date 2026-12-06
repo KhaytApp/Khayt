@@ -1967,3 +1967,4 @@
 "exp.date.use" = "Dieses Datum verwenden";
 "exp.date.future" = "Dieses Datum liegt in der Zukunft. Wähle das Datum des Belegs.";
 "expense.refused.future_date" = "Dieses Datum liegt in der Zukunft. Wähle das Datum des Belegs. Nichts wurde gespeichert.";
+"expense.check_unreadable" = "Dieses iPhone konnte seine Kopie des Shops nicht lesen, um diese Ausgabe zu prüfen. Nichts wurde gesendet, deine Ausgabe ist noch hier.";

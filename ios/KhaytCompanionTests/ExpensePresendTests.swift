@@ -102,7 +102,7 @@ final class ExpensePresendTests: XCTestCase {
     /// with today (that would file last quarter's receipt into the open
     /// period, what #3047's fail-closed `bad_date` prevents): the sheet asks
     /// for the real date, and the write refuses it, nothing saved. A future
-    /// date is still today; no date at all is today (Dev Hub, Dec 5).
+    /// date is asked for the same way; only no date at all is today (Dev Hub, Dec 5).
     func testAReceiptDayThatIsNotRealIsAskedForNeverReplaced() throws {
         let now = ISO8601DateFormatter().date(from: "2026-12-05T10:00:00Z")!
         let today = BookWriter.localDay(now)
@@ -136,6 +136,24 @@ final class ExpensePresendTests: XCTestCase {
         let made = try BookWriter(book: book).addExpense(
             ExpenseDraft(amount: 40, category: "materials", note: "", receiptBase64: nil, date: "2026-02-21"), now: now)
         XCTAssertEqual(made["date"], .string("2026-02-21"))
+    }
+
+    /// A receipt with a photo goes to the computer; a book that is there but
+    /// cannot be read is said, never skipped in silence (Dev Hub, #3057 follow-up).
+    func testAnUnreadableBookStopsAReceiptBeforeItTravels() async throws {
+        try book.replace(with: ["settings": .object(["currency": .string("SAR")]), "expenses": .array([])], scope: nil)
+        try Data("not a book".utf8).write(to: book.url)
+        let s = ConnectionSettings()
+        let saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop)
+        defer { (s.host, s.port, s.pin, s.isPaired, s.isSampleShop) = saved }
+        s.host = "khayt-unreadable.invalid"; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        let api = KhaytAPIClient(settings: s, book: book)
+        do {
+            try await api.addExpense(ExpenseDraft(amount: 40, category: "materials", note: "", receiptBase64: "aGVsbG8="))
+            XCTFail("an unreadable book must not let the receipt go unchecked")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("expense.check_unreadable"))
+        }
     }
 
     /// A book with no settings at all fails closed, as the shared rule does.
