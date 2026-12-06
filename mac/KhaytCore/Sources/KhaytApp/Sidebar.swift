@@ -398,6 +398,8 @@ private struct Provenance: View {
     }
     private var saveHelp: String {
         var lines: [String] = []
+        // The line itself has room for "Sign in again" only; the why is here.
+        if shop.cloudNeedsSignIn { lines.append(shop.words.callIt("mac.cloud_sign_in_again")) }
         lines.append(shop.lastSavedLabel)
         lines.append(shop.words.callIt("mac.book") + " " + shop.bookFileName)
         lines.append(shop.words.callIt("mac.sync_auto_why"))
@@ -519,6 +521,9 @@ private struct Provenance: View {
                 .onTapGesture {
                     // The cloud is the owner's (`cloud` in lib/rbac.js).
                     guard shop.cloudConnected, shop.lockAllows("cloud", "edit") else { return }
+                    // Refused sign-in (a 401): straight to Settings › Khayt
+                    // Cloud, where Sign in is (cloud #256).
+                    if shop.cloudNeedsSignIn { shop.openCloudSettings(); return }
                     if shop.cloudUnlocked { shop.checkingCloud = true } else { shop.signingIntoCloud = true }
                 }
                 .contextMenu {

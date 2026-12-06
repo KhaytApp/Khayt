@@ -1,0 +1,1 @@
+- Forgot your sync passphrase? Settings › Khayt Cloud now has "Use your recovery key": the key you saved at sign-up opens your data and you choose a new sync passphrase. Your data in the cloud is unchanged and the recovery key keeps working.

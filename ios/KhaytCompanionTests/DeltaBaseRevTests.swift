@@ -125,7 +125,7 @@ final class DeltaBaseRevTests: XCTestCase {
         let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "KhaytCompanion/Services/KhaytAPIClient.swift"), encoding: .utf8)
         let send = try XCTUnwrap(src.range(of: "func sendPendingChanges(staleRound:"))
-        let body = String(src[send.lowerBound...].prefix(1500))
+        let body = String(src[send.lowerBound...].prefix(4000))
         XCTAssertTrue(body.contains("Self.deltaBody(outbox, baseRevs: baseRevs)"), body)
         // The body is the wire with its bases, plus `handlesStale` (#3017).
         let made = try XCTUnwrap(src.range(of: "static func deltaBody("))

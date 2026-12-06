@@ -150,6 +150,9 @@ test('the server draws the page and the notices from the module', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'lib', 'lan-server.js'), 'utf8');
   assert.ok(src.includes('LanOrderPage.trackingPage(order, store)'));
   assert.ok(src.includes("LanOrderPage.notice('invalid_tracking_link')"));
-  assert.ok(src.includes("LanOrderPage.notice('order_not_found')"));
+  // A missing order answers as a wrong link (desktop audit item 9): the not-found notice stays in the
+  // module for anything else that wants it, but the server no longer says which ids exist.
+  assert.ok(!src.includes("LanOrderPage.notice('order_not_found')"));
+  assert.ok(src.includes("LanOrderPage.notice('invalid_tracking_link')"));
   assert.ok(!src.includes('<title>Order Status — '), 'an inline copy of the tracking page is back in the server');
 });

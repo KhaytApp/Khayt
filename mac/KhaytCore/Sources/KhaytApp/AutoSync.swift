@@ -104,5 +104,10 @@ enum AutoSync {
         case waiting
         /// The last attempt failed, and it will be tried again.
         case failing(String)
+        /// Khayt Cloud no longer accepts this shop's sign-in (a 401: the token
+        /// was reset, by a password reset or a rotation). NOT tried again:
+        /// every try would be refused the same way. The shop's changes stay
+        /// in the book and go up after it signs in again.
+        case needsSignIn
     }
 }

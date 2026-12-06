@@ -160,7 +160,8 @@ test('the desktop screens (Figma 220:151): job page line and actions, Orders fla
   assert.match(jp, /data-jp="pav-refund">\$\{escapeHtml\(t\('jp\.pav_refund'\)\)\}/);
   assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ openReinvoiceAfterVoid\(openId\); return; \}/);
   assert.match(jp, /global\.duplicateOrder\(id\);/, 'New invoice: a fresh job from the same customer and parts');
-  assert.match(jp, /OP\.recordRefundAfterVoid\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}, global\.printLog \|\| \[\], \{ settings: global\.settings \}\)/);
+  // recordRefund hands a voided or credited job to recordRefundAfterVoid (paidAfterVoid, as before).
+  assert.match(jp, /OP\.recordRefund\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}, global\.printLog \|\| \[\], \{ settings: global\.settings, orders: global\.printLog \|\| \[\] \}\)/);
   assert.doesNotMatch(jp.slice(jp.indexOf('function openRefundAfterVoid'), jp.indexOf("document.addEventListener('click'", jp.indexOf('function openRefundAfterVoid'))), /hubAPI|fetch\(|refundPayment|bnpl/i, 'records only: no provider, no money moved');
   const logs = r('renderer/logs.js');
   assert.match(logs, /if \(logPayFilter === 'after_void'\) \{ if \(!\(globalThis\.KhaytOrderPayment && KhaytOrderPayment\.owedBackOf\(log, printLog\) > 0\)\) return false; \}/);

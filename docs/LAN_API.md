@@ -86,6 +86,10 @@ Authorization: Bearer khayt_<random>
 - `GET /api/status`
 - `GET /order/:id` (customer portal)
 - Quote approval, intake (separate intake PIN/token), webhooks, static PWA assets
+- **Desktop (Dec 2026):** these customer pages answer an order that does not exist exactly as they
+  answer a wrong link: `/order/:id`, `/order/:id/quote` and `POST /order/:id/approve` give the same
+  **403** "invalid link" page either way, so nobody on the network can tell which ids exist. A quote
+  reached at `/order/:id` is redirected to its page only with its own link (`?token=`, carried along).
 - **Mac only (Oct 2026):** `POST /api/intake/estimate` also accepts the
   **owner PIN** (`x-khayt-pin`), so the shop's own phone can price a file a
   customer sent it. Without a PIN it is decided exactly as before (intake
