@@ -182,6 +182,7 @@ function buildAttentionBar(attn, machineCount) {
       return t('dash.attn_nozzle', { name: a.name }) || `${a.name}: nozzle due for replacement`;
     }
     if (a.kind === 'portal_mismatch') return t('dash.attn_mismatch', { name: a.name || a.id, paid: a.paidIn, job: a.currency || '?' });
+    if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };
 
@@ -269,6 +270,9 @@ function renderDashboard() {
       nozzleWear: (m) => KhaytNozzleWear.nozzleWear(printLog, m, settings),
       // Online payments left unrecorded for a currency mismatch: said until they are recorded.
       portalMismatch: portalMismatchesOf(dashOrders),
+      // Customer pages the cloud refused (#3054 review): said where the owner looks, not only on the job.
+      portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
+        ? KhaytPortalRefresh.pagesNotUpdated(dashOrders) : [],
     })
     : null;
 
@@ -1124,6 +1128,9 @@ function renderMaterialUsageChart() {
         now: Date.now(),
         nozzleWear: (m) => KhaytNozzleWear.nozzleWear(scopedOrders, m, settings),
         portalMismatch: portalMismatchesOf(scopedOrders),
+        // As the full render passes it: without it a telemetry refresh dropped the item (#3054 re-check).
+        portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
+          ? KhaytPortalRefresh.pagesNotUpdated(scopedOrders) : [],
       });
       bar.outerHTML = buildAttentionBar(next, scopedMachines.length);
     }

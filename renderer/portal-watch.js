@@ -71,6 +71,9 @@ async function republishExpiredQuotes(today) {
     today || (typeof localDateStr === 'function' ? localDateStr() : ''));
   let done = 0;
   for (const o of due) {
+    // Through the SAME backoff as any republish (#3054 review): a quote already owed a retry waits for
+    // its turn in retryOwedRepublishes, and one the cloud refused (given up) is not asked again here.
+    if (o.portalRepublishOwed === true || o.portalRepublishGaveUp === true) continue;
     // Stamped ONLY when the cloud took it (#3049 review): a failed or skipped publish is tried again
     // on the next look, never marked done.
     if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
@@ -85,11 +88,25 @@ async function republishExpiredQuotes(today) {
  * A republish that FAILED (`portalRepublishOwed`, set by republishPortalIfPublished) is tried again on
  * each portal look until it goes through or there is nothing left to publish.
  */
-async function retryOwedRepublishes() {
+async function retryOwedRepublishes(now) {
   if (typeof republishPortalIfPublished !== 'function') return 0;
-  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.portalRepublishOwed === true);
+  const at = typeof now === 'number' ? now : Date.now();
+  const due = (o) => (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.republishDue)
+    ? KhaytPortalRefresh.republishDue(o, at) : o.portalRepublishOwed === true;
+  // Only those whose wait is over (lib/portal-refresh.js republishDue): a refusing cloud is not asked
+  // on every look.
+  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && due(o));
   let done = 0;
-  for (const o of owed) if ((await republishPortalIfPublished(o.id)) === 'published') done++;
+  for (const o of owed) {
+    if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
+    done++;
+    // A quote past its last day that went through here is its expiry republish too.
+    if (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.expiredQuotesToRepublish
+      && KhaytPortalRefresh.expiredQuotesToRepublish([o], typeof localDateStr === 'function' ? localDateStr() : '').length) {
+      o.portalExpiryPublished = o.quoteExpiresAt;
+      if (typeof saveAll === 'function') saveAll();
+    }
+  }
   return done;
 }
 
@@ -106,7 +123,7 @@ async function checkPortalNow(opts) {
   try {
     // Inside the minute gap and the busy flag, like the look itself: a cloud that is down is not
     // asked again on every window focus. Failed republishes first, then quotes that just expired.
-    await retryOwedRepublishes();
+    await retryOwedRepublishes(now);
     await republishExpiredQuotes();
     const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
     if (!waiting.length) return;

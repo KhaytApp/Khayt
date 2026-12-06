@@ -1407,9 +1407,18 @@ function republishPortalIfPublished(orderId) {
     ],
     now: Date.now(),
   });
+  // Assign a lib/portal-refresh.js answer onto the job (undefined = remove), and save when it moved.
+  const settle = (fields) => {
+    let moved = false;
+    for (const [k, v] of Object.entries(fields)) {
+      if (v === undefined) { if (k in order) { delete order[k]; moved = true; } }
+      else if (order[k] !== v) { order[k] = v; moved = true; }
+    }
+    if (moved) saveAll();
+  };
   if (!req) {
     // Nothing to publish now (unpublished, cloud off): nothing is owed either.
-    if (order.portalRepublishOwed) { delete order.portalRepublishOwed; saveAll(); }
+    settle(KhaytPortalRefresh.republishSettled());
     return Promise.resolve('skipped');
   }
   const c = settings.cloud || {};
@@ -1417,14 +1426,16 @@ function republishPortalIfPublished(orderId) {
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
     customerEmail: req.customerEmail, intakeId: req.intakeId, due: req.due,
-  })).then((r) => (r && r.ok ? 'published' : Promise.reject(new Error((r && r.error) || 'publish failed'))))
+  })).then((r) => (r && r.ok ? 'published' : Promise.reject(Object.assign(new Error((r && r.error) || 'publish failed'), { status: r && r.status }))))
     .then(() => {
-      if (order.portalRepublishOwed) { delete order.portalRepublishOwed; saveAll(); }
+      settle(KhaytPortalRefresh.republishSettled());
       return 'published';
     })
     .catch((e) => {
       console.error('portal auto-refresh:', e);
-      if (!order.portalRepublishOwed) { order.portalRepublishOwed = true; saveAll(); }
+      // Retried later with a growing wait; refused (4xx) five times running, it stops and the job
+      // page says the customer's page was not updated (lib/portal-refresh.js republishFailed).
+      settle(KhaytPortalRefresh.republishFailed(order, { status: e && e.status, now: Date.now() }));
       return 'failed';
     });
 }
@@ -1581,7 +1592,10 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
-  order.cloudPublished = true; saveAll(); // track so status changes auto-refresh the link
+  order.cloudPublished = true;
+  // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
+  for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
+  saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);
   let qrHtml = '';
