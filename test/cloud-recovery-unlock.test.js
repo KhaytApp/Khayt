@@ -148,3 +148,15 @@ test('window: the way in, the dialog, and every string in all nine languages', (
     for (const k of keys) assert.ok(fn.includes(`'${k}'`) || s.includes(`t('${k}')`), `${k} used`);
   }
 });
+
+test('the keyset version for If-Match: the ETag, then body.version (khayt-cloud #258), then updatedAt; none is null', () => {
+  const V = cloudClient.keysetVersionOf;
+  assert.equal(V({ etag: 'W/"abc"', body: { version: 7, updatedAt: 'x' } }), 'abc');
+  assert.equal(V({ etag: null, body: { version: 7, updatedAt: '2026-12-06T10:00:00Z' } }), '7');
+  assert.equal(V({ body: { version: 'v12' } }), 'v12');
+  assert.equal(V({ body: { updatedAt: '2026-12-06T10:00:00Z' } }), '2026-12-06T10:00:00Z');
+  assert.equal(V({ body: { updated_at: 1765015200 } }), '1765015200');
+  assert.equal(V({ body: { version: '', updatedAt: null } }), null);
+  assert.equal(V({ body: {} }), null);
+  assert.equal(V(null), null);
+});

@@ -72,7 +72,7 @@ test('requiredScope maps path + method to the needed scope', () => {
   assert.equal(T.requiredScope('/v1/inventory', 'GET'), 'inventory:read');
   assert.equal(T.requiredScope('/v1/inventory/SP-1', 'DELETE'), 'inventory:write');
   assert.equal(T.requiredScope('/v1/machines', 'GET'), 'machines:read');
-  assert.equal(T.requiredScope('/v1/machines', 'POST'), 'machines:read', 'no machine writes over the API');
+  assert.equal(T.requiredScope('/v1/machines', 'POST'), 'machines:write', 'no machine writes over the API: a scope no token can hold');
   assert.equal(T.requiredScope('/v1/status', 'GET'), null, 'public status needs no scope');
 });
 
