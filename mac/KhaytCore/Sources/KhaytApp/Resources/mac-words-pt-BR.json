@@ -4599,5 +4599,13 @@
  "portalq.same": "Mesmo pagamento",
  "portalq.same_done": "Anotado: os {amount} do portal são o pagamento já registado a {day}. Nada foi acrescentado.",
  "portalq.waiting_n": "{n} pagamentos do portal precisam de resposta: o mesmo já registado, ou outro?",
- "portalq.waiting_n_one": "{n} pagamento do portal precisa de resposta: o mesmo já registado, ou outro?"
+ "portalq.waiting_n_one": "{n} pagamento do portal precisa de resposta: o mesmo já registado, ou outro?",
+ "mac.cloud_sign_in_again": "O Khayt Cloud precisa que você entre novamente. Suas alterações estão guardadas e serão sincronizadas depois.",
+ "mac.cloud_err_not_connected": "Este livro não está conectado ao Khayt Cloud.",
+ "mac.cloud_err_bad_address": "{url} não é um endereço ao qual este app se conecta.",
+ "mac.cloud_err_no_store_yet": "O Khayt Cloud ainda não tem nada desta oficina: nada foi enviado a ele.",
+ "mac.cloud_err_malformed": "A resposta do Khayt Cloud não veio no formato que este app espera: {what}",
+ "mac.cloud_err_no_base": "O Khayt Cloud enviou alterações, mas nenhum livro onde aplicá-las, então nada foi aplicado.",
+ "mac.cloud_err_answered": "O Khayt Cloud respondeu {code}{body}",
+ "mac.sync_sign_in": "Entre novamente"
 }

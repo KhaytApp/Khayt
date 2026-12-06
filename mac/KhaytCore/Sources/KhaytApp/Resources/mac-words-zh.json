@@ -4599,5 +4599,13 @@
  "portalq.same": "同一笔付款",
  "portalq.same_done": "已备注：来自门户的 {amount} 就是 {day} 已记录的那笔付款。没有新增任何金额。",
  "portalq.waiting_n": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？",
- "portalq.waiting_n_one": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？"
+ "portalq.waiting_n_one": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？",
+ "mac.cloud_sign_in_again": "Khayt Cloud 需要你重新登录。你的更改已保留，登录后会同步。",
+ "mac.cloud_err_not_connected": "此账本未连接到 Khayt Cloud。",
+ "mac.cloud_err_bad_address": "{url} 不是此应用会连接的地址。",
+ "mac.cloud_err_no_store_yet": "Khayt Cloud 中还没有此店铺的数据：尚未发送任何内容。",
+ "mac.cloud_err_malformed": "Khayt Cloud 的回复格式与此应用的预期不符：{what}",
+ "mac.cloud_err_no_base": "Khayt Cloud 发送了更改，但没有可应用的账本，因此未应用任何内容。",
+ "mac.cloud_err_answered": "Khayt Cloud 返回 {code}{body}",
+ "mac.sync_sign_in": "请重新登录"
 }

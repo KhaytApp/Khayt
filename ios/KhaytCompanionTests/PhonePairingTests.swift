@@ -270,6 +270,7 @@ final class PhonePairingTests: XCTestCase {
     }
 
     override func tearDown() {
+        SyncGuardDefaults.reset()
         guard let saved else { return }
         let s = ConnectionSettings()
         s.host = saved.host; s.port = saved.port; s.pin = saved.pin; s.isPaired = saved.paired; s.isSampleShop = saved.sample

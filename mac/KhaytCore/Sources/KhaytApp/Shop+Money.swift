@@ -660,6 +660,9 @@ extension Shop {
             // the difference between "this needs you when you have a moment"
             // and "this has failed".
             (words.callIt("mac.sync_retrying"), "exclamationmark.icloud", .attention)
+        case .needsSignIn:
+            // Not "trying again": nothing is, until the shop signs in.
+            (words.callIt("mac.sync_sign_in"), "person.crop.circle.badge.exclamationmark", .attention)
         }
     }
 
