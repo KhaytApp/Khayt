@@ -24,10 +24,12 @@ files=$(cat)
 full=false
 reason="no risky path, no full-ci label"
 risky='^(mac/KhaytCore/Sources/KhaytCore/|ios/|\.github/workflows/|mac/KhaytCore/Package\.(swift|resolved)$)'
-# The synced copies of lib/ are NOT risky by themselves (Dev Hub, Dec 1): they
-# change with almost every lib PR, and an unsynced one is DRIFT above; the
-# queue guards the rest.
-considered=$(grep -v '^mac/KhaytCore/Sources/KhaytCore/JS/' <<< "$files" || true)
+# The synced copies of lib/ ARE risky now (Dev Hub, Dec 7, the #3097 money review):
+# a lib rule change reaches the Mac only through its JS/ copy, and Mac tests that
+# were skipped on such a PR let a Swift caller of a changed rule (clearPayment
+# without the book) reach review untested. The Dec 1 exemption is withdrawn; the
+# queue still runs them on every entry either way.
+considered="$files"
 
 if [ "${FULL_LABEL:-false}" = "true" ]; then
   full=true; reason="label full-ci"

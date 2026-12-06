@@ -1367,6 +1367,13 @@ function openPaymentModal(orderId) {
   if (!(+order.paidAmount > 0) && typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.manualCap) {
     draft.paidAmount = Math.min(draft.paidAmount, KhaytOrderPayment.manualCap(order, { settings, orders: printLog }).cap);
   }
+  // The box is what the customer paid IN ALL: the job's paid plus what is kept as owed back (every
+  // overpaid receipt, the portal's too), so a plain re-save keeps it and only lowering takes it back
+  // (lib/order-payment.js recordPayment, the keep-excess rule).
+  const keptBack = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidIn) ? KhaytOrderPayment.overpaidIn(order) : 0;
+  if (keptBack > 0 && +order.paidAmount > 0) {
+    draft.paidAmount = Math.round((+order.paidAmount + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+  }
 
   const methodOptions = ['cash','mada','transfer','stcpay','applepay','visa','other']
     .map(m => `<option value="${m}" ${draft.paymentMethod === m ? 'selected' : ''}>${escapeHtml(t('pay.method.' + m))}</option>`)
@@ -1384,6 +1391,7 @@ function openPaymentModal(orderId) {
     const giftCredit = +order.giftCardDiscount || 0;
     const owed = outstandingAmount();
     return `
+      ${keptBack > 0 ? `<p class="pay-kept-back" style="font-size:12px;color:var(--text-muted);margin:8px 0 0;">${escapeHtml(t('pay.kept_line', { kept: fmtPay(keptBack) }))}</p>` : ''}
       ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
       <p class="pay-outstanding" style="font-size:12px;color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
         ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPay(owed)}</strong>
@@ -1426,32 +1434,30 @@ function openPaymentModal(orderId) {
     const P = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment : null;
     if (!box || !P || !P.manualCap) return;
     const m = P.manualCap(order, { settings, orders: printLog });
-    const over = !order.voidedAt && !order.creditedAt && draft.paidAmount - m.paidBefore > m.owedNow + 0.0005;
-    box.hidden = !over;
+    const half = 0.5 / Math.pow(10, payDigits);
+    const live = !order.voidedAt && !order.creditedAt;
+    // Above the cap AND above what is kept: new money over the bill (the keep button).
+    // Above the cap but below cap + kept: refused (below_kept): lower to the cap, or keep the total.
+    const rest = Math.round((draft.paidAmount - m.cap - keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+    const over = live && draft.paidAmount > m.cap + half && rest >= half;
+    const between = live && draft.paidAmount > m.cap + half && rest <= -half;
+    box.hidden = !(over || between);
     if (over) {
-      // What is typed above the cap AND above what this sheet already kept as owed back (the lib's rule).
-      const kept = keptOwedBack();
-      const rest = Math.round((draft.paidAmount - m.cap - kept) * 1000) / 1000;
       box.innerHTML = `<b>${escapeHtml(t('pay.over_owed_head', { cap: fmtPay(m.cap) }))}</b>`
         + `<span>${escapeHtml(t('pay.over_owed_sub', { cap: fmtPay(m.cap) }))}</span>`
-        // The second way out (Dev Hub, Dec 7): record the cap and keep the rest as owed back, to refund
-        // or carry from the job page. Only when there IS something new to keep.
-        + (rest > 0.0005 ? `<button type="button" class="btn small" id="_payKeepExcess" style="margin-top:8px;align-self:flex-start;">${escapeHtml(t('pay.keep_excess', { cap: fmtPay(m.cap), rest: fmtPay(rest) }))}</button>` : '');
+        // The second way out (Dev Hub, Dec 7; Figma 229:151): record the cap and keep the rest as owed back.
+        + `<button type="button" class="btn small" id="_payKeepExcess" style="margin-top:8px;align-self:flex-start;">${escapeHtml(t('pay.keep_excess', { cap: fmtPay(m.cap), rest: fmtPay(rest) }))}</button>`;
       box.querySelector('#_payKeepExcess')?.addEventListener('click', (e) => {
         // Through the sheet's own Save, which allows one save at a time.
         e.currentTarget.disabled = true;
         draft.keepExcess = true;
         if (save) { save.disabled = false; save.click(); }
       });
+    } else if (between) {
+      box.innerHTML = `<b>${escapeHtml(t('pay.below_kept_head', { kept: fmtPay(keptBack) }))}</b>`
+        + `<span>${escapeHtml(t('pay.below_kept_sub', { total: fmtPay(m.cap + keptBack), cap: fmtPay(m.cap) }))}</span>`;
     }
-    if (save) save.disabled = over;
-  }
-  /** What this sheet has already kept above the bill on this job (`manual:` overpaid receipts). */
-  function keptOwedBack() {
-    const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
-    return (op && Array.isArray(op.receipts) ? op.receipts : [])
-      .filter((r) => r && String(r.key || '').startsWith('manual:'))
-      .reduce((sum, r) => sum + (+r.amount || 0), 0);
+    if (save) save.disabled = over || between;
   }
   // ONE key for this sheet: saving it twice keeps the excess once (the lib dedupes on it).
   const sheetKey = 'manual:' + ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -1509,12 +1515,17 @@ function openPaymentModal(orderId) {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
         paidAt: draft.paidAt,
-        key: sheetKey,
+        // One key per sheet AND figure: the same figure saved twice keeps once; another figure is its own.
+        key: `${sheetKey}:${draft.paidAmount}`,
         // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
         // less what a carry covers. The sheet's second button asks to keep the rest as owed back
         // (keepExcessAsOwedBack, Dec 7); this app keeps overpaid money (overpaidWrites).
       }, { today: localDateStr(), settings, orders: printLog, refuseOverCap: true,
         keepExcessAsOwedBack: draft.keepExcess === true, overpaidWrites: true });
+      if (out.refused === 'below_kept') {
+        toast(t('pay.below_kept_head', { kept: fmtPay(out.kept) }), 'error', 12000);
+        return false;
+      }
       if (out.refused === 'over_owed' || out.refused === 'no_key') {
         draft.keepExcess = false;
         toast(t('pay.over_owed', { cap: fmtPay(out.cap) }), 'error', 12000);

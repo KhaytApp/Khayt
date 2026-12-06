@@ -1673,12 +1673,17 @@ extension Shop {
     /// plan with rows marked collected (`lib/order-payment.js` says why), and
     /// the sentence tells the shop to untick them first.
     func clearPayment(_ id: Order.ID) async {
-        let wrote = await writeToOneOrder(id, named: words.callIt("mac.clear_payment"), as: .person("invoicing", "edit")) { order, engine, _ in
-            let out = try await engine.clearPayment(order: order)
+        let wrote = await writeToOneOrder(id, named: words.callIt("mac.clear_payment"), as: .person("invoicing", "edit")) { order, engine, root in
+            // The book: a kept excess that was carried to another job is never deleted (#3097 review).
+            let out = try await engine.clearPayment(order: order, orders: Self.rows(root, "printLog"))
             // A voided or credited invoice (#2981 read): what was paid there
             // is owed back, so clearing it would erase that debt.
             if out.refused == "voided" {
                 throw MoveRefused(sentence: self.words.callIt("pay.clear_voided"))
+            }
+            // Part of what the job kept above its bill as owed back was refunded or carried (#3097).
+            if out.refused == "owed_back_moved" {
+                throw MoveRefused(sentence: self.words.callIt("pay.clear_owed_back_moved"))
             }
             if out.refused != nil {
                 throw MoveRefused(sentence: self.words.callIt("pay.clear_plan_first"))
