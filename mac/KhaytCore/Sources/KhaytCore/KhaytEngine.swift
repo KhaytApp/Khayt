@@ -11803,6 +11803,11 @@ public actor KhaytEngine {
         /// The money came in on a voided or credited invoice: recorded, and
         /// the job flagged `paidAfterVoid` for a refund or a new invoice.
         public var paidAfterVoid: Bool? = nil
+        /// Received above what the job owed and kept as OWED BACK
+        /// (`order.overpaid`, #3055). Only with `overpaidWrites`; else 0.
+        public var overpaid: Double? = nil
+        /// A `currency_mismatch` already said for this same payment.
+        public var `repeat`: Bool? = nil
 
         /// The book changed: anything but `none` and `already`.
         public var changesTheJob: Bool { outcome != "none" && outcome != "already" }
@@ -11820,32 +11825,49 @@ public actor KhaytEngine {
         public let amount: Double
         public let currency: String
         public let order: JSONValue
+        /// Why not (#3055): `already_refunded` — the excess was refunded or
+        /// carried onto another job, so undo that first. Nil when it went.
+        public var refused: String? = nil
     }
 
+    /// `orders`: the whole book. An undo whose overpaid money was carried onto
+    /// another job is refused, and only the book can say it was.
     public func portalUndoPayment(order: JSONValue, key: String, settings: [String: JSONValue],
-                                  now: Date = Date()) throws -> PortalUndo {
+                                  now: Date = Date(), orders: [JSONValue] = []) throws -> PortalUndo {
         try runtime.call2("""
             (function () {
-              var order = ARG0, ctx = { settings: ARG2 || {}, now: ARG3 };
+              var order = ARG0, ctx = { settings: ARG2 || {}, now: ARG3, orders: ARG4 || [] };
               var r = KhaytPortalOwner.undoPortalPayment(order, ARG1, ctx);
               return { ok: !!r.ok, amount: r.amount || 0,
-                currency: KhaytOrderMoney.orderCurrency(order, ctx), order: order };
+                currency: KhaytOrderMoney.orderCurrency(order, ctx), order: order,
+                refused: r.refused || null };
             })()
             """,
-            [order, .string(key), .object(settings), .string(ISO8601DateFormatter().string(from: now))],
+            [order, .string(key), .object(settings), .string(ISO8601DateFormatter().string(from: now)),
+             .array(orders)],
             as: PortalUndo.self)
     }
+
+    // Mismatched-currency payments still waiting, and dismissing one, are
+    // native: `PortalMismatches.unresolved` / `.dismiss` (no engine crossing).
 
     /// `another` (payments design rev 3, R1): a PERSON said this is another
     /// payment, not the one already typed in (`PortalPaymentQuestion`), so the
     /// 3-day same-amount skip does not apply. Passed only as the boolean true.
+    ///
+    /// `orders`: the whole book, for what the job owes now (a carry onto it
+    /// counts). `overpaidWrites`: keep money above the bill as OWED BACK
+    /// (`order.overpaid`, #3055) and record nothing for a payment in another
+    /// currency. Off, the lib behaves exactly as before the rule existed.
     public func portalRecordPayment(items: JSONValue, pubToken: String, order: JSONValue,
                                     today: String, settings: [String: JSONValue],
-                                    clients: [JSONValue], another: Bool = false) throws -> PortalPayment {
+                                    clients: [JSONValue], another: Bool = false,
+                                    orders: [JSONValue] = [], overpaidWrites: Bool = false) throws -> PortalPayment {
         try runtime.call2("""
             (function () {
               var order = ARG2;
-              var ctx = { today: ARG3, settings: ARG4 || {}, clients: ARG5 || [], another: ARG6 === true };
+              var ctx = { today: ARG3, settings: ARG4 || {}, clients: ARG5 || [], another: ARG6 === true,
+                          orders: ARG7 || [], overpaidWrites: ARG8 === true };
               var r = KhaytPortalOwner.recordPortalPayment(ARG0, ARG1, order, ctx);
               var webhookEffects = [];
               (r.effects || []).forEach(function (e) {
@@ -11858,10 +11880,12 @@ public actor KhaytEngine {
                 currency: KhaytOrderMoney.orderCurrency(order, ctx),
                 order: order, effects: (r.effects || []).map(function (e) { return e.type; }),
                 webhookEffects: webhookEffects,
-                paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }) };
+                paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
+                overpaid: r.overpaid || 0, repeat: !!r.repeat };
             })()
             """,
-            [items, .string(pubToken), order, .string(today), .object(settings), .array(clients), .bool(another)],
+            [items, .string(pubToken), order, .string(today), .object(settings), .array(clients), .bool(another),
+             .array(orders), .bool(overpaidWrites)],
             as: PortalPayment.self)
     }
 
