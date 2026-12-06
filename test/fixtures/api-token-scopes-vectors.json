@@ -1,0 +1,246 @@
+{
+  "about": "lib/api-token-scopes.js requiredScope(path, method) and hasScope, for the desktop and Mac LAN servers. Written by scripts/write-api-token-scopes-vectors.js; do not edit by hand. `required: null` means no token scope: the request falls through to the PIN check. `allowed[token]` is whether a token with those scopes passes the scope check (null where no scope applies). machines:write is not grantable (not in SCOPES), so no token writes machines.",
+  "grantable": [
+    "orders:read",
+    "orders:write",
+    "clients:read",
+    "clients:write",
+    "inventory:read",
+    "inventory:write",
+    "machines:read"
+  ],
+  "tokens": {
+    "readAll": [
+      "orders:read",
+      "clients:read",
+      "inventory:read",
+      "machines:read"
+    ],
+    "writeAll": [
+      "orders:read",
+      "orders:write",
+      "clients:read",
+      "clients:write",
+      "inventory:read",
+      "inventory:write",
+      "machines:read"
+    ],
+    "machinesRead": [
+      "machines:read"
+    ],
+    "ordersWrite": [
+      "orders:write"
+    ]
+  },
+  "vectors": [
+    {
+      "path": "/v1/orders",
+      "method": "GET",
+      "required": "orders:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/orders",
+      "method": "POST",
+      "required": "orders:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": true
+      }
+    },
+    {
+      "path": "/v1/orders/ord-1",
+      "method": "PATCH",
+      "required": "orders:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": true
+      }
+    },
+    {
+      "path": "/v1/orders/ord-1",
+      "method": "DELETE",
+      "required": "orders:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": true
+      }
+    },
+    {
+      "path": "/v1/queue",
+      "method": "GET",
+      "required": "orders:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/clients",
+      "method": "GET",
+      "required": "clients:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/clients",
+      "method": "POST",
+      "required": "clients:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/waiting-list",
+      "method": "POST",
+      "required": "clients:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/inventory/inv-1",
+      "method": "PUT",
+      "required": "inventory:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/inventory",
+      "method": "get",
+      "required": "inventory:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/machines",
+      "method": "GET",
+      "required": "machines:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": true,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/machines/live",
+      "method": "GET",
+      "required": "machines:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": true,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/machines/m-1/history",
+      "method": "GET",
+      "required": "machines:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": true,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/machines/care/m-1/done",
+      "method": "POST",
+      "required": "machines:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/machines/care/m-1/defer",
+      "method": "POST",
+      "required": "machines:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/machines/m-1",
+      "method": "PATCH",
+      "required": "machines:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/machines/m-1",
+      "method": "DELETE",
+      "required": "machines:write",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/expense",
+      "method": "POST",
+      "required": null,
+      "allowed": {
+        "readAll": null,
+        "writeAll": null,
+        "machinesRead": null,
+        "ordersWrite": null
+      }
+    },
+    {
+      "path": "/v1/status",
+      "method": "GET",
+      "required": null,
+      "allowed": {
+        "readAll": null,
+        "writeAll": null,
+        "machinesRead": null,
+        "ordersWrite": null
+      }
+    }
+  ]
+}
