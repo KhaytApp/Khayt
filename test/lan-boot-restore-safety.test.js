@@ -42,9 +42,31 @@ test('a LAN order event sent before the window listens is held, then handed over
   assert.deepEqual(got, ['J1', 'J2'], 'held, then handed over in order');
   handlers['lan-order-created']({}, { id: 'J3' });
   assert.deepEqual(got, ['J1', 'J2', 'J3'], 'and live after');
-  for (const k of ['onLanOrderUpdated', 'onLanWaitingUpdated', 'onLanSurveySubmitted', 'onLanKanbanAdvanced']) {
-    assert.match(read('preload.js'), new RegExp(`${k}:\\s*heldUntilHeard\\(`), k);
+  // Past the 200 held, the overflow is SAID: the window reads the book from disk before it saves.
+  assert.equal(api.lanEventsOverflowed(), false);
+  for (let i = 0; i < 201; i++) handlers['lan-spool-added']({}, { id: 'S' + i });
+  assert.equal(api.lanEventsOverflowed(), true);
+  const boot = read('renderer/app-boot.js');
+  assert.match(boot, /if \(window\.hubAPI\?\.lanEventsOverflowed\?\.\(\)\) \{\s*try \{\s*const fresh = await window\.hubAPI\.loadStore\(\);/);
+});
+
+test('EVERY lan-* channel main sends is held: one list, and a new channel not in it fails here', () => {
+  // Every lan-* channel sent to the window, wherever it is sent from (main, lib/, a REST emit).
+  const sources = ['main.js', ...fs.readdirSync(path.join(ROOT, 'lib')).filter((f) => f.endsWith('.js')).map((f) => 'lib/' + f),
+    ...fs.readdirSync(path.join(ROOT, 'lib/main')).filter((f) => f.endsWith('.js')).map((f) => 'lib/main/' + f)];
+  const sent = new Set();
+  for (const f of sources) {
+    const src = read(f);
+    for (const m of src.matchAll(/(?:\.send\(\s*|channel:\s*)['"](lan-[a-z-]+)['"]/g)) sent.add(m[1]);
   }
+  assert.ok(sent.size >= 15, `found ${sent.size}`);
+  const pre = read('preload.js');
+  const list = pre.slice(pre.indexOf('const LAN_EVENTS = {'), pre.indexOf('};', pre.indexOf('const LAN_EVENTS = {')));
+  for (const ch of sent) assert.ok(list.includes(`'${ch}'`), `${ch} is sent to the window but not in preload's LAN_EVENTS`);
+  // And none is subscribed any other way (a hand-written listener drops what comes before it).
+  assert.doesNotMatch(pre, /ipcRenderer\.on\('lan-/);
+  // The one nothing listened to: a phone's maintenance or supplier change is read back from disk.
+  assert.match(read('renderer/app-boot.js'), /window\.hubAPI\?\.onLanBookUpdated\?\.\(async \(payload\) => \{/);
 });
 
 /* ── 4 + 6. restore ──────────────────────────────────────────────────── */
@@ -102,9 +124,10 @@ test('the window is told what is replaced by what, and main keeps the pre-restor
   const main = read('main.js');
   assert.match(main, /restoreSnapshotToDisk\(parsed, \{ beforeReplace: \(book\) => \{ keptAs = writePreRestoreCopy\(book\); \} \}\)/);
   assert.match(main, /safeNames\.backupFileFor\('before-restore'/);
-  assert.match(main, /ipcMain\.handle\('hub:pre-restore-copy'/);
+  assert.match(main, /ipcMain\.handle\('hub:restore-snapshot', async \(event, snapshot\) => \{/);
+  assert.match(main, /why\.code = 'no_copy';/);
   const st = read('renderer/settings.js');
-  assert.match(st, /if \(!kept \|\| !kept\.ok\) \{ toast\(t\('set\.restore_no_copy'\)/, 'an import replaces nothing without its copy');
+  assert.match(st, /if \(!r \|\| !r\.ok\) \{ toast\(t\(r && r\.code === 'no_copy' \? 'set\.restore_no_copy' : errorKey\)/, 'nothing replaced without its copy, and said');
   assert.match(st, /confirmModal\(replaceCountsLine\(theirs\) \|\| t\('set\.restore_confirm'\)/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = read(`renderer/locales/${lang}.js`);
@@ -178,8 +201,80 @@ test('the LAN pages answer a missing order exactly as a wrong link', async () =>
     assert.match(ok.headers.get('location'), /^\/order\/Q1\/quote\?token=tok-real-quote-0001$/);
     const post = (id) => fetch(`http://127.0.0.1:${PORT}/order/${id}/approve?token=wrong`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"approve"}' }).then(async (x) => [x.status, await x.text()]);
     assert.deepEqual(await post('Q1'), await post('NOPE'), 'approve: missing = wrong link');
+    // The legacy form (POST /order/:id {action:"approve"}) too (#3078 review).
+    const legacy = (id) => fetch(`http://127.0.0.1:${PORT}/order/${id}?token=wrong`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"approve"}' }).then(async (x) => [x.status, await x.text()]);
+    const lMissing = await legacy('NOPE');
+    assert.equal(lMissing[0], 403);
+    assert.deepEqual(await legacy('Q1'), lMissing, 'legacy approve: missing = wrong link');
   } finally {
     await handlers.get('hub:stop-lan-server')?.(null, {});
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+/* ── #3078 review: every restore and import goes through main, and the window reads the disk ── */
+
+test('every restore and import: through main\'s chain, with counts, and no window save after', () => {
+  const st = read('renderer/settings.js');
+  // The window never replaces the book and saves it itself any more.
+  const fns = ['openRestoreBackupModal', 'openOffsiteRestoreModal', 'openRestorePointsModal', 'applyCloudSnapshotRestore', 'openCloudSnapshotsModal', 'importData'];
+  for (const fn of fns) {
+    const at = st.indexOf(`function ${fn}(`);
+    assert.ok(at > 0, fn);
+    const body = st.slice(at, st.indexOf('\n}\n', at));
+    assert.doesNotMatch(body, /saveAll\(\)/, `${fn} saves the window's copy`);
+    assert.doesNotMatch(body, /replaceStoreFromSnapshot\(/, `${fn} replaces the book in the window`);
+  }
+  // The cloud restore (in the cloud panel) too.
+  const cloud = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 2500);
+  assert.match(cloud, /restoreThroughMain\(withThisDevicesCloud\(r\.store, \{ lastServerRev: r\.rev \}\)\)/);
+  assert.match(cloud, /confirmModal\(replaceCountsLine\(bookCounts\(r\.store\)\)/);
+  assert.doesNotMatch(cloud.slice(0, cloud.indexOf('catch (e)')), /saveAll\(\)/);
+  // Counts before every confirm.
+  assert.match(st, /restorePointSummary\(b\.dataset\.f\)[\s\S]{0,200}replaceCountsLine\(theirs\)/);
+  assert.match(st, /offsiteSummary\(chosen\.value\)[\s\S]{0,200}replaceCountsLine\(theirs\)/);
+  assert.match(st, /replaceCountsLine\(bookCounts\(g\.store\)\)/);
+  assert.match(st, /replaceCountsLine\(bookCounts\(data\)\) \|\| t\('set\.import_confirm'\)/);
+  // After main wrote it, the window READS THE DISK, never saves its copy.
+  const show = st.slice(st.indexOf('async function showRestoredBook('), st.indexOf('\n}\n', st.indexOf('async function showRestoredBook(')));
+  assert.match(show, /const fresh = await window\.hubAPI\.loadStore\(\);/);
+  assert.doesNotMatch(show, /saveAll/);
+  // A bad import file is said, not an unhandled rejection.
+  const imp = st.slice(st.indexOf('async function importData('), st.indexOf('\n}\n', st.indexOf('async function importData(')));
+  assert.match(imp, /try \{\s*data = safeJsonParse\(await file\.text\(\)\);\s*\} catch \(e\) \{/);
+  const pre = read('preload.js');
+  assert.match(pre, /restoreSnapshot:\s*\(snapshot\) => ipcRenderer\.invoke\('hub:restore-snapshot', snapshot\)/);
+  assert.match(pre, /offsiteSummary:\s*\(name\) => ipcRenderer\.invoke\('hub:offsite-summary', name\)/);
+  assert.doesNotMatch(pre, /pre-restore-copy/);
+});
+
+test('hub:restore-snapshot restores through restoreSnapshotForWindow and says a missing copy', async () => {
+  // The handler, lifted out of main.js and run against a stub restoreSnapshotForWindow.
+  const main = read('main.js');
+  const at = main.indexOf("ipcMain.handle('hub:restore-snapshot'");
+  const src = main.slice(at, main.indexOf('\n});\n', at) + 4);
+  const got = {};
+  const handlers = {};
+  const run = (impl) => new Function('ipcMain', 'restoreSnapshotForWindow', src)({ handle: (n, f) => { handlers[n] = f; } }, impl);
+  run(async (snap, _ev, label) => { got.label = label; got.snap = snap; return '{"ok":1}'; });
+  assert.deepEqual(await handlers['hub:restore-snapshot']({}, { settings: {} }), { ok: true, json: '{"ok":1}' });
+  assert.equal(got.label, 'hub:restore-snapshot');
+  run(async (_s, _e, _l, why) => { why.code = 'no_copy'; return null; });
+  assert.deepEqual(await handlers['hub:restore-snapshot']({}, { settings: {} }), { ok: false, code: 'no_copy' });
+  assert.deepEqual(await handlers['hub:restore-snapshot']({}, null), { ok: false, code: 'refused' });
+  assert.deepEqual(await handlers['hub:restore-snapshot']({}, [1]), { ok: false, code: 'refused' });
+});
+
+test('notifications stay on for the app\'s own pages (the check handler answered yes before it existed)', () => {
+  const P = require('../lib/main/media-permission.js');
+  const own = 'file:///Applications/Khayt.app/renderer/index.html';
+  assert.equal(P.allowCheck('notifications', own, { requestingUrl: own }), true);
+  assert.equal(P.allowRequest('notifications', { requestingUrl: own }), true);
+  assert.equal(P.allowCheck('notifications', 'https://example.test', { requestingUrl: 'https://example.test/' }), false);
+  assert.equal(P.allowCheck('media', own, { requestingUrl: own, mediaType: 'audio' }), false, 'still never the microphone');
+});
+
+test('the legacy POST /order/:id answers a missing order exactly as a wrong link', () => {
+  const src = read('lib/lan-server.js');
+  assert.match(src, /if \(idx === -1 \|\| !verifyQuoteApprovalToken\(storeData\.printLog\[idx\], approvalTok\)\) \{/);
 });

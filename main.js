@@ -1321,7 +1321,7 @@ function writePreRestoreCopy(book) {
   return target.filename;
 }
 
-async function restoreSnapshotForWindow(parsed, event, label) {
+async function restoreSnapshotForWindow(parsed, event, label, why = {}) {
   let refused = [];
   if (typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION) {
     console.error(`${label}: the store on disk is from a newer ${FLAVOR_NAME}; not restoring over it`);
@@ -1362,7 +1362,7 @@ async function restoreSnapshotForWindow(parsed, event, label) {
   let r;
   try {
     r = await restoreSnapshotToDisk(parsed, { beforeReplace: (book) => { keptAs = writePreRestoreCopy(book); } });
-  } catch (e) { console.error(`${label}: no copy of the current book could be kept, so nothing was restored:`, e && e.message); return null; }
+  } catch (e) { why.code = 'no_copy'; console.error(`${label}: no copy of the current book could be kept, so nothing was restored:`, e && e.message); return null; }
   if (!r.ok) { console.error(`${label}:`, r.error); return null; }
   machineSecrets.forget();          // a printer's key may have changed with it
   _diskStoreVersion = typeof r.masked.version === 'number' ? r.masked.version : _diskStoreVersion;
@@ -1388,18 +1388,23 @@ ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
   catch (e) { return null; }
 });
 
-// An IMPORT replaces the book in the window, so the window asks for the same pre-restore copy
-// first, taken in the write chain from the book on disk. → { ok, keptAs } | { ok: false }.
-ipcMain.handle('hub:pre-restore-copy', async () => {
-  let keptAs = null;
-  try {
-    await updateStoreOnDisk((current) => { keptAs = writePreRestoreCopy(current); return current; });
-    return { ok: true, keptAs };
-  } catch (e) {
-    if (e && e.message === 'store_unreadable') return { ok: true, keptAs: null };   // nothing readable to keep
-    console.error('hub:pre-restore-copy:', e && e.message);
-    return { ok: false };
-  }
+// A restore point, counted the same way before it replaces the book.
+ipcMain.handle('hub:restore-point-summary', async (_e, filename) => {
+  const safe = path.join(restorePointsDir(), path.basename(String(filename || '')));
+  if (!fs.existsSync(safe)) return null;
+  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  catch (e) { return null; }
+});
+
+// A book the WINDOW holds (an import, a Khayt Cloud copy or snapshot) is restored here, in main's
+// write chain, exactly as a backup is: the role guard, the current book kept in Backups first, then
+// the write (#3078 review: these used to replace the book in the window and save it from there).
+// → { ok: true, json } | { ok: false, code: 'no_copy' | 'refused' }.
+ipcMain.handle('hub:restore-snapshot', async (event, snapshot) => {
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return { ok: false, code: 'refused' };
+  const why = {};
+  const json = await restoreSnapshotForWindow(snapshot, event, 'hub:restore-snapshot', why);
+  return json ? { ok: true, json } : { ok: false, code: why.code || 'refused' };
 });
 
 ipcMain.handle('hub:restore-backup', async (event, backupPath) => {
@@ -2835,6 +2840,8 @@ require('./lib/main/offsite-backup.js').registerOffsiteBackup({
   app, ipcMain, dialog, BrowserWindow,
   getDek: () => (cloudBackend ? cloudDek : null),
   readBookBytes: () => { try { return fs.readFileSync(dataFilePath()); } catch (_) { return null; } },
+  // Counted before it replaces the book (lib/book-summary.js): the lists' lengths, nothing else.
+  summarize: (bytes) => require('./lib/book-summary.js').summarize(safeJsonParse(Buffer.from(bytes).toString('utf8'))),
   // Only reached by hub:offsite-restore: restored on disk here, masked for the window.
   decryptForWindow: async (bytes, event) => {
     const parsed = safeJsonParse(Buffer.from(bytes).toString('utf8'));

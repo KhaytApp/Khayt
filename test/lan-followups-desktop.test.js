@@ -97,7 +97,8 @@ test('the window takes every LAN write it used to save over', () => {
       continue;
     }
     // The plain subscription, or the one that HOLDS events until the window listens (desktop audit item 3).
-    const m = preload.match(new RegExp(`(onLan[A-Za-z]+):\\s*(?:\\(\\(\\) => \\{[^\\n]*|heldUntilHeard\\()'${ch}'`));
+    // Since #3078 every lan-* channel is one entry in preload's LAN_EVENTS (held until the window listens).
+    const m = preload.match(new RegExp(`(onLan[A-Za-z]+):\\s*(?:\\(\\(\\) => \\{[^\\n]*|heldUntilHeard\\()?'${ch}'`));
     assert.ok(m, `${ch} reaches the window`);
     assert.match(boot, new RegExp(`hubAPI\\??\\.${m[1]}\\b`), `${ch} (${m[1]}) is taken by the window`);
   }
