@@ -20,6 +20,7 @@ final class ExpenseRefused409Tests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         StaleMac.reset()
+        SyncGuardDefaults.reset()
         CompanionBook.editsRefused = nil
         for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey, KhaytAPIClient.notSavedKey] { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.en)
