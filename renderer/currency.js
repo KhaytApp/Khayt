@@ -26,12 +26,12 @@
    * lie (#3069 review).
    */
   function fmtMoneyMinor(n, currencyCode) {
+    // The shared rule (lib/currencies.js formatMoney), which the Mac is held to by the same vectors.
     const L = (typeof globalThis !== 'undefined' && globalThis.KhaytCurrencies) || null;
     const code = currencyCode || global.settings?.currency || 'SAR';
-    const d = L && typeof L.minorDigits === 'function' ? L.minorDigits(code) : 2;
+    if (L && typeof L.formatMoney === 'function') return L.formatMoney(n, code);
     const cur = CURRENCIES[code] || { symbol: String(code), pos: 'after' };
-    const f = Math.pow(10, d);
-    const val = (Math.round((+n || 0) * f) / f).toFixed(d);
+    const val = (Math.round((+n || 0) * 100) / 100).toFixed(2);
     return cur.pos === 'before' ? `${cur.symbol} ${val}` : `${val} ${cur.symbol}`;
   }
 

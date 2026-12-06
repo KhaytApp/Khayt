@@ -1,0 +1,212 @@
+{
+  "about": "How a money figure is SHOWN: lib/currencies.js formatMoney(amount, code) (desktop fmtMoneyMinor). The currency's own minor digits (MINOR_DIGITS, else 2); ties half AWAY FROM ZERO on the decimal value as written (shift the decimal point in the text, round, shift back), not on the binary double; a leading minus, dropped when the figure rounds to zero; a dot for the decimal and NO grouping; the symbol before or after (CURRENCIES pos) with one U+0020 between. `en` and `ar` are the same: the figure is not translated. `arPrintedArabicDigits` is the same text with Arabic-Indic digits, which a shop may ask for on its printed documents. `amount: \"NaN\"` is NaN. Written by scripts/write-money-format-vectors.js; do not edit by hand.",
+  "vectors": [
+    {
+      "amount": 1150,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "1150.00 SAR",
+      "ar": "1150.00 SAR",
+      "arPrintedArabicDigits": "١١٥٠.٠٠ SAR",
+      "why": "riyals: two digits, the code after, no grouping"
+    },
+    {
+      "amount": 10.125,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "10.13 SAR",
+      "ar": "10.13 SAR",
+      "arPrintedArabicDigits": "١٠.١٣ SAR",
+      "why": "a TIE rounds half away from zero on the decimal written (10.125 × 100 is 1012.4999… as a double)"
+    },
+    {
+      "amount": 1150.625,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "1150.63 SAR",
+      "ar": "1150.63 SAR",
+      "arPrintedArabicDigits": "١١٥٠.٦٣ SAR",
+      "why": "a tie in a larger figure"
+    },
+    {
+      "amount": 2.675,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "2.68 SAR",
+      "ar": "2.68 SAR",
+      "arPrintedArabicDigits": "٢.٦٨ SAR",
+      "why": "a tie the double cannot hold exactly"
+    },
+    {
+      "amount": 1.005,
+      "currency": "USD",
+      "minorDigits": 2,
+      "en": "$ 1.01",
+      "ar": "$ 1.01",
+      "arPrintedArabicDigits": "$ ١.٠١",
+      "why": "dollars: the symbol before; a tie"
+    },
+    {
+      "amount": 10.124,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "10.12 SAR",
+      "ar": "10.12 SAR",
+      "arPrintedArabicDigits": "١٠.١٢ SAR",
+      "why": "below the tie rounds down"
+    },
+    {
+      "amount": -2.345,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "-2.35 SAR",
+      "ar": "-2.35 SAR",
+      "arPrintedArabicDigits": "-٢.٣٥ SAR",
+      "why": "a negative: the minus first, its tie away from zero"
+    },
+    {
+      "amount": -0.004,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "0.00 SAR",
+      "ar": "0.00 SAR",
+      "arPrintedArabicDigits": "٠.٠٠ SAR",
+      "why": "a negative that rounds to zero shows no minus"
+    },
+    {
+      "amount": 0,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "0.00 SAR",
+      "ar": "0.00 SAR",
+      "arPrintedArabicDigits": "٠.٠٠ SAR",
+      "why": "zero"
+    },
+    {
+      "amount": 0,
+      "currency": "USD",
+      "minorDigits": 2,
+      "en": "$ 0.00",
+      "ar": "$ 0.00",
+      "arPrintedArabicDigits": "$ ٠.٠٠",
+      "why": "zero, symbol before"
+    },
+    {
+      "amount": 10.125,
+      "currency": "KWD",
+      "minorDigits": 3,
+      "en": "10.125 KWD",
+      "ar": "10.125 KWD",
+      "arPrintedArabicDigits": "١٠.١٢٥ KWD",
+      "why": "Kuwaiti dinar: three digits, nothing rounded"
+    },
+    {
+      "amount": 12.3456,
+      "currency": "KWD",
+      "minorDigits": 3,
+      "en": "12.346 KWD",
+      "ar": "12.346 KWD",
+      "arPrintedArabicDigits": "١٢.٣٤٦ KWD",
+      "why": "dinar: the fourth digit rounds"
+    },
+    {
+      "amount": 0.0005,
+      "currency": "KWD",
+      "minorDigits": 3,
+      "en": "0.001 KWD",
+      "ar": "0.001 KWD",
+      "arPrintedArabicDigits": "٠.٠٠١ KWD",
+      "why": "dinar: a tie in the last fils"
+    },
+    {
+      "amount": 7.25,
+      "currency": "BHD",
+      "minorDigits": 3,
+      "en": "7.250 BHD",
+      "ar": "7.250 BHD",
+      "arPrintedArabicDigits": "٧.٢٥٠ BHD",
+      "why": "Bahraini dinar: three digits"
+    },
+    {
+      "amount": 3.1415,
+      "currency": "OMR",
+      "minorDigits": 3,
+      "en": "3.142 OMR",
+      "ar": "3.142 OMR",
+      "arPrintedArabicDigits": "٣.١٤٢ OMR",
+      "why": "Omani rial: three digits"
+    },
+    {
+      "amount": 12.5,
+      "currency": "JPY",
+      "minorDigits": 0,
+      "en": "¥ 13",
+      "ar": "¥ 13",
+      "arPrintedArabicDigits": "¥ ١٣",
+      "why": "yen: no minor digits, a tie up"
+    },
+    {
+      "amount": 1234567.891,
+      "currency": "JPY",
+      "minorDigits": 0,
+      "en": "¥ 1234568",
+      "ar": "¥ 1234568",
+      "arPrintedArabicDigits": "¥ ١٢٣٤٥٦٨",
+      "why": "yen: a large figure, no grouping"
+    },
+    {
+      "amount": 99.4,
+      "currency": "KRW",
+      "minorDigits": 0,
+      "en": "₩ 99",
+      "ar": "₩ 99",
+      "arPrintedArabicDigits": "₩ ٩٩",
+      "why": "won: no minor digits"
+    },
+    {
+      "amount": 1234567.5,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "1234567.50 SAR",
+      "ar": "1234567.50 SAR",
+      "arPrintedArabicDigits": "١٢٣٤٥٦٧.٥٠ SAR",
+      "why": "a large figure: no grouping separators"
+    },
+    {
+      "amount": 10000000,
+      "currency": "AED",
+      "minorDigits": 2,
+      "en": "10000000.00 AED",
+      "ar": "10000000.00 AED",
+      "arPrintedArabicDigits": "١٠٠٠٠٠٠٠.٠٠ AED",
+      "why": "ten million"
+    },
+    {
+      "amount": "12.5",
+      "currency": "KWD",
+      "minorDigits": 3,
+      "en": "12.500 KWD",
+      "ar": "12.500 KWD",
+      "arPrintedArabicDigits": "١٢.٥٠٠ KWD",
+      "why": "a figure stored as text reads the same"
+    },
+    {
+      "amount": "NaN",
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "0.00 SAR",
+      "ar": "0.00 SAR",
+      "arPrintedArabicDigits": "٠.٠٠ SAR",
+      "why": "not a number shows zero"
+    },
+    {
+      "amount": 1e-7,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "0.00 SAR",
+      "ar": "0.00 SAR",
+      "arPrintedArabicDigits": "٠.٠٠ SAR",
+      "why": "a figure JavaScript writes in exponent form"
+    }
+  ]
+}
