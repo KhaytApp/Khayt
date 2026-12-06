@@ -2635,7 +2635,7 @@
   "jp.overpaid_sub": "É devido ao cliente: reembolse ou passe para outro trabalho.",
   "jp.mismatch_line": "Um pagamento online de {amount} {paid} não foi registrado: este trabalho está em {job}",
   "jp.mismatch_dismiss": "Dispensar: vou resolver no Moyasar",
-  "jp.mismatch_dismissed": "Dispensado. O Khayt não vai esperar este pagamento",
+  "jp.mismatch_dismissed": "Dispensado. O Khayt continua verificando a página do trabalho até ele ser pago",
   "jp.pav_refund": "Registrar um reembolso que você fez…",
   "jp.pav_new_invoice": "Nova fatura",
   "jp.owed_back": "A devolver",

@@ -2634,7 +2634,7 @@
   "jp.overpaid_sub": "这笔钱应退还给客户：退款，或转到另一个任务。",
   "jp.mismatch_line": "一笔 {amount} {paid} 的线上付款未记录：此任务货币为 {job}",
   "jp.mismatch_dismiss": "忽略：我会在 Moyasar 处理",
-  "jp.mismatch_dismissed": "已忽略。Khayt 不再等待这笔付款",
+  "jp.mismatch_dismissed": "已忽略。在任务付清之前，Khayt 会继续检查其页面",
   "jp.pav_refund": "记录你已完成的退款…",
   "jp.pav_new_invoice": "新发票",
   "jp.owed_back": "应退还",

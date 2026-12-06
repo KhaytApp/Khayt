@@ -1362,7 +1362,7 @@ function openPaymentModal(orderId) {
     ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
   const payDigits = typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.minorDigits && payCode ? KhaytCurrencies.minorDigits(payCode) : 2;
   const payStep = payDigits > 0 ? (1 / Math.pow(10, payDigits)).toFixed(payDigits) : '1';
-  const fmtPay = (v) => (typeof fmtMoneyIn === 'function' ? fmtMoneyIn(v, payCode) : String(v));
+  const fmtPay = (v) => (typeof fmtMoneyMinor === 'function' ? fmtMoneyMinor(v, payCode) : String(v));
   // A first payment starts at what is owed now, never above it (a credit note or gift card lowers it).
   if (!(+order.paidAmount > 0) && typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.manualCap) {
     draft.paidAmount = Math.min(draft.paidAmount, KhaytOrderPayment.manualCap(order, { settings, orders: printLog }).cap);
@@ -1384,16 +1384,16 @@ function openPaymentModal(orderId) {
     const giftCredit = +order.giftCardDiscount || 0;
     const owed = outstandingAmount();
     return `
-      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPrice(giftCredit)}</p>` : ''}
+      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
       <p class="pay-outstanding" style="font-size:12px;color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
-        ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPrice(owed)}</strong>
+        ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPay(owed)}</strong>
       </p>`;
   }
 
   const bodyHtml = `
     <div class="inline-pair">
       <div>
-        <label>${escapeHtml(t('pay.amount_paid'))} (${escapeHtml(currencySymbol())})</label>
+        <label>${escapeHtml(t('pay.amount_paid'))} (${escapeHtml(payCode || currencySymbol())})</label>
         <input type="number" data-f="paidAmount" min="0" step="${payStep}" value="${draft.paidAmount}">
       </div>
       <div>
@@ -1413,7 +1413,7 @@ function openPaymentModal(orderId) {
     <div id="_payOver" class="pay-over" role="alert" hidden></div>
     <div id="_paySummary">${paySummaryHtml()}</div>
     <p style="font-size:11.5px; color:var(--text-muted); margin:10px 0 0;">
-      ${escapeHtml(jobRef(order))} · ${escapeHtml(order.project)} · ${fmtPrice(fullAmount)}
+      ${escapeHtml(jobRef(order))} · ${escapeHtml(order.project)} · ${fmtPay(fullAmount)}
     </p>
     ${depositNote}
   `;
@@ -1422,7 +1422,7 @@ function openPaymentModal(orderId) {
   // refusal names the figure owed (the bill less credit notes, gift cards and carries) and Save is off.
   function showOver(modal) {
     const box = modal.querySelector('#_payOver');
-    const save = modal.querySelector('.modal-save');
+    const save = modal.querySelector('[data-act="save"]');   // the form modal's Save (renderer/shell.js)
     const P = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment : null;
     if (!box || !P || !P.manualCap) return;
     const m = P.manualCap(order, { settings, orders: printLog });
@@ -1468,6 +1468,8 @@ function openPaymentModal(orderId) {
           if (draft.paidAmount > owed) draft.paidAmount = owed;
           const paidInput = modal.querySelector('[data-f="paidAmount"]');
           if (paidInput) paidInput.value = draft.paidAmount;
+          // A gift card lowers what is owed: the refusal and Save are read again against it.
+          showOver(modal);
           const codeInput = modal.querySelector('#_payGiftCode');
           if (codeInput) codeInput.value = '';
         }

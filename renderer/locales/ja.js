@@ -2634,7 +2634,7 @@
   "jp.overpaid_sub": "お客様への返金分です：返金するか、別のジョブに繰り越してください。",
   "jp.mismatch_line": "{amount} {paid} のオンライン支払いは記録されていません：このジョブは {job} です",
   "jp.mismatch_dismiss": "閉じる：Moyasar で対応します",
-  "jp.mismatch_dismissed": "閉じました。Khayt はこの支払いを待ちません",
+  "jp.mismatch_dismissed": "閉じました。支払いが済むまで Khayt はジョブのページを確認し続けます",
   "jp.pav_refund": "行った返金を記録…",
   "jp.pav_new_invoice": "新しい請求書",
   "jp.owed_back": "返金予定",

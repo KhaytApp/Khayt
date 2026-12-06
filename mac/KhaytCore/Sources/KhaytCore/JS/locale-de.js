@@ -2634,7 +2634,7 @@
   "jp.overpaid_sub": "Das schulden Sie dem Kunden: erstatten oder auf einen anderen Auftrag übertragen.",
   "jp.mismatch_line": "Eine Online-Zahlung von {amount} {paid} wurde nicht erfasst: dieser Auftrag ist in {job}",
   "jp.mismatch_dismiss": "Ausblenden: Ich kläre das in Moyasar",
-  "jp.mismatch_dismissed": "Ausgeblendet. Khayt wartet nicht mehr auf diese Zahlung",
+  "jp.mismatch_dismissed": "Ausgeblendet. Khayt prüft die Seite des Auftrags weiter, bis er bezahlt ist",
   "jp.pav_refund": "Erstattung erfassen, die du geleistet hast…",
   "jp.pav_new_invoice": "Neue Rechnung",
   "jp.owed_back": "Zu erstatten",

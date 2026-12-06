@@ -1926,6 +1926,57 @@
       ]
     },
     {
+      "name": "29. a REFUND on a VOIDED Kuwaiti dinar job to the fils: 0.125 refunded of 0.345 paid, 0.220 still owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1,
+          "paidAmount": 0.345,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "currency": "KWD",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "void"
+        },
+        {
+          "step": "refund",
+          "amount": 0.125,
+          "at": "2026-11-13"
+        }
+      ],
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 0.345,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0.345,
+          "unresolved": []
+        },
+        {
+          "paid": 0.345,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0.22,
+          "unresolved": []
+        }
+      ]
+    },
+    {
       "name": "17. an UNDO is refused while its overpaid money is carried onto another job (the carry is stamped sourceKind overpaid)",
       "book": [
         {

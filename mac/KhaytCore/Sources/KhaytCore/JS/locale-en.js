@@ -2635,7 +2635,7 @@
   "jp.overpaid_sub": "It's owed back to the customer: refund it, or carry it to another job.",
   "jp.mismatch_line": "An online payment of {amount} {paid} wasn't recorded: this job is in {job}",
   "jp.mismatch_dismiss": "Dismiss: I'll handle it in Moyasar",
-  "jp.mismatch_dismissed": "Dismissed. Khayt won't wait for this payment",
+  "jp.mismatch_dismissed": "Dismissed. Khayt keeps checking the job's page until it's paid",
   "jp.pav_refund": "Record a refund you made…",
   "jp.pav_new_invoice": "New invoice",
   "jp.owed_back": "Owed back",

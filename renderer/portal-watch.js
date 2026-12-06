@@ -50,7 +50,7 @@ function portalJobsToWatch(jobs) {
     // ...and after one is dismissed, until the job is paid or closed (watchAfterMismatch).
     const PO = typeof KhaytPortalOwner !== 'undefined' ? KhaytPortalOwner : null;
     const mismatched = PO && PO.unresolvedMismatches
-      ? PO.unresolvedMismatches(o).length > 0 || (!!PO.watchAfterMismatch && PO.watchAfterMismatch(o)) : false;
+      ? PO.unresolvedMismatches(o).length > 0 || (!!PO.watchAfterMismatch && PO.watchAfterMismatch(o, { settings: typeof settings !== 'undefined' ? settings : {}, orders: typeof printLog !== 'undefined' ? printLog : [] })) : false;
     if (o.status === 'quote' || (depositAsked && !depositIn) || mismatched) out.push({ id: o.id, token: o.trackingToken });
   }
   return out;

@@ -33,7 +33,14 @@
     const ms = Date.parse(String(iso).length === 10 ? iso + 'T00:00:00' : iso);
     return Number.isFinite(ms) ? new Date(ms).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' }) : '';
   };
-  const money = (o, n) => (typeof fmtMoneyIn === 'function' && o.currency ? fmtMoneyIn(n, o.currency) : fmtMoney(n));
+  // In the job's own currency at its own digits (a dinar's 10.125 is not 10.13: the rules compare
+  // to the fils, and a figure shown otherwise would be refused when typed back, #3069 review).
+  const money = (o, n) => {
+    const Money = global.KhaytOrderMoney;
+    const code = Money && Money.orderCurrency ? Money.orderCurrency(o, { settings: global.settings, clients: global.clients }) : o.currency;
+    if (typeof fmtMoneyMinor === 'function' && code) return fmtMoneyMinor(n, code);
+    return typeof fmtMoneyIn === 'function' && o.currency ? fmtMoneyIn(n, o.currency) : fmtMoney(n);
+  };
   const OWN_WORDS = { paid: 'jp.stage_paid', cancelled: 'jp.stage_cancelled', split: 'jp.stage_split' };
   const stageWord = (stage) => t(OWN_WORDS[stage] || ('queue.' + stage));
 
@@ -503,7 +510,11 @@
     render();
   }
 
-  /** "Dismiss: I'll handle it in Moyasar": the mismatch stops waiting (the watcher and the bar let go). */
+  /**
+   * "Dismiss: I'll handle it in Moyasar": the mismatch stops being SAID (the card and the attention bar
+   * let go). The watcher keeps checking the page while the job still owes money (watchAfterMismatch),
+   * so a later correct payment still arrives.
+   */
   function dismissMismatch(id, i) {
     const o = byId(id);
     const PO = global.KhaytPortalOwner;

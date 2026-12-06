@@ -2634,7 +2634,7 @@
   "jp.overpaid_sub": "C'est dû au client : remboursez-le ou reportez-le sur un autre travail.",
   "jp.mismatch_line": "Un paiement en ligne de {amount} {paid} n'a pas été enregistré : ce travail est en {job}",
   "jp.mismatch_dismiss": "Ignorer : je m'en occupe dans Moyasar",
-  "jp.mismatch_dismissed": "Ignoré. Khayt n'attendra plus ce paiement",
+  "jp.mismatch_dismissed": "Ignoré. Khayt continue de vérifier la page du travail jusqu'à son paiement",
   "jp.pav_refund": "Enregistrer un remboursement effectué…",
   "jp.pav_new_invoice": "Nouvelle facture",
   "jp.owed_back": "À rembourser",

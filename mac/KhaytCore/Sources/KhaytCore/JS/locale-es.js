@@ -2634,7 +2634,7 @@
   "jp.overpaid_sub": "Se le debe al cliente: reembólsalo o pásalo a otro trabajo.",
   "jp.mismatch_line": "No se registró un pago en línea de {amount} {paid}: este trabajo está en {job}",
   "jp.mismatch_dismiss": "Descartar: lo resolveré en Moyasar",
-  "jp.mismatch_dismissed": "Descartado. Khayt no esperará este pago",
+  "jp.mismatch_dismissed": "Descartado. Khayt sigue revisando la página del trabajo hasta que se pague",
   "jp.pav_refund": "Registrar un reembolso que hiciste…",
   "jp.pav_new_invoice": "Factura nueva",
   "jp.owed_back": "A devolver",

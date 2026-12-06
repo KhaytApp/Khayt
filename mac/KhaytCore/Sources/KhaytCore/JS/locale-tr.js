@@ -2634,7 +2634,7 @@
   "jp.overpaid_sub": "Bu müşteriye borçlusunuz: iade edin ya da başka bir işe aktarın.",
   "jp.mismatch_line": "{amount} {paid} tutarında bir çevrimiçi ödeme kaydedilmedi: bu iş {job} cinsinden",
   "jp.mismatch_dismiss": "Kapat: Moyasar'da hallederim",
-  "jp.mismatch_dismissed": "Kapatıldı. Khayt bu ödemeyi beklemeyecek",
+  "jp.mismatch_dismissed": "Kapatıldı. Khayt, iş ödenene kadar sayfasını kontrol etmeye devam eder",
   "jp.pav_refund": "Yaptığınız iadeyi kaydedin…",
   "jp.pav_new_invoice": "Yeni fatura",
   "jp.owed_back": "İade edilecek",

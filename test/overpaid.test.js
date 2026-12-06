@@ -28,7 +28,7 @@ test('the vectors cover every case the design names', () => {
     'VOID after overpaid', 'CREDIT NOTE after overpaid', 'ANOTHER CURRENCY', 'ONE RECEIPT PER KEY', 'MANUAL payment above the cap',
     'GIFT CARD', 'PARTIAL CREDIT NOTE', 'MANUAL cap is OWED NOW', 'FILS', 'WITHOUT the desktop', 'key was not consumed',
     'MANUAL re-save after a credit note', 'UNDO restores EXACTLY', 'FILS through a CARRY', 'MISMATCHES under one link', 'MISMATCH WITHOUT the flag',
-    'UNDO WITHOUT the flag', 'UNDO rounds its RESULT', 'DISMISS a mismatch', 'then VOIDED stops waiting', 'ONE is recorded', 'UNDO WITHOUT the flag on a Kuwaiti dinar']) {
+    'UNDO WITHOUT the flag', 'UNDO rounds its RESULT', 'DISMISS a mismatch', 'then VOIDED stops waiting', 'ONE is recorded', 'UNDO WITHOUT the flag on a Kuwaiti dinar', 'REFUND on a VOIDED Kuwaiti dinar']) {
     assert.ok(names.includes(want), want);
   }
   assert.ok(V.vectors.filter((v) => v.journal).length >= 4, 'journal rows for the ANOTHER, clamp, refund and void cases');
@@ -174,14 +174,19 @@ test('after a dismiss the job is watched until paid or closed; a voided, credite
   const PO = require('../lib/portal-owner.js');
   globalThis.KhaytPortalOwner = PO;
   const W = require('../renderer/portal-watch.js');
-  const base = { id: 'J', cloudPublished: true, trackingToken: 't', status: 'pending',
+  globalThis.KhaytOrderPayment = require('../lib/order-payment.js');
+  const base = { id: 'J', cloudPublished: true, trackingToken: 't', status: 'pending', price: 1000, currency: 'SAR', paidAmount: 0,
     portalPayments: [{ key: 'ref:x', outcome: 'currency_mismatch', amount: 300, paidIn: 'USD', currency: 'SAR' }] };
   const dismissed = JSON.parse(JSON.stringify(base));
   assert.equal(PO.dismissMismatch(dismissed, { key: 'ref:x', amount: 300, paidIn: 'USD' }, { now: '2026-12-05T10:00:00Z' }).ok, true);
   // Dismissed, but the job still owes and can take money: still watched, so a correct payment arrives.
   assert.deepEqual(W.portalJobsToWatch([dismissed]).map((x) => x.id), ['J']);
   assert.deepEqual(PO.unresolvedMismatches(dismissed), [], 'but nothing is said about it');
-  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, dismissed, { paymentStatus: 'paid' })]), [], 'paid: let go');
+  // What is DUE decides, never the stored status (#3069 review): paid in full lets go even when the
+  // stored status lags; a job with nothing to pay (no bill) is never watched forever.
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, dismissed, { paidAmount: 1000, paymentStatus: 'partial' })]), [], 'nothing due: let go');
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, dismissed, { price: 0, paymentStatus: undefined })]), [], 'never paid, nothing due: let go');
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, dismissed, { paymentStatus: 'paid' })]).map((x) => x.id), ['J'], 'a stale "paid" with money due: still watched');
   assert.deepEqual(W.portalJobsToWatch([Object.assign({}, base, { status: 'cancelled' })]), []);
   assert.deepEqual(W.portalJobsToWatch([Object.assign({}, base, { creditedAt: '2026-12-01T00:00:00Z' })]), []);
 });
@@ -206,10 +211,7 @@ test('the Record payment sheet: over what is owed it names the figure and turns 
   const r = Pay.recordPayment(JSON.parse(JSON.stringify(job)), { amount: m.cap + 1, method: 'cash', paidAt: '2026-12-05' }, Object.assign({ refuseOverCap: true }, ctx));
   assert.equal(r.refused, 'over_owed');
   assert.equal(r.cap, m.cap, 'the sheet and the refusal name one figure');
-  const flows = read('renderer/order-flows.js');
-  assert.match(flows, /<div id="_payOver" class="pay-over" role="alert" hidden><\/div>/);
-  assert.match(flows, /draft\.paidAmount = Math\.max\(0, rawVal\);\n\s+showOver\(modal\);/, 'never cut in silence');
-  assert.match(flows, /t\('pay\.over_owed_head', \{ cap: fmtPay\(m\.cap\) \}\)/);
+  // The sheet itself (Save off, the figure at the currency's digits, a gift card): test/overpaid-sheet-dom.test.js.
   assert.match(read('renderer/index.html'), /<link rel="stylesheet" href="css\/overpaid\.css" \/>/);
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = read(`renderer/locales/${lang}.js`);
