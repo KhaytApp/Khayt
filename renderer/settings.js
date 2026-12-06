@@ -1823,7 +1823,7 @@ function openCloudRecovery(c) {
     bodyHtml: `
       <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.recover_body'))}</p>
       <label>${escapeHtml(t('cloud.recover_key'))}</label>
-      <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="KHAYT-…" dir="ltr">
+      <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(t('cloud.recover_key_ph'))}" dir="ltr">
       <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_new'))}</label>
       <input type="password" id="recoverPass" autocomplete="new-password">
       <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_again'))}</label>
@@ -1832,14 +1832,17 @@ function openCloudRecovery(c) {
       <p class="muted" style="font-size:11.5px;margin:12px 0 0;">${escapeHtml(t('cloud.recover_keeps'))}</p>`,
     async onSave(modal) {
       const say = (key) => { const p = modal.querySelector('#recoverError'); p.textContent = t(key); p.hidden = false; return false; };
-      const key = modal.querySelector('#recoverKey').value;
+      // Spaces, dashes and line breaks as it was written down do not matter.
+      const key = modal.querySelector('#recoverKey').value.replace(/[\s-]+/g, '');
       const pass = modal.querySelector('#recoverPass').value;
       if (!key.trim()) return say('cloud.recover_wrong');
       if (pass.length < 6) return say('cloud.recover_short');
       if (pass !== modal.querySelector('#recoverPass2').value) return say('cloud.recover_mismatch');
       const r = await window.hubAPI.cloudRecover({ url: c.url, shopId: c.shopId, token: c.token, keyset: c.keyset, recoveryKey: key, newPassphrase: pass });
       if (!r || !r.ok) {
-        return say(r && r.error === 'too_short' ? 'cloud.recover_short' : r && r.error === 'not_saved' ? 'cloud.recover_not_saved' : 'cloud.recover_wrong');
+        const why = { too_short: 'cloud.recover_short', not_saved: 'cloud.recover_not_saved', no_recovery: 'cloud.recover_none',
+          owner_only: 'cloud.recover_owner_only', changed: 'cloud.recover_changed' };
+        return say(why[r && r.error] || 'cloud.recover_wrong');
       }
       // The server holds the new keyset; this computer keeps it too, and the session is open.
       settings.cloud.keyset = r.keyset;
@@ -3321,7 +3324,7 @@ function renderCloudSettings() {
       <input type="password" id="cloudPass" placeholder="${escapeHtml(t('cloud.unlock_ph') || 'enter to unlock this session')}">
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button id="btnCloudUnlock" class="btn small">${escapeHtml(t('cloud.unlock') || 'Unlock')}</button>
-        <button type="button" id="btnCloudRecover" class="btn ghost small">${escapeHtml(t('cloud.recover_link'))}</button>
+        ${(settings.cloud?.role || 'owner') === 'owner' ? `<button type="button" id="btnCloudRecover" class="btn ghost small">${escapeHtml(t('cloud.recover_link'))}</button>` : ''}
         <button id="btnCloudSync" class="btn small">${escapeHtml(t('cloud.sync_now') || 'Sync now')}</button>
         <button id="btnCloudRestore" class="btn small">${escapeHtml(t('cloud.restore') || 'Restore from cloud')}</button>
         <button id="btnCloudSnapshots" class="btn small">🕑 ${escapeHtml(t('cloud.snapshots') || 'Snapshot history')}</button>

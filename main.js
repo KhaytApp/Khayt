@@ -8578,27 +8578,37 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
  * → { ok, keyset } | { ok: false, error: 'wrong_key' | 'too_short' | 'not_saved' }.
  */
 ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, recoveryKey, newPassphrase } = {}) => {
-  // Re-wrapped from the SERVER's keyset, not this computer's copy: another computer may have changed
-  // it since (joined an organisation), and uploading a stale copy would drop that slot. The local
-  // copy is used only when the server holds none.
-  let base = keyset;
-  try {
-    token = cloudToken(token, url);
-    base = (await cloudClient.getKeyset(url, shopId, token)) || keyset;
-  } catch (e) { return { ok: false, error: 'not_saved' }; }
-  let next;
-  try {
-    next = cloudClient.recoverWithKey(base, String(recoveryKey || ''), String(newPassphrase || ''));
-  } catch (e) {
-    return { ok: false, error: /too short/.test(String(e && e.message)) ? 'too_short' : 'wrong_key' };
+  // Re-wrapped from the SERVER's keyset, not this computer's copy (another computer may have added a
+  // slot, an organisation's), and written back only if it has not changed since it was read: If-Match
+  // with the version the GET gave (#3080 review). A 412 is read again and re-wrapped, once. A server
+  // that gives no version is written as before. → { ok, keyset } | { ok: false, error }:
+  // 'wrong_key' | 'too_short' | 'no_recovery' | 'owner_only' | 'changed' | 'not_saved'.
+  try { token = cloudToken(token, url); } catch (e) { return { ok: false, error: 'not_saved' }; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let got;
+    try { got = await cloudClient.getKeysetVersioned(url, shopId, token); }
+    catch (e) { return { ok: false, error: e && e.status === 403 ? 'owner_only' : 'not_saved' }; }
+    let next;
+    try {
+      next = cloudClient.recoverWithKey(got.keyset || keyset, String(recoveryKey || ''), String(newPassphrase || ''));
+    } catch (e) {
+      if (e && e.code === 'no_recovery') return { ok: false, error: 'no_recovery' };
+      return { ok: false, error: /too short/.test(String(e && e.message)) ? 'too_short' : 'wrong_key' };
+    }
+    try {
+      await cloudClient.putKeyset(url, shopId, token, next.keyset, { ifMatch: got.version });
+    } catch (e) {
+      if (e && e.status === 412 && attempt === 0) continue;          // changed meanwhile: read it again
+      if (e && e.status === 412) return { ok: false, error: 'changed' };
+      if (e && e.status === 403) return { ok: false, error: 'owner_only' };
+      return { ok: false, error: 'not_saved' };
+    }
+    try {
+      startCloudSession(url, shopId, token, next.dek);
+    } catch (e) { return { ok: false, error: 'not_saved' }; }
+    return { ok: true, keyset: next.keyset };
   }
-  try {
-    await cloudClient.putKeyset(url, shopId, token, next.keyset);
-  } catch (e) { return { ok: false, error: 'not_saved' }; }
-  try {
-    startCloudSession(url, shopId, token, next.dek);
-  } catch (e) { return { ok: false, error: 'not_saved' }; }
-  return { ok: true, keyset: next.keyset };
+  return { ok: false, error: 'changed' };
 });
 
 /** Open this session's cloud backend with the data key (a passphrase or a recovery key opened it). */
