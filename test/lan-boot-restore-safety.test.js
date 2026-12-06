@@ -278,3 +278,20 @@ test('the legacy POST /order/:id answers a missing order exactly as a wrong link
   const src = read('lib/lan-server.js');
   assert.match(src, /if \(idx === -1 \|\| !verifyQuoteApprovalToken\(storeData\.printLog\[idx\], approvalTok\)\) \{/);
 });
+
+test('a pending window save is written BEFORE every restore call, never after it', () => {
+  const st = read('renderer/settings.js');
+  const calls = ['window.hubAPI.restoreBackup(', 'window.hubAPI.readRestorePoint(', 'window.hubAPI.offsiteRestore(', 'window.hubAPI.restoreSnapshot('];
+  for (const c of calls) {
+    const at = st.indexOf(c);
+    assert.ok(at > 0, c);
+    assert.equal(st.indexOf(c, at + 1), -1, `${c} is called once`);
+    const before = st.slice(st.lastIndexOf('\n', st.lastIndexOf('\n', at) - 1), at);
+    assert.match(before, /await settleWindowSave\(\);\s*(const \w+ = )?(await )?$/, `${c} is preceded by the flush`);
+  }
+  const fn = st.slice(st.indexOf('async function settleWindowSave('), st.indexOf('\n}\n', st.indexOf('async function settleWindowSave(')));
+  assert.match(fn, /await flushSave\(\)/);
+  // flushSave clears the debounce timer and writes now (so no old-book save is left to fire later).
+  const as = read('renderer/app-state.js');
+  assert.match(as, /function flushSave\(\) \{\n  if \(_saveAllTimer\) \{ clearTimeout\(_saveAllTimer\); _saveAllTimer = null; \}/);
+});

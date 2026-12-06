@@ -6474,6 +6474,7 @@ async function openOffsiteRestoreModal() {
       if (restoreRefusedForRole()) return false;
       const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value).catch(() => null) : null;
       if (!(await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true }))) return false;
+      await settleWindowSave();
       const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
       // The same steps as a local restore (openRestoreBackupModal): main wrote it, the window reads it.
@@ -6548,6 +6549,7 @@ async function openRestoreBackupModal() {
       if (!ok) return false;
       if (restoreRefusedForRole()) return false;
       try {
+        await settleWindowSave();
         const json = await window.hubAPI.restoreBackup(chosen.value);
         if (!json) { toast(t('set.restore_error'), 'error'); return false; }
         // Local is about to go backwards; the cloud backend has to stop claiming
@@ -6622,6 +6624,7 @@ async function openRestorePointsModal() {
       if (restoreRefusedForRole()) return;
       const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f) : null;
       if (!(await confirmModal(replaceCountsLine(theirs) || t('rp.restore_q') || 'Replace all current data with this restore point? This cannot be undone.', { danger: true }))) return;
+      await settleWindowSave();
       const json = await window.hubAPI.readRestorePoint(b.dataset.f);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
       try {
@@ -7000,11 +7003,21 @@ async function restoreThroughMain(snapshot, { errorKey = 'set.restore_error' } =
     toast(t(errorKey), 'error');
     return null;
   }
+  await settleWindowSave();
   const r = await window.hubAPI.restoreSnapshot(snapshot);
   if (!r || !r.ok) { toast(t(r && r.code === 'no_copy' ? 'set.restore_no_copy' : errorKey), 'error', 12000); return null; }
   const data = await showRestoredBook(r.json);
   if (!data) toast(t(errorKey), 'error');
   return data;
+}
+
+/**
+ * Before main restores: this window's pending debounced save (app-state.js saveAll, 300 ms) is
+ * written NOW, so it lands before the restore in main's chain (and is in the pre-restore copy),
+ * never after it, where it would put the old book back under a success toast (#3078 re-check).
+ */
+async function settleWindowSave() {
+  try { await flushSave(); } catch (e) { console.error('flush before restore:', e); }
 }
 
 /**
