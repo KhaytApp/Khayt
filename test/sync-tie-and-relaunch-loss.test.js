@@ -183,7 +183,9 @@ test('the desktop wires it: the pull carries baseRevs into the merge, and the lo
   assert.match(read('preload.js'), /syncKeepLosses: \(losses\) => ipcRenderer\.invoke\('hub:sync-keep-losses', losses\)/);
   const main = read('main.js');
   assert.match(main, /ipcMain\.handle\('hub:sync-keep-losses'/);
-  assert.match(main, /writePrivateSync\(fs, path\.join\(dir, name\), JSON\.stringify\(encryptForDisk\(\{ at: /);
+  assert.match(main, /require\('\.\/lib\/sync-losses'\)\.keepLosses\(ensureDir\('sync-conflicts'\), losses, \{/);
+  assert.match(main, /seal: \(s\) => \(safeStorage\.isEncryptionAvailable\(\) \? safeStorage\.encryptString\(s\) : null\)/);
+  assert.doesNotMatch(main.slice(main.indexOf("'hub:sync-keep-losses'"), main.indexOf("'hub:cloud-pull'")), /encryptForDisk\(/, 'not the secret-field sealer');
   assert.match(read('mac/KhaytCore/Sources/KhaytApp/SyncSafety.swift'), /kind == "remote_over_local_edit" \|\| kind == "tie_over_local_edit" \|\| \(kind == nil && took\)/);
 });
 
@@ -199,4 +201,29 @@ test('kept losses: only well-formed ones, the Mac\'s file name, pruned at 60 day
   assert.ok(drop.includes(old), 'older than 60 days');
   assert.equal(drop.length, 1 + 5, 'and the oldest beyond 200');
   assert.ok(!drop.includes(recent[0]) && !drop.includes('notes.txt'));
+});
+
+test('a kept loss file is SEALED WHOLE: the raw bytes on disk hold no customer field in clear, and it reads back', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-losses-'));
+  const { writePrivateSync } = require('../lib/private-file');
+  // A stand-in keychain: AES-256-GCM under a key only this test holds (safeStorage in the app).
+  const crypto = require('node:crypto');
+  const key = crypto.randomBytes(32);
+  const seal = (s) => { const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key, iv); const ct = Buffer.concat([c.update(s, 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), ct]); };
+  const unseal = (b) => { const d = crypto.createDecipheriv('aes-256-gcm', key, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'); };
+  const loss = { kind: 'replaced', collection: 'clients', recordId: 'c1', record: { id: 'c1', name: 'Sara Ahmed', phone: '0555123456', email: 'sara@example.test' }, replacedBy: { id: 'c1', name: 'Sara A.' } };
+  const r = await SL.keepLosses(dir, [loss], { fs, path, writePrivateSync, seal, now: Date.parse('2026-12-06T09:30:00.000Z') });
+  assert.deepEqual([r.ok, r.kept, r.sealed, r.file], [true, 1, true, 'sync-2026-12-06T09-30-00-000Z.json']);
+  const raw = fs.readFileSync(path.join(dir, r.file));
+  for (const clear of ['Sara', '0555123456', 'sara@example.test', 'clients', 'replaced']) assert.ok(!raw.includes(clear), clear + ' is not in the file in clear');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(dir, r.file)).mode & 0o777, 0o600);
+  assert.equal(SL.parse(raw, unseal).losses[0].record.phone, '0555123456', 'and it reads back with the key');
+  assert.equal(SL.parse(raw, () => { throw new Error('wrong key'); }), null, 'and not without it');
+
+  // No keychain: written as the book is (0600), and SAYS it is not sealed.
+  const r2 = await SL.keepLosses(dir, [loss], { fs, path, writePrivateSync, seal: () => null, now: Date.parse('2026-12-06T09:31:00.000Z') });
+  assert.equal(r2.sealed, false);
+  const body = JSON.parse(fs.readFileSync(path.join(dir, r2.file), 'utf8'));
+  assert.equal(body.sealed, false);
+  assert.equal(SL.parse(JSON.stringify(body)).losses[0].recordId, 'c1');
 });

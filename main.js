@@ -8766,18 +8766,12 @@ ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
 // What a cloud merge took from this book (lib/sync.js lossesFromConflicts), kept as named losses in
 // sync-conflicts/ beside the book, one sealed file per merge, as the Mac keeps them (lib/sync-losses.js).
 ipcMain.handle('hub:sync-keep-losses', async (_e, losses) => {
-  const SL = require('./lib/sync-losses');
-  const clean = SL.cleanLosses(losses);
-  if (!clean) return { ok: false, error: 'Invalid data' };
-  if (!clean.length) return { ok: true, kept: 0 };
-  const dir = ensureDir('sync-conflicts');
-  const now = Date.now();
-  const name = SL.fileName(now);
-  writePrivateSync(fs, path.join(dir, name), JSON.stringify(encryptForDisk({ at: new Date(now).toISOString(), losses: clean })));
-  try {
-    for (const old of SL.toPrune(await fs.promises.readdir(dir), now, name)) await fs.promises.unlink(path.join(dir, old)).catch(() => {});
-  } catch (e) { /* pruning is best effort; the new file is written */ }
-  return { ok: true, kept: clean.length, file: name };
+  // The whole body sealed with the OS keychain key (safeStorage), not encryptForDisk, which seals
+  // only the store's secret fields (#3071 review). Without a keychain: private (0600) and marked so.
+  return require('./lib/sync-losses').keepLosses(ensureDir('sync-conflicts'), losses, {
+    fs, path, writePrivateSync,
+    seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
+  });
 });
 
 ipcMain.handle('hub:cloud-pull', async () => {
