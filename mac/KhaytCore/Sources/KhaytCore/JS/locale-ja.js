@@ -613,7 +613,7 @@
   "lan.start_failed": "LANサーバーの起動に失敗しました — ポートが使用中でないか確認してください",
   "lan.store_unreadable": "Khayt がデータファイルを読み込めなかったため、LAN サーバーは起動せず、何も書き込まれていません。Khayt を再起動してください。繰り返す場合はバックアップを復元してください。",
   "lan.port": "ポート",
-  "lan.pin": "アクセス PIN（空欄で開放）",
+  "lan.pin": "オーナーの LAN PIN（キュー API、キオスク、トンネル）",
   "lan.pin_too_short": "LAN PIN が短すぎます。設定 → オンラインで {n} 文字以上の PIN を設定するまで、スマートフォンとキューページは開けません。",
   "lan.pin_min": "LAN PIN は {n} 文字以上にしてください。以前の PIN はそのままです。",
   "lan.pin_placeholder": "{n} 文字以上",
