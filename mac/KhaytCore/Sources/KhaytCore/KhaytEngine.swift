@@ -11811,13 +11811,16 @@ public actor KhaytEngine {
             as: PortalUndo.self)
     }
 
+    /// `another` (payments design rev 3, R1): a PERSON said this is another
+    /// payment, not the one already typed in (`PortalPaymentQuestion`), so the
+    /// 3-day same-amount skip does not apply. Passed only as the boolean true.
     public func portalRecordPayment(items: JSONValue, pubToken: String, order: JSONValue,
                                     today: String, settings: [String: JSONValue],
-                                    clients: [JSONValue]) throws -> PortalPayment {
+                                    clients: [JSONValue], another: Bool = false) throws -> PortalPayment {
         try runtime.call2("""
             (function () {
               var order = ARG2;
-              var ctx = { today: ARG3, settings: ARG4 || {}, clients: ARG5 || [] };
+              var ctx = { today: ARG3, settings: ARG4 || {}, clients: ARG5 || [], another: ARG6 === true };
               var r = KhaytPortalOwner.recordPortalPayment(ARG0, ARG1, order, ctx);
               var webhookEffects = [];
               (r.effects || []).forEach(function (e) {
@@ -11833,7 +11836,7 @@ public actor KhaytEngine {
                 paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }) };
             })()
             """,
-            [items, .string(pubToken), order, .string(today), .object(settings), .array(clients)],
+            [items, .string(pubToken), order, .string(today), .object(settings), .array(clients), .bool(another)],
             as: PortalPayment.self)
     }
 

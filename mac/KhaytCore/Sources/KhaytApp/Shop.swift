@@ -1812,6 +1812,7 @@ final class Shop {
             // What sync took and nobody has reviewed, from the copies on
             // disk — a relaunch does not count as having looked.
             reloadSyncLosses(for: next.build)
+            refreshPortalQuestions()
             refreshImportRequests()
             await readSlicers()
             if overtaken() { return }
@@ -3362,6 +3363,11 @@ final class Shop {
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []
 
+    /// Portal payments waiting for a person's answer (`PortalQuestions`).
+    var portalQuestions: [PortalQuestions.Entry] = []
+    var reviewingPortalQuestions = false
+    /// Questions being answered right now (by `Entry.id`).
+    @ObservationIgnored var portalAnswering: Set<String> = []
     /// "Import once" (item 12, `Shop+ImportRequests`): the requests phones
     /// handed this Mac that wait for the owner, read from the sidecar.
     var importWaiting: [ImportRequests.Entry] = []

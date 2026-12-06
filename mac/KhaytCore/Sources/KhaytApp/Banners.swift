@@ -118,6 +118,9 @@ struct MoveBanners: View {
         // its own, and a record it replaced or removed used to be gone with
         // nothing on screen. A copy of each is kept; this offers them back.
         if let lost = shop.syncLossNotice { SyncLossBanner(shop: shop, lost: lost) }
+        // PORTAL PAYMENTS A PERSON HAS TO ANSWER: the same figure as one
+        // already typed in. One banner for all of them (Figma page 31, D).
+        PortalQuestionsBanner(shop: shop)
         // A PHONE'S CHANGES WAITING FOR THE OWNER ("import once", item 12):
         // the edits a phone made before it lost `book:write`, handed over once.
         ImportWaitingBanner(shop: shop)
