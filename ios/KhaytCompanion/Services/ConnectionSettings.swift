@@ -252,16 +252,16 @@ final class ConnectionSettings: ObservableObject {
         }
     }
     @Published var notifyQueueChanges: Bool {
-        didSet { UserDefaults.standard.set(notifyQueueChanges, forKey: Keys.notifyQueue) }
+        didSet { UserDefaults.standard.set(notifyQueueChanges, forKey: Keys.notifyQueue); mirrorNotifySwitches() }
     }
     @Published var notifyConnection: Bool {
         didSet { UserDefaults.standard.set(notifyConnection, forKey: Keys.notifyConnection) }
     }
     @Published var notifyOverdue: Bool {
-        didSet { UserDefaults.standard.set(notifyOverdue, forKey: Keys.notifyOverdue) }
+        didSet { UserDefaults.standard.set(notifyOverdue, forKey: Keys.notifyOverdue); mirrorNotifySwitches() }
     }
     @Published var notifyLowStock: Bool {
-        didSet { UserDefaults.standard.set(notifyLowStock, forKey: Keys.notifyLowStock) }
+        didSet { UserDefaults.standard.set(notifyLowStock, forKey: Keys.notifyLowStock); mirrorNotifySwitches() }
     }
     /// This phone is showing the built-in sample shop (`SampleShop`), not a
     /// real one: nothing is sent anywhere, and the connection strip says so.
@@ -269,7 +269,7 @@ final class ConnectionSettings: ObservableObject {
         didSet { UserDefaults.standard.set(isSampleShop, forKey: Keys.sampleShop) }
     }
     @Published var notifyPrintDone: Bool {
-        didSet { UserDefaults.standard.set(notifyPrintDone, forKey: Keys.notifyPrintDone) }
+        didSet { UserDefaults.standard.set(notifyPrintDone, forKey: Keys.notifyPrintDone); mirrorNotifySwitches() }
     }
     /// Prints in progress as Live Activities (Lock Screen, Dynamic Island).
     /// The anonymous once-a-day install count (`ActiveCountSender`). On by
@@ -334,6 +334,9 @@ final class ConnectionSettings: ObservableObject {
         countInstall = defaults.object(forKey: Keys.countInstall) as? Bool ?? true
         isSampleShop = defaults.bool(forKey: Keys.sampleShop)
         L10n.setLanguage(appLanguage)
+        // didSet does not run in init: the extension and the cloud learn the
+        // switches as they are at launch too.
+        NotifySwitches.write(notifyOff)
     }
 
     /// Human-readable endpoint for errors (e.g. `http://192.168.1.42:3219`).
@@ -383,6 +386,18 @@ final class ConnectionSettings: ObservableObject {
     /// A phone set up from Khayt Cloud keeps that sign-in, which the Mac's
     /// sign-out does not reach, and stays on its shop; one paired with the
     /// Mac alone has no shop left and goes back to pairing.
+    /// The kinds of push switched off here, for the alerts extension (App
+    /// Group) and khayt-cloud (`notifyOff` with the push token).
+    var notifyOff: [String] {
+        NotifySwitches.off(printDone: notifyPrintDone, queue: notifyQueueChanges,
+                           lowStock: notifyLowStock, overdue: notifyOverdue)
+    }
+
+    func mirrorNotifySwitches() {
+        NotifySwitches.write(notifyOff)
+        NotificationCenter.default.post(name: .khaytNotifySwitchesChanged, object: nil)
+    }
+
     func forgetMac(keepShop: Bool) {
         // A manager's unanswered route actions were this Mac's.
         PendingRoutes.clearAll()
@@ -534,4 +549,10 @@ enum KeychainHelper {
             return account
         }
     }
+}
+
+extension Notification.Name {
+    /// A Notifications switch changed: the push token is registered again
+    /// with what is switched off (`notifyOff`).
+    static let khaytNotifySwitchesChanged = Notification.Name("khayt.notifySwitchesChanged")
 }

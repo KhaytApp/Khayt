@@ -1619,7 +1619,11 @@ final class KhaytAPIClient: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: [
             "token": hex, "bundleId": Bundle.main.bundleIdentifier ?? "com.khaytapp.companion",
-            "env": Self.pushEnvironment])
+            "env": Self.pushEnvironment,
+            // The kinds switched off in Settings: the cloud does not send them
+            // to this token (spec to khayt-cloud, Dec 6). A cloud that does not
+            // know the field ignores it, and the extension redacts them.
+            "notifyOff": settings.notifyOff])
         // Said, not swallowed: an answer that is not 2xx used to be dropped
         // silently, and the phone looked set up while nothing reached it.
         do {

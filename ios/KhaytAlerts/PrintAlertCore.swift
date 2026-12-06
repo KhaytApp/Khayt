@@ -349,3 +349,54 @@ enum KnownPush {
     /// Kinds the phone treats as needing attention through Focus.
     static func isTimeSensitive(kind: String) -> Bool { kind == "payment" }
 }
+
+
+// MARK: - The in-app alert switches, for pushes too
+
+/// The Notifications switches in Settings, as the push kinds each covers
+/// (khayt-cloud's `k.kind`). The app mirrors what is OFF into the App Group
+/// (`write`), so this extension can honour them: a switched-off kind is shown
+/// redacted, a plain "Khayt" with a generic line and no job or customer
+/// (`redact`), since an extension cannot drop a push without Apple's
+/// filtering grant (Dev Hub, Dec 6: not asked for). The same list goes to
+/// khayt-cloud with the push token (`notifyOff`), so the cloud stops sending
+/// them at all once it honours it.
+enum NotifySwitches {
+    static let key = "khayt.notifyOff"
+    /// Switch → the push kinds it covers.
+    static let kinds: [String: [String]] = [
+        "printDone": ["print-finished"],
+        "queue": ["intake"],
+        "lowStock": ["low-stock"],
+        "overdue": ["overdue", "due-today"],
+    ]
+
+    /// The kinds switched off, from the switches as they stand.
+    static func off(printDone: Bool, queue: Bool, lowStock: Bool, overdue: Bool) -> [String] {
+        var out: [String] = []
+        if !printDone { out += kinds["printDone"] ?? [] }
+        if !queue { out += kinds["queue"] ?? [] }
+        if !lowStock { out += kinds["lowStock"] ?? [] }
+        if !overdue { out += kinds["overdue"] ?? [] }
+        return out.sorted()
+    }
+
+    static func write(_ off: [String], to defaults: UserDefaults? = UserDefaults(suiteName: LockScreenPrivacy.group)) {
+        defaults?.set(off, forKey: key)
+    }
+
+    static func isOff(_ kind: String, defaults: UserDefaults? = UserDefaults(suiteName: LockScreenPrivacy.group)) -> Bool {
+        guard !kind.isEmpty else { return false }
+        return (defaults?.stringArray(forKey: key) ?? []).contains(kind)
+    }
+
+    /// The alert with nothing in it but that Khayt has something: no job, no
+    /// customer, no picture.
+    static func redact(_ c: UNMutableNotificationContent) {
+        c.title = NSLocalizedString("PUSH_TITLE", comment: "")
+        c.subtitle = ""
+        c.body = NSLocalizedString("PUSH_GENERIC", comment: "")
+        c.attachments = []
+        c.interruptionLevel = .passive
+    }
+}
