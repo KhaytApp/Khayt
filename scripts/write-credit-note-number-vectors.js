@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const R = require('../lib/invoice-reversal.js');
+const D = require('../lib/invoice-document.js');
 
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'credit-note-number-vectors.json');
 const job = (id, over) => Object.assign({ id, price: 1000, paidAmount: 0, status: 'delivered', creditNotes: [] }, over || {});
@@ -34,6 +35,38 @@ const CASES = [
     settings: {}, book: [job('J1', { creditNotes: [{ id: 'old', amount: 100, reason: 'r', issuedAt: '2026-10-01T00:00:00.000Z' }] })],
     steps: [{ job: 'J1', amount: 50, year: 2026, for: 'CN-2026-0001' }], legacy: { job: 'J1', note: 0, for: 'CN-J1' } },
 ];
+
+/**
+ * TWO DEVICES OFFLINE (#3075 review): each allocates from the same book before the other's note
+ * arrives, so both issue CN-2026-0001. duplicateNumbers finds them (kind credit_note); the owner's
+ * "New number" renumbers only a note that never left the shop; a printed one is refused.
+ */
+function twoDevices() {
+  const book = [job('J1'), job('J2')];
+  const a = { cnNumYear: 2026, cnNumNext: 1 };
+  const b = { cnNumYear: 2026, cnNumNext: 1 };
+  const nA = R.allocateCreditNoteNumber(a, 2026, JSON.parse(JSON.stringify(book)));
+  const nB = R.allocateCreditNoteNumber(b, 2026, JSON.parse(JSON.stringify(book)));
+  if (nA !== 'CN-2026-0001' || nB !== 'CN-2026-0001') throw new Error('two devices: both should issue 0001 offline');
+  R.creditNote(book[0], { amount: 100, reason: 'r', now: '2026-11-01T09:00:00.000Z', id: 'cn-a', number: nA });
+  R.creditNote(book[1], { amount: 100, reason: 'r', now: '2026-11-01T09:05:00.000Z', id: 'cn-b', number: nB });
+  book[0].creditNotes[0].printedAt = '2026-11-01T09:00:01.000Z';   // A printed its note at once
+  const dups = D.duplicateNumbers(book, {}).filter((g) => g.kind === 'credit_note');
+  if (dups.length !== 1 || dups[0].jobs.length !== 2) throw new Error('two devices: the shared number is not found');
+  const printed = R.renumberCreditNote(book[0], 'cn-a', a, book);
+  if (printed.ok || printed.refused !== 'out') throw new Error('two devices: a printed note must never be renumbered');
+  const fixed = R.renumberCreditNote(book[1], 'cn-b', b, book);
+  if (!fixed.ok || fixed.number !== 'CN-2026-0002') throw new Error('two devices: the unprinted note should take 0002, got ' + JSON.stringify(fixed));
+  if (D.duplicateNumbers(book, {}).some((g) => g.kind === 'credit_note')) throw new Error('two devices: still a shared number');
+  return {
+    name: 'TWO DEVICES offline both issue CN-2026-0001; the shared number is found; the printed note is never renumbered; "New number" gives the unprinted one CN-2026-0002',
+    issued: { deviceA: nA, deviceB: nB },
+    found: dups.map((g) => ({ number: g.number, kind: g.kind, year: g.year, jobs: g.jobs.map((j) => ({ id: j.id, noteId: j.noteId, sent: j.sent })) })),
+    renumberPrinted: printed,
+    renumberUnprinted: fixed,
+    printedAfter: book.map((o) => R.creditNoteNumber(o, o.creditNotes[0])),
+  };
+}
 
 function build() {
   const vectors = CASES.map((c) => {
@@ -63,8 +96,11 @@ function build() {
     about: 'Credit note numbers (lib/invoice-reversal.js): allocateCreditNoteNumber(settings, year, book) -> CN-{year}-{seq4}, '
       + 'mutating settings.cnNumYear / cnNumNext; the counter moves past every CN-{year}-NNNN already in the book and starts again in January. '
       + 'creditNote(order, { number }) keeps it on the note; creditNoteNumber(order, note) prints note.number, or CN-<job id> for a note without one. '
+      + 'twoDevices: lib/invoice-document.js duplicateNumbers finds a shared credit-note number (kind credit_note, per note: id, noteId, sent = printed or sent); '
+      + 'renumberCreditNote(order, noteId, settings, book) refuses a printed or sent note (refused: out) and gives an unprinted one the next number of its own year. '
       + 'Written by scripts/write-credit-note-number-vectors.js; do not edit by hand.',
     vectors,
+    twoDevices: twoDevices(),
   };
 }
 

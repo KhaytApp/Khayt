@@ -5086,6 +5086,8 @@
   "dupnum.title": "Documentos que comparten número",
   "dupnum.why": "Dos ordenadores con este libro dieron el mismo número mientras no estaban sincronizados. Conserva el que ya tiene el cliente y dale al otro el siguiente número libre.",
   "dupnum.renumber": "Número nuevo",
+  "dupnum.cn": "Nota de crédito",
+  "dupnum.cn_out": "Ya impresa o enviada: conserve este número y corríjalo con una nueva nota de crédito si hace falta",
   "dupnum.renumbered": "{old} ahora es {new}. Si {old} ya figura en un papel que tiene el cliente, pulsa Deshacer.",
   "sync.overwritten_many": "{n} de tus cambios fueron reemplazados por versiones más recientes de otro dispositivo — conviene revisarlos.",
   "set.ai_master": "Asistencia de IA",

@@ -1,5 +1,5 @@
 {
-  "about": "Credit note numbers (lib/invoice-reversal.js): allocateCreditNoteNumber(settings, year, book) -> CN-{year}-{seq4}, mutating settings.cnNumYear / cnNumNext; the counter moves past every CN-{year}-NNNN already in the book and starts again in January. creditNote(order, { number }) keeps it on the note; creditNoteNumber(order, note) prints note.number, or CN-<job id> for a note without one. Written by scripts/write-credit-note-number-vectors.js; do not edit by hand.",
+  "about": "Credit note numbers (lib/invoice-reversal.js): allocateCreditNoteNumber(settings, year, book) -> CN-{year}-{seq4}, mutating settings.cnNumYear / cnNumNext; the counter moves past every CN-{year}-NNNN already in the book and starts again in January. creditNote(order, { number }) keeps it on the note; creditNoteNumber(order, note) prints note.number, or CN-<job id> for a note without one. twoDevices: lib/invoice-document.js duplicateNumbers finds a shared credit-note number (kind credit_note, per note: id, noteId, sent = printed or sent); renumberCreditNote(order, noteId, settings, book) refuses a printed or sent note (refused: out) and gives an unprinted one the next number of its own year. Written by scripts/write-credit-note-number-vectors.js; do not edit by hand.",
   "vectors": [
     {
       "name": "two credit notes on ONE job get two distinct, sequential numbers",
@@ -217,5 +217,44 @@
         "printed": "CN-J1"
       }
     }
-  ]
+  ],
+  "twoDevices": {
+    "name": "TWO DEVICES offline both issue CN-2026-0001; the shared number is found; the printed note is never renumbered; \"New number\" gives the unprinted one CN-2026-0002",
+    "issued": {
+      "deviceA": "CN-2026-0001",
+      "deviceB": "CN-2026-0001"
+    },
+    "found": [
+      {
+        "number": "CN-2026-0001",
+        "kind": "credit_note",
+        "year": "2026",
+        "jobs": [
+          {
+            "id": "J1",
+            "noteId": "cn-a",
+            "sent": true
+          },
+          {
+            "id": "J2",
+            "noteId": "cn-b",
+            "sent": false
+          }
+        ]
+      }
+    ],
+    "renumberPrinted": {
+      "ok": false,
+      "refused": "out"
+    },
+    "renumberUnprinted": {
+      "ok": true,
+      "old": "CN-2026-0001",
+      "number": "CN-2026-0002"
+    },
+    "printedAfter": [
+      "CN-2026-0001",
+      "CN-2026-0002"
+    ]
+  }
 }

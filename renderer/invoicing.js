@@ -1306,6 +1306,10 @@ function generateCreditNote(order, creditAmount, reason) {
     today: localDateStr(),
   });
   area.innerHTML = doc.html;
+  // Printed: from here its number may be in the customer's hands, so it is never renumbered
+  // (lib/invoice-reversal.js renumberCreditNote refuses it).
+  out.note.printedAt = new Date().toISOString();
+  saveAll();
 
   setTimeout(() => window.print(), 80);
 }
