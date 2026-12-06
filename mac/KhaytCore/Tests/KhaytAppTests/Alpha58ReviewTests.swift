@@ -137,7 +137,8 @@ struct Alpha58ReviewTests {
         #expect(said.contains("41") && said.contains("7"))
         #expect(!said.contains("Khayt Cloud answered"), "still the hard-coded English")
         let en = try await ArabicDualTests.words("en")
-        #expect(en.cloudFailure(.unauthorised) == CloudReader.Failure.unauthorised.description)
+        // A 401 says what to do now (cloud #256), not the reader's English.
+        #expect(en.cloudFailure(.unauthorised) == en.callIt("mac.cloud_sign_in_again"))
         let shop = Self.source("Shop.swift")
         #expect(!shop.contains("""
             } catch let failure as CloudReader.Failure {

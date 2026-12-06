@@ -1968,3 +1968,15 @@
 "exp.date.future" = "Esta fecha está en el futuro. Elige la fecha del recibo.";
 "expense.refused.future_date" = "Esta fecha está en el futuro. Elige la fecha del recibo. No se guardó nada.";
 "expense.check_unreadable" = "Este iPhone no pudo leer su copia del taller para revisar este gasto. No se envió nada y tu gasto sigue aquí.";
+"sync.other_shop_edits.title" = "Este Mac lleva otro taller";
+"sync.other_shop_edits" = "Este iPhone aún tiene cambios del último taller. No se envían aquí. Vincula de nuevo el Mac de ese taller o cierra sesión para borrarlos.";
+"pair.sample.unsent_unknown" = "Este iPhone no pudo contar sus cambios sin enviar. Cierra sesión primero en Ajustes para abrir el taller de ejemplo.";
+"sync.unreadable_reply" = "No se pudo leer la respuesta del Mac, así que nada cuenta como enviado. Los cambios se quedan en este iPhone y se envían de nuevo.";
+"diag.outcome.skipped_other_shop" = "Omitido: Mac de otro taller";
+"sameshop.action" = "¿El mismo taller?";
+"sameshop.title" = "¿Es el mismo taller?";
+"sameshop.message" = "Los cambios de este iPhone son de %1$@. El Mac que vinculaste, “%2$@”, lleva %3$@.";
+"sameshop.message.unknown" = "Los cambios de este iPhone son de %1$@. El Mac que vinculaste es “%2$@”, y este iPhone no puede saber qué taller lleva.";
+"sameshop.counts" = "En espera: %1$d por enviar, %2$d con el propietario. Solo van a este Mac si lleva el mismo taller.";
+"sameshop.other" = "Si es otro taller, cancela y vincula el Mac de ese taller o cierra sesión.";
+"sameshop.confirm" = "Es el mismo taller";

@@ -1,0 +1,6 @@
+/* Money paid above the bill (Figma 223:151). The Record payment sheet's refusal while the amount is
+   over what is owed (frame B): the same alert the job page's owed-back card uses. */
+.pay-over { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; margin-top: 12px; border-radius: 8px;
+  background: var(--st-late-bg, #fdecec); color: var(--danger); font-size: 12.5px; }
+.pay-over[hidden] { display: none; }
+.pay-over b { font-size: 13px; font-weight: 600; }

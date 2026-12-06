@@ -386,5 +386,53 @@
 			<string>%d changes wait for the Mac</string>
 		</dict>
 	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change on this phone hasn’t been delivered. Sign out first, from Settings (it counts what it deletes), to open the sample shop.</string>
+			<key>other</key>
+			<string>%d changes on this phone haven’t been delivered. Sign out first, from Settings (it counts what it deletes), to open the sample shop.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Replace and delete 1 change</string>
+			<key>other</key>
+			<string>Replace and delete %d changes</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change on this phone hasn’t been delivered. Replacing the shop deletes it.</string>
+			<key>other</key>
+			<string>%d changes on this phone haven’t been delivered. Replacing the shop deletes them.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -660,6 +660,9 @@ extension Shop {
             // the difference between "this needs you when you have a moment"
             // and "this has failed".
             (words.callIt("mac.sync_retrying"), "exclamationmark.icloud", .attention)
+        case .needsSignIn:
+            // Not "trying again": nothing is, until the shop signs in.
+            (words.callIt("mac.sync_sign_in"), "person.crop.circle.badge.exclamationmark", .attention)
         }
     }
 
@@ -1062,9 +1065,11 @@ extension Shop {
     func editJob(_ id: Order.ID, fields: [String: JSONValue], nonBusiness: Bool? = nil) async -> Bool {
         guard permitted("orders", "edit") else { return false }
         return await writeToOneOrder(id, named: words.callIt("mac.edit_job"), as: .person("orders", "edit")) { order, engine, root in
-            OneOrderEdit(order: try await Self.jobEdited(order, fields: fields, nonBusiness: nonBusiness,
-                                                         settings: Self.settings(root), engine: engine,
-                                                         now: Date(), editId: Self.uid("edit")))
+            let owes = Flag()
+            let out = try await Self.jobEdited(order, fields: fields, nonBusiness: nonBusiness,
+                                               settings: Self.settings(root), engine: engine,
+                                               now: Date(), editId: Self.uid("edit"), republish: owes)
+            return OneOrderEdit(order: out, republish: owes.on)
         }
     }
 
@@ -1075,13 +1080,16 @@ extension Shop {
     /// write path finds no change, stamps nothing and syncs nothing.
     static func jobEdited(_ order: JSONValue, fields: [String: JSONValue], nonBusiness: Bool?,
                           settings: [String: JSONValue], engine: KhaytEngine,
-                          now: Date, editId: String) async throws -> JSONValue {
+                          now: Date, editId: String, republish: Flag? = nil) async throws -> JSONValue {
         var out = order
         if !fields.isEmpty {
             // The shop's settings, so a typed price caps the payment at the
             // new price plus its tax and paid/partial is read from that gross.
-            out = try await engine.editJob(order: out, fields: fields, settings: settings,
-                                           now: now, editId: editId).order
+            let edited = try await engine.editJob(order: out, fields: fields, settings: settings,
+                                                  now: now, editId: editId)
+            out = edited.order
+            // Price, discount or shipping moved: the page and its `due` follow (#85).
+            if edited.republish == true { republish?.on = true }
         }
         if let nonBusiness { out = try await engine.setNonBusiness(out, on: nonBusiness) }
         return out
@@ -1705,6 +1713,7 @@ extension Shop {
         }
 
         var undo: [ChangedRecord] = []
+        var republish = false
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -1712,6 +1721,7 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 undo = []  // the book moved and this runs again: one entry, not two
+                republish = false
                 let orders = Self.rows(root, "printLog")
                 guard let target = orders.first(where: { Self.recordId($0) == id }) else {
                     throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
@@ -1721,6 +1731,11 @@ extension Shop {
                 let actor = self.actor(for: gate)
                 let edit = try await change(target, engine, root)
                 Self.write(&root, "printLog", changed: [edit.order], before: orders, into: &undo)
+                // The rule asked, OR what the job is billed moved: every sheet
+                // that writes one job (Job, Order details, Recalculate…)
+                // republishes the way the desktop's editor does (#3067 review 1).
+                republish = !undo.isEmpty
+                    && (edit.republish || Self.moneyOf(target) != Self.moneyOf(edit.order))
                 // The shared rules ask for this and it is the app's to write. A
                 // handover that reached the book but not the log would be the
                 // one status change a shop most often has to explain later,
@@ -1734,6 +1749,8 @@ extension Shop {
             // check record the payment all over again.
             if undoable { registerMoveUndo(undo, named: actionName) }
             await load(source)
+            // The rule's `republish_portal`, honoured once the write has landed.
+            if republish { await republishPortalIfPublished(id) }
             return true
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
@@ -1748,7 +1765,34 @@ extension Shop {
     struct OneOrderEdit {
         let order: JSONValue
         var activity: String? = nil
+        /// The rule's `republish_portal`: the customer's page (and the `due`
+        /// the cloud matches payments against) must be put up again (#85).
+        var republish = false
     }
+
+    /// What a job is billed, as the desktop's order editor compares it before
+    /// and after a save (`renderer/order-flows.js` moneyOf): price, discount,
+    /// shipping, extra lines, gift card, currency. A change republishes the
+    /// customer's page, whose `due` is built from these.
+    nonisolated static func moneyOf(_ order: JSONValue) -> [JSONValue] {
+        guard case .object(let o) = order else { return [] }
+        func orNull(_ v: JSONValue?) -> JSONValue { v ?? .null }
+        // `o.giftCardDiscount || 0` and `o.currency || null`: falsy reads as the default.
+        let gift: JSONValue = {
+            switch o["giftCardDiscount"] {
+            case .number(let n)? where n != 0: return .number(n)
+            case .string(let s)? where !s.isEmpty: return .string(s)
+            default: return .number(0)
+            }
+        }()
+        let currency: JSONValue = { if case .string(let s)? = o["currency"], !s.isEmpty { return .string(s) }; return .null }()
+        return [orNull(o["price"]), orNull(o["discountPct"]), orNull(o["shippingCost"]),
+                orNull(o["extraLines"]), gift, currency]
+    }
+
+    /// A flag a static rule sets for its caller. A write closure reruns when
+    /// the book moves, so the caller resets it on each pass.
+    final class Flag: @unchecked Sendable { var on = false }
 
     // MARK: - Money an old defect took off the book
 

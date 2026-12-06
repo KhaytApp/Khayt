@@ -251,7 +251,19 @@ struct CloudSync {
                 SyncDiagnostics.refused(.empty, cloudShopId: s.shopId, at: now)
                 return (s, .refused(.emptyShop))
             }
-            let lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            // "Use this shop instead" REPLACES the book, never folds into it:
+            // the old shop's unsent and held edits must not be pushed into
+            // this one (sync audit P2-2). Confirmed with them counted
+            // (`CloudSignInSheet`); they are deleted here with the old book.
+            let lost: Set<String>
+            if override {
+                try book.replace(with: taken.store, scope: taken.taken)
+                try ImportHold.write([], to: book)
+                PendingRoutes.clearAll()
+                lost = []
+            } else {
+                lost = try await BookReader(book: book).adopt(taken.store, scope: taken.taken)
+            }
             // "Use this shop instead": the book is another shop's now. Edits
             // the old shop did not keep are not this shop's to report, and
             // the count so far goes with it (#2933 D3).
@@ -306,21 +318,28 @@ struct CloudSync {
             // An edit handed to the owner (item 12) stays as this phone has
             // it: the cloud's copy does not outrank what the owner has not seen.
             let held = try ImportHold.read(book)
-            let kept = ImportHold.keep(attempt.store, local: local, held: held)
+            let outbox = try await BookReader.outbox(engine, local: local, server: before)
+            // An unsent edit kept over a different incoming copy at the same
+            // rev stays pending, from the rev it was made from (sync audit P1a).
+            let kept = BookReader.keepConflicts(ImportHold.keep(attempt.store, local: local, held: held),
+                                                upstream: seen ?? attempt.store, local: local,
+                                                edited: BookReader.sentKeys(of: outbox))
+            // Each unsent edit's base, noted from the baseline it was made
+            // from BEFORE that baseline moves up to the cloud's copy below:
+            // never the incoming rev (sync audit P1a).
+            let notes = BookReader.baseRevs(of: outbox, baseline: before, held: book.baseRevs())
             // This phone's unsent edits that the cloud's newer copy replaced in
             // the fold. With no baseline, only those noted as edited (N1).
             var replaced: Set<String> = []
             let only = BookReader.countable(baseline: before, held: book.baseRevs())
-            if only?.isEmpty != true {
-                let outbox = try await BookReader.outbox(engine, local: local, server: before)
-                if !outbox.isEmpty {
-                    replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
-                }
+            if only?.isEmpty != true, !outbox.isEmpty {
+                replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
             }
             // A change carries the whole record, file paths and all: off again.
             // A handover meanwhile: folded again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
             if try book.swap(from: local, to: BookScope.trimmed(kept)) {
+                book.writeBaseRevs(book.baseRevs().merging(notes) { held, _ in held })
                 // …and into the baseline, so none of it reads as pending.
                 if let seen { try book.replaceBaseline(with: seen) }
                 folded = attempt; lost = replaced; break
