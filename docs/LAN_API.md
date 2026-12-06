@@ -40,6 +40,11 @@ Authorization: Bearer khayt_<random>
   `inventory:read`, `inventory:write`, `machines:read`.
 * Using a token outside its scopes returns **403** `{"error":"insufficient_scope","required":"orders:write"}` —
   never a silent no-op. A read token can never write.
+* **No token writes machines.** A write under `/v1/machines/…` (marking care done or deferred, any
+  `POST`/`PATCH`/`PUT`/`DELETE`) needs `machines:write`, which is not in the list above and cannot be
+  granted, so every token is refused with `403 {"error":"insufficient_scope","required":"machines:write"}`.
+  Both servers answer from the same rule (`lib/api-token-scopes.js`,
+  `test/fixtures/api-token-scopes-vectors.json`).
 * An unknown or revoked token returns **401** `{"error":"invalid_token"}`. Revocation takes
   effect immediately (the hash is deleted; nothing is cached).
 * Repeated bad tokens hit the same per-IP lockout as bad PINs (10/min → **429**).
