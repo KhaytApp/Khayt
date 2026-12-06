@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "Non enregistré : %@. Sa date n’est pas un vrai jour.";
 "expense.not_saved.settings" = "Non enregistré : %@. Les réglages du Mac doivent d’abord être vérifiés.";
 "expense.not_saved.other" = "Non enregistré : %@. Le Mac l’a refusé.";
+"exp.receipt_ref" = "Reçu";
+"expense.not_saved.copy" = "Copier les détails";
+"expense.waiting_check.line" = "Le Mac n’a pas encore pu les vérifier. Elles restent sur cet iPhone et repartent plus tard.";

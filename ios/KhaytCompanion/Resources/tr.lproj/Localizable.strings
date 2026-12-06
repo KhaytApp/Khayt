@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "Kaydedilmedi: %@. Tarihi gerçek bir gün değil.";
 "expense.not_saved.settings" = "Kaydedilmedi: %@. Önce Mac’in ayarları kontrol edilmeli.";
 "expense.not_saved.other" = "Kaydedilmedi: %@. Mac reddetti.";
+"exp.receipt_ref" = "Fiş";
+"expense.not_saved.copy" = "Ayrıntıları kopyala";
+"expense.waiting_check.line" = "Mac bunları henüz kontrol edemedi. Bu iPhone’da kalırlar ve daha sonra yeniden gönderilirler.";

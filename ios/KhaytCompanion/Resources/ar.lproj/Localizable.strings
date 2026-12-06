@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "لم يُحفظ: %@. تاريخه ليس يومًا حقيقيًا.";
 "expense.not_saved.settings" = "لم يُحفظ: %@. يجب التحقق من إعدادات الماك أولاً.";
 "expense.not_saved.other" = "لم يُحفظ: %@. رفضه الماك.";
+"exp.receipt_ref" = "الإيصال";
+"expense.not_saved.copy" = "نسخ التفاصيل";
+"expense.waiting_check.line" = "لم يتمكن الماك من التحقق منها بعد. تبقى على هذا الـ iPhone وتُرسل لاحقًا.";

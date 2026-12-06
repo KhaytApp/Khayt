@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "保存されていません：%@。日付が実在しない日です。";
 "expense.not_saved.settings" = "保存されていません：%@。先に Mac の設定を確認する必要があります。";
 "expense.not_saved.other" = "保存されていません：%@。Mac が拒否しました。";
+"exp.receipt_ref" = "レシート";
+"expense.not_saved.copy" = "詳細をコピー";
+"expense.waiting_check.line" = "Mac はまだ確認できませんでした。この iPhone に残り、あとで再送されます。";

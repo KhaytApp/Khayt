@@ -230,6 +230,59 @@ final class ExpenseRefused409Tests: XCTestCase {
         XCTAssertNil(KhaytAPIClient.refusedRecords(Data(#"{"error":"refused","refused":[{"collection":"clients","id":"C-2","reason":"x"}]}"#.utf8), status: 409))
     }
 
+    /// Only filed_period and bad_date are final. A reason that may pass next
+    /// time (settings lost, one this build does not know) keeps the expense:
+    /// pending, held out of this round, said as waiting (Fable review of #3070).
+    func testATransientRefusalKeepsTheExpensePending() async throws {
+        for reason in ["settings_lost", "no_settings", "something_new"] {
+            StaleMac.reset()
+            try book.replace(with: Self.macShop, scope: nil)
+            try book.appendRecord(collection: "expenses", record: ["id": .string("E-W"), "date": .string("2026-11-02"),
+                                                                   "category": .string("filament"), "amount": .number(30), "note": .string("Wait")])
+            try book.updateRecord(collection: "clients", id: "C-2") { $0["notes"] = .string("phone") }
+            try macHolds(Self.macShop)
+            StaleMac.replies = [(409, "{\"error\":\"refused\",\"refused\":[{\"collection\":\"expenses\",\"id\":\"E-W\",\"reason\":\"\(reason)\"}]}"),
+                                (200, #"{"applied":1,"skipped":0,"removed":0,"dropped":0}"#)]
+            let api = client()
+            _ = try await api.sendPendingChanges()
+            XCTAssertNotNil(try row("expenses", "E-W"), "\(reason): kept")
+            XCTAssertNil(api.notSavedOnMac, "\(reason): not a final no")
+            XCTAssertEqual(api.waitingForMacCheck, 1, reason)
+            XCTAssertFalse(StaleMac.posted.last?.contains("E-W") ?? true, "\(reason): held out of this round")
+            XCTAssertTrue(StaleMac.posted.last?.contains("C-2") ?? false, "\(reason): the rest went")
+            await api.refreshPendingCount()
+            XCTAssertEqual(api.pendingCount, 1, "\(reason): still pending, for later")
+            api.notSavedOnMac = nil
+        }
+    }
+
+    /// The strip keeps the WHOLE record (the full note, VAT, receipt id), for
+    /// "Copy details", and its lines belong to the Mac that refused them.
+    func testTheFullRecordIsKeptAndTaggedWithItsMac() async throws {
+        try book.replace(with: Self.macShop, scope: nil)
+        let longNote = String(repeating: "Spools for the long Q3 run ", count: 4)
+        try book.appendRecord(collection: "expenses", record: ["id": .string("E-F"), "date": .string("2026-09-02"),
+                                                               "category": .string("filament"), "amount": .number(115),
+                                                               "vatAmount": .number(15), "receiptRef": .string("zatca:abc"),
+                                                               "note": .string(longNote)])
+        try macHolds(Self.macShop)
+        StaleMac.replies = [(409, #"{"error":"refused","refused":[{"collection":"expenses","id":"E-F","reason":"filed_period","period":"2026-Q3"}]}"#)]
+        let api = client()
+        let was = settings?.macIdentityKey ?? ""
+        defer { settings?.macIdentityKey = was }
+        settings?.macIdentityKey = "mac-A"
+        _ = try await api.sendPendingChanges()
+        let details = api.notSavedDetails
+        XCTAssertTrue(details.contains(longNote), "the full note")
+        XCTAssertTrue(details.contains("zatca:abc") && details.contains("15") && details.contains("2026-09-02"))
+        // Another Mac: not its lines.
+        settings?.macIdentityKey = "mac-B"
+        XCTAssertNil(api.notSavedOnMac)
+        XCTAssertEqual(api.notSavedDetails, "")
+        settings?.macIdentityKey = "mac-A"
+        XCTAssertNotNil(api.notSavedOnMac)
+    }
+
     /// Every 409 in the Mac's own fixture (#3061) reads as refusals.
     func testTheMacsFixtureRefusalsAreRead() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

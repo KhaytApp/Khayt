@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "Not saved: %@. Its date isn’t a real day.";
 "expense.not_saved.settings" = "Not saved: %@. The Mac’s settings need checking first.";
 "expense.not_saved.other" = "Not saved: %@. The Mac refused it.";
+"exp.receipt_ref" = "Receipt";
+"expense.not_saved.copy" = "Copy details";
+"expense.waiting_check.line" = "The Mac couldn’t check them yet. They stay on this phone and go again later.";

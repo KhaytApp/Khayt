@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "Nicht gespeichert: %@. Sein Datum ist kein echter Tag.";
 "expense.not_saved.settings" = "Nicht gespeichert: %@. Die Einstellungen des Mac müssen zuerst geprüft werden.";
 "expense.not_saved.other" = "Nicht gespeichert: %@. Der Mac hat es abgelehnt.";
+"exp.receipt_ref" = "Beleg";
+"expense.not_saved.copy" = "Details kopieren";
+"expense.waiting_check.line" = "Der Mac konnte sie noch nicht prüfen. Sie bleiben auf diesem iPhone und werden später erneut gesendet.";

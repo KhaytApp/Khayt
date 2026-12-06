@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "Não salvo: %@. A data não é um dia real.";
 "expense.not_saved.settings" = "Não salvo: %@. Os ajustes do Mac precisam ser conferidos primeiro.";
 "expense.not_saved.other" = "Não salvo: %@. O Mac recusou.";
+"exp.receipt_ref" = "Recibo";
+"expense.not_saved.copy" = "Copiar detalhes";
+"expense.waiting_check.line" = "O Mac ainda não conseguiu conferi-las. Elas ficam neste iPhone e vão de novo depois.";

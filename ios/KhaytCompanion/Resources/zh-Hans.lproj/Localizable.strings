@@ -1973,3 +1973,6 @@
 "expense.not_saved.bad_date" = "未保存：%@。其日期不是真实存在的日子。";
 "expense.not_saved.settings" = "未保存：%@。需要先检查 Mac 的设置。";
 "expense.not_saved.other" = "未保存：%@。Mac 拒绝了它。";
+"exp.receipt_ref" = "收据";
+"expense.not_saved.copy" = "复制详情";
+"expense.waiting_check.line" = "Mac 还无法检查它们。它们会留在此 iPhone 上，稍后再次发送。";
