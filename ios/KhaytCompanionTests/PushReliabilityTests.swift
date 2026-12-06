@@ -227,8 +227,10 @@ final class PushCloud: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var status = 201
     nonisolated(unsafe) static var posts: [String] = []
     nonisolated(unsafe) static var deletes: [String] = []
+    /// Each POST's JSON body.
+    nonisolated(unsafe) static var bodies: [[String: Any]] = []
 
-    static func reset() { status = 201; posts = []; deletes = [] }
+    static func reset() { status = 201; posts = []; deletes = []; bodies = [] }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "cloud.test" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -236,7 +238,17 @@ final class PushCloud: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let path = request.url?.path ?? ""
-        if request.httpMethod == "DELETE" { Self.deletes.append(path) } else { Self.posts.append(path) }
+        if request.httpMethod == "DELETE" { Self.deletes.append(path) } else {
+            Self.posts.append(path)
+            var data = request.httpBody
+            if data == nil, let stream = request.httpBodyStream {
+                stream.open(); defer { stream.close() }
+                var d = Data(), buf = [UInt8](repeating: 0, count: 4096)
+                while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; d.append(buf, count: n) }
+                data = d
+            }
+            if let data, let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { Self.bodies.append(o) }
+        }
         let code = request.httpMethod == "DELETE" ? 204 : Self.status
         let response = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: "HTTP/1.1", headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
