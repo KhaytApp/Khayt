@@ -494,6 +494,45 @@
   }
 
   /**
+   * The owner says this portal payment IS money already on the job ("Same payment"), even where the
+   * live rule would now record it (the job's paid figure moved since the question was asked). Writes
+   * its note as `matched` and adds NO money; once per key. Refused when the key is already noted
+   * (a currency mismatch's note does not consume it), when the payment is not paid, and when it has
+   * no amount. Undo with undoPortalPayment, which takes a `matched` note off so the payment is asked
+   * about again.
+   *
+   * `key`: the payment's key as portalPaymentQuestion / paymentKey gave it. `payment`: what the cloud
+   * reported; `key` must be paymentKey(page token, payment), the token being `ctx.pubToken` or else the
+   * job's trackingToken. `ctx`: { settings, clients, today, now, pubToken? }.
+   * → { ok: true, outcome: 'matched', amount, key, effects } | { ok: false, refused: 'already'|'not_paid'|'no_amount'|'bad_key' }
+   */
+  function notePortalPaymentSame(order, key, payment, ctx) {
+    const c = ctx || {};
+    if (!order || typeof order !== 'object' || typeof key !== 'string' || !key) return { ok: false, refused: 'bad_key' };
+    const pay = payment && typeof payment === 'object' ? payment : null;
+    if (!pay || pay.status !== 'paid') return { ok: false, refused: 'not_paid' };
+    // The key must be THIS payment's, worked out as the record path works it out (paymentKey, with the
+    // job's page token): a note under another payment's key would make that payment answer `already`
+    // when it arrives, and it would be dropped (#3068 review).
+    const token = typeof c.pubToken === 'string' && c.pubToken ? c.pubToken : order.trackingToken;
+    if (key !== paymentKey(token, pay)) return { ok: false, refused: 'bad_key' };
+    const seen = Array.isArray(order.portalPayments) ? order.portalPayments : [];
+    if (seen.some((p) => p && p.key === key && p.outcome !== 'currency_mismatch')) return { ok: false, refused: 'already' };
+    const Money = sibling('KhaytOrderMoney');
+    const code = Money && typeof Money.orderCurrency === 'function'
+      ? Money.orderCurrency(order, { settings: c.settings || {}, clients: c.clients || [] }) : order.currency;
+    const Cur = sibling('KhaytCurrencies');
+    const digits = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    const amount = paymentAmount(pay, order, digits);
+    if (!(amount > 0)) return { ok: false, refused: 'no_amount' };
+    const entry = { key, outcome: 'matched', amount, recorded: 0, day: localDay(pay.at) || c.today || '', byOwner: true };
+    if (pay.ref) entry.ref = String(pay.ref).slice(0, 120);
+    if (c.now) entry.at = String(c.now);
+    order.portalPayments = seen.concat([entry]).slice(-KEEP_PAYMENTS);
+    return { ok: true, outcome: 'matched', amount, key, effects: [{ type: 'save' }] };
+  }
+
+  /**
    * The portal payments on this job left UNRECORDED for a currency mismatch and not resolved since
    * (no later note under the same key records it). → [{ key, amount, paidIn, currency, day }].
    */
@@ -539,6 +578,13 @@
   function undoPortalPayment(order, key, ctx) {
     const c = ctx || {};
     const seen = order && Array.isArray(order.portalPayments) ? order.portalPayments : [];
+    // A `matched` note added no money: undoing it takes the note off, so the payment is asked about
+    // (or recorded) again on the next look. Nothing on the job changes.
+    const same = seen.find((p) => p && p.key === key && p.outcome === 'matched');
+    if (same) {
+      order.portalPayments = seen.filter((p) => p !== same);
+      return { ok: true, amount: 0, unmatched: true };
+    }
     const entry = seen.find((p) => p && p.key === key && (p.outcome === 'recorded' || p.outcome === 'overpaid'));
     if (!entry) return { ok: false, amount: 0 };
     // To the fils (three decimals hold every currency), not the halala.
@@ -583,7 +629,7 @@
   }
 
   const api = { portalUrl, paths, trialGate, depositForm, responseFor, responseLine, errorFor, linkNote, threadFrom, httpUrl, portalPaymentQuestion,
-    recordPortalPayment, undoPortalPayment, unresolvedMismatches, dismissMismatch, paymentKey, paymentAmount, MATCH_DAYS };
+    recordPortalPayment, undoPortalPayment, unresolvedMismatches, dismissMismatch, notePortalPaymentSame, paymentKey, paymentAmount, MATCH_DAYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytPortalOwner = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
