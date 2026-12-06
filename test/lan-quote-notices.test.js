@@ -31,9 +31,12 @@ test('every notice is the route\'s own page, byte for byte', () => {
 test('the server draws every one of them from the module', () => {
   const fs = require('node:fs');
   const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'lib', 'lan-server.js'), 'utf8');
-  for (const kind of ['quote_not_found', 'invalid_link', 'order_not_found', 'invalid_link_approve', 'expired', 'cannot_approve', 'approved']) {
+  for (const kind of ['invalid_link', 'order_not_found', 'invalid_link_approve', 'expired', 'cannot_approve', 'approved']) {
     assert.ok(src.includes(`LanQuotePage.notice('${kind}'`), `the server no longer calls notice('${kind}')`);
   }
+  // A missing quote answers as a wrong link (desktop audit item 9): saying "not found" told anyone
+  // on the network which ids exist. The notice stays in the module; the server does not use it.
+  assert.ok(!src.includes(`LanQuotePage.notice('quote_not_found'`));
   assert.ok(!src.includes('<h2>Quote not found</h2>'), 'an inline copy of the not-found page is back in the server');
   assert.ok(!src.includes('<h2>Cannot approve</h2>'), 'an inline copy of the cannot-approve page is back in the server');
 });
