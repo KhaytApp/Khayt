@@ -2343,7 +2343,7 @@
   "waste.err_material": "يرجى اختيار مادة",
   "waste.failure_type": "فئة الفشل",
   "waste.failure_breakdown": "الإخفاقات حسب الفئة",
-  "waste.ft.bed_adhesion": "التصاق بالطابق",
+  "waste.ft.bed_adhesion": "ضعف الالتصاق بالمنصّة",
   "waste.ft.nozzle_jam": "انسداد الفوهة",
   "waste.ft.warping": "التقوس",
   "waste.ft.stringing": "التشعيرات",
