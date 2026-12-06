@@ -4600,5 +4600,13 @@
  "portalq.same_done": "Not edildi: portaldan gelen {amount}, {day} tarihinde kaydedilen ödemedir. Hiçbir şey eklenmedi.",
  "portalq.waiting_n": "{n} portal ödemesi yanıt bekliyor: daha önce kaydedilen ödemeyle aynı mı, yoksa başka bir ödeme mi?",
  "portalq.waiting_n_one": "{n} portal ödemesi yanıt bekliyor: daha önce kaydedilen ödemeyle aynı mı, yoksa başka bir ödeme mi?",
+ "mac.cloud_sign_in_again": "Khayt Cloud yeniden oturum açmanızı istiyor. Değişiklikleriniz saklanıyor ve sonra eşitlenecek.",
+ "mac.cloud_err_not_connected": "Bu defter Khayt Cloud'a bağlı değil.",
+ "mac.cloud_err_bad_address": "{url} bu uygulamanın bağlanacağı bir adres değil.",
+ "mac.cloud_err_no_store_yet": "Khayt Cloud'da bu atölye için henüz bir şey yok: ona hiçbir şey gönderilmedi.",
+ "mac.cloud_err_malformed": "Khayt Cloud'un yanıtı bu uygulamanın beklediği biçimde değildi: {what}",
+ "mac.cloud_err_no_base": "Khayt Cloud değişiklik gönderdi ama uygulanacak bir defter göndermedi, bu yüzden hiçbir şey uygulanmadı.",
+ "mac.cloud_err_answered": "Khayt Cloud {code} yanıtını verdi{body}",
+ "mac.sync_sign_in": "Yeniden oturum açın",
  "mac.terms_net_one": "Net {n}"
 }

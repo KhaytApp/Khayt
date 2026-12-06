@@ -508,6 +508,9 @@ struct ShellSidebar: View {
                         // The cloud is the owner's (`cloud` in lib/rbac.js), and
                         // nothing at all while nobody is signed in.
                         guard shop.lockAllows("cloud", "edit") else { return }
+                        // Refused sign-in (a 401): straight to Settings ›
+                        // Khayt Cloud, where Sign in is (cloud #256).
+                        if shop.cloudNeedsSignIn { shop.openCloudSettings(); return }
                         if shop.cloudUnlocked { shop.checkingCloud = true } else { shop.signingIntoCloud = true }
                     }
                     .contextMenu {
