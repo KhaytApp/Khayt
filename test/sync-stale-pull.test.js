@@ -30,7 +30,8 @@ test('stale edits: the authority keeps its copy, bumped whenever the incoming re
   const lower = byName('2.').expect;
   assert.deepEqual(ids(lower.after, 'printLog'), [['J1', 9]], 'strictly lower: not bumped');
   assert.equal(lower.after.printLog[0].updatedAt, '2026-12-01T10:00:00.000Z', 'and not re-stamped');
-  assert.equal(lower.losses.length, 1, 'the loss is still recorded');
+  assert.deepEqual([lower.stale, lower.losses, lower.replaced], [[], [], []],
+    'never flagged (#3085 review 3): rev-wins drops it everywhere, and it is what an answered replay looks like');
 });
 
 test('not stale: a fresh base, no baseRev, an older pusher, a created record, authority false', () => {
@@ -130,4 +131,94 @@ test('the desktop hook: runs only for an authority, and the desktop never says i
   const settings = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'settings.js'), 'utf8');
   const deps = settings.slice(settings.indexOf('function cloudSyncDeps('), settings.indexOf('\n}\n', settings.indexOf('function cloudSyncDeps(')));
   assert.doesNotMatch(deps, /authority/, 'no authority until the server records which device holds the book');
+});
+
+/* ── #3085 Fable review ─────────────────────────────────────────────── */
+
+test('review 1: names that are not record collections are never judged or written', () => {
+  const e = byName('R1.').expect;
+  assert.deepEqual([e.stale, e.losses], [[], []]);
+  assert.deepEqual(e.after.settings, { currency: 'SAR' }, 'settings is still the object it was');
+  // And keepOnPull refuses one handed to it directly.
+  const before = { settings: { a: 1 }, printLog: [], tombstones: [] };
+  const after = JSON.parse(JSON.stringify(before));
+  const bad = ['settings', 'tombstones', 'constructor', '__proto__'].map((c) => ({ collection: c, id: 'X', incomingRev: 9, incoming: { kind: 'delta', record: { id: 'X', rev: 9 } } }));
+  assert.deepEqual(S.keepOnPull(before, after, bad, { now: V.now }), { losses: [], replaced: [] });
+  assert.deepEqual(after.settings, { a: 1 });
+  assert.ok(Array.isArray(after.tombstones) && after.tombstones.length === 0);
+});
+
+test('review 2: a tombstone for the key, here or in the pull, always wins over keeping the copy', () => {
+  for (const n of ['R2.', 'R4.']) {
+    const e = byName(n).expect;
+    assert.equal(e.losses.length, 1, n);
+    assert.equal(e.losses[0].kind, 'delete_stood', n);
+    assert.deepEqual(e.replaced, [], n);
+    const coll = n === 'R2.' ? 'printLog' : 'expenses';
+    assert.deepEqual(e.after[coll], [], `${n}: not restored`);
+    assert.ok(e.after.tombstones.some((x) => x.collection === coll), `${n}: the tombstone kept`);
+  }
+  assert.equal(byName('R4.').expect.losses[0].reason, 'filed_period');
+});
+
+test('review 3: the same pull again on the book it left is a no-op', () => {
+  assert.ok(V.replays.length >= 10);
+  for (const r of V.replays) {
+    assert.deepEqual([r.expect.stale, r.expect.filed, r.expect.losses, r.expect.replaced], [[], [], [], []], r.name);
+    assert.deepEqual(r.expect.after, r.book, r.name);
+  }
+});
+
+test('review 4: two different copies at one rev give the same result in either order', () => {
+  const c = G.PULLS.find((x) => x.name.startsWith('R3.'));
+  const a = G.runPull(c), b = G.runPull(c, c.payloads.slice().reverse());
+  assert.deepEqual(a, b);
+  const named = a.losses[0].incoming.record.note;
+  assert.ok(named === 'copy A' || named === 'copy B');
+});
+
+test('review 5: a date that cannot be placed, in a shop with filed returns, is bad_date, never "not filed"', () => {
+  for (const n of ['F12.', 'F13.']) {
+    const e = byName(n).expect;
+    assert.deepEqual(e.filed.map((f) => f.reason), ['bad_date'], n);
+    assert.deepEqual(e.losses.map((l) => l.reason), ['bad_date'], n);
+  }
+  assert.deepEqual(byName('F12.').expect.after.expenses[0].date, '2026-10-05', 'the authority\'s copy kept');
+  for (const n of ['F14.', 'F15.', 'F16.']) assert.equal(byName(n).expect.filed.length, 1, `${n}: a money move`);
+});
+
+test('review 6: ledgers and another job sharing the id are never judged', () => {
+  assert.deepEqual(byName('R5.').expect.losses, []);
+  const r6 = byName('R6.').expect;
+  assert.deepEqual([r6.stale, r6.losses, r6.replaced], [[], [], []]);
+  assert.equal(r6.after.printLog.length, 2, 'filed beside under a collision id, as the fold does');
+  assert.equal(r6.after.printLog[0].rev, 8, 'the authority\'s job untouched, not bumped');
+});
+
+test('review 7: revs no bump can be computed on are never judged', () => {
+  const e = byName('R7.').expect;
+  assert.deepEqual([e.stale, e.losses], [[], []]);
+  assert.deepEqual(S.keepOnPull({ printLog: [{ id: 'A', rev: 1 }] }, { printLog: [{ id: 'A', rev: 1 }] },
+    [{ collection: 'printLog', id: 'A', incomingRev: 2.5, incoming: { kind: 'delta', record: { id: 'A', rev: 2.5 } } }], { now: V.now }),
+  { losses: [], replaced: [] });
+});
+
+test('review 8: the desktop\'s live shape (r.store merged by cloud-inbox) reaches the same result as folding the payloads', () => {
+  for (const c of V.pulls) {
+    assert.deepEqual(c.expectStore.losses, c.expect.losses, c.name);
+    assert.deepEqual(c.expectStore.replaced, c.expect.replaced, c.name);
+    assert.deepEqual(c.expectStore.after, c.expect.after, c.name);
+  }
+});
+
+test('updatedAt on the kept copy: never behind its own, never more than a day ahead, an unreadable one replaced', () => {
+  assert.equal(byName('R8.').expect.after.printLog[0].updatedAt, '2026-12-06T18:00:00.001Z');
+  assert.equal(byName('R9.').expect.after.printLog[0].updatedAt, V.now);
+  assert.equal(byName('R10.').expect.after.printLog[0].updatedAt, V.now);
+});
+
+test('filed: a lower rev is never judged; a delete the authority already made answers a new expense; a lower local tombstone is raised', () => {
+  assert.deepEqual(byName('F17.').expect.filed, []);
+  assert.deepEqual(byName('F18.').expect.filed, []);
+  assert.deepEqual(byName('F19.').expect.after.tombstones.map((x) => [x.id, x.rev]), [['E-GONE', 3]]);
 });

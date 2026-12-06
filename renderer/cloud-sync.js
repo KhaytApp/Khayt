@@ -190,8 +190,9 @@
     const merged = global.KhaytCloudInbox.merge(local, r.store, { stampTies: r.tieStamp === true });
     if (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length) {
       const S = global.KhaytSync;
-      const flagged = S.staleOnPull(authorityBefore, r.payloads, { authority: true })
-        .concat(S.filedOnPull(authorityBefore, r.payloads, { authority: true, settings: authorityBefore.settings }));
+      const appendOnly = global.KhaytCloudInbox.APPEND_ONLY.slice();   // the ledgers the merge never overwrites
+      const flagged = S.staleOnPull(authorityBefore, r.payloads, { authority: true, appendOnly })
+        .concat(S.filedOnPull(authorityBefore, r.payloads, { authority: true, settings: authorityBefore.settings, appendOnly }));
       if (flagged.length) {
         const kept = S.keepOnPull(authorityBefore, local, flagged);
         merged.applied += kept.losses.length;                     // the book changed: saved and pushed

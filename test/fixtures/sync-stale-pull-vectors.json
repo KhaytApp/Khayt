@@ -1,5 +1,5 @@
 {
- "about": "Stale and filed on pull (#88): what the device holding the shop's book keeps when it pulls. Generated from lib/sync.js by scripts/write-sync-stale-pull-vectors.js; do not edit by hand. pulls[]: fold each payload (applyDeltas, appendOnly [], stampTies false), judge with staleOnPull and filedOnPull against `before` (authority true unless the case says false; settings = before.settings), then keepOnPull(before, after, stale ++ filed, { now }). ties[]: the book after pull 1, then a third device's delta at the bumped rev, settled by the ordinary tie rules. notices[]: replacedNotices(pushed, payloads).",
+ "about": "Stale and filed on pull (#88): what the device holding the shop's book keeps when it pulls. Generated from lib/sync.js by scripts/write-sync-stale-pull-vectors.js; do not edit by hand. appendOnly is lib/cloud-inbox.js APPEND_ONLY throughout. pulls[].expect: fold each payload (applyDeltas, stampTies false) onto `before` (the Mac: CloudReader folds the decrypted payloads), judge with staleOnPull and filedOnPull against `before` (authority true unless the case says false; settings = before.settings), then keepOnPull(before, after, stale ++ filed, { now }). pulls[].expectStore: the desktop's live shape (renderer/cloud-sync.js pullMerge merges r.store): the payloads folded onto a copy of `before` as the server store, merged in by cloud-inbox merge, then the same judges and keepOnPull. replays[]: the same payloads again on the book the first pull left: an answered change judges as nothing. ties[]: the book after pull 1, then a third device's delta at the bumped rev, settled by the ordinary tie rules. notices[]: replacedNotices(pushed, payloads); a pushing device DISPLAYS these only, never acts on them (nothing authenticates them yet).",
  "now": "2026-12-06T12:00:00.000Z",
  "pulls": [
   {
@@ -100,10 +100,73 @@
       "rev": 9
      }
     ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
    }
   },
   {
-   "name": "2. stale edit at a LOWER rev: rev-wins already kept the authority's copy; no bump, the loss is still recorded",
+   "name": "2. stale edit at a LOWER rev: not flagged (#3085 review 3: rev-wins drops it on every device, and it is what a replayed, already-answered change looks like); nothing bumped, no loss",
    "authority": true,
    "before": {
     "printLog": [
@@ -139,26 +202,7 @@
     }
    ],
    "expect": {
-    "stale": [
-     {
-      "collection": "printLog",
-      "id": "J1",
-      "baseRev": 7,
-      "rev": 9,
-      "incomingRev": 8,
-      "incoming": {
-       "kind": "delta",
-       "record": {
-        "id": "J1",
-        "rev": 8,
-        "updatedAt": "2026-12-01T10:00:00.000Z",
-        "status": "completed",
-        "price": 300,
-        "note": "phone"
-       }
-      }
-     }
-    ],
+    "stale": [],
     "filed": [],
     "after": {
      "printLog": [
@@ -173,33 +217,27 @@
      ],
      "tombstones": []
     },
-    "losses": [
-     {
-      "kind": "replaced",
-      "collection": "printLog",
-      "id": "J1",
-      "reason": "stale",
-      "incomingRev": 8,
-      "incoming": {
-       "kind": "delta",
-       "record": {
-        "id": "J1",
-        "rev": 8,
-        "updatedAt": "2026-12-01T10:00:00.000Z",
-        "status": "completed",
-        "price": 300,
-        "note": "phone"
-       }
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
       }
-     }
-    ],
-    "replaced": [
-     {
-      "collection": "printLog",
-      "id": "J1",
-      "rev": 8
-     }
-    ]
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
    }
   },
   {
@@ -239,6 +277,69 @@
     }
    ],
    "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 8,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 8,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 8,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 8,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 8
+     }
+    ]
+   },
+   "expectStore": {
     "stale": [
      {
       "collection": "printLog",
@@ -355,6 +456,25 @@
     },
     "losses": [],
     "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "note": "phone"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
    }
   },
   {
@@ -392,6 +512,25 @@
     }
    ],
    "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "note": "phone"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
     "stale": [],
     "filed": [],
     "after": {
@@ -464,6 +603,25 @@
     },
     "losses": [],
     "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "note": "phone"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
    }
   },
   {
@@ -503,6 +661,25 @@
     }
    ],
    "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "note": "phone"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
     "stale": [],
     "filed": [],
     "after": {
@@ -616,6 +793,67 @@
       "rev": 6
      }
     ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J2",
+      "baseRev": 4,
+      "rev": null,
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J2",
+        "rev": 6,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J2",
+       "collection": "printLog",
+       "rev": 7,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J2",
+      "reason": "stale",
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J2",
+        "rev": 6,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J2",
+      "rev": 6
+     }
+    ]
    }
   },
   {
@@ -645,6 +883,65 @@
     }
    ],
    "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J3",
+      "baseRev": 2,
+      "rev": null,
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J3",
+        "rev": 3,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J3",
+       "collection": "printLog",
+       "rev": 4,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J3",
+      "reason": "stale",
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J3",
+        "rev": 3,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J3",
+      "rev": 3
+     }
+    ]
+   },
+   "expectStore": {
     "stale": [
      {
       "collection": "printLog",
@@ -795,6 +1092,67 @@
      }
     ],
     "replaced": []
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 7,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "printLog",
+        "id": "J1",
+        "rev": 7,
+        "deletedAt": "2026-12-02T09:00:00.000Z",
+        "baseRev": 7
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J1",
+       "collection": "printLog",
+       "rev": 7,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "delete_stood",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 7,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "printLog",
+        "id": "J1",
+        "rev": 7,
+        "deletedAt": "2026-12-02T09:00:00.000Z",
+        "baseRev": 7
+       }
+      },
+      "record": {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     }
+    ],
+    "replaced": []
    }
   },
   {
@@ -827,6 +1185,23 @@
     }
    ],
    "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "collection": "printLog",
+       "id": "J4",
+       "rev": 3,
+       "deletedAt": "2026-12-01T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
     "stale": [],
     "filed": [],
     "after": {
@@ -899,6 +1274,69 @@
     }
    ],
    "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 9,
+      "rev": 8,
+      "incomingRev": 10,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "second"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 11,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 10,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "second"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 10
+     }
+    ]
+   },
+   "expectStore": {
     "stale": [
      {
       "collection": "printLog",
@@ -1055,6 +1493,66 @@
       "rev": 5
      }
     ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "machines",
+      "id": "M1",
+      "baseRev": 3,
+      "rev": 4,
+      "incomingRev": 5,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "M1",
+        "rev": 5,
+        "name": "Printer (phone)",
+        "apiKey": "__KHAYT_MASKED__",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "machines": [
+      {
+       "id": "M1",
+       "rev": 6,
+       "name": "Printer",
+       "apiKey": "sealed-key",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "machines",
+      "id": "M1",
+      "reason": "stale",
+      "incomingRev": 5,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "M1",
+        "rev": 5,
+        "name": "Printer (phone)",
+        "apiKey": "__KHAYT_MASKED__",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "machines",
+      "id": "M1",
+      "rev": 5
+     }
+    ]
    }
   },
   {
@@ -1092,6 +1590,66 @@
     }
    ],
    "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": null,
+      "rev": 7,
+      "incomingRev": 8,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 8,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 8,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 8,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 8
+     }
+    ]
+   },
+   "expectStore": {
     "stale": [
      {
       "collection": "printLog",
@@ -1194,6 +1752,24 @@
     },
     "losses": [],
     "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "NEW1",
+       "rev": 1,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
    }
   },
   {
@@ -1237,8 +1813,6 @@
      {
       "collection": "expenses",
       "id": "E-NEW",
-      "reason": "filed_period",
-      "period": "2026-Q3",
       "rev": null,
       "incomingRev": 1,
       "incoming": {
@@ -1252,7 +1826,83 @@
         "category": "filament",
         "updatedAt": "2026-12-01T10:00:00.000Z"
        }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-NEW",
+       "collection": "expenses",
+       "rev": 2,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
       }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-NEW",
+      "reason": "filed_period",
+      "incomingRev": 1,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-NEW",
+        "rev": 1,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-NEW",
+      "rev": 1
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-NEW",
+      "rev": null,
+      "incomingRev": 1,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-NEW",
+        "rev": 1,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
      }
     ],
     "after": {
@@ -1369,6 +2019,35 @@
     },
     "losses": [],
     "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-OPEN",
+       "rev": 1,
+       "date": "2026-10-05",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
    }
   },
   {
@@ -1422,8 +2101,6 @@
      {
       "collection": "expenses",
       "id": "E-Q3",
-      "reason": "filed_period",
-      "period": "2026-Q3",
       "rev": 3,
       "incomingRev": 4,
       "incoming": {
@@ -1437,7 +2114,86 @@
         "category": "filament",
         "updatedAt": "2026-12-01T10:00:00.000Z"
        }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
       }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 30,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 30,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
      }
     ],
     "after": {
@@ -1569,6 +2325,36 @@
     },
     "losses": [],
     "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 4,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "note": "receipt in the drawer"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
    }
   },
   {
@@ -1622,8 +2408,6 @@
      {
       "collection": "expenses",
       "id": "E-Q4",
-      "reason": "filed_period",
-      "period": "2026-Q3",
       "rev": 2,
       "incomingRev": 3,
       "incoming": {
@@ -1637,7 +2421,86 @@
         "category": "filament",
         "updatedAt": "2026-12-01T10:00:00.000Z"
        }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q4",
+       "rev": 4,
+       "date": "2026-10-05",
+       "amount": 50,
+       "vatAmount": 0,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
       }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q4",
+      "reason": "filed_period",
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q4",
+        "rev": 3,
+        "date": "2026-08-20",
+        "amount": 50,
+        "vatAmount": 0,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q4",
+      "rev": 3
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q4",
+      "rev": 2,
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q4",
+        "rev": 3,
+        "date": "2026-08-20",
+        "amount": 50,
+        "vatAmount": 0,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
      }
     ],
     "after": {
@@ -1739,8 +2602,6 @@
      {
       "collection": "expenses",
       "id": "E-Q3",
-      "reason": "filed_period",
-      "period": "2026-Q3",
       "rev": 3,
       "incomingRev": 3,
       "incoming": {
@@ -1751,7 +2612,80 @@
         "rev": 3,
         "deletedAt": "2026-12-02T09:00:00.000Z"
        }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-Q3",
+       "collection": "expenses",
+       "rev": 3,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
       }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "delete_stood",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "expenses",
+        "id": "E-Q3",
+        "rev": 3,
+        "deletedAt": "2026-12-02T09:00:00.000Z"
+       }
+      },
+      "record": {
+       "id": "E-Q3",
+       "rev": 3,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "expenses",
+        "id": "E-Q3",
+        "rev": 3,
+        "deletedAt": "2026-12-02T09:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
      }
     ],
     "after": {
@@ -1856,8 +2790,6 @@
      {
       "collection": "expenses",
       "id": "E-Q3",
-      "reason": "filed_period",
-      "period": "2026-Q3",
       "rev": 3,
       "incomingRev": 4,
       "incoming": {
@@ -1871,7 +2803,86 @@
         "category": "filament",
         "updatedAt": "2026-12-01T10:00:00.000Z"
        }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
       }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": "115",
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": "115",
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
      }
     ],
     "after": {
@@ -1979,8 +2990,6 @@
      {
       "collection": "expenses",
       "id": "E-Q3",
-      "reason": "filed_period",
-      "period": "2026-Q3",
       "rev": 3,
       "incomingRev": 4,
       "incoming": {
@@ -1994,7 +3003,86 @@
         "category": "filament",
         "updatedAt": "2026-12-01T10:00:00.000Z"
        }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
       }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
      }
     ],
     "after": {
@@ -2126,6 +3214,36 @@
     },
     "losses": [],
     "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 4,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "other",
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "note": "x"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
    }
   },
   {
@@ -2175,6 +3293,36 @@
     }
    ],
    "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ],
+      "settingsLostAt": "2026-12-05T08:00:00.000Z"
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 4,
+       "date": "2026-08-10",
+       "amount": 230,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
     "stale": [],
     "filed": [],
     "after": {
@@ -2278,8 +3426,6 @@
      {
       "collection": "expenses",
       "id": "E-Q3",
-      "reason": "filed_period",
-      "period": "2026-Q3",
       "rev": 5,
       "incomingRev": 6,
       "incoming": {
@@ -2293,7 +3439,9 @@
         "category": "filament",
         "updatedAt": "2026-12-01T10:00:00.000Z"
        }
-      }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
      }
     ],
     "after": {
@@ -2348,6 +3496,3549 @@
       "rev": 6
      }
     ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "baseRev": 4,
+      "rev": 5,
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 6,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 5,
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 6,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 7,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 6,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 6
+     }
+    ]
+   }
+  },
+  {
+   "name": "R1. names that are not record collections (settings, tombstones, constructor): never judged, never written",
+   "authority": true,
+   "before": {
+    "settings": {
+     "currency": "SAR"
+    },
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "status": "completed",
+      "price": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "settings",
+       "record": {
+        "id": "X",
+        "rev": 9
+       },
+       "baseRev": 7
+      },
+      {
+       "collection": "tombstones",
+       "record": {
+        "id": "Y",
+        "rev": 9
+       },
+       "baseRev": 7
+      },
+      {
+       "collection": "constructor",
+       "record": {
+        "id": "Z",
+        "rev": 9
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "currency": "SAR"
+     },
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "currency": "SAR"
+     },
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "R2. a stale edit at rev 10 and a delete at rev 8 of the same record in one pull: the tombstone wins; the delete stands, the record kept as a loss",
+   "authority": true,
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "status": "completed",
+      "price": 300,
+      "paidAmount": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone A"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    },
+    {
+     "handlesStale": true,
+     "deltas": [],
+     "tombstones": [
+      {
+       "collection": "printLog",
+       "id": "J1",
+       "rev": 8,
+       "deletedAt": "2026-12-02T09:00:00.000Z",
+       "baseRev": 8
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 10,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone A"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J1",
+       "collection": "printLog",
+       "rev": 11,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "delete_stood",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 10,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone A"
+       }
+      },
+      "record": {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     }
+    ],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 10,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone A"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J1",
+       "collection": "printLog",
+       "rev": 11,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "delete_stood",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 10,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone A"
+       }
+      },
+      "record": {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     }
+    ],
+    "replaced": []
+   }
+  },
+  {
+   "name": "R3. two different copies at the same rev, both stale: the greater fingerprint is the one named, whatever the order (the test runs both)",
+   "authority": true,
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "status": "completed",
+      "price": 300,
+      "paidAmount": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "copy A"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    },
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "copy B"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "copy B"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "copy B"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "copy B"
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "copy B"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   }
+  },
+  {
+   "name": "R4. stale AND filed, with a delete at the same rev in the pull: the tombstone wins the tie; the delete stands, reason filed_period",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [
+     {
+      "id": "E-Q3",
+      "rev": 5,
+      "date": "2026-08-10",
+      "amount": 115,
+      "vatAmount": 15,
+      "category": "filament",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-Q3",
+        "rev": 6,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       },
+       "baseRev": 4
+      }
+     ],
+     "tombstones": []
+    },
+    {
+     "deltas": [],
+     "tombstones": [
+      {
+       "collection": "expenses",
+       "id": "E-Q3",
+       "rev": 6,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "stale": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "baseRev": 4,
+      "rev": 5,
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 6,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 5,
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "expenses",
+        "id": "E-Q3",
+        "rev": 6,
+        "deletedAt": "2026-12-02T09:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-Q3",
+       "collection": "expenses",
+       "rev": 6,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "delete_stood",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "expenses",
+        "id": "E-Q3",
+        "rev": 6,
+        "deletedAt": "2026-12-02T09:00:00.000Z"
+       }
+      },
+      "record": {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "baseRev": 4,
+      "rev": 5,
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 6,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 5,
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "expenses",
+        "id": "E-Q3",
+        "rev": 6,
+        "deletedAt": "2026-12-02T09:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-Q3",
+       "collection": "expenses",
+       "rev": 6,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "delete_stood",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 6,
+      "incoming": {
+       "kind": "tombstone",
+       "tombstone": {
+        "collection": "expenses",
+        "id": "E-Q3",
+        "rev": 6,
+        "deletedAt": "2026-12-02T09:00:00.000Z"
+       }
+      },
+      "record": {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": []
+   }
+  },
+  {
+   "name": "R5. a ledger (wasteLog, append-only): never judged",
+   "authority": true,
+   "before": {
+    "wasteLog": [
+     {
+      "id": "W1",
+      "rev": 3,
+      "grams": 20,
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "wasteLog",
+       "record": {
+        "id": "W1",
+        "rev": 4,
+        "grams": 5,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       },
+       "baseRev": 2
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "wasteLog": [
+      {
+       "id": "W1",
+       "rev": 3,
+       "grams": 20,
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "wasteLog": [
+      {
+       "id": "W1",
+       "rev": 3,
+       "grams": 20,
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "R6. another job sharing the id (a different creation instant): filed beside it under a collision id, never judged as an edit",
+   "authority": true,
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "status": "completed",
+      "price": 300,
+      "timestamp": "2026-11-01T09:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "timestamp": "2026-11-20T09:00:00.000Z",
+        "note": "another computer's job"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "timestamp": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "id": "J1~mwor0dc0",
+       "rev": 9,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "timestamp": "2026-11-20T09:00:00.000Z",
+       "note": "another computer's job",
+       "collidedId": "J1"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 8,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "timestamp": "2026-11-01T09:00:00.000Z"
+      },
+      {
+       "id": "J1~mwor0dc0",
+       "rev": 9,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "timestamp": "2026-11-20T09:00:00.000Z",
+       "note": "another computer's job",
+       "collidedId": "J1"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "R7. revs a bump cannot be computed on (2^53, 9.5): never judged",
+   "authority": true,
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "status": "completed",
+      "price": 300
+     },
+     {
+      "id": "J2",
+      "rev": 8,
+      "updatedAt": "2026-12-01T10:00:00.000Z",
+      "status": "completed",
+      "price": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9007199254740992,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       },
+       "baseRev": 7
+      },
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J2",
+        "rev": 9.5,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9007199254740992,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      },
+      {
+       "id": "J2",
+       "rev": 9.5,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9007199254740992,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      },
+      {
+       "id": "J2",
+       "rev": 9.5,
+       "updatedAt": "2026-12-01T10:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "R8. the authority's updatedAt ahead of now: the re-stamp never goes behind it (nextUpdatedAt)",
+   "authority": true,
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "2026-12-06T18:00:00.000Z",
+      "status": "completed",
+      "price": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T18:00:00.001Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T18:00:00.001Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   }
+  },
+  {
+   "name": "R9. the authority's updatedAt more than a day ahead: not carried forward (sync C)",
+   "authority": true,
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "2027-03-01T00:00:00.000Z",
+      "status": "completed",
+      "price": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   }
+  },
+  {
+   "name": "R10. the authority's updatedAt not an ISO instant: re-stamped from now",
+   "authority": true,
+   "before": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 8,
+      "updatedAt": "yesterday",
+      "status": "completed",
+      "price": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "baseRev": 7,
+      "rev": 8,
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "printLog",
+      "id": "J1",
+      "reason": "stale",
+      "incomingRev": 9,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "printLog",
+      "id": "J1",
+      "rev": 9
+     }
+    ]
+   }
+  },
+  {
+   "name": "F12. a date sent as a NUMBER on an expense in the open quarter, in a shop with filed returns: bad_date, never \"not filed\"",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [
+     {
+      "id": "E-Q4",
+      "rev": 2,
+      "date": "2026-10-05",
+      "amount": 50,
+      "vatAmount": 0,
+      "category": "filament",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-Q4",
+        "rev": 3,
+        "date": 20260820,
+        "amount": 50,
+        "vatAmount": 0,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q4",
+      "rev": 2,
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q4",
+        "rev": 3,
+        "date": 20260820,
+        "amount": 50,
+        "vatAmount": 0,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "bad_date"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q4",
+       "rev": 4,
+       "date": "2026-10-05",
+       "amount": 50,
+       "vatAmount": 0,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q4",
+      "reason": "bad_date",
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q4",
+        "rev": 3,
+        "date": 20260820,
+        "amount": 50,
+        "vatAmount": 0,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q4",
+      "rev": 3
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q4",
+      "rev": 2,
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q4",
+        "rev": 3,
+        "date": 20260820,
+        "amount": 50,
+        "vatAmount": 0,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "bad_date"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q4",
+       "rev": 4,
+       "date": "2026-10-05",
+       "amount": 50,
+       "vatAmount": 0,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q4",
+      "reason": "bad_date",
+      "incomingRev": 3,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q4",
+        "rev": 3,
+        "date": 20260820,
+        "amount": 50,
+        "vatAmount": 0,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q4",
+      "rev": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "F13. a new expense with no date at all, in a shop with filed returns: bad_date",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-NODATE",
+        "rev": 1,
+        "amount": 40,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-NODATE",
+      "rev": null,
+      "incomingRev": 1,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-NODATE",
+        "rev": 1,
+        "amount": 40,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "bad_date"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-NODATE",
+       "collection": "expenses",
+       "rev": 2,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-NODATE",
+      "reason": "bad_date",
+      "incomingRev": 1,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-NODATE",
+        "rev": 1,
+        "amount": 40,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-NODATE",
+      "rev": 1
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-NODATE",
+      "rev": null,
+      "incomingRev": 1,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-NODATE",
+        "rev": 1,
+        "amount": 40,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "bad_date"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-NODATE",
+       "collection": "expenses",
+       "rev": 2,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-NODATE",
+      "reason": "bad_date",
+      "incomingRev": 1,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-NODATE",
+        "rev": 1,
+        "amount": 40,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-NODATE",
+      "rev": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "F14. the amount sent as null on a filed expense: a money move",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [
+     {
+      "id": "E-Q3",
+      "rev": 3,
+      "date": "2026-08-10",
+      "amount": 115,
+      "vatAmount": 15,
+      "category": "filament",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": null,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": null,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": null,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": null,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": null,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "F15. a category sent as a number: a money move",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [
+     {
+      "id": "E-Q3",
+      "rev": 3,
+      "date": "2026-08-10",
+      "amount": 115,
+      "vatAmount": 15,
+      "category": "filament",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": 5,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": 5,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": 5,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": 5,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": 5,
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "F16. the deleted flag set on a filed expense: a money move",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [
+     {
+      "id": "E-Q3",
+      "rev": 3,
+      "date": "2026-08-10",
+      "amount": 115,
+      "vatAmount": 15,
+      "category": "filament",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "deleted": true
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "deleted": true
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "deleted": true
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 3,
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "deleted": true
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-Q3",
+      "reason": "filed_period",
+      "incomingRev": 4,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "deleted": true
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-Q3",
+      "rev": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "F17. a filed money move at a LOWER rev than the authority's: never judged (rev-wins keeps the authority's)",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [
+     {
+      "id": "E-Q3",
+      "rev": 5,
+      "date": "2026-08-10",
+      "amount": 115,
+      "vatAmount": 15,
+      "category": "filament",
+      "updatedAt": "2026-12-01T10:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-01T10:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "F18. a filed new expense the authority already deleted at a higher rev: answered already, nothing",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [],
+    "tombstones": [
+     {
+      "collection": "expenses",
+      "id": "E-GONE",
+      "rev": 3,
+      "deletedAt": "2026-12-01T12:00:00.000Z"
+     }
+    ]
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-GONE",
+        "rev": 2,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "collection": "expenses",
+       "id": "E-GONE",
+       "rev": 3,
+       "deletedAt": "2026-12-01T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "collection": "expenses",
+       "id": "E-GONE",
+       "rev": 3,
+       "deletedAt": "2026-12-01T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "F19. a filed new expense over a LOWER local tombstone: the tombstone raised above it",
+   "authority": true,
+   "before": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [],
+    "tombstones": [
+     {
+      "collection": "expenses",
+      "id": "E-GONE",
+      "rev": 1,
+      "deletedAt": "2026-12-01T12:00:00.000Z"
+     }
+    ]
+   },
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-GONE",
+        "rev": 2,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "expect": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-GONE",
+      "rev": null,
+      "incomingRev": 2,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-GONE",
+        "rev": 2,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-GONE",
+       "collection": "expenses",
+       "rev": 3,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-GONE",
+      "reason": "filed_period",
+      "incomingRev": 2,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-GONE",
+        "rev": 2,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-GONE",
+      "rev": 2
+     }
+    ]
+   },
+   "expectStore": {
+    "stale": [],
+    "filed": [
+     {
+      "collection": "expenses",
+      "id": "E-GONE",
+      "rev": null,
+      "incomingRev": 2,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-GONE",
+        "rev": 2,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "reason": "filed_period",
+      "period": "2026-Q3"
+     }
+    ],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-GONE",
+       "collection": "expenses",
+       "rev": 3,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [
+     {
+      "kind": "replaced",
+      "collection": "expenses",
+      "id": "E-GONE",
+      "reason": "filed_period",
+      "incomingRev": 2,
+      "incoming": {
+       "kind": "delta",
+       "record": {
+        "id": "E-GONE",
+        "rev": 2,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      },
+      "period": "2026-Q3"
+     }
+    ],
+    "replaced": [
+     {
+      "collection": "expenses",
+      "id": "E-GONE",
+      "rev": 2
+     }
+    ]
+   }
+  }
+ ],
+ "replays": [
+  {
+   "name": "1. stale edit at a HIGHER rev than the authority: the authority keeps its copy, bumped to max + 1; the phone's copy is a loss",
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 10,
+      "updatedAt": "2026-12-06T12:00:00.000Z",
+      "status": "completed",
+      "price": 300,
+      "paidAmount": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 10,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "2b. stale edit at an EQUAL rev (review 1): bumped, or the tie rules elsewhere could pick the phone's copy",
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 8,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 9,
+      "updatedAt": "2026-12-06T12:00:00.000Z",
+      "status": "completed",
+      "price": 300,
+      "paidAmount": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 9,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "6. a stale edit of a record deleted here: the delete stands, its tombstone re-stamped above the incoming rev and pushed (review 2)",
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J2",
+        "rev": 6,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone"
+       },
+       "baseRev": 4
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "printLog": [],
+    "tombstones": [
+     {
+      "id": "J2",
+      "collection": "printLog",
+      "rev": 7,
+      "deletedAt": "2026-12-06T12:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J2",
+       "collection": "printLog",
+       "rev": 7,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "6b. a stale edit of a record gone here with no tombstone left: removed, a tombstone written above the incoming rev",
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J3",
+        "rev": 3,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300
+       },
+       "baseRev": 2
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "printLog": [],
+    "tombstones": [
+     {
+      "id": "J3",
+      "collection": "printLog",
+      "rev": 4,
+      "deletedAt": "2026-12-06T12:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J3",
+       "collection": "printLog",
+       "rev": 4,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "7. a stale DELETE of a record the authority has edited since (option ii, Dev Hub Dec 6): the delete stands everywhere; the authority keeps the whole record as a named loss (delete_stood) and names nothing in replaced",
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [],
+     "tombstones": [
+      {
+       "collection": "printLog",
+       "id": "J1",
+       "rev": 7,
+       "deletedAt": "2026-12-02T09:00:00.000Z",
+       "baseRev": 7
+      }
+     ]
+    }
+   ],
+   "book": {
+    "printLog": [],
+    "tombstones": [
+     {
+      "id": "J1",
+      "collection": "printLog",
+      "rev": 7,
+      "deletedAt": "2026-12-02T09:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J1",
+       "collection": "printLog",
+       "rev": 7,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "9. two payloads touching one key: each judged against the book BEFORE the pull; the higher incoming rev is the one named (the test also runs the payloads in the other order)",
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 9,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "first"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    },
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "second"
+       },
+       "baseRev": 9
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "printLog": [
+     {
+      "id": "J1",
+      "rev": 11,
+      "updatedAt": "2026-12-06T12:00:00.000Z",
+      "status": "completed",
+      "price": 300,
+      "paidAmount": 300
+     }
+    ],
+    "tombstones": []
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [
+      {
+       "id": "J1",
+       "rev": 11,
+       "updatedAt": "2026-12-06T12:00:00.000Z",
+       "status": "completed",
+       "price": 300,
+       "paidAmount": 300
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "F1. a NEW expense dated in the filed quarter: removed, a tombstone above it, the loss named",
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-NEW",
+        "rev": 1,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [],
+    "tombstones": [
+     {
+      "id": "E-NEW",
+      "collection": "expenses",
+      "rev": 2,
+      "deletedAt": "2026-12-06T12:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-NEW",
+       "collection": "expenses",
+       "rev": 2,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "F3. the amount changed on an expense in the filed quarter: the authority's copy kept and bumped",
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-Q3",
+        "rev": 4,
+        "date": "2026-08-10",
+        "amount": 230,
+        "vatAmount": 30,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [
+     {
+      "id": "E-Q3",
+      "rev": 5,
+      "date": "2026-08-10",
+      "amount": 115,
+      "vatAmount": 15,
+      "category": "filament",
+      "updatedAt": "2026-12-06T12:00:00.000Z"
+     }
+    ],
+    "tombstones": []
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [
+      {
+       "id": "E-Q3",
+       "rev": 5,
+       "date": "2026-08-10",
+       "amount": 115,
+       "vatAmount": 15,
+       "category": "filament",
+       "updatedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ],
+     "tombstones": []
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "F6. an expense deleted in the filed quarter: the delete stands (option ii); the authority keeps the whole record as a named loss",
+   "payloads": [
+    {
+     "deltas": [],
+     "tombstones": [
+      {
+       "collection": "expenses",
+       "id": "E-Q3",
+       "rev": 3,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
+      }
+     ]
+    }
+   ],
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [],
+    "tombstones": [
+     {
+      "id": "E-Q3",
+      "collection": "expenses",
+      "rev": 3,
+      "deletedAt": "2026-12-02T09:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-Q3",
+       "collection": "expenses",
+       "rev": 3,
+       "deletedAt": "2026-12-02T09:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "F19. a filed new expense over a LOWER local tombstone: the tombstone raised above it",
+   "payloads": [
+    {
+     "deltas": [
+      {
+       "collection": "expenses",
+       "record": {
+        "id": "E-GONE",
+        "rev": 2,
+        "date": "2026-08-10",
+        "amount": 115,
+        "vatAmount": 15,
+        "category": "filament",
+        "updatedAt": "2026-12-01T10:00:00.000Z"
+       }
+      }
+     ],
+     "tombstones": []
+    }
+   ],
+   "book": {
+    "settings": {
+     "enableVat": true,
+     "vatFilingFrequency": "quarterly",
+     "vatFiledPeriods": [
+      {
+       "period": "2026-Q3"
+      }
+     ]
+    },
+    "expenses": [],
+    "tombstones": [
+     {
+      "id": "E-GONE",
+      "collection": "expenses",
+      "rev": 3,
+      "deletedAt": "2026-12-06T12:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "settings": {
+      "enableVat": true,
+      "vatFilingFrequency": "quarterly",
+      "vatFiledPeriods": [
+       {
+        "period": "2026-Q3"
+       }
+      ]
+     },
+     "expenses": [],
+     "tombstones": [
+      {
+       "id": "E-GONE",
+       "collection": "expenses",
+       "rev": 3,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
+   }
+  },
+  {
+   "name": "R2. a stale edit at rev 10 and a delete at rev 8 of the same record in one pull: the tombstone wins; the delete stands, the record kept as a loss",
+   "payloads": [
+    {
+     "handlesStale": true,
+     "deltas": [
+      {
+       "collection": "printLog",
+       "record": {
+        "id": "J1",
+        "rev": 10,
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+        "status": "completed",
+        "price": 300,
+        "note": "phone A"
+       },
+       "baseRev": 7
+      }
+     ],
+     "tombstones": []
+    },
+    {
+     "handlesStale": true,
+     "deltas": [],
+     "tombstones": [
+      {
+       "collection": "printLog",
+       "id": "J1",
+       "rev": 8,
+       "deletedAt": "2026-12-02T09:00:00.000Z",
+       "baseRev": 8
+      }
+     ]
+    }
+   ],
+   "book": {
+    "printLog": [],
+    "tombstones": [
+     {
+      "id": "J1",
+      "collection": "printLog",
+      "rev": 11,
+      "deletedAt": "2026-12-06T12:00:00.000Z"
+     }
+    ]
+   },
+   "expect": {
+    "stale": [],
+    "filed": [],
+    "after": {
+     "printLog": [],
+     "tombstones": [
+      {
+       "id": "J1",
+       "collection": "printLog",
+       "rev": 11,
+       "deletedAt": "2026-12-06T12:00:00.000Z"
+      }
+     ]
+    },
+    "losses": [],
+    "replaced": []
    }
   }
  ],
