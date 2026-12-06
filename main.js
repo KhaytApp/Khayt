@@ -1307,6 +1307,20 @@ function restoreAllowed() {
   return require('./lib/api-tokens.js').mayManageTokens(disk);
 }
 
+/**
+ * A copy of the book about to be replaced, kept in Backups BEFORE a restore or import replaces it
+ * (desktop audit item 4: the 'before a restore' backup kind had no caller). Written as a backup is,
+ * private to this user. `book` is the decrypted book; a missing book (a fresh install) needs no
+ * copy. Returns the file name, or null when there was nothing to keep. Throws when it cannot write:
+ * the caller then replaces nothing.
+ */
+function writePreRestoreCopy(book) {
+  if (!book || typeof book !== 'object' || !book.settings) return null;
+  const target = safeNames.backupFileFor('before-restore', new Date(), (n) => fs.existsSync(path.join(backupsDir(), n)));
+  writePrivateSync(fs, path.join(backupsDir(), target.filename), JSON.stringify(encryptForDisk(book)));
+  return target.filename;
+}
+
 async function restoreSnapshotForWindow(parsed, event, label) {
   let refused = [];
   if (typeof _diskStoreVersion === 'number' && _diskStoreVersion > STORE_VERSION) {
@@ -1342,7 +1356,13 @@ async function restoreSnapshotForWindow(parsed, event, label) {
   } catch (e) { console.error(`${label}: role guard failed:`, e && e.message); return null; }
   // Decrypting the backup and sealing it again are both keychain work. Explain once first.
   await maybeShowKeychainExplanation(BrowserWindow.fromWebContents(event.sender));
-  const r = await restoreSnapshotToDisk(parsed);
+  // The book being replaced is copied to Backups first, inside the same write slot as the restore,
+  // so the copy is exactly what it replaces; a copy that cannot be written stops the restore.
+  let keptAs = null;
+  let r;
+  try {
+    r = await restoreSnapshotToDisk(parsed, { beforeReplace: (book) => { keptAs = writePreRestoreCopy(book); } });
+  } catch (e) { console.error(`${label}: no copy of the current book could be kept, so nothing was restored:`, e && e.message); return null; }
   if (!r.ok) { console.error(`${label}:`, r.error); return null; }
   machineSecrets.forget();          // a printer's key may have changed with it
   _diskStoreVersion = typeof r.masked.version === 'number' ? r.masked.version : _diskStoreVersion;
@@ -1355,8 +1375,32 @@ async function restoreSnapshotForWindow(parsed, event, label) {
   const extra = {};
   if (refused.length) extra.__refused = refused;
   if (Array.isArray(r.reenter) && r.reenter.length) extra.__reenter = r.reenter;
+  if (keptAs) extra.__keptAs = keptAs;
   return JSON.stringify(Object.keys(extra).length ? Object.assign({}, r.masked, extra) : r.masked);
 }
+
+// What a backup holds, counted before it replaces the book (lib/book-summary.js): the lists'
+// lengths only, so nothing is decrypted.
+ipcMain.handle('hub:backup-summary', async (_e, backupPath) => {
+  const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
+  if (!fs.existsSync(safe)) return null;
+  try { return require('./lib/book-summary.js').summarize(safeJsonParse(await fs.promises.readFile(safe, 'utf8'))); }
+  catch (e) { return null; }
+});
+
+// An IMPORT replaces the book in the window, so the window asks for the same pre-restore copy
+// first, taken in the write chain from the book on disk. → { ok, keptAs } | { ok: false }.
+ipcMain.handle('hub:pre-restore-copy', async () => {
+  let keptAs = null;
+  try {
+    await updateStoreOnDisk((current) => { keptAs = writePreRestoreCopy(current); return current; });
+    return { ok: true, keptAs };
+  } catch (e) {
+    if (e && e.message === 'store_unreadable') return { ok: true, keptAs: null };   // nothing readable to keep
+    console.error('hub:pre-restore-copy:', e && e.message);
+    return { ok: false };
+  }
+});
 
 ipcMain.handle('hub:restore-backup', async (event, backupPath) => {
   const safe = path.join(backupsDir(), path.basename(String(backupPath || '')));
@@ -9439,10 +9483,15 @@ app.whenReady().then(() => {
   // colour hex picker, print plans. Reading the clipboard is still denied: the
   // app never pastes on the user's behalf, and clipboard-read is the half that
   // could exfiltrate whatever else the user has copied.
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    const allowed = ['media', 'camera', 'clipboard-sanitized-write'];
-    callback(allowed.includes(permission));
+  // The camera (QR and spool scans) and the clipboard, for the app's own pages only; never the
+  // microphone (lib/main/media-permission.js, desktop audit item 7). The CHECK handler answers the
+  // same rule before a page may even see that a device exists.
+  const MediaPermission = require('./lib/main/media-permission');
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+    callback(MediaPermission.allowRequest(permission, details));
   });
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission, origin, details) =>
+    MediaPermission.allowCheck(permission, origin, details));
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -6553,7 +6553,9 @@ async function openRestoreBackupModal() {
     async onSave(modal) {
       const chosen = modal.querySelector('input[name="backupChoice"]:checked');
       if (!chosen) return false;
-      const ok = await confirmModal(t('set.restore_confirm'), { danger: true });
+      // What is replaced by what, in counts (desktop audit item 4).
+      const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value) : null;
+      const ok = await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true });
       if (!ok) return false;
       if (restoreRefusedForRole()) return false;
       try {
@@ -6576,6 +6578,7 @@ async function openRestoreBackupModal() {
         // Parts put back as they were for this role were already said (the
         // refused toast); "Restore successful" over them would contradict it.
         if (!sayToSetAgain(data) && !(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('set.restore_success'), 'success');
+        if (data && data.__keptAs) toast(t('set.restore_kept', { name: data.__keptAs }), 'info', 12000);
         return true;
       } catch (e) {
         console.error('restore backup failed', e);
@@ -6948,16 +6951,34 @@ async function pruneArchivedOrders() {
 }
 
 
+/**
+ * "This replaces N jobs, M customers… with the copy's n jobs, m customers…": what a restore or an
+ * import is about to change, said before it does (desktop audit item 4). `theirs` is the incoming
+ * book's lib/book-summary.js counts; '' when they are not known.
+ */
+function replaceCountsLine(theirs) {
+  if (!theirs || typeof KhaytBookSummary === 'undefined') return '';
+  const mine = KhaytBookSummary.summarize({ printLog, clients, products, expenses });
+  return t('set.replace_counts', {
+    jobs: mine.jobs, customers: mine.customers, products: mine.products, expenses: mine.expenses,
+    njobs: theirs.jobs, ncustomers: theirs.customers, nproducts: theirs.products, nexpenses: theirs.expenses,
+  });
+}
+
 async function importData(file) {
+  const text = await file.text();
+  const data = safeJsonParse(text);
+  const theirs = typeof KhaytBookSummary !== 'undefined' ? KhaytBookSummary.summarize(data) : null;
   const ok = await confirmModal(
-    t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
+    replaceCountsLine(theirs) || t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
     { danger: true },
   );
   if (!ok) return;
-  const reader = new FileReader();
-  reader.onload = async (ev) => {
+  // The book as it is now is kept in Backups first; if that cannot be done, nothing is replaced.
+  const kept = window.hubAPI.preRestoreCopy ? await window.hubAPI.preRestoreCopy() : { ok: true, keptAs: null };
+  if (!kept || !kept.ok) { toast(t('set.restore_no_copy'), 'error', 12000); return; }
+  {
     try {
-      const data = safeJsonParse(ev.target.result);
       // An imported file is someone else's store, or an older copy of this one —
       // either way the backend's claim about the server no longer describes it.
       await forgetCloudServerView();
@@ -6971,12 +6992,12 @@ async function importData(file) {
       applyTheme(settings.theme);
       i18n.set(settings.lang);
       toast(t('set.imported'), 'success');
+      if (kept.keptAs) toast(t('set.restore_kept', { name: kept.keptAs }), 'info', 12000);
     } catch (e) {
       console.error(e);
       toast(t('set.import_error'), 'error');
     }
-  };
-  reader.readAsText(file);
+  }
 }
 
 async function clearAppDataForReset() {

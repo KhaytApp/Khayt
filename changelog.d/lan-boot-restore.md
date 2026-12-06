@@ -1,0 +1,3 @@
+- Restore and import: before your book is replaced, Khayt now keeps a copy of it in Backups (and tells you its name), and asks you to confirm with the counts of what is replaced by what. If that copy cannot be written, nothing is replaced.
+- An order or waiting-list entry a phone sends while Khayt is still starting up is no longer lost when the window saves.
+- Privacy: the app may use the camera (for scanning) but never the microphone, and the customer pages on your network no longer reveal which order numbers exist.

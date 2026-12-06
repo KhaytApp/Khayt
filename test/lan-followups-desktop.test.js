@@ -96,7 +96,8 @@ test('the window takes every LAN write it used to save over', () => {
         `${ch} is allow-listed as not served, but lib/lan-server.js now calls the rule that emits it: wire the window`);
       continue;
     }
-    const m = preload.match(new RegExp(`(onLan[A-Za-z]+):\\s*\\(\\(\\) => \\{[^\\n]*'${ch}'`));
+    // The plain subscription, or the one that HOLDS events until the window listens (desktop audit item 3).
+    const m = preload.match(new RegExp(`(onLan[A-Za-z]+):\\s*(?:\\(\\(\\) => \\{[^\\n]*|heldUntilHeard\\()'${ch}'`));
     assert.ok(m, `${ch} reaches the window`);
     assert.match(boot, new RegExp(`hubAPI\\??\\.${m[1]}\\b`), `${ch} (${m[1]}) is taken by the window`);
   }

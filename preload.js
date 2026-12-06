@@ -93,6 +93,8 @@ const hubAPI = {
   revealBackupsFolder:() => ipcRenderer.invoke('hub:reveal-backups-folder'),
   listBackups:        () => ipcRenderer.invoke('hub:list-backups'),
   restoreBackup:      (backupPath) => ipcRenderer.invoke('hub:restore-backup', backupPath),
+  backupSummary:      (backupPath) => ipcRenderer.invoke('hub:backup-summary', backupPath),
+  preRestoreCopy:     () => ipcRenderer.invoke('hub:pre-restore-copy'),
   vaultLinksStatus:    () => ipcRenderer.invoke('hub:vault-links-status'),
   vaultShare:          (o) => ipcRenderer.invoke('hub:vault-share', o || {}),
   vaultBackup:         (recordIds) => ipcRenderer.invoke('hub:vault-backup', { recordIds }),
@@ -478,14 +480,14 @@ const hubAPI = {
   lanOwedClaim: (id) => ipcRenderer.invoke('hub:lan-owed-claim', { id }),
   lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
   lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),
-  onLanOrderUpdated:    (() => { let _cb=null; ipcRenderer.on('lan-order-updated',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanOrderCreated:    (() => { let _cb=null; ipcRenderer.on('lan-order-created',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanWaitingUpdated:  (() => { let _cb=null; ipcRenderer.on('lan-waiting-updated',  (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanSurveySubmitted: (() => { let _cb=null; ipcRenderer.on('lan-survey-submitted', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
+  onLanOrderUpdated:    heldUntilHeard('lan-order-updated'),
+  onLanOrderCreated:    heldUntilHeard('lan-order-created'),
+  onLanWaitingUpdated:  heldUntilHeard('lan-waiting-updated'),
+  onLanSurveySubmitted: heldUntilHeard('lan-survey-submitted'),
   onLanStartFailed:     (() => { let _cb=null; ipcRenderer.on('lan-start-failed',     (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
 
   // Printer webhook → Kanban auto-advance
-  onLanKanbanAdvanced: (() => { let _cb=null; ipcRenderer.on('lan-kanban-advanced', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
+  onLanKanbanAdvanced: heldUntilHeard('lan-kanban-advanced'),
 
   // LAN Tunnel
   startTunnel:  (port, opts = {}) => ipcRenderer.invoke('hub:start-tunnel', { port, acknowledgedRisk: !!opts.acknowledgedRisk }),
@@ -584,6 +586,25 @@ for (const k of Object.keys(hubAPI)) {
     // The method's name goes with it: the window toasts only a person's call.
     return r.then((v) => { const b = blockedOf(v); if (b) reportBlocked(b, k); return v; },
       (e) => { const b = blockedOf(e); if (b) reportBlocked(b, k); throw e; });
+  };
+}
+
+/**
+ * A LAN write the window must hear (a phone's order, a waiting-list entry, a survey, a kanban move).
+ * The server can answer 201 before the window has registered its callback at boot, and an event
+ * sent then used to be dropped, so the window's next whole-book save erased the record (desktop audit
+ * item 3). Held here instead, at most 200, and handed over in order the moment the callback arrives.
+ */
+function heldUntilHeard(channel) {
+  let cb = null;
+  const held = [];
+  ipcRenderer.on(channel, (_e, d) => {
+    if (cb) cb(d);
+    else if (held.length < 200) held.push(d);
+  });
+  return (fn) => {
+    cb = fn;
+    while (cb && held.length) cb(held.shift());
   };
 }
 
