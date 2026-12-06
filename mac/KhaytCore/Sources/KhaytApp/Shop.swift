@@ -585,6 +585,19 @@ final class Shop {
     /// The model the shop has asked to delete, until it confirms or backs out.
     /// A question in the window's `WindowSheets`, so both shells can ask it.
     var pendingLibraryDelete: LibraryFile?
+    /// TESTS ONLY: false keeps the library's delete questions from being
+    /// presented while their plan task still runs. A test that hosts a real
+    /// window must never put "Delete… This cannot be undone" on anyone's
+    /// screen, a developer's or CI's (Dec 6). Nothing in the app sets it.
+    ///
+    /// Settable in DEBUG builds only. A release build has a constant `true`
+    /// that cannot be assigned at all, so a shipped app always asks before a
+    /// delete (`NoDestructiveDialogTests` also scans Sources for any assignment).
+    #if DEBUG
+    @ObservationIgnored var asksDeleteQuestions = true
+    #else
+    var asksDeleteQuestions: Bool { true }
+    #endif
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
     /// What deleting the models in the open question would do — what stays
@@ -1812,6 +1825,7 @@ final class Shop {
             // What sync took and nobody has reviewed, from the copies on
             // disk — a relaunch does not count as having looked.
             reloadSyncLosses(for: next.build)
+            refreshPortalQuestions()
             refreshImportRequests()
             await readSlicers()
             if overtaken() { return }
@@ -3362,6 +3376,11 @@ final class Shop {
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []
 
+    /// Portal payments waiting for a person's answer (`PortalQuestions`).
+    var portalQuestions: [PortalQuestions.Entry] = []
+    var reviewingPortalQuestions = false
+    /// Questions being answered right now (by `Entry.id`).
+    @ObservationIgnored var portalAnswering: Set<String> = []
     /// "Import once" (item 12, `Shop+ImportRequests`): the requests phones
     /// handed this Mac that wait for the owner, read from the sidecar.
     var importWaiting: [ImportRequests.Entry] = []

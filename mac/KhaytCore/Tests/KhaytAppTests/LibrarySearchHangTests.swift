@@ -141,10 +141,15 @@ extension LibraryEditPerfTests {
     /// run — a `.task` on a view SwiftUI never makes (an empty `Group`) does
     /// not, and nothing would say so. `pendingLibraryDelete`'s task works out
     /// the delete plan; nothing else does, so a plan appearing is the task
-    /// running. Plans only: nothing is deleted.
+    /// running. Plans only: nothing is deleted, and the question is NEVER
+    /// presented (`asksDeleteQuestions`): presented, it put a "Delete print
+    /// file… cannot be undone" dialog on the screen of whoever ran the suite
+    /// (Dec 6).
     @Test("WindowSheets' tasks still run from the background view")
     @MainActor func windowSheetsTasksRun() async throws {
         try await withPerfBook(PerfBook.synthesize(models: 20)) { shop, _ in
+            shop.asksDeleteQuestions = false
+            defer { shop.asksDeleteQuestions = true }
             let size = CGSize(width: 1200, height: 800)
             let host = NSHostingView(rootView: ShopWindow(shop: shop).frame(width: size.width, height: size.height))
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
