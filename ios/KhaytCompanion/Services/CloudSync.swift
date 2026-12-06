@@ -327,11 +327,11 @@ struct CloudSync {
             // Each unsent edit's base, noted from the baseline it was made
             // from BEFORE that baseline moves up to the cloud's copy below:
             // never the incoming rev (sync audit P1a).
-            let notes = BookReader.baseRevs(of: outbox, baseline: before, held: book.baseRevs())
+            let notes = BookReader.baseRevs(of: outbox, baseline: before, held: try book.baseRevs())
             // This phone's unsent edits that the cloud's newer copy replaced in
             // the fold. With no baseline, only those noted as edited (N1).
             var replaced: Set<String> = []
-            let only = BookReader.countable(baseline: before, held: book.baseRevs())
+            let only = BookReader.countable(baseline: before, held: try book.baseRevs())
             if only?.isEmpty != true, !outbox.isEmpty {
                 replaced = BookReader.notKeptKeys(outbox, baseline: before, result: kept, only: only)
             }
@@ -339,7 +339,7 @@ struct CloudSync {
             // A handover meanwhile: folded again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
             if try book.swap(from: local, to: BookScope.trimmed(kept)) {
-                book.writeBaseRevs(book.baseRevs().merging(notes) { held, _ in held })
+                try book.writeBaseRevs(try book.baseRevs().merging(notes) { held, _ in held })
                 // …and into the baseline, so none of it reads as pending.
                 if let seen { try book.replaceBaseline(with: seen) }
                 folded = attempt; lost = replaced; break
@@ -455,8 +455,8 @@ struct CloudSync {
             guard let base = s.seenRev else { return (s, .needsTheMac) }
             // The rev each edit started from, on each delta, as the Mac's own
             // route gets it (see `CompanionBook.baseRevsURL`).
-            let revs = BookReader.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
-            book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: book.baseRevs(),
+            let revs = BookReader.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
+            try book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: try book.baseRevs(),
                                                        frozen: ImportHold.frozen(mine, held: held)))
             // An edit made from an older copy than the one now here would
             // replace the newer one: the cloud merge goes by rev and has no
@@ -482,9 +482,9 @@ struct CloudSync {
                         let next = ImportHold.overlay(now, from: baseline, keys: stale)
                         if try next == now || book.swap(from: now, to: next) { break }
                     }
-                    var notes = book.baseRevs()
+                    var notes = try book.baseRevs()
                     for key in stale { notes[key] = nil }
-                    book.writeBaseRevs(notes)
+                    try book.writeBaseRevs(notes)
                     notKeptNamed(named)
                 }
                 // Measured at the baseline, as `sendable` does: not sent, and

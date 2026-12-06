@@ -102,6 +102,8 @@ struct CompanionBook {
         /// The baseline is there but cannot be read — a phone still locked
         /// since it started, typically. The pull waits for the next try.
         case baselineUnreadable
+        /// The base-rev notes are there but cannot be read (sync audit P2-3).
+        case baseRevsUnreadable
 
         var description: String {
             switch self {
@@ -114,6 +116,9 @@ struct CompanionBook {
             case .busy:
                 return "The book was being changed on this phone while changes arrived. "
                      + "They will be folded in on the next sync."
+            case .baseRevsUnreadable:
+                return "This phone cannot read its notes of what each unsent change was made from, "
+                     + "so nothing is sent or folded until it can. Your changes are still here."
             case .baselineUnreadable:
                 return "This phone cannot read its record of what was last synced right now. "
                      + "Unlock it; the sync will try again."
@@ -250,18 +255,31 @@ struct CompanionBook {
     /// Keyed "collection/id". Beside the book, never in it (see `scopeURL`).
     var baseRevsURL: URL { directory.appending(path: "book-base-revs.json") }
 
-    func baseRevs() -> [String: Double] {
+    /// Fail-closed (sync audit P2-3): no file is "nothing noted", but a file
+    /// that is there and cannot be read is NOT. Read as empty, every edit's
+    /// base would be taken from the baseline's newer rev, and a stale edit
+    /// would pass the Mac's check and replace what the Mac changed. So it
+    /// throws, and the send, pull or fold that asked stops instead.
+    func baseRevs() throws -> [String: Double] {
+        guard FileManager.default.fileExists(atPath: baseRevsURL.path) else { return [:] }
         guard let data = try? Data(contentsOf: baseRevsURL),
-              let held = try? JSONDecoder().decode([String: Double].self, from: data) else { return [:] }
+              let held = try? JSONDecoder().decode([String: Double].self, from: data) else {
+            throw Failure.baseRevsUnreadable
+        }
         return held
     }
 
-    func writeBaseRevs(_ revs: [String: Double]) {
-        guard revs != baseRevs() else { return }
-        if revs.isEmpty { try? FileManager.default.removeItem(at: baseRevsURL); return }
-        if let data = try? JSONEncoder().encode(revs) {
-            _ = try? ShopGate.write(requiring: url) { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
+    /// Written or it throws: a note silently not written is a base lost.
+    func writeBaseRevs(_ revs: [String: Double]) throws {
+        if FileManager.default.fileExists(atPath: baseRevsURL.path), (try? baseRevs()) == revs { return }
+        if revs.isEmpty {
+            try ShopGate.write(requiring: url) {
+                if FileManager.default.fileExists(atPath: baseRevsURL.path) { try FileManager.default.removeItem(at: baseRevsURL) }
+            }
+            return
         }
+        let data = try JSONEncoder().encode(revs)
+        try ShopGate.write(requiring: url) { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
     }
 
     /// Where the description of what this phone holds lives.
@@ -369,7 +387,7 @@ struct CompanionBook {
         // pull is the safe direction: a phone with no book asks for one again.
         try ShopGate.write(requiring: url) { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
         // A book taken whole has no edits of this phone's in it.
-        writeBaseRevs([:])
+        try writeBaseRevs([:])
         writeAlertIndex(store)
     }
 
@@ -620,7 +638,7 @@ struct CompanionBook {
         // not sent: its note stays.
         // Released requests' edits went up in this send.
         let frozen = ImportHold.frozen(try read(), held: held)
-        writeBaseRevs(baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
+        try writeBaseRevs(try baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
         if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
     }
 
