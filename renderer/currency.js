@@ -19,6 +19,22 @@
     return (CURRENCIES[global.settings?.currency] || CURRENCIES.SAR).symbol;
   }
 
+  /**
+   * As fmtMoneyIn, at the currency's OWN minor digits (lib/currencies.js minorDigits): a Kuwaiti
+   * dinar's 10.125 stays 10.125, a yen has none. For the money screens whose figures are compared
+   * (owed back, the payment sheet's cap): a figure shown at 2 places that the rule then refuses is a
+   * lie (#3069 review).
+   */
+  function fmtMoneyMinor(n, currencyCode) {
+    const L = (typeof globalThis !== 'undefined' && globalThis.KhaytCurrencies) || null;
+    const code = currencyCode || global.settings?.currency || 'SAR';
+    const d = L && typeof L.minorDigits === 'function' ? L.minorDigits(code) : 2;
+    const cur = CURRENCIES[code] || { symbol: String(code), pos: 'after' };
+    const f = Math.pow(10, d);
+    const val = (Math.round((+n || 0) * f) / f).toFixed(d);
+    return cur.pos === 'before' ? `${cur.symbol} ${val}` : `${val} ${cur.symbol}`;
+  }
+
   function fmtMoneyIn(n, currencyCode) {
     const cur = CURRENCIES[currencyCode] || CURRENCIES[global.settings?.currency] || CURRENCIES.SAR;
     const val = fmtMoney(n);
@@ -200,6 +216,7 @@
     fmtPrice,
     currencySymbol,
     fmtMoneyIn,
+    fmtMoneyMinor,
     fmtOrderPrice,
     orderCurrencySymbol,
     fmtJobsTotal,

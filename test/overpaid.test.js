@@ -28,7 +28,7 @@ test('the vectors cover every case the design names', () => {
     'VOID after overpaid', 'CREDIT NOTE after overpaid', 'ANOTHER CURRENCY', 'ONE RECEIPT PER KEY', 'MANUAL payment above the cap',
     'GIFT CARD', 'PARTIAL CREDIT NOTE', 'MANUAL cap is OWED NOW', 'FILS', 'WITHOUT the desktop', 'key was not consumed',
     'MANUAL re-save after a credit note', 'UNDO restores EXACTLY', 'FILS through a CARRY', 'MISMATCHES under one link', 'MISMATCH WITHOUT the flag',
-    'UNDO WITHOUT the flag', 'UNDO rounds its RESULT', 'DISMISS a mismatch', 'then VOIDED stops waiting', 'ONE is recorded', 'UNDO WITHOUT the flag on a Kuwaiti dinar']) {
+    'UNDO WITHOUT the flag', 'UNDO rounds its RESULT', 'DISMISS a mismatch', 'then VOIDED stops waiting', 'ONE is recorded', 'UNDO WITHOUT the flag on a Kuwaiti dinar', 'REFUND on a VOIDED Kuwaiti dinar']) {
     assert.ok(names.includes(want), want);
   }
   assert.ok(V.vectors.filter((v) => v.journal).length >= 4, 'journal rows for the ANOTHER, clamp, refund and void cases');
@@ -94,7 +94,7 @@ test('PROOF that every writer keeps `overpaid` (Dev Hub addition 1): validate, a
 test('the desktop uses it: the payment sheet refuses above the cap with its words, the portal says what came in above the bill, the undo says why it is refused', () => {
   const flows = read('renderer/order-flows.js');
   assert.match(flows, /\{ today: localDateStr\(\), settings, orders: printLog, refuseOverCap: true \}\);\n\s+if \(out\.refused === 'over_owed'\) \{/);
-  assert.match(flows, /toast\(t\('pay\.over_owed', \{ cap \}\), 'error', 12000\);\n\s+return false;/);
+  assert.match(flows, /toast\(t\('pay\.over_owed', \{ cap: fmtPay\(out\.cap\) \}\), 'error', 12000\);\n\s+return false;/);
   const inte = read('renderer/integrations.js');
   // the desktop keeps overpaid money (the flag); the Mac does not pass it until its Swift readers land
   assert.match(inte, /\{ today: localDateStr\(\), settings, clients, orders: printLog, overpaidWrites: true \}\);/);
@@ -102,8 +102,7 @@ test('the desktop uses it: the payment sheet refuses above the cap with its word
   assert.match(inte, /if \(out\.overpaid > 0\) toast\(t\('pay\.overpaid'/);
   assert.match(inte, /\} else if \(out\.outcome === 'overpaid'\) \{/);
   assert.match(inte, /if \(back\.refused === 'already_refunded'\) toast\(t\('pay\.undo_refunded'\)/);
-  // the job page's owed-back card stays on voided/credited jobs until its own (Figma-first) PR
-  assert.match(read('renderer/job-page.js'), /const reversed = !!\(o\.voidedAt \|\| o\.creditedAt\);\n\s+const pav = reversed && \(owedBack > 0 \|\| excess > 0\)/);
+  // (the job page's owed-back card, live jobs included: its own test below)
   for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const src = read(`renderer/locales/${lang}.js`);
     assert.match(src, /"pay\.over_owed": "[^"]*\{cap\}[^"]*\{cap\}[^"]*"/, lang + ' over_owed names the cap twice');
@@ -171,15 +170,64 @@ test('the job page shows each waiting mismatch with its Dismiss, wired to dismis
   }
 });
 
-test('a dismissed or voided mismatch is no longer watched', () => {
+test('after a dismiss the job is watched until paid or closed; a voided, credited or cancelled one is not', () => {
   const PO = require('../lib/portal-owner.js');
   globalThis.KhaytPortalOwner = PO;
   const W = require('../renderer/portal-watch.js');
-  const base = { id: 'J', cloudPublished: true, trackingToken: 't', status: 'pending',
+  globalThis.KhaytOrderPayment = require('../lib/order-payment.js');
+  const base = { id: 'J', cloudPublished: true, trackingToken: 't', status: 'pending', price: 1000, currency: 'SAR', paidAmount: 0,
     portalPayments: [{ key: 'ref:x', outcome: 'currency_mismatch', amount: 300, paidIn: 'USD', currency: 'SAR' }] };
   const dismissed = JSON.parse(JSON.stringify(base));
   assert.equal(PO.dismissMismatch(dismissed, { key: 'ref:x', amount: 300, paidIn: 'USD' }, { now: '2026-12-05T10:00:00Z' }).ok, true);
-  assert.deepEqual(W.portalJobsToWatch([dismissed]), []);
+  // Dismissed, but the job still owes and can take money: still watched, so a correct payment arrives.
+  assert.deepEqual(W.portalJobsToWatch([dismissed]).map((x) => x.id), ['J']);
+  assert.deepEqual(PO.unresolvedMismatches(dismissed), [], 'but nothing is said about it');
+  // What is DUE decides, never the stored status (#3069 review): paid in full lets go even when the
+  // stored status lags; a job with nothing to pay (no bill) is never watched forever.
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, dismissed, { paidAmount: 1000, paymentStatus: 'partial' })]), [], 'nothing due: let go');
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, dismissed, { price: 0, paymentStatus: undefined })]), [], 'never paid, nothing due: let go');
+  assert.deepEqual(W.portalJobsToWatch([Object.assign({}, dismissed, { paymentStatus: 'paid' })]).map((x) => x.id), ['J'], 'a stale "paid" with money due: still watched');
   assert.deepEqual(W.portalJobsToWatch([Object.assign({}, base, { status: 'cancelled' })]), []);
   assert.deepEqual(W.portalJobsToWatch([Object.assign({}, base, { creditedAt: '2026-12-01T00:00:00Z' })]), []);
+});
+
+test('a key that names one payment is settled by a later record under it in any currency; a tok: key only by the same amount and currency', () => {
+  const PO = require('../lib/portal-owner.js');
+  const mm = (key, amount) => ({ key, outcome: 'currency_mismatch', amount, paidIn: 'USD', currency: 'SAR' });
+  const rec = (key, amount, paidIn) => ({ key, outcome: 'recorded', amount, paidIn });
+  const o = (notes) => ({ id: 'J', status: 'pending', portalPayments: notes });
+  assert.equal(PO.unresolvedMismatches(o([mm('ref:a', 300), rec('ref:a', 1125, 'SAR')])).length, 0, 'ref: recorded later in SAR settles it');
+  assert.equal(PO.unresolvedMismatches(o([rec('ref:a', 1125, 'SAR'), mm('ref:a', 300)])).length, 1, 'a record BEFORE it does not');
+  assert.equal(PO.unresolvedMismatches(o([mm('tok:t', 300), rec('tok:t', 1125, 'SAR')])).length, 1, 'tok: needs the same payment');
+  assert.equal(PO.unresolvedMismatches(o([mm('tok:t', 300), rec('tok:t', 300, 'USD')])).length, 0);
+});
+
+test('the Record payment sheet: over what is owed it names the figure and turns Save off (Figma 223:175); the cap is manualCap, the same as the refusal', () => {
+  const Pay = require('../lib/order-payment.js');
+  const job = { id: 'A', price: 1000, currency: 'SAR', paidAmount: 1150, paymentStatus: 'paid', status: 'delivered',
+    creditNotes: [{ id: 'CN-1', amount: 100 }] };
+  const ctx = { settings: { currency: 'SAR', taxEnabled: true, taxRate: 15, taxMode: 'add' }, orders: [job] };
+  const m = Pay.manualCap(job, ctx);
+  const r = Pay.recordPayment(JSON.parse(JSON.stringify(job)), { amount: m.cap + 1, method: 'cash', paidAt: '2026-12-05' }, Object.assign({ refuseOverCap: true }, ctx));
+  assert.equal(r.refused, 'over_owed');
+  assert.equal(r.cap, m.cap, 'the sheet and the refusal name one figure');
+  // The sheet itself (Save off, the figure at the currency's digits, a gift card): test/overpaid-sheet-dom.test.js.
+  assert.match(read('renderer/index.html'), /<link rel="stylesheet" href="css\/overpaid\.css" \/>/);
+  for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const L = read(`renderer/locales/${lang}.js`);
+    assert.match(L, /"pay\.over_owed_head": "[^"]*\{cap\}[^"]*"/, lang);
+    assert.match(L, /"pay\.over_owed_sub": "[^"]*\{cap\}[^"]*"/, lang);
+    assert.match(L, /"jp\.overpaid_line": "[^"]*\{amount\}[^"]*\{date\}[^"]*\{how\}[^"]*"/, lang);
+    assert.match(L, /"jp\.overpaid_line_many": "[^"]*\{amount\}[^"]*"/, lang);
+    assert.match(L, /"jp\.overpaid_sub": "/, lang);
+  }
+});
+
+test('the job page: ONE owed-back card, on a live job too (Figma 223:154); a void and an overpayment show both lines; New invoice only after a void', () => {
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /const lines = \[reversed \? pavLine\(o\) : '', overpaidLine\(o\)\]\.filter\(Boolean\);/);
+  assert.match(jp, /\(owedBack > 0 \|\| excess > 0\) && lines\.length \?/);
+  assert.match(jp, /t\(reversed \? 'jp\.pav_sub' : 'jp\.overpaid_sub'\)/);
+  assert.match(jp, /\$\{reversed \? `<button type="button" class="btn small" data-jp="pav-reinvoice">/);
+  assert.match(jp, /step="\$\{amountStep\(o\)\}"/);
 });
