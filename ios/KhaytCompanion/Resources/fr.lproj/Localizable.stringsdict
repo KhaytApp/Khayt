@@ -386,6 +386,54 @@
 			<string>%d modifications attendent le Mac</string>
 		</dict>
 	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification de cet iPhone n’a pas été livrée. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.</string>
+			<key>other</key>
+			<string>%d modifications de cet iPhone n’ont pas été livrées. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Remplacer et supprimer 1 modification</string>
+			<key>other</key>
+			<string>Remplacer et supprimer %d modifications</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 modification de cet iPhone n’a pas été livrée. Remplacer l’atelier la supprime.</string>
+			<key>other</key>
+			<string>%d modifications de cet iPhone n’ont pas été livrées. Remplacer l’atelier les supprime.</string>
+		</dict>
+	</dict>
 	<key>expense.waiting_check</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

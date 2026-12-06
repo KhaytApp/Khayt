@@ -9682,7 +9682,8 @@ public actor KhaytEngine {
         try runtime.call2(
             "(function(){ var o = ARG0;"
           + " var r = KhaytOrderEdit.applyEdit(o, ARG1, { now: ARG2, id: ARG3, settings: ARG4 });"
-          + " return { order: o, changed: Object.keys(r.changes).length > 0 }; })()",
+          + " return { order: o, changed: Object.keys(r.changes).length > 0,"
+          + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) }; })()",
             [order, .object(fields), .number(now.timeIntervalSince1970 * 1000), .string(editId),
              settings.isEmpty ? .null : .object(settings)],
             as: JobEdited.self)
@@ -9879,7 +9880,8 @@ public actor KhaytEngine {
         try runtime.call2(
             "(function (o) { var r = KhaytInvoiceReversal.voidInvoice(o, { reason: ARG1, now: ARG2,"
           + " logWaste: ARG3, wasteId: ARG4, today: ARG5, wasteNote: ARG6 });"
-          + " return { ok: r.ok, error: r.error || null, order: o, waste: r.waste || null }; })(ARG0)",
+          + " return { ok: r.ok, error: r.error || null, order: o, waste: r.waste || null,"
+          + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) }; })(ARG0)",
             [order, .string(reason), .string(StoreWriter.iso(now)), .bool(logWaste),
              .string(wasteId), .string(today), .string(wasteNote)], as: InvoiceVoided.self)
     }
@@ -9915,7 +9917,8 @@ public actor KhaytEngine {
           + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
           + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
           + " var r = R.creditNote(o, { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued });"
-          + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null }; })(ARG0, ARG5, ARG6, ARG7)",
+          + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
+          + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) }; })(ARG0, ARG5, ARG6, ARG7)",
             [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id),
              .object(ruleSettings(settings)), .string(language), kept],
             as: CreditIssued.self)
@@ -11811,13 +11814,16 @@ public actor KhaytEngine {
             as: PortalUndo.self)
     }
 
+    /// `another` (payments design rev 3, R1): a PERSON said this is another
+    /// payment, not the one already typed in (`PortalPaymentQuestion`), so the
+    /// 3-day same-amount skip does not apply. Passed only as the boolean true.
     public func portalRecordPayment(items: JSONValue, pubToken: String, order: JSONValue,
                                     today: String, settings: [String: JSONValue],
-                                    clients: [JSONValue]) throws -> PortalPayment {
+                                    clients: [JSONValue], another: Bool = false) throws -> PortalPayment {
         try runtime.call2("""
             (function () {
               var order = ARG2;
-              var ctx = { today: ARG3, settings: ARG4 || {}, clients: ARG5 || [] };
+              var ctx = { today: ARG3, settings: ARG4 || {}, clients: ARG5 || [], another: ARG6 === true };
               var r = KhaytPortalOwner.recordPortalPayment(ARG0, ARG1, order, ctx);
               var webhookEffects = [];
               (r.effects || []).forEach(function (e) {
@@ -11833,7 +11839,7 @@ public actor KhaytEngine {
                 paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }) };
             })()
             """,
-            [items, .string(pubToken), order, .string(today), .object(settings), .array(clients)],
+            [items, .string(pubToken), order, .string(today), .object(settings), .array(clients), .bool(another)],
             as: PortalPayment.self)
     }
 
@@ -17472,6 +17478,8 @@ public actor KhaytEngine {
         /// `no_time` when no moment was given: an undated removal cannot be
         /// placed in the books (journal follow-up, Dec 4), so nothing moved.
         public let error: String?
+        /// The rule's `republish_portal`: the job owes more again (#85).
+        public let republish: Bool?
     }
 
     /// `lib/order-payment.js removeCarry`: the carry comes off the job and is
@@ -17480,7 +17488,9 @@ public actor KhaytEngine {
     public func removeCarry(_ job: JSONValue, settings: [String: JSONValue],
                             orders: [JSONValue] = [], now: String) throws -> CarryRemoved {
         try runtime.call2("(function (j, s, b, n) { var r = KhaytOrderPayment.removeCarry(j, {settings: s, orders: b, now: n});"
-                        + " return { order: j, removed: r.removed || null, error: r.error || null }; })(ARG0, ARG1, ARG2, ARG3)",
+                        + " return { order: j, removed: r.removed || null, error: r.error || null,"
+                        + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) };"
+                        + " })(ARG0, ARG1, ARG2, ARG3)",
                           [job, .object(ruleSettings(settings)), .array(orders), now.isEmpty ? .null : .string(now)],
                           as: CarryRemoved.self)
     }

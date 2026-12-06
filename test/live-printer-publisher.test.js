@@ -238,7 +238,9 @@ test('main wires it: started at unlock, stopped at lock and quit, nudged after e
   assert.match(main, /createLivePrinterPublisher\(/);
   assert.match(main, /allowed: \(\) => outboundGate\.check\('cloud'\)\.allowed === true/);
   assert.match(main, /put: \(s, body\) => cloudClient\.putLivePrinters\(/);
-  assert.match(main, /livePrinterPublisher\.stop\(\);\n    livePrinterPublisher\.start\(\);\n[^\n]*\n    networkSwitchSync\.start\(\);\n    return \{ ok: true \};/);
+  assert.match(main, /livePrinterPublisher\.stop\(\);\n  livePrinterPublisher\.start\(\);\n[^\n]*\n  networkSwitchSync\.start\(\);\n\}/);
+  // Both ways in open the session the same way: the passphrase and the recovery key.
+  assert.match(main, /unlockWithPassphrase\(String\(passphrase \|\| ''\), keyset\);\n    startCloudSession\(url, shopId, token, dek\);\n    return \{ ok: true \};/);
   assert.match(main, /ipcMain\.handle\('hub:cloud-lock', \(\) => \{ networkSwitchSync\.stop\(\); livePrinterPublisher\.stop\(\);/);
   assert.match(main, /app\.on\('will-quit', \(\) => \{ try \{ livePrinterPublisher\.stop\(\); \}/);
   assert.match(main, /diagnoseMovedPrinters\(machineList\)[^\n]*\n[\s\S]{0,200}livePrinterPublisher\.tick\(\);/);

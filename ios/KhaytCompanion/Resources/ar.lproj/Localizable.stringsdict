@@ -578,6 +578,78 @@
 			<string>%d تعديل بانتظار الماك</string>
 		</dict>
 	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا تعديلات غير مسلّمة.</string>
+			<key>one</key>
+			<string>تعديل واحد على هذا الـ iPhone لم يُسلَّم. سجّل الخروج أولاً من الإعدادات لفتح الورشة التجريبية.</string>
+			<key>two</key>
+			<string>تعديلان على هذا الـ iPhone لم يُسلَّما. سجّل الخروج أولاً من الإعدادات لفتح الورشة التجريبية.</string>
+			<key>few</key>
+			<string>%d تعديلات على هذا الـ iPhone لم تُسلَّم. سجّل الخروج أولاً من الإعدادات لفتح الورشة التجريبية.</string>
+			<key>many</key>
+			<string>%d تعديلاً على هذا الـ iPhone لم تُسلَّم. سجّل الخروج أولاً من الإعدادات لفتح الورشة التجريبية.</string>
+			<key>other</key>
+			<string>%d تعديل على هذا الـ iPhone لم تُسلَّم. سجّل الخروج أولاً من الإعدادات لفتح الورشة التجريبية.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>استبدال</string>
+			<key>one</key>
+			<string>استبدال وحذف تعديل واحد</string>
+			<key>two</key>
+			<string>استبدال وحذف تعديلين</string>
+			<key>few</key>
+			<string>استبدال وحذف %d تعديلات</string>
+			<key>many</key>
+			<string>استبدال وحذف %d تعديلاً</string>
+			<key>other</key>
+			<string>استبدال وحذف %d تعديل</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string></string>
+			<key>one</key>
+			<string>تعديل واحد على هذا الـ iPhone لم يُسلَّم. استبدال الورشة يحذفه.</string>
+			<key>two</key>
+			<string>تعديلان على هذا الـ iPhone لم يُسلَّما. استبدال الورشة يحذفهما.</string>
+			<key>few</key>
+			<string>%d تعديلات على هذا الـ iPhone لم تُسلَّم. استبدال الورشة يحذفها.</string>
+			<key>many</key>
+			<string>%d تعديلاً على هذا الـ iPhone لم تُسلَّم. استبدال الورشة يحذفها.</string>
+			<key>other</key>
+			<string>%d تعديل على هذا الـ iPhone لم تُسلَّم. استبدال الورشة يحذفها.</string>
+		</dict>
+	</dict>
 	<key>expense.waiting_check</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

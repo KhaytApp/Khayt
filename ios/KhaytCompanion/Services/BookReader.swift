@@ -151,6 +151,16 @@ actor BookReader {
     /// Returns which of this phone's unsent edits (`collection/id`) upstream's
     /// copy outranked and does not carry (`notKeptKeys`): the fold keeps upstream's copy, so those
     /// edits are gone from the phone, and the caller says so.
+    /// A pull brought ANOTHER shop's book (its `settings.bookId` differs)
+    /// while this phone still holds edits of its own shop's: they are never
+    /// folded into it, and never sent to it (sync audit P1b).
+    struct OtherShopEdits: Error {}
+
+    nonisolated static func bookId(_ store: [String: JSONValue]) -> String? {
+        guard case .object(let s)? = store["settings"], case .string(let id)? = s["bookId"], !id.isEmpty else { return nil }
+        return id
+    }
+
     @discardableResult
     func adopt(_ upstream: [String: JSONValue], scope: BookScope.Taken?) async throws -> Set<String> {
         guard book.exists else {
@@ -171,12 +181,19 @@ actor BookReader {
             let held = try ImportHold.read(book)
             var merged = upstream
             let outbox = try await Self.outbox(engine(), local: local, server: baseline)
+            if let mine = Self.bookId(local), let theirs = Self.bookId(upstream), mine != theirs,
+               !outbox.isEmpty || !ImportHold.heldKeys(held).isEmpty {
+                throw OtherShopEdits()
+            }
             if !outbox.isEmpty {
                 merged = try await engine().foldDeltas(base: upstream, deltas: [outbox.wire]).store
             }
             // An edit handed to the owner stays as this phone has it, whatever
             // the Mac's copy now says, until the owner's decision clears it.
             merged = ImportHold.keep(merged, local: local, held: held)
+            // An unsent edit the fold kept over a DIFFERENT incoming copy at
+            // the same rev stays pending (sync audit P1a).
+            merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
             let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
@@ -196,6 +213,42 @@ actor BookReader {
             }
         }
         throw CompanionBook.Failure.busy
+    }
+
+    /// An unsent edit of this phone's, against an incoming copy that changed
+    /// too (sync audit P1a, rule agreed with the desktop lane, Dec 6).
+    ///
+    /// The fold settles an equal rev by its tie-break, and may keep the phone's
+    /// copy. Then the baseline moves up to the incoming rev, `changesToSend`
+    /// (a rev above the baseline's) no longer sees the edit, and it sits here
+    /// unsent and unsaid, while the Mac's change (a payment) is not shown;
+    /// worse, a later edit noted from that rev would pass the Mac's stale check
+    /// and replace the payment. The phone is never the authority: its copy
+    /// takes the rev just above the incoming one, so it stays pending, and its
+    /// base-rev note stays at the rev it was made from (`baseRevs(of:)`, from
+    /// the old baseline). Sent, the Mac refuses it stale and the phone names
+    /// the loss; through the cloud it is withheld or named
+    /// (`CloudSync.staleEdits`). The rev is outside the fingerprint.
+    nonisolated static func keepConflicts(_ merged: [String: JSONValue], upstream: [String: JSONValue],
+                                          local: [String: JSONValue], edited: Set<String>) -> [String: JSONValue] {
+        var out = merged
+        for key in edited.sorted() {
+            guard var mine = ImportHold.row(out, key), let theirs = ImportHold.row(upstream, key),
+                  mine == ImportHold.row(local, key),
+                  ImportOnce.fingerprint(mine) != ImportOnce.fingerprint(theirs),
+                  case .number(let up)? = theirs["rev"], let (collection, _) = Self.split(key) else { continue }
+            var rev = 0.0
+            if case .number(let r)? = mine["rev"] { rev = r }
+            guard rev <= up else { continue }
+            mine["rev"] = .number(up + 1)
+            out = ImportHold.overlay(out, from: [collection: .array([.object(mine)])], keys: [key])
+        }
+        return out
+    }
+
+    nonisolated static func split(_ key: String) -> (String, String)? {
+        guard let slash = key.firstIndex(of: "/") else { return nil }
+        return (String(key[..<slash]), String(key[key.index(after: slash)...]))
     }
 
     /// Edits in `outbox` that did not survive a fold onto upstream's copy:
@@ -921,7 +974,16 @@ actor BookReader {
         return HeldWindow(sent: held.sent, available: available)
     }
 
-    func inventory() throws -> [InventorySpool] { try decode("inventory") }
+    /// Each spool with the shop's low-stock threshold beside it, so "low"
+    /// is the shared rule's (`InventorySpool.isLowStock`).
+    func inventory() throws -> [InventorySpool] {
+        let store = try book.read()
+        var spools: [InventorySpool] = try decode("inventory", from: store)
+        if case .object(let s)? = store["settings"], let t = ReorderRules.unitNum(s["lowStockThreshold"]) {
+            for i in spools.indices { spools[i].shopLowThreshold = t }
+        }
+        return spools
+    }
     /// The shop's clients, each under the name the shop actually calls them.
     ///
     /// The store holds `nameEn`, `nameAr`, `nameTr` — whatever the shop writes

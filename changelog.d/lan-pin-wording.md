@@ -1,0 +1,1 @@
+- Arabic and Japanese: the LAN PIN label no longer says to leave it empty for open access. The PIN is required, and the label now says what it is for, as in the other languages.

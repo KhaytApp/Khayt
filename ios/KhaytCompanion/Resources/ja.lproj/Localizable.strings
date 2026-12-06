@@ -1976,3 +1976,15 @@
 "exp.receipt_ref" = "レシート";
 "expense.not_saved.copy" = "詳細をコピー";
 "expense.waiting_check.line" = "Mac はまだ確認できませんでした。この iPhone に残り、あとで再送されます。";
+"sync.other_shop_edits.title" = "この Mac は別のショップを管理しています";
+"sync.other_shop_edits" = "この iPhone には前のショップの変更がまだ残っています。ここには送信されません。そのショップの Mac と再度ペアリングするか、サインアウトして削除してください。";
+"pair.sample.unsent_unknown" = "この iPhone は未送信の変更を数えられませんでした。サンプルショップを開くには、先に設定からサインアウトしてください。";
+"sync.unreadable_reply" = "Mac の応答を読み取れなかったため、何も送信済みになっていません。変更はこの iPhone に残り、再送されます。";
+"diag.outcome.skipped_other_shop" = "スキップ：別のショップの Mac";
+"sameshop.action" = "同じショップですか？";
+"sameshop.title" = "同じショップですか？";
+"sameshop.message" = "この iPhone の変更は %1$@ のものです。ペアリングした Mac「%2$@」は %3$@ を管理しています。";
+"sameshop.message.unknown" = "この iPhone の変更は %1$@ のものです。ペアリングした Mac は「%2$@」ですが、どのショップを管理しているかこの iPhone では判断できません。";
+"sameshop.counts" = "待機中：送信待ち %1$d 件、オーナーの判断待ち %2$d 件。同じショップを管理している場合のみこの Mac に送られます。";
+"sameshop.other" = "別のショップの場合はキャンセルし、そのショップの Mac とペアリングするかサインアウトしてください。";
+"sameshop.confirm" = "同じショップです";

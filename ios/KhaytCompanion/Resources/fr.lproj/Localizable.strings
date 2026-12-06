@@ -1976,3 +1976,15 @@
 "exp.receipt_ref" = "Reçu";
 "expense.not_saved.copy" = "Copier les détails";
 "expense.waiting_check.line" = "Le Mac n’a pas encore pu les vérifier. Elles restent sur cet iPhone et repartent plus tard.";
+"sync.other_shop_edits.title" = "Ce Mac tient un autre atelier";
+"sync.other_shop_edits" = "Cet iPhone garde encore des modifications pour le dernier atelier. Elles ne sont pas envoyées ici. Associez de nouveau le Mac de cet atelier, ou déconnectez-vous pour les supprimer.";
+"pair.sample.unsent_unknown" = "Cet iPhone n’a pas pu compter ses modifications non envoyées. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.";
+"sync.unreadable_reply" = "La réponse du Mac n’a pas pu être lue : rien n’est compté comme envoyé. Les modifications restent sur cet iPhone et repartent.";
+"diag.outcome.skipped_other_shop" = "Ignoré : Mac d’un autre atelier";
+"sameshop.action" = "Le même atelier ?";
+"sameshop.title" = "Est-ce le même atelier ?";
+"sameshop.message" = "Les modifications de cet iPhone concernent %1$@. Le Mac associé, « %2$@ », tient %3$@.";
+"sameshop.message.unknown" = "Les modifications de cet iPhone concernent %1$@. Le Mac associé est « %2$@ », et cet iPhone ne peut pas savoir quel atelier il tient.";
+"sameshop.counts" = "En attente : %1$d à envoyer, %2$d chez le propriétaire. Elles ne vont à ce Mac que s’il tient le même atelier.";
+"sameshop.other" = "S’il s’agit d’un autre atelier, annulez, puis associez le Mac de cet atelier ou déconnectez-vous.";
+"sameshop.confirm" = "C’est le même atelier";

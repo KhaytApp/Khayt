@@ -1976,3 +1976,15 @@
 "exp.receipt_ref" = "Receipt";
 "expense.not_saved.copy" = "Copy details";
 "expense.waiting_check.line" = "The Mac couldn’t check them yet. They stay on this phone and go again later.";
+"sync.other_shop_edits.title" = "This Mac keeps another shop";
+"sync.other_shop_edits" = "This phone still holds changes for the last shop. They are not sent here. Pair that shop’s Mac again, or Sign out to delete them.";
+"pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
+"sync.unreadable_reply" = "The Mac’s answer couldn’t be read, so nothing is counted as sent. The changes stay on this phone and go again.";
+"diag.outcome.skipped_other_shop" = "Skipped: another shop’s Mac";
+"sameshop.action" = "Same shop?";
+"sameshop.title" = "Is this the same shop?";
+"sameshop.message" = "This phone’s changes are for %1$@. The Mac you paired, “%2$@”, keeps %3$@.";
+"sameshop.message.unknown" = "This phone’s changes are for %1$@. The Mac you paired is “%2$@”, and this phone can’t tell which shop it keeps.";
+"sameshop.counts" = "Waiting: %1$d to send, %2$d with the owner. They go to this Mac only if it keeps the same shop.";
+"sameshop.other" = "If it is another shop, Cancel, and pair that shop’s Mac or Sign out.";
+"sameshop.confirm" = "This is the same shop";

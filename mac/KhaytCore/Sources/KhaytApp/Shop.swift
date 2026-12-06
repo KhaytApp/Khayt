@@ -275,7 +275,29 @@ final class Shop {
     var kpiRange = "month" {
         didSet { Task { await recomputeKpis() } }
     }
-    var attention: DashboardFacts.Attention? { facts?.attn }
+    /// Today's Needs attention: the shared rule's items, plus a row per job
+    /// whose customer page the cloud refused for good (`PortalRepublish
+    /// .pagesNotUpdated`, Figma p31 H 319:254). `lib/dashboard-facts.js` does
+    /// not forward the desktop's `portalNotUpdated`, so the rows are placed
+    /// here where `selectAttention` puts them: after the shelf, before late work.
+    var attention: DashboardFacts.Attention? {
+        guard let attn = facts?.attn else { return nil }
+        let portal = PortalRepublish.pagesNotUpdated(orderRows).compactMap { r -> DashboardFacts.Item? in
+            guard case .object(let o) = r, let id = Self.recordId(r) else { return nil }
+            return DashboardFacts.Item(severity: "warn", kind: "portal", id: id,
+                                       name: Self.plainString(o["project"]))
+        }
+        guard !portal.isEmpty else { return attn }
+        var items = attn.items
+        let at = items.firstIndex { $0.kind == "order" } ?? items.count
+        items.insert(contentsOf: portal, at: at)
+        return DashboardFacts.Attention(count: attn.count + portal.count, items: items)
+    }
+
+    /// Has the cloud refused this job's customer page for good?
+    func portalPageNotUpdated(_ id: Order.ID) -> Bool {
+        portalRecord(id)?["portalRepublishGaveUp"] == .bool(true)
+    }
     /// The ownership record this app holds, when the book was free to take.
     /// Nil means read-only: somebody else has it, or this is the sample.
     private(set) var ownership: StoreLock.Record?
@@ -585,6 +607,19 @@ final class Shop {
     /// The model the shop has asked to delete, until it confirms or backs out.
     /// A question in the window's `WindowSheets`, so both shells can ask it.
     var pendingLibraryDelete: LibraryFile?
+    /// TESTS ONLY: false keeps the library's delete questions from being
+    /// presented while their plan task still runs. A test that hosts a real
+    /// window must never put "Delete… This cannot be undone" on anyone's
+    /// screen, a developer's or CI's (Dec 6). Nothing in the app sets it.
+    ///
+    /// Settable in DEBUG builds only. A release build has a constant `true`
+    /// that cannot be assigned at all, so a shipped app always asks before a
+    /// delete (`NoDestructiveDialogTests` also scans Sources for any assignment).
+    #if DEBUG
+    @ObservationIgnored var asksDeleteQuestions = true
+    #else
+    var asksDeleteQuestions: Bool { true }
+    #endif
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
     /// What deleting the models in the open question would do — what stays
@@ -1812,6 +1847,7 @@ final class Shop {
             // What sync took and nobody has reviewed, from the copies on
             // disk — a relaunch does not count as having looked.
             reloadSyncLosses(for: next.build)
+            refreshPortalQuestions()
             refreshImportRequests()
             await readSlicers()
             if overtaken() { return }
@@ -3335,6 +3371,14 @@ final class Shop {
     // Stored for "Syncing without being asked" (Shop+Cloud.swift).
     /// What the sidebar says about sync.
     var syncStatus: AutoSync.Status = .off
+    /// The last cloud call was refused with 401: the shop must sign in again.
+    /// Set by `sendToCloud`, cleared by a sync that goes through or a sign-in.
+    var cloudNeedsSignIn = false
+    #if DEBUG
+    /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
+    /// refused sign-in can be driven without a network. Not in a release build.
+    @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
+    #endif
 
     var syncTask: Task<Void, Never>?
     /// How many attempts have failed in a row, for the backoff.
@@ -3362,6 +3406,11 @@ final class Shop {
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []
 
+    /// Portal payments waiting for a person's answer (`PortalQuestions`).
+    var portalQuestions: [PortalQuestions.Entry] = []
+    var reviewingPortalQuestions = false
+    /// Questions being answered right now (by `Entry.id`).
+    @ObservationIgnored var portalAnswering: Set<String> = []
     /// "Import once" (item 12, `Shop+ImportRequests`): the requests phones
     /// handed this Mac that wait for the owner, read from the sidecar.
     var importWaiting: [ImportRequests.Entry] = []

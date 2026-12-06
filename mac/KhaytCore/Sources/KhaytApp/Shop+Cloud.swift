@@ -399,13 +399,26 @@ extension Shop {
                     "role": .string(session.role),
                 ])
                 root["settings"] = .object(settings)
+                // A refusal may have been the sign-in that just ran out: every
+                // page the cloud refused is owed one fresh try (republishAfterSignIn).
+                for r in Self.rows(root, "printLog") {
+                    guard case .object(let o) = r, let id = Self.recordId(r),
+                          let fields = PortalRepublish.afterSignIn(o) else { continue }
+                    StoreWriter.changeRecord(&root, collection: "printLog", id: id) { fields.apply(to: &$0) }
+                }
             }
 
             cloudDek = dek
             cloudLockedByShop = false
+            // A new token: a refused sign-in is over, and sync starts again.
+            let wasRefused = cloudNeedsSignIn
+            cloudNeedsSignIn = false
             // Kept on this Mac, so the next launch does not ask again.
             await keepCloudKey(dek, keyset: keyset, shopId: session.shopId)
             if case .locked = syncStatus { syncStatus = .idle }
+            if case .needsSignIn = syncStatus { syncStatus = .idle }
+            // What was kept while the sign-in was refused goes up now.
+            if wasRefused { bookChanged() }
             Telemetry.feature(.cloudSignedIn, in: self)
             await load(source)
             // ── A KEY ONLY THIS BOOK HOLDS GOES TO THE CLOUD ──────────────
@@ -566,6 +579,7 @@ extension Shop {
             cloudSettingsStay = (try? await engine.changesToSend(local: mine, server: folded.store))?
                 .settingsDiffer ?? false
         } catch let failure as CloudReader.Failure {
+            if case .unauthorised = failure { cloudNeedsSignIn = true }
             cloudProblem = words.cloudFailure(failure)
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
@@ -612,6 +626,9 @@ extension Shop {
     func sendToCloud(byPerson: Bool = true) async {
         if byPerson { guard permitted("cloud", "edit") else { cloudProblem = moveProblem; return } }
         cloudProblem = nil
+        // Asked afresh: a 401 below sets it again, anything that goes through
+        // leaves it off (cloud #256).
+        cloudNeedsSignIn = false
         cloudSent = nil
         guard !restoreInProgress else { cloudProblem = words.callIt("mac.restore_wait_sync"); return }
         cloudBusy = true
@@ -746,11 +763,17 @@ extension Shop {
                                               chain: folded.chain + 1,
                                               applied: folded.applied + after.applied)
         } catch let failure as CloudWriter.Failure {
-            cloudProblem = failure.description
+            if failure == .unauthorised {
+                cloudNeedsSignIn = true
+                cloudProblem = words.callIt("mac.cloud_sign_in_again")
+            } else {
+                cloudProblem = failure.description
+            }
             // A 409 means the comparison on screen is stale. Take it away
             // rather than leave a table that no longer describes anything.
             if case .moved = failure { cloudCheck = nil }
         } catch let failure as CloudReader.Failure {
+            if case .unauthorised = failure { cloudNeedsSignIn = true }
             cloudProblem = words.cloudFailure(failure)
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
@@ -792,6 +815,7 @@ extension Shop {
         // Beside each sync: the shop's switch as Khayt Cloud holds it.
         await checkNetworkSwitch()
         cloudProblem = nil
+        cloudNeedsSignIn = false
         cloudSent = nil
         cloudPulled = nil
         guard !restoreInProgress else { cloudProblem = words.callIt("mac.restore_wait_sync"); return }
@@ -875,6 +899,7 @@ extension Shop {
         } catch let refusal as StoreWriter.Refusal {
             cloudProblem = refusal.description
         } catch let failure as CloudReader.Failure {
+            if case .unauthorised = failure { cloudNeedsSignIn = true }
             cloudProblem = words.cloudFailure(failure)
         } catch let failure as SyncCrypto.Failure {
             cloudProblem = failure.description
@@ -1010,11 +1035,21 @@ extension Shop {
             return
         }
         if syncInFlight { syncAgainAfter = true; return }
+        // Refused sign-in: an edit does not knock on the door again. It is
+        // kept in the book and goes up after the shop signs in.
+        if cloudNeedsSignIn { syncStatus = .needsSignIn; return }
         // A fresh edit supersedes a pending backoff and resets it — the same
         // rule `scheduleSync` applies, and for the same reason: the shop has
         // just told us the situation changed.
         syncFailures = 0
         scheduleSync(after: AutoSync.debounce)
+    }
+
+    /// Settings › Khayt Cloud, where Sign in is: what a refused sign-in
+    /// (a 401) asks the shop to open.
+    func openCloudSettings() {
+        settingsPane = .cloud
+        SettingsOpener.open?()
     }
 
     private func scheduleSync(after delay: Duration) {
@@ -1072,7 +1107,11 @@ extension Shop {
 
         syncInFlight = true
         syncStatus = .syncing
+        #if DEBUG
+        if let send = sendToCloudForTests { await send(self) } else { await sendToCloud(byPerson: false) }
+        #else
         await sendToCloud(byPerson: false)
+        #endif
         syncInFlight = false
 
         // The gate's state is what the LAST send found, not what any send ever
@@ -1087,6 +1126,15 @@ extension Shop {
             chainIsClosed = false
         }
 
+        // REFUSED SIGN-IN (a 401): said, and NOT tried again on a backoff
+        // (cloud #256). Every try would be refused the same way; the shop's
+        // changes stay in the book and go up once it signs in again.
+        if cloudNeedsSignIn {
+            syncTask?.cancel()
+            syncStatus = .needsSignIn
+            noteSync("refused: sign in again; not retrying")
+            return
+        }
         if let problem = cloudProblem {
             syncStatus = .failing(problem)
             noteSync("failed — \(problem)")
@@ -1097,6 +1145,7 @@ extension Shop {
         }
 
         syncFailures = 0
+        cloudNeedsSignIn = false
         syncStatus = .synced(Date())
         noteSync(cloudSent.map { $0.wholeStore ? "sent the whole book" : "sent \($0.count)" }
                  ?? "nothing to send")
@@ -1128,6 +1177,7 @@ extension Shop {
         if cloudDek == nil { syncStatus = .locked; return }
         if case .synced = syncStatus { return }
         if case .failing = syncStatus { return }
+        if cloudNeedsSignIn { syncStatus = .needsSignIn; return }
         syncStatus = .idle
     }
 

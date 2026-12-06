@@ -151,6 +151,9 @@ extension Shop {
             // even when the book already said true (see changeRecord).
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
                 r["cloudPublished"] = .bool(true)
+                // The page went up: whatever was owed or given up is settled,
+                // as the desktop's publish settles it (#3067 review 2).
+                PortalRepublish.settled.apply(to: &r)
             }
             await load(source)
             moveNotices = [words.callIt(note == nil ? "mac.portal_published" : "mac.portal_published_unlinked")]
@@ -218,6 +221,7 @@ extension Shop {
                   case .string(let token)? = o["trackingToken"], tokens.contains(token) else { continue }
             o[takedownPendingKey] = nil
             o["cloudPublished"] = .bool(false)
+            PortalRepublish.settled.apply(to: &o)
             log[i] = .object(o)
             changed = true
         }
@@ -268,6 +272,8 @@ extension Shop {
             try await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id, forceStamp: true) { r in
                 r["cloudPublished"] = .bool(false)
                 r[Self.takedownPendingKey] = nil
+                // No page, so nothing owed and nothing given up (#3067 review 2).
+                PortalRepublish.settled.apply(to: &r)
             }
             await load(source)
             moveNotices = [words.callIt("cloud.portal_unpublished")]
@@ -326,14 +332,67 @@ extension Shop {
     ///
     /// `quiet` is the timer: a refusal is not put on screen every fifteen
     /// minutes; "Check portal" says it.
+    ///
+    /// `asking` (payments design rev 3, R1; Figma page 31 D–F): a payment of the
+    /// same figure the shop already typed in, within three days, is NOT
+    /// recorded here — not even as `matched`, which would use its key up — but
+    /// held as a question for a person (`PortalQuestions`). `another` is that
+    /// person's answer, passed to the shared rule only when they said so.
     @discardableResult
-    func recordPortalDeposit(_ id: Order.ID, items: JSONValue, token: String, quiet: Bool) async -> String? {
-        guard let engine, let raw = portalRecord(id), source.build != nil else { return nil }
+    func recordPortalDeposit(_ id: Order.ID, items: JSONValue, token: String, quiet: Bool,
+                             another: Bool = false, asking: Bool = true) async -> String? {
+        await recordPortalDepositDetailed(id, items: items, token: token, quiet: quiet,
+                                          another: another, asking: asking).said
+    }
+
+    /// What one look at a portal payment did: the sentence said, and the
+    /// rule's outcome (`none`, `already`, `recorded`, `matched`, `settled`,
+    /// `overpaid`, `no_amount`), or the Mac's own reasons it did nothing:
+    /// `held` (asked of a person), `changed` (a "Same" answer the job no longer
+    /// matches), `job_gone`, or nil when the write failed (`moveProblem` says why).
+    struct PortalDepositDone: Equatable {
+        var said: String?
+        var outcome: String?
+    }
+
+    func recordPortalDepositDetailed(_ id: Order.ID, items: JSONValue, token: String, quiet: Bool,
+                                     another: Bool = false, asking: Bool = true) async -> PortalDepositDone {
+        guard let engine, source.build != nil else { return PortalDepositDone(outcome: nil) }
+        guard let raw = portalRecord(id) else { return PortalDepositDone(outcome: "job_gone") }
+        // A "Same payment" answer: the rule must say `matched` on the job as it
+        // is, or nothing is written — Same never adds money (#3058 review 2).
+        let mustMatch = !asking && !another
+        if asking {
+            // A payment held as a question is a PERSON's to decide: the timer
+            // never records it, whatever the rule would say now (review 1).
+            if let item = PortalQuestions.item(in: items, token: token), case .object(let it) = item,
+               case .object(let payment)? = it["payment"] {
+                let key = PortalPaymentQuestion.paymentKey(token, payment)
+                if portalQuestionHeld(jobId: id, key: key) { return PortalDepositDone(outcome: "held") }
+            }
+            let q = PortalPaymentQuestion.ask(items: items, pubToken: token, order: .object(raw), today: Self.localDay())
+            if q.ask {
+                holdPortalQuestion(id, items: items, token: token, question: q, order: raw)
+                return PortalDepositDone(outcome: "held")
+            }
+        }
         // A look before the write: almost every check finds nothing new, and
         // a write that changes nothing still takes the book's lock.
-        guard let peek = try? await engine.portalRecordPayment(
-            items: items, pubToken: token, order: .object(raw), today: Self.localDay(),
-            settings: settingsDict, clients: clientRows), peek.changesTheJob else { return nil }
+        let peek: KhaytEngine.PortalPayment
+        do {
+            peek = try await engine.portalRecordPayment(
+                items: items, pubToken: token, order: .object(raw), today: Self.localDay(),
+                settings: settingsDict, clients: clientRows, another: another)
+        } catch {
+            if !quiet { moveProblem = self.said(error) }
+            return PortalDepositDone(outcome: nil)
+        }
+        if mustMatch, peek.outcome != "matched", peek.outcome != "already" {
+            return PortalDepositDone(outcome: "changed")
+        }
+        guard peek.changesTheJob else { return PortalDepositDone(outcome: peek.outcome) }
+        var holdInstead = false
+        var changedSince = false
 
         let keptProblem = moveProblem
         let keptNotices = moveNotices
@@ -351,8 +410,20 @@ extension Shop {
             let clients = Self.rows(root, "clients")
             let done = try await engine.portalRecordPayment(
                 items: items, pubToken: token, order: order, today: Self.localDay(),
-                settings: settings, clients: clients)
+                settings: settings, clients: clients, another: another)
             result = done
+            // Decided again INSIDE the write, on the book as it is on disk: a
+            // payment typed in a moment ago makes the timer's look `matched`,
+            // which would use the key up with nobody asked (review 4) — and a
+            // "Same" answer the job no longer matches must not record (review 2).
+            if asking, done.outcome == "matched" {
+                holdInstead = true
+                throw MoveRefused(sentence: "", code: "portalq_hold")
+            }
+            if mustMatch, done.outcome != "matched", done.outcome != "already" {
+                changedSince = true
+                throw MoveRefused(sentence: "", code: "portalq_changed")
+            }
             guard done.changesTheJob else { return OneOrderEdit(order: order) }
             if done.outcome == "recorded" {
                 // The same question `recordPayment` asks before keeping money.
@@ -377,13 +448,29 @@ extension Shop {
                     statusLabel: self.words.callIt("mac.payment_received_label"))
             }
             return OneOrderEdit(order: done.order,
-                                activity: "\(id) → " + self.portalDepositSentence(done))
+                                activity: "\(id) → " + self.portalDepositSentence(done, another: another, log: true, answered: !asking))
         }
-        guard wrote, let done = result, done.changesTheJob else {
+        if holdInstead {
+            moveProblem = keptProblem; moveNotices = keptNotices
+            if let live = portalRecord(id) {
+                let q = PortalPaymentQuestion.ask(items: items, pubToken: token, order: .object(live), today: Self.localDay())
+                holdPortalQuestion(id, items: items, token: token, question: q.ask ? q : PortalPaymentQuestion.Answer(
+                    ask: true, outcome: nil, amount: result?.amount, day: Self.localDay(),
+                    recordedOn: Self.plainString(live["paidAt"])), order: live)
+            }
+            return PortalDepositDone(outcome: "held")
+        }
+        if changedSince {
+            moveProblem = keptProblem
+            return PortalDepositDone(outcome: "changed")
+        }
+        guard wrote, let done = result else {
             if quiet { moveProblem = keptProblem; moveNotices = keptNotices }
-            return nil
+            return PortalDepositDone(outcome: nil)
         }
-        let said = portalDepositSentence(done)
+        guard done.changesTheJob else { return PortalDepositDone(outcome: done.outcome) }
+        let said = portalDepositSentence(done, another: another, item: PortalQuestions.item(in: items, token: token),
+                                         answered: !asking)
         moveNotices = (quiet ? keptNotices : []) + [said]
         // Paid after the invoice was voided or credited: recorded, and said —
         // the shop owes a refund or a new invoice (#2960). The job page keeps
@@ -395,7 +482,7 @@ extension Shop {
         if let mail { await post(mail) }
         if !owed.isEmpty { await fire(owed) }
         if done.outcome == "recorded" { await republishPortalIfPublished(id) }
-        return said
+        return PortalDepositDone(said: said, outcome: done.outcome)
     }
 
     /// The undo a "Deposit received through the portal" notice offers.
@@ -437,8 +524,47 @@ extension Shop {
     }
 
     /// What happened to a portal payment, in the shop's words.
-    func portalDepositSentence(_ done: KhaytEngine.PortalPayment) -> String {
+    func portalDepositSentence(_ done: KhaytEngine.PortalPayment, another: Bool = false, log: Bool = false,
+                               item: JSONValue? = nil, answered: Bool = false) -> String {
         let amount: [String: JSONValue] = ["amount": .string(Money.text(done.amount, done.currency))]
+        let order: [String: JSONValue] = { if case .object(let o) = done.order { return o }; return [:] }()
+        // A person's answer to "Same payment, or another?" says what it did in
+        // the words the question was asked in (Figma page 31, F).
+        if answered, done.outcome == "matched" {
+            return words.callIt("portalq.same_done", ["amount": amount["amount"]!,
+                                                      "day": .string(Self.plainString(order["paidAt"]).map { String($0.prefix(10)) } ?? "")])
+        }
+        if answered, another, done.outcome == "recorded" {
+            let day: String = {
+                guard case .array(let notes)? = order["portalPayments"], case .object(let n)? = notes.last,
+                      case .string(let d)? = n["day"] else { return "" }
+                return d
+            }()
+            let paid: Double = { if case .number(let n)? = order["paidAmount"] { return n }; return 0 }()
+            return words.callIt("portalq.another_done", ["amount": amount["amount"]!, "day": .string(day),
+                                                         "paid": .string(Money.text(paid, done.currency))])
+        }
+        // Another, said by a person, on a job that owes nothing more: real money
+        // came twice. The rule keeps it off the job; the shop is told what to do
+        // (Dev Hub, Dec 5; Figma page 31 F), and the job's log keeps the fact.
+        // Chosen by the OUTCOME the rule returned, never by the answer given
+        // (Dev Hub, Dec 5): the text can never say "not added" when the rule
+        // recorded it. `overpaid` (#3055, once the lib carries it): owed back.
+        if done.outcome == "overpaid" {
+            return words.callIt("portalq.overpaid_recorded", amount)
+        }
+        if another, done.outcome == "settled" {
+            let day: String = {
+                guard case .object(let o) = done.order, case .array(let notes)? = o["portalPayments"],
+                      case .object(let n)? = notes.last, case .string(let d)? = n["day"] else { return "" }
+                return d
+            }()
+            if log {
+                return words.callIt("portalq.another_settled_log", ["amount": amount["amount"]!, "day": .string(day)])
+            }
+            let provider = item.flatMap(PortalQuestions.provider) ?? words.callIt("portalq.provider_generic")
+            return words.callIt("portalq.another_settled", ["amount": amount["amount"]!, "provider": .string(provider)])
+        }
         switch done.outcome {
         case "recorded": return words.callIt("cloud.portal_deposit_recorded", amount)
         case "matched": return words.callIt("cloud.portal_deposit_matched", amount)
@@ -470,15 +596,63 @@ extension Shop {
     /// shipped, a tracking update, a payment — as the desktop's
     /// `order-flows.js` does after each. Nothing when the job owes nothing
     /// (`requestFor` decides: published, connected, trial allows).
-    func republishPortalIfPublished(_ id: Order.ID) async {
-        guard let engine, let raw = portalRecord(id) else { return }
+    @discardableResult
+    func republishPortalIfPublished(_ id: Order.ID, quiet: Bool = false) async -> Bool {
+        guard let engine, let raw = portalRecord(id) else { return false }
         let settings = settingsDict
-        guard let portal = try? await engine.portalRefresh(
-            order: .object(raw), settings: settings, clients: clientRows,
-            shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-            shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
-            stages: portalStages, orders: orderRows, today: Self.localDay(), now: Date()) else { return }
-        await refresh(portal)
+        let token = Self.plainString(raw["trackingToken"])
+        let built: PortalRefresh?
+        do {
+            built = try await engine.portalRefresh(
+                order: .object(raw), settings: settings, clients: clientRows,
+                shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
+                shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
+                stages: portalStages, orders: orderRows, today: Self.localDay(), now: Date())
+        } catch {
+            // The engine THREW: not "nothing to publish". Kept owed, tried again
+            // on the ladder, never cleared (#3067 review 5).
+            if let token { await keepRepublishFailed(token, status: nil) }
+            return false
+        }
+        guard let portal = built else {
+            // Nothing to publish now (unpublished, cloud off): nothing is owed either.
+            if let token { await keepRepublish(token, PortalRepublish.settled) }
+            return false
+        }
+        return await refresh(portal, quiet: quiet)
+    }
+
+    /// The portal look's share of republishing (`renderer/portal-watch.js`):
+    /// a failed republish whose wait is over is tried again, and a published
+    /// quote whose last day has passed is republished ONCE per expiry date so
+    /// its deposit comes off the page and the `due`. Quiet: the job page says
+    /// a page the cloud refused for good.
+    ///
+    /// Only on a book this Mac owns, by a role that may publish (#3067 review
+    /// 3): a read-only Mac cannot keep the outcome, so it would PUT every owed
+    /// job and expired quote again on every look, for ever.
+    func drainPortalRepublish(now: Date = Date()) async {
+        guard let build = source.build, StoreLock.weOwnIt(build), cloudRoleCanWrite else { return }
+        let nowMs = now.timeIntervalSince1970 * 1000
+        let owed = orderRows.compactMap { r -> String? in
+            if case .object(let o) = r, PortalRepublish.due(o, nowMs: nowMs) { return Self.recordId(r) }
+            return nil
+        }
+        for id in owed { await republishPortalIfPublished(id, quiet: true) }
+        let expired = PortalRepublish.expiredQuotes(orderRows, today: Self.localDay(now)).compactMap { r -> (String, String)? in
+            guard case .object(let o) = r, let id = Self.recordId(r), let day = Self.plainString(o["quoteExpiresAt"]) else { return nil }
+            // A quote already owed a retry waits for it, through the same backoff;
+            // one the cloud refused (given up) is not asked again here (portal-watch.js).
+            if o["portalRepublishOwed"] == .bool(true) || o["portalRepublishGaveUp"] == .bool(true) { return nil }
+            return (id, day)
+        }
+        for (id, day) in expired where await republishPortalIfPublished(id, quiet: true) {
+            // lock: system — the page went up without the deposit; owed once per expiry date.
+            _ = try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
+                r["portalExpiryPublished"] = .string(day)
+            }
+            await load(source)
+        }
     }
 
     /// A portal failure in words a shop can act on.
