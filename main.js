@@ -8774,6 +8774,13 @@ ipcMain.handle('hub:sync-keep-losses', async (_e, losses) => {
   });
 });
 
+// The window has SAVED the book a pull was merged into: the pulled view may be kept on disk now
+// (lib/cloud-backend.js commitView, #3071 review a).
+ipcMain.handle('hub:cloud-commit-view', () => {
+  if (!cloudBackend || typeof cloudBackend.commitView !== 'function') return { ok: false };
+  try { return { ok: true, kept: cloudBackend.commitView() }; } catch (e) { return { ok: false }; }
+});
+
 ipcMain.handle('hub:cloud-pull', async () => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
   try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }

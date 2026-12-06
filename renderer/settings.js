@@ -2241,6 +2241,13 @@ function cloudSyncDeps() {
     push: (snap) => window.hubAPI.cloudPush(snap),
     pull: () => window.hubAPI.cloudPull(),
     keepLosses: (losses) => (window.hubAPI.syncKeepLosses ? window.hubAPI.syncKeepLosses(losses) : null),
+    onLossesOverflow: (n) => toast(t('sync.losses_more', { n }), 'warning', 12000),
+    // The book the pull was merged into is written NOW; only when that landed is the pulled view
+    // kept on disk (main: hub:cloud-commit-view). A failed save leaves it unkept.
+    commitView: async () => {
+      const saved = await flushSave();
+      if (saved !== false && window.hubAPI.cloudCommitView) await window.hubAPI.cloudCommitView();
+    },
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
   };
 }

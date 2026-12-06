@@ -354,6 +354,7 @@ const hubAPI = {
   cloudPush: (snapshot) => ipcRenderer.invoke('hub:cloud-push', snapshot),
   cloudPull: () => ipcRenderer.invoke('hub:cloud-pull'),
   syncKeepLosses: (losses) => ipcRenderer.invoke('hub:sync-keep-losses', losses),
+  cloudCommitView: () => ipcRenderer.invoke('hub:cloud-commit-view'),
   cloudAcceptRollback: () => ipcRenderer.invoke('hub:cloud-accept-rollback'),
   // Call after a restore or import replaces local state, so the next sync is a
   // cold pull + merge instead of a push of rolled-back records.

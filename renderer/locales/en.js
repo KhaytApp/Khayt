@@ -4130,6 +4130,7 @@
   "cloud.passphrase_ph": "encrypts your data — keep it safe",
   "cloud.unlock_ph": "enter to unlock this session",
   "cloud.unlock": "Unlock",
+  "sync.losses_more": "…and {n} more changes from this sync were not kept on this computer (only 500 are kept at a time).",
   "cloud.sync_now": "Sync now",
   "cloud.disconnect": "Disconnect",
   "cloud.need_url": "Enter the server URL",

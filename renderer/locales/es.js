@@ -4129,6 +4129,7 @@
   "cloud.passphrase_ph": "cifra tus datos — guárdala bien",
   "cloud.unlock_ph": "introdúcela para desbloquear esta sesión",
   "cloud.unlock": "Desbloquear",
+  "sync.losses_more": "…y otros {n} cambios de esta sincronización no se guardaron en este equipo (solo se guardan 500 cada vez).",
   "cloud.sync_now": "Sincronizar ahora",
   "cloud.disconnect": "Desconectar",
   "cloud.need_url": "Introduce la URL del servidor",

@@ -4129,6 +4129,7 @@
   "cloud.passphrase_ph": "chiffre vos données — gardez-la en lieu sûr",
   "cloud.unlock_ph": "saisissez-la pour déverrouiller cette session",
   "cloud.unlock": "Déverrouiller",
+  "sync.losses_more": "…et {n} autres changements de cette synchronisation n’ont pas été conservés sur cet ordinateur (500 au plus à la fois).",
   "cloud.sync_now": "Synchroniser maintenant",
   "cloud.disconnect": "Déconnecter",
   "cloud.need_url": "Saisissez l'URL du serveur",

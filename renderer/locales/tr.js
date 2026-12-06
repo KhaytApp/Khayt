@@ -4129,6 +4129,7 @@
   "cloud.passphrase_ph": "verilerinizi şifreler — güvenli tutun",
   "cloud.unlock_ph": "bu oturumun kilidini açmak için girin",
   "cloud.unlock": "Kilidi aç",
+  "sync.losses_more": "…ve bu eşitlemedeki {n} değişiklik daha bu bilgisayarda saklanmadı (bir seferde yalnızca 500 tanesi saklanır).",
   "cloud.sync_now": "Şimdi eşitle",
   "cloud.disconnect": "Bağlantıyı kes",
   "cloud.need_url": "Sunucu URL'sini girin",

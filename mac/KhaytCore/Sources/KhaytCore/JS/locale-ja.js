@@ -4129,6 +4129,7 @@
   "cloud.passphrase_ph": "データを暗号化します — 大切に保管してください",
   "cloud.unlock_ph": "このセッションのロックを解除するには入力してください",
   "cloud.unlock": "ロック解除",
+  "sync.losses_more": "…さらに {n} 件の変更は、このコンピューターに保存されませんでした（一度に保存できるのは 500 件までです）。",
   "cloud.sync_now": "今すぐ同期",
   "cloud.disconnect": "切断",
   "cloud.need_url": "サーバーURLを入力してください",

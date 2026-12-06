@@ -4129,6 +4129,7 @@
   "cloud.passphrase_ph": "用于加密您的数据 — 请妥善保管",
   "cloud.unlock_ph": "输入以解锁本次会话",
   "cloud.unlock": "解锁",
+  "sync.losses_more": "……另有 {n} 项此次同步的更改未保存在此电脑上（每次最多保存 500 项）。",
   "cloud.sync_now": "立即同步",
   "cloud.disconnect": "断开连接",
   "cloud.need_url": "请输入服务器 URL",

@@ -4129,6 +4129,7 @@
   "cloud.passphrase_ph": "verschlüsselt Ihre Daten — sicher aufbewahren",
   "cloud.unlock_ph": "zum Entsperren dieser Sitzung eingeben",
   "cloud.unlock": "Entsperren",
+  "sync.losses_more": "…und {n} weitere Änderungen aus dieser Synchronisierung wurden auf diesem Computer nicht aufbewahrt (es werden jeweils nur 500 aufbewahrt).",
   "cloud.sync_now": "Jetzt synchronisieren",
   "cloud.disconnect": "Trennen",
   "cloud.need_url": "Server-URL eingeben",
