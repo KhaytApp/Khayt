@@ -884,7 +884,7 @@ struct WindowSheets: ViewModifier {
             .confirmationDialog(
                 shop.words.callIt("plib.delete_title"),
                 // Once the plan is in: a macOS dialog is never redrawn (see `planDeletes`).
-                isPresented: Binding(get: { shop.pendingLibraryDelete != nil && shop.deletePlan != nil },
+                isPresented: Binding(get: { shop.asksDeleteQuestions && shop.pendingLibraryDelete != nil && shop.deletePlan != nil },
                                      set: { if !$0 { shop.pendingLibraryDelete = nil; shop.deletePlan = nil } }),
                 titleVisibility: .visible
             ) {
@@ -909,7 +909,7 @@ struct WindowSheets: ViewModifier {
                 // question about ten (alpha.57 snapshot).
                 shop.words.counting(shop.pendingLibraryDeletes.count, "mac.delete_many_title"),
                 // Once the plan is in — see the single question above.
-                isPresented: Binding(get: { !shop.pendingLibraryDeletes.isEmpty && shop.deletePlan != nil },
+                isPresented: Binding(get: { shop.asksDeleteQuestions && !shop.pendingLibraryDeletes.isEmpty && shop.deletePlan != nil },
                                      set: { if !$0 { shop.pendingLibraryDeletes = []; shop.deletePlan = nil } }),
                 titleVisibility: .visible
             ) {
