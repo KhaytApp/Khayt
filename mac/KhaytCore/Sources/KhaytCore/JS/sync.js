@@ -662,6 +662,228 @@
   }
 
 
+  /* ── STALE AND FILED ON PULL: THE BOOK'S AUTHORITY KEEPS ITS COPY (#88) ─────────────────────
+   *
+   * ~/Khayt-proposals/sync-stale-on-pull.md, with Dev Hub's review and amendment (Dec 5-6).
+   * The cloud pull folds other devices' payloads by rev. Two kinds of incoming change must not
+   * win on the device that HOLDS the shop's book (the authority):
+   *   - STALE: a payload that says `handlesStale: true` carries the rev each record had when its
+   *     device pulled (`baseRev`); the authority's record has moved since (a payment recorded
+   *     here). The same test as staleDeltas, against the book as it was BEFORE this pull.
+   *   - FILED: an expense added, changed (its RAW stored date, amount, VAT, category or deleted
+   *     flag) or deleted where the OLD or NEW date is in a VAT return already filed.
+   * Both return nothing unless `opts.authority === true`, so a follower, or a host that has not
+   * decided, folds exactly as before. Pure: they read. keepOnPull is the one that writes.
+   *
+   * Several payloads in one pull may touch one key: each is judged against the book before the
+   * pull, and the key is listed once, with the incoming change of the HIGHEST rev (a tombstone
+   * over a record at an equal rev), so the result does not depend on payload order.
+   */
+  const keyOfPull = (coll, id) => coll + '\u0000' + id;
+  function firstById(snapshot, coll, id) {
+    const arr = snapshot && Array.isArray(snapshot[coll]) ? snapshot[coll] : [];
+    return arr.find((r) => r && r.id === id) || null;
+  }
+  /** Keep, per key, the incoming change of the highest rev; a tombstone wins an equal rev. */
+  function keepHighest(map, entry) {
+    const k = keyOfPull(entry.collection, entry.id);
+    const was = map.get(k);
+    if (!was || entry.incomingRev > was.incomingRev
+      || (entry.incomingRev === was.incomingRev && entry.incoming.kind === 'tombstone' && was.incoming.kind !== 'tombstone')) {
+      map.set(k, entry);
+    }
+  }
+  const sortedPull = (map) => Array.from(map.values())
+    .sort((a, b) => (a.collection < b.collection ? -1 : a.collection > b.collection ? 1 : (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+
+  /**
+   * → [{ collection, id, baseRev, rev, incomingRev, incoming: { kind: 'delta', record } |
+   *   { kind: 'tombstone', tombstone } }], sorted by collection then id. `rev` is the authority's
+   * record's rev before the pull (null when it is gone); `baseRev` as staleDeltas echoes it.
+   */
+  function staleOnPull(local, payloads, opts) {
+    if (!opts || opts.authority !== true) return [];
+    const found = new Map();
+    for (const p of (Array.isArray(payloads) ? payloads : [])) {
+      if (!p || p.handlesStale !== true) continue;           // a pusher older than #3053: untouched
+      for (const d of (Array.isArray(p.deltas) ? p.deltas : [])) {
+        const s = staleDeltas(local, { deltas: [d] })[0];
+        if (s) keepHighest(found, { ...s, incomingRev: revOf(d.record), incoming: { kind: 'delta', record: d.record } });
+      }
+      for (const t of (Array.isArray(p.tombstones) ? p.tombstones : [])) {
+        const s = staleDeltas(local, { tombstones: [t] })[0];
+        if (s) keepHighest(found, { ...s, incomingRev: revOf(t), incoming: { kind: 'tombstone', tombstone: t } });
+      }
+    }
+    return sortedPull(found);
+  }
+
+  /** lib/expense-book.js, where it is loaded (the window's global, or required in Node). */
+  function expenseBookModule() {
+    if (global.KhaytExpenseBook && typeof global.KhaytExpenseBook.heldByFiled === 'function') return global.KhaytExpenseBook;
+    if (typeof require === 'function') { try { return require('./expense-book.js'); } catch (e) { return null; } }
+    return null;
+  }
+  /** A stored category as the filed return reads it: missing, blank and `other` are one bucket. */
+  function rawCategory(EB, v) {
+    if (v === undefined || v === null || v === '') return 'other';
+    const n = typeof v === 'string' ? EB.normaliseCategory(v) : v;
+    return n === '' ? 'other' : n;
+  }
+  /** Absent is absent (undefined and null alike); anything else must be the same value AND type. */
+  const sameRaw = (a, b) => ((a === undefined || a === null) ? (b === undefined || b === null) : a === b);
+  /** Do two stored expenses differ in what a filed VAT return holds? Raw values, never a form merge. */
+  function moneyMovedRaw(EB, a, b) {
+    return !sameRaw(a.date, b.date) || !sameRaw(a.amount, b.amount) || !sameRaw(a.vatAmount, b.vatAmount)
+      || rawCategory(EB, a.category) !== rawCategory(EB, b.category) || !!a.deleted !== !!b.deleted;
+  }
+
+  /**
+   * → [{ collection: 'expenses', id, reason: 'filed_period', period, rev, incomingRev, incoming }],
+   * as staleOnPull. Authority only; and nothing when the authority cannot read which returns are
+   * filed (no settings, no lib/vat-periods.js, or settings lost: settingsLostAt), since it would
+   * then bump its own copies over every device's on a guess. No handlesStale gate: a pull answers
+   * nobody, and an older pusher simply takes the authority's copy back on its next pull.
+   *   - a NEW expense (none in the book) dated in a filed return;
+   *   - a CHANGED one whose old or new date is in a filed return, when its raw money fields moved;
+   *   - a DELETED one whose date is in a filed return.
+   */
+  function filedOnPull(local, payloads, opts) {
+    const o = opts || {};
+    if (o.authority !== true) return [];
+    const settings = o.settings;
+    const EB = expenseBookModule();
+    if (!EB || !settings || typeof settings !== 'object' || settings.settingsLostAt) return [];
+    const held = (raw) => (typeof raw === 'string' ? EB.heldByFiled(settings, raw) : null);
+    const found = new Map();
+    const flag = (id, mark, cur, incomingRev, incoming) => keepHighest(found, {
+      collection: 'expenses', id, reason: 'filed_period', period: mark.period,
+      rev: cur ? revOf(cur) : null, incomingRev, incoming,
+    });
+    for (const p of (Array.isArray(payloads) ? payloads : [])) {
+      if (!p) continue;
+      for (const d of (Array.isArray(p.deltas) ? p.deltas : [])) {
+        if (!d || d.collection !== 'expenses' || !d.record || typeof d.record.id !== 'string') continue;
+        const cur = firstById(local, 'expenses', d.record.id);
+        if (!cur) {
+          const mark = held(d.record.date);
+          if (mark) flag(d.record.id, mark, null, revOf(d.record), { kind: 'delta', record: d.record });
+          continue;
+        }
+        if (!moneyMovedRaw(EB, cur, d.record)) continue;
+        const mark = held(cur.date) || held(d.record.date);
+        if (mark) flag(d.record.id, mark, cur, revOf(d.record), { kind: 'delta', record: d.record });
+      }
+      for (const t of (Array.isArray(p.tombstones) ? p.tombstones : [])) {
+        if (!t || t.collection !== 'expenses' || typeof t.id !== 'string') continue;
+        const cur = firstById(local, 'expenses', t.id);
+        const mark = cur && held(cur.date);
+        if (mark) flag(t.id, mark, cur, revOf(t), { kind: 'tombstone', tombstone: t });
+      }
+    }
+    return sortedPull(found);
+  }
+
+  /**
+   * KEEP THE AUTHORITY'S COPY, after the pull's fold. `before`: the book before the pull; `after`:
+   * the same book with the pull folded in (MUTATED here); `flagged`: staleOnPull's and filedOnPull's
+   * lists together. Per key (a filed reason over a stale one when both name it):
+   *   - the authority had the record and the incoming change is an EDIT: its own copy goes back,
+   *     re-stamped `rev = max(local, incoming) + 1` and `updatedAt = now`, whenever the incoming rev
+   *     is AT OR ABOVE its own (an equal rev is a tie elsewhere, and the tie rules may pick the other
+   *     copy). Strictly lower: rev-wins already kept it, and it is put back as it was, unbumped.
+   *     Its own copy keeps its own secrets: nothing is taken from the incoming record.
+   *   - the authority had the record and the incoming change is a DELETE: the delete STANDS (Dev
+   *     Hub, Dec 6, option ii). Every device that applied it keeps a tombstone that refuses the
+   *     record whatever its rev (applyDeltas), so a bumped copy would live on the authority alone.
+   *     The authority's whole record is kept as a named loss (`kind: 'delete_stood'`, `record`) for
+   *     the owner to add again, and the key is NOT in `replaced`. Lifting a tombstone from a payload
+   *     waits until a receiver can verify the payload came from the server-recorded bookAuthority.
+   *   - the authority did not have it (deleted here, or a new expense into a filed return): the
+   *     record is removed and a tombstone written at `max(its tombstone, incoming) + 1`, so the
+   *     delete reaches the devices that took the incoming record.
+   * → { losses: [{ kind: 'replaced', collection, id, reason: 'stale' | 'filed_period', period?,
+   *   incomingRev, incoming } | { kind: 'delete_stood', ..., record }], replaced: [{ collection, id,
+   *   rev }] (the incoming revs beaten, for the authority's next push to carry, so the pushing
+   *   device can say its change was replaced) }.
+   * The host marks the re-stamped records changed and pushes them.
+   */
+  function keepOnPull(before, after, flagged, opts) {
+    const now = (opts && opts.now) || nowIso();
+    const byKey = new Map();
+    for (const f of (Array.isArray(flagged) ? flagged : [])) {
+      if (!f || !f.collection || typeof f.id !== 'string') continue;
+      const k = keyOfPull(f.collection, f.id);
+      const was = byKey.get(k);
+      const reason = f.reason === 'filed_period' ? 'filed_period' : 'stale';
+      const entry = { ...f, reason };
+      if (!was) byKey.set(k, entry);
+      else {
+        const pick = entry.incomingRev > was.incomingRev ? entry : was;
+        byKey.set(k, { ...pick, reason: (was.reason === 'filed_period' || reason === 'filed_period') ? 'filed_period' : 'stale',
+          period: was.period || entry.period });
+      }
+    }
+    const out = { losses: [], replaced: [] };
+    if (!Array.isArray(after.tombstones)) after.tombstones = [];
+    for (const f of sortedPull(byKey)) {
+      const coll = f.collection, id = f.id;
+      const mine = firstById(before, coll, id);
+      const incRev = f.incomingRev || 0;
+      if (!Array.isArray(after[coll])) after[coll] = [];
+      const arr = after[coll];
+      const at = arr.findIndex((r) => r && r.id === id);
+      const dropTomb = () => { after.tombstones = after.tombstones.filter((t) => !(t && t.collection === coll && t.id === id)); };
+      if (mine && f.incoming && f.incoming.kind === 'tombstone') {
+        // The delete stands (option ii): nothing in `after` changes; the record is kept as a loss.
+        const loss = { kind: 'delete_stood', collection: coll, id, reason: f.reason, incomingRev: incRev,
+          incoming: f.incoming, record: JSON.parse(JSON.stringify(mine)) };
+        if (f.reason === 'filed_period' && f.period) loss.period = f.period;
+        out.losses.push(loss);
+        continue;
+      }
+      if (mine) {
+        const own = revOf(mine);
+        const kept = JSON.parse(JSON.stringify(mine));
+        if (incRev >= own) {
+          kept.rev = Math.max(own, incRev) + 1;
+          kept.updatedAt = nextUpdatedAt(mine.updatedAt, now);   // never behind its own (sync C)
+        }
+        if (at === -1) arr.push(kept); else arr[at] = kept;
+        dropTomb();
+      } else {
+        for (let i = arr.length - 1; i >= 0; i--) if (arr[i] && arr[i].id === id) arr.splice(i, 1);
+        const tombs = [before, after].flatMap((b) => (Array.isArray(b && b.tombstones) ? b.tombstones : []))
+          .filter((t) => t && t.collection === coll && t.id === id);
+        const top = tombs.reduce((m, t) => Math.max(m, revOf(t)), 0);
+        dropTomb();
+        after.tombstones.push({ id, collection: coll, rev: Math.max(top, incRev) + 1, deletedAt: now });
+      }
+      const loss = { kind: 'replaced', collection: coll, id, reason: f.reason, incomingRev: incRev, incoming: f.incoming };
+      if (f.reason === 'filed_period' && f.period) loss.period = f.period;
+      out.losses.push(loss);
+      out.replaced.push({ collection: coll, id, rev: incRev });
+    }
+    return out;
+  }
+
+  /**
+   * THE PUSHING DEVICE'S NOTICE (Dev Hub review 3): "your change to X was replaced" only when an
+   * authority's payload names, in its `replaced` envelope, EXACTLY a rev this device pushed. A
+   * later edit on the authority (a higher rev, a different copy, no envelope) is never a notice.
+   * `pushed`: [{ collection, id, rev }] this device sent. → the matches, in pushed order.
+   */
+  function replacedNotices(pushed, payloads) {
+    const named = new Set();
+    for (const p of (Array.isArray(payloads) ? payloads : [])) {
+      for (const r of (p && Array.isArray(p.replaced) ? p.replaced : [])) {
+        if (r && r.collection && typeof r.id === 'string') named.add(keyOfPull(r.collection, r.id) + '\u0000' + revOf(r));
+      }
+    }
+    return (Array.isArray(pushed) ? pushed : [])
+      .filter((x) => x && named.has(keyOfPull(x.collection, x.id) + '\u0000' + revOf(x)));
+  }
+
   function applyDeltas(snapshot, payload, opts) {
     opts = opts || {};
     const appendOnly = new Set(opts.appendOnly || []);
@@ -1036,6 +1258,10 @@
     extractDeltas,
     applyDeltas,
     staleDeltas,
+    staleOnPull,
+    filedOnPull,
+    keepOnPull,
+    replacedNotices,
     nextUpdatedAt,
     UPDATED_AT_AHEAD_MS,
     // This lib can settle ties by stamping (applyDeltas opts.stampTies). A host announces it to the

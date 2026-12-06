@@ -176,12 +176,29 @@
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'pull failed', status: (r && r.status) || null, code: (r && r.code) || null };
     if (!r.store) return { ok: true, rev: r.rev || 0, empty: true }; // nothing on the server yet
     const local = deps.buildSnapshot();
+    // #88: the device holding the shop's book keeps its copy of a record a stale or filed-period
+    // change would replace (lib/sync.js staleOnPull, filedOnPull, keepOnPull). Only when the host says
+    // this device IS that authority, which the desktop does not yet (it needs the server-recorded
+    // bookAuthority, Dev Hub Dec 6): until then this is skipped and the pull folds exactly as before.
+    const authorityBefore = (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length)
+      ? JSON.parse(JSON.stringify(local)) : null;
     // `lib/cloud-inbox.js`, so the native Mac app merges by the same rule
     // rather than by a second copy of these three lines. `deps.appendOnly` is
     // no longer consulted: the list is the module's, which is the only way two
     // hosts cannot disagree about which collections are ledgers.
     // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
     const merged = global.KhaytCloudInbox.merge(local, r.store, { stampTies: r.tieStamp === true });
+    if (deps.authority === true && Array.isArray(r.payloads) && r.payloads.length) {
+      const S = global.KhaytSync;
+      const flagged = S.staleOnPull(authorityBefore, r.payloads, { authority: true })
+        .concat(S.filedOnPull(authorityBefore, r.payloads, { authority: true, settings: authorityBefore.settings }));
+      if (flagged.length) {
+        const kept = S.keepOnPull(authorityBefore, local, flagged);
+        merged.applied += kept.losses.length;                     // the book changed: saved and pushed
+        merged.conflicts = (merged.conflicts || []).concat(kept.losses);
+        if (typeof deps.noteReplaced === 'function') { try { deps.noteReplaced(kept.replaced); } catch (e) { /* the envelope is a courtesy */ } }
+      }
+    }
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it
     // can tell the user; kept as an injected hook so this module stays UI-free.
