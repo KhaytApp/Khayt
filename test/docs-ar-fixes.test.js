@@ -33,6 +33,7 @@ test('(1) the VAT summary in Arabic: right to left, Arabic words, the figures un
   assert.match(html, /الخانة 1/);
   assert.doesNotMatch(html, /Sales at zero rate|Net VAT payable|Box 1/, 'no English left in it');
   assert.match(html, /<td>100\.00<\/td>/);
+  assert.ok(html.includes('\u20682026-12-31\u2069'), 'the period\'s dates are isolated, so 2026-12-31 never reads 31-12-2026');
   // Without a translator it is the English document it always was (the Mac parity test pins the bytes).
   const en = VR.html(boxes, { shopName: 'Shop', periodTitle: '2026', currencySymbol: 'SAR' });
   assert.match(en, /Sales at zero rate/);
@@ -57,6 +58,10 @@ test('(2) a credit note\'s negative amounts keep the minus with the number (bdi)
   const src = read('lib/invoice-reversal.js');
   assert.equal((src.match(/<bdi>−\$\{esc\(amount\)\}<\/bdi>/g) || []).length, 2, 'the line and the total');
   assert.doesNotMatch(src, /(?<!<bdi)>−\$\{esc\(amount\)\}/, 'no bare minus left');
+  // The name and each part of the contact line too, as the invoice does (lib/invoice-document.js isolate):
+  // the capture showed «.Khalid M» and «0011 999 53 966+».
+  assert.match(src, /<div class="name"><bdi>\$\{esc\(clientName\)\}<\/bdi><\/div>/);
+  assert.match(src, /split\(' · '\)\.map\(\(bit\) => `<bdi>\$\{esc\(bit\)\}<\/bdi>`\)\.join\(' · '\)/);
 });
 
 test('(3) PAID is in the document\'s flow under its details, never laid over the lines', () => {

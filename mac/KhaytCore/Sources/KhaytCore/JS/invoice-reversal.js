@@ -264,8 +264,8 @@
       <div class="bill-to">
         <div class="label"><span>${esc(t('doc.issued_to'))}</span></div>
         <div>
-          <div class="name">${esc(clientName)}</div>
-          ${clientSub ? `<div class="name-sub">${esc(clientSub)}</div>` : ''}
+          <div class="name"><bdi>${esc(clientName)}</bdi></div>
+          ${clientSub ? `<div class="name-sub">${String(clientSub).split(' · ').map((bit) => `<bdi>${esc(bit)}</bdi>`).join(' · ')}</div>` : ''}
         </div>
       </div>
 
