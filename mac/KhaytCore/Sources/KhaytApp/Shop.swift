@@ -585,6 +585,11 @@ final class Shop {
     /// The model the shop has asked to delete, until it confirms or backs out.
     /// A question in the window's `WindowSheets`, so both shells can ask it.
     var pendingLibraryDelete: LibraryFile?
+    /// TESTS ONLY: false keeps the library's delete questions from being
+    /// presented while their plan task still runs. A test that hosts a real
+    /// window must never put "Delete… This cannot be undone" on anyone's
+    /// screen, a developer's or CI's (Dec 6). Nothing in the app sets it.
+    @ObservationIgnored var asksDeleteQuestions = true
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
     /// What deleting the models in the open question would do — what stays
