@@ -4599,5 +4599,13 @@
  "portalq.same": "Dieselbe Zahlung",
  "portalq.same_done": "Vermerkt: Die {amount} aus dem Portal sind die bereits am {day} erfasste Zahlung. Es wurde nichts hinzugefügt.",
  "portalq.waiting_n": "{n} Portalzahlungen brauchen eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?",
- "portalq.waiting_n_one": "{n} Portalzahlung braucht eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?"
+ "portalq.waiting_n_one": "{n} Portalzahlung braucht eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?",
+ "mac.cloud_sign_in_again": "Khayt Cloud möchte, dass Sie sich erneut anmelden. Ihre Änderungen bleiben erhalten und werden danach synchronisiert.",
+ "mac.cloud_err_not_connected": "Dieses Buch ist nicht mit Khayt Cloud verbunden.",
+ "mac.cloud_err_bad_address": "{url} ist keine Adresse, mit der sich diese App verbindet.",
+ "mac.cloud_err_no_store_yet": "Khayt Cloud hat für diesen Shop noch nichts: Es wurde noch nichts dorthin gesendet.",
+ "mac.cloud_err_malformed": "Die Antwort von Khayt Cloud hatte nicht die Form, die diese App erwartet: {what}",
+ "mac.cloud_err_no_base": "Khayt Cloud hat Änderungen gesendet, aber kein Buch, auf das sie angewendet werden können, daher wurde nichts angewendet.",
+ "mac.cloud_err_answered": "Khayt Cloud hat mit {code} geantwortet{body}",
+ "mac.sync_sign_in": "Erneut anmelden"
 }

@@ -1,0 +1,460 @@
+{
+ "about": "Milestone invoices (order.milestoneInvoices), held by KhaytCore Milestones on the Mac and the iPhone. Hand-written from the desktop's shape (renderer/app-exports.js openMilestoneInvoices): every write edits the stored array in place and never rebuilds an entry, so keys this build does not know (paidAt, anything newer) survive. amount: what percent of price comes to, to the cent (rounded half away from zero). read: entries with no id are skipped; numbers may be numeral strings; a dueDate that is not YYYY-MM-DD reads as none.",
+ "amount": [
+  {
+   "percent": 30,
+   "price": 1000,
+   "expect": 300
+  },
+  {
+   "percent": 33.333,
+   "price": 100,
+   "expect": 33.33
+  },
+  {
+   "percent": 12.5,
+   "price": 80.4,
+   "expect": 10.05
+  },
+  {
+   "percent": 50,
+   "price": 0,
+   "expect": 0
+  },
+  {
+   "percent": 10,
+   "price": -1000,
+   "expect": -100
+  }
+ ],
+ "read": [
+  {
+   "name": "skips an entry with no id, reads numeral strings, drops a bad dueDate",
+   "order": {
+    "id": "J2",
+    "milestoneInvoices": [
+     {
+      "id": "MS-1",
+      "label": "A",
+      "percentage": "25",
+      "amount": " 250 ",
+      "dueDate": "2026-12"
+     },
+     {
+      "amount": 9
+     },
+     {
+      "id": "",
+      "label": "empty id"
+     },
+     {
+      "id": "MS-2",
+      "label": "B",
+      "percentage": 75,
+      "amount": 750,
+      "issuedAt": "",
+      "dueDate": "2026-12-31"
+     }
+    ]
+   },
+   "expect": [
+    {
+     "id": "MS-1",
+     "label": "A",
+     "percentage": 25,
+     "amount": 250,
+     "issuedAt": null,
+     "dueDate": null
+    },
+    {
+     "id": "MS-2",
+     "label": "B",
+     "percentage": 75,
+     "amount": 750,
+     "issuedAt": null,
+     "dueDate": "2026-12-31"
+    }
+   ]
+  },
+  {
+   "name": "no milestones",
+   "order": {
+    "id": "J3"
+   },
+   "expect": []
+  }
+ ],
+ "adding": [
+  {
+   "name": "appended; every other key and entry as it was",
+   "order": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   },
+   "milestone": {
+    "id": "MS-b",
+    "label": "Final",
+    "percentage": 70,
+    "amount": 700,
+    "dueDate": "2026-12-31"
+   },
+   "expect": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     },
+     {
+      "id": "MS-b",
+      "label": "Final",
+      "percentage": 70,
+      "amount": 700,
+      "dueDate": "2026-12-31"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the first on a job without the key; a dueDate that is not a day is not written",
+   "order": {
+    "id": "J4",
+    "price": 200
+   },
+   "milestone": {
+    "id": "MS-c",
+    "label": "Half",
+    "percentage": 50,
+    "amount": 100,
+    "dueDate": "2026-12"
+   },
+   "expect": {
+    "id": "J4",
+    "price": 200,
+    "milestoneInvoices": [
+     {
+      "id": "MS-c",
+      "label": "Half",
+      "percentage": 50,
+      "amount": 100
+     }
+    ]
+   }
+  }
+ ],
+ "removing": [
+  {
+   "name": "by id; nothing else moves",
+   "order": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   },
+   "id": "MS-a",
+   "expect": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "an unknown id changes nothing",
+   "order": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   },
+   "id": "MS-zzz",
+   "expect": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "a job with no milestones is as it was",
+   "order": {
+    "id": "J5"
+   },
+   "id": "MS-a",
+   "expect": {
+    "id": "J5"
+   }
+  }
+ ],
+ "settingDue": [
+  {
+   "name": "one key on one entry; paidAt and unknown keys survive",
+   "order": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   },
+   "id": "MS-a",
+   "day": "2026-12-15",
+   "expect": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      },
+      "dueDate": "2026-12-15"
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   }
+  },
+  {
+   "name": "nil clears it",
+   "order": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      },
+      "dueDate": "2026-12-15"
+     }
+    ]
+   },
+   "id": "MS-a",
+   "day": null,
+   "expect": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a day that is not YYYY-MM-DD clears it too",
+   "order": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      },
+      "dueDate": "2026-12-15"
+     }
+    ]
+   },
+   "id": "MS-a",
+   "day": "15/12/2026",
+   "expect": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "stamping": [
+  {
+   "name": "issuedAt set on that entry only",
+   "order": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-11-01",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   },
+   "id": "MS-a",
+   "day": "2026-12-06",
+   "expect": {
+    "id": "J1",
+    "price": 1000,
+    "other": "kept",
+    "milestoneInvoices": [
+     {
+      "id": "MS-a",
+      "label": "Deposit",
+      "percentage": 30,
+      "amount": 300,
+      "issuedAt": "2026-12-06",
+      "paidAt": "2026-11-02",
+      "future": {
+       "x": 1
+      }
+     },
+     {
+      "label": "no id: never listed or touched",
+      "amount": 5
+     }
+    ]
+   }
+  }
+ ]
+}
