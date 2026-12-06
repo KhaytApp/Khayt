@@ -883,6 +883,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { if (typeof watchPluginInstallLinks === 'function') watchPluginInstallLinks(); } catch (e) { console.error('watchPluginInstallLinks:', e); }
   try { if (typeof retryFailedAccountingPushes === 'function') retryFailedAccountingPushes(); } catch (e) { console.error('retryFailedAccountingPushes:', e); }
 
+  // A phone changed parts of the book through the REST routes (lib/lan-rest.js emits lan-book-updated:
+  // maintenance tasks and their log, suppliers). Main has written them; those parts are read back
+  // from disk, or this window's next save would put them back as they were (#3078 review: nothing
+  // listened to this event).
+  window.hubAPI?.onLanBookUpdated?.(async (payload) => {
+    const names = Array.isArray(payload && payload.collections) ? payload.collections.filter((n) => typeof n === 'string') : [];
+    if (!names.length) return;
+    try {
+      const fresh = await window.hubAPI.loadStore();
+      if (!fresh || fresh.__corrupt) return;
+      const part = {};
+      for (const n of names) if (Array.isArray(fresh[n])) part[n] = fresh[n];
+      if (Object.keys(part).length) applyStoreFromSnapshot(part);
+    } catch (e) { console.error('lan-book-updated:', e); }
+  });
+
   window.hubAPI?.onLanIntakeSubmitted?.((entry) => {
     if (!entry?.id) return;
     if (waitingList.some(w => w.id === entry.id)) {
@@ -1022,6 +1038,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     const gsInput = $('#globalSearchInput');
     if (gsInput) gsInput.addEventListener('input', (e) => renderGlobalResults(e.target.value));
+  }
+
+  // More LAN events arrived before this window listened than preload holds (200 a channel): the
+  // ones past that were not handed over, so the whole book is read from disk now, before this
+  // window saves anything over it (#3078 review).
+  if (window.hubAPI?.lanEventsOverflowed?.()) {
+    try {
+      const fresh = await window.hubAPI.loadStore();
+      if (fresh && !fresh.__corrupt && replaceStoreFromSnapshot(fresh)) initialRender();
+    } catch (e) { console.error('reload after held LAN events overflowed:', e); }
   }
 });
 
