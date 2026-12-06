@@ -1968,3 +1968,11 @@
 "exp.date.future" = "This date is in the future. Pick the receipt’s date.";
 "expense.refused.future_date" = "This date is in the future. Pick the receipt’s date. Nothing was saved.";
 "expense.check_unreadable" = "This phone couldn’t read its copy of the shop to check this expense. Nothing was sent, and your expense is still here.";
+"expense.not_saved.filed_period" = "Not saved: %1$@. The VAT period %2$@ is already filed.";
+"expense.not_saved.filed" = "Not saved: %@. Its VAT period is already filed.";
+"expense.not_saved.bad_date" = "Not saved: %@. Its date isn’t a real day.";
+"expense.not_saved.settings" = "Not saved: %@. The Mac’s settings need checking first.";
+"expense.not_saved.other" = "Not saved: %@. The Mac refused it.";
+"exp.receipt_ref" = "Receipt";
+"expense.not_saved.copy" = "Copy details";
+"expense.waiting_check.line" = "The Mac couldn’t check them yet. They stay on this phone and go again later.";

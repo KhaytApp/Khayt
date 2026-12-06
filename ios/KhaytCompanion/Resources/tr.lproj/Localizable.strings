@@ -1968,3 +1968,11 @@
 "exp.date.future" = "Bu tarih gelecekte. Fişin tarihini seçin.";
 "expense.refused.future_date" = "Bu tarih gelecekte. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
 "expense.check_unreadable" = "Bu iPhone bu gideri kontrol etmek için atölyenin kopyasını okuyamadı. Hiçbir şey gönderilmedi; gideriniz hâlâ burada.";
+"expense.not_saved.filed_period" = "Kaydedilmedi: %1$@. %2$@ KDV dönemi zaten beyan edildi.";
+"expense.not_saved.filed" = "Kaydedilmedi: %@. KDV dönemi zaten beyan edildi.";
+"expense.not_saved.bad_date" = "Kaydedilmedi: %@. Tarihi gerçek bir gün değil.";
+"expense.not_saved.settings" = "Kaydedilmedi: %@. Önce Mac’in ayarları kontrol edilmeli.";
+"expense.not_saved.other" = "Kaydedilmedi: %@. Mac reddetti.";
+"exp.receipt_ref" = "Fiş";
+"expense.not_saved.copy" = "Ayrıntıları kopyala";
+"expense.waiting_check.line" = "Mac bunları henüz kontrol edemedi. Bu iPhone’da kalırlar ve daha sonra yeniden gönderilirler.";
