@@ -970,7 +970,16 @@ actor BookReader {
         return HeldWindow(sent: held.sent, available: available)
     }
 
-    func inventory() throws -> [InventorySpool] { try decode("inventory") }
+    /// Each spool with the shop's low-stock threshold beside it, so "low"
+    /// is the shared rule's (`InventorySpool.isLowStock`).
+    func inventory() throws -> [InventorySpool] {
+        let store = try book.read()
+        var spools: [InventorySpool] = try decode("inventory", from: store)
+        if case .object(let s)? = store["settings"], let t = ReorderRules.unitNum(s["lowStockThreshold"]) {
+            for i in spools.indices { spools[i].shopLowThreshold = t }
+        }
+        return spools
+    }
     /// The shop's clients, each under the name the shop actually calls them.
     ///
     /// The store holds `nameEn`, `nameAr`, `nameTr` — whatever the shop writes
