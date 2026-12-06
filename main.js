@@ -8615,33 +8615,80 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
   try {
     token = cloudToken(token, url);
     const dek = cloudClient.unlockWithPassphrase(String(passphrase || ''), keyset);
-    cloudDek = dek;
-    cloudSessionInfo = { url, shopId, token };
-    cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
-      // Warm launch: let this session start from the server view the last one
-      // left behind, so the first pull asks for a slice instead of the base and
-      // the whole chain. docs/KHAYT-CLOUD-DELTA-SYNC.md §7.
-      cacheDir: ensureDir('cloud-cache'),
-      // The highest revision this device has seen per cloud and shop, so a
-      // cloud that goes backwards is refused (lib/cloud-revision-memory.js).
-      revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
-      // The store as it is ON DISK, which is what the cached view was last
-      // reconciled against. Unsaved renderer edits only make local NEWER than
-      // disk, and the check refuses on local being OLDER — so reading the file
-      // here errs toward a cold pull, never toward adopting a view it should not.
-      getLocalSnapshot: () => {
-        try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
-      },
-    });
-    // This computer's printers, to the phone away from the shop (a new unlock
-    // forgets what the last session learned, a 401 included).
-    livePrinterPublisher.stop();
-    livePrinterPublisher.start();
-    // The key exists now: hear the switch at once, then every 15 minutes.
-    networkSwitchSync.start();
+    startCloudSession(url, shopId, token, dek);
     return { ok: true };
   } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
 });
+
+/**
+ * A forgotten sync passphrase (Dev Hub, Dec 6: the recovery key was shown once and nothing could use
+ * it). The RECOVERY KEY opens the data key, a NEW passphrase wraps it again (lib/sync-crypto.js
+ * recoverWithKey: the data key does not change, so the cloud copy stays readable, and the recovery
+ * key keeps working), the new keyset goes to the server FIRST, and only then is the session opened.
+ * A key that does not open it, or a server that does not take the new keyset, changes nothing.
+ * → { ok, keyset } | { ok: false, error: 'wrong_key' | 'too_short' | 'not_saved' }.
+ */
+ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, recoveryKey, newPassphrase } = {}) => {
+  // Re-wrapped from the SERVER's keyset, not this computer's copy (another computer may have added a
+  // slot, an organisation's), and written back only if it has not changed since it was read: If-Match
+  // with the version the GET gave (#3080 review). A 412 is read again and re-wrapped, once. A server
+  // that gives no version is written as before. → { ok, keyset } | { ok: false, error }:
+  // 'wrong_key' | 'too_short' | 'no_recovery' | 'owner_only' | 'changed' | 'not_saved'.
+  try { token = cloudToken(token, url); } catch (e) { return { ok: false, error: 'not_saved' }; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let got;
+    try { got = await cloudClient.getKeysetVersioned(url, shopId, token); }
+    catch (e) { return { ok: false, error: e && e.status === 403 ? 'owner_only' : 'not_saved' }; }
+    let next;
+    try {
+      next = cloudClient.recoverWithKey(got.keyset || keyset, String(recoveryKey || ''), String(newPassphrase || ''));
+    } catch (e) {
+      if (e && e.code === 'no_recovery') return { ok: false, error: 'no_recovery' };
+      return { ok: false, error: /too short/.test(String(e && e.message)) ? 'too_short' : 'wrong_key' };
+    }
+    try {
+      await cloudClient.putKeyset(url, shopId, token, next.keyset, { ifMatch: got.version });
+    } catch (e) {
+      if (e && e.status === 412 && attempt === 0) continue;          // changed meanwhile: read it again
+      if (e && e.status === 412) return { ok: false, error: 'changed' };
+      if (e && e.status === 403) return { ok: false, error: 'owner_only' };
+      return { ok: false, error: 'not_saved' };
+    }
+    try {
+      startCloudSession(url, shopId, token, next.dek);
+    } catch (e) { return { ok: false, error: 'not_saved' }; }
+    return { ok: true, keyset: next.keyset };
+  }
+  return { ok: false, error: 'changed' };
+});
+
+/** Open this session's cloud backend with the data key (a passphrase or a recovery key opened it). */
+function startCloudSession(url, shopId, token, dek) {
+  cloudDek = dek;
+  cloudSessionInfo = { url, shopId, token };
+  cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
+    // Warm launch: let this session start from the server view the last one
+    // left behind, so the first pull asks for a slice instead of the base and
+    // the whole chain. docs/KHAYT-CLOUD-DELTA-SYNC.md §7.
+    cacheDir: ensureDir('cloud-cache'),
+    // The highest revision this device has seen per cloud and shop, so a
+    // cloud that goes backwards is refused (lib/cloud-revision-memory.js).
+    revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
+    // The store as it is ON DISK, which is what the cached view was last
+    // reconciled against. Unsaved renderer edits only make local NEWER than
+    // disk, and the check refuses on local being OLDER — so reading the file
+    // here errs toward a cold pull, never toward adopting a view it should not.
+    getLocalSnapshot: () => {
+      try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
+    },
+  });
+  // This computer's printers, to the phone away from the shop (a new unlock
+  // forgets what the last session learned, a 401 included).
+  livePrinterPublisher.stop();
+  livePrinterPublisher.start();
+  // The key exists now: hear the switch at once, then every 15 minutes.
+  networkSwitchSync.start();
+}
 
 /* ── Organisations (multi-shop) ───────────────────────────────────────────────
  *

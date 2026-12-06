@@ -358,6 +358,7 @@ const hubAPI = {
   cloudSetPlan: (opts) => ipcRenderer.invoke('hub:cloud-set-plan', opts),
   cloudPutKeyset: (opts) => ipcRenderer.invoke('hub:cloud-put-keyset', opts),
   cloudUnlock: (opts) => ipcRenderer.invoke('hub:cloud-unlock', opts),
+  cloudRecover: (opts) => ipcRenderer.invoke('hub:cloud-recover', opts),
 
   // ── Organisations (multi-shop). docs/KHAYT-3.0-ORG-DATA-KEY.md ──────────────
   // The org key never crosses this bridge: it is created and held in the main
