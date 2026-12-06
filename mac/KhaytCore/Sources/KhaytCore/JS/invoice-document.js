@@ -833,7 +833,7 @@ function invoiceHtml(order, ctx) {
     <div class="inv-wrap inv-tmpl-${invTmpl}">
     <div class="inv-top-bar" style="background:${invBrand};"></div>
     <div class="inv" dir="${dir}" lang="${i18n.current}" style="--brand:${invBrand}; --accent:${invAccent}; --highlight:${invHighlight};${proforma ? ' position:relative;' : ''}">${proforma ? `<div class="proforma-watermark" aria-hidden="true" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden;"><span style="transform:rotate(-30deg); font-size:64px; font-weight:800; letter-spacing:4px; color:rgba(0,0,0,0.07); white-space:nowrap;">${escapeHtml(L.invoice[0])}</span></div>` : ''}
-      ${reversalBanner}${paidStampHtml}
+      ${reversalBanner}${stamp && stamp.kind !== 'paid' ? paidStampHtml : ''}
 
       <div class="inv-header">
         <div class="biz">
@@ -890,7 +890,8 @@ function invoiceHtml(order, ctx) {
               <span class="k">${escapeHtml(t("doc.client_ref"))}</span>
               <span class="v">${escapeHtml(order.clientRef)}</span>
             </div>` : ''}
-          </div>
+          </div>${stamp && stamp.kind === 'paid' ? `
+          ${paidStampHtml}` : ''}
         </div>
       </div>
 

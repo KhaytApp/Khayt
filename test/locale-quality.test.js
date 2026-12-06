@@ -95,7 +95,10 @@ test('a button that says "+" in English says "+" in all nine languages', () => {
       const v = L[loc][key];
       if (v == null) continue;
       const got = LEADING.exec(v);
-      if (!got || got[1].trim() !== want) {
+      // A right-to-left language may MIRROR a direction arrow: English "← Back" is «→ رجوع» in
+      // Arabic, where back is to the right (the Arabic menu-path rule). Same arrow or its mirror.
+      const mirrored = loc === 'ar' ? want.replace(/[←→]/g, (c) => (c === '←' ? '→' : '←')) : want;
+      if (!got || (got[1].trim() !== want && got[1].trim() !== mirrored)) {
         offenders.push(`${loc}  ${key}  expected ${JSON.stringify(want)}, got ${JSON.stringify(String(v).slice(0, 24))}`);
       }
     }

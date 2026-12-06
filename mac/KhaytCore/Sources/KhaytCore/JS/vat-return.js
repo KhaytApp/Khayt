@@ -131,6 +131,7 @@ function fmtMoney(n) {
  */
 function html(b, opts) {
   const o2 = opts || {};
+  if (typeof o2.t === 'function') return localisedHtml(b, o2);
   const taxName = b.taxName;
   const boxNo = (n) => (b.isSaudiForm ? `Box ${n}` : '');
   const periodTitle = String(o2.periodTitle || '');
@@ -166,6 +167,55 @@ function html(b, opts) {
       <p style="font-size:12px;color:#666;margin-top:16px;">${b.mode === 'inclusive'
         ? `Prices in Khayt include ${escapeHtml(taxName)} at ${escapeHtml(String(b.ratePct))}%, and sales are shown with it removed.`
         : `Prices in Khayt exclude ${escapeHtml(taxName)}; it is added at ${escapeHtml(String(b.ratePct))}% and shown separately.`}</p>
+    </body></html>`;
+}
+
+/**
+ * The same summary in the shop's language (Dev Hub, Dec 6: it was English only, under an Arabic shop).
+ * `opts.t(key, vars)` is the app's translator; `opts.dir` 'rtl' for a right-to-left language. A key
+ * the language does not have falls back to its English.
+ */
+function localisedHtml(b, o2) {
+  const tr = (key, en, vars) => {
+    let v = '';
+    try { v = o2.t('vatr.' + key, vars); } catch (e) { v = ''; }
+    if (!v || v === 'vatr.' + key) v = en.replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? String(vars[k]) : m));
+    return escapeHtml(v);
+  };
+  const taxName = b.taxName;
+  const tax = { tax: taxName };
+  const rtl = o2.dir === 'rtl';
+  const boxNo = (n) => (b.isSaudiForm ? tr('box_n', 'Box {n}', { n }) : '');
+  const periodTitle = String(o2.periodTitle || '');
+  const L = o2.lang ? ` lang="${escapeHtml(String(o2.lang))}"` : '';
+  return `<!DOCTYPE html><html${L}${rtl ? ' dir="rtl"' : ''}><head><meta charset="utf-8">
+    <title>${tr('title', '{tax} summary — {shop} ({period})', { tax: taxName, shop: o2.shopName || '', period: periodTitle })}</title>
+    <style>body{font-family:sans-serif;max-width:700px;margin:auto;padding:24px;}
+      h1{font-size:18px;} table{width:100%;border-collapse:collapse;margin-top:16px;}
+      th{background:#f3f4f6;text-align:start;padding:8px;border:1px solid #ddd;font-size:13px;}
+      td{padding:8px;border:1px solid #ddd;font-size:13px;}
+      .net{font-weight:700;background:#fef3c7;}
+      .warn{margin-top:16px;padding:10px 12px;border:1px solid #f59e0b;background:#fffbeb;font-size:12px;}</style></head>
+    <body>
+      <h1>${tr('title', '{tax} summary — {shop} ({period})', { tax: taxName, shop: o2.shopName || '', period: periodTitle })}</h1>
+      <p style="font-size:12px;color:#666;">${tr('period', 'Period: {from} to {to}', { from: b.from, to: b.to })}</p>
+      <table>
+        <thead><tr><th>${tr('box', 'Box')}</th><th>${tr('description', 'Description')}</th><th>${tr('amount', 'Amount ({cur})', { cur: o2.currencySymbol || '' })}</th></tr></thead>
+        <tbody>
+          <tr><td>${boxNo(1)}</td><td>${tr('row_standard', 'Sales at the standard rate (net of {tax})', tax)}</td><td>${fmtMoney(b.box1)}</td></tr>
+          <tr><td>${boxNo(2)}</td><td>${tr('row_zero', 'Sales at zero rate')}</td><td>${fmtMoney(b.box2)}</td></tr>
+          <tr><td>${boxNo(3)}</td><td>${tr('row_collected', '{tax} collected on sales', tax)}</td><td>${fmtMoney(b.box3)}</td></tr>
+          ${(b.adjVat || b.adjSales) ? `<tr><td></td><td>${tr('row_adjust', 'of which: adjustment for a filed period (sales {sales})', { sales: fmtMoney(b.adjSales) })}</td><td>${fmtMoney(b.adjVat)}</td></tr>` : ''}
+          <tr><td>${boxNo(6)}</td><td>${tr('row_purchases', 'Total purchases')}</td><td>${fmtMoney(b.box6)}</td></tr>
+          <tr><td>${boxNo(7)}</td><td>${tr('row_paid', '{tax} paid on purchases (recoverable)', tax)}</td><td>${b.box7Known ? fmtMoney(b.box7) : '&mdash;'}</td></tr>
+          <tr class="net"><td colspan="2">${tr('row_net', 'Net {tax} payable', tax)}</td><td>${fmtMoney(b.netVat)}</td></tr>
+        </tbody>
+      </table>
+      ${b.box7Known ? '' : `<p class="warn">${tr('warn_no_input', 'Khayt does not record {tax} on expenses, so the recoverable line is blank and the net figure assumes nothing is reclaimable. Add your own figure before filing.', tax)}</p>`}
+      <p class="warn">${tr('warn_summary', 'This is a summary to transcribe onto the return you file — not the return itself. Khayt applies one rate to every sale, so a shop with mixed or exempt rating must split these figures itself.')}${b.isSaudiForm ? '' : ' ' + tr('warn_box_numbers', 'The box numbers on your form will differ.')}</p>
+      <p style="font-size:12px;color:#666;margin-top:16px;">${b.mode === 'inclusive'
+        ? tr('mode_incl', 'Prices in Khayt include {tax} at {rate}%, and sales are shown with it removed.', { tax: taxName, rate: b.ratePct })
+        : tr('mode_excl', 'Prices in Khayt exclude {tax}; it is added at {rate}% and shown separately.', { tax: taxName, rate: b.ratePct })}</p>
     </body></html>`;
 }
 
