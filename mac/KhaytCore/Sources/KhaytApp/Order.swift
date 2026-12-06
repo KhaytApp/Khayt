@@ -82,6 +82,12 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// in full) - owed back too, Turki's decision (Dec 4, #2981):
     /// `KhaytOrderPayment.paidBeforeVoidOf`, set by `Shop.resolveCarries`.
     var paidBeforeVoid: Double = 0
+    /// Received above the bill on a job NOT voided (`order.overpaid`, #3055):
+    /// the receipts in (one per key) and what was refunded out of them, from
+    /// `Shop.resolveCarries`. Owed back like money paid after a void, and
+    /// never part of `paidAmount`.
+    var overpaidIn: Double = 0
+    var overpaidRefunded: Double = 0
     var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double

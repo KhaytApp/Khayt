@@ -8044,24 +8044,46 @@ public actor KhaytEngine {
             var base = function (v) { var b = Number(M.orderToBase(Number(v) || 0, o, { settings: ARG1 })); return isFinite(b) ? b : 0; };
             var receipts = !pav ? [] : Array.isArray(pav.receipts) ? pav.receipts
               : (Number(pav.amount) > 0 ? [{ at: pav.at, amount: pav.amount }] : []);
-            var before = base(globalThis.KhaytOrderPayment.paidBeforeVoidOf(o));
-            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before];
+            var P = globalThis.KhaytOrderPayment;
+            var before = base(P.paidBeforeVoidOf(o));
+            var pavRefunds = pav && Array.isArray(pav.refunds) ? pav.refunds : [];
+            // Money received ABOVE the bill (`overpaid`, #3055): its receipts as
+            // the lib counts them (one per key) and its refunds, in the same
+            // order CashFlow.overpaidReceipts walks them.
+            var opIn = P.overpaidReceipts(o);
+            var opOut = o && o.overpaid && Array.isArray(o.overpaid.refunds) ? o.overpaid.refunds : [];
+            // Row: [net, gross, k receipts, before, refunds, overpaid in,
+            //       receipts…, refunds…, overpaid receipts…, overpaid refunds…]
+            var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before, pavRefunds.length, opIn.length];
             receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
-            (pav && Array.isArray(pav.refunds) ? pav.refunds : []).forEach(function (rf) { out.push(base(rf && rf.amount)); });
+            pavRefunds.forEach(function (rf) { out.push(base(rf && rf.amount)); });
+            opIn.forEach(function (rc) { out.push(base(rc && rc.amount)); });
+            opOut.forEach(function (rf) { out.push(base(rf && rf.amount)); });
             return out;
           });
         })()
         """#, [.array(orders), .object(ruleSettings(settings)), .array(clients)], as: [[Double]].self)
 
+        // The row's four lists, by the counts at its head (see above).
+        func slices(_ row: [Double]) -> (receipts: [Double], refunds: [Double], opIn: [Double], opOut: [Double]) {
+            let k = row.count > 2 ? Int(row[2]) : 0
+            let r = row.count > 4 ? Int(row[4]) : 0
+            let j = row.count > 5 ? Int(row[5]) : 0
+            let rest = Array(row.dropFirst(6))
+            let receipts = Array(rest.prefix(k))
+            let refunds = Array(rest.dropFirst(k).prefix(r))
+            let opIn = Array(rest.dropFirst(k + r).prefix(j))
+            let opOut = Array(rest.dropFirst(k + r + j))
+            return (receipts, refunds, opIn, opOut)
+        }
+        let cut = money.map(slices)
         let report = KhaytCore.CashFlow.report(orders: orders, revenues: money.map { $0[0] },
                                                billed: money.map { $0[1] },
-                                               receiptsIn: money.map { row in
-                                                   let k = row.count > 2 ? Int(row[2]) : 0
-                                                   return Array(row.dropFirst(4).prefix(k)) },
-                                               refundsOut: money.map { row in
-                                                   let k = row.count > 2 ? Int(row[2]) : 0
-                                                   return Array(row.dropFirst(4 + k)) },
+                                               receiptsIn: cut.map(\.receipts),
+                                               refundsOut: cut.map(\.refunds),
                                                beforeIn: money.map { $0.count > 3 ? $0[3] : 0 },
+                                               overpaidIn: cut.map(\.opIn),
+                                               overpaidOut: cut.map(\.opOut),
                                                expenses: expenses, endMonth: endMonth,
                                                months: Double(months))
         return CashFlow(
@@ -17374,10 +17396,14 @@ public actor KhaytEngine {
     /// never moves money; the voided invoice is not touched.
     /// `orders`: the whole book — what is owed back nets the carries live
     /// jobs point at (#2981), and the rule refuses to answer without it.
+    ///
+    /// Through `recordRefund` (#3055), which sends a voided or credited job to
+    /// `recordRefundAfterVoid` and refunds a LIVE job's money received above
+    /// the bill (`order.overpaid`): one door, the lib choosing the room.
     public func recordRefundAfterVoid(order: JSONValue, amount: Double, at: String,
                                       method: String, orders: [JSONValue]) throws -> RefundAfterVoid {
-        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefundAfterVoid(o,"
-                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4);"
+        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefund(o,"
+                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4, {});"
                         + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
                           [order, .number(amount), .string(at), .string(method), .array(orders)], as: RefundAfterVoid.self)
     }
@@ -17398,6 +17424,10 @@ public actor KhaytEngine {
         public let problem: String?
         /// Paid before the void (`paidBeforeVoidOf`): owed back too (Dec 4).
         public var paidBeforeVoid: Double? = nil
+        /// Received above the bill on a job not voided (`overpaidIn`, one per
+        /// key) and refunded out of it (`overpaidRefunded`), #3055.
+        public var overpaidIn: Double? = nil
+        public var overpaidRefunded: Double? = nil
     }
 
     /// Every job that holds money paid after a void or a carry, in ONE
@@ -17414,7 +17444,10 @@ public actor KhaytEngine {
                 // Money paid BEFORE the void is owed back too (Turki, Dec 4):
                 // a voided or credited job owes back with no record at all.
                 var before = Number(P.paidBeforeVoidOf(o)) || 0;
-                if (!pav && !cf && !(before > 0)) return;
+                // Money received above the bill on a LIVE job (`order.overpaid`,
+                // #3055) is owed back too: a job with nothing else is still asked.
+                var opIn = Number(P.overpaidIn(o)) || 0, opOut = Number(P.overpaidRefunded(o)) || 0;
+                if (!pav && !cf && !(before > 0) && !(opIn > 0)) return;
                 var inn = P.carriedInOf(o, ctx);
                 var why = cf ? P.carryProblemOf(o, rows, ctx) : null;
                 out[String(o.id)] = {
@@ -17424,7 +17457,9 @@ public actor KhaytEngine {
                   carriedIn: inn,
                   carriedFrom: cf ? String(o.carriedFrom.jobId) : null,
                   carriedAmount: cf ? (Number(o.carriedFrom.amount) || 0) : null,
-                  problem: why ? String(why.reason) : null
+                  problem: why ? String(why.reason) : null,
+                  overpaidIn: opIn,
+                  overpaidRefunded: opOut
                 };
               });
               return out;
