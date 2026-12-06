@@ -1952,6 +1952,14 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "只有店主的手机可以执行此操作：Mac 只接受店主手机的此类更改，或请在 Mac 上操作。未做任何更改。";
+
+/* Item 12: edits handed to the owner */
+"import.waiting.line" = "由店主决定保留哪些。在此之前它们会留在此 iPhone 上。";
+"import.decided.some" = "店主保留了你的 %1$d 项更改，未保留 %2$d 项：%3$@。此 iPhone 现在显示 Mac 上的版本。";
+"import.other_mac.line" = "此 iPhone 现在已与另一台 Mac 配对。改为发送给它的店主？";
+"import.send" = "发送";
+"import.waiting.unconfirmed" = "此 iPhone 正在等待确认 Mac。在此之前不会发送任何内容。";
+"cloud.waiting_for_mac.line" = "这些更改基于比 Khayt Cloud 中更旧的版本。此 iPhone 连接到 Mac 时，Mac 会检查它们。";
 "expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
 "exp.date.label" = "收据日期";
 "exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";

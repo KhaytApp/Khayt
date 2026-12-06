@@ -1952,6 +1952,14 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "これはオーナーの電話だけが行えます。Mac はオーナーの電話からのみ受け付けます。Mac で行ってください。何も変更されていません。";
+
+/* Item 12: edits handed to the owner */
+"import.waiting.line" = "どれを残すかはオーナーが決めます。それまではこの iPhone に残ります。";
+"import.decided.some" = "オーナーはあなたの変更のうち %1$d 件を採用し、%2$d 件を採用しませんでした：%3$@。この iPhone には Mac の内容が表示されています。";
+"import.other_mac.line" = "この iPhone は別の Mac とペアリングされています。代わりにその Mac のオーナーに送りますか？";
+"import.send" = "送信";
+"import.waiting.unconfirmed" = "この iPhone は Mac の確認を待っています。それまでは何も送信されません。";
+"cloud.waiting_for_mac.line" = "Khayt Cloud にあるものより古い内容から行われた変更です。この iPhone が Mac につながったときに Mac が確認します。";
 "expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
 "exp.date.label" = "レシートの日付";
 "exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";

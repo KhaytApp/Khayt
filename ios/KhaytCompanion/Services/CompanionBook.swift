@@ -603,12 +603,19 @@ struct CompanionBook {
     /// recorded on another screen) counted as delivered, was never sent, and
     /// the next pull put the old record back. Measured from the snapshot, that
     /// edit still differs from the baseline, and stays pending.
-    func markSynced(_ sent: [String: JSONValue]) throws {
+    func markSynced(_ sent: [String: JSONValue], keepingNotesOf kept: Set<String> = []) throws {
+        // Read first, fail-closed: an unreadable hold file must not erase
+        // every note (Fable review #3), nor move the baseline.
+        let held = try ImportHold.read(self)
         try replaceBaseline(with: sent)
         // Upstream has every edit measured so far. One still pending (made
         // during the send) is noted again from this baseline, which is the
-        // copy upstream now holds.
-        writeBaseRevs([:])
+        // copy upstream now holds. An edit held for the owner (item 12) was
+        // not sent: its note stays.
+        // Released requests' edits went up in this send.
+        let frozen = ImportHold.frozen(try read(), held: held)
+        writeBaseRevs(baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
+        if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
     }
 
     /// Forget the shop entirely. Unpairing must not leave a client list behind.
@@ -625,6 +632,9 @@ struct CompanionBook {
             try? FileManager.default.removeItem(at: scopeURL)
             try? FileManager.default.removeItem(at: macHoursURL)
             try? FileManager.default.removeItem(at: baseRevsURL)
+            // Edits handed to the owner (item 12): Sign out and Unpair are
+            // confirmed with them counted (`SettingsView`), so they go too.
+            try? FileManager.default.removeItem(at: ImportHold.url(self))
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: url.appendingPathExtension("prev"))
             // The notification extension's index (job id → stage, up to 2,000

@@ -1952,6 +1952,14 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "لا يقوم بهذا إلا جوال المالك: يقبله الماك من جوال المالك، أو قم به على الماك. لم يتغيّر شيء.";
+
+/* Item 12: edits handed to the owner */
+"import.waiting.line" = "يقرر المالك ما يبقيه منها. تبقى على هذا الـ iPhone حتى ذلك الحين.";
+"import.decided.some" = "أبقى المالك على %1$d من تعديلاتك ولم يبقِ على %2$d: %3$@. يعرض هذا الـ iPhone الآن نسخة الماك.";
+"import.other_mac.line" = "هذا الـ iPhone مقترن الآن بماك مختلف. هل ترسلها إلى مالكه بدلاً من ذلك؟";
+"import.send" = "إرسال";
+"import.waiting.unconfirmed" = "بانتظار أن يتحقق هذا الـ iPhone من الماك. لا يُرسل شيء حتى ذلك الحين.";
+"cloud.waiting_for_mac.line" = "أُجريت على نسخة أقدم من التي في سحابة خيط. يتحقق منها الماك عندما يصل إليه هذا الـ iPhone.";
 "expense.refused.bad_date" = "هذا التاريخ ليس يومًا حقيقيًا. اختر تاريخ الإيصال. لم يُحفظ شيء.";
 "exp.date.label" = "تاريخ الإيصال";
 "exp.date.not_real" = "هذا التاريخ ليس يومًا حقيقيًا. اختر تاريخ الإيصال.";
