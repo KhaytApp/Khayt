@@ -8564,33 +8564,63 @@ ipcMain.handle('hub:cloud-unlock', (_e, { url, shopId, token, keyset, passphrase
   try {
     token = cloudToken(token, url);
     const dek = cloudClient.unlockWithPassphrase(String(passphrase || ''), keyset);
-    cloudDek = dek;
-    cloudSessionInfo = { url, shopId, token };
-    cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
-      // Warm launch: let this session start from the server view the last one
-      // left behind, so the first pull asks for a slice instead of the base and
-      // the whole chain. docs/KHAYT-CLOUD-DELTA-SYNC.md §7.
-      cacheDir: ensureDir('cloud-cache'),
-      // The highest revision this device has seen per cloud and shop, so a
-      // cloud that goes backwards is refused (lib/cloud-revision-memory.js).
-      revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
-      // The store as it is ON DISK, which is what the cached view was last
-      // reconciled against. Unsaved renderer edits only make local NEWER than
-      // disk, and the check refuses on local being OLDER — so reading the file
-      // here errs toward a cold pull, never toward adopting a view it should not.
-      getLocalSnapshot: () => {
-        try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
-      },
-    });
-    // This computer's printers, to the phone away from the shop (a new unlock
-    // forgets what the last session learned, a 401 included).
-    livePrinterPublisher.stop();
-    livePrinterPublisher.start();
-    // The key exists now: hear the switch at once, then every 15 minutes.
-    networkSwitchSync.start();
+    startCloudSession(url, shopId, token, dek);
     return { ok: true };
   } catch (e) { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; return { ok: false, error: 'Wrong passphrase or invalid keyset' }; }
 });
+
+/**
+ * A forgotten sync passphrase (Dev Hub, Dec 6: the recovery key was shown once and nothing could use
+ * it). The RECOVERY KEY opens the data key, a NEW passphrase wraps it again (lib/sync-crypto.js
+ * recoverWithKey: the data key does not change, so the cloud copy stays readable, and the recovery
+ * key keeps working), the new keyset goes to the server FIRST, and only then is the session opened.
+ * A key that does not open it, or a server that does not take the new keyset, changes nothing.
+ * → { ok, keyset } | { ok: false, error: 'wrong_key' | 'too_short' | 'not_saved' }.
+ */
+ipcMain.handle('hub:cloud-recover', async (_e, { url, shopId, token, keyset, recoveryKey, newPassphrase } = {}) => {
+  let next;
+  try {
+    next = cloudClient.recoverWithKey(keyset, String(recoveryKey || ''), String(newPassphrase || ''));
+  } catch (e) {
+    return { ok: false, error: /too short/.test(String(e && e.message)) ? 'too_short' : 'wrong_key' };
+  }
+  try {
+    token = cloudToken(token, url);
+    await cloudClient.putKeyset(url, shopId, token, next.keyset);
+  } catch (e) { return { ok: false, error: 'not_saved' }; }
+  try {
+    startCloudSession(url, shopId, token, next.dek);
+  } catch (e) { return { ok: false, error: 'not_saved' }; }
+  return { ok: true, keyset: next.keyset };
+});
+
+/** Open this session's cloud backend with the data key (a passphrase or a recovery key opened it). */
+function startCloudSession(url, shopId, token, dek) {
+  cloudDek = dek;
+  cloudSessionInfo = { url, shopId, token };
+  cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
+    // Warm launch: let this session start from the server view the last one
+    // left behind, so the first pull asks for a slice instead of the base and
+    // the whole chain. docs/KHAYT-CLOUD-DELTA-SYNC.md §7.
+    cacheDir: ensureDir('cloud-cache'),
+    // The highest revision this device has seen per cloud and shop, so a
+    // cloud that goes backwards is refused (lib/cloud-revision-memory.js).
+    revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
+    // The store as it is ON DISK, which is what the cached view was last
+    // reconciled against. Unsaved renderer edits only make local NEWER than
+    // disk, and the check refuses on local being OLDER — so reading the file
+    // here errs toward a cold pull, never toward adopting a view it should not.
+    getLocalSnapshot: () => {
+      try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
+    },
+  });
+  // This computer's printers, to the phone away from the shop (a new unlock
+  // forgets what the last session learned, a 401 included).
+  livePrinterPublisher.stop();
+  livePrinterPublisher.start();
+  // The key exists now: hear the switch at once, then every 15 minutes.
+  networkSwitchSync.start();
+}
 
 /* ── Organisations (multi-shop) ───────────────────────────────────────────────
  *

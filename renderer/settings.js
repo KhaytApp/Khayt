@@ -1809,6 +1809,49 @@ async function openStorefrontModal() {
  *        to ask for the verification code NEXT, because the recovery key must be
  *        dealt with first and one modal cannot open over another.
  */
+/**
+ * "Unlock with your recovery key" (Figma 225:151): the key saved at sign-up opens the shop's data
+ * and a new sync passphrase is set (main: hub:cloud-recover; lib/sync-crypto.js recoverWithKey). The
+ * cloud copy is not touched and the same recovery key keeps working. A wrong key, a mismatch or a
+ * server that did not take the new key is said in the dialog, which stays open; nothing changes.
+ */
+function openCloudRecovery(c) {
+  openFormModal({
+    title: t('cloud.recover_title'),
+    saveLabel: t('cloud.recover_save'),
+    sizeLg: false,
+    bodyHtml: `
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.recover_body'))}</p>
+      <label>${escapeHtml(t('cloud.recover_key'))}</label>
+      <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="KHAYT-…" dir="ltr">
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_new'))}</label>
+      <input type="password" id="recoverPass" autocomplete="new-password">
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_again'))}</label>
+      <input type="password" id="recoverPass2" autocomplete="new-password">
+      <p id="recoverError" role="alert" style="color:var(--danger);background:color-mix(in srgb, var(--danger) 10%, transparent);border-radius:6px;padding:8px 10px;font-size:12.5px;margin:10px 0 0;" hidden></p>
+      <p class="muted" style="font-size:11.5px;margin:12px 0 0;">${escapeHtml(t('cloud.recover_keeps'))}</p>`,
+    async onSave(modal) {
+      const say = (key) => { const p = modal.querySelector('#recoverError'); p.textContent = t(key); p.hidden = false; return false; };
+      const key = modal.querySelector('#recoverKey').value;
+      const pass = modal.querySelector('#recoverPass').value;
+      if (!key.trim()) return say('cloud.recover_wrong');
+      if (pass.length < 6) return say('cloud.recover_short');
+      if (pass !== modal.querySelector('#recoverPass2').value) return say('cloud.recover_mismatch');
+      const r = await window.hubAPI.cloudRecover({ url: c.url, shopId: c.shopId, token: c.token, keyset: c.keyset, recoveryKey: key, newPassphrase: pass });
+      if (!r || !r.ok) {
+        return say(r && r.error === 'too_short' ? 'cloud.recover_short' : r && r.error === 'not_saved' ? 'cloud.recover_not_saved' : 'cloud.recover_wrong');
+      }
+      // The server holds the new keyset; this computer keeps it too, and the session is open.
+      settings.cloud.keyset = r.keyset;
+      saveAll();
+      toast(t('cloud.recover_done'), 'success', 10000);
+      await enableCloudAutoSync({ initialPull: true });
+      renderCloudSettings();
+      return true;
+    },
+  });
+}
+
 function showRecoveryKeyModal(recoveryKey, onDone) {
   openFormModal({
     title: t('cloud.recovery_title') || 'Save your recovery key',
@@ -3278,6 +3321,7 @@ function renderCloudSettings() {
       <input type="password" id="cloudPass" placeholder="${escapeHtml(t('cloud.unlock_ph') || 'enter to unlock this session')}">
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button id="btnCloudUnlock" class="btn small">${escapeHtml(t('cloud.unlock') || 'Unlock')}</button>
+        <button type="button" id="btnCloudRecover" class="btn ghost small">${escapeHtml(t('cloud.recover_link'))}</button>
         <button id="btnCloudSync" class="btn small">${escapeHtml(t('cloud.sync_now') || 'Sync now')}</button>
         <button id="btnCloudRestore" class="btn small">${escapeHtml(t('cloud.restore') || 'Restore from cloud')}</button>
         <button id="btnCloudSnapshots" class="btn small">🕑 ${escapeHtml(t('cloud.snapshots') || 'Snapshot history')}</button>
@@ -3484,6 +3528,10 @@ function renderCloudSettings() {
     if (rv.emailFailed) { toast(t('cloud.email_refused') || 'The server could not send the email — contact the admin', 'error', 6000); return; }
     showVerifyEmailModal(c.url, c.email, rv.sender);
   });
+
+  // A forgotten sync passphrase: the recovery key opens the data and a new passphrase is set
+  // (Figma page 225:151, frames B, B2 and C).
+  el.querySelector('#btnCloudRecover')?.addEventListener('click', () => openCloudRecovery(c));
 
   el.querySelector('#btnCloudUnlock')?.addEventListener('click', async () => {
     const pass = el.querySelector('#cloudPass').value;
