@@ -150,6 +150,8 @@ public struct DashboardFacts: Decodable, Sendable {
     public struct Attention: Decodable, Sendable {
         public let count: Int
         public let items: [Item]
+
+        public init(count: Int, items: [Item]) { self.count = count; self.items = items }
     }
 
     /// One thing that needs looking at. `kind` is `order`, `machine`, `nozzle`
@@ -175,6 +177,13 @@ public struct DashboardFacts: Decodable, Sendable {
         public let threshold: Double?
         /// The shop's own name for a spool's colour.
         public let variant: String?
+
+        /// An item this app adds beside the rule's (a customer page the cloud
+        /// refused, `kind: portal`): the fields of other kinds left nil.
+        public init(severity: String, kind: String, id: String, name: String?) {
+            self.severity = severity; self.kind = kind; self.id = id; self.name = name
+            dueDate = nil; daysLate = nil; state = nil; grams = nil; threshold = nil; variant = nil
+        }
     }
 }
 
@@ -399,6 +408,10 @@ public struct Handover: Decodable, Sendable {
 public struct JobEdited: Decodable, Sendable {
     public let order: JSONValue
     public let changed: Bool
+    /// The rule asked for the customer's page to be republished
+    /// (`republish_portal`): what the job is billed or owes moved. Nil from an
+    /// older bridge that did not say.
+    public let republish: Bool?
 }
 
 /// A job given another customer — `lib/order-edit.js changeCustomer`.

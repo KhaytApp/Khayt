@@ -178,7 +178,7 @@ extension Shop {
                                                    orders: Self.rows(root, "printLog"),
                                                    now: ISO8601DateFormatter().string(from: Date()))
             guard out.removed != nil else { throw MoveRefused(sentence: self.words.callIt("pav.carry_bad")) }
-            return OneOrderEdit(order: out.order)
+            return OneOrderEdit(order: out.order, republish: out.republish == true)
         }
         if wrote { moveNotices = [words.callIt(notice)] }
         return wrote
@@ -196,13 +196,14 @@ extension Shop {
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
         var undo: [ChangedRecord] = []
         var removed = 0
+        var republish: [String] = []
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
-                undo = []; removed = 0   // the book moved and this runs again: one entry
+                undo = []; removed = 0; republish = []   // the book moved and this runs again: one entry
                 let book = Self.rows(root, "printLog")
                 guard let voided = book.first(where: { Self.recordId($0) == id }) else { return }
                 let settings = Self.settings(root)
@@ -213,7 +214,10 @@ extension Shop {
                 for jobId in try await engine.carriesToUndo(voided, orders: book) {
                     guard let job = book.first(where: { Self.recordId($0) == jobId }) else { continue }
                     let out = try await engine.removeCarry(job, settings: settings, orders: book, now: now)
-                    if out.removed != nil { changed.append(out.order); removed += 1 }
+                    if out.removed != nil {
+                        changed.append(out.order); removed += 1
+                        if out.republish == true { republish.append(jobId) }
+                    }
                 }
                 guard !changed.isEmpty else { return }
                 Self.write(&root, "printLog", changed: changed, before: book, into: &undo)
@@ -227,5 +231,7 @@ extension Shop {
         registerMoveUndo(undo, named: words.callIt("pav.carry_fix"))
         await load(source)
         moveNotices = [words.callIt("pav.carry_fixed")]
+        // Each job a carry came off owes more again: its page and `due` follow (#85).
+        for jobId in republish { await republishPortalIfPublished(jobId) }
     }
 }

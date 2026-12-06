@@ -275,7 +275,29 @@ final class Shop {
     var kpiRange = "month" {
         didSet { Task { await recomputeKpis() } }
     }
-    var attention: DashboardFacts.Attention? { facts?.attn }
+    /// Today's Needs attention: the shared rule's items, plus a row per job
+    /// whose customer page the cloud refused for good (`PortalRepublish
+    /// .pagesNotUpdated`, Figma p31 H 319:254). `lib/dashboard-facts.js` does
+    /// not forward the desktop's `portalNotUpdated`, so the rows are placed
+    /// here where `selectAttention` puts them: after the shelf, before late work.
+    var attention: DashboardFacts.Attention? {
+        guard let attn = facts?.attn else { return nil }
+        let portal = PortalRepublish.pagesNotUpdated(orderRows).compactMap { r -> DashboardFacts.Item? in
+            guard case .object(let o) = r, let id = Self.recordId(r) else { return nil }
+            return DashboardFacts.Item(severity: "warn", kind: "portal", id: id,
+                                       name: Self.plainString(o["project"]))
+        }
+        guard !portal.isEmpty else { return attn }
+        var items = attn.items
+        let at = items.firstIndex { $0.kind == "order" } ?? items.count
+        items.insert(contentsOf: portal, at: at)
+        return DashboardFacts.Attention(count: attn.count + portal.count, items: items)
+    }
+
+    /// Has the cloud refused this job's customer page for good?
+    func portalPageNotUpdated(_ id: Order.ID) -> Bool {
+        portalRecord(id)?["portalRepublishGaveUp"] == .bool(true)
+    }
     /// The ownership record this app holds, when the book was free to take.
     /// Nil means read-only: somebody else has it, or this is the sample.
     private(set) var ownership: StoreLock.Record?
