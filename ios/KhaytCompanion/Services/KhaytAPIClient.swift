@@ -38,6 +38,89 @@ final class KhaytAPIClient: ObservableObject {
     /// Edits are held but the Mac answering has not been confirmed yet, so
     /// nothing is asked: the waiting strip says so.
     @Published var heldWaitsForTheMac = false
+    /// The Mac paired now is another shop's, and this phone still holds the
+    /// last shop's unsent edits (sync audit P1b): nothing is sent until a
+    /// counted Sign out deletes them, or that shop's Mac is paired again.
+    @Published var otherShopEdits: Bool = UserDefaults.standard.bool(forKey: KhaytAPIClient.otherShopKey) {
+        didSet { UserDefaults.standard.set(otherShopEdits, forKey: Self.otherShopKey) }
+    }
+    nonisolated static let otherShopKey = "khayt.otherShopEdits"
+
+    /// Whether this phone holds unsent or held edits that belong to another
+    /// Mac than the one answering. Both books' `settings.bookId`, when both
+    /// have one, decide; otherwise the Mac the book was last pulled from
+    /// (`bookMacIdentity`) against the Mac paired now. Unknown on either side
+    /// (an install from before this, a PIN pairing): the bookId check in
+    /// `BookReader.adopt` is all there is.
+    func editsBelongElsewhere(upstream: [String: JSONValue], reader: BookReader) async throws -> ShopMatch {
+        guard let book, book.exists else { return .same }
+        let held = try ImportHold.read(book)
+        let outbox = try await reader.pendingChanges()
+        guard !(outbox?.isEmpty ?? true) || !ImportHold.heldKeys(held).isEmpty else { return .same }
+        return Self.shopMatch(local: try book.read(), upstream: upstream,
+                              origin: settings.bookMacIdentity, now: settings.macIdentityKey,
+                              justPaired: settings.pullBeforeSend)
+    }
+
+    /// Whether two books are the same shop (review of #3076). A book's own id
+    /// decides when both have one, then Khayt Cloud's shop id; then the Mac
+    /// the book came from, but only to say SAME: a different or unknown Mac
+    /// may be the same shop re-keyed or reinstalled, so it is "can't tell",
+    /// which blocks and asks the owner (`confirmSameShop`), never "same".
+    enum ShopMatch: Equatable { case same, different, unknown }
+
+    ///
+    /// With no record of where the book came from (an install from before
+    /// this), the phone is still on the pairing it always had unless a Mac
+    /// was paired since the last pull (`justPaired`): then it cannot tell.
+    nonisolated static func shopMatch(local: [String: JSONValue], upstream: [String: JSONValue],
+                                      origin: String, now: String, justPaired: Bool) -> ShopMatch {
+        if let mine = BookReader.bookId(local), let theirs = BookReader.bookId(upstream) {
+            return mine == theirs ? .same : .different
+        }
+        if let mine = cloudShopId(local), let theirs = cloudShopId(upstream) { return mine == theirs ? .same : .different }
+        if !origin.isEmpty { return origin == now ? .same : .unknown }
+        return justPaired ? .unknown : .same
+    }
+
+    nonisolated static func cloudShopId(_ store: [String: JSONValue]) -> String? {
+        guard case .object(let s)? = store["settings"], case .object(let c)? = s["cloud"],
+              case .string(let id)? = c["shopId"], !id.isEmpty else { return nil }
+        return id
+    }
+
+    nonisolated static func shopName(_ store: [String: JSONValue]?) -> String? {
+        guard case .object(let s)? = store?["settings"], case .string(let n)? = s["shopName"] else { return nil }
+        let t = n.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : ImportOnce.stripBidi(String(t.prefix(80)))
+    }
+
+    /// The owner said the Mac paired now keeps the SAME shop (frame 395:2):
+    /// the edits are its, the next pull folds them and they go. Only offered
+    /// when the books could not tell (`otherShopMayConfirm`), never when their
+    /// ids differ.
+    func confirmSameShop() {
+        guard otherShopEdits, otherShopMayConfirm else { return }
+        if !settings.macIdentityKey.isEmpty { settings.bookMacIdentity = settings.macIdentityKey }
+        sameShopConfirmed = true
+        settings.pullBeforeSend = false
+        otherShopEdits = false
+    }
+
+    /// Whether the block may be lifted by the owner's "same shop" (the books
+    /// could not tell), or only by Sign out (their ids differ).
+    @Published var otherShopMayConfirm: Bool = UserDefaults.standard.bool(forKey: "khayt.otherShopMayConfirm") {
+        didSet { UserDefaults.standard.set(otherShopMayConfirm, forKey: "khayt.otherShopMayConfirm") }
+    }
+    /// The shop the Mac paired now keeps, as its book names it.
+    @Published var otherShopName: String = UserDefaults.standard.string(forKey: "khayt.otherShopName") ?? "" {
+        didSet { UserDefaults.standard.set(otherShopName, forKey: "khayt.otherShopName") }
+    }
+    /// Said once by the owner; the next pull that would have asked folds.
+    var sameShopConfirmed: Bool {
+        get { UserDefaults.standard.bool(forKey: "khayt.sameShopConfirmed") }
+        set { UserDefaults.standard.set(newValue, forKey: "khayt.sameShopConfirmed") }
+    }
     /// Edits the cloud push held back: made from an older copy than the one
     /// now here, they wait for the Mac's own route to judge them.
     @Published var waitingForTheMac = 0
@@ -744,6 +827,19 @@ final class KhaytAPIClient: ObservableObject {
 
     /// Open the built-in sample shop: its book written to this phone like a
     /// pulled one, with nothing to pull it from and nowhere to send to.
+    /// The sample shop from the pairing screen: never over edits this phone
+    /// has not delivered (sync audit P1b). Its book replaces this one, so
+    /// anything unsent, held for the owner or waiting on a route would go
+    /// uncounted: refused, and the person is told to deliver them or use the
+    /// counted Sign out.
+    func openSampleShopIfNothingUnsent(now: Date = Date()) async throws {
+        let unsent = await unsentBeforeSignOut()
+        guard unsent == 0 else {
+            throw KhaytAPIError.server(unsent.map { L10n.count("pair.sample.unsent", $0) } ?? L10n.tr("pair.sample.unsent_unknown"))
+        }
+        try openSampleShop(now: now)
+    }
+
     func openSampleShop(now: Date = Date()) throws {
         guard let book else { throw KhaytAPIError.notConfigured }
         let store = SampleShop.book(now: now, mode: SampleShop.debugMode())
@@ -903,7 +999,29 @@ final class KhaytAPIClient: ObservableObject {
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
-            noteNotKept(try await reader.adopt(store, scope: envelope.scope))
+            // Whose edits these are: the Mac the book came from. A different
+            // Mac while edits wait is another shop (or a re-keyed Mac) until a
+            // counted Sign out or that Mac again (review of #3076, item 2).
+            let match = try await editsBelongElsewhere(upstream: store, reader: reader)
+            if match == .different || (match == .unknown && !sameShopConfirmed) {
+                otherShopEdits = true
+                otherShopMayConfirm = match == .unknown
+                otherShopName = Self.shopName(store) ?? ""
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
+            do {
+                noteNotKept(try await reader.adopt(store, scope: envelope.scope))
+            } catch is BookReader.OtherShopEdits {
+                // Another shop's Mac, and this phone still holds the last
+                // shop's edits: nothing folded, nothing sent to it, said
+                // until a counted Sign out deletes them (sync audit P1b).
+                otherShopEdits = true
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
+            otherShopEdits = false
+            sameShopConfirmed = false
+            settings.pullBeforeSend = false
+            settings.bookMacIdentity = settings.macIdentityKey
         } else {
             try book.replace(with: store, scope: envelope.scope)
         }
@@ -993,6 +1111,24 @@ final class KhaytAPIClient: ObservableObject {
         let outer = saidNotKept
         saidNotKept = outer ?? []
         defer { saidNotKept = outer.map { $0.union(saidNotKept ?? []) } }
+        // Never to another shop's Mac (sync audit P1b): after a new pairing,
+        // nothing goes until a pull has shown whose book that Mac keeps.
+        // The original Mac paired again: its edits are its own (review of #3076, item 3).
+        if otherShopEdits, !settings.macIdentityKey.isEmpty, settings.macIdentityKey == settings.bookMacIdentity {
+            otherShopEdits = false
+        }
+        if otherShopEdits { throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits")) }
+        if !settings.maySendToThisMac {
+            // A floor phone cannot pull to show whose book this Mac keeps: its
+            // edits wait for the Mac they came from, said, not silently.
+            if !settings.mayHoldBook, (try? await reader.pendingChanges())?.isEmpty == false {
+                otherShopEdits = true
+                otherShopMayConfirm = true
+                otherShopName = ""
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
+            return nil
+        }
         guard let pending = try await reader.pendingSnapshot(), !pending.outbox.isEmpty else { return nil }
         let (outbox, measured, baseRevs) = pending
 
@@ -1044,6 +1180,13 @@ final class KhaytAPIClient: ObservableObject {
         // as skipped), and marking those synced lost them without a word. So
         // nothing is marked delivered unless the Mac says it took everything;
         // otherwise it stays pending for the next send or the cloud.
+        // A 2xx is not a receipt by itself (sync audit P2-1): an answer that
+        // is not the Mac's delta acknowledgement (cut short, a captive portal,
+        // something else on the shop's Wi-Fi) marks nothing delivered.
+        guard Self.isDeltaAck(data) else {
+            await refreshPendingCount()
+            throw KhaytAPIError.server(L10n.tr("sync.unreadable_reply"))
+        }
         let refused = Self.refusedByMac(data, strict: strict)
         guard refused == 0 else {
             macRefused = L10n.format("sync.mac_refused", refused)
@@ -1179,6 +1322,15 @@ final class KhaytAPIClient: ObservableObject {
     /// A void or credit note must land as sent or not at all (review Dec 2,
     /// #2854): a skipped job means the Mac kept its own copy, and the next
     /// pull would take the note back after its paper was shared.
+    /// The Mac's delta acknowledgement: a JSON object counting what it
+    /// applied (`applied`, a number), as every Mac and desktop delta route
+    /// answers. Anything else is not proof the changes landed.
+    nonisolated static func isDeltaAck(_ reply: Data) -> Bool {
+        guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply),
+              case .number(let n)? = o["applied"], n.isFinite, n >= 0 else { return false }
+        return true
+    }
+
     nonisolated static func refusedByMac(_ reply: Data, strict: Bool = false) -> Int {
         guard case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: reply) else { return strict ? 1 : 0 }
         func count(_ key: String) -> Int? {
@@ -1346,6 +1498,10 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.isConfigured else { return done(.skipped(.notConfigured)) }
         guard !settings.isSampleShop else { return done(.skipped(.sampleShop)) }
         guard book.exists else { return done(.skipped(.noBook)) }
+        // Not another shop's settings over this shop's book: taken whole, they
+        // would make the next pull look like the same shop, and fold and send
+        // the last shop's edits (Dev Hub's review of #3076, item 1).
+        guard !otherShopEdits, settings.maySendToThisMac else { return done(.skipped(.otherShop)) }
         let status: Int, data: Data
         do {
             (status, data) = try await getMacSettings()
@@ -1809,6 +1965,10 @@ final class KhaytAPIClient: ObservableObject {
         delivering?.task.cancel()
         followUp?.task.cancel()
         dismissNotKept()
+        otherShopEdits = false
+        otherShopMayConfirm = false
+        otherShopName = ""
+        sameShopConfirmed = false
         let session = cloud
         let push = liveActivityPush
         signOutOfCloud()
@@ -1867,7 +2027,9 @@ final class KhaytAPIClient: ObservableObject {
         }
         // A phone holding edits for the owner has no `book:write`, and its
         // later edits are as unsent as the held ones: counted too.
-        guard mayWriteBook || !held.isEmpty, holdsBookOnDisk, let reader else { return routes + held.count }
+        // Every unsent edit, whatever the role now: a phone demoted after
+        // editing still holds them (review of #3076, item 3).
+        guard holdsBookOnDisk, let reader else { return routes + held.count }
         do {
             let outbox = try await reader.pendingChanges()
             pendingCount = outbox?.count ?? 0
@@ -4183,6 +4345,9 @@ extension KhaytAPIClient {
         settings.device = credential
         settings.pairedByCode = true
         settings.deviceRole = role
+        // Nothing is sent to a Mac just paired before a pull has shown whose
+        // book it keeps (sync audit P1b).
+        settings.pullBeforeSend = true
         // The approved screen says which role first; its Continue marks the
         // phone paired (frame "Pair 2 · Approved").
         if markPaired { settings.isPaired = true }
