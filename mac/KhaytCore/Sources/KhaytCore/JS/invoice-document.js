@@ -712,12 +712,12 @@ function invoiceHtml(order, ctx) {
       p.layerHeight ? `${p.layerHeight}mm` : '',
       p.infill ? `${p.infill}% infill` : '',
       p.profile || ''
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).map((bit) => isolate(bit, escapeHtml)).join(' · ');   // already escaped, part by part
     return `
       <tr>
         <td>
           <div class="desc-en">${escapeHtml(p.name)}</div>
-          ${meta ? `<div class="meta">${escapeHtml(meta)}</div>` : ''}
+          ${meta ? `<div class="meta">${meta}</div>` : ''}
         </td>
         <td class="center">${num(String(p.qty || 1))}</td>
         <td class="amount">${fmtMoney(share)} <span style="color:var(--ink-mute); font-weight:500;">${invCurrSym}</span></td>

@@ -4691,6 +4691,7 @@
   "gcExpired": "Abgelaufen",
   "vatReturn": "Umsatzsteuervoranmeldung",
   "exportVatReturn": "Umsatzsteuervoranmeldung exportieren",
+  "vatr.tax_default": "VAT",
   "vatr.box": "Feld",
   "vatr.box_n": "Feld {n}",
   "vatr.description": "Beschreibung",

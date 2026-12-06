@@ -4691,6 +4691,7 @@
   "gcExpired": "Expiré",
   "vatReturn": "Déclaration de TVA",
   "exportVatReturn": "Exporter la déclaration de TVA",
+  "vatr.tax_default": "VAT",
   "vatr.box": "Case",
   "vatr.box_n": "Case {n}",
   "vatr.description": "Libellé",

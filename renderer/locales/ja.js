@@ -4691,6 +4691,7 @@
   "gcExpired": "期限切れ",
   "vatReturn": "消費税申告",
   "exportVatReturn": "消費税申告をエクスポート",
+  "vatr.tax_default": "VAT",
   "vatr.box": "欄",
   "vatr.box_n": "{n}欄",
   "vatr.description": "内容",
