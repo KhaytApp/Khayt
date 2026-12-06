@@ -2066,7 +2066,7 @@ final class KhaytAPIClient: ObservableObject {
     /// a stall a tap should not wait in. Writes still go one at a time —
     /// every `StoreWriter.update` passes through its serial write chain,
     /// whatever thread it is called from.
-    private func writeLocally(_ change: @escaping @Sendable (BookWriter) throws -> Void) async throws -> Bool {
+    func writeLocally(_ change: @escaping @Sendable (BookWriter) throws -> Void) async throws -> Bool {
         // Not this phone's to write: the caller's route carries it (sync H1).
         guard let book = writableBook, book.exists else { return false }
         do {

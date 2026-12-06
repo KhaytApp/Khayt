@@ -63,7 +63,8 @@ extension BookReader {
     /// `Invoice.html(for:shop:proforma:)`): titled and watermarked as one, no
     /// ZATCA QR, the job's own id for a number — and never numbered, so the
     /// phone's no-numbering rule is not in its way.
-    func invoice(orderId: String, language: String, proforma: Bool = false) async throws -> InvoiceBuild {
+    func invoice(orderId: String, language: String, proforma: Bool = false,
+                 milestone: String? = nil) async throws -> InvoiceBuild {
         let store = try wholeBook()
         var orders: [JSONValue] = []
         if case .array(let rows)? = store["printLog"] { orders = rows }
@@ -72,6 +73,15 @@ extension BookReader {
             return false
         }), case .object(let order) = row else { return .refused(.missing) }
 
+        // One milestone's proforma (parity 5a): the same paper at that part's
+        // amount, as the Mac hands it (`milestone` in lib/invoice-document.js).
+        var part: Milestone?
+        if let milestone {
+            guard proforma, let found = Milestones.read(row).first(where: { $0.id == milestone }) else {
+                return .refused(.missing)
+            }
+            part = found
+        }
         if proforma {
             guard Self.offersProforma(order) else { return .refused(.noProforma) }
         } else if let refusal = Self.invoiceRefusal(order) { return .refused(refusal) }
@@ -141,7 +151,7 @@ extension BookReader {
         // The Subtotal row is the ITEMS, so the document reconciles its own
         // table against what they came to before rush, shipping and discount.
         let summary = try? await engine.invoiceSummary(order: row, settings: settings)
-        let money: [String: JSONValue] = [
+        var money: [String: JSONValue] = [
             "qrSvg": .string(qrSvg),
             "qrProblem": qrProblem.map(JSONValue.string) ?? .null,
             "payQrSvg": .string(""),
@@ -153,6 +163,7 @@ extension BookReader {
             "shipping": .number(0),
             "proforma": .bool(proforma),
         ]
+        if let part { money["milestone"] = part.document(of: price) }
         let currencies = ((try? await engine.currencies()) ?? [:]).mapValues {
             JSONValue.object(["symbol": .string($0.symbol), "label": .string($0.label), "pos": .string($0.pos)])
         }
@@ -164,8 +175,14 @@ extension BookReader {
         // A voided or fully credited invoice comes back stamped as one: the
         // shared document picks the stamp (`invoiceStampOf`, VOID > CREDITED >
         // PAID) and invoice.css draws it, the same in all three apps.
-        return .paper(doc, filename: Self.invoiceFilename(number: proforma ? "Proforma-" + number : number,
-                                                            project: Self.text(order["project"])))
+        var filename = Self.invoiceFilename(number: proforma ? "Proforma-" + number : number,
+                                            project: Self.text(order["project"]))
+        // Each milestone its own paper, named apiece (as the Mac's InvoiceSheet).
+        if let part, filename.hasSuffix(".pdf") {
+            let tail = part.label.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+            filename = String(filename.dropLast(4)) + "-" + tail + ".pdf"
+        }
+        return .paper(doc, filename: filename)
     }
 
     /// The rules that hold before any engine is asked: a cancelled job and a
