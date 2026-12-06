@@ -1981,7 +1981,7 @@ function reportOverwrittenEdits(conflicts) {
   if (typeof toast === 'function') toast(msg, 'warning', 10000);
   try {
     console.warn('[sync] local edits overwritten by a newer version from another device:',
-      (conflicts || []).filter((c) => c && c.kind === 'remote_over_local_edit')
+      (conflicts || []).filter((c) => c && (c.kind === 'remote_over_local_edit' || c.kind === 'tie_over_local_edit'))
         .map((c) => `${c.collection}/${c.id} (local rev ${c.localRev} → incoming ${c.incomingRev})`).join(', '));
   } catch (e) { /* noop */ }
 }
@@ -2240,6 +2240,7 @@ function cloudSyncDeps() {
     save: () => saveAll(),
     push: (snap) => window.hubAPI.cloudPush(snap),
     pull: () => window.hubAPI.cloudPull(),
+    keepLosses: (losses) => (window.hubAPI.syncKeepLosses ? window.hubAPI.syncKeepLosses(losses) : null),
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
   };
 }
