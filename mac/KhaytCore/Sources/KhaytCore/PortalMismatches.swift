@@ -9,7 +9,7 @@ import Foundation
 public enum PortalMismatches {
 
     /// One mismatched payment still waiting.
-    public struct Mismatch: Sendable, Equatable {
+    public struct Mismatch: Sendable, Hashable {
         public let key: String
         public let amount: Double
         public let paidIn: String

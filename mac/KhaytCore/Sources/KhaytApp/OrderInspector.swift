@@ -416,15 +416,38 @@ struct JobDetail: View {
             // came in and when; then refund it, carry it to a job, or invoice
             // again — until nothing is owed back. Carried beyond what was owed
             // back (two computers), it says so and offers Fix.
-            // On a voided or credited job only, as the desktop's job page:
-            // money paid ABOVE the bill on a live job (`overpaid`, #3055) is
-            // owed back too, but its own card and words come with #3069; these
-            // words would say "void".
-            if (job.voided || job.credited), job.paidAfterVoid != nil || job.carryExcess > 0.004 {
+            // Portal payments left UNRECORDED because they said another
+            // currency (#3055, Figma p38 B2): each said until it is recorded or
+            // the owner dismisses it ("I'll handle it in Moyasar").
+            ForEach(job.mismatches, id: \.key) { m in
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(shop.words.callIt("jp.mismatch_line", [
+                        "amount": .string(Self.jsNumber(m.amount)), "paid": .string(m.paidIn),
+                        "job": .string(m.currency.isEmpty ? "?" : m.currency),
+                    ]), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+                    if shop.canReverseInvoices {
+                        Button(shop.words.callIt("jp.mismatch_dismiss")) {
+                            Task { await shop.dismissMismatch(job.id, m) }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+            // ONE block for everything owed back (Figma p38 A, the desktop's
+            // `moneyHtml`): after a void or credit note its lines; money paid
+            // ABOVE the bill (`overpaid`, #3055) its own line, on a live job or
+            // beside the void's. New invoice only after a void.
+            let reversed = job.voided || job.credited
+            let owedLines = (reversed ? Self.pavLines(job, words: shop.words) : [])
+                + [Self.overpaidLine(job, words: shop.words)].compactMap { $0 }
+            if job.paidAfterVoid != nil || job.carryExcess > 0.004, !owedLines.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     // Paid before the void, then what came in after it -
                     // the desktop's order (jp.pav_before_line, Dec 4).
-                    let lines = Self.pavLines(job, words: shop.words)
+                    let lines = owedLines
                     Label(lines[0], systemImage: "exclamationmark.triangle.fill")
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(Khayt.late)
@@ -432,7 +455,7 @@ struct JobDetail: View {
                         Text(line).font(.callout.weight(.semibold)).foregroundStyle(Khayt.late)
                     }
                     if let owedBack = job.paidAfterVoid {
-                        Text(shop.words.callIt("jp.pav_sub"))
+                        Text(shop.words.callIt(reversed ? "jp.pav_sub" : "jp.overpaid_sub"))
                             .font(.caption).foregroundStyle(.secondary)
                         // What is left to hand back, net of refunds and carries.
                         DetailLine(shop.words.callIt("jp.owed_back"), Money.text(owedBack, job.currency), strong: true)
@@ -455,7 +478,7 @@ struct JobDetail: View {
                                     shop.pendingCarry = Shop.PendingHold(id: job.id, project: job.project)
                                 }
                             }
-                            if shop.canMoveJobs {
+                            if reversed, shop.canMoveJobs {
                                 Button(shop.words.callIt("jp.pav_new_invoice")) {
                                     Task { await shop.reinvoiceAfterVoid(job.id) }
                                 }
@@ -891,6 +914,31 @@ extension JobDetail {
         return words.callIt("jp.pav_line_many", ["amount": .string(amount),
                                                  "n": .number(Double(job.paidAfterVoidReceipts)),
                                                  "date": .string(day)])
+    }
+
+    /// Money that came in ABOVE the bill (`order.overpaid`, #3055), as the
+    /// desktop's `overpaidLine` says it (Figma p38 A): one receipt with its
+    /// day and how it was paid; several as the total, how many and the latest
+    /// day. Nil when none.
+    @MainActor
+    static func overpaidLine(_ job: Order, words: Words) -> String? {
+        guard job.overpaidReceipts > 0, job.overpaidIn > 0.0005 else { return nil }
+        let amount = Money.text(job.overpaidIn, job.currency)
+        let day = JobPage.dayText(job.overpaidLatestAt, words: words) ?? ""
+        if job.overpaidReceipts > 1 {
+            return words.callIt("jp.overpaid_line_many", ["amount": .string(amount),
+                                                          "n": .number(Double(job.overpaidReceipts)),
+                                                          "date": .string(day)])
+        }
+        let how = job.overpaidMethod.flatMap { $0 == "portal" ? nil : words.callIt("pay.method." + $0) }
+            ?? words.callIt("jp.overpaid_online")
+        return words.callIt("jp.overpaid_line", ["amount": .string(amount), "date": .string(day),
+                                                 "how": .string(how)])
+    }
+
+    /// JS `String(n)`, as the desktop writes a mismatched amount: 300, not 300.0.
+    static func jsNumber(_ n: Double) -> String {
+        n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(n)
     }
 }
 

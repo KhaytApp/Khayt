@@ -117,6 +117,17 @@ import Testing
                                                  paidIn: str(st["paidIn"]) ?? "", now: "2026-11-03T12:00:00.000Z")
                 book[index("A")] = r.order; got = ["ok": .bool(r.ok)]
             case "manual":
+                // The SHEET and the RULE agree: the cap the Record payment
+                // sheet reads (cashDue's manualCap, one crossing) says "over"
+                // exactly when recordPayment's refuseOverCap refuses (#3055).
+                if st["refuseOverCap"] == .bool(true) {
+                    let due = try await engine.cashDue(order: a, settings: settings, orders: book)
+                    let typed = num(st["amount"]) ?? 0
+                    let sheetSaysOver = due.cap.map { typed > $0 + 0.0005 } ?? false
+                    let wantRefused = { if case .object(let w) = story.results[i] { return w["refused"] == .string("over_owed") }; return false }()
+                    #expect(sheetSaysOver == wantRefused,
+                            "\(story.name) · step \(i + 1): the sheet's cap \(due.cap ?? -1) says over=\(sheetSaysOver) for \(typed)")
+                }
                 let r = try await engine.recordPayment(order: a, amount: num(st["amount"]) ?? 0, method: "cash",
                                                        paidAt: "2026-11-03", today: "2026-11-03", settings: settings,
                                                        orders: book, refuseOverCap: st["refuseOverCap"] == .bool(true))

@@ -88,6 +88,15 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// never part of `paidAmount`.
     var overpaidIn: Double = 0
     var overpaidRefunded: Double = 0
+    /// The overpaid receipts as the desktop's line says them
+    /// (`overpaidReceipts`, one per key): how many, the latest day, and —
+    /// with one — how it was paid (nil: online, the portal).
+    var overpaidReceipts = 0
+    var overpaidLatestAt: String? = nil
+    var overpaidMethod: String? = nil
+    /// Portal payments left UNRECORDED because they said another currency
+    /// than the job's, still waiting (`PortalMismatches.unresolved`, #3055).
+    var mismatches: [PortalMismatches.Mismatch] = []
     var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double
@@ -249,6 +258,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case fromStock
         case nonBusiness
         case voidedAt, creditedAt, paidAfterVoid
+        case overpaid, portalPayments
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum
         case materialDrawn
@@ -374,6 +384,34 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
                 if case .string(let at)? = flag["at"], days.isEmpty { days.append(at) }
                 paidAfterVoidAt = days.sorted().last
             }
+        }
+        // OVERPAID receipts (`lib/order-payment.js overpaidReceipts`): a
+        // positive amount, a key written twice counts once. The total and
+        // what is owed back come from `Shop.resolveCarries`; this is only
+        // what the line says.
+        if let op = try? c.decodeIfPresent([String: JSONValue].self, forKey: .overpaid),
+           case .array(let receipts)? = op["receipts"] {
+            var seen = Set<String>(), days: [String] = [], methods: [String?] = []
+            for case .object(let r) in receipts {
+                guard case .number(let amount)? = r["amount"], amount > 0 else { continue }
+                let key: String = { switch r["key"] { case .string(let s)?: return s
+                                                       case .number(let n)?: return String(n)
+                                                       default: return "" } }()
+                if !key.isEmpty, !seen.insert(key).inserted { continue }
+                if case .string(let at)? = r["at"], !at.isEmpty { days.append(at) }
+                if case .string(let m)? = r["method"], !m.isEmpty { methods.append(m) } else { methods.append(nil) }
+            }
+            overpaidReceipts = methods.count
+            overpaidLatestAt = days.sorted().last
+            overpaidMethod = methods.count == 1 ? methods[0] : nil
+        }
+        // Mismatched-currency portal payments still waiting: the native rule
+        // over just the fields it reads.
+        if let seen = try? c.decodeIfPresent(JSONValue.self, forKey: .portalPayments) {
+            var o: [String: JSONValue] = ["portalPayments": seen, "status": .string(status)]
+            if voided { o["voidedAt"] = .bool(true) }
+            if credited { o["creditedAt"] = .bool(true) }
+            mismatches = PortalMismatches.unresolved(.object(o))
         }
         price = try c.decodeIfPresent(Double.self, forKey: .price) ?? 0
         paidAmount = try c.decodeIfPresent(Double.self, forKey: .paidAmount) ?? 0

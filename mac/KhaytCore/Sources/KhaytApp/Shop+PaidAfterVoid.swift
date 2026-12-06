@@ -184,6 +184,33 @@ extension Shop {
         return wrote
     }
 
+    /// OVERPAID money is kept (#3055): a portal payment above what the job
+    /// owes is recorded up to the bill and the rest kept as OWED BACK
+    /// (`order.overpaid`), and one in another currency is recorded as nothing
+    /// until it is settled or dismissed. Passed to the lib as
+    /// `ctx.overpaidWrites` on every portal payment. OFF until the screens
+    /// that show and settle it are in (the desktop's #3069 here); off, the
+    /// lib behaves exactly as it did before the rule (overpaid stories 16,
+    /// 22, 23, 28 pin that).
+    nonisolated static let overpaidWrites = false
+
+    /// "Dismiss: I'll handle it in Moyasar" (#3055, Figma p38 B2): the owner
+    /// takes a portal payment in another currency out of Khayt's hands. Its
+    /// note is stamped `dismissedAt` (native `PortalMismatches.dismiss`);
+    /// nothing is recorded and its key stays unconsumed, so the same payment
+    /// in the job's currency is still recorded when it comes. Undoable.
+    func dismissMismatch(_ id: Order.ID, _ m: PortalMismatches.Mismatch) async {
+        guard permitted("invoicing", "edit") else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        let wrote = await writeToOneOrder(id, named: words.callIt("jp.mismatch_dismiss"),
+                                          as: .person("invoicing", "edit")) { order, _, _ in
+            let out = PortalMismatches.dismiss(order, key: m.key, amount: m.amount, paidIn: m.paidIn, now: now)
+            guard out.ok else { throw MoveRefused(sentence: self.words.callIt("jp.mismatch_dismiss")) }
+            return OneOrderEdit(order: out.order, republish: false)
+        }
+        if wrote { moveNotices = [words.callIt("jp.mismatch_dismissed")] }
+    }
+
     /// Fix a voided job carried beyond what it owed back: the NEWEST carries
     /// come off until it is within (`carriesToUndo`), each its own undoable edit.
     ///

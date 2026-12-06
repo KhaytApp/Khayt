@@ -14226,13 +14226,21 @@ public actor KhaytEngine {
         public let giftCard: Double
         /// The most cash the order can still take.
         public let cash: Double
+        /// `manualCap(order).cap` (#3055): the most the Record payment sheet may
+        /// save as the job's TOTAL paid — what recordPayment's refuseOverCap
+        /// refuses above. Unrounded to cents (a dinar's fils count), and never
+        /// below what is already paid. Nil from a bridge that did not say.
+        public var cap: Double? = nil
     }
 
     /// The payment sheet's figures: what is billed, and what is already paid
-    /// down without cash — so "owed" previews the way the saved order reads.
+    /// down without cash — so "owed" previews the way the saved order reads —
+    /// and, in the same crossing, the cap a typed payment is refused above.
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
                         orders: [JSONValue] = []) throws -> CashDue {
-        try runtime.call2("KhaytOrderPayment.cashDue(ARG0, {settings: ARG1, orders: ARG2})",
+        try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
+                        + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; return r; })"
+                        + "(ARG0, {settings: ARG1, orders: ARG2})",
                           [order, .object(settings), .array(orders)], as: CashDue.self)
     }
 
