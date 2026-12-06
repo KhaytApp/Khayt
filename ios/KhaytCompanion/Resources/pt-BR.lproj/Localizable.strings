@@ -1968,3 +1968,7 @@
 "exp.date.future" = "Esta data está no futuro. Escolha a data do recibo.";
 "expense.refused.future_date" = "Esta data está no futuro. Escolha a data do recibo. Nada foi salvo.";
 "expense.check_unreadable" = "Este iPhone não conseguiu ler sua cópia da oficina para conferir esta despesa. Nada foi enviado, e sua despesa continua aqui.";
+"sync.other_shop_edits.title" = "Este Mac guarda outra oficina";
+"sync.other_shop_edits" = "Este iPhone ainda guarda alterações da última oficina. Elas não são enviadas para cá. Pareie de novo o Mac daquela oficina, ou saia para apagá-las.";
+"pair.sample.unsent_unknown" = "Este iPhone não conseguiu contar suas alterações não enviadas. Saia primeiro, nos Ajustes, para abrir a oficina de exemplo.";
+"sync.unreadable_reply" = "Não foi possível ler a resposta do Mac, então nada conta como enviado. As alterações ficam neste iPhone e vão de novo.";

@@ -1968,3 +1968,7 @@
 "exp.date.future" = "This date is in the future. Pick the receipt’s date.";
 "expense.refused.future_date" = "This date is in the future. Pick the receipt’s date. Nothing was saved.";
 "expense.check_unreadable" = "This phone couldn’t read its copy of the shop to check this expense. Nothing was sent, and your expense is still here.";
+"sync.other_shop_edits.title" = "This Mac keeps another shop";
+"sync.other_shop_edits" = "This phone still holds changes for the last shop. They are not sent here. Pair that shop’s Mac again, or Sign out to delete them.";
+"pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
+"sync.unreadable_reply" = "The Mac’s answer couldn’t be read, so nothing is counted as sent. The changes stay on this phone and go again.";

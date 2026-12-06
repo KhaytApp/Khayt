@@ -98,6 +98,12 @@ struct ConnectionBanner: View {
                           title: L10n.tr("connection.unreachable"), line: L10n.tr("connection.banner.unreachable"),
                           action: true)
                 }
+                // Another shop's Mac, with this phone's last shop's edits unsent
+                // (sync audit P1b): said, and nothing is sent.
+                if api.otherShopEdits {
+                    strip(tint: KhaytDesign.attention, loud: true, title: L10n.tr("sync.other_shop_edits.title"),
+                          line: L10n.tr("sync.other_shop_edits"), action: false)
+                }
                 // Item 12: edits handed to the owner (frames 339:3, 339:21, 339:40).
                 if api.heldForAnotherMac > 0 {
                     anotherMacStrip

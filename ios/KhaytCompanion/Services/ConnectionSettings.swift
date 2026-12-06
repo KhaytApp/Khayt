@@ -383,6 +383,22 @@ final class ConnectionSettings: ObservableObject {
     /// A phone set up from Khayt Cloud keeps that sign-in, which the Mac's
     /// sign-out does not reach, and stays on its shop; one paired with the
     /// Mac alone has no shop left and goes back to pairing.
+    /// Set when a Mac is paired: nothing is sent until a pull from it has
+    /// shown whose book it keeps (sync audit P1b). Kept across launches.
+    @Published var pullBeforeSend: Bool = UserDefaults.standard.bool(forKey: "khayt.pullBeforeSend") {
+        didSet { UserDefaults.standard.set(pullBeforeSend, forKey: "khayt.pullBeforeSend") }
+    }
+    /// The Mac (`macIdentityKey`) the book was last pulled from. A phone
+    /// paired again with that same Mac may send without a new pull (a floor
+    /// phone cannot pull at all).
+    @Published var bookMacIdentity: String = UserDefaults.standard.string(forKey: "khayt.bookMacIdentity") ?? "" {
+        didSet { UserDefaults.standard.set(bookMacIdentity, forKey: "khayt.bookMacIdentity") }
+    }
+    /// Whether a send may go to the Mac paired now (sync audit P1b).
+    var maySendToThisMac: Bool {
+        !pullBeforeSend || (!macIdentityKey.isEmpty && macIdentityKey == bookMacIdentity)
+    }
+
     func forgetMac(keepShop: Bool) {
         // A manager's unanswered route actions were this Mac's.
         PendingRoutes.clearAll()

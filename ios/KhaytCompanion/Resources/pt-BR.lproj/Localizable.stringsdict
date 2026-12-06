@@ -386,5 +386,53 @@
 			<string>%d alterações aguardam o Mac</string>
 		</dict>
 	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 alteração deste iPhone não foi entregue. Saia primeiro, nos Ajustes, para abrir a oficina de exemplo.</string>
+			<key>other</key>
+			<string>%d alterações deste iPhone não foram entregues. Saia primeiro, nos Ajustes, para abrir a oficina de exemplo.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Substituir e apagar 1 alteração</string>
+			<key>other</key>
+			<string>Substituir e apagar %d alterações</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 alteração deste iPhone não foi entregue. Substituir a oficina a apaga.</string>
+			<key>other</key>
+			<string>%d alterações deste iPhone não foram entregues. Substituir a oficina as apaga.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

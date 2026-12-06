@@ -1,0 +1,200 @@
+import XCTest
+import KhaytCore
+@testable import KhaytCompanion
+
+/// The sync audit at main 4f63ba4 (Dev Hub, Dec 6): data-loss holes in the
+/// phone's sync, each pinned by the exact scenario it was found with.
+@MainActor
+final class SyncAuditTests: XCTestCase {
+    private var dir: URL!
+    private var book: CompanionBook!
+    private var settings: ConnectionSettings?
+    private var saved: (String, Int, String, Bool, Bool, Bool, String?, String, Bool, String)?
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appending(path: "audit-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        book = CompanionBook(directory: dir)
+        StaleMac.reset()
+        CompanionBook.editsRefused = nil
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey,
+                    KhaytAPIClient.otherShopKey] { UserDefaults.standard.removeObject(forKey: key) }
+        L10n.setLanguage(.en)
+    }
+
+    override func tearDownWithError() throws {
+        if let saved, let s = settings {
+            (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole, s.macIdentityKey,
+             s.pullBeforeSend, s.bookMacIdentity) = saved
+        }
+        for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey,
+                    KhaytAPIClient.otherShopKey] { UserDefaults.standard.removeObject(forKey: key) }
+        L10n.setLanguage(.system)
+        StaleMac.reset()
+        CompanionBook.editsRefused = nil
+        try? FileManager.default.removeItem(at: dir)
+    }
+
+    private func client() -> KhaytAPIClient {
+        let s = settings ?? ConnectionSettings()
+        if settings == nil {
+            settings = s
+            saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole, s.macIdentityKey,
+                     s.pullBeforeSend, s.bookMacIdentity)
+        }
+        s.host = StaleMac.host; s.port = 3219; s.pin = "12345678"; s.isPaired = true; s.isSampleShop = false
+        s.pairedByCode = false; s.deviceRole = nil; s.pullBeforeSend = false
+        let api = KhaytAPIClient(settings: s, protocols: [StaleMac.self], book: book)
+        api.setCloudForTesting(nil)
+        return api
+    }
+
+    private static func job(_ notes: String, paid: Double, rev: Double, updatedAt: String) -> JSONValue {
+        .object(["id": .string("J-1"), "project": .string("Bracket"), "price": .number(500), "paidAmount": .number(paid),
+                 "notes": .string(notes), "rev": .number(rev), "updatedAt": .string(updatedAt)])
+    }
+
+    private func shop(_ job: JSONValue, bookId: String = "book-A") -> [String: JSONValue] {
+        ["settings": .object(["currency": .string("SAR"), "bookId": .string(bookId)]), "printLog": .array([job])]
+    }
+
+    private func macHolds(_ store: [String: JSONValue]) throws {
+        let taken = BookScope.take(from: store)
+        StaleMac.store = try JSONEncoder().encode(AuditPull(whole: false, scope: taken.taken, store: taken.store))
+    }
+
+    private func local() throws -> [String: JSONValue]? { ImportHold.row(try book.read(), "printLog/J-1") }
+
+    // MARK: - P1a: an equal-rev tie never strands an edit or beats Mac money
+
+    /// The Mac takes a payment on J-1 (rev 4 → 5); the phone edits it off-LAN
+    /// (4 → 5, a later updatedAt); then a pull. The phone's edit stays
+    /// PENDING, bumped above the Mac's rev, its note still at 4; sent, the Mac
+    /// refuses it stale and the phone takes the payment and names the loss.
+    func testAnEqualRevTieKeepsThePhonesEditPendingFromItsOwnBase() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("phone note") }
+        let mine = try XCTUnwrap(try local())
+        XCTAssertEqual(mine["rev"], .number(5), "the phone's edit is rev 5 too")
+        try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T09:00:00.000Z")))
+        let api = client()
+        _ = try await api.pullBook(into: book)
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 1, "not stranded: still pending")
+        guard case .number(let rev)? = try local()?["rev"] else { return XCTFail("rev") }
+        XCTAssertGreaterThan(rev, 5, "bumped above the Mac's rev, so changesToSend sees it")
+        XCTAssertEqual(book.baseRevs()["printLog/J-1"], 4, "noted from the rev it was made from, never the Mac's 5")
+        // Sent: refused stale (baseRev 4 < 5), the Mac's copy taken, the loss said.
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":4,"rev":5}]}"#)]
+        do { _ = try await api.sendPendingChanges() } catch {}
+        XCTAssertTrue(StaleMac.posted.first?.contains("\"baseRev\":4") ?? false, "sent with its own base")
+        XCTAssertEqual(try local()?["paidAmount"], .number(200), "the Mac's payment is on the phone")
+        XCTAssertEqual(api.notKeptNames, ["Bracket"], "the lost edit is named")
+    }
+
+    /// A SECOND edit after that pull is still noted at the original base, so
+    /// it can never pass the Mac's stale check and replace the payment.
+    func testASecondEditAfterTheTieStillCarriesTheOriginalBase() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("phone note") }
+        try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T09:00:00.000Z")))
+        let api = client()
+        _ = try await api.pullBook(into: book)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("second edit") }
+        let pending = try await XCTUnwrapAsync(await api.reader?.pendingSnapshot())
+        XCTAssertEqual(pending.baseRevs["printLog/J-1"], 4)
+    }
+
+    /// The same incoming copy as the phone's (a resend after a lost reply) is
+    /// no conflict: nothing is bumped, nothing is pending.
+    func testTheSameCopyIsNoConflict() {
+        let row = Self.job("same", paid: 0, rev: 5, updatedAt: "2026-12-01T10:00:00.000Z")
+        let store: [String: JSONValue] = ["printLog": .array([row])]
+        XCTAssertEqual(BookReader.keepConflicts(store, upstream: store, local: store, edited: ["printLog/J-1"]), store)
+    }
+
+    // MARK: - P1b: one shop's edits never go to another
+
+    /// Paired with ANOTHER shop's Mac while this phone holds the last shop's
+    /// unsent edit: the pull folds nothing, the edit is not sent, and it is said.
+    func testAnotherShopsMacGetsNothingOfThisShopsEdits() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        try macHolds(shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"), bookId: "book-B"))
+        let api = client()
+        do { _ = try await api.pullBook(into: book); XCTFail("refused") } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("sync.other_shop_edits"))
+        }
+        XCTAssertTrue(api.otherShopEdits)
+        XCTAssertEqual(try local()?["notes"], .string("shop A's edit"), "nothing folded")
+        do { _ = try await api.sendPendingChanges(); XCTFail("never sent to shop B") } catch {}
+        XCTAssertTrue(StaleMac.posted.isEmpty, "nothing sent")
+        // Relaunched: still blocked.
+        XCTAssertTrue(client().otherShopEdits)
+    }
+
+    /// Just paired: nothing is sent before a pull from that Mac has shown
+    /// whose book it keeps.
+    func testNothingIsSentToAMacJustPairedBeforeAPull() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        let api = client()
+        settings?.pullBeforeSend = true
+        settings?.macIdentityKey = "mac-B"
+        settings?.bookMacIdentity = "mac-A"
+        _ = try await api.sendPendingChanges()
+        XCTAssertTrue(StaleMac.posted.isEmpty)
+        // The same Mac the book came from (a floor phone cannot pull): allowed.
+        settings?.bookMacIdentity = "mac-B"
+        _ = try await api.sendPendingChanges()
+        XCTAssertEqual(StaleMac.posted.count, 1)
+    }
+
+    /// The sample shop never opens over undelivered edits.
+    func testTheSampleShopNeverOpensOverUnsentEdits() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        let api = client()
+        do { try await api.openSampleShopIfNothingUnsent(); XCTFail("refused") } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.count("pair.sample.unsent", 1))
+        }
+        XCTAssertEqual(try local()?["notes"], .string("edit"), "the edit is still here")
+        XCTAssertFalse(settings?.isSampleShop ?? true)
+    }
+
+    // MARK: - P2-1: a 2xx that is not the Mac's acknowledgement delivers nothing
+
+    func testAnUnreadable2xxMarksNothingDelivered() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        StaleMac.replies = [(200, "<html>captive portal</html>")]
+        let api = client()
+        do { _ = try await api.sendPendingChanges(); XCTFail("not a receipt") } catch {
+            XCTAssertEqual(error.localizedDescription, L10n.tr("sync.unreadable_reply"))
+        }
+        await api.refreshPendingCount()
+        XCTAssertEqual(api.pendingCount, 1, "still pending")
+        XCTAssertFalse(KhaytAPIClient.isDeltaAck(Data("{}".utf8)))
+        XCTAssertTrue(KhaytAPIClient.isDeltaAck(Data(#"{"applied":0,"skipped":0}"#.utf8)))
+    }
+
+    // MARK: - P2-2: "Use this shop instead" counts what it deletes
+
+    func testReplacingTheCloudShopSaysWhatItDeletes() {
+        XCTAssertEqual(CloudSignInSheet.adoptLabel(unsent: 3), L10n.count("cloud.adopt.delete_n", 3))
+        XCTAssertEqual(CloudSignInSheet.adoptLabel(unsent: 0), L10n.tr("cloud.adopt.confirm"))
+        XCTAssertTrue(CloudSignInSheet.adoptMessage(unsent: 3, held: 1).contains(L10n.count("cloud.adopt.unsent", 3)))
+        XCTAssertTrue(CloudSignInSheet.adoptMessage(unsent: nil, held: 0).contains(L10n.tr("settings.unpair.unsent_unknown")))
+    }
+}
+
+private struct AuditPull: Encodable {
+    let whole: Bool
+    let scope: BookScope.Taken
+    let store: [String: JSONValue]
+}
+
+@MainActor
+private func XCTUnwrapAsync<T>(_ value: T?, file: StaticString = #filePath, line: UInt = #line) async throws -> T {
+    try XCTUnwrap(value, file: file, line: line)
+}
