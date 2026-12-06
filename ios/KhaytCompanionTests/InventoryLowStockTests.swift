@@ -23,7 +23,7 @@ final class InventoryLowStockTests: XCTestCase {
     func testTheShopThresholdThenTheUnitsDefault() throws {
         var s = try spool(["weight": .number(100)])
         XCTAssertTrue(s.isLowStock, "200 g default")
-        s.shopLowThreshold = .number(50)
+        s.shopLowThreshold = 50
         XCTAssertFalse(s.isLowStock, "the shop said 50 g")
         XCTAssertFalse(try spool(["weight": .number(160), "unit": .string("ml")]).isLowStock, "ml: 150 default")
         XCTAssertTrue(try spool(["weight": .number(2), "unit": .string("sheet")]).isLowStock, "sheets: 2 default")

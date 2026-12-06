@@ -922,7 +922,7 @@ actor BookReader {
     func inventory() throws -> [InventorySpool] {
         let store = try book.read()
         var spools: [InventorySpool] = try decode("inventory", from: store)
-        if case .object(let s)? = store["settings"], let t = s["lowStockThreshold"] {
+        if case .object(let s)? = store["settings"], let t = ReorderRules.unitNum(s["lowStockThreshold"]) {
             for i in spools.indices { spools[i].shopLowThreshold = t }
         }
         return spools
