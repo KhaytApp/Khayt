@@ -1181,6 +1181,7 @@ extension Shop {
         defer { resumeSyncAfterRestore() }
         do {
             try await Restore.restore(candidate.filename, for: build, engine: engine)
+            importPruneDue = true   // a restore may have lost a phone's taken changes
             lastBackup = Backups.lastBackupDay(in: Backups.directory(for: build))
             spendNote = words.callIt("mac.restored") + " " + candidate.filename
             await load(source)

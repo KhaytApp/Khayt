@@ -1960,3 +1960,10 @@
 "import.send" = "发送";
 "import.waiting.unconfirmed" = "此 iPhone 正在等待确认 Mac。在此之前不会发送任何内容。";
 "cloud.waiting_for_mac.line" = "这些更改基于比 Khayt Cloud 中更旧的版本。此 iPhone 连接到 Mac 时，Mac 会检查它们。";
+"expense.refused.bad_date" = "这个日期不是真实存在的日子。请选择收据的日期。没有保存任何内容。";
+"exp.date.label" = "收据日期";
+"exp.date.not_real" = "这个日期不是真实存在的日子。请选择收据的日期。";
+"exp.date.choose" = "选择日期";
+"exp.date.use" = "使用此日期";
+"exp.date.future" = "这个日期在未来。请选择收据的日期。";
+"expense.refused.future_date" = "这个日期在未来。请选择收据的日期。没有保存任何内容。";

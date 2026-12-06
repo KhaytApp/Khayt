@@ -80,7 +80,8 @@
         cost: 0,
       };
     }
-    return { ok: true, order, waste };
+    // A voided invoice is no longer asked for: the customer's page and its `due` must say so.
+    return { ok: true, order, waste, effects: [{ type: 'republish_portal' }] };
   }
 
   /**
@@ -148,7 +149,8 @@
     order.creditNotes.push(note);
     // Credited in full reads as voided for reporting (order-payment statusOf).
     if (credited(order) >= num(order.price)) { keepPaidAtVoid(order); order.creditedAt = o.now; }
-    return { ok: true, order, note };
+    // A credit note lowers what is owed: the customer's page and its `due` must say so.
+    return { ok: true, order, note, effects: [{ type: 'republish_portal' }] };
   }
 
   /** The number a credit note prints under "No.". */

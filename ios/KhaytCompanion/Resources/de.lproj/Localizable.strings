@@ -1960,3 +1960,10 @@
 "import.send" = "Senden";
 "import.waiting.unconfirmed" = "Dieses iPhone wartet darauf, den Mac zu bestätigen. Bis dahin wird nichts gesendet.";
 "cloud.waiting_for_mac.line" = "Sie wurden an einer älteren Kopie als der in Khayt Cloud gemacht. Der Mac prüft sie, sobald dieses iPhone ihn erreicht.";
+"expense.refused.bad_date" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs. Nichts wurde gespeichert.";
+"exp.date.label" = "Belegdatum";
+"exp.date.not_real" = "Dieses Datum ist kein echter Tag. Wähle das Datum des Belegs.";
+"exp.date.choose" = "Datum wählen";
+"exp.date.use" = "Dieses Datum verwenden";
+"exp.date.future" = "Dieses Datum liegt in der Zukunft. Wähle das Datum des Belegs.";
+"expense.refused.future_date" = "Dieses Datum liegt in der Zukunft. Wähle das Datum des Belegs. Nichts wurde gespeichert.";

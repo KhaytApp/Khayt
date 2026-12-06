@@ -275,14 +275,21 @@
       ? (+Money.orderGrossRaw(o, { settings }) || 0)
       : (+o.price || 0);
     const symbol = symbolFor(settings, o, c.clients);
+    const code = jobCode(o, c);
     if (+o.price) {
-      payload.amount = billed.toFixed(2);
+      payload.amount = pageMoney(billed, code);
       if (symbol) payload.currency = symbol;
     }
-    // Deposit, stored on the order so it survives a status auto-refresh.
-    if (isQuote && +o.cloudDeposit) {
-      payload.depositAmount = (+o.cloudDeposit).toFixed(2);
-      if (!payload.currency && symbol) payload.currency = symbol;
+    // The deposit the page's pay-deposit button charges: quoteDepositAsked, the SAME figure `due`
+    // says — what is left of the deposit after what was paid toward it, capped at the cash owed, and
+    // none past the quote's last day (the cloud's deposit block does not check expiry itself).
+    if (isQuote) {
+      const asked = quoteDepositAsked(o, c);
+      const text = asked > 0 ? pageMoney(asked, code) : '';
+      if (text && +text > 0) {
+        payload.depositAmount = text;
+        if (!payload.currency && symbol) payload.currency = symbol;
+      }
     }
     // An http(s) address only, as the balance's pay link below already was: this
     // goes onto a public page, and a `javascript:` link is not a way to pay.
@@ -296,8 +303,9 @@
       // The CASH still owed (cashOwedRaw): a gift card, a credit note or a carried credit that
       // settled the job is not asked for again on the page.
       const balance = cashOwedRaw(o, c);
-      if (balance > 0.005) {
-        payload.balanceDue = balance.toFixed(2);
+      const balanceText = balance > 0 ? pageMoney(balance, code) : '';
+      if (balanceText && +balanceText > 0) {
+        payload.balanceDue = balanceText;
         if (!payload.currency && symbol) payload.currency = symbol;
         const payUrl = o.cloudPayUrl || (settings.cloud && settings.cloud.lastPayUrl) || '';
         if (/^https?:\/\//i.test(payUrl)) payload.payUrl = payUrl;
@@ -344,13 +352,14 @@
   /**
    * The CASH a job still owes, unrounded, or 0: what is due (mode-aware, `orderDueRaw`), less credit
    * notes, gift cards and credits carried in from a voided invoice (order-payment cashDueRaw), less
-   * what has been paid; and 0 whenever the payment rule reads the job as PAID or VOIDED. The page's
+   * what has been paid; and 0 whenever the payment rule reads the job as PAID or VOIDED, or it is CANCELLED. The page's
    * `balanceDue` and the `due` the cloud matches against are both this, so neither asks a customer
    * for money a gift card or a credit note already settled. Without the payment module, the old
    * figure (what is due less what is paid).
    */
   function cashOwedRaw(o, ctx) {
     const c = ctx || {};
+    if (o && o.status === 'cancelled') return 0;   // a cancelled job asks the customer for nothing
     const settings = c.settings || {};
     const Pay = sibling('KhaytOrderPayment');
     const Money = sibling('KhaytOrderMoney');
@@ -365,6 +374,49 @@
     }
     const due = (Money && typeof Money.orderDueRaw === 'function') ? (+Money.orderDueRaw(o, { settings }) || 0) : (+o.price || 0);
     return Math.max(0, due - paid);
+  }
+
+  /**
+   * The DEPOSIT a quote asks now — what its page's pay-deposit button charges and what its `due` says,
+   * one figure for both (#3049 review): the deposit LESS what has been paid toward it, capped at the
+   * cash still owed (a gift card or credit note lowers it); 0 past the quote's last day (`ctx.today`),
+   * or when nothing is left. A quote with no price yet owes nothing by the arithmetic, so only the
+   * deposit itself caps it there.
+   */
+  function quoteDepositAsked(o, c) {
+    const deposit = +o.cloudDeposit || 0;
+    if (!(deposit > 0) || quoteExpired(o, (c || {}).today)) return 0;
+    // Voided, credited or cancelled: nothing is asked, priced or not (a price-less quote would not
+    // reach cashOwedRaw's own voided answer below).
+    if (o.voidedAt || o.creditedAt || o.status === 'cancelled') return 0;
+    const left = deposit - Math.max(0, +o.paidAmount || 0);
+    const cap = +o.price > 0 ? cashOwedRaw(o, c) : Infinity;
+    const asked = Math.min(left, cap);
+    return asked > 0 ? asked : 0;
+  }
+
+  /**
+   * Money as the page prints it: from the SAME minor units `due` counts (`KhaytCurrencies.toMinor`),
+   * at the currency's own decimals — a Kuwaiti dinar's three, a yen's none — so the page and `due`
+   * never disagree by a rounding (#3049 review). '' when there is nothing to print.
+   */
+  function pageMoney(amount, code) {
+    const Cur = sibling('KhaytCurrencies');
+    if (!Cur || typeof Cur.toMinor !== 'function' || typeof Cur.minorDigits !== 'function') return (+amount || 0).toFixed(2);
+    const d = Cur.minorDigits(code);
+    const minor = Cur.toMinor(+amount || 0, code);
+    if (!Number.isSafeInteger(minor)) return '';
+    return (minor / Math.pow(10, d)).toFixed(d);
+  }
+
+  /** The JOB's currency code (orderCurrency), for counting and printing its money. */
+  function jobCode(o, c) {
+    const Money = sibling('KhaytOrderMoney');
+    const Cur = sibling('KhaytCurrencies');
+    const settings = (c || {}).settings || {};
+    return (Money && typeof Money.orderCurrency === 'function')
+      ? Money.orderCurrency(o, { settings, clients: (c || {}).clients || [] }, Cur && Cur.CURRENCIES)
+      : settings.currency;
   }
 
   /** Is a quote past its last day? Only when both the quote's day and today's are plain days. */
@@ -385,13 +437,15 @@
    *
    *   a quote with a deposit (`cloudDeposit`) not yet paid, not past     deposit, the deposit
    *     its last day (`ctx.today` vs `quoteExpiresAt`)
-   *   an accepted quote whose deposit is not yet paid                   deposit, the deposit
-   *     (the page still links the deposit payment)
    *   an accepted quote (`quoteAcceptedAt`) with nothing yet paid        total, the cash owed
    *   an order still owing CASH (cashOwedRaw > 0)                        balance, that cash
    *     — completed and delivered orders included: pay on delivery
    *   a quote without a deposit; an expired quote; anything the          none
    *     payment rule reads as paid; cancelled; voided or credited
+   *
+   * An ACCEPTED quote is an order, and the page charges an order's BALANCE (the cloud's /p shows a
+   * pay-deposit button on a quote only), so its `due` is the balance or the total, whatever
+   * `cloudDeposit` it kept: `due` says what the page actually charges (#3044 re-review).
    *
    * A DECLINED quote is not known to the book (a decline leaves the job a quote); the cloud,
    * which holds the customer's answer, drops it there.
@@ -414,27 +468,113 @@
       : settings.currency;
     if (!/^[A-Z]{3}$/.test(String(code || ''))) return null;
     const paid = Math.max(0, +o.paidAmount || 0);
-    const owed = cashOwedRaw(o, c);
-    if (!(owed > 0)) return null;   // under half a minor unit rounds to 0 below, and is none
-    const deposit = +o.cloudDeposit || 0;
     const accepted = typeof o.quoteAcceptedAt === 'string' && !!o.quoteAcceptedAt;
-    const depositOwed = deposit > 0 && paid < deposit - 0.000001;
     let kind;
     let amount;
     if (o.status === 'quote') {
-      if (!depositOwed || quoteExpired(o, c.today)) return null;
+      // The figure the page's deposit button charges (quoteDepositAsked): what is left of the deposit
+      // after what was paid, capped at the cash owed; none past the last day.
+      amount = quoteDepositAsked(o, c);
+      if (!(amount > 0)) return null;
       kind = 'deposit';
-      amount = Math.min(deposit, owed);
-    } else if (accepted && depositOwed) {
-      kind = 'deposit';
-      amount = Math.min(deposit, owed);
     } else {
+      const owed = cashOwedRaw(o, c);
+      if (!(owed > 0)) return null;   // under half a minor unit rounds to 0 below, and is none
       kind = (accepted && !(paid > 0)) ? 'total' : 'balance';
       amount = owed;
     }
     const minor = Cur.toMinor(amount, code);
     if (!(Number.isSafeInteger(minor) && minor > 0)) return null;
     return { kind, minor, code };
+  }
+
+  /** A republish that failed is tried again after this, doubling to the cap (Dev Hub, Dec 5). */
+  const REPUBLISH_FIRST_WAIT_MS = 60 * 1000;
+  const REPUBLISH_MAX_WAIT_MS = 60 * 60 * 1000;
+  /** The cloud REFUSING the page this many times running (a 4xx) is an answer: stop and say so. */
+  const REPUBLISH_GIVE_UP_AFTER = 5;
+
+  /**
+   * What a FAILED republish leaves on the job: the fields to assign (`undefined` = remove the field).
+   * `status`: the HTTP status, when the cloud answered one. A 4xx other than 408 or 429 is a REFUSAL:
+   * the same page would be refused again, so after REPUBLISH_GIVE_UP_AFTER of them in a row it stops
+   * (`portalRepublishGaveUp`, which the job page says) instead of retrying for ever. Anything else
+   * (no answer, 5xx, 408, 429) is retried, the wait doubling from 1 min to a 1 h cap. A refusal count
+   * restarts after any non-refusal. Pure.
+   */
+  function republishFailed(order, opts) {
+    const o = order || {};
+    const c = opts || {};
+    const now = Number(c.now) || 0;
+    const status = Number(c.status);
+    const refused = Number.isInteger(status) && status >= 400 && status < 500 && status !== 408 && status !== 429;
+    const gaveUp = o.portalRepublishGaveUp === true;
+    // GIVEN UP stays given up until a SUCCESS (#3054 review): a later refusal (a money edit on the same
+    // job, say) is just refused again, nothing owed, and the job keeps saying its page was not updated.
+    if (gaveUp && refused) {
+      return { portalRepublishOwed: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined,
+        portalRepublishRefusals: undefined, portalRepublishGaveUp: true };
+    }
+    const tries = (Number.isInteger(o.portalRepublishTries) && o.portalRepublishTries > 0 ? o.portalRepublishTries : 0) + 1;
+    const refusals = refused ? (Number.isInteger(o.portalRepublishRefusals) && o.portalRepublishRefusals > 0 ? o.portalRepublishRefusals : 0) + 1 : 0;
+    if (refusals >= REPUBLISH_GIVE_UP_AFTER) {
+      return { portalRepublishOwed: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined,
+        portalRepublishRefusals: undefined, portalRepublishGaveUp: true };
+    }
+    // Anything else (no answer, 5xx, 408, 429): retried with the growing wait. A job already given up
+    // keeps its mark while it waits (only a success clears it).
+    const wait = Math.min(REPUBLISH_FIRST_WAIT_MS * Math.pow(2, tries - 1), REPUBLISH_MAX_WAIT_MS);
+    return { portalRepublishOwed: true, portalRepublishTries: tries, portalRepublishNextAt: now + wait,
+      portalRepublishRefusals: refusals || undefined, portalRepublishGaveUp: gaveUp ? true : undefined };
+  }
+
+  /**
+   * The jobs whose customer page the cloud has REFUSED to take (portalRepublishGaveUp): for the
+   * owner's attention, not only on each job's page (#3054 review). → the jobs, in book order.
+   */
+  function pagesNotUpdated(orders) {
+    return (Array.isArray(orders) ? orders : []).filter((o) => o && o.portalRepublishGaveUp === true);
+  }
+
+  /**
+   * After the owner signs in to Khayt Cloud again: a refusal may have been an expired sign-in (401/403),
+   * so every give-up is cleared and owed ONE fresh try (#3054 review). → the fields to assign.
+   */
+  function republishAfterSignIn(order) {
+    const o = order || {};
+    if (o.portalRepublishGaveUp !== true) return {};
+    return { portalRepublishGaveUp: undefined, portalRepublishRefusals: undefined, portalRepublishTries: undefined,
+      portalRepublishNextAt: undefined, portalRepublishOwed: true };
+  }
+
+  /** What a republish that WENT THROUGH (or has nothing left to publish) clears: every retry field. */
+  function republishSettled() {
+    return { portalRepublishOwed: undefined, portalRepublishTries: undefined, portalRepublishNextAt: undefined,
+      portalRepublishRefusals: undefined, portalRepublishGaveUp: undefined };
+  }
+
+  /** Is a failed republish due another try at `now`? */
+  function republishDue(order, now) {
+    const o = order || {};
+    if (o.portalRepublishOwed !== true) return false;
+    const at = Number(o.portalRepublishNextAt);
+    return !(Number.isFinite(at) && at > (Number(now) || 0));
+  }
+
+  /**
+   * The published quotes whose last day has PASSED since their page was last published, so their
+   * `due` (a deposit) must come off: nothing else republishes a quote on the day after it expires
+   * (#3044 re-review). `today`: the shop's local YYYY-MM-DD. A job is owed this ONCE per expiry
+   * date: the caller stamps `portalExpiryPublished = quoteExpiresAt` when it republishes, so a
+   * changed expiry is owed again and an unchanged one never twice. → the jobs, in book order.
+   */
+  function expiredQuotesToRepublish(orders, today) {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if (typeof today !== 'string' || !day.test(today)) return [];
+    return (Array.isArray(orders) ? orders : []).filter((o) => o && o.status === 'quote'
+      && o.cloudPublished === true && o.portalTakedownPending !== true
+      && typeof o.trackingToken === 'string' && o.trackingToken
+      && quoteExpired(o, today) && o.portalExpiryPublished !== o.quoteExpiresAt);
   }
 
   /**
@@ -465,7 +605,7 @@
 
   const api = {
     STATUS_LABELS, STAGE_BY_STATUS, SHIPPING_CARD_STATUSES,
-    wouldRefresh, payloadFor, dueFor, requestFor, pathFor, shippingFor,
+    wouldRefresh, payloadFor, dueFor, expiredQuotesToRepublish, republishFailed, republishSettled, pagesNotUpdated, republishAfterSignIn, republishDue, REPUBLISH_GIVE_UP_AFTER, requestFor, pathFor, shippingFor,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

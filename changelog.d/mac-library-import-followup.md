@@ -1,0 +1,5 @@
+- Library import: a zip inside a folder you import is opened too, and its parts can be combined into one model like any folder; a symbolic link inside a zip is never imported.
+- Library import: a zip keeps its folders, so a zipped collection comes in as its separate models, with its renders and notes, as the same collection in a folder would.
+- Library import: opening a folder's zips no longer freezes the window; Stop is heard between them, and zips that hold no models are passed over without a message.
+- Library import: a group of versions can be kept as separate models instead of versions of one.
+- Library import: a part already in another combined model is copied into the new one; parts already in your library, or the same file twice in one folder, are named in the note.

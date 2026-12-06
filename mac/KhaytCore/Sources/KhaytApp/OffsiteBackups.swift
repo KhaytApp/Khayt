@@ -292,6 +292,7 @@ extension Shop {
             try await OffsiteBackupState.restore(book: book, named: entry.name) { file in
                 try await Restore.restore(backup: file, for: build, engine: engine)
             }
+            importPruneDue = true   // a restore may have lost a phone's taken changes
             offsite.note = words.callIt("mac.offsite_restored", ["name": .string(entry.name)])
             await load(source)
             return true

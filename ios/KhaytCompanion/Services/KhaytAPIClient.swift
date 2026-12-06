@@ -1978,6 +1978,13 @@ final class KhaytAPIClient: ObservableObject {
         // duplicate check need, and `/api/expense` carries neither.
         if draft.receiptBase64 == nil || draft.receiptRef != nil,
            try await writeLocally({ try $0.addExpense(draft) }) { return }
+        // With a receipt it goes to the computer, which checks it too; asked
+        // here first when this phone holds the book, so a day in a filed
+        // return is refused before the photo travels.
+        guard let day = BookWriter.expenseDay(draft.date) else { throw BookWriter.dayRefusal(draft.date) }
+        if let book, book.exists, let store = try? book.read() {
+            try BookWriter.refuseExpense(day: day, store: store)
+        }
         let body = try Self.sortedEncoder.encode(draft)
         let (data, response) = try await request(
             path: "/api/expense", method: "POST", body: body, requiresPin: true,
@@ -2001,15 +2008,25 @@ final class KhaytAPIClient: ObservableObject {
     nonisolated static func expenseRefusal(_ data: Data, status: Int) -> KhaytAPIError? {
         guard status == 409, errorCode(data) == "expense_refused",
               case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
-        var reason = ""
+        var reason = "", period: String?
         if case .string(let r)? = o["reason"] { reason = r }
+        if case .string(let p)? = o["period"] { period = p }
+        return expenseRefused(reason: reason, period: period)
+    }
+
+    /// A refusal's reason in this app's words: the computer's 409, or the
+    /// phone's own check before it writes (`ExpenseRefusals.add`, the shared
+    /// rule both apps run, held to `expense-refusal-vectors.json`).
+    nonisolated static func expenseRefused(reason: String, period: String?) -> KhaytAPIError {
         switch reason {
         case "filed_period":
-            if case .string(let period)? = o["period"],
+            if let period,
                period.range(of: #"^\d{4}(-(Q[1-4]|H[12]|\d{2}))?$"#, options: .regularExpression) != nil {
                 return .server(L10n.format("expense.refused.filed_period", period))
             }
             return .server(L10n.tr("expense.refused.filed"))
+        case "bad_date":
+            return .server(L10n.tr("expense.refused.bad_date"))
         case "settings_lost", "no_settings":
             return .server(L10n.tr("expense.refused.settings"))
         default:

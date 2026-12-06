@@ -1960,3 +1960,10 @@
 "import.send" = "送信";
 "import.waiting.unconfirmed" = "この iPhone は Mac の確認を待っています。それまでは何も送信されません。";
 "cloud.waiting_for_mac.line" = "Khayt Cloud にあるものより古い内容から行われた変更です。この iPhone が Mac につながったときに Mac が確認します。";
+"expense.refused.bad_date" = "この日付は実在しない日です。レシートの日付を選んでください。何も保存されていません。";
+"exp.date.label" = "レシートの日付";
+"exp.date.not_real" = "この日付は実在しない日です。レシートの日付を選んでください。";
+"exp.date.choose" = "日付を選ぶ";
+"exp.date.use" = "この日付を使う";
+"exp.date.future" = "この日付は未来の日付です。レシートの日付を選んでください。";
+"expense.refused.future_date" = "この日付は未来の日付です。レシートの日付を選んでください。何も保存されていません。";

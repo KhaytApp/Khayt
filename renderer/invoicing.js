@@ -1166,6 +1166,16 @@ async function generateInvoice(id) {
 }
 
 /* --- extracted 18219-18408 --- */
+/**
+ * What a void or a credit note asks for beyond the save (lib/invoice-reversal.js): republish the
+ * customer's portal page, which shows what is owed, when the job is published.
+ */
+function runReversalEffects(order, effects) {
+  for (const e of effects || []) {
+    if (e && e.type === 'republish_portal' && typeof republishPortalIfPublished === 'function') republishPortalIfPublished(order.id);
+  }
+}
+
 async function voidInvoice(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
@@ -1209,6 +1219,7 @@ async function voidInvoice(orderId) {
       if (!out.ok) { toast(t('inv.already_voided'), 'warning'); return true; }
       if (out.waste) wasteLog.unshift(out.waste);
       saveAll();
+      runReversalEffects(order, out.effects);
       renderLogs(); renderKanban();
       toast(t('inv.voided_toast', { id: order.id }), 'success');
       return true;
@@ -1281,6 +1292,7 @@ function generateCreditNote(order, creditAmount, reason) {
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
   saveAll();
+  runReversalEffects(order, out.effects);
   const area = $('#invoice-print-area');
   const doc = R.creditNoteHtml(order, out.note, {
     t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,

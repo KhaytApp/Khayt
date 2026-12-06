@@ -1960,3 +1960,10 @@
 "import.send" = "Enviar";
 "import.waiting.unconfirmed" = "Este iPhone espera a confirmar el Mac. Hasta entonces no se envía nada.";
 "cloud.waiting_for_mac.line" = "Se hicieron sobre una copia más antigua que la de Khayt Cloud. El Mac los revisa cuando este iPhone lo alcance.";
+"expense.refused.bad_date" = "Esta fecha no es un día real. Elige la fecha del recibo. No se guardó nada.";
+"exp.date.label" = "Fecha del recibo";
+"exp.date.not_real" = "Esta fecha no es un día real. Elige la fecha del recibo.";
+"exp.date.choose" = "Elegir la fecha";
+"exp.date.use" = "Usar esta fecha";
+"exp.date.future" = "Esta fecha está en el futuro. Elige la fecha del recibo.";
+"expense.refused.future_date" = "Esta fecha está en el futuro. Elige la fecha del recibo. No se guardó nada.";

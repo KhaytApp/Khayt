@@ -287,3 +287,44 @@ test('a book that cannot be read: 400, and the receipt this request wrote is rem
   assert.equal(fs.readdirSync(RECEIPTS).length, before, 'no receipt left behind');
 });
 
+
+// ── The receipt's own date (iPhone lane via Dev Hub, Dec 5) ─────────────────────────────────
+test('a receipt sent WITH its date is filed on that day, not today', async () => {
+  store = freshStore();
+  const res = await post({ amount: 40, category: 'materials', date: '2026-09-14' });
+  assert.equal(res.status, 201);
+  assert.equal(store.expenses[0].date, '2026-09-14');
+});
+
+test('a receipt dated last quarter, inside a FILED return, is refused (409 filed_period) and nothing is saved', async () => {
+  store = freshStore();
+  store.settings = { vatFilingFrequency: 'quarterly', vatFiledPeriods: [{ period: '2026-Q3', filedAt: '2026-10-12T09:00:00.000Z' }] };
+  const before = fs.readdirSync(RECEIPTS).length;
+  const res = await post({ amount: 40, category: 'materials', date: '2026-08-15', receiptBase64: JPEG.toString('base64') });
+  assert.equal(res.status, 409);
+  const body = await res.json();
+  assert.deepEqual([body.error, body.reason, body.period], ['expense_refused', 'filed_period', '2026-Q3']);
+  assert.equal(store.expenses.length, 0);
+  assert.equal(fs.readdirSync(RECEIPTS).length, before, 'its receipt is not left behind');
+});
+
+test('a receipt with NO date (or an empty one) is filed today, as before', async () => {
+  for (const date of [undefined, null, '', '   ']) {
+    store = freshStore();
+    const res = await post(date === undefined ? { amount: 40, category: 'materials' } : { amount: 40, category: 'materials', date });
+    assert.equal(res.status, 201, JSON.stringify(date));
+    const d = new Date();
+    const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    assert.equal(store.expenses[0].date, today, JSON.stringify(date));
+  }
+});
+
+test('a sent date that is not a real day is refused (409 bad_date), never quietly moved to today', async () => {
+  for (const date of ['2026-02-31', '2026-08', 'yesterday', '2026-08-15T10:00:00Z']) {
+    store = freshStore();
+    const res = await post({ amount: 40, category: 'materials', date });
+    assert.equal(res.status, 409, date);
+    assert.equal((await res.json()).reason, 'bad_date', date);
+    assert.equal(store.expenses.length, 0, date);
+  }
+});

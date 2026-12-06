@@ -54,6 +54,57 @@ function portalWatchConfigured() {
   return !!(c.enabled && c.shopId);
 }
 
+/**
+ * A published quote past its last day is republished ONCE (lib/portal-refresh.js
+ * expiredQuotesToRepublish): its page and the `due` the cloud matches payments against must stop
+ * asking for the deposit, and nothing else republishes a quote the day after it expires.
+ */
+async function republishExpiredQuotes(today) {
+  if (typeof KhaytPortalRefresh === 'undefined' || !KhaytPortalRefresh.expiredQuotesToRepublish) return 0;
+  if (typeof republishPortalIfPublished !== 'function') return 0;
+  const due = KhaytPortalRefresh.expiredQuotesToRepublish(typeof printLog !== 'undefined' ? printLog : [],
+    today || (typeof localDateStr === 'function' ? localDateStr() : ''));
+  let done = 0;
+  for (const o of due) {
+    // Through the SAME backoff as any republish (#3054 review): a quote already owed a retry waits for
+    // its turn in retryOwedRepublishes, and one the cloud refused (given up) is not asked again here.
+    if (o.portalRepublishOwed === true || o.portalRepublishGaveUp === true) continue;
+    // Stamped ONLY when the cloud took it (#3049 review): a failed or skipped publish is tried again
+    // on the next look, never marked done.
+    if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
+    o.portalExpiryPublished = o.quoteExpiresAt;
+    done++;
+  }
+  if (done && typeof saveAll === 'function') saveAll();
+  return done;
+}
+
+/**
+ * A republish that FAILED (`portalRepublishOwed`, set by republishPortalIfPublished) is tried again on
+ * each portal look until it goes through or there is nothing left to publish.
+ */
+async function retryOwedRepublishes(now) {
+  if (typeof republishPortalIfPublished !== 'function') return 0;
+  const at = typeof now === 'number' ? now : Date.now();
+  const due = (o) => (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.republishDue)
+    ? KhaytPortalRefresh.republishDue(o, at) : o.portalRepublishOwed === true;
+  // Only those whose wait is over (lib/portal-refresh.js republishDue): a refusing cloud is not asked
+  // on every look.
+  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && due(o));
+  let done = 0;
+  for (const o of owed) {
+    if ((await republishPortalIfPublished(o.id)) !== 'published') continue;
+    done++;
+    // A quote past its last day that went through here is its expiry republish too.
+    if (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.expiredQuotesToRepublish
+      && KhaytPortalRefresh.expiredQuotesToRepublish([o], typeof localDateStr === 'function' ? localDateStr() : '').length) {
+      o.portalExpiryPublished = o.quoteExpiresAt;
+      if (typeof saveAll === 'function') saveAll();
+    }
+  }
+  return done;
+}
+
 /** One look at the portal for every job waiting on it. `opts.force` skips the minute gap. */
 async function checkPortalNow(opts) {
   const o = opts || {};
@@ -62,11 +113,15 @@ async function checkPortalNow(opts) {
   if (!window.hubAPI || !window.hubAPI.cloudPublishedList || !portalWatchConfigured()) return;
   if (now < _portalWatchNotBefore) return;
   if (!o.force && _portalWatchedAt && now - _portalWatchedAt < PORTAL_WATCH_MIN_GAP_MS) return;
-  const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
-  if (!waiting.length) return;
   _portalWatchBusy = true;
   _portalWatchedAt = now;
   try {
+    // Inside the minute gap and the busy flag, like the look itself: a cloud that is down is not
+    // asked again on every window focus. Failed republishes first, then quotes that just expired.
+    await retryOwedRepublishes(now);
+    await republishExpiredQuotes();
+    const waiting = portalJobsToWatch(typeof printLog !== 'undefined' ? printLog : []);
+    if (!waiting.length) return;
     const c = settings.cloud || {};
     let lst;
     try { lst = await window.hubAPI.cloudPublishedList({ url: c.url, shopId: c.shopId, token: c.token }); }
@@ -101,5 +156,5 @@ if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => startPortalWatch());
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, PORTAL_WATCH_EVERY_MS };
+  module.exports = { portalJobsToWatch, checkPortalNow, portalWatchConfigured, republishExpiredQuotes, retryOwedRepublishes, PORTAL_WATCH_EVERY_MS };
 }

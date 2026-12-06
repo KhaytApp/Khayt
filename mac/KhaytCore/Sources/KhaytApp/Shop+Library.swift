@@ -1056,6 +1056,7 @@ extension Shop {
         let keepOriginal = !(movesOriginals ?? importMovesOriginals)
         clearLastOutcome()
         var reviewBase: URL?
+        var reviewMembers: [String: URL] = [:]
         guard permitted("inventory", "create") else { importProblem = moveProblem; return }
         importCancelled = false
         guard let build = source.build, StoreLock.weOwnIt(build) else {
@@ -1089,10 +1090,36 @@ extension Shop {
         var files = await PinWork.run { Self.modelsUnder(chosen, skippingAll: skipping) }
         var scratches: [URL] = []
         var refusals: [String] = []
-        for url in chosen where ArchiveImport.kinds.contains(url.pathExtension.lowercased()) {
+        // The archives chosen, and those INSIDE a chosen folder (follow-up 7:
+        // a zip in a folder was walked past). Each unpacked one goes into the
+        // plan under its own name, so a zipped print is planned too.
+        let nested = await PinWork.run { Self.archivesUnder(chosen, skippingAll: skipping) }
+        let archives = chosen.filter { ArchiveImport.kinds.contains($0.pathExtension.lowercased()) } + nested
+        let planBase = (chosen.first(where: { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }) ?? chosen.first)?
+            .deletingLastPathComponent().standardizedFileURL
+        var unpacked: [UnpackedArchive] = []
+        // Chosen archives speak up; ones FOUND in a chosen folder say nothing
+        // when they hold no models (a Downloads folder is mostly not prints).
+        let chosenArchives = Set(chosen.map { $0.standardizedFileURL.path })
+        var spent = 0
+        for url in archives {
+            // Stop, between archives: the ones not opened yet are left alone.
+            if importCancelled { break }
+            // The whole import's budget, across every archive it opens.
+            if spent > ArchiveImport.importBudget {
+                refusals.append(words.callIt("mac.import_archives_budget"))
+                break
+            }
+            let quiet = !chosenArchives.contains(url.standardizedFileURL.path)
             do {
-                let out = try await ArchiveImport.expand(url, engine: engine)
+                let out = try await ArchiveImport.expand(url, engine: engine, quietIfEmpty: quiet)
                 scratches.append(out.scratch)
+                spent += out.bytes
+                if let planBase {
+                    // Its renders and notes too: the plan reads them as it reads a folder's.
+                    unpacked.append(UnpackedArchive(prefix: Self.archivePrefix(url, base: planBase), scratch: out.scratch,
+                                                    files: out.models + out.documents + out.extras))
+                }
                 // Grouped by the archive's own name, the way a folder of models
                 // is grouped by the folder — see `ImportGrouping`.
                 // Kept, not moved: they are scratch copies, deleted below,
@@ -1101,6 +1128,7 @@ extension Shop {
                                                  documents: out.documents)
                     .map { var f = $0; f.keepOriginal = true; return f }
             } catch let refusal as ArchiveImport.Failure {
+                if quiet, case .noModels = refusal { continue }
                 refusals.append(refusal.description)
             } catch {
                 refusals.append(self.said(error))
@@ -1109,6 +1137,8 @@ extension Shop {
         // The scratch copies are imported as kept originals (copied in, never
         // trashed), and deleted here with the rest of the scratch folder.
         defer { for dir in scratches { try? FileManager.default.removeItem(at: dir) } }
+        // Stop pressed while archives were opening: nothing is asked or written.
+        if importCancelled { importNote = words.callIt("mac.ir_stopped_none"); return }
 
         guard !files.isEmpty else {
             // A refused archive is a reason, not an absence. "Nothing to
@@ -1133,8 +1163,9 @@ extension Shop {
         var notesOf: [String: [URL]] = [:]          // first file path → the group's short notes
         // The walk and the plan both off the main thread: names only, but a
         // big Downloads is thousands of them.
-        if let (named, plan) = await PinWork.run({ () -> ((base: URL, files: [ImportPlanner.File]), ImportPlanner.Plan)? in
-               guard let n = Self.importNames(chosen, skippingAll: skipping) else { return nil }
+        let unpackedNow = unpacked
+        if let (named, plan) = await PinWork.run({ () -> ((base: URL, files: [ImportPlanner.File], members: [String: URL]), ImportPlanner.Plan)? in
+               guard let n = Self.importNames(chosen, skippingAll: skipping, archives: unpackedNow) else { return nil }
                return (n, ImportPlanner.plan(n.files))
            }), plan.needsReview, !importCancelled {
             importScanning = false
@@ -1152,7 +1183,9 @@ extension Shop {
             let byPath = Dictionary(files.map { ($0.url.standardizedFileURL.path, $0) }, uniquingKeysWith: { a, _ in a })
             var planned: Set<String> = []
             var next: [LibraryImport.Incoming] = []
-            let url = { (rel: String) in named.base.appending(path: rel).standardizedFileURL }
+            // A plan name, as the file it names: out of an archive's scratch
+            // folder, or under the base.
+            let url = { (rel: String) in named.members[rel] ?? named.base.appending(path: rel).standardizedFileURL }
             func incoming(_ rel: String, group: String?, pictures: [String] = []) -> LibraryImport.Incoming {
                 let u = url(rel)
                 var f = LibraryImport.Incoming(url: u, group: group)
@@ -1187,6 +1220,7 @@ extension Shop {
             // Anything the plan did not cover (a zip's members) goes as it came.
             files = next + files.filter { !planned.contains($0.url.standardizedFileURL.path) }
             reviewBase = named.base
+            reviewMembers = named.members
         }
         importScanning = false
 
@@ -1217,7 +1251,8 @@ extension Shop {
         // and the same Stop (#3016 review: they ignored both).
         var made: [String] = []
         var combinedDuplicates = 0
-        var knownParts = 0
+        var knownNames: [String] = [], twiceNames: [String] = []
+        var sharedParts = 0
         var combinedFailures: [String] = []
         var trashed = report.trashed
         var stopped = report.stopped
@@ -1225,23 +1260,28 @@ extension Shop {
             // What the library holds NOW, ordinary imports of this run included
             // (#3016 review: the list missed them, and never grew).
             if !report.addedIds.isEmpty { await load(source) }
-            var known = libraryHashes()
+            var known = libraryKnown()
             for (i, route) in combined.enumerated() {
                 guard case .combined(_, let name, let rels, let pictures, let notes, let group, let unit, let whole) = route else { continue }
                 if importCancelled { stopped = true; break }
                 importProgress = (done: i, total: combined.count, name: name)
                 do {
-                    let outcome = try await importCombined(rels.map { base.appending(path: $0) }, name: name, group: group,
-                                                           pictures: pictures.map { base.appending(path: $0) },
-                                                           notes: notes.map { base.appending(path: $0) },
-                                                           unit: unit, keepOriginal: keepOriginal,
-                                                           whole: Set(whole.map { base.appending(path: $0).standardizedFileURL.path }),
-                                                           knownHashes: known, nameOfExisting: { titles[$0] })
+                    let at = { (rel: String) in reviewMembers[rel] ?? base.appending(path: rel) }
+                    // Out of an archive: scratch copies, deleted below — never
+                    // the Trash's, whatever "move originals" says.
+                    let fromArchive = rels.contains { reviewMembers[$0] != nil }
+                    let outcome = try await importCombined(rels.map(at), name: name, group: group,
+                                                           pictures: pictures.map(at),
+                                                           notes: notes.map(at),
+                                                           unit: unit, keepOriginal: keepOriginal || fromArchive,
+                                                           whole: Set(whole.map { at($0).standardizedFileURL.path }),
+                                                           known: known, nameOfExisting: { titles[$0] })
                     switch outcome {
-                    case .made(let id, let gone, let hashes, let skipped):
-                        made.append(id); trashed += gone; knownParts += skipped
-                        // The next group's duplicate check sees every part of this one.
-                        known.formUnion(hashes)
+                    case .made(let id, let gone, let added, let own, let twice, let shared):
+                        made.append(id); trashed += gone
+                        knownNames += own; twiceNames += twice; sharedParts += shared
+                        // The next group shares every part of this one.
+                        for (h, url) in added where !known.own.contains(h) { known.shared[h] = url }
                     case .duplicate: combinedDuplicates += 1
                     }
                 } catch {
@@ -1279,7 +1319,9 @@ extension Shop {
             "duplicates": .number(Double(report.duplicates + combinedDuplicates)),
             "failed": .number(Double(failures.count)),
         ]) + Self.trashedNote(trashed, scratches: scratches, words: words)
-            + (knownParts > 0 ? " " + words.counting(knownParts, "mac.ir_parts_known") : "")
+            + (knownNames.isEmpty ? "" : " " + words.callIt("mac.ir_known_named", ["names": .string(Self.listed(knownNames))]))
+            + (twiceNames.isEmpty ? "" : " " + words.callIt("mac.ir_twice_named", ["names": .string(Self.listed(twiceNames))]))
+            + (sharedParts > 0 ? " " + words.counting(sharedParts, "mac.ir_shared") : "")
             + (stopped ? " " + words.callIt("mac.ir_stopped_rest") : "")
         if !failures.isEmpty {
             importProblem = [importProblem, failures.prefix(10).joined(separator: "\n")
@@ -3544,6 +3586,14 @@ extension Shop {
         let name = machineName(forId: machineId)
         do {
             try await StoreWriter.updateOffMain(build) { root in
+                // Asked first, so a refusal writes neither the service nor the
+                // expense: the desktop refuses the whole entry and says to untick
+                // the expense or pick a later date (`maint.add_filed`).
+                if alsoAnExpense, paid > 0,
+                   let held = ExpenseRefusals.add(day: .string(day), settings: root["settings"]) {
+                    // Off the main actor here: the sentence is said once back on it.
+                    throw ExpenseHeld(refusal: held)
+                }
                 var log: [JSONValue] = []
                 if case .array(let had)? = root[ServiceLogEdit.collection] { log = had }
                 var entry = ServiceLogEdit.entry(machineId: machineId, day: day,
@@ -3575,10 +3625,17 @@ extension Shop {
                 root["expenses"] = .array(expenses)
             }
             await load(source)
+        } catch let held as ExpenseHeld {
+            writeProblem = Self.expenseRefusalSentence(held.refusal, words: words, kind: "add",
+                                                       filedKey: "maint.add_filed")
         } catch {
             writeProblem = self.said(error)
         }
     }
+
+    /// An expense refusal thrown out of a write that runs off the main actor,
+    /// where `Words` cannot be read: said by the caller once back on it.
+    struct ExpenseHeld: Error { let refusal: ExpenseRefusals.Refusal }
 
     /// Take one service out of the log.
     ///

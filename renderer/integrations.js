@@ -1376,9 +1376,16 @@ function buildPortalPayload(order) {
 /** Keep a published portal link current: re-publish when the order changes
  *  (e.g. status advances). No-op unless the order is published + cloud is on.
  *  Fire-and-forget; never blocks the caller. */
+/**
+ * Publish the job's portal page again, when it is published. → a promise of 'published' (the cloud
+ * answered 2xx), 'skipped' (nothing to publish: not published, cloud off, trial out, no job) or
+ * 'failed' (#3049 review). A FAILED republish marks the job `portalRepublishOwed` (saved), and the
+ * portal look (renderer/portal-watch.js) tries it again until it goes through: the page and the
+ * `due` the cloud matches payments against must not stay on an old figure because one PUT failed.
+ */
 function republishPortalIfPublished(orderId) {
   const order = printLog.find(o => o.id === orderId);
-  if (!order) return;
+  if (!order) return Promise.resolve('skipped');
   // The guards are `lib/portal-refresh.js`'s now — published at all, a token to
   // publish under, cloud on with a shop id, and a portal trial that has not run
   // out. They were written out here AND in `order-status.outboundFor`, which
@@ -1400,13 +1407,37 @@ function republishPortalIfPublished(orderId) {
     ],
     now: Date.now(),
   });
-  if (!req) return;
+  // Assign a lib/portal-refresh.js answer onto the job (undefined = remove), and save when it moved.
+  const settle = (fields) => {
+    let moved = false;
+    for (const [k, v] of Object.entries(fields)) {
+      if (v === undefined) { if (k in order) { delete order[k]; moved = true; } }
+      else if (order[k] !== v) { order[k] = v; moved = true; }
+    }
+    if (moved) saveAll();
+  };
+  if (!req) {
+    // Nothing to publish now (unpublished, cloud off): nothing is owed either.
+    settle(KhaytPortalRefresh.republishSettled());
+    return Promise.resolve('skipped');
+  }
   const c = settings.cloud || {};
-  Promise.resolve(window.hubAPI.cloudPublish({
+  return Promise.resolve(window.hubAPI.cloudPublish({
     url: c.url, shopId: c.shopId, token: c.token,
     pubToken: req.pubToken, kind: req.kind, payload: req.payload,
     customerEmail: req.customerEmail, intakeId: req.intakeId, due: req.due,
-  })).catch((e) => console.error('portal auto-refresh:', e));
+  })).then((r) => (r && r.ok ? 'published' : Promise.reject(Object.assign(new Error((r && r.error) || 'publish failed'), { status: r && r.status }))))
+    .then(() => {
+      settle(KhaytPortalRefresh.republishSettled());
+      return 'published';
+    })
+    .catch((e) => {
+      console.error('portal auto-refresh:', e);
+      // Retried later with a growing wait; refused (4xx) five times running, it stops and the job
+      // page says the customer's page was not updated (lib/portal-refresh.js republishFailed).
+      settle(KhaytPortalRefresh.republishFailed(order, { status: e && e.status, now: Date.now() }));
+      return 'failed';
+    });
 }
 
 /** Owner view + reply for an order's portal message thread (cloud). */
@@ -1561,7 +1592,10 @@ async function publishOrderToCloudPortal(orderId) {
 
   const r = await window.hubAPI.cloudPublish({ url: c.url, shopId: c.shopId, token: c.token, pubToken, kind, payload, customerEmail, intakeId, due });
   if (!r.ok) { toast(t('cloud.publish_failed', { error: r.error || '—' }), 'error', 8000); return; }
-  order.cloudPublished = true; saveAll(); // track so status changes auto-refresh the link
+  order.cloudPublished = true;
+  // Published by hand: anything owed or given up on is settled (the job page's "not updated" note goes).
+  for (const [k, v] of Object.entries(KhaytPortalRefresh.republishSettled())) if (v === undefined) delete order[k];
+  saveAll(); // track so status changes auto-refresh the link
 
   const portalUrl = KhaytPortalOwner.portalUrl(c.url, pubToken);
   let qrHtml = '';
