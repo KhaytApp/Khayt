@@ -1,0 +1,2 @@
+- Sync: when two computers change the same record at the same moment and the other computer's change is kept, Khayt now says so and keeps a copy of yours, instead of dropping it without a word.
+- Sync: a change you made while offline and that another computer later overwrote is reported even if Khayt was closed and reopened in between. Each such copy is kept in a private, sealed file beside your book for 60 days.

@@ -8763,6 +8763,23 @@ ipcMain.handle('hub:cloud-push', async (_e, snapshot) => {
   catch (e) { return { ok: false, error: String(e && e.message || e), status: (e && e.status) || null }; }
 });
 
+// What a cloud merge took from this book (lib/sync.js lossesFromConflicts), kept as named losses in
+// sync-conflicts/ beside the book, one sealed file per merge, as the Mac keeps them (lib/sync-losses.js).
+ipcMain.handle('hub:sync-keep-losses', async (_e, losses) => {
+  const SL = require('./lib/sync-losses');
+  const clean = SL.cleanLosses(losses);
+  if (!clean) return { ok: false, error: 'Invalid data' };
+  if (!clean.length) return { ok: true, kept: 0 };
+  const dir = ensureDir('sync-conflicts');
+  const now = Date.now();
+  const name = SL.fileName(now);
+  writePrivateSync(fs, path.join(dir, name), JSON.stringify(encryptForDisk({ at: new Date(now).toISOString(), losses: clean })));
+  try {
+    for (const old of SL.toPrune(await fs.promises.readdir(dir), now, name)) await fs.promises.unlink(path.join(dir, old)).catch(() => {});
+  } catch (e) { /* pruning is best effort; the new file is written */ }
+  return { ok: true, kept: clean.length, file: name };
+});
+
 ipcMain.handle('hub:cloud-pull', async () => {
   if (!cloudBackend) return { ok: false, error: 'locked' };
   try { return { ok: true, ...(await outboundGate.lastPull(() => cloudBackend.pull())) }; }
