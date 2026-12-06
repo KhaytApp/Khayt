@@ -1,5 +1,5 @@
 {
-  "about": "How a money figure is SHOWN: lib/currencies.js formatMoney(amount, code) (desktop fmtMoneyMinor). The currency's own minor digits (MINOR_DIGITS, else 2); ties half AWAY FROM ZERO on the decimal value as written (shift the decimal point in the text, round, shift back), not on the binary double; a leading minus, dropped when the figure rounds to zero; a dot for the decimal and NO grouping; the symbol before or after (CURRENCIES pos) with one U+0020 between. `en` and `ar` are the same: the figure is not translated. `arPrintedArabicDigits` is the same text with Arabic-Indic digits, which a shop may ask for on its printed documents. `amount: \"NaN\"` is NaN. Written by scripts/write-money-format-vectors.js; do not edit by hand.",
+  "about": "How a money figure is SHOWN: lib/currencies.js formatMoney(amount, code) (desktop fmtMoneyMinor). EXACTLY toMinor(amount, code), the minor units it is recorded and charged as (half away from zero on the IEEE double, as Swift (abs(x) * scale).rounded(), the sign after), written from that integer at the currency's own digits: a leading minus, none on zero; a dot for the decimal and NO grouping; the symbol before or after (CURRENCIES pos) with one U+0020 between. `en` and `ar` are the same: the figure is not translated. `arPrintedArabicDigits` is the same text with Arabic-Indic digits, which a shop may ask for on its printed documents. `amount: \"NaN\"` is NaN. Written by scripts/write-money-format-vectors.js; do not edit by hand.",
   "vectors": [
     {
       "amount": 1150,
@@ -17,7 +17,16 @@
       "en": "10.13 SAR",
       "ar": "10.13 SAR",
       "arPrintedArabicDigits": "١٠.١٣ SAR",
-      "why": "a TIE rounds half away from zero on the decimal written (10.125 × 100 is 1012.4999… as a double)"
+      "why": "a tie the double holds exactly (1012.5 halalas): half away from zero"
+    },
+    {
+      "amount": -10.125,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "-10.13 SAR",
+      "ar": "-10.13 SAR",
+      "arPrintedArabicDigits": "-١٠.١٣ SAR",
+      "why": "the same tie negative: away from zero too (Math.round on the signed value would give -10.12)"
     },
     {
       "amount": 1150.625,
@@ -35,16 +44,25 @@
       "en": "2.68 SAR",
       "ar": "2.68 SAR",
       "arPrintedArabicDigits": "٢.٦٨ SAR",
-      "why": "a tie the double cannot hold exactly"
+      "why": "2.675 x 100 is 267.50000000000003 as a double: up"
     },
     {
       "amount": 1.005,
       "currency": "USD",
       "minorDigits": 2,
-      "en": "$ 1.01",
-      "ar": "$ 1.01",
-      "arPrintedArabicDigits": "$ ١.٠١",
-      "why": "dollars: the symbol before; a tie"
+      "en": "$ 1.00",
+      "ar": "$ 1.00",
+      "arPrintedArabicDigits": "$ ١.٠٠",
+      "why": "1.005 is 1.00499... as a double: 100 cents, as it is RECORDED (toMinor), so shown so"
+    },
+    {
+      "amount": 0.29,
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "0.29 SAR",
+      "ar": "0.29 SAR",
+      "arPrintedArabicDigits": "٠.٢٩ SAR",
+      "why": "0.29 x 100 is 28.999...6: 29 halalas"
     },
     {
       "amount": 10.124,
@@ -53,7 +71,7 @@
       "en": "10.12 SAR",
       "ar": "10.12 SAR",
       "arPrintedArabicDigits": "١٠.١٢ SAR",
-      "why": "below the tie rounds down"
+      "why": "below a tie rounds down"
     },
     {
       "amount": -2.345,
@@ -62,7 +80,7 @@
       "en": "-2.35 SAR",
       "ar": "-2.35 SAR",
       "arPrintedArabicDigits": "-٢.٣٥ SAR",
-      "why": "a negative: the minus first, its tie away from zero"
+      "why": "a negative tie away from zero"
     },
     {
       "amount": -0.004,
@@ -119,6 +137,15 @@
       "why": "dinar: a tie in the last fils"
     },
     {
+      "amount": -0.0005,
+      "currency": "KWD",
+      "minorDigits": 3,
+      "en": "-0.001 KWD",
+      "ar": "-0.001 KWD",
+      "arPrintedArabicDigits": "-٠.٠٠١ KWD",
+      "why": "dinar: the negative tie away from zero"
+    },
+    {
       "amount": 7.25,
       "currency": "BHD",
       "minorDigits": 3,
@@ -143,7 +170,16 @@
       "en": "¥ 13",
       "ar": "¥ 13",
       "arPrintedArabicDigits": "¥ ١٣",
-      "why": "yen: no minor digits, a tie up"
+      "why": "yen: no minor digits, a tie away from zero"
+    },
+    {
+      "amount": -12.5,
+      "currency": "JPY",
+      "minorDigits": 0,
+      "en": "¥ -13",
+      "ar": "¥ -13",
+      "arPrintedArabicDigits": "¥ -١٣",
+      "why": "yen: the negative tie away from zero; the minus with the figure"
     },
     {
       "amount": 1234567.891,
@@ -188,7 +224,16 @@
       "en": "12.500 KWD",
       "ar": "12.500 KWD",
       "arPrintedArabicDigits": "١٢.٥٠٠ KWD",
-      "why": "a figure stored as text reads the same"
+      "why": "a figure stored as plain decimal text reads the same"
+    },
+    {
+      "amount": "1e3",
+      "currency": "SAR",
+      "minorDigits": 2,
+      "en": "0.00 SAR",
+      "ar": "0.00 SAR",
+      "arPrintedArabicDigits": "٠.٠٠ SAR",
+      "why": "text that is not a plain decimal is not a number (toMinor): zero"
     },
     {
       "amount": "NaN",

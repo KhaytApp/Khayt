@@ -34,9 +34,13 @@ test('the desktop shows exactly the vectors (renderer/currency.js fmtMoneyMinor)
   for (const v of V) assert.equal(ctx.fmtMoneyMinor(amountOf(v.amount), v.currency), v.en, `${v.amount} ${v.currency}`);
 });
 
-test('ties go away from zero on the decimal written, never on the double', () => {
+test('the shown figure IS the recorded one: formatMoney writes out toMinor, for every vector', () => {
   const C = require('../lib/currencies.js');
-  assert.equal(C.formatMoney(10.125, 'SAR'), '10.13 SAR', '10.125 × 100 = 1012.4999… as a double');
-  assert.equal(C.formatMoney(-10.125, 'SAR'), '-10.13 SAR');
-  assert.equal(C.formatMoney(1.005, 'SAR'), '1.01 SAR');
+  for (const v of V) {
+    const m = C.toMinor(amountOf(v.amount), v.currency);
+    const shown = v.en.replace(/[^0-9.-]/g, '');
+    const asMinor = Math.round(Number(shown) * Math.pow(10, v.minorDigits));
+    assert.equal(asMinor + 0, (m === null ? 0 : m) + 0, `${v.amount} ${v.currency}`);
+  }
+  assert.equal(C.formatMoney(-10.125, 'SAR'), '-10.13 SAR', 'away from zero, both signs');
 });

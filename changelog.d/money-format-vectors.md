@@ -1,1 +1,1 @@
-- Money: an amount exactly halfway between two cents (or fils) now rounds up, as on paper. 10.125 riyals showed 10.12 because of how the computer stores the number; it now shows 10.13.
+- Money: a negative amount exactly halfway between two cents (or fils), such as a refund of -10.125, now rounds away from zero (-10.13), as positive amounts always have, so every screen shows the same figure that is recorded.
