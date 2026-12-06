@@ -56,6 +56,21 @@ public struct CreditIssued: Decodable, Sendable {
     public let error: String?
     public let order: JSONValue
     public let note: JSONValue?
+    /// The note's own number (`CN-{year}-{seq4}`, #3075), when one was allocated.
+    public var number: String? = nil
+    /// The shop's credit-note counter after the allocation, to write back.
+    public var counter: JSONValue? = nil
+}
+
+/// The number a credit note prints (`lib/invoice-reversal.js creditNoteNumber`):
+/// its own (`note.number`), or, for a note issued before notes were numbered,
+/// `CN-` + the job's id, as its paper always said. Held to the lib by
+/// `CreditNoteNumberVectorTests`.
+public enum CreditNotes {
+    public static func number(jobId: String, note: JSONValue?) -> String {
+        if case .object(let n)? = note, case .string(let s)? = n["number"], !s.isEmpty { return s }
+        return "CN-" + jobId
+    }
 }
 
 /// An RMA recorded on a job, and what a linked reprint should cost.

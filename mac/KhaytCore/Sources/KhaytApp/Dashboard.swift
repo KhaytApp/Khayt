@@ -220,15 +220,29 @@ private struct DuplicateNumbers: View {
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(shop.duplicateNumbers) { group in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(group.number).font(.callout.weight(.semibold)).monospacedDigit()
+                    HStack(spacing: 6) {
+                        Text(group.number).font(.callout.weight(.semibold)).monospacedDigit()
+                        if group.kind == "credit_note" {
+                            Text(shop.words.callIt("dupnum.cn")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     ForEach(group.jobs) { job in
                         HStack(spacing: 8) {
                             Text(job.project.isEmpty ? job.ref : job.project).lineLimit(1)
                             Text(job.date).font(.caption2).monospacedDigit().foregroundStyle(Khayt.faint)
                             Spacer(minLength: 8)
-                            Button(shop.words.callIt("dupnum.renumber")) { asking = (job, group) }
-                                .controlSize(.small)
-                                .disabled(!shop.canMoveJobs)
+                            // A credit note that has left the shop (printed or
+                            // sent) keeps its number: corrected by a new note,
+                            // never renumbered (#3075).
+                            if group.kind == "credit_note", job.sent == true {
+                                Text(shop.words.callIt("dupnum.cn_out"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Button(shop.words.callIt("dupnum.renumber")) { asking = (job, group) }
+                                    .controlSize(.small)
+                                    .disabled(!shop.canMoveJobs)
+                            }
                         }
                     }
                 }
@@ -247,7 +261,15 @@ private struct DuplicateNumbers: View {
                 guard let asking else { return }
                 let group = asking.group, job = asking.job
                 Task {
-                    if let n = await shop.renumberJob(job.id, year: Int(group.year)) {
+                    // A credit note's row renumbers THAT NOTE, never the job's
+                    // invoice (#3075).
+                    let renumbered: String?
+                    if group.kind == "credit_note" {
+                        renumbered = await shop.renumberCreditNote(job.id, noteId: job.noteId ?? "")
+                    } else {
+                        renumbered = await shop.renumberJob(job.id, year: Int(group.year))
+                    }
+                    if let n = renumbered {
                         done = shop.words.callIt("dupnum.renumbered",
                                                  ["old": .string(group.number), "new": .string(n)])
                     }
