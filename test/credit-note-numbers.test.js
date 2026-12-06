@@ -22,6 +22,10 @@ test('the vectors are what the rule says (regenerate with scripts/write-credit-n
   assert.equal(v.length, 5);
   assert.deepEqual(v[0].steps.map((s) => s.printed), ['CN-2026-0001', 'CN-2026-0002'], 'two notes, one job, two numbers');
   assert.equal(v[4].legacy.printed, 'CN-J1', 'an old note keeps its number');
+  const two = JSON.parse(read('test/fixtures/credit-note-number-vectors.json')).twoDevices;
+  assert.deepEqual([two.issued.deviceA, two.issued.deviceB], ['CN-2026-0001', 'CN-2026-0001']);
+  assert.equal(two.renumberPrinted.refused, 'out', 'a printed note is never renumbered');
+  assert.deepEqual(two.printedAfter, ['CN-2026-0001', 'CN-2026-0002']);
 });
 
 test('the printed document says the note\'s own number', () => {
@@ -32,18 +36,55 @@ test('the printed document says the note\'s own number', () => {
   assert.doesNotMatch(html, /CN-J9/);
 });
 
-test('the journal books each note under its own number; an old note keeps its id', () => {
+test('the journal books each note under the number it PRINTS (an old note: CN-<job id>)', () => {
   const o = { id: 'J1', price: 1000, date: '2026-11-01', status: 'delivered', creditNotes: [
     { id: 'cn-old', amount: 50, reason: 'old', issuedAt: '2026-11-02T00:00:00.000Z' },
     { id: 'cn-a', amount: 100, reason: 'a', issuedAt: '2026-11-03T00:00:00.000Z', number: 'CN-2026-0001' },
     { id: 'cn-b', amount: 100, reason: 'b', issuedAt: '2026-11-04T00:00:00.000Z', number: 'CN-2026-0002' },
   ] };
   const docs = J.journalRowsFor(o, { orders: [o], currency: 'SAR' }).filter((r) => r[2] === 'Credit Note').map((r) => r[1]);
-  assert.ok(docs.includes('CN-2026-0001') && docs.includes('CN-2026-0002') && docs.includes('cn-old'));
+  assert.ok(docs.includes('CN-2026-0001') && docs.includes('CN-2026-0002'));
+  assert.ok(docs.includes('CN-J1') && !docs.includes('cn-old'), 'an old note is booked under the number its paper prints, never its internal id');
 });
 
 test('the desktop numbers a note only when it can be issued, from the book', () => {
   const inv = read('renderer/invoicing.js');
   assert.match(inv, /number: R\.creditRoom\(order\) >= 0\.01 \? R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\) : undefined,/);
   assert.equal(read('mac/KhaytCore/Sources/KhaytCore/JS/invoice-reversal.js'), read('lib/invoice-reversal.js'), 'the Mac runs this very file');
+});
+
+test('a credit note CARRIED to a split part gets its own number (the split and the migration)', () => {
+  const S = require('../lib/split-order.js');
+  const parent = { id: 'P1', status: 'split', price: 1000, paidAmount: 0, splitInto: ['C1', 'C2'], creditNotes: [{ id: 'x', amount: 100, number: 'CN-2026-0004' }] };
+  const kids = [{ id: 'C1', price: 600, creditNotes: [] }, { id: 'C2', price: 400, creditNotes: [] }];
+  const settings = { cnNumYear: new Date().getFullYear(), cnNumNext: 1 };
+  S.migrateSplitDeposits([parent, ...kids], settings);
+  const nums = kids.map((k) => k.creditNotes[0] && k.creditNotes[0].number);
+  assert.ok(nums.every((n) => /^CN-\d{4}-\d{4}$/.test(n)), JSON.stringify(nums));
+  assert.notEqual(nums[0], nums[1], 'each its own');
+  assert.match(read('renderer/app-state.js'), /KhaytSplitOrder\.migrateSplitDeposits\(printLog, settings\)/);
+  assert.match(read('renderer/order-flows.js'), /number: KhaytInvoiceReversal\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), printLog\) \}\]/);
+});
+
+test('every place that shows or exports a credit note number asks creditNoteNumber (grep-pinned)', () => {
+  // The only place that builds 'CN-' + a job id is creditNoteNumber itself.
+  for (const f of ['lib/journal-rows.js', 'lib/invoice-document.js', 'renderer/invoicing.js', 'renderer/settings.js', 'renderer/job-page.js', 'lib/accounting-export.js', 'renderer/integrations.js']) {
+    if (!fs.existsSync(path.join(ROOT, f))) continue;
+    assert.doesNotMatch(read(f), /'CN-' \+ (o|order)\.id|`CN-\$\{(o|order)\.id\}`/, f);
+  }
+  assert.match(read('lib/journal-rows.js'), /Rev\.creditNoteNumber\(o, cn\)/);
+  assert.match(read('lib/invoice-reversal.js'), /creditNoteNumber\(o, n\)/);
+  assert.match(read('lib/invoice-document.js'), /Rev\.creditNoteNumber\(o, n\)/);
+});
+
+test('the duplicate list offers "New number" for a credit note only when it never left the shop; printing stamps it', () => {
+  const st = read('renderer/settings.js');
+  assert.match(st, /if \(j\.sent\) return `<span[^`]*t\('dupnum\.cn_out'\)/);
+  assert.match(st, /Rev\.renumberCreditNote\(order, btn\.dataset\.note, settings, printLog\)/);
+  assert.match(read('renderer/invoicing.js'), /out\.note\.printedAt = new Date\(\)\.toISOString\(\);/);
+  for (const lang of ['ar', 'de', 'en', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const L = read(`renderer/locales/${lang}.js`);
+    assert.match(L, /"dupnum\.cn": "/, lang);
+    assert.match(L, /"dupnum\.cn_out": "/, lang);
+  }
 });

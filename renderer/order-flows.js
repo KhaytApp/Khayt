@@ -3351,8 +3351,10 @@ async function splitOrderAcrossMachines(orderId) {
       ...(order.fxRate != null ? { fxRate: order.fxRate } : {}),
       paidAmount: subPaid,
       paymentStatus: KhaytSplitOrder.paymentStatusFor(subPrice, subPaid),
+      // A carried credit note is a credit note: its own number from the shop's sequence (#3075 review).
       creditNotes: subCredit > 0
-        ? [{ id: uid('CN'), amount: subCredit, at: new Date().toISOString(), reason: `Carried from ${jobRef(order)}` }]
+        ? [{ id: uid('CN'), amount: subCredit, at: new Date().toISOString(), reason: `Carried from ${jobRef(order)}`,
+             number: KhaytInvoiceReversal.allocateCreditNoteNumber(settings, new Date().getFullYear(), printLog) }]
         : [],
       materialDeducted: false,
       statusHistory: [{ status: 'pending', at: new Date().toISOString() }],

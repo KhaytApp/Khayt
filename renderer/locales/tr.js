@@ -5086,6 +5086,8 @@
   "dupnum.title": "Aynı numarayı taşıyan belgeler",
   "dupnum.why": "Bu defteri kullanan iki bilgisayar, eşitlenmemişken aynı numarayı verdi. Müşterinin elindekini tutun, diğerine sıradaki boş numarayı verin.",
   "dupnum.renumber": "Yeni numara",
+  "dupnum.cn": "Alacak dekontu",
+  "dupnum.cn_out": "Zaten yazdırıldı veya gönderildi: bu numarayı koruyun, gerekirse yeni bir alacak dekontuyla düzeltin",
   "dupnum.renumbered": "{old} artık {new}. {old} müşterinin elindeki bir belgede zaten yazılıysa Geri Al'a basın.",
   "sync.overwritten_many": "{n} değişikliğiniz, başka bir cihazdaki daha yeni sürümlerle değiştirildi — gözden geçirin.",
   "set.ai_master": "Yapay zekâ desteği",
