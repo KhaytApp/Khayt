@@ -1728,7 +1728,11 @@ extension Shop {
                 let actor = self.actor(for: gate)
                 let edit = try await change(target, engine, root)
                 Self.write(&root, "printLog", changed: [edit.order], before: orders, into: &undo)
-                republish = edit.republish && !undo.isEmpty
+                // The rule asked, OR what the job is billed moved: every sheet
+                // that writes one job (Job, Order details, Recalculate…)
+                // republishes the way the desktop's editor does (#3067 review 1).
+                republish = !undo.isEmpty
+                    && (edit.republish || Self.moneyOf(target) != Self.moneyOf(edit.order))
                 // The shared rules ask for this and it is the app's to write. A
                 // handover that reached the book but not the log would be the
                 // one status change a shop most often has to explain later,
@@ -1761,6 +1765,26 @@ extension Shop {
         /// The rule's `republish_portal`: the customer's page (and the `due`
         /// the cloud matches payments against) must be put up again (#85).
         var republish = false
+    }
+
+    /// What a job is billed, as the desktop's order editor compares it before
+    /// and after a save (`renderer/order-flows.js` moneyOf): price, discount,
+    /// shipping, extra lines, gift card, currency. A change republishes the
+    /// customer's page, whose `due` is built from these.
+    nonisolated static func moneyOf(_ order: JSONValue) -> [JSONValue] {
+        guard case .object(let o) = order else { return [] }
+        func orNull(_ v: JSONValue?) -> JSONValue { v ?? .null }
+        // `o.giftCardDiscount || 0` and `o.currency || null`: falsy reads as the default.
+        let gift: JSONValue = {
+            switch o["giftCardDiscount"] {
+            case .number(let n)? where n != 0: return .number(n)
+            case .string(let s)? where !s.isEmpty: return .string(s)
+            default: return .number(0)
+            }
+        }()
+        let currency: JSONValue = { if case .string(let s)? = o["currency"], !s.isEmpty { return .string(s) }; return .null }()
+        return [orNull(o["price"]), orNull(o["discountPct"]), orNull(o["shippingCost"]),
+                orNull(o["extraLines"]), gift, currency]
     }
 
     /// A flag a static rule sets for its caller. A write closure reruns when

@@ -87,24 +87,40 @@ extension Shop {
         guard !portalWatchBusy, let engine, source.build != nil, portalReachable else { return }
         if let notBefore = portalWatchNotBefore, now < notBefore { return }
         if let last = portalWatchedAt, now.timeIntervalSince(last) < Self.portalWatchMinGap { return }
-        if cloudRoleCanWrite { await drainPortalRepublish(now: now) }
-        let waiting = Self.portalJobsToWatch(orderRows)
-        guard !waiting.isEmpty else { return }
+        // BUSY BEFORE THE FIRST AWAIT (#3067 review 4): a timer tick and
+        // didBecomeActive each passing the guard above would run two looks,
+        // two drains, two PUTs per owed job and a refusal counted twice.
         portalWatchBusy = true
         defer { portalWatchBusy = false }
         portalWatchedAt = now
-        // lock: system — the customer's own answer and their provider's payment, read back; no person acts here.
-        let items: JSONValue
-        do {
-            let creds = try await portalCredentials()
-            items = try await PortalClient.listPublished(baseUrl: creds.url, shopId: creds.shopId,
-                                                         token: creds.token, engine: engine)
-        } catch {
-            if case PortalClient.Failure.owner(let said)? = error as? PortalClient.Failure, said.code == "rate" {
-                portalWatchNotBefore = now.addingTimeInterval(Self.portalWatchBackOff)
+        let waiting = Self.portalJobsToWatch(orderRows)
+        // The customer's answers and payments first; republishing waits
+        // behind them, never in front.
+        if !waiting.isEmpty {
+            // lock: system — the customer's own answer and their provider's payment, read back; no person acts here.
+            let items: JSONValue
+            do {
+                let creds = try await portalCredentials()
+                items = try await PortalClient.listPublished(baseUrl: creds.url, shopId: creds.shopId,
+                                                             token: creds.token, engine: engine)
+            } catch {
+                if case PortalClient.Failure.owner(let said)? = error as? PortalClient.Failure, said.code == "rate" {
+                    portalWatchNotBefore = now.addingTimeInterval(Self.portalWatchBackOff)
+                    return   // the cloud asked us to wait: no republishing either
+                }
+                // Quietly: the next look tries again, and the sheet's button says why.
+                await drainPortalRepublish(now: now)
+                return
             }
-            return   // quietly: the next look tries again, and the sheet's button says why
+            await answerWaiting(waiting, items: items, engine: engine)
         }
+        await drainPortalRepublish(now: now)
+    }
+
+    /// What the portal says about each waiting job: a deposit paid, a quote
+    /// approved.
+    private func answerWaiting(_ waiting: [(id: String, token: String)], items: JSONValue,
+                               engine: KhaytEngine) async {
         for job in waiting {
             guard let raw = portalRecord(job.id),
                   let said = try? await engine.portalResponse(items: items, pubToken: job.token, order: .object(raw))

@@ -230,7 +230,7 @@ extension Shop {
             switch one {
             case .telegram(let m): return await self.tell(m)
             case .email(let m): return await self.post(m)
-            case .portal(let m): return await self.refresh(m)
+            case .portal(let m): return await self.refresh(m, keepsFailure: false)   // lanOwed counts this one
             case .whatsApp(let before, let jobId): return await self.sendOwedWhatsApp(before: before, jobId: jobId)
             }
         }
