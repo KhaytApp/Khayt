@@ -4131,6 +4131,7 @@
   "cloud.signin_unlock": "Connecté. Déverrouillez avec votre phrase de synchronisation pour reprendre la synchronisation.",
   "cloud.signin_failed": "La connexion n’a pas fonctionné. Vérifiez le mot de passe et réessayez.",
   "cloud.signin_other_shop": "Ce compte appartient à un autre atelier, il n’a donc pas été utilisé sur cet ordinateur.",
+  "cloud.signin_session_other": "La session Khayt Cloud ouverte sur cet ordinateur est celle d’un autre atelier, elle n’a donc pas été modifiée. Déconnectez-vous, puis connectez-vous à cet atelier.",
   "cloud.logged_in_keeps": "Connecté. Les modifications de cet ordinateur seront synchronisées avec le cloud.",
   "cloud.sync_now": "Synchroniser maintenant",
   "cloud.disconnect": "Déconnecter",

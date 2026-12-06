@@ -4131,6 +4131,7 @@
   "cloud.signin_unlock": "已登录。请用同步密码解锁以重新开始同步。",
   "cloud.signin_failed": "登录失败。请检查密码后重试。",
   "cloud.signin_other_shop": "该账户属于另一家工坊，因此未在此电脑上使用。",
+  "cloud.signin_session_other": "此电脑上打开的 Khayt Cloud 会话属于另一家工坊，因此未做更改。请先退出，再登录此工坊。",
   "cloud.logged_in_keeps": "已登录。此电脑的更改将与云端同步。",
   "cloud.sync_now": "立即同步",
   "cloud.disconnect": "断开连接",

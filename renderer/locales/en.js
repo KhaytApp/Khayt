@@ -4132,6 +4132,7 @@
   "cloud.signin_unlock": "Signed in. Unlock with your sync passphrase to start syncing again.",
   "cloud.signin_failed": "That sign-in did not work. Check the password and try again.",
   "cloud.signin_other_shop": "That account belongs to a different shop, so it was not used on this computer.",
+  "cloud.signin_session_other": "This computer's open Khayt Cloud session is for a different shop, so it was not changed. Sign out, then log in to this shop.",
   "cloud.logged_in_keeps": "Logged in. This computer's changes will sync with the cloud.",
   "cloud.sync_now": "Sync now",
   "cloud.disconnect": "Disconnect",

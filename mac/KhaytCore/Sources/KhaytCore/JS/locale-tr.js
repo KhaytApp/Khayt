@@ -4131,6 +4131,7 @@
   "cloud.signin_unlock": "Giriş yapıldı. Eşitlemeyi yeniden başlatmak için eşitleme parolanızla kilidi açın.",
   "cloud.signin_failed": "Giriş yapılamadı. Parolayı kontrol edip tekrar deneyin.",
   "cloud.signin_other_shop": "Bu hesap başka bir atölyeye ait, bu yüzden bu bilgisayarda kullanılmadı.",
+  "cloud.signin_session_other": "Bu bilgisayarda açık olan Khayt Cloud oturumu başka bir atölyeye ait, bu yüzden değiştirilmedi. Çıkış yapın, ardından bu atölyeye giriş yapın.",
   "cloud.logged_in_keeps": "Giriş yapıldı. Bu bilgisayardaki değişiklikler bulutla eşitlenecek.",
   "cloud.sync_now": "Şimdi eşitle",
   "cloud.disconnect": "Bağlantıyı kes",

@@ -4131,6 +4131,7 @@
   "cloud.signin_unlock": "Angemeldet. Entsperren Sie mit Ihrer Sync-Passphrase, um wieder zu synchronisieren.",
   "cloud.signin_failed": "Die Anmeldung hat nicht geklappt. Prüfen Sie das Passwort und versuchen Sie es erneut.",
   "cloud.signin_other_shop": "Dieses Konto gehört zu einem anderen Betrieb und wurde auf diesem Computer nicht verwendet.",
+  "cloud.signin_session_other": "Die offene Khayt-Cloud-Sitzung dieses Computers gehört zu einem anderen Betrieb und wurde nicht geändert. Melden Sie sich ab und dann bei diesem Betrieb an.",
   "cloud.logged_in_keeps": "Angemeldet. Die Änderungen dieses Computers werden mit der Cloud synchronisiert.",
   "cloud.sync_now": "Jetzt synchronisieren",
   "cloud.disconnect": "Trennen",

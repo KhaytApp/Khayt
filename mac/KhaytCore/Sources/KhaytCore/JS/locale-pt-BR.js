@@ -4132,6 +4132,7 @@
   "cloud.signin_unlock": "Login feito. Desbloqueie com sua frase de sincronização para voltar a sincronizar.",
   "cloud.signin_failed": "Não foi possível entrar. Verifique a senha e tente de novo.",
   "cloud.signin_other_shop": "Essa conta é de outra oficina, então não foi usada neste computador.",
+  "cloud.signin_session_other": "A sessão aberta do Khayt Cloud neste computador é de outra oficina, então não foi alterada. Saia e depois entre nesta oficina.",
   "cloud.logged_in_keeps": "Login feito. As alterações deste computador serão sincronizadas com a nuvem.",
   "cloud.sync_now": "Sincronizar agora",
   "cloud.disconnect": "Desconectar",

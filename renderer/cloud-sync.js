@@ -143,6 +143,9 @@
     inFlight = true;
     refused = false;
     setStatus('syncing');
+    // Everything in the book at this moment is in what is pushed below; told to the host on success
+    // (deps.onSynced), so it can tell a deletion made since from one the cloud already has.
+    const startedAt = new Date().toISOString();
     try {
       let r = await deps.push(deps.buildSnapshot());
       if (r && r.conflict) {
@@ -166,6 +169,7 @@
             global.KhaytSync.markSynced(deps.buildSnapshot());
           }
         } catch (e) { /* the baseline is an aid to reporting, never a reason to fail a push */ }
+        if (typeof deps.onSynced === 'function') { try { deps.onSynced(startedAt); } catch (e) { /* a note, never a failure */ } }
         retryAttempt = 0; setStatus('synced', { rev: r.rev }); return { ok: true, rev: r.rev };
       }
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }

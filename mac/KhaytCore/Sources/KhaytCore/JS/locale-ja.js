@@ -4131,6 +4131,7 @@
   "cloud.signin_unlock": "ログインしました。同期を再開するには同期パスフレーズでロックを解除してください。",
   "cloud.signin_failed": "ログインできませんでした。パスワードを確認して、もう一度お試しください。",
   "cloud.signin_other_shop": "このアカウントは別の工房のものなので、このコンピューターでは使用しませんでした。",
+  "cloud.signin_session_other": "このコンピューターで開いている Khayt Cloud のセッションは別の工房のものなので、変更していません。ログアウトしてから、この工房にログインしてください。",
   "cloud.logged_in_keeps": "ログインしました。このコンピューターの変更はクラウドと同期されます。",
   "cloud.sync_now": "今すぐ同期",
   "cloud.disconnect": "切断",

@@ -106,13 +106,48 @@ test('the window: the button, the dialog, a different shop refused, no Restore s
   }
 });
 
-test('hasUnsentChanges: a record the cloud has not had, or a newer one, counts', () => {
+test('hasUnsentChanges: a record the cloud has not had, a newer one, or a deletion since the last push', () => {
   const s = read('renderer/settings.js');
-  const src = s.slice(s.indexOf('function hasUnsentChanges('), s.indexOf('\n}\n', s.indexOf('function hasUnsentChanges(')) + 2);
-  const run = (book, synced) => new Function('window', 'KhaytSync', 'buildStoreSnapshot', src + '\nreturn hasUnsentChanges();')(
-    { KhaytSync: {} }, { syncedRevOf: (c, id) => (synced[c + ':' + id] ?? null) }, () => book);
-  assert.equal(run({ printLog: [{ id: 'a', rev: 2 }] }, { 'printLog:a': 2 }), false);
-  assert.equal(run({ printLog: [{ id: 'a', rev: 3 }] }, { 'printLog:a': 2 }), true, 'edited since');
-  assert.equal(run({ printLog: [{ id: 'b', rev: 1 }] }, {}), true, 'never synced');
-  assert.equal(run({ settings: {}, tombstones: [{ id: 'x' }] }, {}), false, 'meta is not a record');
+  const grab = (name) => { const i = s.indexOf(`function ${name}(`); return s.slice(i, s.indexOf('\n}\n', i) + 2); };
+  const src = grab('syncedAtKey') + '\n' + grab('hasUnsentChanges');
+  const run = (book, synced, since) => new Function('window', 'KhaytSync', 'buildStoreSnapshot', 'localStorage', 'settings', src + '\nreturn hasUnsentChanges();')(
+    { KhaytSync: {} }, { syncedRevOf: (c, id) => (synced[c + ':' + id] ?? null) }, () => book,
+    { getItem: () => since }, { cloud: { url: 'u', shopId: 'S' } });
+  const at = '2026-12-06T10:00:00.000Z';
+  assert.equal(run({ printLog: [{ id: 'a', rev: 2 }] }, { 'printLog:a': 2 }, at), false);
+  assert.equal(run({ printLog: [{ id: 'a', rev: 3 }] }, { 'printLog:a': 2 }, at), true, 'edited since');
+  assert.equal(run({ printLog: [{ id: 'b', rev: 1 }] }, {}, at), true, 'never synced');
+  // Deletions: only tombstones, nothing else changed.
+  const del = (when) => ({ printLog: [], tombstones: [{ id: 'x', collection: 'printLog', rev: 4, deletedAt: when }] });
+  assert.equal(run(del('2026-12-06T11:00:00.000Z'), {}, at), true, 'deleted after the last push: Restore would bring it back');
+  assert.equal(run(del('2026-12-06T09:00:00.000Z'), {}, at), false, 'deleted before the last push: the cloud has it');
+  assert.equal(run(del('2026-12-06T09:00:00.000Z'), {}, null), true, 'no note of a push: cannot tell, so unsent');
+  assert.equal(run({ settings: {}, tombstones: [] }, {}, at), false);
+});
+
+test('the last push is noted on this device only, from the moment the snapshot was taken', async () => {
+  const S = freshSync();
+  const noted = [];
+  S.configure({
+    push: async () => ({ ok: true, rev: 1 }), pull: async () => ({ ok: true }),
+    buildSnapshot: () => ({}), applySnapshot: () => {}, save: () => {},
+    onSynced: (at) => noted.push(at),
+  });
+  const before = new Date().toISOString();
+  await S.syncNow();
+  assert.equal(noted.length, 1);
+  assert.ok(noted[0] >= before && noted[0] <= new Date().toISOString());
+  S.configure({ push: async () => ({ ok: false, status: 500 }), pull: async () => ({ ok: true }), buildSnapshot: () => ({}), applySnapshot: () => {}, save: () => {}, onSynced: (at) => noted.push(at) });
+  await S.syncNow();
+  assert.equal(noted.length, 1, 'a failed push notes nothing');
+  S.stop();
+  const st = read('renderer/settings.js');
+  assert.match(st, /onSynced: \(at\) => \{ try \{ localStorage\.setItem\(syncedAtKey\(\), String\(at\)\); \}/, 'kept out of the book (a book change would push again)');
+});
+
+test('a retoken refused for another shop says so, not "unlock"', () => {
+  const st = read('renderer/settings.js');
+  const fn = st.slice(st.indexOf('function openCloudSignInAgain('), st.indexOf('function showRecoveryKeyModal('));
+  assert.match(fn, /if \(rt && rt\.error === 'different_shop'\) \{\s*toast\(t\('cloud\.signin_session_other'\)/);
+  for (const lang of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) assert.match(read(`renderer/locales/${lang}.js`), /"cloud\.signin_session_other": "/, lang);
 });

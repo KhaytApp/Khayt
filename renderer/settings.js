@@ -1810,13 +1810,20 @@ async function openStorefrontModal() {
  *        dealt with first and one modal cannot open over another.
  */
 /**
- * Does this computer hold a record the cloud has not had? (lib/sync.js: a record with no synced
- * revision, or a newer one than it last synced.) True when it cannot tell: the safe answer, since it
- * only decides whether to suggest replacing this book with the cloud's.
+ * Does this computer hold a change the cloud has not had? A record with no synced revision or a newer
+ * one (lib/sync.js), or a DELETION made after this computer last pushed its whole book (the cloud
+ * copy still has that record, so replacing this book with it would bring it back). True when it
+ * cannot tell: the safe answer, since it only decides whether to suggest replacing this book.
  */
 function hasUnsentChanges() {
   if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return true;
   const snap = buildStoreSnapshot();
+  let since = null;
+  try { since = localStorage.getItem(syncedAtKey()); } catch (e) { since = null; }
+  for (const tomb of (Array.isArray(snap.tombstones) ? snap.tombstones : [])) {
+    if (!tomb) continue;
+    if (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since) return true;
+  }
   for (const coll of Object.keys(snap)) {
     if (coll === 'settings' || coll === 'tombstones' || coll === 'meta' || !Array.isArray(snap[coll])) continue;
     for (const rec of snap[coll]) {
@@ -1861,9 +1868,14 @@ function openCloudSignInAgain(c) {
         if (window.KhaytCloudSync) await KhaytCloudSync.signedInAgain();
         toast(t('cloud.signin_done'), 'success');
       } else {
-        // No data key in this session: the new token is saved; Unlock opens the session with it.
-        if (window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) KhaytCloudSync.configure(null);
-        toast(t('cloud.signin_unlock'), 'info', 10000);
+        // The open session is another shop's or another cloud's: not this one to swap. Said as that.
+        if (rt && rt.error === 'different_shop') {
+          toast(t('cloud.signin_session_other'), 'error', 12000);
+        } else {
+          // No data key in this session: the new token is saved; Unlock opens the session with it.
+          if (window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) KhaytCloudSync.configure(null);
+          toast(t('cloud.signin_unlock'), 'info', 10000);
+        }
       }
       renderCloudSettings();
       return true;
@@ -2303,7 +2315,17 @@ function cloudSyncDeps() {
     push: (snap) => window.hubAPI.cloudPush(snap),
     pull: () => window.hubAPI.cloudPull(),
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
+    // When this computer last pushed its whole book: a deletion made after it has not reached the
+    // cloud (hasUnsentChanges). Kept on this device only, never in the book: a value in the book
+    // would be a change, and would push again.
+    onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
   };
+}
+
+/** This device's "last pushed the whole book" note, per cloud and shop. */
+function syncedAtKey() {
+  const c = settings.cloud || {};
+  return 'khayt.cloud.syncedAt.' + String(c.url || '') + '|' + String(c.shopId || '');
 }
 
 /** Turn on background auto-sync after a successful unlock. initialPull merges
