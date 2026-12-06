@@ -238,6 +238,32 @@ final class InvoiceReversalTests: XCTestCase {
         XCTAssertTrue(doc.html.contains(number), "the number is printed")
     }
 
+    /// A split's carried note has no number until its first print, then
+    /// takes the next one (`CreditNotes.ensure`, native since #3086).
+    @MainActor func testACarriedNoteIsNumberedAtItsFirstPrint() async throws {
+        var store = try book.read()
+        guard case .array(var rows)? = store["printLog"], case .object(var j) = rows[0] else { return XCTFail() }
+        j["creditNotes"] = .array([.object(["id": .string("CN-carried"), "amount": .number(20), "carried": .bool(true),
+                                            "reason": .string(""), "date": .string("2026-12-06")])])
+        j["invoiceNumber"] = .string("INV-2026-0001")
+        rows[0] = .object(j)
+        store["printLog"] = .array(rows)
+        try book.replace(with: store, scope: nil)
+        let s = ConnectionSettings()
+        let saved = (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        defer { (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved }
+        s.host = ""; s.pin = ""; s.isPaired = true; s.isSampleShop = true; s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, book: book)
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now)
+        guard case .array(let notes)? = try job("J-1")["creditNotes"], case .object(let n) = notes[0] else { return XCTFail() }
+        XCTAssertEqual(n["number"], .string("CN-\(BookWriter.bookYear(now))-0001"))
+        // Printed again: the number it has is kept.
+        try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now.addingTimeInterval(60))
+        guard case .array(let again)? = try job("J-1")["creditNotes"], case .object(let m) = again[0] else { return XCTFail() }
+        XCTAssertEqual(m["number"], n["number"])
+    }
+
     /// Review Dec 2, #2854 MED-2: a change the Mac did not take is put back
     /// on the phone, waste row and all, so nothing is left to land later.
     func testAVoidTheMacDidNotTakeIsPutBack() async throws {

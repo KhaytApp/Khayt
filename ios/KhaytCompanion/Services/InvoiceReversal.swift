@@ -468,7 +468,7 @@ extension KhaytAPIClient {
     func creditNotePaper(orderId: String, noteId: String) async -> InvoiceBuild {
         guard let reader, holdsBookOnDisk else { return .refused(.missing) }
         // A note carried by a split has no number of its own yet: it takes
-        // one at its first print (`ensureCreditNoteNumber`, #3086).
+        // one at its first print (`CreditNotes.ensure`, #3086).
         try? await numberCarriedCreditNote(orderId: orderId, noteId: noteId)
         return (try? await reader.creditNotePaper(orderId: orderId, noteId: noteId, language: L10n.contentLanguage))
             ?? .refused(.failed)
@@ -477,8 +477,7 @@ extension KhaytAPIClient {
     /// A carried note (a split's share, with no number) numbered at its first
     /// print, in the same write as the job, by the shared rule.
     func numberCarriedCreditNote(orderId: String, noteId: String, now: Date = Date()) async throws {
-        guard let book, let reader, mayReverseInvoices(settings) else { return }
-        let engine = try await reader.sharedEngine()
+        guard let book, mayReverseInvoices(settings) else { return }
         for _ in 0..<5 {
             let store = try book.read()
             guard case .array(var rows)? = store["printLog"],
@@ -488,8 +487,10 @@ extension KhaytAPIClient {
             if case .object(let s)? = store["settings"] {
                 for k in ["cnNumNext", "cnNumYear"] { if let v = s[k] { counter[k] = v } }
             }
-            let out = try await engine.ensureCreditNoteNumber(order: rows[at], noteId: noteId, counter: counter,
-                                                              year: BookWriter.bookYear(now), book: rows)
+            // Native (KhaytCore `CreditNotes.ensure`, held to the lib by
+            // NativeCreditNumberTests): no engine hop.
+            let out = CreditNotes.ensure(order: rows[at], noteId: noteId, counter: counter,
+                                         year: BookWriter.bookYear(now), book: rows)
             guard out.ok, case .object(var job) = out.order, out.order != rows[at] else { return }
             StoreWriter.stamp(&job)
             rows[at] = .object(job)
