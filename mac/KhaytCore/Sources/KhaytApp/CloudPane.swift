@@ -39,8 +39,19 @@ struct CloudPane: View {
                         Text(verbatim: account("url")).textSelection(.enabled)
                     }
                     Label(shop.syncLine.text, systemImage: shop.syncLine.symbol)
+                        .foregroundStyle(shop.cloudNeedsSignIn ? Khayt.attention : .primary)
+                    if shop.cloudNeedsSignIn {
+                        Text(words.callIt("mac.cloud_sign_in_again"))
+                            .font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(spacing: 8) {
-                        if shop.cloudUnlocked {
+                        // Khayt Cloud refused this shop's sign-in (a 401): Sign
+                        // in is the one thing that helps, unlocked or not.
+                        if shop.cloudNeedsSignIn {
+                            Button(words.callIt("mac.cloud_sign_in") + "\u{2026}") { resetFirst = false; signingIn = true }
+                                .buttonStyle(.borderedProminent)
+                        } else if shop.cloudUnlocked {
                             Button(words.callIt("mac.check_cloud") + "\u{2026}") { checking = true }
                         } else {
                             // Connected but locked: a book carried to a new Mac,
