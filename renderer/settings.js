@@ -1809,6 +1809,68 @@ async function openStorefrontModal() {
  *        to ask for the verification code NEXT, because the recovery key must be
  *        dealt with first and one modal cannot open over another.
  */
+/**
+ * Does this computer hold a record the cloud has not had? (lib/sync.js: a record with no synced
+ * revision, or a newer one than it last synced.) True when it cannot tell: the safe answer, since it
+ * only decides whether to suggest replacing this book with the cloud's.
+ */
+function hasUnsentChanges() {
+  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return true;
+  const snap = buildStoreSnapshot();
+  for (const coll of Object.keys(snap)) {
+    if (coll === 'settings' || coll === 'tombstones' || coll === 'meta' || !Array.isArray(snap[coll])) continue;
+    for (const rec of snap[coll]) {
+      if (!rec || typeof rec.id !== 'string') continue;
+      const synced = KhaytSync.syncedRevOf(coll, rec.id);
+      const rev = (typeof rec.rev === 'number' && rec.rev > 0) ? rec.rev : 0;
+      if (synced === null || rev > synced) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Khayt Cloud refused this device's sign-in (401: a password reset replaces the shop's token,
+ * khayt-cloud #256). The account password only: the same email and shop, a new token, and the
+ * session keeps its data key (main: hub:cloud-retoken), so nothing on this computer is replaced and
+ * what waited is sent. A sign-in for a DIFFERENT shop is refused here, never adopted.
+ */
+function openCloudSignInAgain(c) {
+  openFormModal({
+    title: t('cloud.signin_again'),
+    saveLabel: t('cloud.signin_again'),
+    sizeLg: false,
+    bodyHtml: `
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.signin_body'))}</p>
+      <label>${escapeHtml(t('cloud.email') || 'Email')}</label>
+      <input type="email" value="${escapeHtml(c.email || '')}" disabled>
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.password') || 'Account password')}</label>
+      <input type="password" id="signInAgainPass" autocomplete="current-password">
+      <p id="signInAgainError" role="alert" style="color:var(--danger);font-size:12.5px;margin:10px 0 0;" hidden></p>`,
+    async onSave(modal) {
+      const say = (msg) => { const p = modal.querySelector('#signInAgainError'); p.textContent = msg; p.hidden = false; return false; };
+      const password = modal.querySelector('#signInAgainPass').value;
+      if (!password) return say(t('cloud.need_password') || 'Account password must be 8+ chars');
+      const lr = await window.hubAPI.cloudLogin({ url: c.url, email: c.email, password });
+      if (!lr || !lr.ok) return say((lr && lr.error) || t('cloud.signin_failed'));
+      if (String(lr.shopId) !== String(c.shopId)) return say(t('cloud.signin_other_shop'));
+      settings.cloud = Object.assign({}, settings.cloud, { token: lr.token, verified: !!lr.verified, role: lr.role || settings.cloud.role });
+      saveAll();
+      const rt = await window.hubAPI.cloudRetoken({ url: c.url, shopId: c.shopId, token: lr.token });
+      if (rt && rt.ok) {
+        if (window.KhaytCloudSync) await KhaytCloudSync.signedInAgain();
+        toast(t('cloud.signin_done'), 'success');
+      } else {
+        // No data key in this session: the new token is saved; Unlock opens the session with it.
+        if (window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) KhaytCloudSync.configure(null);
+        toast(t('cloud.signin_unlock'), 'info', 10000);
+      }
+      renderCloudSettings();
+      return true;
+    },
+  });
+}
+
 function showRecoveryKeyModal(recoveryKey, onDone) {
   openFormModal({
     title: t('cloud.recovery_title') || 'Save your recovery key',
@@ -2424,7 +2486,13 @@ function wireCloudSyncStatusOnce() {
     // one way out next to the badge (lib/cloud-revision-memory.js).
     const accept = document.getElementById('btnCloudAcceptRollback');
     if (accept) accept.style.display = (s === 'error' && detail && detail.code === 'CLOUD_WENT_BACKWARDS') ? '' : 'none';
-    const why = (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
+    // Khayt Cloud refused this device's sign-in (401): say so, and offer the one way back.
+    const signInAgain = s === 'error' && detail && detail.code === 'SIGN_IN_AGAIN';
+    const again = document.getElementById('btnCloudSignInAgain');
+    if (again) again.style.display = signInAgain ? '' : 'none';
+    if (signInAgain) badge.textContent = t('cloud.signin_needed');
+    const why = signInAgain ? t('cloud.signin_why')
+      : (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
       ? (t('cloud.went_backwards') || 'The cloud copy is older than one this computer has already seen, so it was not applied. If you restored the cloud on purpose, trust the older copy.')
       : (detail && detail.error)
       || (s === 'error' && window.KhaytCloudSync ? window.KhaytCloudSync.error() : '');
@@ -3251,7 +3319,7 @@ function renderCloudSettings() {
   const syncStatus = (connected && window.KhaytCloudSync) ? cloudSyncStatusLabel(KhaytCloudSync.status()) : '';
   const showUnverified = connected && c.email && c.verified === false;
   el.innerHTML = `
-    ${connected ? `<p style="font-size:12.5px;margin:0 0 8px;">${escapeHtml(t('cloud.signed_in_as') || 'Signed in as')}: <strong>${escapeHtml(c.email || c.shopId)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(c.url || '')}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${escapeHtml(syncStatus)}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${escapeHtml(t('cloud.accept_rollback') || "Trust the cloud's older copy")}</button></p>` : ''}
+    ${connected ? `<p style="font-size:12.5px;margin:0 0 8px;">${escapeHtml(t('cloud.signed_in_as') || 'Signed in as')}: <strong>${escapeHtml(c.email || c.shopId)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(c.url || '')}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${escapeHtml(syncStatus)}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${escapeHtml(t('cloud.accept_rollback') || "Trust the cloud's older copy")}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${escapeHtml(t('cloud.signin_again'))}</button></p>` : ''}
     ${showUnverified ? `<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:12.5px;">⚠ ${escapeHtml(t('cloud.unverified') || 'Email not verified.')} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${escapeHtml(t('cloud.verify_email') || 'Verify email')}</button></div>` : ''}
     ${connected ? `<p id="cloudPlan" style="font-size:12.5px;margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
     <label>${escapeHtml(t('cloud.url') || 'Server URL')}</label>
@@ -3425,7 +3493,9 @@ function renderCloudSettings() {
     // click "Restore from cloud" (full replace) to populate, then it stays synced.
     if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps());
     renderCloudSettings();
-    toast(t('cloud.logged_in') || 'Logged in — use “Restore from cloud” to pull your data', 'success');
+    // "Restore from cloud" REPLACES this computer's book: never suggested to a computer holding
+    // changes the cloud has not had (they sync on the next save instead).
+    toast(hasUnsentChanges() ? t('cloud.logged_in_keeps') : (t('cloud.logged_in') || 'Logged in — use “Restore from cloud” to pull your data'), 'success');
   });
 
   // Join a team: accept an emailed invite → member account in the shared shop.
@@ -3484,6 +3554,8 @@ function renderCloudSettings() {
     if (rv.emailFailed) { toast(t('cloud.email_refused') || 'The server could not send the email — contact the admin', 'error', 6000); return; }
     showVerifyEmailModal(c.url, c.email, rv.sender);
   });
+
+  el.querySelector('#btnCloudSignInAgain')?.addEventListener('click', () => openCloudSignInAgain(c));
 
   el.querySelector('#btnCloudUnlock')?.addEventListener('click', async () => {
     const pass = el.querySelector('#cloudPass').value;

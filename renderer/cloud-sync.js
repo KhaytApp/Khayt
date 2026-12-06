@@ -40,6 +40,16 @@
   // updated, upgraded or signed back in gets moving without restarting.
   const REFUSALS = new Set([401, 403, 412, 413]);
   let refused = false;
+  // 401: Khayt Cloud no longer takes this device's sign-in (a password reset replaces the shop's
+  // token, khayt-cloud #256). Nothing is sent until the person signs in again (signedInAgain()):
+  // every edit used to send one more request the server could only refuse. Local data is untouched.
+  let signInNeeded = false;
+  const SIGN_IN_AGAIN = 'SIGN_IN_AGAIN';
+  /** The refusal's code: a 401 is "sign in again", and holds every push until then. */
+  function noteRefusal(status, code) {
+    if (status === 401) { signInNeeded = true; return SIGN_IN_AGAIN; }
+    return code || null;
+  }
 
   function clearRetry() { if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; } }
 
@@ -74,6 +84,7 @@
   /** Turn auto-sync on with the live I/O deps (called after unlock). */
   function configure(d) {
     deps = d || null;
+    signInNeeded = false;
     if (deps) { setStatus('idle'); } else { setStatus('off'); }
   }
 
@@ -89,10 +100,17 @@
   function status() { return statusVal; }
   function error() { return lastError; }
   function refusalCode() { return lastCode; }
+  function needsSignIn() { return signInNeeded; }
+  /** Signed in again (a new token in main): sending resumes, starting with what waited. */
+  function signedInAgain() {
+    signInNeeded = false;
+    return deps ? flush() : Promise.resolve({ ok: false, error: 'off' });
+  }
 
   /** Debounced trigger — call on every save. Coalesces bursts into one push. */
   function scheduleSync() {
     if (!deps) return;
+    if (signInNeeded) return;   // held until the person signs in again; the edit stays local
     if (inFlight) { pendingAfter = true; return; }
     // A fresh edit supersedes any pending backoff retry and resets the backoff.
     clearRetry(); retryAttempt = 0;
@@ -115,6 +133,10 @@
    */
   async function syncNow() {
     if (!deps) return { ok: false, error: 'off' };
+    if (signInNeeded) {
+      setStatus('error', { error: lastError, refused: true, code: SIGN_IN_AGAIN });
+      return { ok: false, error: 'signin' };
+    }
     if (inFlight) { pendingAfter = true; return { ok: false, error: 'in-flight' }; }
     if (timer) { clearTimeout(timer); timer = null; }
     clearRetry();
@@ -129,7 +151,7 @@
           // A cloud that went backwards is a refusal too: retrying would only
           // be refused again until the shop decides (lib/cloud-revision-memory.js).
           refused = REFUSALS.has(merged.status) || merged.code === 'CLOUD_WENT_BACKWARDS';
-          setStatus('error', { error: merged.error, refused, code: merged.code || null });
+          setStatus('error', { error: merged.error, refused, code: noteRefusal(merged.status, merged.code) });
           return merged;
         }
         r = await deps.push(deps.buildSnapshot()); // re-push the merged result
@@ -149,7 +171,7 @@
       if (r && r.error === 'locked') { setStatus('locked'); return { ok: false, error: 'locked' }; }
       if (r && r.conflict) { setStatus('conflict'); return { ok: false, error: 'conflict' }; }
       refused = !!(r && REFUSALS.has(r.status));
-      setStatus('error', { error: (r && r.error) || 'push failed', refused });
+      setStatus('error', { error: (r && r.error) || 'push failed', refused, code: noteRefusal(r && r.status, null) });
       return { ok: false, error: (r && r.error) || 'push failed' };
     } catch (e) {
       // Thrown = transport/offline failure: keep the local change and auto-retry
@@ -206,7 +228,7 @@
   }
 
   const api = {
-    configure, stop, isOn, status, error, refusalCode, onStatus,
+    configure, stop, isOn, status, error, refusalCode, onStatus, needsSignIn, signedInAgain,
     scheduleSync, syncNow, pullMerge, flush,
     DEFAULT_DEBOUNCE_MS, DEFAULT_RETRY_BASE_MS, DEFAULT_RETRY_MAX_MS,
   };
