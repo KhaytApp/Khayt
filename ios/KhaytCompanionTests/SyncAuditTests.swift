@@ -126,6 +126,7 @@ final class SyncAuditTests: XCTestCase {
             XCTAssertEqual(error.localizedDescription, L10n.tr("sync.other_shop_edits"))
         }
         XCTAssertTrue(api.otherShopEdits)
+        XCTAssertFalse(api.otherShopMayConfirm, "the books' ids differ: no \"same shop\" to offer")
         XCTAssertEqual(try local()?["notes"], .string("shop A's edit"), "nothing folded")
         do { _ = try await api.sendPendingChanges(); XCTFail("never sent to shop B") } catch {}
         XCTAssertTrue(StaleMac.posted.isEmpty, "nothing sent")
@@ -149,9 +150,61 @@ final class SyncAuditTests: XCTestCase {
         settings?.macIdentityKey = "mac-B"
         do { _ = try await api.pullBook(into: book); XCTFail("refused") } catch {}
         XCTAssertTrue(api.otherShopEdits)
+        XCTAssertTrue(api.otherShopMayConfirm, "can't tell: the owner may say it is the same shop")
         XCTAssertEqual(try local()?["notes"], .string("shop A's edit"))
         do { _ = try await api.sendPendingChanges(); XCTFail("blocked") } catch {}
         XCTAssertTrue(StaleMac.posted.isEmpty)
+        // The owner says it is the same shop (a re-keyed Mac): the next pull
+        // folds, and the edit goes.
+        api.confirmSameShop()
+        XCTAssertFalse(api.otherShopEdits)
+        _ = try await api.pullBook(into: book)
+        // Folded as for any pull of this shop: the Mac's copy is newer (rev 9),
+        // so it stands, and the edit it replaced is said by name, not silent.
+        XCTAssertEqual(try local()?["notes"], .string("B's own"))
+        XCTAssertNotNil(api.notKeptOnMac, "the replaced edit is said")
+        XCTAssertFalse(api.otherShopEdits)
+    }
+
+    /// A PIN pairing (no Mac identity) just made, no bookIds: can't tell, so
+    /// it blocks and asks, never folds (re-check of #3076, item 1).
+    func testAPinPairingThatCannotTellBlocksAndAsks() async throws {
+        var noId = shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z"))
+        noId["settings"] = .object(["currency": .string("SAR")])
+        try book.replace(with: noId, scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try macHolds(noId)
+        let api = client()
+        settings?.macIdentityKey = ""
+        settings?.bookMacIdentity = ""
+        settings?.pullBeforeSend = true
+        do { _ = try await api.pullBook(into: book); XCTFail("can't tell: refused") } catch {}
+        XCTAssertTrue(api.otherShopEdits)
+        XCTAssertTrue(api.otherShopMayConfirm)
+        // Not just paired (an install from before this): still its own Mac.
+        api.otherShopEdits = false
+        settings?.pullBeforeSend = false
+        _ = try await api.pullBook(into: book)
+        XCTAssertFalse(api.otherShopEdits)
+    }
+
+    /// Khayt Cloud's shop id, when both books have it, decides with no question.
+    func testTheCloudShopIdDecides() {
+        func store(_ cloud: String) -> [String: JSONValue] {
+            ["settings": .object(["cloud": .object(["shopId": .string(cloud)])])]
+        }
+        XCTAssertEqual(KhaytAPIClient.shopMatch(local: store("s1"), upstream: store("s1"), origin: "a", now: "b", justPaired: true), .same)
+        XCTAssertEqual(KhaytAPIClient.shopMatch(local: store("s1"), upstream: store("s2"), origin: "a", now: "a", justPaired: false), .different)
+        XCTAssertEqual(KhaytAPIClient.shopMatch(local: [:], upstream: [:], origin: "a", now: "b", justPaired: false), .unknown)
+        XCTAssertEqual(KhaytAPIClient.shopMatch(local: [:], upstream: [:], origin: "a", now: "a", justPaired: true), .same)
+    }
+
+    /// The "Same shop?" dialog says both shops, the Mac and the counts.
+    func testTheSameShopQuestionSaysWhatItIsAbout() {
+        let m = OtherShopStrip.message(phoneShop: "Ward Workshop", mac: "Studio Mac", macShop: "Ward Workshop", unsent: 4, held: 1)
+        XCTAssertTrue(m.contains(L10n.format("sameshop.message", "Ward Workshop", "Studio Mac", "Ward Workshop")))
+        XCTAssertTrue(m.contains(L10n.format("sameshop.counts", 3, 1)))
+        XCTAssertTrue(m.contains(L10n.tr("sameshop.other")))
     }
 
     /// The exact sequence of review item 1: refused once, then a settings
@@ -189,6 +242,12 @@ final class SyncAuditTests: XCTestCase {
         do { _ = try await api.sendPendingChanges(); XCTFail("said") } catch {}
         XCTAssertTrue(api.otherShopEdits)
         XCTAssertTrue(StaleMac.posted.isEmpty)
+        // Paired again with the ORIGINAL Mac: the block lifts and the edit goes
+        // (re-check of #3076, item 3).
+        settings?.macIdentityKey = "mac-A"
+        _ = try? await api.sendPendingChanges()
+        XCTAssertFalse(api.otherShopEdits)
+        XCTAssertEqual(StaleMac.posted.count, 1)
     }
 
     /// A phone demoted after editing still counts its edits (review item 3).

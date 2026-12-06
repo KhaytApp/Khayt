@@ -1973,3 +1973,10 @@
 "pair.sample.unsent_unknown" = "Dieses iPhone konnte seine ungesendeten Änderungen nicht zählen. Melde dich zuerst in den Einstellungen ab, um den Beispielshop zu öffnen.";
 "sync.unreadable_reply" = "Die Antwort des Mac konnte nicht gelesen werden, daher gilt nichts als gesendet. Die Änderungen bleiben auf diesem iPhone und werden erneut gesendet.";
 "diag.outcome.skipped_other_shop" = "Übersprungen: Mac eines anderen Shops";
+"sameshop.action" = "Derselbe Shop?";
+"sameshop.title" = "Ist das derselbe Shop?";
+"sameshop.message" = "Die Änderungen dieses iPhones gehören zu %1$@. Der gekoppelte Mac „%2$@“ führt %3$@.";
+"sameshop.message.unknown" = "Die Änderungen dieses iPhones gehören zu %1$@. Der gekoppelte Mac ist „%2$@“, und dieses iPhone kann nicht erkennen, welchen Shop er führt.";
+"sameshop.counts" = "Wartend: %1$d zum Senden, %2$d beim Inhaber. Sie gehen nur an diesen Mac, wenn er denselben Shop führt.";
+"sameshop.other" = "Wenn es ein anderer Shop ist, tippe auf „Abbrechen“ und kopple den Mac dieses Shops oder melde dich ab.";
+"sameshop.confirm" = "Das ist derselbe Shop";

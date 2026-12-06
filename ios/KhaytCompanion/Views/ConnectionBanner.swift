@@ -100,10 +100,7 @@ struct ConnectionBanner: View {
                 }
                 // Another shop's Mac, with this phone's last shop's edits unsent
                 // (sync audit P1b): said, and nothing is sent.
-                if api.otherShopEdits {
-                    strip(tint: KhaytDesign.attention, loud: true, title: L10n.tr("sync.other_shop_edits.title"),
-                          line: L10n.tr("sync.other_shop_edits"), action: false)
-                }
+                if api.otherShopEdits { OtherShopStrip() }
                 // Item 12: edits handed to the owner (frames 339:3, 339:21, 339:40).
                 if api.heldForAnotherMac > 0, !api.otherShopEdits {
                     anotherMacStrip
@@ -291,5 +288,71 @@ struct ConnectionBanner: View {
         .padding(.vertical, 7)
         .background(loud ? tint.opacity(0.14) : KhaytDesign.sunk)
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+    }
+}
+
+/// Another shop's Mac, with this phone's last shop's edits waiting (sync
+/// audit P1b). When the books could not tell, "Same shop?" asks the owner,
+/// with both shops' names, the paired Mac's and the counts, Cancel the
+/// default (frame 395:2); when their ids differ, only Sign out lifts it.
+struct OtherShopStrip: View {
+    @EnvironmentObject private var api: KhaytAPIClient
+    @EnvironmentObject private var settings: ConnectionSettings
+    @State private var asking = false
+    @State private var unsent: Int?
+    @State private var phoneShop = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 10) {
+                Circle().fill(KhaytDesign.attention).frame(width: 7, height: 7).padding(.top, 5)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.tr("sync.other_shop_edits.title"))
+                        .font(.khayt(12.5, .semibold, relativeTo: .caption))
+                        .foregroundStyle(KhaytDesign.attention)
+                    Text(L10n.tr("sync.other_shop_edits"))
+                        .font(.khayt(11.5, relativeTo: .caption))
+                        .foregroundStyle(KhaytDesign.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if api.otherShopMayConfirm {
+                Button(L10n.tr("sameshop.action")) {
+                    Task {
+                        unsent = await api.unsentBeforeSignOut()
+                        phoneShop = api.book.flatMap { try? $0.read() }.flatMap { KhaytAPIClient.shopName($0) }
+                            ?? settings.shopLabel
+                        asking = true
+                    }
+                }
+                .font(.khayt(12, .semibold, relativeTo: .caption))
+                .foregroundStyle(KhaytDesign.brand)
+                .padding(.leading, 17)
+                .tapTarget()
+            }
+        }
+        .padding(.horizontal, KhaytDesign.pad)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(KhaytDesign.attention.opacity(0.14))
+        .confirmationDialog(L10n.tr("sameshop.title"), isPresented: $asking, titleVisibility: .visible) {
+            Button(L10n.tr("sameshop.confirm")) {
+                api.confirmSameShop()
+                if let book = api.book { Task { await api.refreshEverywhere(book) } }
+            }
+            Button(L10n.tr("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(Self.message(phoneShop: phoneShop, mac: settings.serviceName.isEmpty ? settings.shopLabel : settings.serviceName,
+                              macShop: api.otherShopName, unsent: unsent, held: api.heldAtSignOut))
+        }
+    }
+
+    static func message(phoneShop: String, mac: String, macShop: String, unsent: Int?, held: Int) -> String {
+        var lines = [macShop.isEmpty ? L10n.format("sameshop.message.unknown", phoneShop, mac)
+                                     : L10n.format("sameshop.message", phoneShop, mac, macShop)]
+        if let unsent { lines.append(L10n.format("sameshop.counts", max(0, unsent - held), held)) }
+        lines.append(L10n.tr("sameshop.other"))
+        return lines.joined(separator: "\n\n")
     }
 }

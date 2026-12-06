@@ -1973,3 +1973,10 @@
 "pair.sample.unsent_unknown" = "Bu iPhone gönderilmemiş değişikliklerini sayamadı. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.";
 "sync.unreadable_reply" = "Mac’in yanıtı okunamadı; bu yüzden hiçbir şey gönderilmiş sayılmıyor. Değişiklikler bu iPhone’da kalır ve yeniden gönderilir.";
 "diag.outcome.skipped_other_shop" = "Atlandı: başka bir atölyenin Mac’i";
+"sameshop.action" = "Aynı atölye mi?";
+"sameshop.title" = "Bu aynı atölye mi?";
+"sameshop.message" = "Bu iPhone’daki değişiklikler %1$@ içindir. Eşleştirdiğiniz Mac “%2$@”, %3$@ atölyesini tutuyor.";
+"sameshop.message.unknown" = "Bu iPhone’daki değişiklikler %1$@ içindir. Eşleştirdiğiniz Mac “%2$@” ve bu iPhone hangi atölyeyi tuttuğunu anlayamıyor.";
+"sameshop.counts" = "Bekleyen: gönderilecek %1$d, sahipte %2$d. Yalnızca aynı atölyeyi tutuyorsa bu Mac’e gider.";
+"sameshop.other" = "Başka bir atölyeyse İptal’e dokunun ve o atölyenin Mac’i ile eşleştirin ya da oturumu kapatın.";
+"sameshop.confirm" = "Bu aynı atölye";

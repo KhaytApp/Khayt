@@ -21,6 +21,7 @@ final class StaleDeltaTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         StaleMac.reset()
+        SyncGuardDefaults.reset()
         for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.en)
     }
