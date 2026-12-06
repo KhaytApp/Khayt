@@ -400,13 +400,6 @@ struct JobDetail: View {
             // a 100 USD job as "Owed 375.00 USD".
             DetailLine(shop.words.callIt("flow.owed"), Money.text(job.owedInOwnCurrency, job.currency), strong: !job.isSettled)
             }
-            // Money that came in after the invoice was voided or credited (a
-            // pay-later or portal payment already taken): recorded, never
-            // refused (#2960), and the shop told to refund or re-invoice it.
-            // The desktop's line and its actions (Figma 220:151 A, #2981): what
-            // came in and when; then refund it, carry it to a job, or invoice
-            // again — until nothing is owed back. Carried beyond what was owed
-            // back (two computers), it says so and offers Fix.
             // The customer's page the cloud refused five times running: the
             // desktop's line, word for word (jp.portal_not_updated, Figma p31
             // G 319:243). Cleared by a publish that goes through.
@@ -416,7 +409,18 @@ struct JobDetail: View {
                     .foregroundStyle(Khayt.late)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if job.paidAfterVoid != nil || job.carryExcess > 0.004 {
+            // Money that came in after the invoice was voided or credited (a
+            // pay-later or portal payment already taken): recorded, never
+            // refused (#2960), and the shop told to refund or re-invoice it.
+            // The desktop's line and its actions (Figma 220:151 A, #2981): what
+            // came in and when; then refund it, carry it to a job, or invoice
+            // again — until nothing is owed back. Carried beyond what was owed
+            // back (two computers), it says so and offers Fix.
+            // On a voided or credited job only, as the desktop's job page:
+            // money paid ABOVE the bill on a live job (`overpaid`, #3055) is
+            // owed back too, but its own card and words come with #3069; these
+            // words would say "void".
+            if (job.voided || job.credited), job.paidAfterVoid != nil || job.carryExcess > 0.004 {
                 VStack(alignment: .leading, spacing: 4) {
                     // Paid before the void, then what came in after it -
                     // the desktop's order (jp.pav_before_line, Dec 4).
