@@ -36,7 +36,10 @@ test('the desktop passes settings to cash flow, caps the payment form by cashDue
   const at = a.indexOf('KhaytCashFlow.cashFlow({');
   assert.match(a.slice(at, at + 300), /settings,/);
   const f = r('order-flows.js');
-  assert.match(f, /KhaytOrderPayment\.cashDue\(order, \{ settings(, orders: printLog)? \}\)\.cash/);
+  // The sheet reads the one cap rule (lib/order-payment.js manualCap: owed now, net of credits,
+  // gift cards and carries), and Save is off while the box is over it (Figma 223:175).
+  assert.match(f, /KhaytOrderPayment\.manualCap\(order, \{ settings, orders: printLog \}\)/);
+  assert.match(f, /if \(save\) save\.disabled = over;/);
   // The re-price on a discount / shipping / extras edit is lib/order-edit.js
   // `repriceTerms` now (the Mac's editor runs it too); the desktop hands it
   // the settings, and the rule caps by the billed gross and re-reads status.

@@ -25,6 +25,7 @@ final class FloorForgetOnceTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        SyncGuardDefaults.reset()
         if let saved, let s = settings {
             (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.deviceRole, s.pairedByCode) = saved
         }

@@ -207,7 +207,14 @@
     // no longer consulted: the list is the module's, which is the only way two
     // hosts cannot disagree about which collections are ledgers.
     // Stamp ties only on the word of THIS reply (lib/cloud-backend.js pull: tieStamp).
-    const merged = global.KhaytCloudInbox.merge(local, r.store, { stampTies: r.tieStamp === true });
+    const merged = global.KhaytCloudInbox.merge(local, r.store, Object.assign({ stampTies: r.tieStamp === true },
+      r.baseRevs && typeof r.baseRevs === 'object' ? { baseRevs: r.baseRevs } : {}));
+    // What the merge took from this book, kept on disk as named losses (sync-conflicts/, the
+    // Mac's shape) before anything else is said about it.
+    if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
+      const losses = global.KhaytSync.lossesFromConflicts(merged.conflicts, local);
+      if (losses.length) { try { await deps.keepLosses(losses); } catch (e) { /* kept best effort; the toast still says it */ } }
+    }
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it
     // can tell the user; kept as an injected hook so this module stays UI-free.

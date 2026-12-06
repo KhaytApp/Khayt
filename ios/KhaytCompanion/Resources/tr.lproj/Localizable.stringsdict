@@ -386,5 +386,53 @@
 			<string>%d değişiklik Mac’i bekliyor</string>
 		</dict>
 	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’daki 1 değişiklik teslim edilmedi. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.</string>
+			<key>other</key>
+			<string>Bu iPhone’daki %d değişiklik teslim edilmedi. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Değiştir ve 1 değişikliği sil</string>
+			<key>other</key>
+			<string>Değiştir ve %d değişikliği sil</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Bu iPhone’daki 1 değişiklik teslim edilmedi. Atölyeyi değiştirmek onu siler.</string>
+			<key>other</key>
+			<string>Bu iPhone’daki %d değişiklik teslim edilmedi. Atölyeyi değiştirmek bunları siler.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
