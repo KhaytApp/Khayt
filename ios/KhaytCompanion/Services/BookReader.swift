@@ -168,10 +168,18 @@ actor BookReader {
             return []
         }
         let baseline: [String: JSONValue]
+        var hadBaseline = true
         switch book.readBaseline() {
         case .held(let held): baseline = held
         case .unreadable: throw CompanionBook.Failure.baselineUnreadable
-        case .absent: baseline = [:]
+        case .absent: baseline = [:]; hadBaseline = false
+        }
+        /// The baseline as it was, put back: removed if there was none.
+        func restoreBaseline() throws {
+            if hadBaseline { try book.replaceBaseline(with: baseline) }
+            else if FileManager.default.fileExists(atPath: book.baselineURL.path) {
+                try FileManager.default.removeItem(at: book.baselineURL)
+            }
         }
         // Measured and folded from a snapshot, then swapped in only if nothing
         // was written here meanwhile — an edit made during the await would
@@ -205,12 +213,26 @@ actor BookReader {
             // A handover while the engine folded changes what must be kept:
             // measured again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
-            if try book.swap(from: local, to: merged) {
-                try book.writeBaseRevs(revs)
+            // The notes and the baseline FIRST, then the book (sync audit
+            // P2-4). Swapped first, a baseline write that then failed left the
+            // Mac's copies reading as this phone's own edits (sent back) and
+            // the losses unsaid. So they are written first and put back if
+            // the swap does not happen.
+            let oldRevs = try book.baseRevs()
+            try book.writeBaseRevs(revs)
+            try book.replaceBaseline(with: upstream)
+            let swapped: Bool
+            do { swapped = try book.swap(from: local, to: merged) } catch {
+                try? restoreBaseline()
+                try? book.writeBaseRevs(oldRevs)
+                throw error
+            }
+            if swapped {
                 book.writeScope(scope)
-                try book.replaceBaseline(with: upstream)
                 return lost
             }
+            try restoreBaseline()
+            try book.writeBaseRevs(oldRevs)
         }
         throw CompanionBook.Failure.busy
     }
