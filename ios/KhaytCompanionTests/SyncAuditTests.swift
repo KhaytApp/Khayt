@@ -83,7 +83,7 @@ final class SyncAuditTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 1, "not stranded: still pending")
         guard case .number(let rev)? = try local()?["rev"] else { return XCTFail("rev") }
         XCTAssertGreaterThan(rev, 5, "bumped above the Mac's rev, so changesToSend sees it")
-        XCTAssertEqual(book.baseRevs()["printLog/J-1"], 4, "noted from the rev it was made from, never the Mac's 5")
+        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 4, "noted from the rev it was made from, never the Mac's 5")
         // Sent: refused stale (baseRev 4 < 5), the Mac's copy taken, the loss said.
         StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":4,"rev":5}]}"#)]
         do { _ = try await api.sendPendingChanges() } catch {}
@@ -301,6 +301,27 @@ final class SyncAuditTests: XCTestCase {
         }
         XCTAssertEqual(try local()?["notes"], .string("edit"), "the edit is still here")
         XCTAssertFalse(settings?.isSampleShop ?? true)
+    }
+
+    // MARK: - P2-3: the base-rev notes fail closed
+
+    /// Notes that are there but unreadable are not "nothing noted": read as
+    /// empty, an edit's base would be the baseline's newer rev and a stale
+    /// edit would pass the Mac's check. Nothing is sent or folded instead.
+    func testUnreadableBaseRevNotesStopTheSendAndThePull() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try Data("not json".utf8).write(to: book.baseRevsURL)
+        XCTAssertThrowsError(try book.baseRevs())
+        try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T09:00:00.000Z")))
+        let api = client()
+        do { _ = try await api.sendPendingChanges(); XCTFail("must not send past unreadable notes") } catch {}
+        XCTAssertTrue(StaleMac.posted.isEmpty)
+        do { _ = try await api.pullBook(into: book); XCTFail("must not fold past unreadable notes") } catch {}
+        XCTAssertEqual(try local()?["notes"], .string("edit"), "the edit is still here")
+        // No file at all is nothing noted.
+        try FileManager.default.removeItem(at: book.baseRevsURL)
+        XCTAssertEqual(try book.baseRevs(), [:])
     }
 
     // MARK: - P2-1: a 2xx that is not the Mac's acknowledgement delivers nothing

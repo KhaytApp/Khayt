@@ -196,17 +196,17 @@ actor BookReader {
             merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
-            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
+            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
             // With no baseline every record looks edited: only the records
             // this phone noted as edited are counted (#2914 N1).
-            let only = Self.countable(baseline: baseline, held: book.baseRevs())
+            let only = Self.countable(baseline: baseline, held: try book.baseRevs())
             let lost: Set<String> = only?.isEmpty == true ? []
                 : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
             // A handover while the engine folded changes what must be kept:
             // measured again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
             if try book.swap(from: local, to: merged) {
-                book.writeBaseRevs(revs)
+                try book.writeBaseRevs(revs)
                 book.writeScope(scope)
                 try book.replaceBaseline(with: upstream)
                 return lost
@@ -716,10 +716,10 @@ actor BookReader {
         let mine = try book.read(), held = try ImportHold.read(book)
         let local = ImportHold.sendable(mine, baseline: baseline, held: held)
         let outbox = try await Self.outbox(engine(), local: local, server: baseline)
-        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
+        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
         // A held key's note is kept: it is not sent, but it is still this
         // phone's edit, made from that rev.
-        book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: book.baseRevs(),
+        try book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: try book.baseRevs(),
                                                    frozen: ImportHold.frozen(mine, held: held)))
         return (outbox, local, revs)
     }
@@ -756,7 +756,7 @@ actor BookReader {
     }
 
     func beforePull() throws -> BeforePull {
-        BeforePull(local: try book.read(), baseline: book.baseline() ?? [:], held: book.baseRevs())
+        BeforePull(local: try book.read(), baseline: book.baseline() ?? [:], held: try book.baseRevs())
     }
 
     /// `stale` is what the Mac named: each `collection/id`, and whether the
@@ -825,9 +825,9 @@ actor BookReader {
                 // resolved here lose theirs (their copy is the Mac's now, so a
                 // later edit is based on the Mac's rev). Review Dec 4, #3014;
                 // a key not resolved keeps its base (#3013 review).
-                var revs = book.baseRevs()
+                var revs = try book.baseRevs()
                 for key in resolved { revs[key] = nil }
-                book.writeBaseRevs(revs)
+                try book.writeBaseRevs(revs)
                 return dropped
             }
         }
