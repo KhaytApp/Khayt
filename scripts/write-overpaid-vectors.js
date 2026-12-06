@@ -68,8 +68,17 @@ function run(c) {
       r = PO.dismissMismatch(a, { key: st.key, amount: st.amount, paidIn: st.paidIn }, ctx);
       r = { ok: r.ok };
     } else if (st.step === 'manual') {
-      r = Pay.recordPayment(a, { amount: st.amount, method: 'cash', paidAt: '2026-11-03' }, Object.assign({}, ctx, st.refuseOverCap ? { refuseOverCap: true } : {}));
-      r = r.refused ? { refused: r.refused, cap: r.cap } : { ok: true };
+      // `keepExcess`: the sheet's "Record {cap} and keep {rest} as owed back" (keepExcessAsOwedBack), on a
+      // host that keeps overpaid money unless the story says `withoutFlag` (the Mac until its port).
+      const pay = Object.assign({ amount: st.amount, method: 'cash', paidAt: '2026-11-03' }, st.key ? { key: st.key } : {});
+      const flags = Object.assign({}, st.refuseOverCap ? { refuseOverCap: true } : {},
+        st.keepExcess ? { keepExcessAsOwedBack: true } : {}, st.keepExcess && !st.withoutFlag ? { overpaidWrites: true } : {});
+      r = Pay.recordPayment(a, pay, Object.assign({}, ctx, flags));
+      r = r.refused ? { refused: r.refused, cap: r.cap }
+        : Object.assign({ ok: true }, r.overpaid !== undefined ? { overpaid: r.overpaid } : {}, r.repeat ? { repeat: true, effects: r.effects.length } : {});
+    } else if (st.step === 'clear') {
+      r = Pay.clearPayment(a, ctx);
+      r = r.refused ? { refused: r.refused } : { ok: true };
     } else throw new Error('step ' + st.step);
     results.push(r);
     after.push({
@@ -204,6 +213,39 @@ const CASES = [
   { name: '11. MANUAL payment above the cap is REFUSED (refuseOverCap), not clamped; at the cap it is recorded',
     book: [job({ paidAmount: 0 })], steps: [{ step: 'manual', amount: 1200, refuseOverCap: true }, { step: 'manual', amount: 1150, refuseOverCap: true }],
     for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '30. KEEP THE EXCESS: 1200 typed on 1150 owed, "keep the rest as owed back": 1150 paid, 50 owed back; the SAME save again (same key) changes nothing and sends nothing',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s30' }, { step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s30' }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 }, journal: true },
+  { name: '30b. the box is the TOTAL: the sheet opened again (a new key) with 1200 is the same total, nothing more kept; 1250 keeps 50 more (100 owed back)',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s30b-1' }, { step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s30b-2' },
+      { step: 'manual', amount: 1250, refuseOverCap: true, keepExcess: true, key: 'manual:s30b-3' }],
+    for: { paid: 1150, overpaidIn: 100, overpaidRefunded: 0, owedBack: 100 } },
+  { name: '31. WITHOUT the option the sheet\'s 1200 is refused as before (over_owed); without a manual: key it is refused (no_key); nothing recorded',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true }, { step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true }, { step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'ref:x' }],
+    for: { paid: 0, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '32. the option WITHOUT the desktop\'s flag (the Mac until its port): refused as before, nothing recorded',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s32', withoutFlag: true }],
+    for: { paid: 0, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '33. PART-PAID first: 900 paid, 1200 typed with the option: 1150 paid, 50 owed back (the excess is over the bill, not over what was owing)',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s33' }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
+  { name: '34. CLEAR PAYMENT ("never received") takes the kept excess with it: nothing paid, nothing owed back',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s34' }, { step: 'clear' }],
+    for: { paid: 0, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '35. CLEAR PAYMENT after the kept excess was refunded: refused (undo the refund first), nothing changed',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s35' }, { step: 'refund', amount: 20 }, { step: 'clear' }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 20, owedBack: 30 } },
+  { name: '36. CLEAR PAYMENT leaves a PORTAL overpaid receipt alone: 900 typed, 300 online (50 over), cleared: the 50 is still owed back',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal(300, 'p36'), { step: 'clear' }],
+    for: { paid: 0, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
   { name: '11b. MANUAL without refuseOverCap (other callers): clamped as before, nothing owed back',
     book: [job({ paidAmount: 0 })], steps: [{ step: 'manual', amount: 1200 }],
     for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },

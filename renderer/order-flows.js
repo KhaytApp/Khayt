@@ -1428,9 +1428,33 @@ function openPaymentModal(orderId) {
     const m = P.manualCap(order, { settings, orders: printLog });
     const over = !order.voidedAt && !order.creditedAt && draft.paidAmount - m.paidBefore > m.owedNow + 0.0005;
     box.hidden = !over;
-    if (over) box.innerHTML = `<b>${escapeHtml(t('pay.over_owed_head', { cap: fmtPay(m.cap) }))}</b><span>${escapeHtml(t('pay.over_owed_sub', { cap: fmtPay(m.cap) }))}</span>`;
+    if (over) {
+      // What is typed above the cap AND above what this sheet already kept as owed back (the lib's rule).
+      const kept = keptOwedBack();
+      const rest = Math.round((draft.paidAmount - m.cap - kept) * 1000) / 1000;
+      box.innerHTML = `<b>${escapeHtml(t('pay.over_owed_head', { cap: fmtPay(m.cap) }))}</b>`
+        + `<span>${escapeHtml(t('pay.over_owed_sub', { cap: fmtPay(m.cap) }))}</span>`
+        // The second way out (Dev Hub, Dec 7): record the cap and keep the rest as owed back, to refund
+        // or carry from the job page. Only when there IS something new to keep.
+        + (rest > 0.0005 ? `<button type="button" class="btn small" id="_payKeepExcess" style="margin-top:8px;align-self:flex-start;">${escapeHtml(t('pay.keep_excess', { cap: fmtPay(m.cap), rest: fmtPay(rest) }))}</button>` : '');
+      box.querySelector('#_payKeepExcess')?.addEventListener('click', (e) => {
+        // Through the sheet's own Save, which allows one save at a time.
+        e.currentTarget.disabled = true;
+        draft.keepExcess = true;
+        if (save) { save.disabled = false; save.click(); }
+      });
+    }
     if (save) save.disabled = over;
   }
+  /** What this sheet has already kept above the bill on this job (`manual:` overpaid receipts). */
+  function keptOwedBack() {
+    const op = order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    return (op && Array.isArray(op.receipts) ? op.receipts : [])
+      .filter((r) => r && String(r.key || '').startsWith('manual:'))
+      .reduce((sum, r) => sum + (+r.amount || 0), 0);
+  }
+  // ONE key for this sheet: saving it twice keeps the excess once (the lib dedupes on it).
+  const sheetKey = 'manual:' + ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   openFormModal({
     title: t('pay.modal_title'),
@@ -1445,6 +1469,7 @@ function openPaymentModal(orderId) {
             // The field is the TOTAL paid. Above what is owed it is never cut in silence (Figma 223:175):
             // the box keeps what was typed, says the figure owed, and Save waits until it is within.
             draft.paidAmount = Math.max(0, rawVal);
+            draft.keepExcess = false;   // a new figure is asked about again
             showOver(modal);
           } else {
             draft[input.dataset.f] = rawVal;
@@ -1475,7 +1500,7 @@ function openPaymentModal(orderId) {
         }
       });
     },
-    async onSave() {
+    async onSave(modal) {
       // The status is DERIVED, by the same rule every report reads it with.
       // This used to work it out inline from gift cards alone, so a payment on
       // an order that had been part-credited was written as partial and read
@@ -1484,13 +1509,20 @@ function openPaymentModal(orderId) {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
         paidAt: draft.paidAt,
+        key: sheetKey,
         // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
-        // less what a carry covers.
-      }, { today: localDateStr(), settings, orders: printLog, refuseOverCap: true });
-      if (out.refused === 'over_owed') {
+        // less what a carry covers. The sheet's second button asks to keep the rest as owed back
+        // (keepExcessAsOwedBack, Dec 7); this app keeps overpaid money (overpaidWrites).
+      }, { today: localDateStr(), settings, orders: printLog, refuseOverCap: true,
+        keepExcessAsOwedBack: draft.keepExcess === true, overpaidWrites: true });
+      if (out.refused === 'over_owed' || out.refused === 'no_key') {
+        draft.keepExcess = false;
         toast(t('pay.over_owed', { cap: fmtPay(out.cap) }), 'error', 12000);
+        showOver(modal);
         return false;
       }
+      if (out.repeat) return true;   // the same save again: nothing changed, nothing to send
+      if (out.overpaid > 0) toast(t('pay.kept_owed_back', { amount: fmtPay(out.overpaid) }), 'success', 10000);
       runPaymentEffects(order, out.effects);
       // Refused (below what the job's payment plan recorded): nothing changed,
       // the toast says why, and the dialog stays open to correct the figure.
@@ -1502,7 +1534,8 @@ function openPaymentModal(orderId) {
 function clearPayment(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
-  runPaymentEffects(order, PaymentRules().clearPayment(order).effects);
+  // The book, so an excess this job kept as owed back is checked against refunds and carries (lib rule).
+  runPaymentEffects(order, PaymentRules().clearPayment(order, { settings, orders: printLog }).effects);
 }
 
 /** The payment rules, however this file happens to be loaded. */
