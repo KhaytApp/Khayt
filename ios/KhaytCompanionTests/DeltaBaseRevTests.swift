@@ -95,7 +95,7 @@ final class DeltaBaseRevTests: XCTestCase {
         let first = try XCTUnwrap(snapshot)
         XCTAssertEqual(first.baseRevs["printLog/J-1"], 7)
         try book.markSynced(first.book)
-        XCTAssertEqual(book.baseRevs(), [:])
+        XCTAssertEqual(try book.baseRevs(), [:])
 
         try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("done") }
         guard case .number(let sentRev)? = { () -> JSONValue? in
@@ -115,7 +115,7 @@ final class DeltaBaseRevTests: XCTestCase {
         try book.replace(with: pulled(job(rev: 7)), scope: nil)
         try book.updateRecord(collection: "printLog", id: "J-1") { $0["status"] = .string("qc") }
         _ = try await reader.pendingChanges()
-        XCTAssertFalse(book.baseRevs().isEmpty)
+        XCTAssertFalse(try book.baseRevs().isEmpty)
         book.forget()
         XCTAssertFalse(FileManager.default.fileExists(atPath: book.baseRevsURL.path))
     }

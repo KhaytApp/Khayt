@@ -1980,3 +1980,4 @@
 "sameshop.counts" = "等待中：%1$d 项待发送，%2$d 项在店主处。只有当这台 Mac 管理同一家店时才会发送给它。";
 "sameshop.other" = "如果是另一家店，请取消，并配对那家店的 Mac 或退出登录。";
 "sameshop.confirm" = "这是同一家店";
+"sync.notes_recovered" = "此 iPhone 无法读取其同步记录，因此你未发送的更改（%d）正等待店主在 Mac 上检查。不会丢失任何内容。";

@@ -549,6 +549,14 @@ final class KhaytAPIClient: ObservableObject {
     }
     func dismissNotKept() { notKeptCount = 0; notKeptNames = []; notKeptNamesShop = "" }
 
+    /// Edits this phone handed to the Mac to check because its sync notes
+    /// could not be read (Dev Hub review of #3089): said until dismissed.
+    @Published private(set) var syncNotesRecovered = 0
+    var syncNotesRecoveredLine: String? {
+        syncNotesRecovered > 0 ? L10n.format("sync.notes_recovered", syncNotesRecovered) : nil
+    }
+    func dismissSyncNotesRecovered() { book?.dismissSyncNotesRecovered(); syncNotesRecovered = 0 }
+
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
         let route: Route
@@ -2044,6 +2052,15 @@ final class KhaytAPIClient: ObservableObject {
     /// How many edits are waiting to reach the Mac, for a screen that says so.
     func refreshPendingCount() async {
         guard let reader else { return }
+        let recoveredBefore = book?.syncNotesRecovered ?? 0
+        // After the snapshot below, which heals a corrupt notes file first,
+        // handing its edits to the owner: posted to the Mac now.
+        defer {
+            if let book {
+                syncNotesRecovered = book.syncNotesRecovered
+                if syncNotesRecovered > recoveredBefore { Task { await settleWithOwner() } }
+            }
+        }
         // A failed read is not an empty outbox: the last count stands, so a
         // background refresh is not withdrawn over it (#2942 read, N4).
         let outbox: KhaytEngine.Outbox?
