@@ -1088,7 +1088,7 @@ async function loadAll() {
    * the changed records are stamped and pushed like any other edit. */
   try {
     if (typeof KhaytSplitOrder !== 'undefined' && typeof printLog !== 'undefined') {
-      const r = KhaytSplitOrder.migrateSplitDeposits(printLog, settings);
+      const r = KhaytSplitOrder.migrateSplitDeposits(printLog);
       if (r.migrated) {
         console.warn(`[split] moved ${r.moved} of deposits onto the sub-orders of ${r.migrated} split job(s)`);
         if (typeof toast === 'function') {
