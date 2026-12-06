@@ -17365,10 +17365,14 @@ public actor KhaytEngine {
     public func recordPayment(order: JSONValue, amount: Double, method: String,
                               paidAt: String, today: String,
                               settings: [String: JSONValue] = [:],
-                              received: Bool = false, orders: [JSONValue] = []) throws -> PaymentRecorded {
+                              received: Bool = false, orders: [JSONValue] = [],
+                              refuseOverCap: Bool = false) throws -> PaymentRecorded {
+        // `refuseOverCap`: a payment TYPED BY HAND above what is owed is refused
+        // (`over_owed`, with the cap), as the desktop's Record payment sheet
+        // does (#3055). Money a provider confirmed is never refused for it.
         try runtime.call2(PAYMENT_SCRIPT,
                           [order, .number(amount), .string(method), .string(paidAt), .string(today),
-                           .object(settings), .bool(received), .array(orders)],
+                           .object(settings), .bool(received), .array(orders), .bool(refuseOverCap)],
                           as: PaymentRecorded.self)
     }
 
@@ -18237,7 +18241,7 @@ private let PAYMENT_SCRIPT = """
   var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
                                           { today: today, settings: settings, received: ARG6 === true,
                                             // The book: a carry onto this job counts as paid (#2981).
-                                            orders: book });
+                                            orders: book, refuseOverCap: ARG8 === true });
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -18259,6 +18263,7 @@ private let PAYMENT_SCRIPT = """
     refused: r.refused || null,
     refusedKey: said ? said.key : null,
     floor: typeof r.floor === 'number' && isFinite(r.floor) ? r.floor : null,
+    cap: typeof r.cap === 'number' && isFinite(r.cap) ? r.cap : null,
     paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
   };
 })()
