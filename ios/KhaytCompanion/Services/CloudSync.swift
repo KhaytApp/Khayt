@@ -205,6 +205,8 @@ struct CloudSync {
 
     func pull(_ session: CloudSession, now: Date = Date()) async throws -> (CloudSession, Pulled) {
         var s = session
+        // A killed pull settled, a corrupt notes file put right (#3089 review).
+        if book.exists { try await BookReader(book: book).healSyncNotes() }
         // A phone with no library copy yet takes the whole book once, which is
         // the only pull that carries all of `printFiles`. So does one whose
         // scope predates the cut's day and meter snapshot (`scopeIsCurrent`):
@@ -338,10 +340,11 @@ struct CloudSync {
             // A change carries the whole record, file paths and all: off again.
             // A handover meanwhile: folded again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
-            if try book.swap(from: local, to: BookScope.trimmed(kept)) {
-                try book.writeBaseRevs(try book.baseRevs().merging(notes) { held, _ in held })
-                // …and into the baseline, so none of it reads as pending.
-                if let seen { try book.replaceBaseline(with: seen) }
+            // The notes and the baseline (the cloud's changes folded in, so
+            // none of them reads as pending) FIRST, then the book, kill-safe
+            // (sync audit P2-4, Dev Hub review of #3089, 3).
+            if try book.swapWithBaseline(from: local, to: BookScope.trimmed(kept), baseline: seen,
+                                         notes: try book.baseRevs().merging(notes) { held, _ in held }) {
                 folded = attempt; lost = replaced; break
             }
         }

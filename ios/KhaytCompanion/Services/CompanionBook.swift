@@ -233,7 +233,7 @@ struct CompanionBook {
     /// `inSharedContainer`. Spelled out on every write, not left to the
     /// folder, because a baseline that is unreadable when the book is not is
     /// exactly the bug `readBaseline` describes.
-    private static let baselineProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
+    static let baselineProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
 
     // MARK: - The rev each unsent edit started from
 
@@ -259,14 +259,30 @@ struct CompanionBook {
     /// that is there and cannot be read is NOT. Read as empty, every edit's
     /// base would be taken from the baseline's newer rev, and a stale edit
     /// would pass the Mac's check and replace what the Mac changed. So it
-    /// throws, and the send, pull or fold that asked stops instead.
+    /// throws, and the send, pull or fold that asked stops instead, until
+    /// `BookReader.healSyncNotes` puts a corrupt file right (a locked phone's
+    /// file is left alone: it reads again once unlocked).
     func baseRevs() throws -> [String: Double] {
-        guard FileManager.default.fileExists(atPath: baseRevsURL.path) else { return [:] }
-        guard let data = try? Data(contentsOf: baseRevsURL),
-              let held = try? JSONDecoder().decode([String: Double].self, from: data) else {
-            throw Failure.baseRevsUnreadable
+        switch baseRevsState {
+        case .absent: return [:]
+        case .held(let held): return held
+        case .locked, .corrupt: throw Failure.baseRevsUnreadable
         }
-        return held
+    }
+
+    enum BaseRevsState: Equatable {
+        case absent, held([String: Double])
+        /// There, but not readable now: a phone still locked since it started.
+        case locked
+        /// Read, but not notes: corrupt, and never readable again as it is.
+        case corrupt
+    }
+
+    var baseRevsState: BaseRevsState {
+        guard FileManager.default.fileExists(atPath: baseRevsURL.path) else { return .absent }
+        guard let data = try? Data(contentsOf: baseRevsURL) else { return .locked }
+        guard let held = try? JSONDecoder().decode([String: Double].self, from: data) else { return .corrupt }
+        return .held(held)
     }
 
     /// Written or it throws: a note silently not written is a base lost.
@@ -656,6 +672,12 @@ struct CompanionBook {
             try? FileManager.default.removeItem(at: scopeURL)
             try? FileManager.default.removeItem(at: macHoursURL)
             try? FileManager.default.removeItem(at: baseRevsURL)
+            try? FileManager.default.removeItem(at: syncNotesRecoveredURL)
+            try? FileManager.default.removeItem(at: adoptMarkerURL)
+            for aside in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+            where aside.lastPathComponent.hasPrefix("book-base-revs.unreadable-") {
+                try? FileManager.default.removeItem(at: aside)
+            }
             // Edits handed to the owner (item 12): Sign out and Unpair are
             // confirmed with them counted (`SettingsView`), so they go too.
             try? FileManager.default.removeItem(at: ImportHold.url(self))

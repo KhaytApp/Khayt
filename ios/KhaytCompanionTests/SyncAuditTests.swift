@@ -308,20 +308,82 @@ final class SyncAuditTests: XCTestCase {
     /// Notes that are there but unreadable are not "nothing noted": read as
     /// empty, an edit's base would be the baseline's newer rev and a stale
     /// edit would pass the Mac's check. Nothing is sent or folded instead.
-    func testUnreadableBaseRevNotesStopTheSendAndThePull() async throws {
+    /// A corrupt notes file (Dev Hub review of #3089, 1) is not a silent
+    /// strand: it is moved aside, every pending edit is noted one rev below
+    /// the baseline (stale, never sent as fresh), the shop is told, and sync
+    /// goes on. The Mac then refuses the edit stale, its copy is kept, and the
+    /// loss is named.
+    func testACorruptNotesFileIsPutRightWithEveryEditStale() async throws {
         try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
         try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
         try Data("not json".utf8).write(to: book.baseRevsURL)
-        XCTAssertThrowsError(try book.baseRevs())
-        try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T09:00:00.000Z")))
+        XCTAssertEqual(book.baseRevsState, .corrupt)
+        XCTAssertThrowsError(try book.baseRevs(), "fails closed until healed")
         let api = client()
-        do { _ = try await api.sendPendingChanges(); XCTFail("must not send past unreadable notes") } catch {}
-        XCTAssertTrue(StaleMac.posted.isEmpty)
-        do { _ = try await api.pullBook(into: book); XCTFail("must not fold past unreadable notes") } catch {}
-        XCTAssertEqual(try local()?["notes"], .string("edit"), "the edit is still here")
+        await api.refreshPendingCount()
+        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 3, "one below the baseline's rev 4: stale")
+        XCTAssertEqual(api.pendingCount, 1, "the edit is still here, counted")
+        XCTAssertEqual(api.syncNotesRecovered, 1)
+        XCTAssertEqual(api.syncNotesRecoveredLine, L10n.format("sync.notes_recovered", 1), "the shop is told")
+        let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("book-base-revs.unreadable-") }
+        XCTAssertEqual(aside.count, 1, "the bad file kept aside")
+        // Sent with the stale base: the Mac refuses it, its copy is taken, the loss named.
+        try macHolds(shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")))
+        StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":3,"rev":4}]}"#)]
+        _ = try? await api.sendPendingChanges()
+        XCTAssertTrue(StaleMac.posted.first?.contains("\"baseRev\":3") ?? false, "never sent as fresh")
+        XCTAssertNotNil(api.notKeptOnMac, "the loss is named")
+        api.dismissSyncNotesRecovered()
+        XCTAssertNil(api.syncNotesRecoveredLine)
         // No file at all is nothing noted.
-        try FileManager.default.removeItem(at: book.baseRevsURL)
+        try? FileManager.default.removeItem(at: book.baseRevsURL)
         XCTAssertEqual(try book.baseRevs(), [:])
+    }
+
+    // MARK: - P2-4: a pull killed between the baseline and the book
+
+    /// A kill after the new baseline but before the book: the previous
+    /// baseline and notes come back at the next sync (review of #3089, 2).
+    func testAKilledPullPutsTheBaselineBack() throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.writeBaseRevs(["printLog/J-1": 4])
+        let local = try book.read(), oldBaseline = try XCTUnwrap(book.baseline())
+        let upstream = shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T11:00:00.000Z"))
+        // Armed, then killed before the swap: simulated by arming with a book
+        // the swap never writes.
+        XCTAssertFalse(try book.swapWithBaseline(from: ["other": .null], to: upstream, baseline: upstream, notes: [:]))
+        XCTAssertEqual(book.baseline(), oldBaseline, "a swap that did not land puts it back")
+        try simulateKill(armedFor: upstream, baseline: upstream)
+        XCTAssertTrue(try book.settleInterruptedSwap(), "settled at the next sync")
+        XCTAssertEqual(book.baseline(), oldBaseline)
+        XCTAssertEqual(try book.baseRevs(), ["printLog/J-1": 4])
+        XCTAssertEqual(try book.read(), local)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: book.adoptMarkerURL.path))
+    }
+
+    /// A kill after the book landed, before the marker went: kept as it is.
+    func testAKillAfterTheSwapKeepsTheNewBaseline() throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        let upstream = shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T11:00:00.000Z"))
+        try simulateKill(armedFor: upstream, baseline: upstream)
+        XCTAssertTrue(try book.swap(from: try book.read(), to: upstream))
+        XCTAssertFalse(try book.settleInterruptedSwap())
+        XCTAssertEqual(book.baseline(), upstream)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: book.adoptMarkerURL.path))
+    }
+
+    /// The marker a kill would leave: the previous files kept, the expected
+    /// book's hash, then the new notes and baseline written — and no swap.
+    private func simulateKill(armedFor merged: [String: JSONValue], baseline next: [String: JSONValue]) throws {
+        let m = book.adoptMarkerURL
+        try FileManager.default.createDirectory(at: m, withIntermediateDirectories: true)
+        try Data(contentsOf: book.baselineURL).write(to: m.appending(path: "baseline.prev"))
+        if FileManager.default.fileExists(atPath: book.baseRevsURL.path) {
+            try Data(contentsOf: book.baseRevsURL).write(to: m.appending(path: "revs.prev"))
+        }
+        try Data(try CompanionBook.digest(merged).utf8).write(to: m.appending(path: "expected.sha256"))
+        try book.writeBaseRevs([:])
+        try book.replaceBaseline(with: next)
     }
 
     // MARK: - P2-1: a 2xx that is not the Mac's acknowledgement delivers nothing

@@ -1980,3 +1980,4 @@
 "sameshop.counts" = "Bekleyen: gönderilecek %1$d, sahipte %2$d. Yalnızca aynı atölyeyi tutuyorsa bu Mac’e gider.";
 "sameshop.other" = "Başka bir atölyeyse İptal’e dokunun ve o atölyenin Mac’i ile eşleştirin ya da oturumu kapatın.";
 "sameshop.confirm" = "Bu aynı atölye";
+"sync.notes_recovered" = "Bu iPhone eşzamanlama notlarını okuyamadı; bu yüzden gönderilmemiş değişiklikleriniz (%d) yerine eşzamanlanmış kopya korunuyor. Korunmayan her değişiklik adıyla gösterilir, böylece yeniden yapabilirsiniz.";

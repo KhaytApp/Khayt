@@ -167,19 +167,12 @@ actor BookReader {
             try book.replace(with: upstream, scope: scope)
             return []
         }
+        try await healSyncNotes()
         let baseline: [String: JSONValue]
-        var hadBaseline = true
         switch book.readBaseline() {
         case .held(let held): baseline = held
         case .unreadable: throw CompanionBook.Failure.baselineUnreadable
-        case .absent: baseline = [:]; hadBaseline = false
-        }
-        /// The baseline as it was, put back: removed if there was none.
-        func restoreBaseline() throws {
-            if hadBaseline { try book.replaceBaseline(with: baseline) }
-            else if FileManager.default.fileExists(atPath: book.baselineURL.path) {
-                try FileManager.default.removeItem(at: book.baselineURL)
-            }
+        case .absent: baseline = [:]
         }
         // Measured and folded from a snapshot, then swapped in only if nothing
         // was written here meanwhile — an edit made during the await would
@@ -214,25 +207,12 @@ actor BookReader {
             // measured again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
             // The notes and the baseline FIRST, then the book (sync audit
-            // P2-4). Swapped first, a baseline write that then failed left the
-            // Mac's copies reading as this phone's own edits (sent back) and
-            // the losses unsaid. So they are written first and put back if
-            // the swap does not happen.
-            let oldRevs = try book.baseRevs()
-            try book.writeBaseRevs(revs)
-            try book.replaceBaseline(with: upstream)
-            let swapped: Bool
-            do { swapped = try book.swap(from: local, to: merged) } catch {
-                try? restoreBaseline()
-                try? book.writeBaseRevs(oldRevs)
-                throw error
-            }
-            if swapped {
+            // P2-4), kill-safe: put back if the swap does not land, and at the
+            // next sync if the process dies between (`swapWithBaseline`).
+            if try book.swapWithBaseline(from: local, to: merged, baseline: upstream, notes: revs) {
                 book.writeScope(scope)
                 return lost
             }
-            try restoreBaseline()
-            try book.writeBaseRevs(oldRevs)
         }
         throw CompanionBook.Failure.busy
     }
@@ -723,6 +703,29 @@ actor BookReader {
     ///
     /// Returns nil when there is no baseline: a phone that has never been given
     /// the book has not changed anything, and has nothing to say.
+    /// Before any sync reads the notes or the baseline (Dev Hub review of
+    /// #3089): a pull a kill cut short is settled, and a corrupt notes file
+    /// is put right with every pending edit judged stale, never sent as fresh
+    /// (`CompanionBook.replaceCorruptBaseRevs`). Returns how many edits were
+    /// handed to the Mac to check, nil when the notes were fine.
+    @discardableResult
+    func healSyncNotes(now: Date = Date()) async throws -> Int? {
+        // No book: nothing to settle or put right (and the gate would refuse).
+        guard book.exists else { return nil }
+        try book.settleInterruptedSwap()
+        guard book.baseRevsState == .corrupt else { return nil }
+        let baseline: [String: JSONValue]
+        switch book.readBaseline() {
+        case .held(let held): baseline = held
+        case .unreadable: throw CompanionBook.Failure.baselineUnreadable
+        case .absent: baseline = [:]
+        }
+        // Every edit, held for the owner or not: noted stale is the careful side.
+        let outbox = try await Self.outbox(engine(), local: try book.read(), server: baseline)
+        let notes = CompanionBook.everyEditStale(Self.sentKeys(of: outbox), baseline: baseline)
+        return try book.replaceCorruptBaseRevs(with: notes, now: now)
+    }
+
     func pendingChanges() async throws -> KhaytEngine.Outbox? {
         try await pendingSnapshot()?.outbox
     }
@@ -732,6 +735,7 @@ actor BookReader {
     /// anything written here while the send was in flight stays pending.
     func pendingSnapshot() async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
                                              baseRevs: [String: Double])? {
+        try await healSyncNotes()
         guard let baseline = book.baseline() else { return nil }
         // Held for the owner (item 12): measured as the baseline has them, so
         // they are never sent and `markSynced` never moves past them.
