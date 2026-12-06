@@ -1,0 +1,1 @@
+- **Docs:** weekly competitive review, 2026-12-06.
