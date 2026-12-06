@@ -211,9 +211,12 @@ try {
           if (ok !== 'ok') notes.push(`${lang}/${slot.key}: ${ok}`);
           await shootPrinted(page, slot, lang);
         } else if (slot.key === 'credit-note') {
+          // Issued for the picture, then UNDONE (the job put back as it was, the shop's counter too),
+          // so every language's shots, the VAT figures included, are of the same book.
           const ok = await page.evaluate(() => {
             const o = printLog.filter((x) => x && x.status === 'completed' && +x.price > 0)[1];
             if (!o || typeof generateCreditNote !== 'function') return 'no job to credit';
+            window.__helpShotUndo = { id: o.id, job: JSON.parse(JSON.stringify(o)), next: settings.cnNumNext, year: settings.cnNumYear };
             generateCreditNote(o, Math.round(+o.price * 0.25), settings.lang === 'ar' ? 'قطعة وصلت مخدوشة' : 'One part arrived scratched');
             return 'ok';
           });
@@ -221,6 +224,16 @@ try {
           await page.waitForTimeout(400);
           await page.evaluate(() => { document.querySelector('#modalMount')?.replaceChildren(); });
           await shootPrinted(page, slot, lang);
+          await page.evaluate(() => {
+            const u = window.__helpShotUndo;
+            if (!u) return;
+            const i = printLog.findIndex((x) => x && x.id === u.id);
+            if (i !== -1) printLog[i] = u.job;
+            settings.cnNumNext = u.next;
+            settings.cnNumYear = u.year;
+            delete window.__helpShotUndo;
+            try { saveAll(); } catch (e) { /* the throwaway profile */ }
+          });
         } else if (slot.key === 'vat-return-figures') {
           const html = await page.evaluate(() => {
             const year = new Date().getFullYear();
