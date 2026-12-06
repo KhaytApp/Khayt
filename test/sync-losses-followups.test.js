@@ -277,3 +277,66 @@ test('two pulls left pending (an unchanged merge commits nothing): a discard goe
     assert.equal(b.serverRev(), 1, 'back to the last view a saved book took, so nothing is skipped');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+/** A delta-capable server: a base blob plus an ordered chain; ?since= answers the newer deltas only. */
+function chainServer(store) {
+  let base = { rev: 1, ciphertext: sc.encryptStore(store, dek) };
+  let chain = [];
+  const head = () => (chain.length ? chain[chain.length - 1].rev : base.rev);
+  return {
+    peerBlob(s) { base = { rev: head() + 1, ciphertext: sc.encryptStore(s, dek) }; chain = []; },
+    async handle({ method, path: p, body }) {
+      const [route, q] = String(p).split('?');
+      if (/\/deltas$/.test(route) && method === 'POST') {
+        if ((body.baseRev | 0) !== head()) return { status: 409, body: { rev: head() } };
+        chain.push({ rev: head() + 1, ciphertext: body.ciphertext });
+        return { status: 200, body: { rev: head(), deltaCount: chain.length } };
+      }
+      if (method === 'GET') {
+        const since = new URLSearchParams(q || '').get('since');
+        const s = since === null ? null : Number(since);
+        const out = { rev: head(), deltas: chain.filter((d) => d.rev > (s || 0)) };
+        if (s === null || s < base.rev) out.ciphertext = base.ciphertext;
+        return { status: 200, body: out };
+      }
+      return { status: 405 };
+    },
+  };
+}
+
+test('RE-CHECK REPRO: a push while a pulled copy is NOT merged (Restore dialog open) does not keep that copy as the view', async () => {
+  const dir = tmp('dialog');
+  try {
+    const server = chainServer({ clients: [{ id: 'c1', rev: 1, name: 'A' }, { id: 'c2', rev: 1, name: 'B' }] });
+    const b = createCloudBackend({
+      transport: (req) => server.handle(req), crypto: sc, shopId: 'S1', getDek: () => dek, sync: engine(), deltaWrites: true,
+      viewCache: createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek }), getLocalSnapshot: () => null,
+    });
+    b.commitView((await b.pull()).pullId);                                       // rev 1, kept
+    server.peerBlob({ clients: [{ id: 'c1', rev: 5, name: 'A, elsewhere' }, { id: 'c2', rev: 1, name: 'B' }] });
+    await b.pull();                                                              // Restore pulled c1@5 ... the dialog stays open
+    // ... and an unrelated edit of c2 is pushed in the background, from the book that still has c1@1.
+    const r = await b.push({ clients: [{ id: 'c1', rev: 1, name: 'A' }, { id: 'c2', rev: 2, name: 'B, edited here' }], tombstones: [] });
+    assert.equal(r.conflict, false);
+    const vc = createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek });
+    assert.equal(vc.load().rev, 1, 'the view ahead of the book is not kept');
+    const bl = vc.loadBaseline();
+    assert.equal(bl['clients:c2'], 2, 'what the push sent is in the baseline');
+    assert.notEqual(bl['clients:c1'], 5, 'c1 is not marked as the server\'s rev 5: the book never took it');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('an unchanged merge then a push with nothing to send keeps the view (an idle device does not re-pull every launch)', async () => {
+  const dir = tmp('idle');
+  try {
+    const server = chainServer({ clients: [{ id: 'c1', rev: 1 }] });
+    const b = createCloudBackend({
+      transport: (req) => server.handle(req), crypto: sc, shopId: 'S1', getDek: () => dek, sync: engine(), deltaWrites: true,
+      viewCache: createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek }), getLocalSnapshot: () => null,
+    });
+    await b.pull();                                                              // merged unchanged: never committed
+    const r = await b.push({ clients: [{ id: 'c1', rev: 1 }], tombstones: [] });
+    assert.equal(r.noop, true);
+    assert.equal(createViewCache({ dir, shopId: 'S1', crypto: sc, getDek: () => dek }).load().rev, 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
