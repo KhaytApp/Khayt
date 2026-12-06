@@ -1,4 +1,5 @@
 import Foundation
+import KhaytCore
 
 struct ShopStatus: Codable, Sendable {
     let queued: Int
@@ -477,11 +478,20 @@ struct InventorySpool: Codable, Identifiable, Sendable {
     /// pair of names for the same two facts, `weightTotal` and
     /// `weightRemaining`, so both spellings are read here.
     var initialWeight: Double?
+    /// The spool's own low mark, as the book holds it (a number, or a numeral
+    /// string, or absent): `lib/inventory-units.js lowThreshold` reads it first.
+    var reorderPoint: JSONValue?
+    /// `g` (default), `ml` or `sheet`: each has its own default low mark.
+    var unit: String?
+    /// The shop's `settings.lowStockThreshold` (grams), set by whoever read
+    /// the book (`BookReader.inventory`); not stored with the spool.
+    var shopLowThreshold: JSONValue?
 
     enum CodingKeys: String, CodingKey {
         case id, material, brand, color, weight, remaining, cost, purchasedAt, addedAt
         case materialType, lot, sku, barcode, printTemp, bedTemp
         case weightRemaining, weightTotal, spoolWeight
+        case reorderPoint, unit
     }
 
     /// What is left on the spool.
@@ -519,6 +529,8 @@ struct InventorySpool: Codable, Identifiable, Sendable {
             ?? c.decodeIfPresent(Double.self, forKey: .weightTotal)
         initialWeight = try c.decodeIfPresent(Double.self, forKey: .weightTotal)
             ?? c.decodeIfPresent(Double.self, forKey: .spoolWeight)
+        reorderPoint = try? c.decodeIfPresent(JSONValue.self, forKey: .reorderPoint)
+        unit = try? c.decodeIfPresent(String.self, forKey: .unit)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -538,6 +550,8 @@ struct InventorySpool: Codable, Identifiable, Sendable {
         try c.encodeIfPresent(barcode, forKey: .barcode)
         try c.encodeIfPresent(printTemp, forKey: .printTemp)
         try c.encodeIfPresent(bedTemp, forKey: .bedTemp)
+        try c.encodeIfPresent(reorderPoint, forKey: .reorderPoint)
+        try c.encodeIfPresent(unit, forKey: .unit)
     }
 
     var displayLabel: String {
@@ -559,9 +573,18 @@ struct InventorySpool: Codable, Identifiable, Sendable {
         return c
     }
 
+    /// Low by the shared rule (`lib/inventory-units.js`, as the Mac and the
+    /// desktop judge it; `ReorderRules.isLowStock`): what is left at or under
+    /// the spool's reorder point, else the shop's threshold (grams), else the
+    /// unit's default (200 g, 150 ml, 2 sheets). It was a fixed 200 g here,
+    /// whatever the spool's own reorder point said.
     var isLowStock: Bool {
-        let grams = remaining ?? weight ?? 0
-        return grams > 0 && grams <= 200
+        var item: [String: JSONValue] = ["weight": .number(remainingGrams ?? 0)]
+        if let reorderPoint { item["reorderPoint"] = reorderPoint }
+        if let unit { item["unit"] = .string(unit) }
+        var settings: [String: JSONValue] = [:]
+        if let shopLowThreshold { settings["lowStockThreshold"] = shopLowThreshold }
+        return ReorderRules.isLowStock(item, settings: settings)
     }
 
     var hasOptionalMeta: Bool {
