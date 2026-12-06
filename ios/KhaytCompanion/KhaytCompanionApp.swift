@@ -136,6 +136,19 @@ struct KhaytCompanionApp: App {
             settings.host = "192.168.1.42"
             settings.needsPairAgain = true
         }
+        // `-KhaytImportShot waiting|decided|other` (with the sample shop): the
+        // item-12 strips, edits with the owner (frames 339:3, 339:21, 339:40).
+        if let shot = defaults.string(forKey: "KhaytImportShot") {
+            settings.isSampleShop = false
+            settings.host = "192.168.1.42"
+            KhaytAPIClient.debugImportShot = true
+            switch shot {
+            case "decided":
+                api.ownerDecided = L10n.format("import.decided.some", 3, 1, "Sara’s lamp shade")
+            case "other": api.heldForAnotherMac = 4
+            default: api.heldForOwnerCount = 4
+            }
+        }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
         if let role = defaults.string(forKey: "KhaytRole"), DeviceRole.ladder.contains(role) {

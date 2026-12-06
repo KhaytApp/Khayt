@@ -1,0 +1,1 @@
+- Customer portal: when a customer's page can't be updated, Khayt tries again with a growing wait instead of every few minutes, and if Khayt Cloud keeps refusing it, the job page says the customer's page wasn't updated so you can publish it again. A voided quote no longer asks for its deposit, even before it has a price.

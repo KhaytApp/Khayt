@@ -1952,3 +1952,19 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "Bunu yalnızca sahibin telefonu yapabilir: Mac bunu yalnızca oradan alır ya da Mac’te yapın. Hiçbir şey değişmedi.";
+
+/* Item 12: edits handed to the owner */
+"import.waiting.line" = "Hangilerinin kalacağına sahip karar verir. O zamana kadar bu iPhone’da kalırlar.";
+"import.decided.some" = "Sahip değişikliklerinden %1$d tanesini tuttu, %2$d tanesini tutmadı: %3$@. Bu iPhone artık Mac’teki kopyayı gösteriyor.";
+"import.other_mac.line" = "Bu iPhone artık farklı bir Mac ile eşli. Bunları onun sahibine gönderelim mi?";
+"import.send" = "Gönder";
+"import.waiting.unconfirmed" = "Bu iPhone Mac’i doğrulamayı bekliyor. O zamana kadar hiçbir şey gönderilmez.";
+"cloud.waiting_for_mac.line" = "Khayt Cloud’dakinden daha eski bir kopya üzerinde yapıldılar. Bu iPhone Mac’e ulaştığında Mac bunları kontrol eder.";
+"expense.refused.bad_date" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
+"exp.date.label" = "Fiş tarihi";
+"exp.date.not_real" = "Bu tarih gerçek bir gün değil. Fişin tarihini seçin.";
+"exp.date.choose" = "Tarihi seç";
+"exp.date.use" = "Bu tarihi kullan";
+"exp.date.future" = "Bu tarih gelecekte. Fişin tarihini seçin.";
+"expense.refused.future_date" = "Bu tarih gelecekte. Fişin tarihini seçin. Hiçbir şey kaydedilmedi.";
+"expense.check_unreadable" = "Bu iPhone bu gideri kontrol etmek için atölyenin kopyasını okuyamadı. Hiçbir şey gönderilmedi; gideriniz hâlâ burada.";

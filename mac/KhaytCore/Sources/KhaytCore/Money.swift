@@ -488,13 +488,20 @@ public struct PortalRefresh: Decodable, Sendable, Equatable {
     /// beside the payload so the server can email the customer their link
     /// once. Nil for a job that did not come from a request.
     public let intakeId: String?
+    /// What the customer is asked to pay now (`lib/portal-refresh.js dueFor`):
+    /// `{kind, minor, code}`, sent TOP LEVEL beside `customerEmail`, never in
+    /// the public payload. Nil when nothing is asked. The cloud CLEARS a `due`
+    /// a publish leaves out (#245), so a bridge that dropped it switched off
+    /// the shop's payment matching on every Mac publish (#85).
+    public let due: JSONValue?
 
     /// Spelled out for the reason `OrderEmail`'s is: the implicit memberwise
     /// initialiser of a public struct is internal, and `PortalClient`'s tests
     /// build one to prove a refresh that cannot be addressed is reported.
     public init(kind: String, pubToken: String, payload: JSONValue, customerEmail: String,
-                intakeId: String? = nil) {
+                intakeId: String? = nil, due: JSONValue? = nil) {
         self.intakeId = intakeId
+        self.due = due
         self.kind = kind
         self.pubToken = pubToken
         self.payload = payload

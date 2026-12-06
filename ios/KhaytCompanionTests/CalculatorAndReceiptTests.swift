@@ -270,12 +270,21 @@ final class CalculatorAndReceiptTests: XCTestCase {
         XCTAssertEqual(found.subtracting(reasons), [])
     }
 
-    func testAReceiptDatedInTheFutureIsFiledToday() throws {
+    /// A receipt dated in the future is NOT filed under today (that can cross
+    /// a period boundary): refused, nothing saved, and the sheet asks for the
+    /// receipt's real date (Dev Hub, Dec 5; `ExpensePresendTests`).
+    func testAReceiptDatedInTheFutureIsAskedForNotFiledToday() throws {
         let now = Date()
+        XCTAssertThrowsError(try writer.addExpense(ExpenseDraft(amount: 10, category: "other", note: "", receiptBase64: nil,
+                                                                vatAmount: 50, date: "2999-01-01", receiptRef: "zatca:x"),
+                                                   now: now)) {
+            XCTAssertEqual($0.localizedDescription, L10n.tr("expense.refused.future_date"))
+        }
+    }
+
+    func testAReceiptNeverCarriesMoreVATThanWasPaid() throws {
         let made = try writer.addExpense(ExpenseDraft(amount: 10, category: "other", note: "", receiptBase64: nil,
-                                                      vatAmount: 50, date: "2999-01-01", receiptRef: "zatca:x"),
-                                         now: now)
-        XCTAssertEqual(made["date"], .string(BookWriter.localDay(now)))
+                                                      vatAmount: 50, receiptRef: "zatca:x"))
         XCTAssertEqual(made["vatAmount"], .number(10), "never more VAT than was paid")
     }
 }
