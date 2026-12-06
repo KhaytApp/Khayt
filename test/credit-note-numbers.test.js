@@ -53,17 +53,24 @@ test('the desktop numbers a note only when it can be issued, from the book', () 
   assert.equal(read('mac/KhaytCore/Sources/KhaytCore/JS/invoice-reversal.js'), read('lib/invoice-reversal.js'), 'the Mac runs this very file');
 });
 
-test('a credit note CARRIED to a split part gets its own number (the split and the migration)', () => {
+test('a credit note CARRIED to a split part takes no number until it is first printed or sent (no gaps)', () => {
   const S = require('../lib/split-order.js');
   const parent = { id: 'P1', status: 'split', price: 1000, paidAmount: 0, splitInto: ['C1', 'C2'], creditNotes: [{ id: 'x', amount: 100, number: 'CN-2026-0004' }] };
   const kids = [{ id: 'C1', price: 600, creditNotes: [] }, { id: 'C2', price: 400, creditNotes: [] }];
-  const settings = { cnNumYear: new Date().getFullYear(), cnNumNext: 1 };
-  S.migrateSplitDeposits([parent, ...kids], settings);
-  const nums = kids.map((k) => k.creditNotes[0] && k.creditNotes[0].number);
-  assert.ok(nums.every((n) => /^CN-\d{4}-\d{4}$/.test(n)), JSON.stringify(nums));
-  assert.notEqual(nums[0], nums[1], 'each its own');
-  assert.match(read('renderer/app-state.js'), /KhaytSplitOrder\.migrateSplitDeposits\(printLog, settings\)/);
-  assert.match(read('renderer/order-flows.js'), /number: KhaytInvoiceReversal\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), printLog\) \}\]/);
+  const book = [parent, ...kids];
+  S.migrateSplitDeposits(book);
+  assert.ok(kids.every((k) => k.creditNotes[0].carried === true && k.creditNotes[0].number === undefined), 'carried, unnumbered');
+  const settings = { cnNumYear: 2026, cnNumNext: 1 };
+  // First printed: numbered then, after the book's 0004; printed again: the same number.
+  assert.equal(R.ensureCreditNoteNumber(kids[0], kids[0].creditNotes[0], settings, book, 2026), 'CN-2026-0005');
+  assert.equal(R.ensureCreditNoteNumber(kids[0], kids[0].creditNotes[0], settings, book, 2026), 'CN-2026-0005');
+  assert.equal(settings.cnNumNext, 6, 'one number used, once');
+  // An old note (not carried, no number) is never numbered by a reprint: its paper said CN-<job id>.
+  const old = { id: 'J7', creditNotes: [{ id: 'o', amount: 5 }] };
+  assert.equal(R.ensureCreditNoteNumber(old, old.creditNotes[0], settings, book, 2026), 'CN-J7');
+  assert.equal(old.creditNotes[0].number, undefined);
+  assert.match(read('renderer/order-flows.js'), /reason: `Carried from \$\{jobRef\(order\)\}`, carried: true \}\]/);
+  assert.doesNotMatch(read('renderer/order-flows.js'), /allocateCreditNoteNumber/, 'the split allocates nothing');
 });
 
 test('every place that shows or exports a credit note number asks creditNoteNumber (grep-pinned)', () => {

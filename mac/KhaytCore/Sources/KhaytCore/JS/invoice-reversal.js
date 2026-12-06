@@ -188,6 +188,20 @@
     return { ok: true, old, number: n.number };
   }
 
+  /**
+   * Give a CARRIED credit note (a split's share, `carried: true`) its number the first time it is
+   * printed or sent: the tax sequence is used only by papers actually issued. Every print or send
+   * path calls this before it prints. A note that already has a number, or one issued before notes
+   * were numbered (not carried: it prints CN-<job id> as its paper always said), is left as it is.
+   * → the number it prints.
+   */
+  function ensureCreditNoteNumber(order, note, settings, orders, year) {
+    if (note && note.carried === true && !(typeof note.number === 'string' && note.number)) {
+      note.number = allocateCreditNoteNumber(settings, year || new Date().getFullYear(), orders);
+    }
+    return creditNoteNumber(order, note);
+  }
+
   /** The sequence part of `CN-{year}-{seq}` numbers for `year` across the book (0 when none). */
   function highestCreditNoteSeq(orders, year) {
     const re = new RegExp('^CN-' + String(year) + '-(\\d+)$');
@@ -363,7 +377,7 @@
     return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals), selector: '.v, .amount, .meta-row' };
   }
 
-  const api = { creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, creditNoteHtml };
+  const api = { creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytInvoiceReversal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
