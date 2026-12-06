@@ -133,6 +133,88 @@ final class SyncAuditTests: XCTestCase {
         XCTAssertTrue(client().otherShopEdits)
     }
 
+    /// Most books have no bookId: the Mac the book came from decides. Paired
+    /// with another Mac while an edit waits: nothing folded, nothing sent
+    /// (review of #3076, item 2).
+    func testAnotherMacWithNoBookIdGetsNothingEither() async throws {
+        var noId = shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z"))
+        noId["settings"] = .object(["currency": .string("SAR")])
+        try book.replace(with: noId, scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        var theirs = shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"))
+        theirs["settings"] = .object(["currency": .string("SAR")])
+        try macHolds(theirs)
+        let api = client()
+        settings?.bookMacIdentity = "mac-A"
+        settings?.macIdentityKey = "mac-B"
+        do { _ = try await api.pullBook(into: book); XCTFail("refused") } catch {}
+        XCTAssertTrue(api.otherShopEdits)
+        XCTAssertEqual(try local()?["notes"], .string("shop A's edit"))
+        do { _ = try await api.sendPendingChanges(); XCTFail("blocked") } catch {}
+        XCTAssertTrue(StaleMac.posted.isEmpty)
+    }
+
+    /// The exact sequence of review item 1: refused once, then a settings
+    /// refresh must not take the new Mac's settings whole (that would make the
+    /// next pull look like the same shop). The next pull is still refused and
+    /// nothing is sent.
+    func testTheGuardDoesNotUndoItselfThroughSettings() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("shop A's edit") }
+        try macHolds(shop(Self.job("B's own", paid: 0, rev: 9, updatedAt: "2026-12-02T10:00:00.000Z"), bookId: "book-B"))
+        StaleMac.settingsBody = #"{"settings":{"currency":"SAR","bookId":"book-A"},"servedAt":"2026-12-06T10:00:00.000Z"}"#
+        let api = client()
+        do { _ = try await api.pullBook(into: book) } catch {}
+        XCTAssertTrue(api.otherShopEdits)
+        let before = try book.read()["settings"]
+        let took = await api.refreshMacSettings(into: book)
+        XCTAssertFalse(took, "no settings adopted while blocked")
+        XCTAssertEqual(try book.read()["settings"], before)
+        do { _ = try await api.pullBook(into: book); XCTFail("still refused") } catch {}
+        do { _ = try await api.sendPendingChanges() } catch {}
+        XCTAssertTrue(StaleMac.posted.isEmpty, "shop A's edit never reached shop B")
+        XCTAssertEqual(try local()?["notes"], .string("shop A's edit"))
+    }
+
+    /// A floor phone cannot pull: blocked at a different Mac, and SAID.
+    func testAFloorPhoneBlockedAtAnotherMacIsTold() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        let api = client()
+        settings?.pairedByCode = true
+        settings?.deviceRole = "operator"
+        settings?.pullBeforeSend = true
+        settings?.bookMacIdentity = "mac-A"
+        settings?.macIdentityKey = "mac-B"
+        do { _ = try await api.sendPendingChanges(); XCTFail("said") } catch {}
+        XCTAssertTrue(api.otherShopEdits)
+        XCTAssertTrue(StaleMac.posted.isEmpty)
+    }
+
+    /// A phone demoted after editing still counts its edits (review item 3).
+    func testADemotedPhoneStillCountsItsEdits() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        let api = client()
+        settings?.pairedByCode = true
+        settings?.deviceRole = "viewer"
+        let n = await api.unsentBeforeSignOut()
+        XCTAssertEqual(n, 1)
+    }
+
+    /// Held edits are never offered to another shop's Mac (review item 4).
+    func testHeldEditsAreNotOfferedToAnotherShopsMac() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try ImportHold.write([ImportHold.Request(requestId: "r1", body: .object(["digests": .object(["printLog:J-1": .string("x")])]),
+                                                 macIdentityKey: "mac-A", sentAt: Date(), accepted: true,
+                                                 decision: nil, clearedHere: false)], to: book)
+        let api = client()
+        settings?.macIdentityKey = "mac-B"
+        api.otherShopEdits = true
+        await api.sendHeldToThisMac()
+        XCTAssertEqual(try ImportHold.read(book).first?.macIdentityKey, "mac-A", "not handed to mac-B")
+    }
+
     /// Just paired: nothing is sent before a pull from that Mac has shown
     /// whose book it keeps.
     func testNothingIsSentToAMacJustPairedBeforeAPull() async throws {

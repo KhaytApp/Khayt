@@ -1972,3 +1972,4 @@
 "sync.other_shop_edits" = "Cet iPhone garde encore des modifications pour le dernier atelier. Elles ne sont pas envoyées ici. Associez de nouveau le Mac de cet atelier, ou déconnectez-vous pour les supprimer.";
 "pair.sample.unsent_unknown" = "Cet iPhone n’a pas pu compter ses modifications non envoyées. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.";
 "sync.unreadable_reply" = "La réponse du Mac n’a pas pu être lue : rien n’est compté comme envoyé. Les modifications restent sur cet iPhone et repartent.";
+"diag.outcome.skipped_other_shop" = "Ignoré : Mac d’un autre atelier";

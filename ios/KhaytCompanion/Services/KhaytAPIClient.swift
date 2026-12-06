@@ -45,6 +45,23 @@ final class KhaytAPIClient: ObservableObject {
         didSet { UserDefaults.standard.set(otherShopEdits, forKey: Self.otherShopKey) }
     }
     nonisolated static let otherShopKey = "khayt.otherShopEdits"
+
+    /// Whether this phone holds unsent or held edits that belong to another
+    /// Mac than the one answering. Both books' `settings.bookId`, when both
+    /// have one, decide; otherwise the Mac the book was last pulled from
+    /// (`bookMacIdentity`) against the Mac paired now. Unknown on either side
+    /// (an install from before this, a PIN pairing): the bookId check in
+    /// `BookReader.adopt` is all there is.
+    func editsBelongElsewhere(upstream: [String: JSONValue], reader: BookReader) async throws -> Bool {
+        guard let book, book.exists else { return false }
+        let held = try ImportHold.read(book)
+        let outbox = try await reader.pendingChanges()
+        guard !(outbox?.isEmpty ?? true) || !ImportHold.heldKeys(held).isEmpty else { return false }
+        let local = try book.read()
+        if let mine = BookReader.bookId(local), let theirs = BookReader.bookId(upstream) { return mine != theirs }
+        let origin = settings.bookMacIdentity, now = settings.macIdentityKey
+        return !origin.isEmpty && !now.isEmpty && origin != now
+    }
     /// Edits the cloud push held back: made from an older copy than the one
     /// now here, they wait for the Mac's own route to judge them.
     @Published var waitingForTheMac = 0
@@ -923,6 +940,13 @@ final class KhaytAPIClient: ObservableObject {
         // Adopted, not replaced: edits made here and not sent yet survive the
         // pull and stay pending. See `BookReader.adopt`.
         if let reader {
+            // Whose edits these are: the Mac the book came from. A different
+            // Mac while edits wait is another shop (or a re-keyed Mac) until a
+            // counted Sign out or that Mac again (review of #3076, item 2).
+            if try await editsBelongElsewhere(upstream: store, reader: reader) {
+                otherShopEdits = true
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
             do {
                 noteNotKept(try await reader.adopt(store, scope: envelope.scope))
             } catch is BookReader.OtherShopEdits {
@@ -1027,7 +1051,15 @@ final class KhaytAPIClient: ObservableObject {
         // Never to another shop's Mac (sync audit P1b): after a new pairing,
         // nothing goes until a pull has shown whose book that Mac keeps.
         if otherShopEdits { throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits")) }
-        if !settings.maySendToThisMac { return nil }
+        if !settings.maySendToThisMac {
+            // A floor phone cannot pull to show whose book this Mac keeps: its
+            // edits wait for the Mac they came from, said, not silently.
+            if !settings.mayHoldBook, (try? await reader.pendingChanges())?.isEmpty == false {
+                otherShopEdits = true
+                throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits"))
+            }
+            return nil
+        }
         guard let pending = try await reader.pendingSnapshot(), !pending.outbox.isEmpty else { return nil }
         let (outbox, measured, baseRevs) = pending
 
@@ -1397,6 +1429,10 @@ final class KhaytAPIClient: ObservableObject {
         guard settings.isConfigured else { return done(.skipped(.notConfigured)) }
         guard !settings.isSampleShop else { return done(.skipped(.sampleShop)) }
         guard book.exists else { return done(.skipped(.noBook)) }
+        // Not another shop's settings over this shop's book: taken whole, they
+        // would make the next pull look like the same shop, and fold and send
+        // the last shop's edits (Dev Hub's review of #3076, item 1).
+        guard !otherShopEdits, settings.maySendToThisMac else { return done(.skipped(.otherShop)) }
         let status: Int, data: Data
         do {
             (status, data) = try await getMacSettings()
@@ -1919,7 +1955,9 @@ final class KhaytAPIClient: ObservableObject {
         }
         // A phone holding edits for the owner has no `book:write`, and its
         // later edits are as unsent as the held ones: counted too.
-        guard mayWriteBook || !held.isEmpty, holdsBookOnDisk, let reader else { return routes + held.count }
+        // Every unsent edit, whatever the role now: a phone demoted after
+        // editing still holds them (review of #3076, item 3).
+        guard holdsBookOnDisk, let reader else { return routes + held.count }
         do {
             let outbox = try await reader.pendingChanges()
             pendingCount = outbox?.count ?? 0

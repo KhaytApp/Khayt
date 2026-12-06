@@ -105,7 +105,7 @@ struct ConnectionBanner: View {
                           line: L10n.tr("sync.other_shop_edits"), action: false)
                 }
                 // Item 12: edits handed to the owner (frames 339:3, 339:21, 339:40).
-                if api.heldForAnotherMac > 0 {
+                if api.heldForAnotherMac > 0, !api.otherShopEdits {
                     anotherMacStrip
                 } else if api.heldForOwnerCount > 0 {
                     strip(tint: KhaytDesign.note, loud: false,

@@ -1972,3 +1972,4 @@
 "sync.other_shop_edits" = "Este iPhone aún tiene cambios del último taller. No se envían aquí. Vincula de nuevo el Mac de ese taller o cierra sesión para borrarlos.";
 "pair.sample.unsent_unknown" = "Este iPhone no pudo contar sus cambios sin enviar. Cierra sesión primero en Ajustes para abrir el taller de ejemplo.";
 "sync.unreadable_reply" = "No se pudo leer la respuesta del Mac, así que nada cuenta como enviado. Los cambios se quedan en este iPhone y se envían de nuevo.";
+"diag.outcome.skipped_other_shop" = "Omitido: Mac de otro taller";

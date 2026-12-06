@@ -1972,3 +1972,4 @@
 "sync.other_shop_edits" = "Bu iPhone’da önceki atölyenin değişiklikleri hâlâ duruyor. Buraya gönderilmezler. O atölyenin Mac’i ile yeniden eşleştirin veya silmek için oturumu kapatın.";
 "pair.sample.unsent_unknown" = "Bu iPhone gönderilmemiş değişikliklerini sayamadı. Örnek atölyeyi açmak için önce Ayarlar’dan oturumu kapatın.";
 "sync.unreadable_reply" = "Mac’in yanıtı okunamadı; bu yüzden hiçbir şey gönderilmiş sayılmıyor. Değişiklikler bu iPhone’da kalır ve yeniden gönderilir.";
+"diag.outcome.skipped_other_shop" = "Atlandı: başka bir atölyenin Mac’i";

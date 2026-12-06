@@ -1972,3 +1972,4 @@
 "sync.other_shop_edits" = "Dieses iPhone hat noch Änderungen für den letzten Shop. Sie werden nicht hierher gesendet. Kopple den Mac dieses Shops erneut oder melde dich ab, um sie zu löschen.";
 "pair.sample.unsent_unknown" = "Dieses iPhone konnte seine ungesendeten Änderungen nicht zählen. Melde dich zuerst in den Einstellungen ab, um den Beispielshop zu öffnen.";
 "sync.unreadable_reply" = "Die Antwort des Mac konnte nicht gelesen werden, daher gilt nichts als gesendet. Die Änderungen bleiben auf diesem iPhone und werden erneut gesendet.";
+"diag.outcome.skipped_other_shop" = "Übersprungen: Mac eines anderen Shops";

@@ -1972,3 +1972,4 @@
 "sync.other_shop_edits" = "This phone still holds changes for the last shop. They are not sent here. Pair that shop’s Mac again, or Sign out to delete them.";
 "pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
 "sync.unreadable_reply" = "The Mac’s answer couldn’t be read, so nothing is counted as sent. The changes stay on this phone and go again.";
+"diag.outcome.skipped_other_shop" = "Skipped: another shop’s Mac";

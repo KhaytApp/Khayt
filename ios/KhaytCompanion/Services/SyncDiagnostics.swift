@@ -32,7 +32,8 @@ enum SyncDiagnostics {
         case skipped(Skip)
 
         enum Skip: String, Sendable {
-            case pulled = "pulled", notConfigured = "not-configured", sampleShop = "sample-shop", noBook = "no-book"
+            case pulled = "pulled", notConfigured = "not-configured", sampleShop = "sample-shop", noBook = "no-book",
+                 otherShop = "other-shop"
         }
 
         var stored: String {
