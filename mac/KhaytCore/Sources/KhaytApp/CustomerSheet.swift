@@ -331,7 +331,7 @@ struct CustomerSheet: View {
                             Picker("", selection: termsChoice) {
                                 Text(shop.words.callIt("mac.terms_receipt")).tag(0)
                                 ForEach(PaymentTerms.presets.filter { $0 > 0 }, id: \.self) { n in
-                                    Text(shop.words.callIt("mac.terms_net", ["n": .number(Double(n))])).tag(n)
+                                    Text(shop.words.counting(n, "mac.terms_net")).tag(n)
                                 }
                                 Divider()
                                 Text(shop.words.callIt("mac.terms_custom")).tag(Self.customTag)

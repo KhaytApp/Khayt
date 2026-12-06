@@ -370,6 +370,9 @@ struct LibraryHealthAppTests {
             let en = entry["en"] ?? "", ar = entry["ar"] ?? ""
             #expect(!en.isEmpty && !ar.isEmpty, "\(key)")
             for name in ["{name}", "{n}"] where en.contains(name) {
+                // An Arabic dual is said without its numeral: counting() returns
+                // a `_two` value as written, so a {n} in one showed literally.
+                if name == "{n}", key.hasSuffix("_two") { continue }
                 #expect(ar.contains("\u{2068}" + name + "\u{2069}"), "\(key): \(name) not isolated in Arabic")
             }
         }

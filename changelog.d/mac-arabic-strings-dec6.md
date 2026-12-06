@@ -1,0 +1,7 @@
+- **Mac: Arabic fixes from the December review.**
+  - Menu paths in Arabic now use one arrow, pointing on to the next step (الإعدادات ← الشبكة); 19 of them pointed back at the parent.
+  - Payment terms say «الدفع خلال 30 يومًا» instead of «صافي 30», which read as an amount.
+  - Screens are named as they appear in Settings (الشبكة, المكتبة, and the AI assist pane).
+  - A markup is no longer called a margin.
+  - Two buttons no longer show a literal "{n}" when there are exactly two look-alikes.
+  - Counts of 11 and over read correctly («30 يومًا», «25 طلبًا متأخرًا»).

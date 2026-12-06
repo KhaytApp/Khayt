@@ -4599,5 +4599,6 @@
  "portalq.same": "Mesmo pagamento",
  "portalq.same_done": "Anotado: os {amount} do portal são o pagamento já registado a {day}. Nada foi acrescentado.",
  "portalq.waiting_n": "{n} pagamentos do portal precisam de resposta: o mesmo já registado, ou outro?",
- "portalq.waiting_n_one": "{n} pagamento do portal precisa de resposta: o mesmo já registado, ou outro?"
+ "portalq.waiting_n_one": "{n} pagamento do portal precisa de resposta: o mesmo já registado, ou outro?",
+ "mac.terms_net_one": "Net {n}"
 }

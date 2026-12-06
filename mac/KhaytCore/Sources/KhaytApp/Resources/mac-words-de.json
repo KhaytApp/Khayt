@@ -4599,5 +4599,6 @@
  "portalq.same": "Dieselbe Zahlung",
  "portalq.same_done": "Vermerkt: Die {amount} aus dem Portal sind die bereits am {day} erfasste Zahlung. Es wurde nichts hinzugefügt.",
  "portalq.waiting_n": "{n} Portalzahlungen brauchen eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?",
- "portalq.waiting_n_one": "{n} Portalzahlung braucht eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?"
+ "portalq.waiting_n_one": "{n} Portalzahlung braucht eine Antwort: dieselbe wie eine bereits erfasste Zahlung oder eine weitere?",
+ "mac.terms_net_one": "Netto {n}"
 }

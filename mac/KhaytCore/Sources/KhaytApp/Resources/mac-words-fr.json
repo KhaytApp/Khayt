@@ -4599,5 +4599,6 @@
  "portalq.same": "Même paiement",
  "portalq.same_done": "Noté : les {amount} du portail sont le paiement déjà enregistré le {day}. Rien n’a été ajouté.",
  "portalq.waiting_n": "{n} paiements du portail attendent une réponse : le même qu’un paiement déjà enregistré, ou un autre ?",
- "portalq.waiting_n_one": "{n} paiement du portail attend une réponse : le même qu’un paiement déjà enregistré, ou un autre ?"
+ "portalq.waiting_n_one": "{n} paiement du portail attend une réponse : le même qu’un paiement déjà enregistré, ou un autre ?",
+ "mac.terms_net_one": "Net {n}"
 }

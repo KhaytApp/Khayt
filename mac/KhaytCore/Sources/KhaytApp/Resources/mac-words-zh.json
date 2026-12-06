@@ -4599,5 +4599,6 @@
  "portalq.same": "同一笔付款",
  "portalq.same_done": "已备注：来自门户的 {amount} 就是 {day} 已记录的那笔付款。没有新增任何金额。",
  "portalq.waiting_n": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？",
- "portalq.waiting_n_one": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？"
+ "portalq.waiting_n_one": "有 {n} 笔门户付款需要你回答：是已记录的同一笔付款，还是另一笔？",
+ "mac.terms_net_one": "净 {n} 天"
 }
