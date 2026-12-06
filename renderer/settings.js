@@ -1809,6 +1809,52 @@ async function openStorefrontModal() {
  *        to ask for the verification code NEXT, because the recovery key must be
  *        dealt with first and one modal cannot open over another.
  */
+/**
+ * "Unlock with your recovery key" (Figma 225:151): the key saved at sign-up opens the shop's data
+ * and a new sync passphrase is set (main: hub:cloud-recover; lib/sync-crypto.js recoverWithKey). The
+ * cloud copy is not touched and the same recovery key keeps working. A wrong key, a mismatch or a
+ * server that did not take the new key is said in the dialog, which stays open; nothing changes.
+ */
+function openCloudRecovery(c) {
+  openFormModal({
+    title: t('cloud.recover_title'),
+    saveLabel: t('cloud.recover_save'),
+    sizeLg: false,
+    bodyHtml: `
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.recover_body'))}</p>
+      <label>${escapeHtml(t('cloud.recover_key'))}</label>
+      <input type="text" id="recoverKey" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(t('cloud.recover_key_ph'))}" dir="ltr">
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_new'))}</label>
+      <input type="password" id="recoverPass" autocomplete="new-password">
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.recover_again'))}</label>
+      <input type="password" id="recoverPass2" autocomplete="new-password">
+      <p id="recoverError" role="alert" style="color:var(--danger);background:color-mix(in srgb, var(--danger) 10%, transparent);border-radius:6px;padding:8px 10px;font-size:12.5px;margin:10px 0 0;" hidden></p>
+      <p class="muted" style="font-size:11.5px;margin:12px 0 0;">${escapeHtml(t('cloud.recover_keeps'))}</p>`,
+    async onSave(modal) {
+      const say = (key) => { const p = modal.querySelector('#recoverError'); p.textContent = t(key); p.hidden = false; return false; };
+      // Spaces, dashes and line breaks as it was written down do not matter.
+      const key = modal.querySelector('#recoverKey').value.replace(/[\s-]+/g, '');
+      const pass = modal.querySelector('#recoverPass').value;
+      if (!key.trim()) return say('cloud.recover_wrong');
+      if (pass.length < 6) return say('cloud.recover_short');
+      if (pass !== modal.querySelector('#recoverPass2').value) return say('cloud.recover_mismatch');
+      const r = await window.hubAPI.cloudRecover({ url: c.url, shopId: c.shopId, token: c.token, keyset: c.keyset, recoveryKey: key, newPassphrase: pass });
+      if (!r || !r.ok) {
+        const why = { too_short: 'cloud.recover_short', not_saved: 'cloud.recover_not_saved', no_recovery: 'cloud.recover_none',
+          owner_only: 'cloud.recover_owner_only', changed: 'cloud.recover_changed' };
+        return say(why[r && r.error] || 'cloud.recover_wrong');
+      }
+      // The server holds the new keyset; this computer keeps it too, and the session is open.
+      settings.cloud.keyset = r.keyset;
+      saveAll();
+      toast(t('cloud.recover_done'), 'success', 10000);
+      await enableCloudAutoSync({ initialPull: true });
+      renderCloudSettings();
+      return true;
+    },
+  });
+}
+
 function showRecoveryKeyModal(recoveryKey, onDone) {
   openFormModal({
     title: t('cloud.recovery_title') || 'Save your recovery key',
@@ -3295,6 +3341,7 @@ function renderCloudSettings() {
       <input type="password" id="cloudPass" placeholder="${escapeHtml(t('cloud.unlock_ph') || 'enter to unlock this session')}">
       <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button id="btnCloudUnlock" class="btn small">${escapeHtml(t('cloud.unlock') || 'Unlock')}</button>
+        ${(settings.cloud?.role || 'owner') === 'owner' ? `<button type="button" id="btnCloudRecover" class="btn ghost small">${escapeHtml(t('cloud.recover_link'))}</button>` : ''}
         <button id="btnCloudSync" class="btn small">${escapeHtml(t('cloud.sync_now') || 'Sync now')}</button>
         <button id="btnCloudRestore" class="btn small">${escapeHtml(t('cloud.restore') || 'Restore from cloud')}</button>
         <button id="btnCloudSnapshots" class="btn small">🕑 ${escapeHtml(t('cloud.snapshots') || 'Snapshot history')}</button>
@@ -3502,6 +3549,10 @@ function renderCloudSettings() {
     showVerifyEmailModal(c.url, c.email, rv.sender);
   });
 
+  // A forgotten sync passphrase: the recovery key opens the data and a new passphrase is set
+  // (Figma page 225:151, frames B, B2 and C).
+  el.querySelector('#btnCloudRecover')?.addEventListener('click', () => openCloudRecovery(c));
+
   el.querySelector('#btnCloudUnlock')?.addEventListener('click', async () => {
     const pass = el.querySelector('#cloudPass').value;
     const r = await window.hubAPI.cloudUnlock({ url: c.url, shopId: c.shopId, token: c.token, keyset: c.keyset, passphrase: pass });
@@ -3551,31 +3602,29 @@ function renderCloudSettings() {
       else result('✗ ' + (r.error || 'pull failed'), 'var(--danger)');
       return;
     }
-    // This pull is the book only if the restore is written (#3091 review): its view is kept then
-    // (commitOrDiscardPull: the full replace is saved first), and FORGOTTEN on a cancel or a failure,
-    // so a pull nobody took never stops the views after it from being kept.
+    // This pull is the book only if the restore is written (#3091 review): its view is kept then, and
+    // FORGOTTEN on a cancel or a failure, so a pull nobody took never stops the views after it from being kept.
     const forget = () => window.hubAPI.cloudDiscardPull?.(r.pullId);
+    let committed = false;
     if (!r.store) { await forget(); result(t('cloud.nothing_yet') || 'Nothing in the cloud yet — Sync now first', 'var(--warning, #d97706)'); return; }
-    const ok = await confirmModal(t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
+    const ok = await confirmModal(replaceCountsLine(bookCounts(r.store)) || t('cloud.restore_q') || 'Replace all local data with the cloud copy? This cannot be undone.', { danger: true });
     if (!ok) { await forget(); return; }
-    const keepCloud = Object.assign({}, settings.cloud);
     try {
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-      if (!replaceStoreFromSnapshot(r.store)) { await forget(); toast(t('set.restore_error') || 'Restore failed — the file could not be read', 'error'); return; }
-      await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
-      settings.cloud = Object.assign({}, settings.cloud, keepCloud, { lastServerRev: r.rev }); // keep this device's token/login
-      await commitOrDiscardPull(r.pullId);   // saves the replaced book now; keeps the view only if it landed
-      initialRender();
-      loadSettingsIntoForm();
-      applyTheme(settings.theme);
-      i18n.set(settings.lang);
+      // Main writes it in its chain, after keeping the current book in Backups; this device's
+      // token and login are kept (#3078 review: a cloud restore used to save from the window).
+      const data = await restoreThroughMain(withThisDevicesCloud(r.store, { lastServerRev: r.rev }));
+      if (!data) { await forget(); return; }
+      // Main answered only after the restored book was on disk, so the pull's view is kept now, by its
+      // id. Not through a window save, which would write the window's copy (#3078 forbids that).
+      await window.hubAPI.cloudCommitView?.(r.pullId);
+      committed = true;
       if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps()); // local now == cloud; keep it synced going forward
       renderCloudSettings();
       toast((t('cloud.restored') || 'Restored from cloud') + ' (rev ' + r.rev + ')', 'success');
+      sayKept(data);
     } catch (e) {
       console.error('cloud restore:', e);
-      await forget();
+      if (!committed) await forget();
       toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error');
     }
   });
@@ -6500,22 +6549,18 @@ async function openOffsiteRestoreModal() {
       const chosen = modal.querySelector('input[name="offsiteChoice"]:checked');
       if (!chosen) return false;
       if (restoreRefusedForRole()) return false;
-      if (!(await confirmModal(t('set.restore_confirm'), { danger: true }))) return false;
+      const theirs = window.hubAPI.offsiteSummary ? await window.hubAPI.offsiteSummary(chosen.value).catch(() => null) : null;
+      if (!(await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true }))) return false;
+      await settleWindowSave();
       const got = await window.hubAPI.offsiteRestore(chosen.value).catch((e) => ({ ok: false, error: e.message }));
       if (!got || !got.ok) { toast(t('offsite.failed') + ' ' + _offsiteWords(got && got.code, got && got.error), 'error', 9000); return false; }
-      // The same steps as a local restore (openRestoreBackupModal).
-      const data = safeJsonParse(got.json);
+      // The same steps as a local restore (openRestoreBackupModal): main wrote it, the window reads it.
       await forgetCloudServerView();
-      if (!replaceStoreFromSnapshot(data)) { toast(t('set.restore_error'), 'error'); return false; }
-      await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
-      saveAll();
-      initialRender();
-      loadSettingsIntoForm();
-      applyTheme(settings.theme);
-      i18n.set(settings.lang);
-      refreshCurrencyLabels();
+      const data = await showRestoredBook(got.json);
+      if (!data) { toast(t('set.restore_error'), 'error'); return false; }
       // Parts the staff lock put back were already said (re-review of #2609).
       if (!sayToSetAgain(data) && !(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('offsite.restored', { name: chosen.value }), 'success');
+      sayKept(data);
       return true;
     },
   });
@@ -6575,29 +6620,25 @@ async function openRestoreBackupModal() {
     async onSave(modal) {
       const chosen = modal.querySelector('input[name="backupChoice"]:checked');
       if (!chosen) return false;
-      const ok = await confirmModal(t('set.restore_confirm'), { danger: true });
+      // What is replaced by what, in counts (desktop audit item 4).
+      const theirs = window.hubAPI.backupSummary ? await window.hubAPI.backupSummary(chosen.value) : null;
+      const ok = await confirmModal(replaceCountsLine(theirs) || t('set.restore_confirm'), { danger: true });
       if (!ok) return false;
       if (restoreRefusedForRole()) return false;
       try {
+        await settleWindowSave();
         const json = await window.hubAPI.restoreBackup(chosen.value);
         if (!json) { toast(t('set.restore_error'), 'error'); return false; }
-        const data = safeJsonParse(json);
         // Local is about to go backwards; the cloud backend has to stop claiming
         // the server holds what this device last pushed.
         await forgetCloudServerView();
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-        if (!replaceStoreFromSnapshot(data)) { toast(t('set.restore_error') || 'Restore failed — the backup could not be read', 'error'); return false; }
-        await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
-        saveAll();
-        initialRender();
-        loadSettingsIntoForm();
-        applyTheme(settings.theme);
-        i18n.set(settings.lang);
-        refreshCurrencyLabels();
+        // Main restored it on disk (in its chain, after the pre-restore copy); the window reads it.
+        const data = await showRestoredBook(json);
+        if (!data) { toast(t('set.restore_error') || 'Restore failed — the backup could not be read', 'error'); return false; }
         // Parts put back as they were for this role were already said (the
         // refused toast); "Restore successful" over them would contradict it.
         if (!sayToSetAgain(data) && !(Array.isArray(data && data.__refused) && data.__refused.length)) toast(t('set.restore_success'), 'success');
+        sayKept(data);
         return true;
       } catch (e) {
         console.error('restore backup failed', e);
@@ -6658,19 +6699,18 @@ async function openRestorePointsModal() {
     });
     modal.querySelectorAll('.rpRestore').forEach((b) => b.addEventListener('click', async () => {
       if (restoreRefusedForRole()) return;
-      if (!(await confirmModal(t('rp.restore_q') || 'Replace all current data with this restore point? This cannot be undone.', { danger: true }))) return;
+      const theirs = window.hubAPI.restorePointSummary ? await window.hubAPI.restorePointSummary(b.dataset.f) : null;
+      if (!(await confirmModal(replaceCountsLine(theirs) || t('rp.restore_q') || 'Replace all current data with this restore point? This cannot be undone.', { danger: true }))) return;
+      await settleWindowSave();
       const json = await window.hubAPI.readRestorePoint(b.dataset.f);
       if (!json) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
       try {
         // Same rollback as a backup restore, from a different folder.
         await forgetCloudServerView();
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-        const point = safeJsonParse(json);
-        if (!replaceStoreFromSnapshot(point)) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
-        await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
-        saveAll(); initialRender(); loadSettingsIntoForm(); applyTheme(settings.theme); i18n.set(settings.lang); refreshCurrencyLabels();
+        const point = await showRestoredBook(json);
+        if (!point) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
         if (!sayToSetAgain(point) && !(Array.isArray(point && point.__refused) && point.__refused.length)) toast(t('set.restore_success') || 'Restored', 'success');
+        sayKept(point);
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('restore point failed', e); toast(t('set.restore_error') || 'Restore failed', 'error'); }
     }));
@@ -6691,22 +6731,15 @@ async function openRestorePointsModal() {
  *  ciphertext is decrypted in the main process with the session DEK; restoring
  *  replaces local data, then pushes it up as a new head revision. */
 async function applyCloudSnapshotRestore(store) {
-  const keepCloud = Object.assign({}, settings.cloud); // preserve this device's token/login/rev
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-  if (!replaceStoreFromSnapshot(store)) { toast(t('set.restore_error') || 'Restore failed', 'error'); return; }
-  await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
-  settings.cloud = Object.assign({}, settings.cloud, keepCloud);
-  saveAll();
-  initialRender();
-  loadSettingsIntoForm();
-  applyTheme(settings.theme);
-  i18n.set(settings.lang);
-  if (typeof refreshCurrencyLabels === 'function') refreshCurrencyLabels();
+  // This device's token, login and rev are kept; main writes it in its chain (#3078 review).
+  const data = await restoreThroughMain(withThisDevicesCloud(store, {}));
+  if (!data) return false;
+  sayKept(data);
   // Local now holds the restored version; push it as a new revision so every
   // device converges on it (the backend keeps its head rev, so no false conflict).
   if (window.KhaytCloudSync) { KhaytCloudSync.configure(cloudSyncDeps()); KhaytCloudSync.syncNow(); }
   renderCloudSettings();
+  return true;
 }
 
 async function openCloudSnapshotsModal() {
@@ -6736,15 +6769,18 @@ async function openCloudSnapshotsModal() {
       ${rows}`;
     body.querySelectorAll('.csRestore').forEach((b) => b.addEventListener('click', async () => {
       const rev = b.dataset.rev;
-      if (!(await confirmModal((t('cloud.snap_restore_q') || 'Replace all data on this device with version {rev} from the cloud, and sync it everywhere? This cannot be undone.').replace('{rev}', rev), { danger: true }))) return;
       b.disabled = true;
       const g = await window.hubAPI.cloudSnapshotGet({ id: b.dataset.id });
       if (!g?.ok || !g.store) {
         toast((g && g.error) || (t('cloud.restore_error') || 'Could not restore from cloud'), 'error');
         b.disabled = false; return;
       }
+      // Fetched first, so the question can say what is replaced by what.
+      const q = (t('cloud.snap_restore_q') || 'Replace all data on this device with version {rev} from the cloud, and sync it everywhere? This cannot be undone.').replace('{rev}', rev);
+      const counts = replaceCountsLine(bookCounts(g.store));
+      if (!(await confirmModal(counts ? counts + ' ' + q : q, { danger: true }))) { b.disabled = false; return; }
       try {
-        await applyCloudSnapshotRestore(g.store);
+        if (!(await applyCloudSnapshotRestore(g.store))) { b.disabled = false; return; }
         toast((t('cloud.restored') || 'Restored from cloud') + ' (' + (t('cloud.snap_rev') || 'Version').toLowerCase() + ' ' + rev + ')', 'success');
         modal.querySelector('.modal-close')?.click();
       } catch (e) { console.error('cloud snapshot restore:', e); toast(t('cloud.restore_error') || 'Could not restore from cloud', 'error'); b.disabled = false; }
@@ -6970,35 +7006,114 @@ async function pruneArchivedOrders() {
 }
 
 
+/**
+ * "This replaces N jobs, M customers… with the copy's n jobs, m customers…": what a restore or an
+ * import is about to change, said before it does (desktop audit item 4). `theirs` is the incoming
+ * book's lib/book-summary.js counts; '' when they are not known.
+ */
+function replaceCountsLine(theirs) {
+  if (!theirs || typeof KhaytBookSummary === 'undefined') return '';
+  const mine = KhaytBookSummary.summarize({ printLog, clients, products, expenses });
+  return t('set.replace_counts', {
+    jobs: mine.jobs, customers: mine.customers, products: mine.products, expenses: mine.expenses,
+    njobs: theirs.jobs, ncustomers: theirs.customers, nproducts: theirs.products, nexpenses: theirs.expenses,
+  });
+}
+
 async function importData(file) {
+  let data;
+  try {
+    data = safeJsonParse(await file.text());
+  } catch (e) {
+    // A file that is not JSON at all is said, not left as an unhandled rejection (#3078 review).
+    console.error('import: not a Khayt backup', e);
+    toast(t('set.import_error') || 'Import failed — that file is not a Khayt backup', 'error');
+    return;
+  }
+  if (!data || typeof data !== 'object' || data.__corrupt || !KhaytStoreValidate.looksLikeStore(data)) {
+    toast(t('set.import_error') || 'Import failed — that file is not a Khayt backup', 'error');
+    return;
+  }
   const ok = await confirmModal(
-    t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
+    replaceCountsLine(bookCounts(data)) || t('set.import_confirm') || 'Replace all local data with this backup? This cannot be undone.',
     { danger: true },
   );
   if (!ok) return;
-  const reader = new FileReader();
-  reader.onload = async (ev) => {
-    try {
-      const data = safeJsonParse(ev.target.result);
-      // An imported file is someone else's store, or an older copy of this one —
-      // either way the backend's claim about the server no longer describes it.
-      await forgetCloudServerView();
-      // Refuse a snapshot that failed validation — replaceStoreFromSnapshot leaves the
-      // existing data untouched when it returns false, so do NOT save or report success.
-      if (!replaceStoreFromSnapshot(data)) { toast(t('set.import_error') || t('set.restore_error') || 'Import failed — that file is not a Khayt backup', 'error'); return; }
-      await giveReplacedBookAnId();   // a replaced book keeps its own id, or gets one: never this book's
-      saveAll();
-      initialRender();
-      loadSettingsIntoForm();
-      applyTheme(settings.theme);
-      i18n.set(settings.lang);
-      toast(t('set.imported'), 'success');
-    } catch (e) {
-      console.error(e);
-      toast(t('set.import_error'), 'error');
-    }
-  };
-  reader.readAsText(file);
+  try {
+    // An imported file is someone else's store, or an older copy of this one —
+    // either way the backend's claim about the server no longer describes it.
+    await forgetCloudServerView();
+    const done = await restoreThroughMain(data, { errorKey: 'set.import_error' });
+    if (!done) return;
+    toast(t('set.imported'), 'success');
+    sayKept(done);
+  } catch (e) {
+    console.error(e);
+    toast(t('set.import_error'), 'error');
+  }
+}
+
+/** What a book holds, counted (lib/book-summary.js), or null. */
+function bookCounts(book) {
+  return (book && typeof KhaytBookSummary !== 'undefined') ? KhaytBookSummary.summarize(book) : null;
+}
+
+/** A cloud copy put back on THIS device keeps this device's login and token (and `extra`). */
+function withThisDevicesCloud(store, extra) {
+  const theirs = (store && store.settings) || {};
+  return { ...store, settings: { ...theirs, cloud: Object.assign({}, theirs.cloud, settings.cloud, extra) } };
+}
+
+/** Names the copy of the replaced book main kept in Backups. */
+function sayKept(data) {
+  if (data && data.__keptAs) toast(t('set.restore_kept', { name: data.__keptAs }), 'info', 12000);
+}
+
+/**
+ * EVERY restore and import goes through main (#3078 review): a book the window holds (an import,
+ * a cloud copy) is handed to hub:restore-snapshot, which writes it in main's write chain AFTER the
+ * current book is kept in Backups, exactly as a backup, a restore point or an off-site copy is. A
+ * copy that cannot be kept stops it: nothing is replaced. → the restored book, or null (said).
+ */
+async function restoreThroughMain(snapshot, { errorKey = 'set.restore_error' } = {}) {
+  if (!snapshot || typeof snapshot !== 'object' || !KhaytStoreValidate.looksLikeStore(snapshot)) {
+    toast(t(errorKey), 'error');
+    return null;
+  }
+  await settleWindowSave();
+  const r = await window.hubAPI.restoreSnapshot(snapshot);
+  if (!r || !r.ok) { toast(t(r && r.code === 'no_copy' ? 'set.restore_no_copy' : errorKey), 'error', 12000); return null; }
+  const data = await showRestoredBook(r.json);
+  if (!data) toast(t(errorKey), 'error');
+  return data;
+}
+
+/**
+ * Before main restores: this window's pending debounced save (app-state.js saveAll, 300 ms) is
+ * written NOW, so it lands before the restore in main's chain (and is in the pre-restore copy),
+ * never after it, where it would put the old book back under a success toast (#3078 re-check).
+ */
+async function settleWindowSave() {
+  try { await flushSave(); } catch (e) { console.error('flush before restore:', e); }
+}
+
+/**
+ * After main restored the book ON DISK: the window shows it by READING THE DISK, never by saving
+ * its own copy, so a phone's or LAN write landing just after the restore is kept, not overwritten
+ * by a window save (#3078 review). → the restored book (its __refused/__reenter/__keptAs), or null.
+ */
+async function showRestoredBook(json) {
+  const restored = safeJsonParse(json);
+  if (!replaceStoreFromSnapshot(restored)) return null;
+  await giveReplacedBookAnId();   // main writes the id on disk: a replaced book never keeps this book's
+  const fresh = await window.hubAPI.loadStore();
+  if (fresh && !fresh.__corrupt) replaceStoreFromSnapshot(fresh);
+  initialRender();
+  loadSettingsIntoForm();
+  applyTheme(settings.theme);
+  i18n.set(settings.lang);
+  if (typeof refreshCurrencyLabels === 'function') refreshCurrencyLabels();
+  return restored;
 }
 
 async function clearAppDataForReset() {

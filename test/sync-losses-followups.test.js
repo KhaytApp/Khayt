@@ -162,9 +162,12 @@ test('the window: commit after the save landed, discard when it did not; Restore
   assert.match(fn, /const saved = await flushSave\(\);\s*if \(saved === true\) await window\.hubAPI\.cloudCommitView\?\.\(pullId\);\s*else await window\.hubAPI\.cloudDiscardPull\?\.\(pullId\);/);
   const restore = st.slice(st.indexOf("#btnCloudRestore')?.addEventListener"), st.indexOf("#btnCloudRestore')?.addEventListener") + 3200);
   assert.match(restore, /if \(!ok\) \{ await forget\(\); return; \}/, 'a cancelled Restore forgets its pull');
-  assert.match(restore, /await commitOrDiscardPull\(r\.pullId\);/, 'a written Restore keeps it');
-  assert.match(restore, /catch \(e\) \{\s*console\.error\('cloud restore:', e\);\s*await forget\(\);/);
-  assert.doesNotMatch(restore.slice(0, restore.indexOf('catch (e)')), /\bsaveAll\(\)/, 'the restore is saved by the commit step, which waits for it');
+  // Since #3078 main writes the restored book in its chain and answers after it is on disk, so the view
+  // is kept by id once that answer is a book; never flushSave, which would write the window's copy.
+  assert.match(restore, /const data = await restoreThroughMain\([^\n]*\n\s*if \(!data\) \{ await forget\(\); return; \}/, 'a restore main refused forgets its pull');
+  assert.match(restore, /await window\.hubAPI\.cloudCommitView\?\.\(r\.pullId\);\s*committed = true;/, 'a written Restore keeps it');
+  assert.match(restore, /catch \(e\) \{\s*console\.error\('cloud restore:', e\);\s*if \(!committed\) await forget\(\);/);
+  assert.doesNotMatch(restore.slice(0, restore.indexOf('catch (e)')), /\bsaveAll\(\)|commitOrDiscardPull/, 'the window never saves its own copy of a restore');
   const cs = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'cloud-sync.js'), 'utf8');
   assert.match(cs, /if \(!merged\.applied && !merged\.removed && !merged\.recorded\) return \{ ok: true, rev: r\.rev, merged, unchanged: true \};/, 'an unchanged pull neither saves nor commits');
   assert.match(cs, /deps\.save\(\);\s*await commitView\(r\.pullId\);/);
