@@ -149,6 +149,17 @@ function buildMakerToolsRow() {
  * The selection rules (and why a reconnecting printer is not in here) live in
  * lib/attention.js.
  */
+/** The jobs with an online payment left unrecorded for a currency mismatch (lib/portal-owner.js). */
+function portalMismatchesOf(orders) {
+  if (typeof KhaytPortalOwner === 'undefined' || !KhaytPortalOwner.unresolvedMismatches) return [];
+  const out = [];
+  for (const o of Array.isArray(orders) ? orders : []) {
+    const first = KhaytPortalOwner.unresolvedMismatches(o)[0];
+    if (first) out.push({ order: o, paidIn: first.paidIn, currency: first.currency });
+  }
+  return out;
+}
+
 function buildAttentionBar(attn, machineCount) {
   if (!attn) return '';
 
@@ -170,6 +181,7 @@ function buildAttentionBar(attn, machineCount) {
     if (a.kind === 'nozzle') {
       return t('dash.attn_nozzle', { name: a.name }) || `${a.name}: nozzle due for replacement`;
     }
+    if (a.kind === 'portal_mismatch') return t('dash.attn_mismatch', { name: a.name || a.id, paid: a.paidIn, job: a.currency || '?' });
     if (a.kind === 'portal') return t('dash.attn_portal', { name: a.name || a.id });
     return t('dash.attn_overdue', { name: a.name });
   };
@@ -256,6 +268,8 @@ function renderDashboard() {
       // A nozzle past the threshold the shop set belongs on the one screen they
       // leave open. Passed in rather than reached for: lib/attention.js is pure.
       nozzleWear: (m) => KhaytNozzleWear.nozzleWear(printLog, m, settings),
+      // Online payments left unrecorded for a currency mismatch: said until they are recorded.
+      portalMismatch: portalMismatchesOf(dashOrders),
       // Customer pages the cloud refused (#3054 review): said where the owner looks, not only on the job.
       portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
         ? KhaytPortalRefresh.pagesNotUpdated(dashOrders) : [],
@@ -1113,6 +1127,7 @@ function renderMaterialUsageChart() {
         statusCache: (typeof machineStatusCache !== 'undefined' ? machineStatusCache : {}),
         now: Date.now(),
         nozzleWear: (m) => KhaytNozzleWear.nozzleWear(scopedOrders, m, settings),
+        portalMismatch: portalMismatchesOf(scopedOrders),
         // As the full render passes it: without it a telemetry refresh dropped the item (#3054 re-check).
         portalNotUpdated: (typeof KhaytPortalRefresh !== 'undefined' && KhaytPortalRefresh.pagesNotUpdated)
           ? KhaytPortalRefresh.pagesNotUpdated(scopedOrders) : [],

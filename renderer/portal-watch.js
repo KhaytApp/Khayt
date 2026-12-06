@@ -43,8 +43,13 @@ function portalJobsToWatch(jobs) {
     if (o.voidedAt != null) continue;
     if (!o.id || typeof o.trackingToken !== 'string' || !o.trackingToken) continue;
     const depositAsked = typeof o.cloudDeposit === 'number' && o.cloudDeposit > 0;
-    const depositIn = Array.isArray(o.portalPayments) && o.portalPayments.length > 0;
-    if (o.status === 'quote' || (depositAsked && !depositIn)) out.push({ id: o.id, token: o.trackingToken });
+    // A payment left unrecorded for a CURRENCY MISMATCH is not "in": the job keeps being watched until
+    // it is recorded (#3055 re-review), so the owner's fix is picked up.
+    const notes = Array.isArray(o.portalPayments) ? o.portalPayments : [];
+    const depositIn = notes.some((p) => p && p.outcome !== 'currency_mismatch');
+    const mismatched = typeof KhaytPortalOwner !== 'undefined' && KhaytPortalOwner.unresolvedMismatches
+      ? KhaytPortalOwner.unresolvedMismatches(o).length > 0 : false;
+    if (o.status === 'quote' || (depositAsked && !depositIn) || mismatched) out.push({ id: o.id, token: o.trackingToken });
   }
   return out;
 }

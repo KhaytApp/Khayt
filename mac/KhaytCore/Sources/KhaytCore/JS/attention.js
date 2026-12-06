@@ -210,6 +210,14 @@ function selectAttention(input) {
     items.push(...low);
   }
 
+  // ── Online payments left unrecorded for a currency mismatch (desktop only: the caller opts in) ──
+  // `inp.portalMismatch`: [{ order, paidIn, currency }] (lib/portal-owner.js unresolvedMismatches).
+  for (const m of Array.isArray(inp.portalMismatch) ? inp.portalMismatch : []) {
+    const o = m && m.order;
+    if (!o || !o.id) continue;
+    items.push({ severity: 'warn', kind: 'portal_mismatch', id: o.id, name: o.project || '', paidIn: m.paidIn || '', currency: m.currency || '' });
+  }
+
   // ── Customer pages the cloud refused to take (desktop only: the caller opts in) ──
   // `inp.portalNotUpdated`: the jobs whose portal page was given up on (lib/portal-refresh.js
   // pagesNotUpdated). A host that does not pass it lists nothing here, as before.

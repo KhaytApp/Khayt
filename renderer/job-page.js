@@ -93,7 +93,10 @@
     // What is still owed back NETS the carries live jobs point at (#2981: owedBackOf needs the book).
     const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book) : 0;
     const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book) : 0;
-    const pav = owedBack > 0 || excess > 0 ? `<div class="jp-pav" role="alert">
+    // On a voided or credited job only, as before: money paid ABOVE the bill on a live job (overpaid)
+    // is owed back too, but its own card is the next PR (Figma first); its words here would say "void".
+    const reversed = !!(o.voidedAt || o.creditedAt);
+    const pav = reversed && (owedBack > 0 || excess > 0) ? `<div class="jp-pav" role="alert">
         <b>${escapeHtml(pavLine(o))}</b>
         ${owedBack > 0 ? `<span>${escapeHtml(t('jp.pav_sub'))}</span>` : ''}
         ${excess > 0 ? `<span class="jp-pav-excess">${escapeHtml(t('pav.carry_excess', { amount: money(o, excess) }))}</span>` : ''}
@@ -112,7 +115,15 @@
     const carryRow = cf ? `<div class="jp-row is-muted"><span>${escapeHtml(t('pav.carried_from', { ref: fromJob ? jobRef(fromJob) : String(cf.jobId || '') }))}</span>
         <span class="jp-num">${escapeHtml(money(o, counts))} <button type="button" class="btn ghost small" data-jp="pav-uncarry">${escapeHtml(t('pav.carry_remove'))}</button></span></div>`
       + (problem ? `<p class="jp-note jp-pav-excess">${escapeHtml(t('pav.carry_cant_' + problem.reason, { amount: money(o, +cf.amount || 0), counts: money(o, problem.counts || 0) }))}</p>` : '') : '';
-    return pav + row(t('jp.price'), money(o, +o.price || 0))
+    // Online payments left UNRECORDED for a currency mismatch (lib/portal-owner.js), each with its
+    // "Dismiss: I'll handle it in Moyasar" (Figma 223:151, frame B's variant). Said until recorded or dismissed.
+    const PO = global.KhaytPortalOwner;
+    const mm = PO && PO.unresolvedMismatches ? PO.unresolvedMismatches(o) : [];
+    const mismatch = mm.map((m, i) => `<div class="jp-pav" role="alert">
+        <b>${escapeHtml(t('jp.mismatch_line', { amount: String(m.amount), paid: m.paidIn, job: m.currency || '?' }))}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="mm-dismiss" data-i="${i}">${escapeHtml(t('jp.mismatch_dismiss'))}</button></div>
+      </div>`).join('');
+    return mismatch + pav + row(t('jp.price'), money(o, +o.price || 0))
       + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
       + carryRow
       + row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : ''))
@@ -465,6 +476,18 @@
     render();
   }
 
+  /** "Dismiss: I'll handle it in Moyasar": the mismatch stops waiting (the watcher and the bar let go). */
+  function dismissMismatch(id, i) {
+    const o = byId(id);
+    const PO = global.KhaytPortalOwner;
+    if (!o || !PO || !PO.dismissMismatch || !mayEditInvoicing()) return;
+    const m = PO.unresolvedMismatches(o)[i];
+    if (!m || !PO.dismissMismatch(o, m, { now: new Date().toISOString() }).ok) return;
+    if (typeof global.saveAll === 'function') global.saveAll();
+    global.toast(t('jp.mismatch_dismissed'), 'success');
+    render();
+  }
+
   /** Fix a job carried beyond what it owed back: the NEWEST carries come off until within. */
   function fixCarryExcess(id) {
     const book = global.printLog || [];
@@ -489,6 +512,7 @@
     if (b.dataset.jp === 'pav-reinvoice') { openReinvoiceAfterVoid(openId); return; }
     if (b.dataset.jp === 'pav-carry') { openCarryPicker(openId); return; }
     if (b.dataset.jp === 'pav-fix') { fixCarryExcess(openId); return; }
+    if (b.dataset.jp === 'mm-dismiss') { dismissMismatch(openId, +b.dataset.i); return; }
     if (b.dataset.jp === 'pav-uncarry') { const j = byId(openId); if (j && mayEditInvoicing()) uncarry(j); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
     if (b.dataset.jp === 'outside') { b.closest('details')?.removeAttribute('open'); global.openPrintedOutside(openId); return; }
