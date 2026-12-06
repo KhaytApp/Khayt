@@ -1952,3 +1952,19 @@
 
 /* Sync H1 (Dec 2026): an edit only the owner's book carries. */
 "role.needs_owner_phone" = "Seul le téléphone du propriétaire peut faire cela : le Mac ne l’accepte que de lui, ou faites-le sur le Mac. Rien n’a été modifié.";
+
+/* Item 12: edits handed to the owner */
+"import.waiting.line" = "Le propriétaire décide lesquelles garder. D’ici là, elles restent sur cet iPhone.";
+"import.decided.some" = "Le propriétaire a gardé %1$d de vos modifications et n’en a pas gardé %2$d : %3$@. Cet iPhone affiche maintenant la copie du Mac.";
+"import.other_mac.line" = "Cet iPhone est maintenant associé à un autre Mac. Les envoyer plutôt à son propriétaire ?";
+"import.send" = "Envoyer";
+"import.waiting.unconfirmed" = "Cet iPhone attend de confirmer le Mac. Rien n’est envoyé d’ici là.";
+"cloud.waiting_for_mac.line" = "Elles ont été faites sur une copie plus ancienne que celle de Khayt Cloud. Le Mac les vérifie quand cet iPhone le joint.";
+"expense.refused.bad_date" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu. Rien n’a été enregistré.";
+"exp.date.label" = "Date du reçu";
+"exp.date.not_real" = "Cette date n’est pas un vrai jour. Choisissez la date du reçu.";
+"exp.date.choose" = "Choisir la date";
+"exp.date.use" = "Utiliser cette date";
+"exp.date.future" = "Cette date est dans le futur. Choisissez la date du reçu.";
+"expense.refused.future_date" = "Cette date est dans le futur. Choisissez la date du reçu. Rien n’a été enregistré.";
+"expense.check_unreadable" = "Cet iPhone n’a pas pu lire sa copie de l’atelier pour vérifier cette dépense. Rien n’a été envoyé, et votre dépense est toujours là.";

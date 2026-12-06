@@ -121,6 +121,11 @@ struct MoveBanners: View {
         // PORTAL PAYMENTS A PERSON HAS TO ANSWER: the same figure as one
         // already typed in. One banner for all of them (Figma page 31, D).
         PortalQuestionsBanner(shop: shop)
+        // A PHONE'S CHANGES WAITING FOR THE OWNER ("import once", item 12):
+        // the edits a phone made before it lost `book:write`, handed over once.
+        ImportWaitingBanner(shop: shop)
+        ImportKeptBanner(shop: shop)
+        ImportAsideBanner(shop: shop)
         // SYNC REFUSED FOR GOING BACKWARDS, with the one way on — which lived
         // only in Check Cloud, behind the passphrase.
         WentBackwardsBanner(shop: shop)

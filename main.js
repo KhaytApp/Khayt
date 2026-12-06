@@ -8434,7 +8434,11 @@ ipcMain.handle('hub:cloud-publish', async (_e, { url, shopId, token, pubToken, k
   try {
     token = cloudToken(token, url);
     return { ok: true, ...(await cloudClient.publishPortal(url, shopId, token, pubToken, kind, payload, customerEmail, intakeId, due)) };
-  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  } catch (e) {
+    const out = { ok: false, error: String(e && e.message || e) };
+    if (e && Number.isInteger(e.status)) out.status = e.status;
+    return out;
+  }
 });
 
 ipcMain.handle('hub:cloud-unpublish', async (_e, { url, shopId, token, pubToken } = {}) => {

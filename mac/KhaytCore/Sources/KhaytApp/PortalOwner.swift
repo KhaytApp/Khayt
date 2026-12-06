@@ -143,7 +143,7 @@ extension Shop {
                 order: .object(record), settings: settings, clients: clientRows,
                 shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
                 shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
-                stages: portalStages) else { return nil }
+                stages: portalStages, orders: orderRows, today: Self.localDay()) else { return nil }
             let creds = try await portalCredentials()
             let note = try await PortalClient.publish(request, baseUrl: creds.url, shopId: creds.shopId,
                                                       token: creds.token, engine: engine)
@@ -597,7 +597,7 @@ extension Shop {
             order: .object(raw), settings: settings, clients: clientRows,
             shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
             shopAddress: Self.plainString(settings["addrEn"]) ?? Self.plainString(settings["addrAr"]) ?? "",
-            stages: portalStages, now: Date()) else { return }
+            stages: portalStages, orders: orderRows, today: Self.localDay(), now: Date()) else { return }
         await refresh(portal)
     }
 

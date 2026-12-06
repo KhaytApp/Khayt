@@ -211,6 +211,9 @@ extension Shop {
         // The portal payment questions: put away, never answered. Each stays
         // held in its sidecar, asked again after the next sign-in.
         reviewingPortalQuestions = false
+        // The phone's import request: put away, never applied. It stays
+        // pending in its sidecar, asked again after the next sign-in.
+        reviewingImport = nil; reviewingImportKept = false
         sharingByLink = nil; showingVaultLinks = false
         showingVaultProducts = false; makingProduct = nil
         addingConsumable = false; addingExpense = false; addingMachine = false; addingSpool = false

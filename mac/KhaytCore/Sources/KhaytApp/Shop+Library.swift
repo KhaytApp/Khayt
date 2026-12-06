@@ -3586,6 +3586,14 @@ extension Shop {
         let name = machineName(forId: machineId)
         do {
             try await StoreWriter.updateOffMain(build) { root in
+                // Asked first, so a refusal writes neither the service nor the
+                // expense: the desktop refuses the whole entry and says to untick
+                // the expense or pick a later date (`maint.add_filed`).
+                if alsoAnExpense, paid > 0,
+                   let held = ExpenseRefusals.add(day: .string(day), settings: root["settings"]) {
+                    // Off the main actor here: the sentence is said once back on it.
+                    throw ExpenseHeld(refusal: held)
+                }
                 var log: [JSONValue] = []
                 if case .array(let had)? = root[ServiceLogEdit.collection] { log = had }
                 var entry = ServiceLogEdit.entry(machineId: machineId, day: day,
@@ -3617,10 +3625,17 @@ extension Shop {
                 root["expenses"] = .array(expenses)
             }
             await load(source)
+        } catch let held as ExpenseHeld {
+            writeProblem = Self.expenseRefusalSentence(held.refusal, words: words, kind: "add",
+                                                       filedKey: "maint.add_filed")
         } catch {
             writeProblem = self.said(error)
         }
     }
+
+    /// An expense refusal thrown out of a write that runs off the main actor,
+    /// where `Words` cannot be read: said by the caller once back on it.
+    struct ExpenseHeld: Error { let refusal: ExpenseRefusals.Refusal }
 
     /// Take one service out of the log.
     ///

@@ -1,0 +1,1 @@
+- **Mac: a published page tells Khayt Cloud what the customer owes.** A job published or republished from the Mac now sends what is due, so online payments can be matched to the job, as they are from the desktop. The page also no longer asks for a deposit after a quote's last day, and it counts credits carried in from other jobs.

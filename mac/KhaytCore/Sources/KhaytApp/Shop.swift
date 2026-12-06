@@ -1813,6 +1813,7 @@ final class Shop {
             // disk — a relaunch does not count as having looked.
             reloadSyncLosses(for: next.build)
             refreshPortalQuestions()
+            refreshImportRequests()
             await readSlicers()
             if overtaken() { return }
             remeasureIfDue()
@@ -3367,6 +3368,25 @@ final class Shop {
     var reviewingPortalQuestions = false
     /// Questions being answered right now (by `Entry.id`).
     @ObservationIgnored var portalAnswering: Set<String> = []
+    /// "Import once" (item 12, `Shop+ImportRequests`): the requests phones
+    /// handed this Mac that wait for the owner, read from the sidecar.
+    var importWaiting: [ImportRequests.Entry] = []
+    /// Decided requests whose not-taken changes the owner has not dismissed.
+    var importKept: [ImportRequests.Entry] = []
+    /// Sidecars set aside because they could not be read, not yet looked at.
+    var importAside: [URL] = []
+    var reviewingImportKept = false
+    /// Prune the sidecar against the book on the next refresh: at launch, and
+    /// after every restore (a restore that lost a decision reopens it).
+    @ObservationIgnored var importPruneDue = true
+    /// Requests an Apply or a decline is deciding right now (by `Ref.id`).
+    @ObservationIgnored var importDeciding: Set<String> = []
+    /// The request the sheet is showing (its device and id).
+    var reviewingImport: ImportRequests.Ref?
+    var importOnceProblem: String?
+    /// The sidecar as last read: its modification date, so a reload of the
+    /// book does not decode it again when nothing changed.
+    var importSidecarSeen: Date?
 
     // Stored for "The shop's published delivery dates" (Shop+Cloud.swift).
     var leadTimeTask: Task<Void, Never>?

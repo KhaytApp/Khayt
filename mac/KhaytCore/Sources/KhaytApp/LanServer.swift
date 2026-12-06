@@ -242,6 +242,13 @@ final class LanServer {
         var addJobPhoto: (@MainActor (_ jobId: String, _ data: Data) async -> (Int, String))? = nil
         /// A phone's expense, receipt and all (`Shop.phoneAddExpense`).
         var addExpense: (@MainActor (_ body: Data) async -> (Int, String))? = nil
+        /// "Import once" (item 12): a phone hands the owner the edits it made
+        /// before it lost `book:write` (`Shop.phoneImportRequest`), and reads
+        /// the owner's decision back (`Shop.phoneImportDecision`). By the
+        /// SIGNED device id: only the phone that sent a request reads it.
+        var importRequest: (@MainActor (_ device: String, _ body: Data) async -> (Int, String))? = nil
+        var importDecision: (@MainActor (_ device: String, _ id: String) async -> (Int, String))? = nil
+        var importCleared: (@MainActor (_ device: String, _ id: String) async -> (Int, String))? = nil
         /// Put a carrier's event on the book, INSIDE the write. Returns the job
         /// it moved, or nil when the book as it is now had nothing to move.
         var carrierEvent: (_ event: JSONValue, _ at: String) async throws -> JSONValue?
@@ -482,6 +489,24 @@ final class LanServer {
     /// is eight gigabytes of inflating for one request. A real model pack of
     /// that size is far under this.
     nonisolated static let maxInflate = 1 << 30
+
+    nonisolated static let importRequestPath = "/api/store/import-request"
+
+    /// `POST /api/store/import-request`, judged from the request line.
+    nonisolated static func isImportRequest(method: String, target: String) -> Bool {
+        guard method.uppercased() == "POST" else { return false }
+        var path = String(target.split(separator: "?", maxSplits: 1).first ?? "")
+        if path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        return path == importRequestPath
+    }
+
+    /// The request id of `GET /api/store/import-request/<id>`, or nil.
+    nonisolated static func importDecisionId(_ path: String) -> String? {
+        let prefix = importRequestPath + "/"
+        guard path.hasPrefix(prefix) else { return nil }
+        let id = String(path.dropFirst(prefix.count))
+        return ImportRequests.plausibleId(id) ? id : nil
+    }
 
     /// Paths a body over `maxBody` may be sent to — the estimate route under
     /// both of its names.
@@ -900,7 +925,21 @@ final class LanServer {
             return try await readSlicerUpload(connection, on: queue, requestLine: requestLine, headers: headers,
                                               start: body, length: length, remote: remote, slot: slot)
         }
-        if length > Self.maxBody, Self.isExpenseUpload(method: requestLine[0], target: requestLine[1]) {
+        if length > Self.maxBody, Self.isImportRequest(method: requestLine[0], target: requestLine[1]) {
+            // A phone's refused edits, split by the phone at 2,000 records or
+            // 4 MB: the expense's terms — signed, judged from the head, the
+            // shared slots.
+            guard length <= ImportRequests.maxBody else { throw ReadRefusal.tooLarge }
+            guard LanDevices.isSigned(headers) else {
+                throw ReadRefusal.refused(.json(403, #"{"ok":false,"reason":"device-key-required"}"#))
+            }
+            let probe = Request(method: "POST", path: Self.importRequestPath, query: [:],
+                                headers: headers, body: Data(), remote: remote)
+            if let refused = await pinGate(probe, headOnly: true) { throw ReadRefusal.refused(refused) }
+            guard largeBodies < Self.maxLargeBodies else { throw ReadRefusal.busy }
+            largeBodies += 1
+            slot.held = true
+        } else if length > Self.maxBody, Self.isExpenseUpload(method: requestLine[0], target: requestLine[1]) {
             // A phone's expense with its receipt: the same terms as its photo
             // of a job, below — signed, judged from the head, sharing the slots.
             guard length <= ExpenseReceipt.maxBody else { throw ReadRefusal.tooLarge }
@@ -1567,6 +1606,47 @@ final class LanServer {
         // atomically. This route's job is to check the PIN, refuse nonsense,
         // and say what happened.
         //
+        // ── IMPORT ONCE: A PHONE HANDS THE OWNER ITS REFUSED EDITS (item 12) ──
+        //
+        // Signed phones only (never an API token): the request is the phone's
+        // whole records, kept for the owner in a private sidecar, and the
+        // decision is read back by THAT device alone. The role check
+        // (`import:write`) is `pinGate`'s, as for every route. A retry with
+        // the same Idempotency-Key replays; the same request id with the same
+        // digests is the same answer anyway (`ImportRequests.accept`).
+        case (Self.importRequestPath, false) where request.method == "POST" && host.importRequest != nil:
+            guard Self.isJSON(request.headers["content-type"]) else {
+                return .json(415, #"{"error":"Content-Type must be application/json"}"#)
+            }
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            return await once(request, path: path) {
+                let (status, body) = await host.importRequest!(device, request.body)
+                return .json(status, body)
+            }
+
+        case (_, true) where host.importDecision != nil && Self.importDecisionId(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.importDecision!(device, Self.importDecisionId(path)!)
+            return .json(status, body)
+
+        case (_, false) where request.method == "DELETE" && host.importCleared != nil
+                && Self.importDecisionId(path) != nil:
+            if let refused = await pinGate(request) { return refused }
+            guard !request.tokenScoped, LanDevices.isSigned(request.headers),
+                  let device = request.headers["x-khayt-device"] else {
+                return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+            }
+            let (status, body) = await host.importCleared!(device, Self.importDecisionId(path)!)
+            return status == 204 ? Response(status: 204, headers: [:], body: Data()) : .json(status, body)
+
         // OFF BY DEFAULT: `host.fold` is nil unless the app sets it.
         case ("/api/store/deltas", false) where request.method == "POST":
             // JSON only. A cross-origin page can send a "simple" POST (form or
@@ -1803,7 +1883,12 @@ final class LanServer {
             }
             return await once(request, path: path) {
                 let (status, body) = await host.addExpense!(request.body)
-                return .json(status, body)
+                var answer = Response.json(status, body)
+                // A refusal (a filed return, a lost setting) is NOT kept against the
+                // key: the phone keeps its key, and a kept 409 would answer the same
+                // draft for 48 h after the owner fixed the cause (#3006 read).
+                if status == 409 { answer.headers[Self.notKeptHeader] = "1" }
+                return answer
             }
 
         case (_, true) where host.libraryThumb != nil && Self.libraryPath(path)?.action == "thumb":
@@ -2607,6 +2692,10 @@ final class LanServer {
         do {
             let folded = try await fold(allowed)
             return .json(200, #"{"applied":\#(folded.applied),"skipped":\#(folded.skipped + dropped),"removed":\#(folded.removed),"dropped":\#(dropped)}"#)
+        } catch let refused as Shop.RefusedPhoneWrite {
+            // An expense the filed-return rules refuse: nothing was applied.
+            // The phone undoes those keys and says why; never rebases them.
+            return .json(409, refused.body)
         } catch let stale as Shop.StalePhoneWrite {
             // Made from a copy the Mac has since changed: nothing was applied.
             // The phone pulls again and redoes the edit on the Mac's copy.
@@ -3827,6 +3916,15 @@ extension Shop {
         host.addExpense = { [weak self] body in
             await self?.phoneAddExpense(body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
         }
+        host.importRequest = { [weak self] device, body in
+            await self?.phoneImportRequest(device: device, body: body) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.importDecision = { [weak self] device, id in
+            await self?.phoneImportDecision(device: device, id: id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
+        host.importCleared = { [weak self] device, id in
+            await self?.phoneImportCleared(device: device, id: id) ?? (503, #"{"ok":false,"reason":"busy"}"#)
+        }
         host.failed = { [weak self] said in
             guard let self else { return }
             self.lanPairing.serverStopped()
@@ -3999,6 +4097,139 @@ extension Shop {
         payload["handlesStale"] == .bool(true)
     }
 
+    // ── AN EXPENSE INSIDE A FILED VAT RETURN, FROM A PHONE (#87) ─────────
+    //
+    // The phone checks its own expenses before it sends (KhaytCore
+    // `ExpenseRefusals`, the same rules as here), but only against the
+    // settings of its last pull: the owner may have filed the quarter since.
+    // So the Mac asks the rules again, inside the write, on the book as it is:
+    // a NEW expense is an add (`refuseIfStale` never sees it: no baseRev), an
+    // edit is judged against the Mac's own copy, a tombstone is a delete.
+    // A phone that says `handlesRefused` is answered 409, nothing of the batch
+    // applied, with every refused key named (and `stale` beside it when that
+    // applies too); a phone that does not is folded as before, and what the
+    // book held is kept and the fact logged, so the owner sees it.
+
+    /// One expense the rules refuse: its key, why, and the filed period when that is why.
+    struct RefusedExpense: Equatable, Sendable {
+        let id: String
+        let reason: String
+        let period: String?
+        var json: JSONValue {
+            var o: [String: JSONValue] = ["collection": .string("expenses"), "id": .string(id), "reason": .string(reason)]
+            if let period { o["period"] = .string(period) }
+            return .object(o)
+        }
+    }
+
+    /// The reasons a phone's expense is refused for: the filed-return rules
+    /// only. A malformed record is the fold's business, as before.
+    nonisolated static let expenseRefusalReasons: Set<String> = ["filed_period", "bad_date", "settings_lost", "no_settings"]
+
+    /// The batch carries the capability: its phone can read a 409 refused.
+    nonisolated static func handlesRefused(_ payload: [String: JSONValue]) -> Bool {
+        payload["handlesRefused"] == .bool(true)
+    }
+
+    /// Every expense in the batch the rules refuse, deltas in payload order
+    /// then tombstones, judged against `root` (the book inside the write).
+    nonisolated static func refusedExpenses(_ payload: [String: JSONValue], root: [String: JSONValue]) -> [RefusedExpense] {
+        var held: [String: JSONValue] = [:]
+        var all: [JSONValue] = []
+        if case .array(let rows)? = root["expenses"] {
+            all = rows
+            for row in rows { if case .object(let o) = row, case .string(let id)? = o["id"], held[id] == nil { held[id] = row } }
+        }
+        let settings = root["settings"]
+        var out: [RefusedExpense] = []
+        func take(_ id: String, _ r: ExpenseRefusals.Refusal?) {
+            guard let r, expenseRefusalReasons.contains(r.refused) else { return }
+            out.append(RefusedExpense(id: id, reason: r.refused, period: r.period))
+        }
+        if case .array(let deltas)? = payload["deltas"] {
+            for case .object(let d) in deltas where d["collection"] == .string("expenses") {
+                guard case .object(let rec)? = d["record"], case .string(let id)? = rec["id"], !id.isEmpty else { continue }
+                if let mine = held[id] {
+                    if let r = rawEditRefusal(mine: mine, rec: rec, settings: settings, all: all) {
+                        out.append(RefusedExpense(id: id, reason: r.refused, period: r.period))
+                    }
+                } else {
+                    take(id, ExpenseRefusals.add(day: rec["date"], settings: settings))
+                }
+            }
+        }
+        if case .array(let tombs)? = payload["tombstones"] {
+            for case .object(let t) in tombs where t["collection"] == .string("expenses") {
+                guard case .string(let id)? = t["id"], let mine = held[id] else { continue }
+                take(id, ExpenseRefusals.delete(expense: mine, settings: settings))
+            }
+        }
+        return out
+    }
+
+    /// A phone's EDIT of an expense, judged on the record the fold will STORE
+    /// (#3061 review 1): `applyDeltas` keeps the phone's record verbatim and the
+    /// VAT return reads its raw `date`, `amount` and `vatAmount`, so a form-merge
+    /// judgement (`ExpenseRefusals.edit`, which parses and fills gaps) let a
+    /// blank date, a zero or a "115 then 9999" through.
+    ///
+    /// - The Mac's copy in a filed return: ANY raw difference in date, amount,
+    ///   vatAmount or category (exact values, a blank category kept as blank or
+    ///   `other`) is `filed_period`, and so is any reason the edit rule gives.
+    /// - Otherwise: a raw incoming date inside a filed return is `filed_period`
+    ///   (moved INTO it); then the edit rule, as before.
+    nonisolated static func rawEditRefusal(mine: JSONValue, rec: [String: JSONValue], settings: JSONValue?,
+                                           all: [JSONValue]) -> ExpenseRefusals.Refusal? {
+        guard case .object(let old) = mine else { return nil }
+        let s: [String: JSONValue] = { if case .object(let o)? = settings { return o }; return [:] }()
+        func filedMark(_ v: JSONValue?) -> ExpenseRefusals.Mark? {
+            ExpenseRefusals.coveringMark(s, v) ?? ExpenseRefusals.rawFiledMark(s, v)
+        }
+        let rule = ExpenseRefusals.edit(expense: mine, input: .object(rec), settings: settings,
+                                        settingsLoaded: nil, expenses: all)
+        if let mark = filedMark(old["date"]) {
+            func blank(_ v: JSONValue?) -> Bool {
+                switch v { case .none, .null?: return true; case .string(let x)?: return x.isEmpty; default: return false }
+            }
+            let categorySame = old["category"] == rec["category"]
+                || (blank(old["category"]) && (blank(rec["category"]) || rec["category"] == .string("other")))
+            let moved = old["date"] != rec["date"] || old["amount"] != rec["amount"]
+                || old["vatAmount"] != rec["vatAmount"] || !categorySame
+            if moved || rule != nil { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+            return nil
+        }
+        if let mark = filedMark(rec["date"]) { return ExpenseRefusals.Refusal("filed_period", period: mark.period) }
+        guard let rule, expenseRefusalReasons.contains(rule.refused) else { return nil }
+        return rule
+    }
+
+    /// `409 {error:'refused', refused:[…], stale?:[…]}`: nothing of the batch applied.
+    struct RefusedPhoneWrite: Error, Equatable {
+        let refused: [RefusedExpense]
+        let stale: [StalePhoneWrite.Record]
+        var body: String {
+            var o: [String: JSONValue] = ["error": .string("refused"), "refused": .array(refused.map(\.json))]
+            if !stale.isEmpty {
+                o["stale"] = .array(stale.map { r in
+                    .object(["collection": .string(r.collection), "id": .string(r.id),
+                             "baseRev": r.baseRev, "rev": r.rev.map(JSONValue.number) ?? .null])
+                })
+            }
+            let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+            return (try? String(decoding: enc.encode(JSONValue.object(o)), as: UTF8.self)) ?? #"{"error":"refused","refused":[]}"#
+        }
+    }
+
+    /// The one check before a phone's batch is folded: a refusal the phone can
+    /// read (refused, with stale beside it), else a stale batch, else nothing.
+    nonisolated static func refuseIfRefusedOrStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
+        let refused = handlesRefused(payload) ? refusedExpenses(payload, root: root) : []
+        if !refused.isEmpty {
+            throw RefusedPhoneWrite(refused: refused, stale: handlesStale(payload) ? staleWrites(payload, root: root) : [])
+        }
+        try refuseIfStale(payload, root: root)
+    }
+
     /// The one check, for `foldFromPhone` and for anything standing in for it:
     /// throws when a phone that handles the answer sent a stale batch.
     nonisolated static func refuseIfStale(_ payload: [String: JSONValue], root: [String: JSONValue]) throws {
@@ -4136,7 +4367,11 @@ extension Shop {
         ) { root in
             // Read against the book AS IT IS INSIDE THE WRITE: a payment
             // recorded a moment ago is in `root` here. Throwing writes nothing.
-            try Self.refuseIfStale(payload, root: root)
+            try Self.refuseIfRefusedOrStale(payload, root: root)
+            // A phone that cannot read the refusal (no `handlesRefused`): folded
+            // as before, but what it changed against the filed return is kept
+            // and logged — never silently (#87).
+            let unheard = Self.handlesRefused(payload) ? [] : Self.refusedExpenses(payload, root: root)
             let guarded = await Self.phoneConnectorValues(payload, root: root, engine: engine)
             let before = root
             let folded = try await engine.foldDeltas(base: root, deltas: [guarded])
@@ -4150,8 +4385,27 @@ extension Shop {
                 .filter { $0.kind == .replaced }
             losses += SyncLosses.staleReplacements(before: before, after: folded.store, payload: guarded,
                                                    already: Set(losses.map { $0.collection + ":" + $0.recordId }))
+            var after = folded.store
+            if !unheard.isEmpty {
+                let seen = Set(losses.map { $0.collection + ":" + $0.recordId })
+                // Only what the fold actually changed: a delta the Mac's newer
+                // copy outranked was skipped, and is neither a loss nor news.
+                let changed = unheard.filter { r in
+                    Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id })
+                        != Self.rows(after, "expenses").first(where: { Self.recordId($0) == r.id })
+                }
+                for r in changed where !seen.contains("expenses:" + r.id) {
+                    guard let mine = Self.rows(before, "expenses").first(where: { Self.recordId($0) == r.id }) else { continue }
+                    losses.append(SyncLoss(kind: .replaced, collection: "expenses", recordId: r.id, record: mine,
+                                           replacedBy: Self.rows(after, "expenses").first { Self.recordId($0) == r.id }))
+                }
+                for r in changed {
+                    Self.appendActivity(&after, text: Self.unheardExpenseLine(r), ref: r.id, root: after,
+                                        action: "expense", actor: nil)
+                }
+            }
             try SyncLosses.keep(losses, at: keepAt)
-            root = folded.store
+            root = after
             result = folded
         }
         announceSyncLosses(losses, file: keepAt)

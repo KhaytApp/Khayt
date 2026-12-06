@@ -1,0 +1,1 @@
+- iPhone: an expense dated inside a VAT period that is already filed, or added when the shop's settings were lost, is now refused on the phone before it is saved. The phone gives the same reason the computer would.

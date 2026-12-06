@@ -168,19 +168,29 @@ struct ImportZipSafetyTests {
 /// Store-backed: in `LibraryEditPerfTests`, which is `@Suite(.serialized)`.
 extension LibraryEditPerfTests {
 
-    static func archiveScratches() -> Set<String> {
-        Set(((try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? [])
-            .filter { $0.hasPrefix("khayt-archive-") })
+    /// The archive scratch folders in the temp directory that hold THIS
+    /// test's members (their folder carries `tag`). Every importer in the run
+    /// shares the temp directory, so counting all `khayt-archive-*` folders
+    /// read another suite's import, in flight, as left behind (#3057 flake).
+    static func archiveScratches(holding tag: String) -> Set<String> {
+        let tmp = FileManager.default.temporaryDirectory
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? [])
+            .filter { $0.hasPrefix(ArchiveImport.scratchPrefix) }
+        return Set(names.filter { name in
+            let inside = (try? FileManager.default.subpathsOfDirectory(atPath: tmp.appending(path: name).path)) ?? []
+            return inside.contains { $0.contains(tag) }
+        })
     }
 
-    /// Downloads/Shelf with a zipped two-part kit inside it.
-    static func shelfWithZippedKit() throws -> (shelf: URL, zip: URL, cleanup: URL) {
+    /// Downloads/Shelf with a zipped two-part kit inside it. `tag` names the
+    /// kit's folder inside the zip, so its scratch can be told from others'.
+    static func shelfWithZippedKit(tag: String = "") throws -> (shelf: URL, zip: URL, cleanup: URL) {
         let root = FileManager.default.temporaryDirectory.appending(path: "ir-zip-\(UUID().uuidString)")
         let shelf = root.appending(path: "Downloads/Shelf")
         try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
         let zip = shelf.appending(path: "Kit.zip")
-        try RawZip.write([.init(name: "Kit/Kit_head.stl", data: RawZip.stl),
-                          .init(name: "Kit/Kit_body.stl", data: Data(repeating: 0x21, count: 220))], to: zip)
+        try RawZip.write([.init(name: "Kit\(tag)/Kit_head.stl", data: RawZip.stl),
+                          .init(name: "Kit\(tag)/Kit_body.stl", data: Data(repeating: 0x21, count: 220))], to: zip)
         return (shelf, zip, root)
     }
 
@@ -205,9 +215,9 @@ extension LibraryEditPerfTests {
     @Test("scratch folders are removed on Cancel, on Stop, and when the write fails")
     @MainActor func zipScratchCleaned() async throws {
         for ending in ["cancel", "stop", "error"] {
-            let k = try Self.shelfWithZippedKit()
+            let tag = "-scratch-\(UUID().uuidString)"
+            let k = try Self.shelfWithZippedKit(tag: tag)
             defer { try? FileManager.default.removeItem(at: k.cleanup) }
-            let before = Self.archiveScratches()
             try await withPerfBook(["printFiles": .array([])]) { shop, url in
                 let run = Task { await shop.addModelsToLibrary([k.shelf], movesOriginals: false) }
                 for _ in 0..<400 where shop.pendingImportReview == nil { try await Task.sleep(for: .milliseconds(25)) }
@@ -219,7 +229,7 @@ extension LibraryEditPerfTests {
                 }
                 await run.value
             }
-            #expect(Self.archiveScratches().subtracting(before).isEmpty, "\(ending): a scratch folder was left behind")
+            #expect(Self.archiveScratches(holding: tag).isEmpty, "\(ending): a scratch folder was left behind")
         }
     }
 }

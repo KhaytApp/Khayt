@@ -149,7 +149,8 @@ test('removing a carry asks for the republish, and the job page performs it (and
 test('a republish that fails is OWED: marked, saved, and retried on the next look until it goes through', async () => {
   const inte = read('renderer/integrations.js');
   assert.match(inte, /\.then\(\(r\) => \(r && r\.ok \? 'published' : Promise\.reject/, 'only a 2xx (ok) counts');
-  assert.match(inte, /if \(!order\.portalRepublishOwed\) \{ order\.portalRepublishOwed = true; saveAll\(\); \}\n\s+return 'failed';/);
+  // a failure goes through lib/portal-refresh.js republishFailed (backoff, give up on refusals): test/portal-republish-backoff.test.js
+  assert.match(inte, /settle\(KhaytPortalRefresh\.republishFailed\(order, \{ status: e && e\.status, now: Date\.now\(\) \}\)\);\n\s+return 'failed';/);
   const W = require('../renderer/portal-watch.js');
   const g = globalThis;
   const saved = { p: g.printLog, r: g.republishPortalIfPublished };
@@ -191,5 +192,5 @@ test('the expiry sweep stamps ONLY a confirmed publish; a failed or skipped one 
     g.printLog = saved.p; g.republishPortalIfPublished = saved.r; g.saveAll = saved.s; g.KhaytPortalRefresh = saved.R;
   }
   const watch = read('renderer/portal-watch.js');
-  assert.match(watch, /_portalWatchBusy = true;\n\s+_portalWatchedAt = now;\n\s+try \{\n(?:\s+\/\/[^\n]*\n)*\s+await retryOwedRepublishes\(\);\n\s+await republishExpiredQuotes\(\);/, 'inside the minute gap and the busy flag');
+  assert.match(watch, /_portalWatchBusy = true;\n\s+_portalWatchedAt = now;\n\s+try \{\n(?:\s+\/\/[^\n]*\n)*\s+await retryOwedRepublishes\(now\);\n\s+await republishExpiredQuotes\(\);/, 'inside the minute gap and the busy flag');
 });
