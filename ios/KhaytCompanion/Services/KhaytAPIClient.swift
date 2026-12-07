@@ -410,6 +410,9 @@ final class KhaytAPIClient: ObservableObject {
     /// `-KhaytReadOnly YES` on the launch line: the read-only state, for a
     /// screenshot. Debug builds only.
     static var debugReadOnly = false
+    /// `-KhaytAwayShot N`: the strip of a phone working from its book with N
+    /// changes waiting for the Mac, for a help-article screenshot.
+    nonisolated(unsafe) static var debugPendingShot: Int?
     #endif
 
     nonisolated static func mayEdit(cloudRole: String?, macPaired: Bool, sample: Bool) -> Bool {
@@ -2043,6 +2046,9 @@ final class KhaytAPIClient: ObservableObject {
 
     /// How many edits are waiting to reach the Mac, for a screen that says so.
     func refreshPendingCount() async {
+        #if DEBUG
+        if let shot = Self.debugPendingShot { pendingCount = shot; return }
+        #endif
         guard let reader else { return }
         // A failed read is not an empty outbox: the last count stands, so a
         // background refresh is not withdrawn over it (#2942 read, N4).

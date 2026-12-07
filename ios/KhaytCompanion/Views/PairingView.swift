@@ -78,10 +78,12 @@ struct PairingView: View {
             }
             // `-KhaytPairStep code|approved|denied|older`: the pairing-by-number
             // screens with sample data, for comparing against the frames.
+            // `copied`: the book copied and the phone paired (help article).
             if let shot = PairShot(rawValue: UserDefaults.standard.string(forKey: "KhaytPairStep") ?? "") {
                 if settings.host.isEmpty { settings.host = "192.168.1.42" }
                 shot.apply(step: &step, notPaired: &notPaired, olderMac: &olderMac, sample: &sampleCheck,
                            role: &sampleRole)
+                if shot == .copied { summary = PairShot.copiedSummary }
             }
         }
         #endif
@@ -828,7 +830,11 @@ struct PairingView: View {
 /// The pairing-by-number screens with sample data (`-KhaytPairStep …`),
 /// DEBUG only, for comparing the built screens with the signed-off frames.
 enum PairShot: String {
-    case code, approved, viewer, denied, expired, busy, older
+    case code, approved, viewer, denied, expired, busy, older, copied
+
+    /// What a shop with a history copies: the newest finished jobs only.
+    static let copiedSummary = PairingSummary(settings: true, openOrders: 12, newestFinished: 50, finishedWindowed: true,
+                                              clients: 38, inventory: 24, machines: 4, omittedAnything: true)
 
     func apply(step: inout PairingView.Step, notPaired: inout PairingView.NotPaired, olderMac: inout Bool,
                sample: inout String?, role: inout String?) {
@@ -840,6 +846,7 @@ enum PairShot: String {
         case .expired: step = .notPaired; notPaired = .expired
         case .busy: step = .notPaired; notPaired = .busy
         case .older: step = .pin; olderMac = true
+        case .copied: step = .pull
         }
     }
 }
