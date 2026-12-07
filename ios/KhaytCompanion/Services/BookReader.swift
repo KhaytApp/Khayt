@@ -167,6 +167,7 @@ actor BookReader {
             try book.replace(with: upstream, scope: scope)
             return []
         }
+        try await healSyncNotes()
         let baseline: [String: JSONValue]
         switch book.readBaseline() {
         case .held(let held): baseline = held
@@ -196,19 +197,20 @@ actor BookReader {
             merged = Self.keepConflicts(merged, upstream: upstream, local: local, edited: Self.sentKeys(of: outbox))
             // Noted against the baseline these edits were made from, before
             // it moves up to upstream's copy below.
-            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
+            let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
             // With no baseline every record looks edited: only the records
             // this phone noted as edited are counted (#2914 N1).
-            let only = Self.countable(baseline: baseline, held: book.baseRevs())
+            let only = Self.countable(baseline: baseline, held: try book.baseRevs())
             let lost: Set<String> = only?.isEmpty == true ? []
                 : Self.notKeptKeys(outbox, baseline: baseline, result: merged, only: only)
             // A handover while the engine folded changes what must be kept:
             // measured again from the start (Fable review #4).
             guard try ImportHold.read(book) == held else { continue }
-            if try book.swap(from: local, to: merged) {
-                book.writeBaseRevs(revs)
+            // The notes and the baseline FIRST, then the book (sync audit
+            // P2-4), kill-safe: put back if the swap does not land, and at the
+            // next sync if the process dies between (`swapWithBaseline`).
+            if try book.swapWithBaseline(from: local, to: merged, baseline: upstream, notes: revs) {
                 book.writeScope(scope)
-                try book.replaceBaseline(with: upstream)
                 return lost
             }
         }
@@ -701,6 +703,55 @@ actor BookReader {
     ///
     /// Returns nil when there is no baseline: a phone that has never been given
     /// the book has not changed anything, and has nothing to say.
+    /// Before any sync reads the notes or the baseline (Dev Hub review of
+    /// #3089): a pull a kill cut short is settled, and a corrupt notes file
+    /// is put right with every pending edit judged stale, never sent as fresh
+    /// (`CompanionBook.replaceCorruptBaseRevs`). Returns how many edits were
+    /// handed to the Mac to check, nil when the notes were fine.
+    @discardableResult
+    func healSyncNotes(now: Date = Date()) async throws -> Int? {
+        // No book: nothing to settle or put right (and the gate would refuse).
+        guard book.exists else { return nil }
+        try book.settleInterruptedSwap()
+        guard book.baseRevsState == .corrupt else { return nil }
+        let baseline: [String: JSONValue]
+        switch book.readBaseline() {
+        case .held(let held): baseline = held
+        case .unreadable: throw CompanionBook.Failure.baselineUnreadable
+        case .absent: baseline = [:]
+        }
+        // Every pending edit goes to the owner (import once, item 12): held
+        // from this moment, never sent as fresh and never folded over, and
+        // the owner applies or declines each on the Mac, whose plan checks
+        // each base. Not dropped: one broken sidecar file is no reason to
+        // lose the shop's work (Dev Hub review of #3089). The base each
+        // request names is the baseline's rev, the last copy this phone saw
+        // of the Mac's; the true one is what was lost.
+        let mine = try book.read(), held = try ImportHold.read(book)
+        let local = ImportHold.sendable(mine, baseline: baseline, held: held)
+        let outbox = try await Self.outbox(engine(), local: local, server: baseline)
+        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: [:])
+        let bodies = ImportHold.requests(outbox: outbox, baseRevs: revs, local: local, measuredAt: now,
+                                         newId: { UUID().uuidString.lowercased() })
+        var keys: Set<String> = []
+        if !bodies.isEmpty {
+            // The Mac this book came from: where the owner decides.
+            let mac = UserDefaults.standard.string(forKey: "khayt.bookMacIdentity").flatMap { $0.isEmpty ? nil : $0 }
+            var all = held.filter { !$0.isReleased }
+            for body in bodies {
+                guard case .string(let id)? = body["requestId"] else { continue }
+                let request = ImportHold.Request(requestId: id, body: .object(body), macIdentityKey: mac, sentAt: now,
+                                                 accepted: false, decision: nil, clearedHere: false)
+                keys.formUnion(request.keys)
+                all.append(request)
+            }
+            // Held FIRST: a kill before the notes are replaced heals again,
+            // and finds these already held.
+            try ImportHold.write(all, to: book)
+        }
+        return try book.replaceCorruptBaseRevs(with: revs, handedOver: keys.count, now: now)
+    }
+
     func pendingChanges() async throws -> KhaytEngine.Outbox? {
         try await pendingSnapshot()?.outbox
     }
@@ -712,16 +763,17 @@ actor BookReader {
     /// could not judge yet), measured at the baseline like a held one.
     func pendingSnapshot(withholding: Set<String> = []) async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
                                                                          baseRevs: [String: Double])? {
+        try await healSyncNotes()
         guard let baseline = book.baseline() else { return nil }
         // Held for the owner (item 12): measured as the baseline has them, so
         // they are never sent and `markSynced` never moves past them.
         let mine = try book.read(), held = try ImportHold.read(book)
         let local = ImportHold.overlay(ImportHold.sendable(mine, baseline: baseline, held: held), from: baseline, keys: withholding)
         let outbox = try await Self.outbox(engine(), local: local, server: baseline)
-        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: book.baseRevs())
+        let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
         // A held key's note is kept: it is not sent, but it is still this
         // phone's edit, made from that rev.
-        book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: book.baseRevs(),
+        try book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: try book.baseRevs(),
                                                    frozen: ImportHold.frozen(mine, held: held).union(withholding)))
         return (outbox, local, revs)
     }
@@ -758,7 +810,7 @@ actor BookReader {
     }
 
     func beforePull() throws -> BeforePull {
-        BeforePull(local: try book.read(), baseline: book.baseline() ?? [:], held: book.baseRevs())
+        BeforePull(local: try book.read(), baseline: book.baseline() ?? [:], held: try book.baseRevs())
     }
 
     /// `stale` is what the Mac named: each `collection/id`, and whether the
@@ -827,9 +879,9 @@ actor BookReader {
                 // resolved here lose theirs (their copy is the Mac's now, so a
                 // later edit is based on the Mac's rev). Review Dec 4, #3014;
                 // a key not resolved keeps its base (#3013 review).
-                var revs = book.baseRevs()
+                var revs = try book.baseRevs()
                 for key in resolved { revs[key] = nil }
-                book.writeBaseRevs(revs)
+                try book.writeBaseRevs(revs)
                 return dropped
             }
         }

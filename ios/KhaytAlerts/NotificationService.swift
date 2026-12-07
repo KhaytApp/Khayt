@@ -29,6 +29,14 @@ final class NotificationService: UNNotificationServiceExtension {
         let original = request.content.mutableCopy() as? UNMutableNotificationContent
         if let original { Self.prepare(original) }
         original?.filterCriteria = NotificationKind.of(request.content.userInfo)
+        // Switched off in the app's Settings: shown redacted, not opened.
+        let kind = ((request.content.userInfo["k"] as? [String: Any])?["kind"] as? String) ?? ""
+        if let original, NotifySwitches.isOff(kind) {
+            NotifySwitches.redact(original)
+            contentHandler(original)
+            deliver = nil
+            return
+        }
         fallback = original
         Task {
             let rewritten = await Self.rewrite(request.content.userInfo)

@@ -123,6 +123,7 @@ struct ConnectionBanner: View {
                 }
                 if let decided = api.ownerDecided { notKeptStrip(decided) { api.ownerDecided = nil } }
                 if let note = api.notKeptOnMac { notKeptStrip(note) { api.dismissNotKept() } }
+                if let note = api.syncNotesRecoveredLine { notKeptStrip(note) { api.dismissSyncNotesRecovered() } }
                 if api.savedNotShown { notKeptStrip(L10n.tr("route.saved_not_shown")) { api.savedNotShown = false } }
             }
         }

@@ -83,7 +83,7 @@ final class SyncAuditTests: XCTestCase {
         XCTAssertEqual(api.pendingCount, 1, "not stranded: still pending")
         guard case .number(let rev)? = try local()?["rev"] else { return XCTFail("rev") }
         XCTAssertGreaterThan(rev, 5, "bumped above the Mac's rev, so changesToSend sees it")
-        XCTAssertEqual(book.baseRevs()["printLog/J-1"], 4, "noted from the rev it was made from, never the Mac's 5")
+        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 4, "noted from the rev it was made from, never the Mac's 5")
         // Sent: refused stale (baseRev 4 < 5), the Mac's copy taken, the loss said.
         StaleMac.replies = [(409, #"{"error":"stale","stale":[{"collection":"printLog","id":"J-1","baseRev":4,"rev":5}]}"#)]
         do { _ = try await api.sendPendingChanges() } catch {}
@@ -301,6 +301,90 @@ final class SyncAuditTests: XCTestCase {
         }
         XCTAssertEqual(try local()?["notes"], .string("edit"), "the edit is still here")
         XCTAssertFalse(settings?.isSampleShop ?? true)
+    }
+
+    // MARK: - P2-3: the base-rev notes fail closed
+
+    /// Notes that are there but unreadable are not "nothing noted": read as
+    /// empty, an edit's base would be the baseline's newer rev and a stale
+    /// edit would pass the Mac's check. Nothing is sent or folded instead.
+    /// A corrupt notes file (Dev Hub review of #3089, 1) is not a silent
+    /// strand, and loses nothing: it is moved aside, every pending edit is
+    /// handed to the owner (import once) — held, never sent as fresh — the
+    /// shop is told, and sync goes on.
+    func testACorruptNotesFileHandsEveryEditToTheOwner() async throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.updateRecord(collection: "printLog", id: "J-1") { $0["notes"] = .string("edit") }
+        try Data("not json".utf8).write(to: book.baseRevsURL)
+        XCTAssertEqual(book.baseRevsState, .corrupt)
+        XCTAssertThrowsError(try book.baseRevs(), "fails closed until healed")
+        let api = client()
+        await api.refreshPendingCount()
+        let held = try ImportHold.read(book)
+        XCTAssertEqual(ImportHold.heldKeys(held), ["printLog/J-1"], "handed to the owner")
+        XCTAssertEqual(api.pendingCount, 0, "nothing left to send as fresh")
+        XCTAssertEqual(try book.baseRevs()["printLog/J-1"], 4, "its base: the last copy seen")
+        XCTAssertEqual(api.syncNotesRecovered, 1)
+        XCTAssertEqual(api.syncNotesRecoveredLine, L10n.format("sync.notes_recovered", 1), "the shop is told")
+        let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("book-base-revs.unreadable-") }
+        XCTAssertEqual(aside.count, 1, "the bad file kept aside")
+        // A pull does not fold over it: the edit stays as this phone has it.
+        try macHolds(shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T11:00:00.000Z")))
+        _ = try? await api.pullBook(into: book)
+        XCTAssertEqual(try local()?["notes"], .string("edit"), "nothing lost")
+        XCTAssertFalse(StaleMac.posted.contains { $0.contains("\"deltas\"") && !$0.contains("requestId") },
+                       "never sent as an ordinary edit")
+        // A second look finds it healed: nothing handed over twice.
+        await api.refreshPendingCount()
+        XCTAssertEqual(ImportHold.heldKeys(try ImportHold.read(book)).count, 1)
+        api.dismissSyncNotesRecovered()
+        XCTAssertNil(api.syncNotesRecoveredLine)
+    }
+
+    // MARK: - P2-4: a pull killed between the baseline and the book
+
+    /// A kill after the new baseline but before the book: the previous
+    /// baseline and notes come back at the next sync (review of #3089, 2).
+    func testAKilledPullPutsTheBaselineBack() throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        try book.writeBaseRevs(["printLog/J-1": 4])
+        let local = try book.read(), oldBaseline = try XCTUnwrap(book.baseline())
+        let upstream = shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T11:00:00.000Z"))
+        // Armed, then killed before the swap: simulated by arming with a book
+        // the swap never writes.
+        XCTAssertFalse(try book.swapWithBaseline(from: ["other": .null], to: upstream, baseline: upstream, notes: [:]))
+        XCTAssertEqual(book.baseline(), oldBaseline, "a swap that did not land puts it back")
+        try simulateKill(armedFor: upstream, baseline: upstream)
+        XCTAssertTrue(try book.settleInterruptedSwap(), "settled at the next sync")
+        XCTAssertEqual(book.baseline(), oldBaseline)
+        XCTAssertEqual(try book.baseRevs(), ["printLog/J-1": 4])
+        XCTAssertEqual(try book.read(), local)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: book.adoptMarkerURL.path))
+    }
+
+    /// A kill after the book landed, before the marker went: kept as it is.
+    func testAKillAfterTheSwapKeepsTheNewBaseline() throws {
+        try book.replace(with: shop(Self.job("", paid: 0, rev: 4, updatedAt: "2026-12-01T10:00:00.000Z")), scope: nil)
+        let upstream = shop(Self.job("", paid: 200, rev: 5, updatedAt: "2026-12-01T11:00:00.000Z"))
+        try simulateKill(armedFor: upstream, baseline: upstream)
+        XCTAssertTrue(try book.swap(from: try book.read(), to: upstream))
+        XCTAssertFalse(try book.settleInterruptedSwap())
+        XCTAssertEqual(book.baseline(), upstream)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: book.adoptMarkerURL.path))
+    }
+
+    /// The marker a kill would leave: the previous files kept, the expected
+    /// book's hash, then the new notes and baseline written — and no swap.
+    private func simulateKill(armedFor merged: [String: JSONValue], baseline next: [String: JSONValue]) throws {
+        let m = book.adoptMarkerURL
+        try FileManager.default.createDirectory(at: m, withIntermediateDirectories: true)
+        try Data(contentsOf: book.baselineURL).write(to: m.appending(path: "baseline.prev"))
+        if FileManager.default.fileExists(atPath: book.baseRevsURL.path) {
+            try Data(contentsOf: book.baseRevsURL).write(to: m.appending(path: "revs.prev"))
+        }
+        try Data(try CompanionBook.digest(merged).utf8).write(to: m.appending(path: "expected.sha256"))
+        try book.writeBaseRevs([:])
+        try book.replaceBaseline(with: next)
     }
 
     // MARK: - P2-1: a 2xx that is not the Mac's acknowledgement delivers nothing

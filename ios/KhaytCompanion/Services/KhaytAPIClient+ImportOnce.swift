@@ -136,9 +136,9 @@ extension KhaytAPIClient {
     /// no pull folds over them meanwhile (`ImportHold.keep`); the send that
     /// carries them ends it (`markSynced`), or a new handover replaces it.
     private func release(_ request: ImportHold.Request, in book: CompanionBook) throws {
-        var revs = book.baseRevs()
+        var revs = try book.baseRevs()
         for (key, rev) in ImportHold.baseRevs(of: request) { revs[key] = rev }
-        book.writeBaseRevs(revs)
+        try book.writeBaseRevs(revs)
         try update(request.requestId, in: book) { $0.released = true }
     }
 
@@ -190,9 +190,9 @@ extension KhaytAPIClient {
                 let done = decision.settled.filter { key in
                     keys.contains(key) || ImportHold.row(next, key) == ImportHold.row(baseline, key)
                 }
-                var revs = book.baseRevs()
+                var revs = try book.baseRevs()
                 for key in done { revs[key] = nil }
-                book.writeBaseRevs(revs)
+                try book.writeBaseRevs(revs)
                 try update(request.requestId, in: book) { $0.clearedHere = true }
                 ownerDecided = Self.decidedLine(decision, names: request)
                 return

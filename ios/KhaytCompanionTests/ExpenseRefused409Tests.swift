@@ -153,7 +153,7 @@ final class ExpenseRefused409Tests: XCTestCase {
             XCTAssertNotNil(api.notSavedOnMac)
             XCTAssertEqual(try row("expenses", "E-Q3")?["amount"], .number(100), deleting ? "delete undone" : "edit undone")
             XCTAssertFalse(ImportHold.tombstoned(try book.read(), "expenses/E-Q3"))
-            XCTAssertNil(book.baseRevs()["expenses/E-Q3"])
+            XCTAssertNil(try book.baseRevs()["expenses/E-Q3"])
             await api.refreshPendingCount()
             XCTAssertEqual(api.pendingCount, 0, "nothing left to send")
         }
