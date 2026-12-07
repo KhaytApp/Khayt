@@ -1235,9 +1235,10 @@ async function generateCreditNote(order, creditAmount, reason) {
   // THE INVOICE IT REVERSES, AS ISSUED (#3119): its tax, its VAT number and its seller
   // (lib/invoice-document.js issuedSettings; a job issued before the stamp reads today's), and the
   // job's currency digits, so the note reverses the VAT the invoice charged, to the fils.
-  // An invoice issued before stamps existed is stamped NOW, at its first credit note (#3132 review 3),
-  // so every later note and every reading of what is owed use one tax, not today's at each turn.
-  if (!order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
+  // An invoice issued before stamps existed takes today's tax for this note, and is stamped with it
+  // once the note is issued (#3132 review 3; re-check E: not when the note is refused), so every later
+  // note and every reading of what is owed use one tax, not today's at each turn.
+  const stampAfter = !order.invoiceTax;
   const S = InvoiceDocument().issuedSettings(order, settings);
   const taxProfile = KhaytTax.profileFromSettings(S);
   const digits = creditNoteDigits(order);
@@ -1272,6 +1273,7 @@ async function generateCreditNote(order, creditAmount, reason) {
     number: R.creditRoom(order, digits) >= 1 / Math.pow(10, digits) ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   saveAll();
   runReversalEffects(order, out.effects);
   // The ZATCA QR, as the invoice draws its own (lib/invoice-reversal.js creditNoteQr: Phase 1, the

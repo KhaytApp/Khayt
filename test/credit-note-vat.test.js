@@ -163,13 +163,62 @@ test('order-money reads a stamp by the same rule as stampedFigures (it keeps its
   const r = rng(8);
   const pick = (xs) => xs[Math.floor(r() * xs.length)];
   for (let i = 0; i < 20000; i++) {
-    const net = pick([10, 43.48, -1, NaN, 'x', 869.57, 0]);
-    const vat = pick([6.52, 1, 0, -0.5, 130.43]);
+    const net = pick([10, 43.48, -1, NaN, 'x', 869.57, 0, -885]);
+    const vat = pick([6.52, 1, 0, -0.5, 130.43, 1000]);
     const v = pick([null, 'x', { net, vat, total: pick([net + vat, 50, 1000, 16.52, -2]), percent: pick([15, -1, 0, 'y']), mode: pick(['inclusive', 'exclusive', undefined]) }]);
     const amt = pick([50, 10, 43.48, 1000, 16.52]);
     const want = R.stampedFigures(v, amt);
     assert.equal(fn(v, amt), want ? want.total : null, JSON.stringify([v, amt]));
   }
+});
+
+test('#3132 re-check A: a new note never stamps a VAT below nothing or above its total, and the journal still balances', () => {
+  const J = require('../lib/journal-rows.js');
+  const o = { id: 'J', price: 4.41, status: 'completed', date: '2026-11-28', creditNotes: [] };
+  R.creditNote(o, { amount: 2.16, now: 'x', id: 'a', number: 'CN-A', tax: SA });
+  o.creditNotes.push({ id: 'b', number: 'CN-B', amount: 0.88 });
+  const out = R.creditNote(o, { amount: 0.01, now: 'x', id: 'c', number: 'CN-C', tax: SA });
+  assert.ok(out.note.vat.vat >= 0 && out.note.vat.vat <= out.note.vat.total, JSON.stringify(out.note.vat));
+  const r = rng(41);
+  for (let i = 0; i < 20000; i++) {
+    const profile = r() < 0.5 ? SA : ON_TOP;
+    const ord = { id: 'J', price: Math.round(r() * 2000) / 100 + 0.05, status: 'completed', date: '2026-11-28', creditNotes: [] };
+    for (let k = 0; k < 6 && R.creditRoom(ord) >= 0.01; k++) {
+      const amt = Math.max(0.01, Math.round(r() * R.creditRoom(ord) * 100) / 100);
+      if (r() < 0.4) ord.creditNotes.push({ id: 'u' + k, number: 'CN-U' + k, amount: amt });
+      else {
+        const n = R.creditNote(ord, { amount: amt, now: 'x', id: 's' + k, number: 'CN-S' + k, tax: profile }).note;
+        assert.ok(n.vat.vat >= 0 && n.vat.vat <= n.vat.total && n.vat.net >= 0, JSON.stringify([ord.price, n.vat]));
+      }
+    }
+    const rows = J.journalRowsFor(ord, { orders: [ord], currency: 'SAR', net: (p) => { const t = T.computeTax(p, profile); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; } });
+    for (const doc of new Set(rows.filter((x) => x[2] === 'Credit Note').map((x) => x[1]))) {
+      const own = rows.filter((x) => x[1] === doc && x[2] === 'Credit Note');
+      assert.equal(R.roundAt(own.reduce((s, x) => s + (+x[5] || 0) - (+x[6] || 0), 0), 2) + 0, 0, `${ord.price} ${doc} unbalanced`);
+    }
+  }
+});
+
+test('#3132 re-check B: an unstamped note is booked, owed and remaindered by one rule (160.20 + 15%, 0.90 then the rest)', () => {
+  const J = require('../lib/journal-rows.js');
+  const M = require('../lib/order-money.js');
+  const D = require('../lib/invoice-document.js');
+  const o = { id: 'J', price: 160.2, currency: 'SAR', status: 'completed', date: '2026-11-28', creditNotes: [{ id: 'u', number: 'CN-U', amount: 0.9 }] };
+  D.stampInvoiceTax(o, { bizEn: 'X', tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } });
+  R.creditNote(o, { now: 'x', id: 's', number: 'CN-S', tax: ON_TOP });
+  const rows = J.journalRowsFor(o, { orders: [o], currency: 'SAR', net: (p) => { const t = T.computeTax(p, ON_TOP); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; } });
+  for (const acct of ['Revenue', 'VAT Payable', 'Accounts Receivable']) {
+    const bal = R.roundAt(rows.filter((x) => x[4] === acct).reduce((s, x) => s + (+x[5] || 0) - (+x[6] || 0), 0), 2);
+    assert.equal(bal + 0, 0, acct);
+  }
+  assert.equal(R.roundAt(M.orderGrossRaw(o, {}) - M.orderCreditedDueRaw(o, {}), 2) + 0, 0, 'nothing left owed');
+});
+
+test('#3132 re-check C: a stamp with a debit in it is refused, by both readers', () => {
+  const v = { net: -885, vat: 1000, total: 115, percent: 15 };
+  assert.equal(R.stampedFigures(v, 115), null);
+  assert.equal(R.stampedFigures({ net: 120, vat: -5, total: 115, percent: 15 }, 115), null);
+  assert.equal(R.stampedFigures({ net: 0, vat: 115, total: 115, percent: 15 }, 115).total, 115, 'all VAT is still a credit');
 });
 
 test('#3132 review 8: a stamp is THIS note\'s, or it is not used', () => {
@@ -181,7 +230,8 @@ test('#3132 review 8: a stamp is THIS note\'s, or it is not used', () => {
 test('the desktop issues the note in the invoice\'s issued tax and draws its QR', () => {
   const s = read('renderer/invoicing.js');
   const fn = s.slice(s.indexOf('async function generateCreditNote('), s.indexOf('function generateDeliveryNote('));
-  assert.match(fn, /if \(!order\.invoiceTax\) InvoiceDocument\(\)\.stampInvoiceTax\(order, settings\);\s*const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);\s*const taxProfile = KhaytTax\.profileFromSettings\(S\);/, '#3132 review 3: an unstamped invoice is stamped at its first note');
+  assert.match(fn, /const stampAfter = !order\.invoiceTax;\s*const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);\s*const taxProfile = KhaytTax\.profileFromSettings\(S\);/, '#3132 review 3: an unstamped invoice takes today\'s tax for its first note');
+  assert.match(fn, /if \(!out\.ok\) \{[^\n]*return; \}\s*if \(stampAfter && !order\.invoiceTax\) InvoiceDocument\(\)\.stampInvoiceTax\(order, settings\);/, 're-check E: and is stamped only once the note is issued');
   assert.match(fn, /tax: taxProfile, digits,/);
   assert.match(fn, /const qr = R\.creditNoteQr\(order, out\.note, \{ settings: S, sellerName: issued\.shopName, vatNumber: issued\.vatNumber, figures \}\);/);
   assert.match(fn, /qrSvg = await window\.hubAPI\.generateQR\(buildZatcaTLV\(qr\.fields\)/);
