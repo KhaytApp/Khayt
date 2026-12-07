@@ -36,6 +36,9 @@ import Testing
             let o = Self.obj(c)
             let name = Self.str(o["name"]), key = Self.str(o["key"])
             let settings = Self.obj(o["settings"])
+            // A case may carry its own customers (#3107: a job with no currency
+            // whose customer's is KWD); none means none.
+            let clients: [JSONValue] = { if case .array(let a)? = o["clients"] { return a }; return [] }()
             var order = o["order"] ?? .null
             let payment = o["payment"] ?? .null
             guard case .array(let steps)? = o["steps"] else { Issue.record("\(name): no steps"); continue }
@@ -46,7 +49,7 @@ import Testing
                 switch step {
                 case "same":
                     let r = PortalPaymentQuestion.noteSame(order: order, key: key, payment: payment, settings: settings,
-                                                           clients: [], today: "2026-11-04",
+                                                           clients: clients, today: "2026-11-04",
                                                            now: "2026-11-04T09:00:00.000Z", zone: utc)
                     #expect((r.ok ? "matched" : (r.refused ?? "")) == want, "\(w): \(r.refused ?? "matched")")
                     if r.ok { #expect(abs(r.amount - Self.num(st["amount"])) < 0.0005, "\(w): amount") }
@@ -56,7 +59,7 @@ import Testing
                     let items: JSONValue = .array([.object(["token": .string("tok1"), "kind": .string("quote"),
                                                             "action": .null, "payment": payment])])
                     let r = try await engine.portalRecordPayment(items: items, pubToken: "tok1", order: order,
-                                                                 today: "2026-11-04", settings: settings, clients: [])
+                                                                 today: "2026-11-04", settings: settings, clients: clients)
                     #expect(r.outcome == want, "\(w): \(r.outcome)")
                     order = r.order
                 case "undo":
