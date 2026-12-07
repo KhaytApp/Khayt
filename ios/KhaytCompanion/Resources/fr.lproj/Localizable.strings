@@ -2017,5 +2017,7 @@
 "pair.by_number.line" = "Cet iPhone se connecte encore au Mac avec le code PIN du propriétaire. Associé par nombre, il obtient sa propre clé.";
 "pair.by_number.button" = "Associer par nombre";
 "pair.by_number.later" = "Plus tard";
+"pair.by_number.by_date" = "Avant le %@. Ensuite, le Mac ne le laissera plus entrer avec le seul code PIN du propriétaire.";
+"pair.by_number.required" = "Le Mac ne laisse plus entrer cet iPhone que s’il est associé par nombre. Votre code PIN reste correct.";
 "pair.not.other_mac.title" = "Ce n’est pas le Mac que connaît cet iPhone";
 "pair.not.other_mac.body" = "Ce Mac a peut-être été configuré à nouveau. Pour y associer cet iPhone, déconnectez-vous d’abord dans Réglages. La déconnexion supprime la copie du registre sur cet iPhone et les modifications qu’il n’a pas encore envoyées.";

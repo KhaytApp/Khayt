@@ -2017,5 +2017,7 @@
 "pair.by_number.line" = "This phone still signs in to the Mac with the owner PIN. Paired by number, it gets a key of its own.";
 "pair.by_number.button" = "Pair by number";
 "pair.by_number.later" = "Not now";
+"pair.by_number.by_date" = "By %@. After that, the Mac won’t let it in with the owner PIN alone.";
+"pair.by_number.required" = "The Mac now lets this phone in only once it is paired by number. Your PIN is still right.";
 "pair.not.other_mac.title" = "Not the Mac this phone knows";
 "pair.not.other_mac.body" = "This Mac may have been set up again. To pair this phone with it, sign out first in Settings. Signing out removes this phone’s copy of the book and any changes it hasn’t sent yet.";

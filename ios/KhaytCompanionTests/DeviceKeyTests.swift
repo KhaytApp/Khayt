@@ -647,6 +647,9 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var pairingLocked = false
     /// `POST /api/devices` answers test/fixtures/pin-pairing-retired-vectors.json's 410.
     nonisolated(unsafe) static var pinRetired = false
+    /// Item 67: test/fixtures/pin-phone-grace-vectors.json's date on every
+    /// answer to a PIN request, and after it its 401 (before the PIN is read).
+    nonisolated(unsafe) static var pinGrace: (until: String, after: Bool, afterBody: [String: Any])?
     nonisolated(unsafe) static var clockAhead: TimeInterval = 0
     /// What answers `/api/proof`: the pinned Mac, an impostor, or nothing.
     enum Proof { case genuine, forged, missing }
@@ -671,7 +674,7 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     static let deviceId = "dev_stubPhone0001"
 
     static func reset() {
-        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; key = nil; pairingClosed = false; pairingLocked = false; pinRetired = false; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
+        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; key = nil; pairingClosed = false; pairingLocked = false; pinRetired = false; pinGrace = nil; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-stub.invalid" }
@@ -746,6 +749,8 @@ final class StubMac: URLProtocol, @unchecked Sendable {
                 signedOK = expected == mac
                 answer = signedOK ? self.route(url.path(), body: body) : (401, ["reason": "device-auth"])
             }
+        } else if let grace = Self.pinGrace, grace.after, pin != nil {
+            answer = (401, grace.afterBody)
         } else if pin == "12345678" {
             answer = route(url.path(), body: body)
         } else {
@@ -757,6 +762,9 @@ final class StubMac: URLProtocol, @unchecked Sendable {
 
         let data = try! JSONSerialization.data(withJSONObject: answer.1)
         var headers = ["Content-Type": "application/json"]
+        if let grace = Self.pinGrace, pin != nil, request.value(forHTTPHeaderField: "x-khayt-device") == nil {
+            headers[PinPhoneGrace.header] = grace.until
+        }
         if let revokedNonce, Self.revokeSignature != .none,
            Self.signedRevokePaths.isEmpty || Self.signedRevokePaths.contains(url.path()) {
             // As LanServer signs it (#2643): HMAC of replyText(nonce, 401, body)

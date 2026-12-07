@@ -68,6 +68,9 @@ struct ConnectionBanner: View {
             // A viewer's cloud sign-in, no Mac: every screen says it reads only.
             ReadOnlyNote()
                 .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+        } else if health.state == .pairByNumber {
+            // Item 67: past the Mac's date. Not a wrong PIN, and no "Not now".
+            pairByNumberStrip(required: true)
         } else if health.state == .pinTooShort {
             strip(tint: KhaytDesign.attention, loud: true,
                   title: L10n.tr("connection.pin_too_short"), line: L10n.tr("pair.pin.too_short"),
@@ -111,7 +114,7 @@ struct ConnectionBanner: View {
                 }
                 // Item 48 option B: a phone still on the PIN, its Mac pairing by
                 // number now. Offered once, never forced.
-                if settings.offerPairByNumber { pairByNumberStrip }
+                if settings.offerPairByNumber { pairByNumberStrip(required: false) }
                 if api.waitingForTheMac > 0 {
                     strip(tint: KhaytDesign.note, loud: false,
                           title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),
@@ -130,7 +133,11 @@ struct ConnectionBanner: View {
     /// offer): this phone signs in with the owner PIN, sent on every request,
     /// and its Mac now pairs by number. Pairing by number gives it a key of
     /// its own; Not now hides this for good.
-    private var pairByNumberStrip: some View {
+    ///
+    /// Item 67: with the Mac's date ahead, the line says by when; `required`
+    /// (the date has passed and the Mac refuses this phone until it pairs by
+    /// number) says so, without Not now, and never as a wrong PIN.
+    private func pairByNumberStrip(required: Bool) -> some View {
         HStack(spacing: 10) {
             Circle().fill(KhaytDesign.brand).frame(width: 7, height: 7)
                 .accessibilityHidden(true)
@@ -138,7 +145,7 @@ struct ConnectionBanner: View {
                 Text(L10n.tr("pair.by_number.title"))
                     .font(.khayt(12, .semibold, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.ink)
-                Text(L10n.tr("pair.by_number.line"))
+                Text(pairByNumberLine(required: required))
                     .font(.khayt(11, relativeTo: .caption2))
                     .foregroundStyle(KhaytDesign.textDim)
                     .fixedSize(horizontal: false, vertical: true)
@@ -155,16 +162,25 @@ struct ConnectionBanner: View {
                     .padding(.vertical, 5)
                     .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 8))
                     .tapTarget()
-                Button(L10n.tr("pair.by_number.later")) { settings.dismissPairByNumberOffer() }
-                    .font(.khayt(11.5, .medium, relativeTo: .caption))
-                    .foregroundStyle(KhaytDesign.textDim)
-                    .tapTarget()
+                if !required {
+                    Button(L10n.tr("pair.by_number.later")) { settings.dismissPairByNumberOffer() }
+                        .font(.khayt(11.5, .medium, relativeTo: .caption))
+                        .foregroundStyle(KhaytDesign.textDim)
+                        .tapTarget()
+                }
             }
         }
         .padding(.horizontal, KhaytDesign.pad)
         .padding(.vertical, 7)
         .background(KhaytDesign.brand.opacity(0.08))
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+    }
+
+    private func pairByNumberLine(required: Bool) -> String {
+        if required { return L10n.tr("pair.by_number.required") }
+        guard let date = settings.pairByDate, date > Date() else { return L10n.tr("pair.by_number.line") }
+        let when = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale))
+        return L10n.format("pair.by_number.by_date", when)
     }
 
     /// The Mac proved it no longer knows this phone, or it moved to an

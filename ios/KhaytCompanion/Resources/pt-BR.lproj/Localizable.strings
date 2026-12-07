@@ -2017,5 +2017,7 @@
 "pair.by_number.line" = "Este iPhone ainda entra no Mac com o PIN do proprietário. Pareado por número, ele ganha uma chave própria.";
 "pair.by_number.button" = "Parear por número";
 "pair.by_number.later" = "Agora não";
+"pair.by_number.by_date" = "Até %@. Depois disso, o Mac não o deixará entrar só com o PIN do proprietário.";
+"pair.by_number.required" = "O Mac agora só deixa este iPhone entrar se ele estiver pareado por número. Seu PIN continua certo.";
 "pair.not.other_mac.title" = "Não é o Mac que este iPhone conhece";
 "pair.not.other_mac.body" = "Este Mac pode ter sido configurado de novo. Para parear este iPhone com ele, primeiro saia em Ajustes. Sair remove a cópia do livro neste iPhone e as alterações que ele ainda não enviou.";

@@ -3974,6 +3974,9 @@ final class KhaytAPIClient: ObservableObject {
         case .none:
             break
         case .pin:
+            // Item 67: after the Mac's 401 pair-by-number-required the PIN
+            // stays on the phone; one request an hour goes as the probe.
+            if settings.pinHeld() { throw KhaytAPIError.pairByNumberRequired }
             let pin = settings.pin.trimmingCharacters(in: .whitespacesAndNewlines)
             if !pin.isEmpty { req.setValue(pin, forHTTPHeaderField: "x-khayt-pin") }
         case .device(let device):
@@ -3992,6 +3995,16 @@ final class KhaytAPIClient: ObservableObject {
         do {
             let answer = try await session.data(for: req)
             SyncDiagnostics.macAnswered()
+            // Item 67: the Mac's date for phones still on the PIN, from any
+            // answer to a request that carried it (success or refusal).
+            if case .pin = auth, !settings.pin.isEmpty, let http = answer.1 as? HTTPURLResponse {
+                if http.statusCode == 401, KhaytAPIClient.pairingReason(answer.0) == PinPhoneGrace.reason {
+                    settings.pinRefusedForPairByNumber(PinPhoneGrace.pairBy(http, body: answer.0))
+                } else {
+                    if (200...299).contains(http.statusCode) { settings.pinLetIn() }
+                    if let date = PinPhoneGrace.pairBy(http, body: answer.0) { settings.learnPairBy(date) }
+                }
+            }
             return answer
         } catch {
             SyncDiagnostics.macFailed()
@@ -4230,6 +4243,7 @@ extension KhaytAPIClient {
     /// that does not send one.
     nonisolated static func unauthorizedKind(_ body: Data) -> KhaytAPIError {
         if case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body) {
+            if case .string(let reason)? = o["reason"], reason == PinPhoneGrace.reason { return .pairByNumberRequired }
             if case .string(let reason)? = o["reason"], reason == "pin-too-short" { return .pinTooShort }
             if case .string(let error)? = o["error"], error.lowercased().contains("too short") { return .pinTooShort }
         }
