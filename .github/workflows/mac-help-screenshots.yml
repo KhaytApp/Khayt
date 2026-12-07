@@ -1,0 +1,78 @@
+# The help articles' Mac screenshots (khayt-website draft #210), captured from the Mac app on GitHub's
+# macOS runner with the sample shop only, EN and AR, kept as an artifact with a manifest.json for the
+# Website lane — the Mac half of help-screenshots.yml and ios-help-screenshots.yml. Manual: Actions >
+# Mac help screenshots > Run workflow. Also runs on a pull request that changes this file.
+#
+# STEP 0 (this version): a probe. The Mac app cannot photograph its own SwiftUI words without a
+# screen-recording grant (Snapshot.captureSheet), so the captures must come from `screencapture` on
+# the runner. This asks the runner whether it may, and proves it on a stock app's window, before any
+# capture code is written. GitHub's runner only; nothing is published or released.
+name: Mac help screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/mac-help-screenshots.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: "Probe: may this runner capture windows?"
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Screen-capture permission, as the runner sees it
+        run: |
+          cat > /tmp/probe.swift <<'EOF'
+          import CoreGraphics
+          import Foundation
+          print("CGPreflightScreenCaptureAccess:", CGPreflightScreenCaptureAccess())
+          let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          let named = list.filter { ($0[kCGWindowName as String] as? String)?.isEmpty == false }
+          print("windows on screen:", list.count, "with names visible:", named.count)
+          EOF
+          swift /tmp/probe.swift
+          sw_vers
+
+      - name: A stock app's window, captured by id
+        run: |
+          open -a TextEdit
+          sleep 5
+          cat > /tmp/wid.swift <<'EOF'
+          import CoreGraphics
+          let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for w in list where (w[kCGWindowOwnerName as String] as? String) == "TextEdit" && (w[kCGWindowLayer as String] as? Int) == 0 {
+              print(w[kCGWindowNumber as String] as? Int ?? 0); break
+          }
+          EOF
+          WID=$(swift /tmp/wid.swift)
+          echo "TextEdit window: ${WID:-none}"
+          mkdir -p "$RUNNER_TEMP/probe"
+          screencapture -x "$RUNNER_TEMP/probe/screen.png"
+          [ -n "$WID" ] && screencapture -x -o -l"$WID" "$RUNNER_TEMP/probe/window.png" || echo "no window id"
+          ls -la "$RUNNER_TEMP/probe"
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 - "$RUNNER_TEMP/probe" <<'EOF'
+          import sys, os
+          from PIL import Image
+          d = sys.argv[1]
+          for name in ("screen.png", "window.png"):
+              p = os.path.join(d, name)
+              if not os.path.exists(p):
+                  print(name, "missing"); continue
+              im = Image.open(p).convert("RGB")
+              colours = len(set(im.resize((200, 120)).getdata()))
+              print(name, im.size, "distinct colours (200x120 sample):", colours)
+          EOF
+
+      - name: Upload the probe
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-help-screenshots-probe
+          path: ${{ runner.temp }}/probe
+          retention-days: 3
+          if-no-files-found: warn
