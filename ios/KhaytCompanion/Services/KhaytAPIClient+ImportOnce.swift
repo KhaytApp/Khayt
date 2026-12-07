@@ -94,7 +94,8 @@ extension KhaytAPIClient {
                     // and the next warm cloud pull would not bring it again
                     // (#3128 review).
                     if settings.mayHoldBook, cloud != nil {
-                        try takeMacRows(try await macStore(), keys: decision.settled, into: book)
+                        try takeMacRows(try await macStore(), keys: decision.settled,
+                                        handedOver: request.digests, into: book)
                     } else if settings.mayHoldBook, !pulled { _ = try await pullBook(into: book); pulled = true }
                     try clear(request, decision: decision, in: book)
                     try await confirmCleared(request, in: book)
@@ -108,9 +109,16 @@ extension KhaytAPIClient {
         await refreshHeld()
     }
 
-    /// The Mac's book as it answers now, read and not adopted.
+    /// The Mac's book as it answers now, read and not adopted. Held to what
+    /// a pull is (`pullBook`): not while a void or credit holds the book, and
+    /// counted as book traffic, so Sign out waits for it.
     private func macStore() async throws -> [String: JSONValue] {
         struct Pulled: Decodable { let store: [String: JSONValue] }
+        guard mayUseBook(nil) else { throw KhaytAPIError.server(L10n.tr("reversal.busy")) }
+        // Another shop's Mac answers here: nothing of it goes into this book.
+        guard !otherShopEdits else { throw KhaytAPIError.server(L10n.tr("sync.other_shop_edits")) }
+        bookTraffic += 1
+        defer { bookTraffic -= 1 }
         let (data, response) = try await request(path: "/api/store", method: "GET", body: nil, requiresPin: true)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw KhaytAPIError.transport(URLError(.badServerResponse))
@@ -121,18 +129,24 @@ extension KhaytAPIClient {
         return store
     }
 
-    /// The baseline takes the Mac's copy of each decided key that the Mac
-    /// holds at a rev at least as new as the baseline's: the cloud's newer
-    /// copy, when it has one, stands. Nothing else in the baseline or the
-    /// book moves; `clear` then lays the baseline over the keys still as
-    /// handed over.
-    func takeMacRows(_ mac: [String: JSONValue], keys: Set<String>, into book: CompanionBook) throws {
+    /// The baseline takes the Mac's copy of each decided key that is still
+    /// as handed over here (the keys `clear` clears) and that the Mac holds
+    /// at a rev at least as new as the baseline's, or has deleted: the
+    /// cloud's newer copy, when it has one, stands. A key edited again since
+    /// keeps its baseline and its note, so that edit stays pending and the
+    /// Mac judges it (#3128 re-review). Nothing else in the baseline or the
+    /// book moves; `clear` then lays the baseline over those keys.
+    func takeMacRows(_ mac: [String: JSONValue], keys: Set<String>, handedOver digests: [String: String],
+                     into book: CompanionBook) throws {
         guard var baseline = book.baseline() else { return }
+        let local = try book.read()
         func rev(_ row: [String: JSONValue]?) -> Double {
             if case .number(let r)? = row?["rev"] { return r }
             return -1
         }
         let take = keys.filter { key in
+            guard let handed = digests[key], ImportHold.digest(local, key) == handed else { return false }
+            if ImportHold.digest(mac, key) == ImportHold.tombstoneDigest { return true }
             guard let theirs = ImportHold.row(mac, key) else { return false }
             return rev(theirs) >= rev(ImportHold.row(baseline, key))
         }

@@ -1365,7 +1365,8 @@ final class KhaytAPIClient: ObservableObject {
     /// Who holds the book's traffic, if anyone.
     private(set) var bookHolder: UUID?
     /// Sends, pulls and cloud rounds under way.
-    private(set) var bookTraffic = 0
+    // Set also by `macStore` (KhaytAPIClient+ImportOnce.swift).
+    var bookTraffic = 0
 
     func mayUseBook(_ holder: UUID?) -> Bool { bookHolder == nil || bookHolder == holder }
 

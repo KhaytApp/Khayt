@@ -221,6 +221,42 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertEqual(OwnerMac.deletes, [id])
     }
 
+    /// #3128 re-review (a): a decided key edited AGAIN on the phone keeps its
+    /// baseline, so the new edit stays above it and pending, never silently
+    /// lost. (d): a delete the Mac took is taken, so the row does not come
+    /// back. A key the cloud has newer than the Mac keeps the cloud's.
+    func testTakeMacRowsOnlyForKeysStillAsHandedOverAndTakesDeletes() throws {
+        let tomb: JSONValue = .object(["collection": .string("clients"), "id": .string("C-5"), "deletedAt": .string("2026-12-05T11:00:00.000Z")])
+        let baseline: [String: JSONValue] = ["settings": .object([:]),
+            "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1),
+                               Self.person("C-5", "Huda", notes: "x", rev: 1),
+                               Self.person("C-7", "Nora", notes: "cloud", rev: 5)]),
+            "tombstones": .array([])]
+        let handed1 = Self.person("C-1", "Sara", notes: "phone", rev: 2)
+        let handed7 = Self.person("C-7", "Nora", notes: "phone", rev: 4)
+        var local = baseline
+        local["clients"] = .array([handed1, handed7])
+        local["tombstones"] = .array([tomb])
+        let digests = ["clients/C-1": ImportOnce.fingerprint(try XCTUnwrap(ImportHold.row(local, "clients/C-1"))),
+                       "clients/C-5": ImportHold.tombstoneDigest,
+                       "clients/C-7": ImportOnce.fingerprint(try XCTUnwrap(ImportHold.row(local, "clients/C-7")))]
+        // C-1 edited again since it was handed over.
+        local["clients"] = .array([Self.person("C-1", "Sara", notes: "phone again", rev: 3), handed7])
+        try book.replace(with: baseline, scope: nil)
+        _ = try book.swap(from: try book.read(), to: local)
+        try book.replaceBaseline(with: baseline)
+        let mac: [String: JSONValue] = ["settings": .object([:]),
+            "clients": .array([Self.person("C-1", "Sara", notes: "owner later", rev: 3),
+                               Self.person("C-7", "Nora", notes: "mac", rev: 4)]),
+            "tombstones": .array([tomb])]
+        try client().takeMacRows(mac, keys: ["clients/C-1", "clients/C-5", "clients/C-7"], handedOver: digests, into: book)
+        let after = try XCTUnwrap(book.baseline())
+        XCTAssertEqual(ImportHold.row(after, "clients/C-1")?["notes"], .string("blue"), "(a) edited again: its baseline stays")
+        XCTAssertNil(ImportHold.row(after, "clients/C-5"), "(d) the Mac's delete is taken")
+        XCTAssertEqual(ImportHold.digest(after, "clients/C-5"), ImportHold.tombstoneDigest)
+        XCTAssertEqual(ImportHold.row(after, "clients/C-7")?["notes"], .string("cloud"), "the cloud's newer copy stands")
+    }
+
     /// couldNotApply: the owner ticked it and the Mac's own rule refused it.
     /// Cleared like the rest (design §2.4; the Mac keeps this phone's copy as
     /// a sync loss the owner has seen), and NOT sent again: the same rule
