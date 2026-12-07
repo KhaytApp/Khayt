@@ -231,7 +231,13 @@
     // Mac's shape) before anything else is said about it.
     if (merged.conflicts && merged.conflicts.length && typeof deps.keepLosses === 'function' && global.KhaytSync.lossesFromConflicts) {
       const losses = global.KhaytSync.lossesFromConflicts(merged.conflicts, local);
-      if (losses.length) { try { await deps.keepLosses(losses); } catch (e) { /* kept best effort; the toast still says it */ } }
+      if (losses.length) {
+        try {
+          const kept = await deps.keepLosses(losses);
+          // More than one merge's file holds: counted, and said (#3071 review d).
+          if (kept && kept.more > 0 && typeof deps.onLossesOverflow === 'function') deps.onLossesOverflow(kept.more);
+        } catch (e) { /* kept best effort; the toast still says it */ }
+      }
     }
     // A merge can discard a local edit whose record was deleted on another
     // device (delete wins, but no longer silently). Hand those to the host so it
@@ -247,13 +253,26 @@
     // so a server that is behind still gets this side's records.
     // A tie settled by stamping (stampTies) is counted in `applied`, the side this device kept as
     // well as the side it took, so a stamp is never "nothing changed": it is saved and re-pushed.
+    // Nothing changed: nothing to save, and nothing to commit (#3091 review). The pull stays
+    // pending until a later pull's commit or a push keeps the view.
     if (!merged.applied && !merged.removed && !merged.recorded) return { ok: true, rev: r.rev, merged, unchanged: true };
     deps.applySnapshot(local);
     // Reseed the change-index to the merged baseline so the subsequent save
     // doesn't re-stamp the just-merged records as fresh changes (avoids churn).
     try { if (global.KhaytSync.seedIndex) global.KhaytSync.seedIndex(deps.buildSnapshot()); } catch (e) { /* non-fatal */ }
     deps.save();
+    await commitView(r.pullId);
     return { ok: true, rev: r.rev, merged };
+  }
+
+  /**
+   * The pulled view may be kept on disk only once the book it was merged into is SAVED (#3071
+   * review a): deps.commitView writes the save now and, when it landed, tells main to keep the view.
+   * A host without it keeps the view in memory only, and the next launch pulls it again.
+   */
+  async function commitView(pullId) {
+    if (!deps || typeof deps.commitView !== 'function') return;
+    try { await deps.commitView(pullId); } catch (e) { /* the view stays unkept: a dearer pull next launch, never a wrong one */ }
   }
 
   const api = {

@@ -3318,7 +3318,9 @@ ipcMain.handle('hub:save-store', async (event, data) => {
     // never moved away any more; atomicWriteStore links .prev beside it), and
     // there is no reason to start one. Refusing costs nothing (the snapshot is
     // identical).
-    if (_flushedForQuit) return { ok: true, skipped: 'quit-flush-already-completed' };
+    // NOT ok (#3091 review): nothing was written, and a caller that waits for its save to land
+    // (the cloud's commitView) must not be told it did. The window says nothing about it.
+    if (_flushedForQuit) return { ok: false, skipped: 'quit-flush-already-completed' };
 
     const { normalized, errors } = normalizeStoreSnapshot(data);
     if (!normalized) {
@@ -8901,6 +8903,18 @@ ipcMain.handle('hub:sync-keep-losses', async (_e, losses) => {
     fs, path, writePrivateSync,
     seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
   });
+});
+
+// The window has SAVED the book a pull was merged into: the pulled view may be kept on disk now
+// (lib/cloud-backend.js commitView, #3071 review a).
+ipcMain.handle('hub:cloud-commit-view', (_e, pullId) => {
+  if (!cloudBackend || typeof cloudBackend.commitView !== 'function') return { ok: false };
+  try { return { ok: true, kept: cloudBackend.commitView(pullId) }; } catch (e) { return { ok: false }; }
+});
+// The book did not take that pull (a cancelled Restore, a failed save): forget it (discardPull).
+ipcMain.handle('hub:cloud-discard-pull', (_e, pullId) => {
+  if (!cloudBackend || typeof cloudBackend.discardPull !== 'function') return { ok: false };
+  try { return { ok: true, discarded: cloudBackend.discardPull(pullId) }; } catch (e) { return { ok: false }; }
 });
 
 ipcMain.handle('hub:cloud-pull', async () => {

@@ -4132,6 +4132,7 @@
   "cloud.passphrase_ph": "verilerinizi şifreler — güvenli tutun",
   "cloud.unlock_ph": "bu oturumun kilidini açmak için girin",
   "cloud.unlock": "Kilidi aç",
+  "sync.losses_more": "…ve bu eşitlemedeki {n} değişiklik daha bu bilgisayarda saklanmadı (bir seferde yalnızca 500 tanesi saklanır).",
   "cloud.signin_again": "Yeniden giriş yap",
   "cloud.signin_needed": "Yeniden giriş yap",
   "cloud.signin_why": "Khayt Cloud artık bu bilgisayarın girişini kabul etmiyor (hesap parolası sıfırlanmış olabilir). Yeniden giriş yapana kadar hiçbir şey gönderilmez; bu bilgisayardaki her şey olduğu gibi kalır.",
