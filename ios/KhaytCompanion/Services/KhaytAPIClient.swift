@@ -4058,7 +4058,9 @@ final class KhaytAPIClient: ObservableObject {
     /// "Pair a phone" (Settings ▸ Online), and that window is shut.
     /// `locked`: this phone gave too many wrong PINs while the window was open
     /// (429 `pairing-locked`); it waits for the next window, like `closed`.
-    enum Enrolment: Equatable { case enrolled, unsupported, failed, closed, locked }
+    /// `retired`: the Mac pairs phones by number only (410 `pin-pairing-retired`,
+    /// `PinPairingRetired`); the PIN is never tried with it again.
+    enum Enrolment: Equatable { case enrolled, unsupported, failed, closed, locked, retired }
 
     private struct EnrolAnswer: Decodable { let deviceId: String; let publicKey: String; let sig: String }
 
@@ -4070,7 +4072,7 @@ final class KhaytAPIClient: ObservableObject {
     /// enrolment for it yet, and not asked too recently.
     func wantsEnrolment(now: Date = Date()) -> Bool {
         guard settings.isPaired, !settings.pin.isEmpty, !settings.isSampleShop, !settings.macIdentityKey.isEmpty,
-              usableDevice == nil else { return false }
+              usableDevice == nil, !settings.pairsByNumberOnly else { return false }
         return enrolNotBefore.map { now >= $0 } ?? true
     }
 
@@ -4089,6 +4091,12 @@ final class KhaytAPIClient: ObservableObject {
         // minute would send it sixty times as often as before. Settings offers
         // "Secure this phone" for when the owner opens the window.
         case .failed, .closed, .locked: enrolNotBefore = now.addingTimeInterval(3600)
+        // Never again with this Mac. A phone still on the PIN is offered,
+        // once, to pair again by number; its PIN keeps working meanwhile.
+        case .retired:
+            enrolNotBefore = .distantFuture
+            settings.markPairsByNumberOnly()
+            settings.offerPairingByNumberOnce()
         }
         return result
     }
@@ -4115,6 +4123,7 @@ final class KhaytAPIClient: ObservableObject {
         guard let body = try? JSONEncoder().encode(ask),
               let (data, response) = try? await send(url, method: "POST", body: body, auth: .pin),
               let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
+        if PinPairingRetired.answered(status: status, body: data) { return .retired }
         if [404, 405, 503].contains(status) { return .unsupported }
         if status == 403, Self.pairingClosed(data) { return .closed }
         if status == 429, Self.pairingReason(data) == "pairing-locked" { return .locked }
@@ -4145,7 +4154,7 @@ final class KhaytAPIClient: ObservableObject {
         }
         guard !settings.macIdentityKey.isEmpty else { return nil }
         let result = await enrolDevice(name: name)
-        if result == .closed || result == .locked { settings.macIdentityKey = "" }
+        if result == .closed || result == .locked || result == .retired { settings.macIdentityKey = "" }
         return result
     }
 
@@ -4280,6 +4289,12 @@ extension KhaytAPIClient {
         switch status {
         case 404, 405: return .unsupported
         case 400 where Self.pairingReason(data) == "pairing-upgrade": return .unsupported
+        default: break
+        }
+        // The route answered: this Mac pairs by number, and the PIN is not
+        // offered for it again (item 48 option B).
+        settings.markPairsByNumberOnly()
+        switch status {
         case 403 where Self.pairingReason(data) == "pairing-closed": return .closed
         case 409: return .busy
         case 200: break

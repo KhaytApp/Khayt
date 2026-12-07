@@ -18,6 +18,16 @@ struct PairAgainSheet: View {
     private var ready: Bool { pin.trimmingCharacters(in: .whitespacesAndNewlines).count >= 8 && !busy }
 
     var body: some View {
+        // A Mac that pairs by number only is never sent the PIN again: the
+        // number takes the PIN's place (item 48 option B).
+        if settings.pairsByNumberOnly {
+            PairingView(onDone: { dismiss() })
+        } else {
+            pinForm
+        }
+    }
+
+    private var pinForm: some View {
         NavigationStack {
             Form {
                 Section(footer: Text(L10n.tr("pair.again.body"))) {
@@ -65,6 +75,8 @@ struct PairAgainSheet: View {
         defer { busy = false }
         do {
             let result = try await api.pairAgain(pin: pin, name: settings.nameToSend)
+            // `.retired` marks the Mac, and the sheet turns to the number.
+            if result == .retired { settings.pin = ""; CompanionHaptics.warning(); return }
             if result == .closed || result == .locked {
                 problem = L10n.tr(result == .closed ? "pair.window_closed" : "pair.window_locked")
                 CompanionHaptics.warning()

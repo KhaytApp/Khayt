@@ -107,6 +107,7 @@ final class DeviceKeyTests: XCTestCase {
         let s = ConnectionSettings()
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.macIdentityKey, s.device)
         StubMac.reset()
+        ConnectionSettings.resetPinPairingRetired()
     }
 
     override func tearDown() {
@@ -115,6 +116,7 @@ final class DeviceKeyTests: XCTestCase {
         s.host = saved.host; s.port = saved.port; s.pin = saved.pin; s.isPaired = saved.paired; s.isSampleShop = saved.sample
         s.macIdentityKey = saved.identity; s.device = saved.device; s.signedOutByMac = false; s.needsPairAgain = false
         StubMac.reset()
+        ConnectionSettings.resetPinPairingRetired()
     }
 
     private func pairedSettings() -> ConnectionSettings {
@@ -174,6 +176,47 @@ final class DeviceKeyTests: XCTestCase {
         // Any PIN-checked route says so in this app's words.
         do { _ = try await api.fetchQueue(); XCTFail("a locked phone was let in") }
         catch { XCTAssertEqual(error.localizedDescription, L10n.tr("pair.window_locked")) }
+    }
+
+    /// Item 48 option B: the Mac pairs phones by number only. The PIN is
+    /// never tried with it again, and a phone still on the PIN is offered,
+    /// once, to pair again by number.
+    func testAMacThatRetiredPinPairingIsNeverSentThePinToEnrolAgain() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        StubMac.pinRetired = true
+        XCTAssertFalse(s.pairsByNumberOnly)
+        let now = Date()
+        let result = await api.enrolDevice(name: "Test iPhone", now: now)
+        XCTAssertEqual(result, .retired)
+        XCTAssertNil(s.device, "nothing enrolled")
+        XCTAssertTrue(s.pairsByNumberOnly, "the Mac is remembered as pairing by number")
+        XCTAssertFalse(api.wantsEnrolment(now: now.addingTimeInterval(400 * 86_400)), "never the PIN again")
+        XCTAssertTrue(s.offerPairByNumber, "a phone on the PIN is offered to pair by number")
+        XCTAssertEqual(s.pin, "12345678", "offered, not forced: its PIN still works until the shop changes it")
+        s.dismissPairByNumberOffer()
+        XCTAssertFalse(s.offerPairByNumber)
+        s.offerPairingByNumberOnce()
+        XCTAssertFalse(s.offerPairByNumber, "once: Not now is for good")
+        // Typed again (Pair again, or pairing on the PIN): the key pinned
+        // with the PIN is let go, so the next try starts clean.
+        let typed = await api.enrolWithTypedPin(name: "Test iPhone")
+        XCTAssertEqual(typed, .retired)
+        XCTAssertEqual(s.macIdentityKey, "")
+    }
+
+    func testAnswerFromTheNumberRouteMeansNoPinForThatMac() async throws {
+        let s = pairedSettings()
+        XCTAssertFalse(s.pairsByNumberOnly)
+        s.markPairsByNumberOnly()
+        XCTAssertTrue(s.pairsByNumberOnly)
+        XCTAssertTrue(ConnectionSettings().pairsByNumberOnly, "kept across launches")
+        s.port = 3220
+        XCTAssertFalse(s.pairsByNumberOnly, "another address is another Mac")
+        s.port = 3219
+        s.unpair()
+        s.host = "khayt-stub.invalid"; s.port = 3219
+        XCTAssertTrue(s.pairsByNumberOnly, "a fact about the Mac, kept when this phone unpairs")
     }
 
     func testThePinIsGoneOnceThePhoneEnrols() async throws {
@@ -523,6 +566,8 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var pairingClosed = false
     /// This phone shut out of the open window after too many wrong PINs.
     nonisolated(unsafe) static var pairingLocked = false
+    /// `POST /api/devices` answers test/fixtures/pin-pairing-retired-vectors.json's 410.
+    nonisolated(unsafe) static var pinRetired = false
     nonisolated(unsafe) static var clockAhead: TimeInterval = 0
     /// What answers `/api/proof`: the pinned Mac, an impostor, or nothing.
     enum Proof { case genuine, forged, missing }
@@ -547,7 +592,7 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     static let deviceId = "dev_stubPhone0001"
 
     static func reset() {
-        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; key = nil; pairingClosed = false; pairingLocked = false; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
+        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; key = nil; pairingClosed = false; pairingLocked = false; pinRetired = false; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-stub.invalid" }
@@ -568,6 +613,15 @@ final class StubMac: URLProtocol, @unchecked Sendable {
             let response = HTTPURLResponse(url: url, statusCode: 429, httpVersion: "HTTP/1.1", headerFields: nil)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        if Self.pinRetired, url.path() == "/api/devices", request.httpMethod == "POST" {
+            Self.seen.append(Seen(path: url.path(), pin: pin, signedOK: false))
+            let fixture = try! PinPairingRetiredTests.fixture()
+            let response = HTTPURLResponse(url: url, statusCode: fixture.status, httpVersion: "HTTP/1.1", headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: fixture.body)
             client?.urlProtocolDidFinishLoading(self)
             return
         }

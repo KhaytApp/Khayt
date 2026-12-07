@@ -267,10 +267,12 @@ final class PhonePairingTests: XCTestCase {
         let s = ConnectionSettings()
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.macIdentityKey, s.device, s.deviceRole, s.pairedByCode)
         StubPairMac.reset()
+        ConnectionSettings.resetPinPairingRetired()
     }
 
     override func tearDown() {
         SyncGuardDefaults.reset()
+        ConnectionSettings.resetPinPairingRetired()
         guard let saved else { return }
         let s = ConnectionSettings()
         s.host = saved.host; s.port = saved.port; s.pin = saved.pin; s.isPaired = saved.paired; s.isSampleShop = saved.sample
@@ -434,10 +436,15 @@ final class PhonePairingTests: XCTestCase {
         let api = KhaytAPIClient(settings: s, protocols: [StubPairMac.self], withBook: false)
         let older = await api.startCodePairing(name: "x", version: "1")
         XCTAssertEqual(older, .unsupported)
+        XCTAssertFalse(s.pairsByNumberOnly, "an older Mac keeps its PIN link")
         StubPairMac.hasRoute = true
         StubPairMac.closed = true
         let shut = await api.startCodePairing(name: "x", version: "1")
         XCTAssertEqual(shut, .closed)
+        // Item 48 option B: the route answered (anything but 404), so the PIN
+        // is not offered for this Mac again, and a later 404 from it is not
+        // taken as an older Mac by the pairing screen.
+        XCTAssertTrue(s.pairsByNumberOnly)
     }
 
     func testAPinPhoneIsTheOwnerWhateverAReplySays() async {

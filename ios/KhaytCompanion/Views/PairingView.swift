@@ -19,6 +19,13 @@ struct PairingView: View {
     enum NotPaired: Equatable { case denied, expired, busy, refused, unreachable }
 
     @State private var step: Step = .find
+    /// Pairing again by number from the strip ("Pair this phone again by
+    /// number"), over a phone that is already paired: starts on the number,
+    /// and Cancel or the end hands back here instead of marking it paired.
+    var onDone: (() -> Void)? = nil
+    /// The Mac answered the PIN with "pairs by number only" (410): said on
+    /// the number step, and the PIN is not offered for this Mac again.
+    @State private var pinRetired = false
     @StateObject private var browser = ShopBrowser()
     @State private var resolving: String?
     @State private var showCloudSignIn = false
@@ -68,6 +75,7 @@ struct PairingView: View {
         // enrolment is live, so pick up at the approved screen, not Find.
         .onAppear {
             if settings.pairedByCode, settings.device != nil, !settings.isPaired { step = .approved }
+            if onDone != nil, step == .find { goToCode() }
         }
         #if DEBUG
         // `-KhaytPairStep pin`: open on the PIN step, for a screenshot.
@@ -297,12 +305,21 @@ struct PairingView: View {
             // back to the PIN because something answered "no such route":
             // that is how a host on the Wi-Fi would ask for the owner PIN.
             if settings.pairedByCode, settings.macIdentityKey != nil { return stop(.refused) }
+            // Nor a Mac that has already answered the route, or said it
+            // pairs by number only (item 48 option B).
+            if settings.pairsByNumberOnly { return stop(.refused) }
             olderMac = true; goToPin()
         case .closed: stop(.expired)
         case .busy: stop(.busy)
         case .refused: stop(.refused)
         case .unreachable: stop(.unreachable)
         }
+    }
+
+    /// Paired: the board, or back to whoever opened this to pair again.
+    private func finished() {
+        settings.isPaired = true
+        onDone?()
     }
 
     private func stop(_ why: NotPaired) {
@@ -414,7 +431,11 @@ struct PairingView: View {
         VStack(alignment: .leading, spacing: 0) {
             title(L10n.tr("pair.code.title"))
             lead(L10n.tr("pair.code.body"))
-                .padding(.bottom, 22)
+                .padding(.bottom, pinRetired ? 12 : 22)
+            if pinRetired {
+                V2Note(text: L10n.tr("pair.retired"), tone: KhaytDesign.attention)
+                    .padding(.bottom, 16)
+            }
             VStack(spacing: 10) {
                 if let check = ticket?.check ?? sampleCheck {
                     Text(Self.grouped(check))
@@ -444,8 +465,13 @@ struct PairingView: View {
             .padding(.top, 16)
             foot(L10n.tr("pair.code.foot")).padding(.top, 8)
             Spacer(minLength: 18)
-            centredLink(L10n.tr("pair.code.use_pin")) { giveUpTheNumber(); olderMac = false; goToPin() }
-            tonal(L10n.tr("pair.code.cancel")) { giveUpTheNumber(); step = .find }
+            if !settings.pairsByNumberOnly {
+                centredLink(L10n.tr("pair.code.use_pin")) { giveUpTheNumber(); olderMac = false; goToPin() }
+            }
+            tonal(L10n.tr("pair.code.cancel")) {
+                giveUpTheNumber()
+                if let onDone { onDone() } else { step = .find }
+            }
         }
         .task(id: ticket?.offer.pairId) {
             if let t = ticket { await waitForTheMac(t, attempt) }
@@ -490,7 +516,7 @@ struct PairingView: View {
     /// A manager or owner phone takes the book now, as the PIN flow does; a
     /// floor phone keeps none (D-P6 a) and goes straight in.
     private func afterApproval() async {
-        guard settings.mayHoldBook else { settings.isPaired = true; return }
+        guard settings.mayHoldBook else { return finished() }
         isConnecting = true
         defer { isConnecting = false }
         do {
@@ -500,7 +526,7 @@ struct PairingView: View {
         } catch {
             summary = nil
         }
-        if summary != nil { step = .pull } else { settings.isPaired = true }
+        if summary != nil { step = .pull } else { finished() }
     }
 
     private var notPairedStep: some View {
@@ -522,8 +548,10 @@ struct PairingView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
             Spacer(minLength: 18)
             primary(L10n.tr("pair.not.again")) { goToCode() }
-            centredLink(L10n.tr("pair.code.use_pin")) { olderMac = false; goToPin() }
-                .padding(.top, 8)
+            if !settings.pairsByNumberOnly {
+                centredLink(L10n.tr("pair.code.use_pin")) { olderMac = false; goToPin() }
+                    .padding(.top, 8)
+            }
         }
     }
 
@@ -637,6 +665,15 @@ struct PairingView: View {
         // or a failed try is not fatal: the phone enrols later by itself.
         // Enrolled, the phone lets the typed PIN go: its requests are signed.
         let result = await api.enrolWithTypedPin(name: settings.nameToSend)
+        // The Mac pairs by number only: the PIN is let go, and the number is
+        // asked for instead. Never the PIN again for this Mac.
+        if result == .retired {
+            settings.pin = ""
+            pinRetired = true
+            CompanionHaptics.warning()
+            goToCode()
+            return
+        }
         if result == .closed || result == .locked {
             failure = L10n.tr(result == .closed ? "pair.window_closed" : "pair.window_locked")
             CompanionHaptics.warning()
@@ -662,7 +699,7 @@ struct PairingView: View {
         if summary != nil {
             step = .pull
         } else {
-            settings.isPaired = true
+            finished()
         }
     }
 
@@ -692,7 +729,7 @@ struct PairingView: View {
                 }
             }
             Spacer(minLength: 18)
-            primary(L10n.tr("pair.finish")) { settings.isPaired = true }
+            primary(L10n.tr("pair.finish")) { finished() }
         }
     }
 

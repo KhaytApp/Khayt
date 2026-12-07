@@ -1981,3 +1981,10 @@
 "sameshop.other" = "Wenn es ein anderer Shop ist, tippe auf „Abbrechen“ und kopple den Mac dieses Shops oder melde dich ab.";
 "sameshop.confirm" = "Das ist derselbe Shop";
 "sync.notes_recovered" = "Dieses iPhone konnte seine Sync-Notizen nicht lesen. Deine nicht gesendeten Änderungen (%d) warten deshalb darauf, dass der Inhaber sie am Mac prüft. Es geht nichts verloren.";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "Dieser Mac koppelt Telefone nur per Zahl. Prüfe, ob die Zahl hier mit der auf dem Mac übereinstimmt.";
+"pair.by_number.title" = "Dieses iPhone per Zahl neu koppeln";
+"pair.by_number.line" = "Dieses iPhone meldet sich noch mit der Inhaber-PIN am Mac an. Per Zahl gekoppelt, bekommt es einen eigenen Schlüssel.";
+"pair.by_number.button" = "Per Zahl koppeln";
+"pair.by_number.later" = "Nicht jetzt";

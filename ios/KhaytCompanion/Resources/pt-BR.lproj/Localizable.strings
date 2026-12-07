@@ -1981,3 +1981,10 @@
 "sameshop.other" = "Se for outra oficina, cancele e pareie o Mac daquela oficina ou saia.";
 "sameshop.confirm" = "É a mesma oficina";
 "sync.notes_recovered" = "Este iPhone não conseguiu ler suas notas de sincronização, então suas alterações não enviadas (%d) aguardam a verificação do proprietário no Mac. Nada se perde.";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "Este Mac só pareia telefones por número. Confira se o número aqui é o mesmo do Mac.";
+"pair.by_number.title" = "Pareie este iPhone novamente por número";
+"pair.by_number.line" = "Este iPhone ainda entra no Mac com o PIN do proprietário. Pareado por número, ele ganha uma chave própria.";
+"pair.by_number.button" = "Parear por número";
+"pair.by_number.later" = "Agora não";

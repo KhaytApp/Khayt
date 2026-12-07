@@ -1981,3 +1981,10 @@
 "sameshop.other" = "Si es otro taller, cancela y vincula el Mac de ese taller o cierra sesión.";
 "sameshop.confirm" = "Es el mismo taller";
 "sync.notes_recovered" = "Este iPhone no pudo leer sus notas de sincronización, así que tus cambios sin enviar (%d) esperan a que el propietario los revise en el Mac. No se pierde nada.";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "Este Mac solo vincula teléfonos por número. Comprueba que el número de aquí coincide con el del Mac.";
+"pair.by_number.title" = "Vuelve a vincular este iPhone por número";
+"pair.by_number.line" = "Este iPhone aún entra en el Mac con el PIN del propietario. Vinculado por número, tiene una clave propia.";
+"pair.by_number.button" = "Vincular por número";
+"pair.by_number.later" = "Ahora no";

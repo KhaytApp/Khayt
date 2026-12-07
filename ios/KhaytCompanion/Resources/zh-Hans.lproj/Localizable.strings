@@ -1981,3 +1981,10 @@
 "sameshop.other" = "如果是另一家店，请取消，并配对那家店的 Mac 或退出登录。";
 "sameshop.confirm" = "这是同一家店";
 "sync.notes_recovered" = "此 iPhone 无法读取其同步记录，因此你未发送的更改（%d）正等待店主在 Mac 上检查。不会丢失任何内容。";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "这台 Mac 只用数字配对手机。请确认这里的数字与 Mac 上的一致。";
+"pair.by_number.title" = "用数字重新配对此 iPhone";
+"pair.by_number.line" = "此 iPhone 仍用店主 PIN 登录 Mac。用数字配对后，它会有自己的密钥。";
+"pair.by_number.button" = "用数字配对";
+"pair.by_number.later" = "以后再说";
