@@ -52,6 +52,9 @@ struct PaperPage: View {
     let title: String
     /// What to say when the PDF cannot be made.
     let failure: String
+    /// The paper was made to leave the shop (Share): a credit note is
+    /// stamped sent, so it is never renumbered.
+    var onShare: (() -> Void)? = nil
     let load: () async -> Loaded
 
     @StateObject private var paper = InvoicePaper()
@@ -111,7 +114,7 @@ struct PaperPage: View {
         making = true
         defer { making = false }
         file = paper.pdfFile()
-        if file == nil { refusal = failure }
+        if file == nil { refusal = failure } else { onShare?() }
     }
 }
 

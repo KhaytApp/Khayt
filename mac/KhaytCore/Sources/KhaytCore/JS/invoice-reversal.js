@@ -24,10 +24,13 @@
  *
  * ── WHAT IS NOT DECIDED HERE ──────────────────────────────────────────────
  *
- * A credit note's printed number is `CN-` + the job's id, as the desktop has
- * always printed it. Whether a credit note needs its own legal sequence (as a
- * ZATCA Phase 2 credit note would) is the owner's decision; until then the
- * number follows the job it reverses.
+ * A CREDIT NOTE HAS ITS OWN NUMBER (Website lane #16, Dev Hub, Dec 6: a VAT
+ * compliance bug). It used to print `CN-` + the job's id, so every credit note
+ * on one job carried the same number. Now each note is numbered when it is
+ * issued, from the shop's own sequence (allocateCreditNoteNumber:
+ * `CN-{year}-{seq4}`, a counter that moves past every number already in the
+ * book and starts again in January), and keeps it on the note (`number`).
+ * Notes issued before keep printing what they printed (`CN-` + the job's id).
  *
  * PURE: no clock (`now` is passed), no randomness (ids are passed). Changes
  * the order it is handed IN PLACE, as the desktop's flows always have, and
@@ -139,6 +142,8 @@
     const amount = Math.round(Math.min(Math.max(0.01, typed || room), room) * 100) / 100;
     if (!Array.isArray(order.creditNotes)) order.creditNotes = [];
     const note = { id: o.id, amount, reason: String(o.reason == null ? '' : o.reason).trim(), issuedAt: o.now };
+    // Its own number, given by the caller from allocateCreditNoteNumber (this stays pure: no counter here).
+    if (typeof o.number === 'string' && o.number.trim()) note.number = o.number.trim().slice(0, 40);
     // AS ISSUED (Dev Hub, Dec 3): what the paper said about whom and what, so "Print again" reprints
     // this note and not one re-derived from the job and the customer as they are later
     // (creditNoteHtml prefers it). Strings only; anything else is left out.
@@ -155,9 +160,77 @@
     return { ok: true, order, note, effects: [{ type: 'republish_portal' }] };
   }
 
-  /** The number a credit note prints under "No.". */
-  function creditNoteNumber(order) {
+  /**
+   * The number a credit note prints under "No.": its own (`note.number`), or, for a note issued
+   * before notes were numbered, `CN-` + the job's id, as it was printed then.
+   */
+  function creditNoteNumber(order, note) {
+    if (note && typeof note.number === 'string' && note.number) return note.number;
     return 'CN-' + String((order && order.id) || '');
+  }
+
+  /**
+   * "New number" for ONE credit note whose number another note in the book also prints (two
+   * computers issued it offline; lib/invoice-document.js duplicateNumbers finds them). The owner
+   * chooses it; nothing renumbers a note by itself. Refused for a note that has left the shop
+   * (printed or sent: `printedAt` / `sentAt`), whose number a customer may already hold. The new
+   * number is from the note's OWN year: another year's counter is a scratch copy, so this year's is
+   * not moved. → { ok: true, old, number } | { ok: false, refused: 'gone' | 'out' }.
+   */
+  function renumberCreditNote(order, noteId, settings, orders) {
+    const n = arrayOf(order && order.creditNotes).find((x) => x && String(x.id) === String(noteId));
+    if (!n) return { ok: false, refused: 'gone' };
+    if (n.printedAt || n.sentAt) return { ok: false, refused: 'out' };
+    const old = creditNoteNumber(order, n);
+    const m = /^CN-(\d{4})-/.exec(old);
+    const y = m ? parseInt(m[1], 10) : new Date().getFullYear();
+    const live = settings || {};
+    const s = live.cnNumYear === y ? live : { cnNumYear: y, cnNumNext: 1 };
+    n.number = allocateCreditNoteNumber(s, y, orders);
+    return { ok: true, old, number: n.number };
+  }
+
+  /**
+   * Give a CARRIED credit note (a split's share, `carried: true`) its number the first time it is
+   * printed or sent: the tax sequence is used only by papers actually issued. Every print or send
+   * path calls this before it prints. A note that already has a number, or one issued before notes
+   * were numbered (not carried: it prints CN-<job id> as its paper always said), is left as it is.
+   * → the number it prints.
+   */
+  function ensureCreditNoteNumber(order, note, settings, orders, year) {
+    if (note && note.carried === true && !(typeof note.number === 'string' && note.number)) {
+      note.number = allocateCreditNoteNumber(settings, year || new Date().getFullYear(), orders);
+    }
+    return creditNoteNumber(order, note);
+  }
+
+  /** The sequence part of `CN-{year}-{seq}` numbers for `year` across the book (0 when none). */
+  function highestCreditNoteSeq(orders, year) {
+    const re = new RegExp('^CN-' + String(year) + '-(\\d+)$');
+    let hi = 0;
+    for (const o of Array.isArray(orders) ? orders : []) {
+      for (const n of arrayOf(o && o.creditNotes)) {
+        const m = n && typeof n.number === 'string' ? re.exec(n.number) : null;
+        if (m) hi = Math.max(hi, parseInt(m[1], 10));
+      }
+    }
+    return hi;
+  }
+
+  /**
+   * The next credit note number, `CN-{year}-{seq4}`, advancing the shop's counter in `settings`
+   * (`cnNumNext`, `cnNumYear`; it MUTATES them, as allocateInvoiceNumber does). The counter starts
+   * again in January (the year in the number keeps the years apart) and first moves past every
+   * number already in the book (`orders`), so a number another computer issued is never issued
+   * twice: settings, where the counter lives, do not sync. Every caller should pass the book.
+   */
+  function allocateCreditNoteNumber(settings, year, orders) {
+    const s = settings || {};
+    const y = Math.floor(num(year)) || new Date().getFullYear();
+    if (s.cnNumYear !== y) { s.cnNumYear = y; s.cnNumNext = 1; }
+    const next = Math.max(Math.floor(num(s.cnNumNext)) || 1, highestCreditNoteSeq(orders, y) + 1);
+    s.cnNumNext = next + 1;
+    return 'CN-' + y + '-' + String(next).padStart(4, '0');
   }
 
   /**
@@ -248,7 +321,7 @@
           <div class="title" style="color:#dc2626;">${esc(t(titleKey))}</div>
           ${second ? `<div class="title-ar ${isAr ? 'ltr' : 'ar'}">${esc(second)}</div>` : ''}
           <div class="meta">
-            <div class="meta-row"><span class="k">${esc(t('doc.no'))}</span><span class="v">${esc(creditNoteNumber(o))}</span></div>
+            <div class="meta-row"><span class="k">${esc(t('doc.no'))}</span><span class="v">${esc(creditNoteNumber(o, n))}</span></div>
             <div class="meta-row"><span class="k">${esc(t('doc.date'))}</span><span class="v">${esc(date(n.issuedAt || c.today))}</span></div>
             <div class="meta-row"><span class="k">${esc(t('doc.ref'))}</span><span class="v">${esc(ref)}</span></div>
           </div>
@@ -306,7 +379,7 @@
     return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals), selector: '.v, .amount, .meta-row' };
   }
 
-  const api = { creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, creditNoteHtml };
+  const api = { creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytInvoiceReversal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

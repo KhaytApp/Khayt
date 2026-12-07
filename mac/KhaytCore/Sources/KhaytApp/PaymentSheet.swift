@@ -44,6 +44,20 @@ struct PaymentSheet: View {
     /// card or a credit note has already taken off it.
     private var cashDue: Double { due?.cash ?? price }
     private var currency: String { job?.currency ?? "SAR" }
+    /// The most this sheet may save as the TOTAL paid (`manualCap`, #3055):
+    /// the rule recordPayment's refuseOverCap refuses above, read with the
+    /// same crossing as `due`. Nil until the engine has answered.
+    private var cap: Double? { due?.cap }
+    /// Typed above what the job owes now: refused with the figure, never cut
+    /// in silence (Figma p38 B, the desktop's `showOver`). Not on a voided or
+    /// credited job, which takes no payment this way at all.
+    private var over: Bool { Self.isOver(typed: amount, cap: cap, voided: job?.voided == true || job?.credited == true) }
+
+    /// The desktop's `showOver` test: above the cap by more than half a fil.
+    static func isOver(typed: Double, cap: Double?, voided: Bool) -> Bool {
+        guard let cap, !voided else { return false }
+        return typed > cap + 0.0005
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -63,7 +77,9 @@ struct PaymentSheet: View {
                     // It said "SAR" here and drew the mark two rows above, so
                     // one sheet spelled one currency two ways.
                     HStack(spacing: 4) {
-                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                        // The currency's own digits: a dinar's fils (3), a yen's none.
+                        TextField("", value: $amount, format: .number.locale(Money.digits)
+                            .precision(.fractionLength(0...CurrencyDigits.minor(currency))))
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .focused($focused)
@@ -75,7 +91,7 @@ struct PaymentSheet: View {
                         //
                         // Offered only when it can RAISE what is recorded and
                         // the bill is known (`paidInFull`): see there.
-                        let full = Self.paidInFull(due: due, recorded: job?.paidAmount ?? 0)
+                        let full = Self.paidInFull(due: due, recorded: job?.paidAmount ?? 0, currency: currency)
                         Button(shop.words.callIt("mac.paid_in_full")) {
                             if let full { amount = full }
                         }
@@ -121,7 +137,22 @@ struct PaymentSheet: View {
             // customer who had paid 300 pays the other 200; typing 200 put the
             // job back to 200 paid. And a figure over the bill was cut down to
             // it at Save with nothing said.
-            if let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount, bill: price) {
+            // OVER WHAT IS OWED NOW (#3055, Figma p38 B): the box keeps what
+            // was typed, the sheet names the figure owed and how to handle the
+            // rest, and Save is off until it is within.
+            if over, let cap {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Money.text(cap, currency))]))
+                        .font(.callout.weight(.medium))
+                    Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Money.text(cap, currency))]))
+                        .font(.caption)
+                }
+                .foregroundStyle(Khayt.late)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Khayt.late.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            } else if let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount, bill: price) {
                 Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency))]))
                     .font(.caption).foregroundStyle(note.warns ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
@@ -146,7 +177,7 @@ struct PaymentSheet: View {
                     // job's bare price, which on a shop adding tax on top is
                     // short by the tax, and the cap in `commit` would record
                     // a payment short by exactly that (Oct 2026 review).
-                    .disabled(!asked && shop.engine != nil)
+                    .disabled((!asked && shop.engine != nil) || over)
             }
         }
         .padding(18)
@@ -191,10 +222,17 @@ struct PaymentSheet: View {
     ///   - when what is `recorded` already covers the cash due. A 100 job paid
     ///     100 and then given a 30 credit note has a cash due of 70, and the
     ///     button wrote 70 over the 100 the customer actually handed over.
-    static func paidInFull(due: KhaytEngine.CashDue?, recorded: Double) -> Double? {
+    ///
+    /// At the CURRENCY's own digits, and never above the cap a typed payment is
+    /// refused above (`manualCap`, #3098 review): `cash` comes rounded to
+    /// cents, so a dinar job owing 10.125 offered 10.13, over its own cap, and
+    /// Save was off after pressing the button.
+    static func paidInFull(due: KhaytEngine.CashDue?, recorded: Double, currency: String = "SAR") -> Double? {
         guard let figure = due?.cash, figure.isFinite else { return nil }
-        let full = (max(0, figure) * 100).rounded() / 100
-        guard !(recorded >= full - 0.005) else { return nil }
+        var full = CurrencyDigits.round(max(0, figure), currency)
+        if let cap = due?.cap, cap.isFinite { full = min(full, cap) }
+        let half = 0.5 / pow(10.0, Double(CurrencyDigits.minor(currency)))
+        guard !(recorded >= full - half) else { return nil }
         return full
     }
 
@@ -208,11 +246,16 @@ struct PaymentSheet: View {
 
     private func commit() {
         let id = subject.id
-        // Capped at the CASH the order can take — the bill less credit notes,
-        // gift cards and a carry onto it (`cashDue`, #2981 read) — the figure
-        // the Owed line measures against, not the bill: a job a carry half
-        // settled would otherwise take its full price in cash on top.
-        let paid = min(max(0, amount), cashDue)
+        // Over what is owed now: nothing is saved (Return included); the
+        // sheet says why and Save is off (#3055). Never cut in silence.
+        guard !over else { return }
+        // With the cap known, what was typed is what is saved: the rule
+        // refuses above it, and a figure at or under it is the shop's. It was
+        // cut to `cashDue` here, which also cut a job paid 1,150 and credited
+        // 100 down to 1,050 on a re-save the rule allows (overpaid story 18).
+        // Without an engine (no cap) the old ceiling stays: the CASH the
+        // order can take, the bill less credit notes, gift cards and carries.
+        let paid = cap != nil ? max(0, amount) : min(max(0, amount), cashDue)
         let when = paidAt
         let how = method
         // The sheet closes when the payment is IN the book. It used to close

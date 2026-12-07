@@ -393,6 +393,9 @@ public struct PaymentRecorded: Decodable, Sendable {
     public var refusedKey: String? = nil
     /// The lowest total the rule would take, when the refusal is a floor.
     public var floor: Double? = nil
+    /// The most a payment typed by hand may make the job paid (`over_owed`,
+    /// #3055): what was paid plus what is still owed, in the job's currency.
+    public var cap: Double? = nil
     /// Money already received was recorded on a voided or credited invoice,
     /// and the job flagged `paidAfterVoid`: the shop refunds or re-invoices.
     public var paidAfterVoid: Bool? = nil

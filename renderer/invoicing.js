@@ -1289,6 +1289,9 @@ function generateCreditNote(order, creditAmount, reason) {
   };
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), only once
+    // the note can be issued, so a refused one uses no number.
+    number: R.creditRoom(order) >= 0.01 ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
   saveAll();
@@ -1303,6 +1306,10 @@ function generateCreditNote(order, creditAmount, reason) {
     today: localDateStr(),
   });
   area.innerHTML = doc.html;
+  // Printed: from here its number may be in the customer's hands, so it is never renumbered
+  // (lib/invoice-reversal.js renumberCreditNote refuses it).
+  out.note.printedAt = new Date().toISOString();
+  saveAll();
 
   setTimeout(() => window.print(), 80);
 }

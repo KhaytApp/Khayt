@@ -100,7 +100,7 @@ extension BookWriter {
     @discardableResult
     func voidInvoice(orderId: String, reason: String, logWaste: Bool, engine: KhaytEngine,
                      wasteNote: String, refused: String, now: Date = Date()) async throws -> Reversed? {
-        try await reverse(orderId) { order in
+        try await reverse(orderId) { order, _ in
             let out = try await engine.voidInvoice(order, reason: reason, now: now, logWaste: logWaste,
                                                    wasteId: Self.lanId("W", now: now), today: Self.localDay(now),
                                                    wasteNote: wasteNote)
@@ -131,7 +131,7 @@ extension BookWriter {
                          nothingLeft: String, seenRoom: Double? = nil,
                          now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
         var issued: JSONValue?
-        let written = try await reverse(orderId) { order in
+        let written = try await reverse(orderId) { order, store in
             if case .object(let o) = order {
                 if let v = o["voidedAt"], v != .null { throw CreditChanged.voided }
                 guard InvoiceReversalState.hasInvoice(o) else { throw CreditChanged.noInvoice }
@@ -140,8 +140,23 @@ extension BookWriter {
                 let room = try await engine.creditRoom(order)
                 if abs(room - seenRoom) > 0.005 { throw CreditChanged.room(room) }
             }
+            // Numbered as the desktop and the Mac number it (#3075, #3086):
+            // the next CN-{year}-{seq4} past every number in the book. The
+            // shop's counter is read from settings but not written there:
+            // settings are the Mac's on this phone (a pull replaces them
+            // whole, nothing here writes under them), so the number lives on
+            // the note itself, which syncs, and the next allocation, here or
+            // on the Mac, moves past it. Two shared numbers are found and the
+            // unprinted one renumbered (`renumberCreditNote`).
+            var counter: [String: JSONValue] = [:]
+            if case .object(let s)? = store["settings"] {
+                for k in ["cnNumNext", "cnNumYear"] { if let v = s[k] { counter[k] = v } }
+            }
+            var orders: [JSONValue] = []
+            if case .array(let rows)? = store["printLog"] { orders = rows }
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
-                                                  id: Self.creditNoteId(now))
+                                                  id: Self.creditNoteId(now), counter: counter,
+                                                  year: Self.bookYear(now), book: orders)
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
             issued = out.note
             return (out.order, nil)
@@ -186,6 +201,10 @@ extension BookWriter {
     }
 
 
+    /// The book's year for a note issued now: the shop's day, as every
+    /// other date the phone writes.
+    nonisolated static func bookYear(_ now: Date = Date()) -> Int { Int(BookWriter.localDay(now).prefix(4)) ?? 1970 }
+
     /// `'CN-' + Date.now().toString(36)`, the id the desktop and the Mac give a note.
     nonisolated static func creditNoteId(_ now: Date = Date()) -> String {
         "CN-" + String(Int(now.timeIntervalSince1970 * 1000), radix: 36)
@@ -197,14 +216,14 @@ extension BookWriter {
     /// `setOrderStatus`), otherwise worked out again.
     @discardableResult
     private func reverse(_ orderId: String,
-                         _ change: (JSONValue) async throws -> (order: JSONValue, waste: JSONValue?)) async throws -> Reversed? {
+                         _ change: (JSONValue, [String: JSONValue]) async throws -> (order: JSONValue, waste: JSONValue?)) async throws -> Reversed? {
         struct Moved: Error {}
         for _ in 0..<5 {
             let store = try book.read()
             guard case .array(var rows)? = store["printLog"],
                   let at = rows.firstIndex(where: { if case .object(let o) = $0, o["id"] == .string(orderId) { return true }; return false })
             else { throw Refusal.noSuchOrder }
-            let (changed, waste) = try await change(rows[at])
+            let (changed, waste) = try await change(rows[at], store)
             guard case .object(var job) = changed, changed != rows[at] else { return nil }
             StoreWriter.stamp(&job)
             let before = rows[at]
@@ -289,7 +308,12 @@ extension BookReader {
             clientName: name, clientSub: sub, today: Self.noteDay(note)) else {
             return .refused(.failed)
         }
-        return .paper(doc, filename: Self.invoiceFilename(number: "CN-" + jobRef, project: Self.text(order["project"])))
+        // The note's own number names the file; CN-<job> only for a note from
+        // before numbers (as `creditNoteNumber` prints it).
+        var printed: String?
+        if case .object(let n) = note { printed = Self.text(n["number"]).flatMap { $0.isEmpty ? nil : $0 } }
+        let number = printed ?? "CN-" + jobRef
+        return .paper(doc, filename: Self.invoiceFilename(number: number, project: Self.text(order["project"])))
     }
 
     /// The day the note was issued, in the shop's day — never today's: a
@@ -443,7 +467,60 @@ extension KhaytAPIClient {
 
     func creditNotePaper(orderId: String, noteId: String) async -> InvoiceBuild {
         guard let reader, holdsBookOnDisk else { return .refused(.missing) }
+        // A note carried by a split has no number of its own yet: it takes
+        // one at its first print (`CreditNotes.ensure`, #3086).
+        try? await numberCarriedCreditNote(orderId: orderId, noteId: noteId)
         return (try? await reader.creditNotePaper(orderId: orderId, noteId: noteId, language: L10n.contentLanguage))
             ?? .refused(.failed)
+    }
+
+    /// A carried note (a split's share, with no number) numbered at its first
+    /// print, in the same write as the job, by the shared rule.
+    func numberCarriedCreditNote(orderId: String, noteId: String, now: Date = Date()) async throws {
+        guard let book, mayReverseInvoices(settings) else { return }
+        for _ in 0..<5 {
+            let store = try book.read()
+            guard case .array(var rows)? = store["printLog"],
+                  let at = rows.firstIndex(where: { if case .object(let o) = $0, o["id"] == .string(orderId) { return true }; return false }),
+                  Self.creditNoteHasNoNumber(rows[at], noteId: noteId) else { return }
+            var counter: [String: JSONValue] = [:]
+            if case .object(let s)? = store["settings"] {
+                for k in ["cnNumNext", "cnNumYear"] { if let v = s[k] { counter[k] = v } }
+            }
+            // Native (KhaytCore `CreditNotes.ensure`, held to the lib by
+            // NativeCreditNumberTests): no engine hop.
+            let out = CreditNotes.ensure(order: rows[at], noteId: noteId, counter: counter,
+                                         year: BookWriter.bookYear(now), book: rows)
+            guard out.ok, case .object(var job) = out.order, out.order != rows[at] else { return }
+            StoreWriter.stamp(&job)
+            rows[at] = .object(job)
+            var next = store
+            next["printLog"] = .array(rows)
+            if try book.swap(from: store, to: next) { return }
+        }
+    }
+
+    nonisolated static func creditNoteHasNoNumber(_ order: JSONValue, noteId: String) -> Bool {
+        guard case .object(let o) = order, case .array(let notes)? = o["creditNotes"],
+              case .object(let n)? = notes.first(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false })
+        else { return false }
+        if case .string(let s)? = n["number"], !s.isEmpty { return false }
+        return true
+    }
+
+    /// The note has left the shop (shared as a PDF): stamped `sentAt`, once,
+    /// so it is never renumbered (#3075's rule: a printed or sent note keeps
+    /// its number; `renumberCreditNote` refuses it).
+    func markCreditNoteSent(orderId: String, noteId: String, now: Date = Date()) {
+        guard let book, mayReverseInvoices(settings) else { return }
+        try? book.updateRecord(collection: "printLog", id: orderId) { job in
+            guard case .array(var notes)? = job["creditNotes"],
+                  let at = notes.firstIndex(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false }),
+                  case .object(var note) = notes[at], note["sentAt"] == nil || note["sentAt"] == .null else { return }
+            note["sentAt"] = .string(StoreWriter.iso(now))
+            notes[at] = .object(note)
+            job["creditNotes"] = .array(notes)
+        }
+        Task { await deliverPending() }
     }
 }

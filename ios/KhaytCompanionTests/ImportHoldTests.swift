@@ -270,13 +270,13 @@ final class ImportHoldTests: XCTestCase {
         try phoneWithEdits()
         let api = client()
         _ = try await handedOver(api)
-        XCTAssertEqual(book.baseRevs()["clients/C-1"], 1)
+        XCTAssertEqual(try book.baseRevs()["clients/C-1"], 1)
         _ = try await api.sendPendingChanges()
         try macHolds([Self.person("C-1", "Sara", notes: "paid on the Mac", rev: 6),
                       Self.person("C-2", "Omar", notes: "blue", rev: 1)])
         _ = try await api.pullBook(into: book)
         _ = try await api.sendPendingChanges()
-        XCTAssertEqual(book.baseRevs()["clients/C-1"], 1, "the rev it was made from, not the Mac's newer one")
+        XCTAssertEqual(try book.baseRevs()["clients/C-1"], 1, "the rev it was made from, not the Mac's newer one")
         // Withdrawn later (the Mac lost the route): pending again from rev 1.
         OwnerMac.getStatus = 404
         OwnerMac.postStatus = 404
@@ -504,7 +504,7 @@ final class ImportHoldTests: XCTestCase {
                                          "clients": .array([Self.person("C-1", "Sara", notes: "phone", rev: 7),
                                                             Self.person("C-2", "Omar", notes: "phone", rev: 2)])]
         _ = try book.swap(from: try book.read(), to: mine)
-        book.writeBaseRevs(["clients/C-1": 5, "clients/C-2": 1])
+        try book.writeBaseRevs(["clients/C-1": 5, "clients/C-2": 1])
         let api = client(role: "owner")
         if !macPaired { settings?.host = ""; settings?.pin = ""; settings?.isPaired = false; settings?.pairedByCode = false; settings?.deviceRole = nil }
         var key = Data(count: 32)
@@ -528,7 +528,7 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertEqual(outcome, .sent(count: 1, rev: 2), "Omar's edit went; one push, not blocked")
         XCTAssertEqual(pushedBodies(cloud), 1)
         XCTAssertEqual(try notes("C-1"), .string("phone"), "Sara's edit is kept here")
-        XCTAssertEqual(book.baseRevs()["clients/C-1"], 5, "still from rev 5: the Mac will see it stale")
+        XCTAssertEqual(try book.baseRevs()["clients/C-1"], 5, "still from rev 5: the Mac will see it stale")
         XCTAssertEqual(api.waitingForTheMac, 1, "said: waiting for the Mac")
         await api.refreshPendingCount()
         XCTAssertEqual(api.pendingCount, 1)
@@ -545,7 +545,7 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertEqual(pushedBodies(cloud), 1)
         XCTAssertEqual(try notes("C-1"), .string("paid on the Mac"), "the cloud's copy stands")
         XCTAssertEqual(api.notKeptNames, ["Sara"], "the loss is said by name")
-        XCTAssertNil(book.baseRevs()["clients/C-1"])
+        XCTAssertNil(try book.baseRevs()["clients/C-1"])
         await api.refreshPendingCount()
         XCTAssertEqual(api.pendingCount, 0)
         XCTAssertEqual(api.waitingForTheMac, 0)
@@ -554,12 +554,12 @@ final class ImportHoldTests: XCTestCase {
     /// Fable review #3: markSynced reads the hold fail-closed.
     func testMarkSyncedFailsClosedOnAnUnreadableHoldFile() throws {
         try phoneWithEdits()
-        book.writeBaseRevs(["clients/C-1": 1])
+        try book.writeBaseRevs(["clients/C-1": 1])
         try Data("not json".utf8).write(to: ImportHold.url(book))
         let before = book.baseline()
         XCTAssertThrowsError(try book.markSynced(try book.read()))
         XCTAssertEqual(book.baseline(), before, "the baseline did not move")
-        XCTAssertEqual(book.baseRevs()["clients/C-1"], 1, "no note erased")
+        XCTAssertEqual(try book.baseRevs()["clients/C-1"], 1, "no note erased")
     }
 
     // MARK: - Pure rules

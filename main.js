@@ -8854,6 +8854,37 @@ ipcMain.handle('hub:org-members', async (_e, { url, shopId, token } = {}) => {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 });
 
+/**
+ * Signed in again after Khayt Cloud refused this device's token (401; a password reset replaces it,
+ * khayt-cloud #256). The session keeps its data key: the backend is rebuilt with the NEW token, the
+ * same shop and the same key, so the person is not asked for the sync passphrase again, and the live
+ * printers and the network switch pick the new token up. The window has already checked the shop is
+ * the same one. → { ok } | { ok: false, error: 'locked' } (no key in this session: unlock instead).
+ */
+ipcMain.handle('hub:cloud-retoken', (_e, { url, shopId, token } = {}) => {
+  if (!cloudDek || !cloudSessionInfo) return { ok: false, error: 'locked' };
+  if (String(shopId || '') !== String(cloudSessionInfo.shopId) || String(url || '') !== String(cloudSessionInfo.url)) {
+    return { ok: false, error: 'different_shop' };
+  }
+  try {
+    const dek = cloudDek;
+    token = cloudToken(token, url);
+    cloudSessionInfo = { url, shopId, token };
+    cloudBackend = cloudClient.backendFor(url, shopId, token, dek, {
+      // The same options as hub:cloud-unlock (fold into one helper once #3080's startCloudSession lands).
+      cacheDir: ensureDir('cloud-cache'),
+      revisionFile: path.join(ensureDir('cloud-cache'), 'highest-revisions.json'),
+      getLocalSnapshot: () => {
+        try { return recoverStoreRaw(MAX_STORE_BYTES).data || null; } catch (e) { return null; }
+      },
+    });
+    livePrinterPublisher.stop();
+    livePrinterPublisher.start();
+    networkSwitchSync.start();
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
 ipcMain.handle('hub:cloud-lock', () => { networkSwitchSync.stop(); livePrinterPublisher.stop(); cloudBackend = null; cloudDek = null; cloudSessionInfo = null; clearOrgSession(); return { ok: true }; });
 // The push right after "make no internet calls" is turned on still goes out,
 // once, so other computers and the phone hear about it (design §1.4).
