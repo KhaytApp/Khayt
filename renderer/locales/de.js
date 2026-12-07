@@ -937,6 +937,7 @@
   "pay.method.other": "Sonstiges",
   "pay.modal_title": "Zahlung erfassen",
   "pay.saved": "Zahlung erfasst",
+  "pay.paid_above_bill": "Für diesen Auftrag wurden {paid} bezahlt, mehr als er jetzt berechnet ({bill}). Beim Speichern würden {excess} ohne Nachweis wegfallen, daher wurde nichts geändert. Um den niedrigeren Preis zu behalten, tragen Sie {bill} als bezahlt ein und erstatten Sie {excess}; oder setzen Sie den Preis zurück.",
   "pay.over_owed": "Das ist mehr als offen ist ({cap}). Hat der Kunde wirklich mehr gezahlt, erfassen Sie {cap} und behalten Sie den Rest als Guthaben des Kunden, um ihn im Auftrag zu erstatten oder zu übertragen.",
   "pay.over_owed_head": "Das ist mehr als offen ist ({cap}).",
   "pay.over_owed_sub": "Hat der Kunde wirklich mehr gezahlt, erfassen Sie {cap} und behalten Sie den Rest als Guthaben des Kunden, um ihn im Auftrag zu erstatten oder zu übertragen.",

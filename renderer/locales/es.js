@@ -937,6 +937,7 @@
   "pay.method.other": "Otro",
   "pay.modal_title": "Registrar pago",
   "pay.saved": "Pago registrado",
+  "pay.paid_above_bill": "Este trabajo se pagó {paid}, más de lo que ahora factura ({bill}). Al guardar se perderían {excess} sin dejar constancia, así que no se cambió nada. Para mantener el precio más bajo, introduce {bill} como pagado y reembolsa {excess}; o vuelve a poner el precio.",
   "pay.over_owed": "Es más de lo que se debe ({cap}). Si el cliente pagó de más, registre {cap} y guarde el resto como saldo a devolver, para reembolsarlo o trasladarlo desde el trabajo.",
   "pay.over_owed_head": "Es más de lo que se debe ({cap}).",
   "pay.over_owed_sub": "Si el cliente pagó de más, registre {cap} y guarde el resto como saldo a devolver, para reembolsarlo o trasladarlo desde el trabajo.",

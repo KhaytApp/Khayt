@@ -1,0 +1,238 @@
+{
+  "about": "lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` \"paid_above_bill\" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill`, and the job is `unchanged`. Written by scripts/write-price-cut-paid-vectors.js.",
+  "vectors": [
+    {
+      "name": "paid 1150, the price cut to 1000, the sheet re-saved at 1150: refused, nothing changed",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "paidAfter": 1150,
+      "unchanged": true
+    },
+    {
+      "name": "the same, asking to keep the excess as owed back: still refused (what the difference becomes is not decided here)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 1150,
+      "keepExcess": true,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "paidAfter": 1150,
+      "unchanged": true
+    },
+    {
+      "name": "the same on an app without overpaid money kept (overpaidWrites off, the Mac until its port): refused",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": false,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "paidAfter": 1150,
+      "unchanged": true
+    },
+    {
+      "name": "typed above what was paid (1200): the over-owed rule's, which names its own cap (1150); re-saving that is then refused here",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 1200,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "over_owed",
+      "excess": null,
+      "bill": null,
+      "paidAfter": 1150,
+      "unchanged": true
+    },
+    {
+      "name": "lowered, but not to the bill (1100 of 1150 paid, 1000 billed): refused, 100 would be dropped",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 1100,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 100,
+      "bill": 1000,
+      "paidAfter": 1150,
+      "unchanged": true
+    },
+    {
+      "name": "lowered to the new bill on purpose (1000): recorded",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 1000,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "paidAfter": 1000,
+      "unchanged": false
+    },
+    {
+      "name": "lowered below the bill on purpose (900): recorded",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 900,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "paidAfter": 900,
+      "unchanged": false
+    },
+    {
+      "name": "tax on top, not cut: 1000 + 15% is 1150 billed, re-saving 1150 is recorded",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "paidAfter": 1150,
+      "unchanged": false
+    },
+    {
+      "name": "tax on top, cut to 900 (1035 billed) with 1150 paid: refused, 115 would be dropped",
+      "job": {
+        "price": 900,
+        "paidAmount": 1150
+      },
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 115,
+      "bill": 1035,
+      "paidAfter": 1150,
+      "unchanged": true
+    },
+    {
+      "name": "credit-noted, not cut (1150 billed, 100 credited, 1150 paid): re-saving its own figure is recorded, as before",
+      "job": {
+        "price": 1150,
+        "paidAmount": 1150,
+        "creditNotes": [
+          {
+            "id": "cn",
+            "amount": 100
+          }
+        ]
+      },
+      "tax": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "paidAfter": 1150,
+      "unchanged": false
+    },
+    {
+      "name": "money RECEIVED (the portal) is never refused here: its excess is the portal's rule",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": true,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "paidAfter": 1000,
+      "unchanged": false
+    },
+    {
+      "name": "a voided job is not this rule's: what was paid is owed back by the void",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150,
+        "voidedAt": "2026-12-02T10:00:00Z"
+      },
+      "tax": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "voided",
+      "excess": null,
+      "bill": null,
+      "paidAfter": 1150,
+      "unchanged": true
+    }
+  ]
+}

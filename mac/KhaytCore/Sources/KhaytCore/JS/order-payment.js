@@ -215,6 +215,30 @@
       }
     }
 
+    // MONEY ALREADY PAID IS NEVER DROPPED IN SILENCE (#3109). A job paid 1150 whose price was then cut
+    // to 1000 re-saved its own sheet at 1150, and the cap below wrote 1000: 150 the customer paid gone,
+    // with no refund and nothing owed back. On the hand-typed sheet (refuseOverCap) the save is REFUSED,
+    // nothing changed, and the shop is told what was paid, what the job now bills and the difference.
+    // Checked BEFORE anything below can change the job, so a refused save changes nothing.
+    // Lowering the figure on purpose (to the bill or below) is the shop's own choice and is recorded.
+    // What the difference should BECOME (refunded, or kept as owed back) is not decided here (#3109).
+    if (c.refuseOverCap === true && !voided && c.received !== true) {
+      const unitPaid = Math.pow(10, minorDigitsOf(order, c));
+      const limit = Math.max(0, billed - carriedInOf(order, c));
+      const typed = Math.max(0, numberOf(p.amount));
+      const writing = Math.min(typed, limit);
+      // Only a figure at or below what was already paid (a re-save, or a lowering short of the bill):
+      // one typed ABOVE it is the over_owed / keep-excess rule's below, which names its own cap.
+      if (typed <= paidBefore + 0.5 / unitPaid && writing < typed - 0.5 / unitPaid) {
+        const r = (v) => Math.round(v * unitPaid) / unitPaid;
+        const excess = r(typed - limit);
+        return {
+          refused: 'paid_above_bill', paid: r(paidBefore), bill: r(limit), excess,
+          notices: [{ type: 'refused', key: 'pay.paid_above_bill', paid: r(paidBefore), bill: r(limit), excess }],
+          effects: [],
+        };
+      }
+    }
     // TYPED BY HAND above what is owed (`ctx.refuseOverCap`, the Record payment sheet): REFUSED, not
     // clamped (Dev Hub, Dec 5). The cap dropped the rest silently; a figure typed above the bill is
     // usually a slip, and money really paid above it is recorded as the bill and then refunded or

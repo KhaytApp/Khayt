@@ -1543,6 +1543,12 @@ function openPaymentModal(orderId) {
         showOver(modal);
         return false;
       }
+      // Paid more than the job now bills (a price cut, #3109): refused, nothing changed. Saving would have
+      // dropped what the customer paid above the bill, with no refund and nothing owed back.
+      if (out.refused === 'paid_above_bill') {
+        toast(t('pay.paid_above_bill', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }), 'error', 15000);
+        return false;
+      }
       if (out.repeat) return true;   // the same save again: nothing changed, nothing to send
       if (out.overpaid > 0) toast(t('pay.kept_owed_back', { amount: fmtPay(out.overpaid) }), 'success', 10000);
       if (out.takenBack > 0) toast(t('pay.taken_back', { amount: fmtPay(out.takenBack) }), 'success', 8000);

@@ -937,6 +937,7 @@
   "pay.method.other": "Diğer",
   "pay.modal_title": "Ödeme kaydet",
   "pay.saved": "Ödeme kaydedildi",
+  "pay.paid_above_bill": "Bu iş için {paid} ödendi; bu, işin şu anki tutarından ({bill}) fazla. Kaydetmek {excess} tutarını kayıtsız olarak düşürürdü, bu yüzden hiçbir şey değiştirilmedi. Düşük fiyatı korumak için ödenen olarak {bill} girin ve {excess} tutarını iade edin; ya da fiyatı geri alın.",
   "pay.over_owed": "Bu, borçtan fazla ({cap}). Müşteri gerçekten fazla ödediyse {cap} kaydedin ve kalanını müşteriye borç olarak tutun; işin sayfasından iade edebilir veya aktarabilirsiniz.",
   "pay.over_owed_head": "Bu, borçtan fazla ({cap}).",
   "pay.over_owed_sub": "Müşteri gerçekten fazla ödediyse {cap} kaydedin ve kalanını müşteriye borç olarak tutun; işin sayfasından iade edebilir veya aktarabilirsiniz.",
