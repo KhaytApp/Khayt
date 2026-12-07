@@ -374,9 +374,11 @@ final class StaleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var store: Data?
     nonisolated(unsafe) static var replies: [(Int, String)] = []
     nonisolated(unsafe) static var posted: [String] = []
+    /// Run as the delta route is answered: an edit made while a send is out.
+    nonisolated(unsafe) static var whileSending: (() -> Void)?
     /// What `GET /api/store/settings` answers, when set.
     nonisolated(unsafe) static var settingsBody: String?
-    static func reset() { store = nil; replies = []; posted = []; settingsBody = nil }
+    static func reset() { store = nil; replies = []; posted = []; whileSending = nil; settingsBody = nil }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -390,6 +392,7 @@ final class StaleMac: URLProtocol, @unchecked Sendable {
             status = 200; body = store
         } else if path == "/api/store/deltas" {
             Self.posted.append(Self.bodyText(request))
+            if let edit = Self.whileSending { Self.whileSending = nil; edit() }
             let (s, b) = Self.replies.isEmpty ? (200, #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#) : Self.replies.removeFirst()
             status = s; body = Data(b.utf8)
         }

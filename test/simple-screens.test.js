@@ -70,7 +70,7 @@ test('expensesThisMonth: this month only, newest first, totalled', () => {
 
 /* ── Money ── */
 
-const clients = [{ id: 'C1', nameEn: 'Najd Architects' }, { id: 'C2', nameEn: 'Red Sea Global' }];
+const clients = [{ id: 'C1', nameEn: 'Najd Architects' }, { id: 'C2', nameEn: 'Coastal Resorts Co.' }];
 const order = (o) => ({ parts: [], paidAmount: 0, ...o });
 const book = {
   clients,

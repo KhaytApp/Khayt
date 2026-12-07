@@ -40,7 +40,7 @@ struct FirstRunTests {
     static func order(status: String, date: String = "2026-09-02") throws -> Order {
         let row: [String: JSONValue] = [
             "id": .string("ORD-1"), "date": .string(date), "status": .string(status),
-            "project": .string("Turbine bracket"), "client": .string("KAUST"),
+            "project": .string("Turbine bracket"), "client": .string("Dune"),
             "price": .number(100), "paidAmount": .number(0),
             "paymentStatus": .string("unpaid"), "printTime": .number(1),
             "priority": .bool(false), "notes": .string(""),

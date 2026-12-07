@@ -351,6 +351,8 @@
     } else if (settings && settings.enableZatca && !order.invoiceType) {
       order.invoiceType = 'simplified';
     }
+    // The tax and the seller as issued, whether or not the customer was found (invoice-document.js).
+    if (Doc && typeof Doc.stampInvoiceTax === 'function') Doc.stampInvoiceTax(order, settings || {});
     return order;
   }
 
@@ -979,9 +981,11 @@
 
   /**
    * What `renumber` may change, taken BEFORE it runs, so a misclick can be
-   * undone (`undoRenumber`). The job's number fields and the two counters.
+   * undone (`undoRenumber`). The job's number fields and the two counters, and the tax stamp
+   * `renumber` gives a job issued before stamps existed (stampIssued, #3120 review): an undo takes
+   * it back off, as it was.
    */
-  const RENUMBER_FIELDS = ['jobNumber', 'invoiceNumber', 'invoiceNum', 'renumberedFrom'];
+  const RENUMBER_FIELDS = ['jobNumber', 'invoiceNumber', 'invoiceNum', 'renumberedFrom', 'invoiceTax'];
   const COUNTER_FIELDS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear'];
   function renumberSnapshot(order, settings) {
     const pick = (src, keys) => {

@@ -2266,6 +2266,14 @@
                 "cr": "",
                 "vat": ""
               },
+              "invoiceTax": {
+                "name": "VAT",
+                "mode": "inclusive",
+                "registration": "VAT No.",
+                "rates": [],
+                "vatNumber": "",
+                "seller": {}
+              },
               "editHistory": [
                 {
                   "id": "n1-import",
@@ -2543,6 +2551,14 @@
               "invoiceBuyer": {
                 "cr": "",
                 "vat": ""
+              },
+              "invoiceTax": {
+                "name": "VAT",
+                "mode": "inclusive",
+                "registration": "VAT No.",
+                "rates": [],
+                "vatNumber": "",
+                "seller": {}
               },
               "quoteAcceptedAt": "2026-12-05",
               "statusHistory": [
@@ -5209,6 +5225,14 @@
                 "cr": "",
                 "vat": ""
               },
+              "invoiceTax": {
+                "name": "VAT",
+                "mode": "inclusive",
+                "registration": "VAT No.",
+                "rates": [],
+                "vatNumber": "",
+                "seller": {}
+              },
               "client": "Nora",
               "machine": null
             }
@@ -5742,6 +5766,14 @@
               "invoiceBuyer": {
                 "cr": "",
                 "vat": ""
+              },
+              "invoiceTax": {
+                "name": "VAT",
+                "mode": "inclusive",
+                "registration": "VAT No.",
+                "rates": [],
+                "vatNumber": "",
+                "seller": {}
               },
               "editHistory": [
                 {
@@ -6503,6 +6535,14 @@
               "invoiceBuyer": {
                 "cr": "",
                 "vat": ""
+              },
+              "invoiceTax": {
+                "name": "VAT",
+                "mode": "inclusive",
+                "registration": "VAT No.",
+                "rates": [],
+                "vatNumber": "",
+                "seller": {}
               },
               "client": "Nora",
               "machine": null

@@ -166,7 +166,10 @@
    * anything new.
    */
   function recordPayment(order, payment, ctx) {
-    const p = payment || {};
+    let p = payment || {};
+    let excess = 0;        // kept as owed back (keepExcessAsOwedBack), written after every refusal has passed
+    let excessKey = '';
+    let excessTotal = 0;   // the box's figure it was kept from (a repeat is the same key AND the same total)
     const c = ctx || {};
     const billed = grossOf(order, c);
 
@@ -222,13 +225,102 @@
       // Only an INCREASE beyond what is owed now is refused (#3055 re-review): a job paid 1150 and then
       // credit-noted 100 can still re-save its own sheet (or lower it); typing 1200 is refused.
       const { owedNow, cap } = manualCap(order, c);
-      if (numberOf(p.amount) - paidBefore > owedNow + 0.0005) {
-        return {
-          refused: 'over_owed',
-          cap,
-          notices: [{ type: 'refused', key: 'pay.over_owed', cap }],
-          effects: [],
-        };
+      if (c.overpaidWrites !== true) {
+        // Without overpaid money (the Mac until its port): exactly the rule before keep-excess.
+        if (numberOf(p.amount) - paidBefore > owedNow + 0.0005) {
+          return { refused: 'over_owed', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+        }
+      } else {
+        // ── THE BOX IS WHAT THE CUSTOMER PAID IN ALL (keep-excess, Dev Hub Dec 7 + its money review) ──
+        //
+        // `kept` is every overpaid receipt on the job (the sheet's `manual:` ones and a portal's), deduped:
+        // the sheet opens at paid + kept. Against the typed total T, to the currency's minor unit:
+        //   T above cap + kept    → the NEW excess: kept as owed back with ctx.keepExcessAsOwedBack (under
+        //                            a `manual:` key), refused without it (over_owed);
+        //   T equal to cap + kept → nothing new above the bill: the cap is recorded if it moved (a price
+        //                            raised since), and nothing at all happens if it did not;
+        //   T between the two     → refused (below_kept): the kept money is taken back only by lowering to
+        //                            the cap or below, never halfway;
+        //   T at the cap or below → the sheet's OWN kept money (`manual:`) is taken back with it, unless
+        //                            part of it was refunded or carried (owed_back_moved; without the book it
+        //                            cannot tell, so it refuses). A portal's receipts are the portal's.
+        const digits = minorDigitsOf(order, c);
+        const unit = Math.pow(10, digits);
+        const half = 0.5 / unit;
+        const toUnit = (v) => Math.round(v * unit) / unit;
+        const T = numberOf(p.amount);
+        const receipts = overpaidReceipts(order);
+        const kept = milli(receipts.reduce((sum, r) => sum + numberOf(r.amount), 0));
+        const mine = receipts.filter((r) => String(r.key || '').startsWith('manual:'));
+        const keptMine = milli(mine.reduce((sum, r) => sum + numberOf(r.amount), 0));
+        const portalKept = milli(kept - keptMine);
+        // The SAME payment record: date and method unchanged (#3097 re-review N1: a same-total save that
+        // corrects the date or method is recorded, never swallowed as a repeat).
+        const sameRecord = () => (p.paidAt || c.today || null) === (order.paidAt || null)
+          && (p.method || null) === (order.paymentMethod || null);
+        // Only the owed-back money changed: no payment webhook or email, paidAt and method untouched.
+        const quiet = (notices, extra) => Object.assign({ notices,
+          effects: [{ type: 'save' }, { type: 'render' }, { type: 'accounting' }, { type: 'republish_portal' }] }, extra || {});
+        const owedNow2 = () => (bookHas(order, c) ? owedBackOf(order, c.orders, c) : -1);
+        const moved = () => ({ refused: 'owed_back_moved', notices: [{ type: 'refused', key: 'pay.clear_owed_back_moved' }],
+          effects: [{ type: 'toast_refused', key: 'pay.clear_owed_back_moved' }] });
+        if (T > cap + half) {
+          const more = toUnit(T - cap - kept);
+          if (more <= -half) {
+            // Below the kept total. After a RAISE (paid is short of a cap that moved up, N4) the kept money
+            // SHRINKS to what is now above the bill: 50 kept, price 1150 → 1300, 1320 typed → 20 kept.
+            // Otherwise refused, never halfway (below_kept). A portal's receipts never shrink here.
+            const newMine = toUnit(T - cap - portalKept);
+            if (paidBefore < cap - half && newMine > -half && keptMine > 0) {
+              const give = milli(keptMine - Math.max(0, newMine));
+              if (owedNow2() + half < give) return moved();
+              shrinkManual(order, Math.max(0, newMine));
+              p = Object.assign({}, p, { amount: cap });
+            } else {
+              return { refused: 'below_kept', cap, kept, keptMine,
+                notices: [{ type: 'refused', key: 'pay.below_kept_head', cap, kept }], effects: [] };
+            }
+          } else if (more < half) {
+            // The same total. Nothing new is kept; a cap that moved since (a price raised) is recorded,
+            // and so is a corrected date or method.
+            if (Math.abs(paidBefore - cap) < half && sameRecord()) return { notices: [], effects: [], overpaid: 0, repeat: true };
+            p = Object.assign({}, p, { amount: cap });
+          } else {
+            if (c.keepExcessAsOwedBack !== true) {
+              return { refused: 'over_owed', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+            }
+            const key = p.key == null ? '' : String(p.key);
+            if (!key.startsWith('manual:')) return { refused: 'no_key', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+            const same = receipts.find((r) => String(r.key) === key);
+            if (same) {
+              if (typeof same.total === 'number' && Math.abs(same.total - T) < half) {
+                return { notices: [], effects: [], overpaid: 0, repeat: true };   // the same save again
+              }
+              // The same key for ANOTHER figure (N2): refused, nothing changed, nothing sent. The sheet keys
+              // each figure on its own, so only a caller reusing a key reaches this.
+              return { refused: 'key_reused', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+            }
+            excess = more; excessKey = key; excessTotal = T;
+            p = Object.assign({}, p, { amount: cap });
+            // Paid already stood at the cap: only the owed-back money is new.
+            if (Math.abs(paidBefore - cap) < half) {
+              addOverpaid(order, { key: excessKey, at: p.paidAt || c.today || null, amount: excess, method: p.method || null, total: excessTotal });
+              return quiet([{ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: excess }], { overpaid: excess });
+            }
+          }
+        } else {
+          // At the cap or below: recorded to the currency's unit and never above the cap (N3: 800.004 on
+          // a cap of 800 is 800). The sheet's own kept money goes with it.
+          const amt = Math.min(toUnit(T), cap);
+          if (keptMine > 0) {
+            if (owedNow2() + half < keptMine) return moved();
+            takeBackManual(order);
+            // Paid does not move (lowered exactly to it) and the record is the same: only the owed-back
+            // money changed (N6).
+            if (Math.abs(amt - paidBefore) < half && sameRecord()) return quiet([{ type: 'taken_back', key: 'pay.taken_back', amount: keptMine }], { takenBack: keptMine });
+          }
+          p = Object.assign({}, p, { amount: amt });
+        }
       }
     }
 
@@ -248,6 +340,10 @@
     order.paymentMethod = p.method || null;
     order.paidAt = p.paidAt || c.today || null;
     if (!voided) logPaymentChange(order, paidBefore, order.paidAmount, order.paidAt, order.paymentMethod, paidAtBefore);
+    // The excess, after the payment itself is recorded. `false` from addOverpaid is the same save again.
+    const overpaidAdded = excess > 0
+      ? (addOverpaid(order, { key: excessKey, at: order.paidAt, amount: excess, method: order.paymentMethod, total: excessTotal }) ? excess : 0)
+      : 0;
     // Derived, never taken from the caller: a stored status that disagrees with
     // the arithmetic is how an order sits in receivables after it was settled.
     order.paymentStatus = statusOf(order, c);
@@ -283,7 +379,8 @@
       });
       notices.push({ type: 'paid_after_void', key: 'inv.paid_after_void' });
     }
-    return { notices, effects };
+    if (overpaidAdded > 0) notices.push({ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: overpaidAdded });
+    return excess > 0 ? { notices, effects, overpaid: overpaidAdded } : { notices, effects };
   }
 
   /**
@@ -294,7 +391,7 @@
    * still on the order would otherwise make "clear the payment" leave it
    * reading as paid — and somebody clearing a payment means the order is owed.
    */
-  function clearPayment(order) {
+  function clearPayment(order, ctx) {
     // ── NOT ON A VOIDED OR CREDITED INVOICE (Dev Hub, Dec 4) ───────────────
     //
     // Money it received is owed back to the customer (owedBackOf). It leaves only through a
@@ -324,6 +421,28 @@
         notices: [{ type: 'refused', key: 'pay.clear_plan_first' }],
         effects: [{ type: 'toast_refused', key: 'pay.clear_plan_first' }],
       };
+    }
+    // ── THE EXCESS THE SHEET KEPT AS OWED BACK GOES WITH IT (Dec 7) ─────────
+    //
+    // "Never received" includes what was kept above the bill (`manual:` overpaid receipts). Already
+    // refunded or CARRIED, it cannot simply vanish: refused, nothing changed, the refund or carry is
+    // undone first (the portal undo's rule). It takes the book to see a carry, so without the book it
+    // refuses (money review: a Mac clear without ctx deleted a carried excess, money created on the job
+    // it was carried to). Portal receipts are not this payment and stay.
+    const mine = overpaidReceipts(order).filter((r) => String(r.key || '').startsWith('manual:'));
+    if (mine.length) {
+      const c = ctx || {};
+      const keptMine = milli(mine.reduce((sum, r) => sum + numberOf(r.amount), 0));
+      const half = 0.5 / Math.pow(10, minorDigitsOf(order, c));
+      const owed = bookHas(order, c) ? owedBackOf(order, c.orders, c) : -1;
+      if (owed + half < keptMine) {
+        return {
+          refused: 'owed_back_moved',
+          notices: [{ type: 'refused', key: 'pay.clear_owed_back_moved' }],
+          effects: [{ type: 'toast_refused', key: 'pay.clear_owed_back_moved' }],
+        };
+      }
+      takeBackManual(order);
     }
     order.paidAmount = 0;
     order.paidGross = true;
@@ -520,6 +639,55 @@
       .reduce((s, r) => s + (r && numberOf(r.amount) > 0 ? numberOf(r.amount) : 0), 0));
   }
 
+  /** The order currency's minor digits (SAR 2, KWD 3, JPY 0); 2 when it cannot be told. */
+  function minorDigitsOf(order, ctx) {
+    const Cur = global.KhaytCurrencies;
+    const code = currencyOf(order, ctx || {});
+    const d = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    return Number.isInteger(d) && d >= 0 ? d : 2;
+  }
+
+  /**
+   * Is `ctx.orders` a book that holds THIS job (#3097 re-review N7)? An empty array, or a book without
+   * the job, cannot show a carry out of it, so it counts as no book (the callers then refuse).
+   */
+  function bookHas(order, ctx) {
+    const list = ctx && Array.isArray(ctx.orders) ? ctx.orders : null;
+    if (!list || !order) return false;
+    return list.some((o) => o === order || (o && order.id != null && o.id === order.id));
+  }
+
+  /** Shrink the sheet's kept money (`manual:` receipts) to `to`, the newest first. MUTATES. */
+  function shrinkManual(order, to) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    if (!op || !Array.isArray(op.receipts)) return;
+    let over = milli(op.receipts.filter((r) => r && String(r.key || '').startsWith('manual:'))
+      .reduce((sum, r) => sum + numberOf(r.amount), 0) - to);
+    const receipts = op.receipts.slice();
+    for (let i = receipts.length - 1; i >= 0 && over > 0.0005; i--) {
+      const r = receipts[i];
+      if (!r || !String(r.key || '').startsWith('manual:')) continue;
+      const cut = Math.min(over, numberOf(r.amount));
+      over = milli(over - cut);
+      const left = milli(numberOf(r.amount) - cut);
+      if (left > 0.0005) receipts[i] = Object.assign({}, r, { amount: left });
+      else receipts.splice(i, 1);
+    }
+    const refunds = Array.isArray(op.refunds) ? op.refunds : [];
+    if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
+    else delete order.overpaid;
+  }
+
+  /** Take the Record payment sheet's own kept money (`manual:` overpaid receipts) off the job. MUTATES. */
+  function takeBackManual(order) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    if (!op) return;
+    const receipts = (Array.isArray(op.receipts) ? op.receipts : []).filter((r) => !(r && String(r.key || '').startsWith('manual:')));
+    const refunds = Array.isArray(op.refunds) ? op.refunds : [];
+    if (receipts.length || refunds.length) order.overpaid = Object.assign({}, op, { receipts, refunds });
+    else delete order.overpaid;
+  }
+
   /**
    * Write one overpaid receipt. Deduped on write: a receipt under a key already there is not written
    * again (→ false). MUTATES `order`. `r`: `{ key, at, amount, method }`.
@@ -533,7 +701,8 @@
     const receipts = Array.isArray(op.receipts) ? op.receipts : [];
     if (key && receipts.some((y) => y && String(y.key) === key)) return false;
     order.overpaid = Object.assign({}, op, {
-      receipts: receipts.concat([{ key: key || null, at: x.at || null, amount, method: x.method || null }]),
+      receipts: receipts.concat([Object.assign({ key: key || null, at: x.at || null, amount, method: x.method || null },
+        typeof x.total === 'number' && Number.isFinite(x.total) ? { total: x.total } : {})]),
       refunds: Array.isArray(op.refunds) ? op.refunds : [],
     });
     return true;

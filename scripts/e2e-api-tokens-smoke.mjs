@@ -111,13 +111,34 @@ try {
   ok(typeof afterSave.lastUsedAt === 'string' && afterSave.lastUsedAt.length > 0, `the write token's lastUsedAt is on disk, not wound back by the save (${afterSave.lastUsedAt})`);
 
   // A paired phone adds a job photo (POST /api/orders/:id/photos, as the Mac's
-  // LanServer). Enrol the way the phone does, then send a real JPEG bigger than
+  // LanServer). Pair the way the phone does now, then send a real JPEG bigger than
   // the 1600px copy, so Electron's encoder resizes it in the main process.
   const pair = crypto.generateKeyPairSync('x25519');
   const phonePub = crypto.createPublicKey(pair.privateKey).export({ type: 'spki', format: 'der' }).subarray(12).toString('base64');
-  const enrol = await fetch(`http://127.0.0.1:${E2E_LAN_PORT}/api/devices`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-pin': E2E_LAN_PIN }, body: JSON.stringify({ publicKey: phonePub, name: 'E2E phone' }) });
-  ok(enrol.status === 200, `a phone enrols with the PIN (${enrol.status})`);
-  const dev = await enrol.json();
+  // Pairing on the owner PIN is retired while pairing by number is on (#3111,
+  // test/fixtures/pin-pairing-retired-vectors.json): 410, and nothing is enrolled.
+  const pinEnrol = await fetch(`http://127.0.0.1:${E2E_LAN_PORT}/api/devices`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-pin': E2E_LAN_PIN }, body: JSON.stringify({ publicKey: phonePub, name: 'E2E phone' }) });
+  const pinOut = await pinEnrol.json().catch(() => ({}));
+  ok(pinEnrol.status === 410 && pinOut.reason === 'pin-pairing-retired', `a phone can no longer enrol with the PIN (${pinEnrol.status} ${pinOut.reason})`);
+  // So it pairs BY NUMBER, as the phone does: the owner opens the window, the phone offers a
+  // commitment and reveals, both screens show one number, and the owner approves it.
+  const PP = require_('../lib/main/phone-pairing.js');
+  const opened = await window.evaluate(() => window.hubAPI.phonePairOpen());
+  ok(opened && opened.ok, `the owner opens pairing (${JSON.stringify(opened)})`);
+  const phoneNonce = crypto.randomBytes(16).toString('base64');
+  const offerRes = await fetch(`http://127.0.0.1:${E2E_LAN_PORT}/api/devices/pair`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ v: 2, commit: PP.commitment(phonePub, phoneNonce).toString('base64'), name: 'E2E phone', app: 'Khayt', version: '1.0' }) });
+  const offer = await offerRes.json();
+  ok(offerRes.status === 200 && offer.pairId, `the phone's offer is taken (${offerRes.status})`);
+  const reveal = await fetch(`http://127.0.0.1:${E2E_LAN_PORT}/api/devices/pair/${offer.pairId}/reveal`, { method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-khayt-poll': offer.pollSecret }, body: JSON.stringify({ publicKey: phonePub, nonce: phoneNonce }) });
+  ok(reveal.status === 200, `the phone reveals (${reveal.status})`);
+  const shown = await window.evaluate(() => window.hubAPI.phonePairState());
+  const check = PP.checkNumber(offer.deviceId, offer.identity, offer.publicKey, phonePub, phoneNonce);
+  ok(shown && shown.pending && shown.pending.check === check, 'both screens show the same number');
+  const approved = await window.evaluate((a) => window.hubAPI.phonePairApprove(a), { role: 'owner', pairId: offer.pairId, check });
+  ok(approved && approved.ok, `the owner approves it (${JSON.stringify(approved)})`);
+  const dev = { deviceId: offer.deviceId, publicKey: offer.publicKey };
   const macPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b656e032100', 'hex'), Buffer.from(dev.publicKey, 'base64')]), format: 'der', type: 'spki' });
   const devKey = Devices.deriveDeviceKey(crypto.diffieHellman({ privateKey: pair.privateKey, publicKey: macPub }), dev.deviceId);
   const photoJpeg = Buffer.from(await electronApp.evaluate(({ nativeImage }) => {

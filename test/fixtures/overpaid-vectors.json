@@ -2165,6 +2165,1711 @@
       ]
     },
     {
+      "name": "30. KEEP THE EXCESS: 1200 typed on 1150 owed, \"keep the rest as owed back\": 1150 paid, 50 owed back; the SAME save again (same key) changes nothing and sends nothing",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s30"
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s30"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true,
+          "overpaid": 0,
+          "repeat": true,
+          "effects": 0
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ],
+      "journal": [
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Cash / Bank",
+          "dr": 50,
+          "cr": null,
+          "drText": "50.00",
+          "crText": ""
+        },
+        {
+          "day": "2026-11-03",
+          "type": "Overpaid",
+          "account": "Customer Credit",
+          "dr": null,
+          "cr": 50,
+          "drText": "",
+          "crText": "50.00"
+        }
+      ],
+      "customerCredit": 50,
+      "owedBackAll": 50
+    },
+    {
+      "name": "37. CLEAR after the kept excess was CARRIED to job B: refused with the book (owed_back_moved) and refused WITHOUT it (fails closed); nothing changed, B still covered",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        },
+        {
+          "id": "B",
+          "status": "completed",
+          "price": 200,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tokB"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s37"
+        },
+        {
+          "step": "carry",
+          "to": "B",
+          "amount": 50
+        },
+        {
+          "step": "clear"
+        },
+        {
+          "step": "clearNoBook"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "carried": 50
+        },
+        {
+          "refused": "owed_back_moved"
+        },
+        {
+          "refused": "owed_back_moved"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "38. a RAISE after a keep is recorded: 50 kept on 1150, the price goes to 1300, 1350 typed: paid 1300, still 50 owed back (the same total above the bill, nothing new kept)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s38-1"
+        },
+        {
+          "step": "setPrice",
+          "price": 1300
+        },
+        {
+          "step": "manual",
+          "amount": 1350,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s38-2"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1300,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "38b. the same raise saved WITHOUT the keep option (plain Save): recorded too, not refused",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s38b"
+        },
+        {
+          "step": "setPrice",
+          "price": 1300
+        },
+        {
+          "step": "manual",
+          "amount": 1350,
+          "refuseOverCap": true,
+          "flag": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1300,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "38c. a key reused for ANOTHER figure is REFUSED (key_reused), nothing changed and nothing sent: 1200 kept under k, then 1250 under k: still 50 owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s38c"
+        },
+        {
+          "step": "manual",
+          "amount": 1250,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s38c"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "refused": "key_reused",
+          "cap": 1150
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "39. LOWERING after a keep takes the kept money back: 1200 kept, then 1000 typed: paid 1000, nothing owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s39"
+        },
+        {
+          "step": "manual",
+          "amount": 1000,
+          "refuseOverCap": true,
+          "flag": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1000,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "39b. LOWERING after the kept money was carried: refused (owed_back_moved), nothing changed",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        },
+        {
+          "id": "B",
+          "status": "completed",
+          "price": 200,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tokB"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s39b"
+        },
+        {
+          "step": "carry",
+          "to": "B",
+          "amount": 50
+        },
+        {
+          "step": "manual",
+          "amount": 1000,
+          "refuseOverCap": true,
+          "flag": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "carried": 50
+        },
+        {
+          "refused": "owed_back_moved"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "40. BETWEEN the cap and cap + kept (1180 with 50 kept on 1150): refused (below_kept), nothing changed; the same total 1200 is nothing at all",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s40"
+        },
+        {
+          "step": "manual",
+          "amount": 1180,
+          "refuseOverCap": true,
+          "flag": true
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "flag": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "refused": "below_kept",
+          "cap": 1150,
+          "kept": 50
+        },
+        {
+          "ok": true,
+          "overpaid": 0,
+          "repeat": true,
+          "effects": 0
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "41. a PORTAL overpaid counts as kept: 900 paid, 300 online (50 over); the sheet at 1200 is the same total, nothing more; 1250 keeps 50 more",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p41",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s41-1"
+        },
+        {
+          "step": "manual",
+          "amount": 1250,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s41-2"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true,
+          "overpaid": 50
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 100,
+          "overpaidRefunded": 0,
+          "owedBack": 100,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "42. to the MINOR UNIT: 1150.004 with the keep option keeps nothing (below half a halala), paid 1150",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1150.004,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s42"
+        }
+      ],
+      "results": [
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "42b. KWD: 12.3454 typed on 12.345 keeps nothing; 12.346 keeps 0.001 (one fils)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 12.345,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "currency": "KWD"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 12.3454,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s42b-1"
+        },
+        {
+          "step": "manual",
+          "amount": 12.346,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s42b-2"
+        }
+      ],
+      "results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true,
+          "overpaid": 0.001
+        }
+      ],
+      "after": [
+        {
+          "paid": 12.345,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 12.345,
+          "overpaidIn": 0.001,
+          "overpaidRefunded": 0,
+          "owedBack": 0.001,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "43. a keep on a job ALREADY paid to the cap moves no payment: paidAt and method stay, no payment webhook or email (save, render, accounting, republish only)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 1150,
+          "paymentStatus": "paid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01",
+          "paymentMethod": "card"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s43",
+          "showEffects": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50,
+          "effects": [
+            "save",
+            "render",
+            "accounting",
+            "republish_portal"
+          ],
+          "paidAt": "2026-10-01",
+          "method": "card"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "44. the same total with a CORRECTED date or method is recorded, not swallowed as a repeat: 50 kept, 1200 again on another day by card",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s44-1"
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "flag": true,
+          "paidAt": "2026-11-04",
+          "method": "card",
+          "showEffects": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true,
+          "effects": [
+            "save",
+            "render",
+            "toast_saved",
+            "webhook",
+            "order_webhook",
+            "email",
+            "accounting",
+            "republish_portal"
+          ],
+          "paidAt": "2026-11-04",
+          "method": "card"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "45. DUST at the cap: a gift card and a credit note make the cap 800; 800.004 records 800, not 800.004",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "giftCardDiscount": 250,
+          "creditNotes": [
+            {
+              "id": "CN-0",
+              "amount": 100
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 800.004,
+          "refuseOverCap": true,
+          "flag": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 800,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "46. after a RAISE the kept money SHRINKS: 50 kept, the price goes to 1300, 1320 typed: paid 1300, 20 still owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s46"
+        },
+        {
+          "step": "setPrice",
+          "price": 1300
+        },
+        {
+          "step": "manual",
+          "amount": 1320,
+          "refuseOverCap": true,
+          "flag": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1300,
+          "overpaidIn": 20,
+          "overpaidRefunded": 0,
+          "owedBack": 20,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "47. TAKE-BACK at the cap moves no payment: 50 kept, 1150 typed with the same date and method: paidAt and method stay, no payment webhook or email",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s47"
+        },
+        {
+          "step": "manual",
+          "amount": 1150,
+          "refuseOverCap": true,
+          "flag": true,
+          "showEffects": true
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true,
+          "effects": [
+            "save",
+            "render",
+            "accounting",
+            "republish_portal"
+          ],
+          "paidAt": "2026-11-03",
+          "method": "cash"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "48. an EMPTY book, or a book without this job, is NO book: Clear payment refuses both (owed_back_moved); with the real book it clears",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        },
+        {
+          "id": "B",
+          "status": "completed",
+          "price": 200,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tokB"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s48"
+        },
+        {
+          "step": "clearEmptyBook"
+        },
+        {
+          "step": "clearOtherBook"
+        },
+        {
+          "step": "clear"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "refused": "owed_back_moved"
+        },
+        {
+          "refused": "owed_back_moved"
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "49. MANUAL + PORTAL + a PARTIAL REFUND: 900 paid, 300 online (50 over), 1250 kept (50 more), 30 refunded; lowering to 1150 takes back the sheet's 50 and leaves the portal's 50 less the 30",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p49",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "manual",
+          "amount": 1250,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s49"
+        },
+        {
+          "step": "refund",
+          "amount": 30
+        },
+        {
+          "step": "manual",
+          "amount": 1150,
+          "refuseOverCap": true,
+          "flag": true
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 100,
+          "overpaidRefunded": 0,
+          "owedBack": 100,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 100,
+          "overpaidRefunded": 30,
+          "owedBack": 70,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 30,
+          "owedBack": 20,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "30b. the box is the TOTAL: the sheet opened again (a new key) with 1200 is the same total, nothing more kept; 1250 keeps 50 more (100 owed back)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s30b-1"
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s30b-2"
+        },
+        {
+          "step": "manual",
+          "amount": 1250,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s30b-3"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true,
+          "overpaid": 0,
+          "repeat": true,
+          "effects": 0
+        },
+        {
+          "ok": true,
+          "overpaid": 50
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 100,
+          "overpaidRefunded": 0,
+          "owedBack": 100,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "31. WITHOUT the option the sheet's 1200 is refused as before (over_owed); without a manual: key it is refused (no_key); nothing recorded",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true
+        },
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "ref:x"
+        }
+      ],
+      "results": [
+        {
+          "refused": "over_owed",
+          "cap": 1150
+        },
+        {
+          "refused": "no_key",
+          "cap": 1150
+        },
+        {
+          "refused": "no_key",
+          "cap": 1150
+        }
+      ],
+      "after": [
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        },
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "32. the option WITHOUT the desktop's flag (the Mac until its port): refused as before, nothing recorded",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s32",
+          "withoutFlag": true
+        }
+      ],
+      "results": [
+        {
+          "refused": "over_owed",
+          "cap": 1150
+        }
+      ],
+      "after": [
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "33. PART-PAID first: 900 paid, 1200 typed with the option: 1150 paid, 50 owed back (the excess is over the bill, not over what was owing)",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s33"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "34. CLEAR PAYMENT (\"never received\") takes the kept excess with it: nothing paid, nothing owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s34"
+        },
+        {
+          "step": "clear"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 0,
+          "overpaidIn": 0,
+          "overpaidRefunded": 0,
+          "owedBack": 0,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "35. CLEAR PAYMENT after the kept excess was refunded: refused (undo the refund first), nothing changed",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 0,
+          "paymentStatus": "unpaid",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok"
+        }
+      ],
+      "steps": [
+        {
+          "step": "manual",
+          "amount": 1200,
+          "refuseOverCap": true,
+          "keepExcess": true,
+          "key": "manual:s35"
+        },
+        {
+          "step": "refund",
+          "amount": 20
+        },
+        {
+          "step": "clear"
+        }
+      ],
+      "results": [
+        {
+          "ok": true,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        },
+        {
+          "refused": "owed_back_moved"
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 20,
+          "owedBack": 30,
+          "unresolved": []
+        },
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 20,
+          "owedBack": 30,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
+      "name": "36. CLEAR PAYMENT leaves a PORTAL overpaid receipt alone: 900 typed, 300 online (50 over), cleared: the 50 is still owed back",
+      "book": [
+        {
+          "id": "A",
+          "status": "completed",
+          "price": 1150,
+          "paidAmount": 900,
+          "paymentStatus": "partial",
+          "paidGross": true,
+          "date": "2026-11-01",
+          "trackingToken": "tok",
+          "paidAt": "2026-10-01"
+        }
+      ],
+      "steps": [
+        {
+          "step": "portal",
+          "payment": {
+            "status": "paid",
+            "amount": "300",
+            "ref": "moyasar:p36",
+            "at": 1793700000000
+          }
+        },
+        {
+          "step": "clear"
+        }
+      ],
+      "results": [
+        {
+          "outcome": "recorded",
+          "amount": 250,
+          "overpaid": 50
+        },
+        {
+          "ok": true
+        }
+      ],
+      "after": [
+        {
+          "paid": 1150,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        },
+        {
+          "paid": 0,
+          "overpaidIn": 50,
+          "overpaidRefunded": 0,
+          "owedBack": 50,
+          "unresolved": []
+        }
+      ],
+      "needs": [
+        "keepExcess"
+      ]
+    },
+    {
       "name": "11b. MANUAL without refuseOverCap (other callers): clamped as before, nothing owed back",
       "book": [
         {

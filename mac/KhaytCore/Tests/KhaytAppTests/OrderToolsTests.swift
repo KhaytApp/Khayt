@@ -190,12 +190,12 @@ struct OrderToolsTests {
             order: .object(Self.job(root)), note: out.note ?? .null, settings: [:], language: "en",
             shopName: "Athar", currencySymbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1",
             clientName: pick("Sara Ahmed", nil, "Desk lamp ×4", "en"), clientSub: "", today: "2026-11-05")
-        #expect(doc.html.contains(#"<div class="name">Sara Ahmed</div>"#), Comment(rawValue: String(doc.html.prefix(0))))
-        #expect(!doc.html.contains(#"<div class="name">Desk lamp"#), "the job is not the customer")
+        #expect(doc.html.contains(#"<div class="name"><bdi>Sara Ahmed</bdi></div>"#), Comment(rawValue: String(doc.html.prefix(0))))
+        #expect(!doc.html.contains(#"<div class="name"><bdi>Desk lamp"#), "the job is not the customer")
     }
 
     /// The path the shop takes, not only the rule: the sample's ORD-01000 is
-    /// "Turbine bracket" for KAUST Prototyping Lab.
+    /// "Turbine bracket" for Dune Prototyping Lab.
     @MainActor @Test("Credit Note on a sample job puts its customer on the paper")
     func creditNoteOnTheShop() async throws {
         let shop = Shop()
@@ -204,8 +204,8 @@ struct OrderToolsTests {
                                        "at": .string("2026-11-05T10:00:00.000Z")])
         await shop.showCreditNote("ORD-01000", note: note)
         let html = try #require(shop.creditPaper?.document.html)
-        #expect(html.contains(#"<div class="name">KAUST Prototyping Lab</div>"#))
-        #expect(!html.contains(#"<div class="name">Turbine bracket</div>"#), "the job is not the customer")
+        #expect(html.contains(#"<div class="name"><bdi>Dune Prototyping Lab</bdi></div>"#))
+        #expect(!html.contains(#"<div class="name"><bdi>Turbine bracket</bdi></div>"#), "the job is not the customer")
     }
 
     // MARK: - A credit note as issued (#2977)

@@ -155,10 +155,14 @@ final class LanConnectorPairing {
         self.flavor = flavor
     }
 
-    /// Pairing a phone by code is OFF until the phone ships it: no route
-    /// answers, so nothing can be offered. On for a developer with
-    /// `defaults write <bundle id> phonePairingByCode -bool YES`.
-    nonisolated static var phoneCodeEnabled: Bool { UserDefaults.standard.bool(forKey: "phonePairingByCode") }
+    /// Pairing a phone by code is ON (Turki, item 48 option B, Dec 7 2026):
+    /// it is how phones pair, and pairing a phone with the owner PIN is
+    /// retired (`LanServer.pinPairingRetiredBody`), because plain HTTP carried
+    /// the PIN at pairing. A developer can still turn it off, which brings
+    /// the PIN path back, with `defaults write <bundle id> phonePairingByCode -bool NO`.
+    nonisolated static var phoneCodeEnabled: Bool {
+        (UserDefaults.standard.object(forKey: "phonePairingByCode") as? Bool) ?? true
+    }
 
     /// Pairing a slicer is ON by default from beta.44 (the OrcaSlicer launch,
     /// Nov 30): it was off from beta.38 (Dev Hub, Nov 16) until the protocol
@@ -432,4 +436,8 @@ final class LanConnectorPairing {
         #"{"reason":"pairing-upgrade","error":"Update Khayt for OrcaSlicer: this Mac pairs with version 2 of the handshake"}"#
     nonisolated static let busyBody =
         #"{"reason":"pairing-busy","error":"Another slicer is waiting for the shop to answer. Try again in a minute"}"#
+    /// The phone route's own words for the same answer: the phone reads the
+    /// reason (`pairing-busy`, iPhone #3104); the sentence is for a person.
+    nonisolated static let phoneBusyBody =
+        #"{"reason":"pairing-busy","error":"Another phone is waiting for the shop to answer. Try again in a minute"}"#
 }

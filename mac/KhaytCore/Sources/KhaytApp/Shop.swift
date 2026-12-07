@@ -1140,6 +1140,7 @@ final class Shop {
     }
 
     private func loadOnce(_ next: Source, asOf pinned: Date?) async {
+        lastLoadReadBook = false
         let day = pinned ?? Date()
         clock = pinned
         // ANOTHER BOOK: its staff are not this one's. Closed until its levels
@@ -1476,6 +1477,7 @@ final class Shop {
                 fileRows = []
             }
             if case .array(let jobs)? = root["printLog"] { orderRows = jobs } else { orderRows = [] }
+            lastLoadReadBook = true
             await readSimpleFiling()
             if overtaken() { return }
             let twice = (try? await engine?.duplicateNumbers(orders: orderRows, settings: Self.settings(root))) ?? []
@@ -2348,6 +2350,11 @@ final class Shop {
     /// with Pair a phone; does nothing until the Mac has code pairing on.
     /// `var` only so a test can stand an enabled one here.
     var lanPhonePairing = LanConnectorPairing(flavor: .phone)
+    /// Phones seen sending the owner PIN on every request (item 67), newest first.
+    var lanPinPhones: [PinPhone] = []
+    /// `settings.lanApi.pinPhonesUntil` as stamped at the last LAN start; what
+    /// the server and Settings ▸ Online use (#3106 review 3).
+    var pinPhonesStamp: String?
     /// Slicer plugins paired with this Mac (`Shop+ConnectedApps`), as last read.
     var connectedApps: [LanDevices.Listed] = []
     /// What each polled printer needs from a person (`KhaytEngine.printerNeeds`),
@@ -3107,6 +3114,15 @@ final class Shop {
     /// the extra lines, the rush fee, the discount it was given — so it is
     /// handed the row, not the `Order`.
     var orderRows: [JSONValue] = []
+    /// The last load read the book's rows (#3099 re-check): what "this job
+    /// is gone" may be judged on. False while a load is under way and after
+    /// one that failed, so a book that did not load never looks empty.
+    var lastLoadReadBook = false
+    #if DEBUG
+    /// TESTS ONLY: run inside notePortalSame's write, to see the book and the
+    /// sidecar as they are while it is in flight.
+    @ObservationIgnored var portalSameDuringWriteForTests: (() -> Void)?
+    #endif
 
     /// The customers, as the book holds them.
     ///

@@ -1967,6 +1967,14 @@
 "exp.date.future" = "这个日期在未来。请选择收据的日期。";
 "expense.refused.future_date" = "这个日期在未来。请选择收据的日期。没有保存任何内容。";
 "expense.check_unreadable" = "此 iPhone 无法读取它保存的店铺副本来检查这笔支出。没有发送任何内容，你的支出仍在这里。";
+"expense.not_saved.filed_period" = "未保存：%1$@。增值税期间 %2$@ 已申报。";
+"expense.not_saved.filed" = "未保存：%@。其增值税期间已申报。";
+"expense.not_saved.bad_date" = "未保存：%@。其日期不是真实存在的日子。";
+"expense.not_saved.settings" = "未保存：%@。需要先检查 Mac 的设置。";
+"expense.not_saved.other" = "未保存：%@。Mac 拒绝了它。";
+"exp.receipt_ref" = "收据";
+"expense.not_saved.copy" = "复制详情";
+"expense.waiting_check.line" = "Mac 还无法检查它们。它们会留在此 iPhone 上，稍后再次发送。";
 "sync.other_shop_edits.title" = "这台 Mac 管理的是另一家店";
 "sync.other_shop_edits" = "此 iPhone 仍保存着上一家店的更改。它们不会发送到这里。请重新配对那家店的 Mac，或退出登录以删除它们。";
 "pair.sample.unsent_unknown" = "此 iPhone 无法统计未发送的更改。请先在设置中退出登录，再打开示例店铺。";
@@ -2010,3 +2018,15 @@
 "milestones.remove.warn" = "此期的形式发票已于 %@ 发出，客户仍可能付款。仍要移除吗？";
 "milestones.remove.confirm" = "移除";
 "sync.notes_recovered" = "此 iPhone 无法读取其同步记录，因此你未发送的更改（%d）正等待店主在 Mac 上检查。不会丢失任何内容。";
+"sync.busy" = "此 iPhone 在同步时仍在保存一项更改。不会丢失任何内容：下次同步时会再试一次。";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "这台 Mac 只用数字配对手机。请确认这里的数字与 Mac 上的一致。";
+"pair.by_number.title" = "用数字重新配对此 iPhone";
+"pair.by_number.line" = "此 iPhone 仍用店主 PIN 登录 Mac。用数字配对后，它会有自己的密钥。";
+"pair.by_number.button" = "用数字配对";
+"pair.by_number.later" = "以后再说";
+"pair.by_number.by_date" = "截止时间：%@。之后，仅凭店主 PIN 将无法登录 Mac。";
+"pair.by_number.required" = "Mac 现在只允许用数字配对的 iPhone 登录。你的 PIN 仍然正确。";
+"pair.not.other_mac.title" = "不是此 iPhone 认识的那台 Mac";
+"pair.not.other_mac.body" = "这台 Mac 可能已重新设置。要将此 iPhone 与它配对，请先在设置中退出登录。退出登录会删除此 iPhone 上的账簿副本以及尚未发送的更改。";

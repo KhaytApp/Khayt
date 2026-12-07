@@ -4651,6 +4651,44 @@ function canSignOutPhones() {
   return typeof operatorCan !== 'function' || operatorCan('settings', 'edit');
 }
 
+/**
+ * Settings → LAN: the phones still sending the owner's PIN on every request (item 67; Figma 256:151,
+ * mirroring the Mac's page 40). Shown only while there is a date and a phone seen doing it: during the
+ * seven days, "pair again by number by {date}"; after it, "refused since {date}". Main keeps the list
+ * (lib/lan-server.js hub:lan-pin-phones); a phone sends no name, so each is its address and build.
+ */
+async function renderLanPinPhones() {
+  const box = document.getElementById('lanPinPhones');
+  if (!box) return;
+  const res = await window.hubAPI?.lanPinPhones?.().catch(() => null);
+  const phones = (res && Array.isArray(res.phones)) ? res.phones : [];
+  if (!res || !res.pairBy || !phones.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const day = (iso) => { try { return new Date(iso).toLocaleDateString(localeTag(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return iso; } };
+  const when = (iso) => { try { return new Date(iso).toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+  const after = Date.now() >= Date.parse(res.pairBy);
+  const date = day(res.pairBy);
+  box.innerHTML = `
+    <label>${escapeHtml(t('lan.pinphones_head'))}</label>
+    <div role="status" style="background:color-mix(in srgb, var(--warning, #d97706) 14%, transparent);color:var(--warning-text, #92400e);border-radius:8px;padding:10px 12px;margin:6px 0 8px;font-size:12.5px;">
+      <b>${escapeHtml(t(after ? 'lan.pinphones_since' : 'lan.pinphones_by', { date }))}</b>
+      <div style="margin-top:3px;">${escapeHtml(t(after ? 'lan.pinphones_since_body' : 'lan.pinphones_by_body'))}</div>
+    </div>
+    ${phones.map((ph) => `
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;padding:4px 0;">
+        <span dir="ltr" style="font-variant-numeric:tabular-nums;">${escapeHtml(ph.address)}</span>
+        ${ph.build ? `<span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_build', { build: ph.build }))}</span>` : ''}
+        <span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_seen', { when: when(ph.lastSeen) }))}</span>
+      </div>`).join('')}
+    <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${escapeHtml(t('lan.pinphones_how'))}</div>
+    <button type="button" class="btn primary small" id="btnPinPhonesPair">${escapeHtml(t('pp.pair_btn'))}…</button>`;
+  box.hidden = false;
+  box.querySelector('#btnPinPhonesPair')?.addEventListener('click', () => {
+    if (window.KhaytPhonePairing && typeof window.KhaytPhonePairing.openDialog === 'function') {
+      window.KhaytPhonePairing.openDialog(() => { renderLanPairedPhones(); renderLanPinPhones(); });
+    }
+  });
+}
+
 async function renderLanPairedPhones() {
   const box = document.getElementById('lanPairedPhones');
   if (!box) return;
@@ -4789,9 +4827,10 @@ function renderLanApiSettings() {
         <label data-i18n="lan.webhook_token">Printer Webhook Token</label>
         <div style="display:flex;gap:6px;">
           <input type="password" id="lan_wh_token" value="${escapeHtml(secretInputValue(lan.webhookToken))}" placeholder="${escapeHtml(secretFieldPlaceholder(lan.webhookToken) || 'e.g. secret123')}" style="flex:1;" autocomplete="off">
-          <button class="btn ghost small" id="btnGenWebhookToken" title="Generate random token" aria-label="Generate random token"><span aria-hidden="true">🎲</span></button>
+          <button class="btn ghost small" id="btnGenWebhookToken" data-i18n="lan.wh_generate">Generate</button>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_token_hint">Used to authenticate printer webhook calls</div>
+        <div id="lanWhShort" role="status" style="font-size:11px;color:var(--warning, #b45309);margin-top:4px;" hidden></div>
       </div>
     </div>
     <div class="inline-pair lan-dev${devOnly(!!(lan.sallaWebhookSecret || lan.zidWebhookSecret))}" style="margin-top:10px;">
@@ -4813,6 +4852,7 @@ function renderLanApiSettings() {
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('lan.phones_hint'))}</div>
       ${global.KhaytConnectHelp ? `<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
     </div>
+    <div id="lanPinPhones" style="margin:12px 0;" hidden></div>
     <div id="lanWebhookSection" style="display:${lan.enabled && lan.webhookToken ? 'block' : 'none'};margin:10px 0;">
       <label data-i18n="lan.printer_webhook">Printer Webhook URL</label>
       <button type="button" style="font-size:11px;color:var(--text-muted);padding:8px 10px;background:var(--bg-elev);border:none;border-radius:var(--radius);word-break:break-all;cursor:pointer;text-align:start;width:100%;" id="webhookUrlDisplay" data-i18n-title="lan.click_to_copy" data-i18n-aria="lan.click_to_copy" title="Click to copy" aria-label="Click to copy">—</button>
@@ -4876,6 +4916,7 @@ function renderLanApiSettings() {
   el.querySelector('#lan_iq_filament')?.dispatchEvent(new Event('change'));
   el.querySelector('#btnStartLan')?.addEventListener('click', startLanServer);
   renderLanPairedPhones();
+  renderLanPinPhones();
   el.querySelector('#lanPairedPhones')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-sign-out]');
     if (!btn || !canSignOutPhones()) return;
@@ -4891,11 +4932,24 @@ function renderLanApiSettings() {
     el.querySelector('#lanQrWrap').style.display = 'none';
   });
 
-  el.querySelector('#btnGenWebhookToken')?.addEventListener('click', () => {
-    const arr = new Uint8Array(16);
-    crypto.getRandomValues(arr);
-    const token = Array.from(arr).map(b => b.toString(16).padStart(2,'0')).join('');
-    el.querySelector('#lan_wh_token').value = token;
+  // A saved token under the minimum is still accepted (the printer keeps working), but said, so the owner
+  // lengthens it: a right token of 16+ passes a lockout, a shorter one does not (#3103 review).
+  window.hubAPI?.lanWebhookTokenState?.().then((st) => {
+    const note = el.querySelector('#lanWhShort');
+    if (!note || !st || !st.short) return;
+    note.textContent = t('lan.wh_token_short', { n: st.min });
+    note.hidden = false;
+  }).catch(() => { /* no note */ });
+
+  // Generate: 32 random characters made in main (lib/lan-server.js), never in the window.
+  el.querySelector('#btnGenWebhookToken')?.addEventListener('click', async () => {
+    const out = await window.hubAPI?.lanWebhookTokenGenerate?.();
+    if (!out || typeof out.token !== 'string' || !out.token) return;
+    const field = el.querySelector('#lan_wh_token');
+    field.value = out.token;
+    field.type = 'text';   // shown once, to copy into the printer; saved with the form
+    const note = el.querySelector('#lanWhShort');
+    if (note) note.hidden = true;
   });
 
   el.querySelector('#btnStartTunnel')?.addEventListener('click', () => {
@@ -6345,13 +6399,20 @@ function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
   const pinRefused = !!typedPin && typeof KhaytLanAuth !== 'undefined' && KhaytLanAuth.pinTooShort(typedPin)
     && typedPin !== String(secretInputValue(prev.pin) || '');
   if (pinRefused && restartServer) toast(t('lan.pin_min', { n: KhaytLanAuth.MIN_LAN_PIN }), 'error', 8000);
+  // A NEW printer webhook token under the shared minimum is not saved (lib/lan-auth.js MIN_WEBHOOK_TOKEN):
+  // the old one stays and the toast says why. A saved short one is left alone (the note asks for longer).
+  const whEl = section.querySelector('#lan_wh_token');
+  const typedWh = String(whEl?.value || '').trim();
+  const whMin = (typeof KhaytLanAuth !== 'undefined' && KhaytLanAuth.MIN_WEBHOOK_TOKEN) || 16;
+  const whRefused = !!typedWh && typedWh.length < whMin && typedWh !== String(secretInputValue(prev.webhookToken) || '');
+  if (whRefused && restartServer) toast(t('lan.wh_token_min', { n: whMin }), 'error', 8000);
   settings.lanApi = {
     ...prev,
     enabled: section.querySelector('#lan_enabled')?.checked ?? prev.enabled,
     port: parseInt(section.querySelector('#lan_port')?.value, 10) || 3219,
     pin: pinRefused ? prev.pin : secretInputSave(prev.pin, pinEl?.value),
     intakePin: secretInputSave(prev.intakePin, section.querySelector('#lan_intake_pin')?.value),
-    webhookToken: secretInputSave(prev.webhookToken, section.querySelector('#lan_wh_token')?.value),
+    webhookToken: whRefused ? prev.webhookToken : secretInputSave(prev.webhookToken, whEl?.value),
     sallaWebhookSecret: secretInputSave(prev.sallaWebhookSecret, section.querySelector('#lan_salla_secret')?.value),
     zidWebhookSecret: secretInputSave(prev.zidWebhookSecret, section.querySelector('#lan_zid_secret')?.value),
     tunnelEnabled: !!section.querySelector('#lan_tunnel_enabled')?.checked,

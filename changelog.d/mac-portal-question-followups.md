@@ -1,0 +1,4 @@
+- **Mac: the "Same payment, or another one?" question on a portal payment follows the job as it is now.**
+  - If the job changed since it was asked, it is asked again with what is recorded now. "Same: it's already in the …" notes the payment without adding money.
+  - A question about a job that was deleted can be dismissed.
+  - The buttons stay while a question still waits.

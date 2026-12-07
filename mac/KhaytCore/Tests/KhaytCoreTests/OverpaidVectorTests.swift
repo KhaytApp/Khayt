@@ -18,7 +18,14 @@ import Testing
         let steps: [JSONValue]
         let results: [JSONValue]
         let after: [After]
+        /// What a host must have ported to replay this story (scripts/write-overpaid-vectors.js).
+        let needs: [String]?
     }
+
+    /// Rules this app has NOT ported yet. A story that needs one is skipped and COUNTED as a known
+    /// issue, never silently: "keepExcess" is #3097's typed-excess rule (stories 30–49). Remove it from
+    /// here when the Mac ports #3097, and every one of those stories runs.
+    static let notPortedYet: Set<String> = ["keepExcess"]
     struct After: Decodable, Equatable {
         let paid: Double
         let overpaidIn: Double
@@ -64,8 +71,16 @@ import Testing
         let engine = try KhaytEngine()
         let all = try Self.stories()
         #expect(all.count >= 30, "the file lost stories")
+        var skipped: [String] = []
         for story in all {
+            if let needs = story.needs, !Set(needs).isDisjoint(with: Self.notPortedYet) { skipped.append(story.name); continue }
             try await Self.replay(story, engine)
+        }
+        // Loud, not silent: each run says how many stories wait for a port, as a known issue.
+        if !skipped.isEmpty {
+            withKnownIssue("\(skipped.count) overpaid stories need a rule the Mac has not ported yet (\(Self.notPortedYet.sorted().joined(separator: ", "))): port #3097, then empty notPortedYet") {
+                Issue.record("not replayed: \(skipped.joined(separator: " | "))")
+            }
         }
     }
 
