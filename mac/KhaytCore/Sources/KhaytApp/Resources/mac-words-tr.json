@@ -2011,7 +2011,7 @@
  "mac.ppair_waiting": "Bir telefon bekleniyor…",
  "mac.ppair_left": "{time} kaldı",
  "mac.ppair_how": "Telefonda Khayt'ı açın, Bu Mac ile eşle'yi seçin ve aşağıdaki adresi girin. Kimse telefona işletmenin PIN'ini yazmaz.",
- "mac.ppair_note": "Eşleşmek isteyen telefon 6 haneli bir sayı gösterir. Aynı sayı burada görünür ve siz onaylarsınız. Eski bir telefon yine de sahip PIN'i ile eşleşebilir.",
+ "mac.ppair_note": "Eşleşmek isteyen telefon 6 haneli bir sayı gösterir. Aynı sayı burada görünür ve siz onaylarsınız. Telefonlar yalnızca sayıyla eşleşir: kimse telefona sahip PIN'ini yazmaz.",
  "mac.ppair_stop": "Durdur",
  "mac.ppair_asks": "{name} eşleşmek istiyor",
  "mac.ppair_check": "Telefonun aynı sayıyı gösterdiğini denetleyin.",

@@ -2011,7 +2011,7 @@
  "mac.ppair_waiting": "Warte auf ein Telefon…",
  "mac.ppair_left": "noch {time}",
  "mac.ppair_how": "Öffnen Sie Khayt auf dem Telefon, wählen Sie „Mit diesem Mac koppeln“ und geben Sie die Adresse unten ein. Niemand tippt die PIN des Betriebs auf dem Telefon ein.",
- "mac.ppair_note": "Ein Telefon, das anfragt, zeigt eine 6-stellige Zahl. Dieselbe Zahl erscheint hier, und Sie bestätigen sie. Ein älteres Telefon kann weiterhin mit der Inhaber-PIN koppeln.",
+ "mac.ppair_note": "Ein Telefon, das anfragt, zeigt eine 6-stellige Zahl. Dieselbe Zahl erscheint hier, und Sie bestätigen sie. Telefone koppeln nur per Zahl: Niemand gibt die Inhaber-PIN auf einem Telefon ein.",
  "mac.ppair_stop": "Stoppen",
  "mac.ppair_asks": "{name} möchte koppeln",
  "mac.ppair_check": "Prüfen Sie, ob das Telefon dieselbe Zahl zeigt.",

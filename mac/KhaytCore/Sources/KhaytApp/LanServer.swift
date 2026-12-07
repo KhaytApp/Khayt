@@ -1380,6 +1380,14 @@ final class LanServer {
             guard Self.hostIsLocal(request.headers["host"]) else {
                 return .json(421, #"{"error":"host-not-local"}"#)
             }
+            // ── PHONES PAIR BY NUMBER: THE PIN PATH IS RETIRED (item 48 B) ──
+            //
+            // Answered before the window, the PIN, or any count is looked at:
+            // the same 410 for a right PIN, a wrong one, none, or a locked-out
+            // address, so it says nothing about the PIN, and nothing is enrolled.
+            // test/fixtures/pin-pairing-retired-vectors.json, shared with the
+            // desktop and read by the phone.
+            if pinPairingRetired { return .json(410, Self.pinPairingRetiredBody) }
             guard host.pairing?.isOpen() == true else { return .json(403, LanPairingWindow.closedBody) }
             if let refused = await pinGate(request) { return refused }
             // Re-asked: another phone may have paired, or the clock run out,
@@ -2083,6 +2091,20 @@ final class LanServer {
         let limits = try? await host.engine.lanIntakeLimits()
         return hasSession(probe, now: host.now(), sessionMs: limits?.SESSION_MS ?? 14_400_000)
             ? nil : .open(401, #"{"error":"Unauthorized"}"#)
+    }
+
+    /// `POST /api/devices` once phones pair by number: the shared fixture's body.
+    nonisolated static let pinPairingRetiredBody =
+        #"{"reason":"pin-pairing-retired","error":"This computer pairs phones by number only."}"#
+
+    /// Pairing a phone with the PIN is retired whenever pairing by number is
+    /// on for this server: one switch, so a developer who turns the code
+    /// path off gets the PIN path back rather than no way to pair at all.
+    /// A server with no code-pairing window wired cannot pair by number, so
+    /// it keeps the PIN path too.
+    var pinPairingRetired: Bool {
+        guard let window = host.phonePairing else { return false }
+        return window.enabledHere ?? LanConnectorPairing.phoneCodeEnabled
     }
 
     /// An owner route's refusal, readable by the intake page's origin like

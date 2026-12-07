@@ -2011,7 +2011,7 @@
  "mac.ppair_waiting": "Aguardando um telefone…",
  "mac.ppair_left": "faltam {time}",
  "mac.ppair_how": "No telefone, abra o Khayt, escolha Emparelhar com este Mac e digite o endereço abaixo. Ninguém digita o PIN da loja no telefone.",
- "mac.ppair_note": "Um telefone que pede mostra um número de 6 dígitos. O mesmo número aparece aqui, e você aprova. Um telefone mais antigo ainda pode emparelhar com o PIN do proprietário.",
+ "mac.ppair_note": "Um telefone que pede mostra um número de 6 dígitos. O mesmo número aparece aqui, e você aprova. Os telefones emparelham apenas por número: ninguém digita o PIN do dono em um telefone.",
  "mac.ppair_stop": "Parar",
  "mac.ppair_asks": "{name} quer emparelhar",
  "mac.ppair_check": "Confira se o telefone mostra o mesmo número.",

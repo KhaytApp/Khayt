@@ -2011,7 +2011,7 @@
  "mac.ppair_waiting": "正在等待手机…",
  "mac.ppair_left": "剩余 {time}",
  "mac.ppair_how": "在手机上打开 Khayt，选择“与这台 Mac 配对”，并输入下面的地址。没有人需要在手机上输入店铺的 PIN。",
- "mac.ppair_note": "请求配对的手机会显示一个 6 位数字。这里会出现相同的数字，由你批准。旧版手机仍可用店主 PIN 配对。",
+ "mac.ppair_note": "请求配对的手机会显示一个 6 位数字。这里会出现相同的数字，由你批准。手机只通过数字配对：不在手机上输入店主 PIN。",
  "mac.ppair_stop": "停止",
  "mac.ppair_asks": "{name} 请求配对",
  "mac.ppair_check": "请确认手机显示的是相同的数字。",
