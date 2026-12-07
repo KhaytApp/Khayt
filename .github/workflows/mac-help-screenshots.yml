@@ -22,6 +22,12 @@ on:
 permissions:
   contents: read
 
+# A re-run replaces the one before it on the same ref: two captures would only
+# queue for the same scarce macOS runners, and the newer pictures are the ones wanted.
+concurrency:
+  group: mac-help-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   probe:
     name: "Probe: may this runner capture windows?"

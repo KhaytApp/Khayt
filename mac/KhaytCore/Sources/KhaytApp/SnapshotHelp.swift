@@ -1,4 +1,7 @@
 #if DEBUG
+// Exempt from AssembledSentenceTests (WordsTests.swift): this DEBUG-only runner's
+// manifest notes are written for the Website lane in English, never shown in the app,
+// and are not translated on purpose.
 import AppKit
 import SwiftUI
 import KhaytCore
@@ -62,7 +65,7 @@ extension Snapshot {
     /// The made-up printer's address: TEST-NET-1, reserved for documentation.
     static let helpPrinterHost = "192.0.2.10"
     /// The Mac's address the pairing card shows (TEST-NET, RFC 5737).
-    static let helpPairAddress = "http://192.0.2.20:8787/"
+    static let helpPairAddress = "http://192.0.2.20:3219/"
 
     /// A printer that does not exist, as a scan would report one. Decoded,
     /// because `FoundPrinter`'s memberwise initialiser is not public.
@@ -142,6 +145,8 @@ extension Snapshot {
 
         for slot in helpSlots {
             let url = langDir.appending(path: slot.file)
+            // lock: system — the DEBUG-only help runner replacing its own picture in
+            // KHAYT_SNAPSHOT_DIR before retaking it; never the book or the shop's files.
             try? FileManager.default.removeItem(at: url)
             var ok = false
             switch slot.key {
@@ -292,7 +297,7 @@ extension Snapshot {
         let exited: Bool = await withCheckedContinuation { done in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            process.arguments = ["-x", "-o", "-l\(windowNumber)", url.path]
+            process.arguments = ["-x", "-o", "-l", String(windowNumber), url.path]
             process.terminationHandler = { done.resume(returning: $0.terminationStatus == 0) }
             do { try process.run() } catch { done.resume(returning: false) }
         }
@@ -359,9 +364,9 @@ extension Snapshot {
     static func writeHelpManifest(in dir: URL, lang: String,
                                   done: [String: (file: String, width: Int, height: Int)], notes: [String]) {
         let url = dir.appending(path: "manifest.json")
-        var root = (try? Data(contentsOf: url))
+        var manifest = (try? Data(contentsOf: url))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-        let old = root["slots"] as? [[String: Any]] ?? []
+        let old = manifest["slots"] as? [[String: Any]] ?? []
         var slots: [[String: Any]] = []
         for slot in helpSlots {
             var entry = old.first { $0["key"] as? String == slot.key } ?? [:]
@@ -377,12 +382,12 @@ extension Snapshot {
             entry["files"] = files
             slots.append(entry)
         }
-        root["generatedAt"] = ISO8601DateFormatter().string(from: Date())
-        root["app"] = "mac"
-        root["slots"] = slots
-        let kept = (root["notes"] as? [String] ?? []).filter { !$0.hasPrefix("[\(lang)] ") }
-        root["notes"] = kept + notes
-        guard let data = try? JSONSerialization.data(withJSONObject: root,
+        manifest["generatedAt"] = ISO8601DateFormatter().string(from: Date())
+        manifest["app"] = "mac"
+        manifest["slots"] = slots
+        let kept = (manifest["notes"] as? [String] ?? []).filter { !$0.hasPrefix("[\(lang)] ") }
+        manifest["notes"] = kept + notes
+        guard let data = try? JSONSerialization.data(withJSONObject: manifest,
                                                      options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         else { return }
         try? data.write(to: url)
