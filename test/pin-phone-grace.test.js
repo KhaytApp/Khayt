@@ -28,3 +28,20 @@ test('the build a phone names', () => {
   assert.equal(G.buildOf('KhaytCompanion/202612022324 CFNetwork/3826.500.111 Darwin/25.0.0'), '202612022324');
   assert.equal(G.buildOf('curl/8.7.1'), null);
 });
+
+test('Settings → LAN lists the phones still on the PIN (Figma 256:151), by date, with Pair a phone', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const s = read('renderer/settings.js');
+  assert.match(s, /<div id="lanPinPhones" style="margin:12px 0;" hidden><\/div>/);
+  assert.match(s, /const res = await window\.hubAPI\?\.lanPinPhones\?\.\(\)/);
+  assert.match(s, /if \(!res \|\| !res\.pairBy \|\| !phones\.length\) \{ box\.hidden = true;/, 'nothing shown with no date or no phone');
+  assert.match(s, /t\(after \? 'lan\.pinphones_since' : 'lan\.pinphones_by', \{ date \}\)/);
+  assert.match(s, /window\.KhaytPhonePairing\.openDialog\(/, 'Pair a phone opens the same pairing window');
+  assert.match(read('preload.js'), /lanPinPhones:\s+\(\)\s+=> ipcRenderer\.invoke\('hub:lan-pin-phones'\)/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
+    const L = g.KhaytLocales[l];
+    for (const k of ['lan.pinphones_head', 'lan.pinphones_by', 'lan.pinphones_by_body', 'lan.pinphones_since', 'lan.pinphones_since_body', 'lan.pinphones_build', 'lan.pinphones_seen', 'lan.pinphones_how']) assert.ok(L[k], `${l} ${k}`);
+    assert.ok(L['lan.pinphones_by'].includes('{date}') && L['lan.pinphones_build'].includes('{build}') && L['lan.pinphones_seen'].includes('{when}'), l);
+  }
+});
