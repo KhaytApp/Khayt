@@ -4620,5 +4620,7 @@
  "mac.cloud_err_no_base": "Khayt Cloud envió cambios pero ningún libro al que aplicarlos, así que no se aplicó nada.",
  "mac.cloud_err_answered": "Khayt Cloud respondió {code}{body}",
  "mac.sync_sign_in": "Vuelve a iniciar sesión",
+ "portalq.same_live": "La misma: ya está en los {paid}",
+ "portalq.dismiss": "Descartar: lo resolveré en {provider}",
  "mac.terms_net_one": "Neto {n}"
 }
