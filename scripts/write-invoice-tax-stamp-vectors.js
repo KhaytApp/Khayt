@@ -101,6 +101,20 @@ const CASES = [
   { name: 'a stamp with a rate over 100% is not usable and draws live',
     price: 980, stamp: { mode: 'inclusive', rates: [{ id: 'vat', percent: 150 }], vatNumber: '1', seller: { bizEn: 'X' } }, later: SA,
     for: { percent: 15, mode: 'inclusive', vat: 127.83, total: 980, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'numbered while the settings were LOST (only settingsLostAt and the counter): no stamp, the job is held and draws live; restored to 15% on top, a 1000 job owes 1150',
+    price: 1000, issued: { settingsLostAt: '2026-12-07T09:00:00.000Z', invNumNext: 4, invNumYear: 2026 },
+    later: Object.assign({}, SA, { taxMode: 'exclusive', tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } }),
+    held: true, owed: 1150,
+    for: { percent: 15, mode: 'exclusive', vat: 150, total: 1150, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'held, then its number asked for again with the settings still lost: still held, still no stamp',
+    price: 1000, issued: { settingsLostAt: '2026-12-07T09:00:00.000Z', invNumNext: 4, invNumYear: 2026 },
+    then: { settingsLostAt: '2026-12-07T09:00:00.000Z', invNumNext: 5, invNumYear: 2026 },
+    later: SA, held: true,
+    for: { percent: 15, mode: 'inclusive', vat: 130.43, total: 1000, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'held, then its number asked for again once the settings are back: stamped then, and that stamp is kept when the rate moves later',
+    price: 1000, issued: { settingsLostAt: '2026-12-07T09:00:00.000Z', invNumNext: 4, invNumYear: 2026 },
+    then: SA, later: Object.assign({}, SA, { vatRate: 20 }), held: false,
+    for: { percent: 15, mode: 'inclusive', vat: 130.43, total: 1000, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
 ];
 
 function run(c) {
@@ -112,6 +126,11 @@ function run(c) {
     const given = N.ensureInvoiceNumber(order, JSON.parse(JSON.stringify(c.issued)), 2026, [], []);
     if (!given) throw new Error(`${c.name}: no number was given`);
   }
+  // A number asked for AGAIN (lib/order-new.js ensureInvoiceNumber on a job that has one): gives none,
+  // and stamps a job held while the settings were lost, if these settings are real.
+  if (c.then && N.ensureInvoiceNumber(order, JSON.parse(JSON.stringify(c.then)), 2026, [], [])) throw new Error(`${c.name}: a second number was given`);
+  if (c.held !== undefined && !!order.invoiceTaxHeld !== c.held) throw new Error(`${c.name}: held ${!!order.invoiceTaxHeld}, the case is for ${c.held}`);
+  if (c.held && order.invoiceTax) throw new Error(`${c.name}: a held job carries a stamp`);
   if (c.stamp) order.invoiceTax = c.stamp;
   if (order.invoiceTax) {
     const stampedOnce = JSON.stringify(order.invoiceTax);
@@ -141,7 +160,7 @@ function run(c) {
   if (p.rates.length && retVat !== tax.taxTotal) throw new Error(`${c.name}: the VAT return says ${retVat}, the invoice ${tax.taxTotal}`);
   return {
     owed, journalAR, vatReturn: { box1: Math.round(ret.box1 * 100) / 100, box2: Math.round(ret.box2 * 100) / 100, box3: retVat }, xml,
-    stamp: order.invoiceTax || null,
+    stamp: order.invoiceTax || null, held: !!order.invoiceTaxHeld,
     drawn: {
       percent: Math.round(p.rates.reduce((s, r) => s + r.percent, 0) * 10000) / 10000,
       mode: p.mode, vat: tax.taxTotal, total: tax.total,
@@ -153,13 +172,15 @@ function run(c) {
 
 function build() {
   return {
-    about: 'lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `journalAR` (the receivable lib/journal-rows.js books for the invoice, split per job), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.',
+    about: 'lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `then`: settings its number is asked for with AGAIN (lib/order-new.js ensureInvoiceNumber gives none, and stamps a job `held` because its settings were lost — `settingsLostAt` — if these are real); `held`: the job carries `invoiceTaxHeld` after that (no stamp); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `journalAR` (the receivable lib/journal-rows.js books for the invoice, split per job), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.',
     vectors: CASES.map((c) => {
       const out = run(c);
       if (JSON.stringify(out.drawn) !== JSON.stringify(c.for)) throw new Error(`${c.name}: drew ${JSON.stringify(out.drawn)}, the case is for ${JSON.stringify(c.for)}`);
       if (c.owed !== undefined && out.owed !== c.owed) throw new Error(`${c.name}: owed ${out.owed}, the case is for ${c.owed}`);
-      return { name: c.name, price: c.price, issued: c.issued || null, givenStamp: c.stamp || null, later: c.later, stamp: out.stamp, drawn: out.drawn,
-        owed: out.owed, journalAR: out.journalAR, vatReturn: out.vatReturn, xml: out.xml };
+      // `then` and `held` only on the cases that have them (#3120 follow-up), so the earlier cases read as before.
+      return Object.assign({ name: c.name, price: c.price, issued: c.issued || null }, c.then ? { then: c.then } : {},
+        { givenStamp: c.stamp || null, later: c.later, stamp: out.stamp }, c.held !== undefined ? { held: out.held } : {},
+        { drawn: out.drawn, owed: out.owed, journalAR: out.journalAR, vatReturn: out.vatReturn, xml: out.xml });
     }),
   };
 }

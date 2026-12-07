@@ -1,0 +1,1 @@
+- Invoices: an invoice numbered while your settings could not be read no longer keeps a blank tax and seller for good. It takes your tax and business details once your settings are back, so a job with 15% on top is billed with it.

@@ -175,3 +175,25 @@ test('the Mac lane\'s #3120 find: a number given on unloaded settings stamps not
   assert.equal(D.invoiceTaxOf({ invNumNext: 3, cnNumYear: 2026 }), null, 'counters alone are not settings');
 });
 
+
+test('settings the app saw LOST never stamp, even with real-looking keys beside the marker; the job is held, then stamped with real ones', () => {
+  const lost = Object.assign({}, SA, { settingsLostAt: '2026-12-07T09:00:00Z' });
+  assert.equal(D.invoiceTaxOf(lost), null, 'settingsLostAt alone refuses the stamp');
+  const o = { id: 'J', invoiceNumber: 'INV-2026-0004', invoiceNum: 'INV-2026-0004', price: 1000 };
+  D.stampInvoiceTax(o, lost);
+  assert.equal(o.invoiceTax, undefined);
+  assert.equal(o.invoiceTaxHeld, true);
+  assert.equal(N.ensureInvoiceNumber(o, Object.assign({}, SA), 2026, [], []), null, 'no second number');
+  assert.equal(o.invoiceTax.vatNumber, '300000000000003', 'stamped once the settings are real');
+  assert.equal('invoiceTaxHeld' in o, false, 'and the mark goes');
+});
+
+test('a job from before the stamp (numbered, never held) is not stamped by asking for its number again', () => {
+  const o = { id: 'J', invoiceNumber: 'INV-2025-0001', invoiceNum: 'INV-2025-0001', price: 100 };
+  assert.equal(N.ensureInvoiceNumber(o, Object.assign({}, SA), 2026, [], []), null);
+  assert.equal(o.invoiceTax, undefined, 'it draws live, as it always did');
+});
+
+test('the app writes settingsLostAt with the counters beside it, which is the case the rule refuses', () => {
+  assert.match(read('renderer/app-state.js'), /settings\.settingsLostAt = new Date\(\)\.toISOString\(\)/);
+});

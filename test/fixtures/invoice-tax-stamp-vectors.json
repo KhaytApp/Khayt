@@ -1,5 +1,5 @@
 {
-  "about": "lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `journalAR` (the receivable lib/journal-rows.js books for the invoice, split per job), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.",
+  "about": "lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `then`: settings its number is asked for with AGAIN (lib/order-new.js ensureInvoiceNumber gives none, and stamps a job `held` because its settings were lost — `settingsLostAt` — if these are real); `held`: the job carries `invoiceTaxHeld` after that (no stamp); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `journalAR` (the receivable lib/journal-rows.js books for the invoice, split per job), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.",
   "vectors": [
     {
       "name": "drawn on the day it was issued: the stamp says what today says",
@@ -1554,6 +1554,198 @@
         "total": 980,
         "subtotal": 852.17,
         "vatAmount": 127.83,
+        "vatRate": 15,
+        "vatNumber": "300000000000003",
+        "sellerName": "Al-Athar 3D Print Studio"
+      }
+    },
+    {
+      "name": "numbered while the settings were LOST (only settingsLostAt and the counter): no stamp, the job is held and draws live; restored to 15% on top, a 1000 job owes 1150",
+      "price": 1000,
+      "issued": {
+        "settingsLostAt": "2026-12-07T09:00:00.000Z",
+        "invNumNext": 4,
+        "invNumYear": 2026
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true,
+        "taxMode": "exclusive",
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "stamp": null,
+      "held": true,
+      "drawn": {
+        "percent": 15,
+        "mode": "exclusive",
+        "vat": 150,
+        "total": 1150,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      },
+      "owed": 1150,
+      "journalAR": 1150,
+      "vatReturn": {
+        "box1": 1000,
+        "box2": 0,
+        "box3": 150
+      },
+      "xml": {
+        "total": 1150,
+        "subtotal": 1000,
+        "vatAmount": 150,
+        "vatRate": 15,
+        "vatNumber": "300000000000003",
+        "sellerName": "Al-Athar 3D Print Studio"
+      }
+    },
+    {
+      "name": "held, then its number asked for again with the settings still lost: still held, still no stamp",
+      "price": 1000,
+      "issued": {
+        "settingsLostAt": "2026-12-07T09:00:00.000Z",
+        "invNumNext": 4,
+        "invNumYear": 2026
+      },
+      "then": {
+        "settingsLostAt": "2026-12-07T09:00:00.000Z",
+        "invNumNext": 5,
+        "invNumYear": 2026
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": null,
+      "held": true,
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 130.43,
+        "total": 1000,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      },
+      "owed": 1000,
+      "journalAR": 1000,
+      "vatReturn": {
+        "box1": 869.57,
+        "box2": 0,
+        "box3": 130.43
+      },
+      "xml": {
+        "total": 1000,
+        "subtotal": 869.57,
+        "vatAmount": 130.43,
+        "vatRate": 15,
+        "vatNumber": "300000000000003",
+        "sellerName": "Al-Athar 3D Print Studio"
+      }
+    },
+    {
+      "name": "held, then its number asked for again once the settings are back: stamped then, and that stamp is kept when the rate moves later",
+      "price": 1000,
+      "issued": {
+        "settingsLostAt": "2026-12-07T09:00:00.000Z",
+        "invNumNext": 4,
+        "invNumYear": 2026
+      },
+      "then": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 20,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio",
+          "bizAr": "استوديو الأثر",
+          "addrEn": "Riyadh, Saudi Arabia",
+          "addrAr": "الرياض"
+        }
+      },
+      "held": false,
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 130.43,
+        "total": 1000,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      },
+      "owed": 1000,
+      "journalAR": 1000,
+      "vatReturn": {
+        "box1": 869.57,
+        "box2": 0,
+        "box3": 130.43
+      },
+      "xml": {
+        "total": 1000,
+        "subtotal": 869.57,
+        "vatAmount": 130.43,
         "vatRate": 15,
         "vatNumber": "300000000000003",
         "sellerName": "Al-Athar 3D Print Studio"
