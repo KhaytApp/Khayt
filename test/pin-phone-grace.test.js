@@ -79,6 +79,8 @@ test('keepRows: the owner list kept between runs (50 newest, seven days, newest 
   ], now);
   assert.deepEqual(kept, [{ address: 'd', build: null, lastSeen: iso(2) }, { address: 'a', build: 'y', lastSeen: iso(1) }]);
   assert.deepEqual(G.keepRows(null, now), []);
+  assert.deepEqual(G.keepRows([{ address: 'e', build: '2026', lastSeen: iso(3) }, { address: 'e', build: null, lastSeen: iso(1) }], now),
+    [{ address: 'e', build: '2026', lastSeen: iso(1) }], 'a newer row with no build keeps the known one');
   const many = Array.from({ length: 60 }, (_, i) => ({ address: 'p' + i, lastSeen: iso(60 - i) }));
   const top = G.keepRows(many, now);
   assert.equal(top.length, 50);
