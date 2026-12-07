@@ -727,7 +727,11 @@ struct SettingsMacPage: View {
                 Text(secureAnswer).font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
             }
             Button {
-                if settings.pairsByNumberOnly { securingByNumber = true; return }
+                // Also while the Mac asks this phone to pair by number (its
+                // 401 holds the PIN): the PIN would only be refused there.
+                if settings.pairsByNumberOnly || settings.pinHeld() || settings.pairByDate != nil {
+                    securingByNumber = true; return
+                }
                 Task {
                     securing = true
                     defer { securing = false }

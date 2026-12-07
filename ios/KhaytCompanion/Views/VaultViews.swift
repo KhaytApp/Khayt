@@ -141,6 +141,8 @@ struct VaultFilePage: View {
     @State private var chosen: Int?
     @State private var saving = false
     @State private var saved: URL?
+    /// The page has gone: a download that finishes later is deleted at once.
+    @State private var gone = false
     @State private var problem: String?
     @State private var linking = false
 
@@ -199,7 +201,8 @@ struct VaultFilePage: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $linking) { VaultLinkSheet(file: file).presentationDetents([.medium, .large]) }
         .onChange(of: chosen) { _, _ in ShopTraces.removeDownloadFolder(holding: saved); saved = nil }
-        .onDisappear { ShopTraces.removeDownloadFolder(holding: saved); saved = nil }
+        .onAppear { gone = false }
+        .onDisappear { gone = true; ShopTraces.removeDownloadFolder(holding: saved); saved = nil }
         #if DEBUG
         .task {
             // `-KhaytVaultOpen link`: the link sheet, for screenshots.
@@ -215,7 +218,11 @@ struct VaultFilePage: View {
         saving = true; defer { saving = false }
         problem = nil
         do {
-            saved = try await api.vaultDownload(file, version: chosen ?? file.head)
+            let version = chosen ?? file.head
+            let url = try await api.vaultDownload(file, version: version)
+            // Left, or another version chosen, while it downloaded: not kept.
+            guard !gone, version == chosen ?? file.head else { ShopTraces.removeDownloadFolder(holding: url); return }
+            saved = url
             CompanionHaptics.success()
         } catch {
             problem = error.localizedDescription

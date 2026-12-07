@@ -142,6 +142,8 @@ struct MakerRunDesignPage: View {
     @State private var problem: String?
     @State private var saving = false
     @State private var saved: [URL] = []
+    /// The page has gone: a download that finishes later is deleted at once.
+    @State private var gone = false
     @State private var connecting = false
 
     var body: some View {
@@ -204,7 +206,8 @@ struct MakerRunDesignPage: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $connecting) { MakerRunConnectSheet(terms: terms) }
-        .onDisappear { ShopTraces.removeDownloadFolder(holding: saved.first); saved = [] }
+        .onAppear { gone = false }
+        .onDisappear { gone = true; ShopTraces.removeDownloadFolder(holding: saved.first); saved = [] }
         .task {
             do { detail = try await PhoneMakerRun.client.design(slug) } catch { problem = PhoneMakerRun.words(error, terms: terms) }
         }
@@ -216,7 +219,9 @@ struct MakerRunDesignPage: View {
         saving = true; defer { saving = false }
         problem = nil
         do {
-            saved = try await PhoneMakerRun.save(slug: slug, files: files, title: title)
+            let urls = try await PhoneMakerRun.save(slug: slug, files: files, title: title)
+            guard !gone else { ShopTraces.removeDownloadFolder(holding: urls.first); return }
+            saved = urls
             CompanionHaptics.success()
         } catch {
             problem = PhoneMakerRun.words(error, terms: terms, downloading: true)
