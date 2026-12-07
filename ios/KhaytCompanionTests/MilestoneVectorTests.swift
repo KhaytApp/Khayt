@@ -58,4 +58,18 @@ final class MilestoneVectorTests: XCTestCase {
             XCTAssertEqual(Milestones.stamping(s(c["id"]) ?? "", on: s(c["day"]) ?? "", in: c["order"] ?? .null), c["expect"], s(c["name"]) ?? "")
         }
     }
+
+    /// Removing a milestone whose proforma went out warns, naming the day.
+    func testRemoval() throws {
+        let rows = try cases("removal")
+        XCTAssertGreaterThanOrEqual(rows.count, 4)
+        for c in rows {
+            guard case .object(let m)? = c["milestone"], let id = s(m["id"]) else { return XCTFail() }
+            let made = Milestone(id: id, label: s(m["label"]) ?? "", percentage: n(m["percentage"]), amount: n(m["amount"]),
+                                 issuedAt: s(m["issuedAt"]), dueDate: s(m["dueDate"]))
+            let want: Milestones.Removal
+            if case .object(let w)? = c["expect"], let day = s(w["warn"]) { want = .warn(issuedAt: day) } else { want = .allowed }
+            XCTAssertEqual(Milestones.removal(made), want, s(c["name"]) ?? "")
+        }
+    }
 }

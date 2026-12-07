@@ -417,6 +417,10 @@ final class ConnectionSettings: ObservableObject {
     func forgetMac(keepShop: Bool) {
         // A manager's unanswered route actions were this Mac's.
         PendingRoutes.clearAll()
+        // The Mac's signed word ended this pairing, and what it said about
+        // pairing with it: a cloud phone kept paired (`keepShop`) must not stay
+        // held to it when it pairs another Mac (review of #3104, D).
+        forgetPinPairingRetired()
         pin = ""
         macIdentityKey = ""
         device = nil
@@ -428,6 +432,7 @@ final class ConnectionSettings: ObservableObject {
 
     func unpair() {
         PendingRoutes.clearAll()
+        forgetPinPairingRetired()
         // The book goes: where it came from, and the wait for a first pull, with it.
         pullBeforeSend = false
         bookMacIdentity = ""

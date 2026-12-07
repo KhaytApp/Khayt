@@ -1631,7 +1631,7 @@ A Klipper printer's own recent prints, read by the computer for the phone (Figma
 |---|---|
 | 404 | `{"error":"Machine not found"}`: no machine in use with that id (a retired printer is not one) |
 | 409 | `{"error":"This printer does not keep a history Khayt can read. …","code":"no-history"}`: not a Klipper (Moonraker) printer, or under service |
-| 502 | `{"error":"Could not read the printer's history: …","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`) |
+| 502 | `{"error":"Could not read the printer's history.","code":"printer-unreadable"}`: the printer did not answer the history read (a camera folder that does not answer only means no `timelapse`). One fixed sentence; the printer's own error stays in this computer's log |
 
 ### `POST /api/orders/{id}/printed-outside`
 
@@ -1699,9 +1699,11 @@ instead.
 - **Signature:** `X-Salla-Signature` / `X-Zid-Signature`, `sha256=` + the hex
   HMAC-SHA256 of the raw body, keyed with `settings.lanApi.sallaWebhookSecret`
   / `zidWebhookSecret` (set in either app's Online / LAN settings).
-- **Answers, in order:** 429 locked out (ten bad signatures from one address,
-  per platform — its own bucket, so it never locks the owner's PIN); 403 no
-  secret configured; 401 bad signature; 409 a byte-identical replay within ten
+- **Answers, in order:** a right signature always passes; a wrong one is 429
+  once locked out (ten bad signatures from one /64, per platform — its own
+  bucket, so it never locks the owner's PIN), otherwise 401 bad signature. With
+  no secret set the answer is the same 401/429: it never says whether a secret
+  is set (both apps). 409 a byte-identical replay within ten
   minutes; 200 `{ "ok": true, "duplicate": true }` for an order the book
   already holds (by the platform's own order id, so a retry is never a second
   order); otherwise 200 `{ "ok": true }`.

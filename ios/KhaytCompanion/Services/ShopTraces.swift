@@ -19,8 +19,9 @@ import WidgetKit
 @MainActor
 enum ShopTraces {
     /// The temporary folders the app writes a shop's papers into:
-    /// `InvoicePage.pdfFile` and `QuotedFile.copy`.
-    nonisolated static let tempPrefixes = ["khayt-paper-", "quote-"]
+    /// `InvoicePage.pdfFile`, `QuotedFile.copy`, and the decrypted Vault and
+    /// MakerRun downloads (`vaultDownload`, `PhoneMakerRun.save`).
+    nonisolated static let tempPrefixes = ["khayt-paper-", "quote-", "vault-", "makerrun-"]
 
     #if DEBUG
     /// Tests: Spotlight as a stand-in they can read back.
@@ -64,5 +65,16 @@ enum ShopTraces {
             if (try? FileManager.default.removeItem(at: dir.appending(path: name))) != nil { removed += 1 }
         }
         return removed
+    }
+
+    /// Delete the folder of its own that a download was saved into, once its
+    /// page is gone: a decrypted Vault file must not wait for Sign out or for
+    /// iOS to empty the temporary folder. Only one of our own folders, directly
+    /// in `dir`, is ever removed.
+    nonisolated static func removeDownloadFolder(holding file: URL?, in dir: URL = FileManager.default.temporaryDirectory) {
+        guard let folder = file?.deletingLastPathComponent().standardizedFileURL,
+              folder.deletingLastPathComponent().path(percentEncoded: false) == dir.standardizedFileURL.path(percentEncoded: false),
+              ["vault-", "makerrun-"].contains(where: { folder.lastPathComponent.hasPrefix($0) }) else { return }
+        try? FileManager.default.removeItem(at: folder)
     }
 }

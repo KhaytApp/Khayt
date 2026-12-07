@@ -698,8 +698,10 @@ function exportGaztVatReturn(period) {
     from: fromDate, to: toDate, revenueOf: orderNetRevenueBase,
   });
   const periodTitle = bounds ? vatPeriodLabel(period) : `${period.toUpperCase()} ${now.getFullYear()}`;
+  // In the shop's language, right to left in Arabic (Dev Hub, Dec 6: it was English only).
   const html = KhaytVatReturn.html(vatBoxes, {
     shopName: shopName() || '', periodTitle, currencySymbol: currencySymbol(),
+    t, lang: (typeof i18n !== 'undefined' && i18n.current) || 'en', dir: (typeof document !== 'undefined' && document.documentElement && document.documentElement.dir === 'rtl') ? 'rtl' : 'ltr',
   });
 
   if (window.hubAPI?.exportPDF) {

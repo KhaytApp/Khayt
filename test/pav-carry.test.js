@@ -13,6 +13,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Minor digits (KhaytCurrencies): a KWD case is computed to the fils, as the app does (#3107 sweep).
+require('../lib/currencies.js');
 const M = require('../lib/order-money.js');
 const P = require('../lib/order-payment.js');
 const RD = require('../lib/record-delete.js');
@@ -257,7 +259,7 @@ test('without the book a carry counts 0 everywhere it is read (over-asks, never 
 test('the desktop: payment dialog, journal transfer, reminders and the job page read the effective carry with the book', () => {
   const of = read('renderer/order-flows.js');
   assert.match(of, /KhaytOrderPayment\.manualCap\(order, \{ settings, orders: printLog \}\)/);
-  assert.match(of, /\}, \{ today: localDateStr\(\), settings, orders: printLog, refuseOverCap: true \}\);/);
+  assert.match(of, /\}, \{ today: localDateStr\(\), settings, orders: printLog, refuseOverCap: true,\s*keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true \}\);/);
   // The journal: lib/journal-rows.js, fed the book by the export (test/journal-rows.test.js balances it).
   assert.match(read('renderer/integrations.js'), /KhaytJournalRows\.journalRowsFor\(o, \{[^}]*orders: printLog/);
   const jr = read('lib/journal-rows.js');

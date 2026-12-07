@@ -133,6 +133,25 @@ public enum Milestones {
         return .object(o)
     }
 
+    /// What removing a milestone asks first (agreed Dec 6, Dev Hub; the Mac,
+    /// the iPhone and the desktop alike). One whose proforma went out may
+    /// still be paid by the customer: removing it warns, naming the day, with
+    /// Cancel the default. Not refused: a part added by mistake, its proforma
+    /// sent by mistake, must still be removable.
+    public enum Removal: Equatable, Sendable {
+        /// The usual "Remove …?".
+        case allowed
+        /// "A proforma for this part went out on {day}…": Cancel first.
+        case warn(issuedAt: String)
+    }
+
+    public static func removal(_ milestone: Milestone) -> Removal {
+        if let day = milestone.issuedAt?.trimmingCharacters(in: .whitespaces), !day.isEmpty {
+            return .warn(issuedAt: day)
+        }
+        return .allowed
+    }
+
     /// A book-calendar day, `YYYY-MM-DD`.
     public static func isDay(_ s: String) -> Bool {
         s.count == 10 && s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil

@@ -1,0 +1,1 @@
+- iPhone: split a job's price into milestones, as on the Mac and the desktop. Each part has its own proforma, an optional due date that the payment reminder chases, and a total that turns red when the parts don't add up to the price. Removing a part whose proforma already went out warns first and names the day (now the same on the Mac and the desktop).

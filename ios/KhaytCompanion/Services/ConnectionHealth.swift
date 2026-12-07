@@ -8,6 +8,8 @@ enum ConnectionHealthState: String, Sendable {
     case unauthorized
     /// The Mac wants a longer owner PIN before it opens anything.
     case pinTooShort
+    /// Item 67: past its grace date, the Mac wants this phone paired by number.
+    case pairByNumber
 
     var label: String {
         switch self {
@@ -16,6 +18,7 @@ enum ConnectionHealthState: String, Sendable {
         case .unreachable: return L10n.tr("connection.unreachable")
         case .unauthorized: return L10n.tr("connection.unauthorized")
         case .pinTooShort: return L10n.tr("connection.pin_too_short")
+        case .pairByNumber: return L10n.tr("pair.by_number.title")
         }
     }
 
@@ -24,7 +27,7 @@ enum ConnectionHealthState: String, Sendable {
         case .unknown: return "wifi.exclamationmark"
         case .connected: return "wifi"
         case .unreachable: return "wifi.slash"
-        case .unauthorized, .pinTooShort: return "lock.slash"
+        case .unauthorized, .pinTooShort, .pairByNumber: return "lock.slash"
         }
     }
 }
@@ -38,11 +41,24 @@ struct MacAddress: Equatable, Sendable {
 final class ConnectionHealth: ObservableObject {
     @Published private(set) var state: ConnectionHealthState = .unknown
     @Published private(set) var lastChecked: Date?
+
+    #if DEBUG
+    /// Screenshots: a state no Mac is there to answer with, held through the
+    /// checks that would find no Mac at the made-up address.
+    static var debugHeld: ConnectionHealthState?
+    #endif
     @Published private(set) var lastStatus: ShopStatus?
     /// Whether the Mac ITSELF answered the last check. Not the same as `state`:
     /// with a book on the phone, the screens read the book and `state` reads
     /// connected whether the Mac is there or not. The strip needs the truth.
     @Published private(set) var macInReach = false
+    /// "Pair by number" from the connection strip (item 48 option B): the
+    /// number flow over the paired phone, presented by the tab view, which
+    /// stays while the strip goes the moment the phone has its key.
+    @Published var pairingByNumber = false
+    /// "Pair again" from its strip, presented by the tab view for the same
+    /// reason: the strip goes before the number pairing has finished.
+    @Published var pairingAgain = false
     /// Where the paired Mac's name answers now, when that is not where the
     /// phone has it — waiting for the person to say it is their Mac.
     @Published private(set) var macMoved: MacAddress?
@@ -98,6 +114,9 @@ final class ConnectionHealth: ObservableObject {
     }
 
     private func refreshTagged() async {
+        #if DEBUG
+        if let held = Self.debugHeld { state = held; lastChecked = Date(); return }
+        #endif
         macInReach = await api.macAnswers()
         if !macInReach, await followTheMac() {
             macInReach = await api.macAnswers()
@@ -130,6 +149,10 @@ final class ConnectionHealth: ObservableObject {
                 lastStatus = nil
                 if case .pinTooShort = err {
                     state = .pinTooShort
+                } else if case .pairByNumberRequired = err {
+                    // A phone on the PIN only (review, low): a signed phone
+                    // is never told so by an unsigned 401.
+                    state = settings?.device == nil ? .pairByNumber : .unreachable
                 } else if case .unauthorized = err {
                     state = .unauthorized
                 } else {
@@ -143,6 +166,7 @@ final class ConnectionHealth: ObservableObject {
             lastStatus = nil
             if case .unauthorized = err { state = .unauthorized }
             else if case .pinTooShort = err { state = .pinTooShort }
+            else if case .pairByNumberRequired = err { state = settings?.device == nil ? .pairByNumber : .unreachable }
             else { state = .unreachable }
             lastChecked = Date()
             notifyConnectionChange()
@@ -223,7 +247,7 @@ final class ConnectionHealth: ObservableObject {
     /// (`DeviceKey`). The client paces retries.
     private func enrolThisPhone() async {
         guard api.wantsEnrolment() else { return }
-        await api.enrolDevice(name: settings?.nameToSend ?? ConnectionSettings.defaultPhoneName)
+        await api.enrolDevice(name: settings?.nameToSend ?? ConnectionSettings.defaultPhoneName, background: true)
     }
 
     /// Ask about `address`, unless the person already said no to it.
@@ -239,12 +263,17 @@ final class ConnectionHealth: ObservableObject {
         settings.port = address.port
         if settings.serviceName.isEmpty, let name = settings.bonjourName { settings.serviceName = name }
         // The person vouched for this address, not for its key: pin again
-        // from here rather than keep a key it could not prove.
+        // from here rather than keep a key it could not prove. Except in a
+        // pairing by number: the key is kept, so only the same Mac can pair
+        // again there (review of #3104, B); the PIN is never sent anyway.
+        let kept = settings.pairsByNumberOnly ? settings.macIdentityKey : ""
         settings.macIdentityKey = ""
         // And no stored PIN goes there on trust: the address could not prove
         // it is the Mac, so the person types the PIN ("Pair again") or nothing
         // is sent. A phone that enrolled keeps no PIN anyway.
         settings.pin = ""
+        // After the PIN: letting a PIN go lets the pinned key go too (its didSet).
+        if !kept.isEmpty { settings.macIdentityKey = kept }
         settings.needsPairAgain = true
         lastIdentityTry = nil
         macMoved = nil
