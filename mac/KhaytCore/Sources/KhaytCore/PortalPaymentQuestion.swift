@@ -188,6 +188,22 @@ public enum PortalPaymentQuestion {
         ["KWD": 3, "BHD": 3, "OMR": 3, "TND": 3, "IQD": 3, "JOD": 3, "JPY": 0, "KRW": 0][code.uppercased()] ?? 2
     }
 
+    /// The job's currency by the order-currency rule, for the app to say a
+    /// figure in (`orderCurrency`).
+    public static func jobCurrency(_ order: JSONValue, settings: [String: JSONValue], clients: [JSONValue]) -> String {
+        guard case .object(let o) = order else { return jsString(settings["currency"]).isEmpty ? "SAR" : jsString(settings["currency"]) }
+        return orderCurrency(o, settings: settings, clients: clients)
+    }
+
+    /// A figure as whole minor units of `code` (half away from zero), for
+    /// comparing two figures exactly: 600 and 600.0004 SAR are the same, 10.125
+    /// and 10.126 KWD are not.
+    public static func minorUnits(_ amount: Double, _ code: String) -> Int64 {
+        let scale = pow(10.0, Double(minorDigits(code)))
+        let n = (abs(amount) * scale).rounded()
+        return amount < 0 ? -Int64(n) : Int64(n)
+    }
+
     /// `KhaytOrderMoney.orderCurrency`: the job's own code, else its
     /// customer's, else the shop's (SAR when none is said).
     static func orderCurrency(_ o: [String: JSONValue], settings: [String: JSONValue], clients: [JSONValue]) -> String {

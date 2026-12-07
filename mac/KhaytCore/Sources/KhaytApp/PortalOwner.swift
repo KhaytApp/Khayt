@@ -506,6 +506,10 @@ extension Shop {
         for entry in log.reversed() {
             guard case .object(let o) = entry else { continue }
             if o["outcome"] == .string("recorded"), let key = Self.plainString(o["key"]) { return key }
+            // The owner's own "Same" (#92, noteSame): no money moved, and the
+            // undo takes the note off so the payment is asked about again.
+            if o["outcome"] == .string("matched"), o["byOwner"] == .bool(true),
+               let key = Self.plainString(o["key"]) { return key }
         }
         return nil
     }

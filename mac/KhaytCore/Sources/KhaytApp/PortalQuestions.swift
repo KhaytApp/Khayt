@@ -37,6 +37,10 @@ enum PortalQuestions {
         /// live figure, and "Same: it's already in the {paid}" notes it
         /// (`PortalPaymentQuestion.noteSame`). Nil while the job still matches.
         var paidNow: Double? = nil
+        /// The currency `paidNow` is in: the job's, else its customer's, else
+        /// the shop's (`KhaytOrderMoney.orderCurrency`), so a dinar customer's
+        /// job is never said in riyals (#3099 review).
+        var paidNowCurrency: String? = nil
         var id: String { jobId + "|" + key }
     }
 

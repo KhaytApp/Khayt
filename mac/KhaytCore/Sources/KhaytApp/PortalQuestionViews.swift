@@ -15,7 +15,7 @@ struct PortalQuestionAsk: View {
     /// The question as the file holds it NOW: asked again with live figures
     /// after "Same" found the job changed (#92).
     private var current: PortalQuestions.Entry? { shop.portalQuestions.first { $0.id == entry.id } }
-    private var jobGone: Bool { !shop.orders.contains { $0.id == entry.jobId } }
+    private var jobGone: Bool { shop.portalQuestionJobGone(entry) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -36,8 +36,11 @@ struct PortalQuestionAsk: View {
                                 ?? shop.words.callIt("portalq.provider_generic")),
                         ])) { shop.dismissPortalQuestion(q) }
                     } else if let paid = q.paidNow {
-                        Button(shop.words.callIt("portalq.same_live", ["paid": .string(Money.text(paid, q.jobCurrency ?? q.currency))])) {
-                            run { await shop.notePortalSame(q) }
+                        // Same only against money that is there (#3099 review).
+                        if paid > 0 {
+                            Button(shop.words.callIt("portalq.same_live", [
+                                "paid": .string(Money.text(paid, q.paidNowCurrency ?? q.jobCurrency ?? q.currency)),
+                            ])) { run { await shop.notePortalSame(q) } }
                         }
                         Button(shop.words.callIt("portalq.another")) { run { await shop.answerPortalQuestion(q, another: true) } }
                             .buttonStyle(.borderedProminent)
