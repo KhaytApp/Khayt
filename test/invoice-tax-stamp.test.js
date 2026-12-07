@@ -115,3 +115,50 @@ test('#3120 review: the printed and the submitted Phase 2 XML come from one buil
   assert.match(s, /const xml = buildZatcaInvoiceXml\(zatcaInvoiceXmlFields\(order, \{\s*uuid: order\.zatcaUuid \|\| order\.id, invoiceCounter: \(z2\.invoiceCounter \|\| 0\) \+ 1 \}\)\);/);
   assert.doesNotMatch(s, /vatRate: settings\.enableVat \? rate : 0/, 'the submission no longer states 0% for a settings.tax shop');
 });
+
+test('#3120 re-review N1: the journal export splits each job in its own tax, so A/R is what is owed', () => {
+  const s = read('renderer/integrations.js');
+  assert.match(s, /const profile = KhaytTax\.profileForOrder\(o, settings\);\s*for \(const r of KhaytJournalRows\.journalRowsFor\(o, \{/);
+  for (const c of JSON.parse(read('test/fixtures/invoice-tax-stamp-vectors.json')).vectors) assert.equal(c.journalAR, c.owed, c.name);
+});
+
+test('#3120 re-review N2: a shop that has deregistered keeps the VAT of what it issued while registered', () => {
+  const VR = require('../lib/vat-return.js');
+  require('../lib/pnl-report.js');
+  const VS = require('../lib/vat-summary.js');
+  const job = { id: 'J', price: 115, status: 'completed', date: '2026-12-01' };
+  D.stampInvoiceTax(job, SA);
+  const now = { bizEn: 'Al-Athar' };   // no VAT any more
+  const r = VR.boxes([job], [], { settings: now, from: '2026-12-01', to: '2026-12-31', revenueOf: (o) => o.price });
+  assert.equal(Math.round(r.box3 * 100) / 100, 15, 'the return keeps the 15 it charged');
+  const sum = VS.summarize([{ vatCollected: 15, taxableSales: 100 }], { settings: now });
+  assert.equal(sum.applies, true, 'the summary still shows it');
+  assert.equal(sum.output, 15);
+  const none = { id: 'K', price: 115, status: 'completed', date: '2026-12-01' };
+  const r2 = VR.boxes([none], [], { settings: now, from: '2026-12-01', to: '2026-12-31', revenueOf: (o) => o.price });
+  assert.equal(r2.box3, 0, 'an unstamped job of an unregistered shop carries none, as before');
+  assert.equal(VS.summarize([{ vatCollected: 0, taxableSales: 100 }], { settings: now }).applies, false);
+});
+
+test('#3120 re-review N4: no stamp is written that every reader would ignore', () => {
+  const many = { bizEn: 'X', tax: { mode: 'inclusive', rates: Array.from({ length: 11 }, (_, i) => ({ id: 'r' + i, percent: 1 })) } };
+  const over = { bizEn: 'X', tax: { mode: 'inclusive', rates: [{ id: 'a', percent: 60 }, { id: 'b', percent: 50 }] } };
+  for (const s of [many, over]) {
+    assert.equal(D.invoiceTaxOf(s), null);
+    const o = { id: 'Z' }; D.stampInvoiceTax(o, s); assert.equal(o.invoiceTax, undefined);
+  }
+});
+
+test('#3120 re-review N2: deregistering reverses nothing; a STAMPED job is still corrected like any filed invoice', () => {
+  require('../lib/order-money.js'); require('../lib/business-scope.js');
+  const P = require('../lib/pnl-report.js');
+  const job = { id: 'INV-1', price: 115, status: 'completed', date: '2026-08-10' };
+  const none = { currency: 'SAR', enableVat: false, vatFiledPeriods: [{ period: '2026-Q3', orders: { 'INV-1': [15, 100] }, filedAt: '2026-10-03T10:00:00Z' }] };
+  assert.deepEqual(P.vatCorrections([{ ...job, updatedAt: '2026-11-01T00:00:00Z' }], { settings: none }), [], 'an unstamped job edited after deregistering keeps what was filed');
+  assert.deepEqual(P.vatCorrections([], { settings: none }), [], 'and so does one gone from the book');
+  const stamped = { ...job }; D.stampInvoiceTax(stamped, SA);
+  assert.deepEqual(P.vatCorrections([stamped], { settings: none }), [], 'a stamped job untouched: nothing');
+  const out = P.vatCorrections([{ ...stamped, status: 'cancelled', cancelledAt: '2026-11-01' }], { settings: none });
+  assert.equal(out.find((r) => r.kind === 'adjustment').vat, -15, 'a stamped job cancelled: its 15 is reversed');
+});
+

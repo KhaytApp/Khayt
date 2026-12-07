@@ -933,7 +933,9 @@ function exportAccountingCSV() {
   // void, money after a void as the customer's credit, refunds of it, and a carry onto this job with
   // its later adjustment), so every job balances and Customer Credit / A/R net to what the book says.
   printLog.filter(o => KhaytOrderStatus.isFinished(o)).forEach(o => {
-    const profile = KhaytTax.profileFromSettings(settings);
+    // The job's own tax, as its invoice was issued (lib/tax.js profileForOrder, #3120): today's split
+    // booked 1000 + 15% as 1200 of receivable after a move to 20%, while 1150 is owed.
+    const profile = KhaytTax.profileForOrder(o, settings);
     for (const r of KhaytJournalRows.journalRowsFor(o, {
       orders: printLog, settings, clients, currency: rowCur(o), today: localDateStr(),
       docText: escapeHtml, jobRef,

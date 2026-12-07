@@ -283,7 +283,7 @@ function invoiceTaxOf(settings) {
   for (const k of Object.keys(s)) {
     if (SELLER_KEY.test(k) && typeof s[k] === 'string' && s[k].trim()) seller[k] = s[k].slice(0, 500);
   }
-  return {
+  const stamp = {
     name: String(p.name || 'Tax').slice(0, 60),
     mode: TAX_MODES.includes(p.mode) ? p.mode : 'inclusive',
     registration: String(p.registration || '').slice(0, 60),
@@ -293,6 +293,11 @@ function invoiceTaxOf(settings) {
     vatNumber: String(s.vat || '').trim().slice(0, 40),
     seller,
   };
+  // Written only if it will be READ (#3120 re-review N4): the same limits as lib/tax.js issuedProfile
+  // (at most ten rates, summing to at most 100%), so no stamp is ever written that every reader then
+  // ignores. A shop whose settings exceed them gets no stamp, and its invoices draw live as before.
+  if (typeof T.issuedProfile === 'function' && !T.issuedProfile(stamp)) return null;
+  return stamp;
 }
 
 /** Stamp the job's `invoiceTax`, once: a job already stamped is never changed. Returns the order. */

@@ -1,5 +1,5 @@
 {
-  "about": "lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.",
+  "about": "lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `journalAR` (the receivable lib/journal-rows.js books for the invoice, split per job), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.",
   "vectors": [
     {
       "name": "drawn on the day it was issued: the stamp says what today says",
@@ -58,6 +58,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -129,6 +130,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -200,6 +202,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -270,6 +273,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 100,
+      "journalAR": 100,
       "vatReturn": {
         "box1": 86.96,
         "box2": 0,
@@ -353,6 +357,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 115,
+      "journalAR": 115,
       "vatReturn": {
         "box1": 100,
         "box2": 0,
@@ -442,6 +447,7 @@
         "addrEn": ""
       },
       "owed": 1180,
+      "journalAR": 1180,
       "vatReturn": {
         "box1": 1000,
         "box2": 0,
@@ -490,6 +496,7 @@
         "addrEn": ""
       },
       "owed": 500,
+      "journalAR": 500,
       "vatReturn": {
         "box1": 0,
         "box2": 500,
@@ -539,6 +546,7 @@
         "addrEn": ""
       },
       "owed": 500,
+      "journalAR": 500,
       "vatReturn": {
         "box1": 0,
         "box2": 500,
@@ -581,6 +589,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 816.67,
         "box2": 0,
@@ -631,6 +640,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -721,6 +731,7 @@
         "addrEn": ""
       },
       "owed": 115.47,
+      "journalAR": 115.47,
       "vatReturn": {
         "box1": 100,
         "box2": 0,
@@ -804,6 +815,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 115,
+      "journalAR": 115,
       "vatReturn": {
         "box1": 100,
         "box2": 0,
@@ -882,6 +894,7 @@
         "addrEn": ""
       },
       "owed": 1150,
+      "journalAR": 1150,
       "vatReturn": {
         "box1": 1000,
         "box2": 0,
@@ -924,6 +937,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -990,6 +1004,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -1056,6 +1071,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -1116,6 +1132,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -1182,6 +1199,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -1256,6 +1274,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -1322,6 +1341,7 @@
         "addrEn": ""
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 0,
         "box2": 980,
@@ -1388,6 +1408,7 @@
         "addrEn": ""
       },
       "owed": 200,
+      "journalAR": 200,
       "vatReturn": {
         "box1": 100,
         "box2": 0,
@@ -1456,6 +1477,7 @@
         "addrEn": ""
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,
@@ -1522,6 +1544,7 @@
         "addrEn": "Riyadh, Saudi Arabia"
       },
       "owed": 980,
+      "journalAR": 980,
       "vatReturn": {
         "box1": 852.17,
         "box2": 0,

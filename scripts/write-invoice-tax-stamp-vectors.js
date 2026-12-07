@@ -21,6 +21,7 @@ const L = require('../lib/content-languages.js');
 require('../lib/pnl-report.js');
 const M = require('../lib/order-money.js');
 const VR = require('../lib/vat-return.js');
+const J = require('../lib/journal-rows.js');
 
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'invoice-tax-stamp-vectors.json');
 
@@ -122,10 +123,17 @@ function run(c) {
   const xml = { total: x.total, subtotal: x.subtotal, vatAmount: x.vatAmount, vatRate: x.vatRate, vatNumber: x.vatNumber, sellerName: x.sellerName };
   if (xml.total !== tax.total || xml.vatAmount !== tax.taxTotal) throw new Error(`${c.name}: the submission ${JSON.stringify(xml)} is not the printed invoice`);
   if (owed !== (p.mode === 'exclusive' && p.rates.length ? tax.total : c.price)) throw new Error(`${c.name}: owed ${owed}, the invoice bills ${tax.total}`);
+  // The journal export, as renderer/integrations.js books it (the job's own split, lib/tax.js
+  // profileForOrder): its receivable is what is owed, or it never clears (#3120 re-review N1).
+  const rows = J.journalRowsFor(job, { orders: [job], settings: c.later, currency: 'SAR',
+    net: (pp) => { const t = T.computeTax(pp, T.profileForOrder(job, c.later)); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; } });
+  const ar = rows.find((r) => r[2] === 'Invoice' && r[4] === 'Accounts Receivable');
+  const journalAR = ar ? +ar[5] : null;
+  if (journalAR !== owed) throw new Error(`${c.name}: the journal books ${journalAR} receivable, ${owed} is owed`);
   const retVat = Math.round(ret.box3 * 100) / 100;
   if (p.rates.length && retVat !== tax.taxTotal) throw new Error(`${c.name}: the VAT return says ${retVat}, the invoice ${tax.taxTotal}`);
   return {
-    owed, vatReturn: { box1: Math.round(ret.box1 * 100) / 100, box2: Math.round(ret.box2 * 100) / 100, box3: retVat }, xml,
+    owed, journalAR, vatReturn: { box1: Math.round(ret.box1 * 100) / 100, box2: Math.round(ret.box2 * 100) / 100, box3: retVat }, xml,
     stamp: order.invoiceTax || null,
     drawn: {
       percent: Math.round(p.rates.reduce((s, r) => s + r.percent, 0) * 10000) / 10000,
@@ -138,13 +146,13 @@ function run(c) {
 
 function build() {
   return {
-    about: 'lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.',
+    about: 'lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say; `owed` (lib/order-money.js orderGrossRaw), `journalAR` (the receivable lib/journal-rows.js books for the invoice, split per job), `vatReturn` (lib/vat-return.js boxes, the job alone, completed 2026-12-01) and `xml` (lib/invoice-document.js zatcaXmlFields, the Phase 2 submission) are the same job on the same later day, and the generator refuses any that disagree with the paper. Written by scripts/write-invoice-tax-stamp-vectors.js.',
     vectors: CASES.map((c) => {
       const out = run(c);
       if (JSON.stringify(out.drawn) !== JSON.stringify(c.for)) throw new Error(`${c.name}: drew ${JSON.stringify(out.drawn)}, the case is for ${JSON.stringify(c.for)}`);
       if (c.owed !== undefined && out.owed !== c.owed) throw new Error(`${c.name}: owed ${out.owed}, the case is for ${c.owed}`);
       return { name: c.name, price: c.price, issued: c.issued || null, givenStamp: c.stamp || null, later: c.later, stamp: out.stamp, drawn: out.drawn,
-        owed: out.owed, vatReturn: out.vatReturn, xml: out.xml };
+        owed: out.owed, journalAR: out.journalAR, vatReturn: out.vatReturn, xml: out.xml };
     }),
   };
 }
