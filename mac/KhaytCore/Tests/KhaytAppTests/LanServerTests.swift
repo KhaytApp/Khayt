@@ -1077,12 +1077,23 @@ struct LanServerTests {
         bench.advance(seconds: 61)
         let after = try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"])
         #expect(after.status == 200, Comment(rawValue: after.text))
-        // And a success clears the count: nine more wrong ones do not lock.
+        // The expired lockout started a fresh count: nine more wrong ones do not lock.
         for _ in 1...9 {
             _ = try await bench.get("/api/queue", headers: ["x-khayt-pin": "no"])
         }
         let still = try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"])
         #expect(still.status == 200)
+    }
+
+    @Test("a right PIN does not reset the count: a genuine phone on the same prefix cannot keep a guesser going")
+    func rightPinDoesNotReset() async throws {
+        let bench = try await Bench()
+        defer { bench.stop() }
+        for i in 1...6 { _ = try await bench.get("/api/queue", headers: ["x-khayt-pin": "wrong\(i)"]) }
+        #expect(try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"]).status == 200)
+        for i in 7...10 { _ = try await bench.get("/api/queue", headers: ["x-khayt-pin": "wrong\(i)"]) }
+        let locked = try await bench.get("/api/queue", headers: ["x-khayt-pin": "24682468"])
+        #expect(locked.status == 429, "the six before the right PIN still count")
     }
 
     @Test("with no PIN configured the owner routes say so rather than opening")
