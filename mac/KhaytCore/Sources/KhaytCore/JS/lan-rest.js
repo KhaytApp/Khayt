@@ -1079,16 +1079,18 @@
     if (!P) return err(500, 'Payment rules are not loaded');
     const settings = (cur && cur.settings) || {};
     const before = log[idx];
-    if (before.voidedAt || before.creditedAt || before.status === 'cancelled') {
-      return { status: 409, body: { error: 'This job is cancelled or credited.', code: 'not_payable' } };
-    }
     // At the JOB's digits (#3122: lib/order-money.js moneyDigitsOf): a Bahraini dinar job owed 12.962
     // is paid 12.962, not 12.96 with a fils left owing. Two for every job from before.
     const OM = OrderMoney();
     const unit = Math.pow(10, OM && typeof OM.moneyDigitsOf === 'function' ? OM.moneyDigitsOf(before) : 2);
     const money = (n) => Math.round(n * unit) / unit;
+    // Before the job's own state, as it always was (#3136 review): less than its unit is 400
+    // positive_only on any job, voided or not.
     if (!(money(added) > 0)) {
       return { status: 400, body: { error: 'A payment adds money. A refund is recorded by the owner.', code: 'positive_only' } };
+    }
+    if (before.voidedAt || before.creditedAt || before.status === 'cancelled') {
+      return { status: 409, body: { error: 'This job is cancelled or credited.', code: 'not_payable' } };
     }
     const paid = money(Math.max(0, Number(before.paidAmount) || 0));
     const total = money(paid + added);

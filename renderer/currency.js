@@ -196,11 +196,17 @@
    * ordinary job's shape is unchanged). A job that already says is left alone.
    */
   function stampJobCurrency(job, code) {
-    if (!job || typeof job !== 'object' || job.currency) return job;
+    if (!job || typeof job !== 'object') return job;
     const base = global.settings?.currency || 'SAR';
-    const cur = code || base;
-    if (cur === base && clientCurrency(job.clientId) === base) return job;
-    job.currency = cur;
+    if (!job.currency) {
+      const cur = code || base;
+      if (!(cur === base && clientCurrency(job.clientId) === base)) job.currency = cur;
+    }
+    // A NEW job's digits, frozen now (#3136 review, as lib/order-new.js newOrder): three when its
+    // currency and the shop's both have three. Every caller here makes a new job.
+    const T = global.KhaytTax;
+    if (job.moneyDigits == null && T && typeof T.currencyDigits === 'function'
+      && T.currencyDigits(job.currency || base) === 3 && T.currencyDigits(base) === 3) job.moneyDigits = 3;
     return job;
   }
 

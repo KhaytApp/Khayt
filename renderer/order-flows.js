@@ -3402,6 +3402,8 @@ async function splitOrderAcrossMachines(orderId) {
     paid: +order.paidAmount || 0,
     credited: (order.creditNotes || []).reduce((s, cn) => s + (+cn.amount || 0), 0),
     costs: groupEntries.map(([, idxs]) => idxs.reduce((s, i) => s + (+order.parts[i].baseCost || 0), 0)),
+    // In the job's own unit (#3136 review): the fils of a job worked to three digits.
+    digits: KhaytTax.orderDigits(order, settings),
   });
   const subOrderIds = [];
   for (let gi = 0; gi < groupEntries.length; gi++) {
@@ -3427,6 +3429,8 @@ async function splitOrderAcrossMachines(orderId) {
       // currency falls back to the customer's, then the shop's).
       ...(order.currency ? { currency: order.currency } : {}),
       ...(order.fxRate != null ? { fxRate: order.fxRate } : {}),
+      // Its parent's digits (#3136 review): the same sale, worked to the same unit.
+      ...(order.moneyDigits === 3 ? { moneyDigits: 3 } : {}),
       paidAmount: subPaid,
       paymentStatus: KhaytSplitOrder.paymentStatusFor(subPrice, subPaid),
       // CARRIED, not issued: numbered from the tax sequence only when it is first printed or sent

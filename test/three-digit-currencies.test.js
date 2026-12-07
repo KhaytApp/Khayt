@@ -123,3 +123,96 @@ test('the LAN manager payment pays a fils-priced job in full', () => {
   const over = fn(r.store, 'J', { amount: 0.001 }, { now: '2026-12-07T10:00:00Z', today: '2026-12-07' });
   assert.equal(over.status, 409, 'nothing left owed');
 });
+
+// ── #3136 review: every paper and page for a job at its digits; splits, edits and new jobs keep them ──
+
+test('the papers format at the job\'s digits: invoice, its pay QR amount, the quote page; the credit note already did', () => {
+  const inv = read('renderer/invoicing.js');
+  assert.match(inv, /function jobMoneyFmt\(order, s, proforma\) \{/);
+  assert.match(inv, /fmtMoney: jobMoneyFmt\(order, docSettings, !!\(money && money\.proforma\)\)/, 'every figure invoiceHtml prints');
+  assert.match(inv, /const fmtJob    = jobMoneyFmt\(order, S, proforma\);\s*const total     = fmtJob\(_tax\.total\);\s*const vatAmount = fmtJob\(vatAmt\);\s*const subtotal  = fmtJob\(exVat\);/);
+  assert.match(inv, /const subtotalShown = fmtJob\(/);
+  assert.match(inv, /const payAmt = fmtJob\(milestone/);
+  assert.match(inv, /fmtMoney: \(n\) => R\.roundAt\(n, digits\)\.toFixed\(digits\)/, 'the credit note');
+  const qa = read('renderer/app-exports.js');
+  assert.match(qa, /const _tp = KhaytTax\.profileForOrder\(order, settings\);/);
+  assert.equal((qa.match(/_qaMoney\(/g) || []).length, 4, 'every money figure on the quote page');
+  assert.equal(T.formatAt(12.9615, 3), '12.962');
+  for (const n of [0, 1.005, 12.345, -3.335, 1e6 + 0.125]) {
+    assert.equal(T.formatAt(n, 2), (Math.round((+n || 0) * 100) / 100).toFixed(2), 'at two it is fmtMoney to the character: ' + n);
+  }
+});
+
+test('the VAT return prints at the shop currency\'s digits', () => {
+  const VR = require('../lib/vat-return.js');
+  const tx = { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 5 }] };
+  const job = { id: 'J', price: 12.345, moneyDigits: 3, status: 'completed', date: '2026-12-01', currency: 'BHD' };
+  const bhd = VR.boxes([job], [], { settings: { currency: 'BHD', tax: tx }, from: '2026-12-01', to: '2026-12-31', revenueOf: () => 12.345 });
+  assert.equal(bhd.digits, 3);
+  assert.match(VR.html(bhd, { periodTitle: 'Dec' }), />0\.617</);
+  const sar = VR.boxes([{ id: 'S', price: 100, status: 'completed', date: '2026-12-01' }], [], { settings: { currency: 'SAR', tax: tx }, from: '2026-12-01', to: '2026-12-31', revenueOf: () => 100 });
+  assert.equal(sar.digits, 2);
+  assert.match(VR.html(sar, { periodTitle: 'Dec' }), />5\.00</);
+});
+
+test('the statement: a fils job paid in full closes at zero; a job from before stays at two', () => {
+  require('../lib/order-payment.js');
+  const M = require('../lib/order-money.js');
+  const SD = require('../lib/shop-documents.js');
+  const settings = { currency: 'BHD', tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 5 }] } };
+  const mctx = { settings, clients: [] };
+  const c = {
+    t: (k) => k, escapeHtml: (x) => String(x), settings, clients: [{ id: 'C1', name: 'S' }], localName: (x) => x.name, jobRef: (o) => o.id,
+    fmtPrice: (n) => T.formatAt(n, 3), today: '2026-12-08',
+    orderToBase: (n, o) => M.orderToBase(n, o, mctx), orderOwedBase: (o) => M.orderOwedBase(o, mctx),
+    orderRevenueBase: (o) => M.orderRevenueBase(o, mctx), payStatus: () => 'paid',
+  };
+  const job = { id: 'J', clientId: 'C1', status: 'completed', date: '2026-12-01', price: 12.345, moneyDigits: 3, paidAmount: 12.962, paidGross: true, paidAt: '2026-12-02',
+    paymentLog: [{ at: '2026-12-02', amount: 12.962, method: 'cash' }] };
+  const L = SD.statementLedger('C1', [job], c, {});
+  assert.equal(L.closing + 0, 0, JSON.stringify(L.lines.map((l) => [l.kind, l.amount])));
+  assert.ok(L.lines.some((l) => l.kind === 'invoice' && l.amount === 12.962));
+  const inv = read('renderer/invoicing.js');
+  assert.match(inv, /const stDigits = KhaytTax\.currencyDigits\(settings\.currency\);/);
+  assert.match(inv, /\{ range, fmtPrice: stPrice \}/);
+});
+
+test('a split shares money in the job\'s unit, and its parts keep its digits', () => {
+  const S = require('../lib/split-order.js');
+  const out = S.splitMoney({ price: 12.345, paid: 12.962, credited: 0, costs: [1, 1, 1], digits: 3 });
+  assert.equal(R.roundAt(out.reduce((s, x) => s + x.price, 0), 3), 12.345);
+  assert.ok(out.every((x) => Math.round(x.price * 1000) === x.price * 1000 || Math.abs(x.price * 1000 - Math.round(x.price * 1000)) < 1e-6));
+  const two = S.splitMoney({ price: 12.345, paid: 0, credited: 0, costs: [1, 1, 1] });
+  assert.deepEqual(two.map((x) => x.price), S.splitMoney({ price: 12.345, paid: 0, credited: 0, costs: [1, 1, 1], digits: 2 }).map((x) => x.price), 'two is the default, as before');
+  assert.equal(R.roundAt(two.reduce((s, x) => s + x.price, 0), 2), 12.35);
+  const flows = read('renderer/order-flows.js');
+  assert.match(flows, /digits: KhaytTax\.orderDigits\(order, settings\),/);
+  assert.match(flows, /\.\.\.\(order\.moneyDigits === 3 \? \{ moneyDigits: 3 \} : \{\}\),/);
+});
+
+test('an edited price keeps the job\'s digits', () => {
+  const E = require('../lib/order-edit.js');
+  const fils = E.applyEdit({ id: 'J', price: 1, moneyDigits: 3, status: 'pending' }, { price: 12.3456 }, {});
+  const old = E.applyEdit({ id: 'K', price: 1, status: 'pending' }, { price: 12.3456 }, {});
+  const priceOf = (r) => r.changes.price.to;
+  assert.equal(priceOf(fils), 12.346);
+  assert.equal(priceOf(old), 12.35);
+});
+
+test('the LAN payment: less than the job\'s unit is 400 positive_only, voided or not, as before', () => {
+  require('../lib/order-money.js');
+  require('../lib/order-payment.js');
+  const L = require('../lib/lan-rest.js');
+  const cur = { settings: { currency: 'SAR' }, printLog: [{ id: 'J', price: 10, status: 'completed', voidedAt: '2026-12-01', paidAmount: 0 }] };
+  const r = L.orderPayment(cur, 'J', { amount: 0.004 }, { now: '2026-12-08T10:00:00Z', today: '2026-12-08' });
+  assert.equal(r.status, 400);
+  assert.equal(r.body.code, 'positive_only');
+});
+
+test('recurring and subscription jobs freeze their digits as newOrder does', () => {
+  const src = read('renderer/currency.js');
+  assert.match(src, /T\.currencyDigits\(job\.currency \|\| base\) === 3 && T\.currencyDigits\(base\) === 3\) job\.moneyDigits = 3;/);
+  const RO = require('../lib/recurring-orders.js');
+  assert.equal(typeof RO, 'object');
+  assert.match(read('lib/recurring-orders.js'), /T\.currencyDigits\(job\.currency \|\| base\) === 3 && T\.currencyDigits\(base\) === 3\) job\.moneyDigits = 3;/);
+});

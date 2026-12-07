@@ -144,7 +144,11 @@ function run(c) {
   const owed = roundTo(Math.max(0, P.cashDue(order, { settings, orders: [order] }).cash - (+order.paidAmount || 0)), digits) + 0;
   if (full && owed !== 0) throw new Error(`${c.name}: ${owed} still owed after a full credit`);
   if (c.owed !== undefined && owed !== c.owed) throw new Error(`${c.name}: owed ${owed}, the case is for ${c.owed}`);
-  return { stamp: order.invoiceTax || null, digits, invoice, notes, journal, vatReturn, owed };
+  // What the PAPER prints (#3136 review: lib/tax.js formatAt at the job's digits), for every host's
+  // invoice, credit note and statement to match: the books and the paper say the same fils.
+  const paper = { net: T.formatAt(invoice.net, digits), vat: T.formatAt(invoice.vat, digits), total: T.formatAt(invoice.total, digits),
+    notes: notes.map((n) => T.formatAt(n.total, digits)), owed: T.formatAt(owed, digits) };
+  return { stamp: order.invoiceTax || null, digits, invoice, notes, journal, vatReturn, owed, paper };
 }
 
 // EVERY WAY A FULL PAYMENT IS RECORDED (#3122, Dev Hub): the desktop sheet in cash and by card
@@ -192,12 +196,12 @@ function payRun(c) {
 
 function build() {
   return {
-    about: 'lib/tax.js computeTax at the job\'s digits (#3122). A job\'s digits come from the JOB alone: its stamp\'s `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer\'s settings. `issue`: "stamp" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), "oldStamp" (a stamp from before #3122: no `digits`), "none" (not numbered). `notes` are issued in order in the invoice\'s tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job\'s currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. Written by scripts/write-three-digit-vectors.js.',
+    about: 'lib/tax.js computeTax at the job\'s digits (#3122). A job\'s digits come from the JOB alone: its stamp\'s `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer\'s settings. `issue`: "stamp" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), "oldStamp" (a stamp from before #3122: no `digits`), "none" (not numbered). `notes` are issued in order in the invoice\'s tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job\'s currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `paper` is what every printed paper and page says for the job (lib/tax.js formatAt at its digits). `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. Written by scripts/write-three-digit-vectors.js.',
     vectors: CASES.map((c) => {
       const out = run(c);
       return { name: c.name, currency: c.currency, moneyDigits: c.moneyDigits || null, issue: c.issue, price: c.price, tax: c.tax,
         paid: c.paid || 0, stamp: out.stamp, digits: out.digits, invoice: out.invoice, notes: out.notes,
-        journal: out.journal, vatReturn: out.vatReturn, owed: out.owed };
+        journal: out.journal, vatReturn: out.vatReturn, owed: out.owed, paper: out.paper };
     }),
     payments: PAY_CASES.map((c) => Object.assign({ name: c.name, path: c.path, method: c.method || null, moneyDigits: c.old ? null : 3 }, payRun(c))),
   };

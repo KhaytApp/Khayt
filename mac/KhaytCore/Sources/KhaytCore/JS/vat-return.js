@@ -114,6 +114,8 @@ function boxes(orders, expenses, opts) {
     taxName, ratePct, mode: taxProfile.mode, vatRegistered, isSaudiForm,
     box1, box2, box3, adjSales, adjVat, box6, box7, box7Known, netVat,
     invoices: periodOrders.length,
+    // The digits the paper prints at (#3136 review): the shop currency's, three for a dinar, else two.
+    digits: typeof Tax.currencyDigits === 'function' ? Tax.currencyDigits(settings.currency) : 2,
   };
 }
 
@@ -123,8 +125,11 @@ function escapeHtml(s) {
   })[c]);
 }
 
-function fmtMoney(n) {
-  return (Math.round((+n || 0) * 100) / 100).toFixed(2);
+function fmtMoney(n, digits) {
+  // At the shop currency's digits (#3136 review: a Bahraini dinar return printed to the cent);
+  // two otherwise, exactly as before.
+  const m = digits === 3 ? 1000 : 100;
+  return (Math.round((+n || 0) * m) / m).toFixed(digits === 3 ? 3 : 2);
 }
 
 /**
@@ -136,6 +141,7 @@ function fmtMoney(n) {
  * @param {{shopName, periodTitle, currencySymbol}} opts
  */
 function html(b, opts) {
+  const money = (n) => fmtMoney(n, b.digits);
   const o2 = opts || {};
   if (typeof o2.t === 'function') return localisedHtml(b, o2);
   const taxName = b.taxName;
@@ -155,13 +161,13 @@ function html(b, opts) {
       <table>
         <thead><tr><th>Box</th><th>Description</th><th>Amount (${escapeHtml(o2.currencySymbol || '')})</th></tr></thead>
         <tbody>
-          <tr><td>${boxNo(1)}</td><td>Sales at the standard rate (net of ${escapeHtml(taxName)})</td><td>${fmtMoney(b.box1)}</td></tr>
-          <tr><td>${boxNo(2)}</td><td>Sales at zero rate</td><td>${fmtMoney(b.box2)}</td></tr>
-          <tr><td>${boxNo(3)}</td><td>${escapeHtml(taxName)} collected on sales</td><td>${fmtMoney(b.box3)}</td></tr>
-          ${(b.adjVat || b.adjSales) ? `<tr><td></td><td>of which: adjustment for a filed period (sales ${fmtMoney(b.adjSales)})</td><td>${fmtMoney(b.adjVat)}</td></tr>` : ''}
-          <tr><td>${boxNo(6)}</td><td>Total purchases</td><td>${fmtMoney(b.box6)}</td></tr>
-          <tr><td>${boxNo(7)}</td><td>${escapeHtml(taxName)} paid on purchases (recoverable)</td><td>${b.box7Known ? fmtMoney(b.box7) : '&mdash;'}</td></tr>
-          <tr class="net"><td colspan="2">Net ${escapeHtml(taxName)} payable</td><td>${fmtMoney(b.netVat)}</td></tr>
+          <tr><td>${boxNo(1)}</td><td>Sales at the standard rate (net of ${escapeHtml(taxName)})</td><td>${money(b.box1)}</td></tr>
+          <tr><td>${boxNo(2)}</td><td>Sales at zero rate</td><td>${money(b.box2)}</td></tr>
+          <tr><td>${boxNo(3)}</td><td>${escapeHtml(taxName)} collected on sales</td><td>${money(b.box3)}</td></tr>
+          ${(b.adjVat || b.adjSales) ? `<tr><td></td><td>of which: adjustment for a filed period (sales ${money(b.adjSales)})</td><td>${money(b.adjVat)}</td></tr>` : ''}
+          <tr><td>${boxNo(6)}</td><td>Total purchases</td><td>${money(b.box6)}</td></tr>
+          <tr><td>${boxNo(7)}</td><td>${escapeHtml(taxName)} paid on purchases (recoverable)</td><td>${b.box7Known ? money(b.box7) : '&mdash;'}</td></tr>
+          <tr class="net"><td colspan="2">Net ${escapeHtml(taxName)} payable</td><td>${money(b.netVat)}</td></tr>
         </tbody>
       </table>
       ${b.box7Known ? '' : `<p class="warn">Khayt does not record ${escapeHtml(taxName)} on expenses, so the
@@ -182,6 +188,7 @@ function html(b, opts) {
  * the language does not have falls back to its English.
  */
 function localisedHtml(b, o2) {
+  const money = (n) => fmtMoney(n, b.digits);
   const tr0 = (key, en) => {
     let v = '';
     try { v = o2.t('vatr.' + key); } catch (e) { v = ''; }
@@ -218,13 +225,13 @@ function localisedHtml(b, o2) {
       <table>
         <thead><tr><th>${tr('box', 'Box')}</th><th>${tr('description', 'Description')}</th><th>${tr('amount', 'Amount ({cur})', { cur: o2.currencySymbol || '' })}</th></tr></thead>
         <tbody>
-          <tr><td>${boxNo(1)}</td><td>${tr('row_standard', 'Sales at the standard rate (net of {tax})', tax)}</td><td>${fmtMoney(b.box1)}</td></tr>
-          <tr><td>${boxNo(2)}</td><td>${tr('row_zero', 'Sales at zero rate')}</td><td>${fmtMoney(b.box2)}</td></tr>
-          <tr><td>${boxNo(3)}</td><td>${tr('row_collected', '{tax} collected on sales', tax)}</td><td>${fmtMoney(b.box3)}</td></tr>
-          ${(b.adjVat || b.adjSales) ? `<tr><td></td><td>${tr('row_adjust', 'of which: adjustment for a filed period (sales {sales})', { sales: fmtMoney(b.adjSales) })}</td><td>${fmtMoney(b.adjVat)}</td></tr>` : ''}
-          <tr><td>${boxNo(6)}</td><td>${tr('row_purchases', 'Total purchases')}</td><td>${fmtMoney(b.box6)}</td></tr>
-          <tr><td>${boxNo(7)}</td><td>${tr('row_paid', '{tax} paid on purchases (recoverable)', tax)}</td><td>${b.box7Known ? fmtMoney(b.box7) : '&mdash;'}</td></tr>
-          <tr class="net"><td colspan="2">${tr('row_net', 'Net {tax} payable', tax)}</td><td>${fmtMoney(b.netVat)}</td></tr>
+          <tr><td>${boxNo(1)}</td><td>${tr('row_standard', 'Sales at the standard rate (net of {tax})', tax)}</td><td>${money(b.box1)}</td></tr>
+          <tr><td>${boxNo(2)}</td><td>${tr('row_zero', 'Sales at zero rate')}</td><td>${money(b.box2)}</td></tr>
+          <tr><td>${boxNo(3)}</td><td>${tr('row_collected', '{tax} collected on sales', tax)}</td><td>${money(b.box3)}</td></tr>
+          ${(b.adjVat || b.adjSales) ? `<tr><td></td><td>${tr('row_adjust', 'of which: adjustment for a filed period (sales {sales})', { sales: money(b.adjSales) })}</td><td>${money(b.adjVat)}</td></tr>` : ''}
+          <tr><td>${boxNo(6)}</td><td>${tr('row_purchases', 'Total purchases')}</td><td>${money(b.box6)}</td></tr>
+          <tr><td>${boxNo(7)}</td><td>${tr('row_paid', '{tax} paid on purchases (recoverable)', tax)}</td><td>${b.box7Known ? money(b.box7) : '&mdash;'}</td></tr>
+          <tr class="net"><td colspan="2">${tr('row_net', 'Net {tax} payable', tax)}</td><td>${money(b.netVat)}</td></tr>
         </tbody>
       </table>
       ${b.box7Known ? '' : `<p class="warn">${tr('warn_no_input', 'Khayt does not record {tax} on expenses, so the recoverable line is blank and the net figure assumes nothing is reclaimable. Add your own figure before filing.', tax)}</p>`}

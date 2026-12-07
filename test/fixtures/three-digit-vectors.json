@@ -1,5 +1,5 @@
 {
-  "about": "lib/tax.js computeTax at the job's digits (#3122). A job's digits come from the JOB alone: its stamp's `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer's settings. `issue`: \"stamp\" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), \"oldStamp\" (a stamp from before #3122: no `digits`), \"none\" (not numbered). `notes` are issued in order in the invoice's tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job's currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. Written by scripts/write-three-digit-vectors.js.",
+  "about": "lib/tax.js computeTax at the job's digits (#3122). A job's digits come from the JOB alone: its stamp's `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer's settings. `issue`: \"stamp\" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), \"oldStamp\" (a stamp from before #3122: no `digits`), \"none\" (not numbered). `notes` are issued in order in the invoice's tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job's currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `paper` is what every printed paper and page says for the job (lib/tax.js formatAt at its digits). `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. Written by scripts/write-three-digit-vectors.js.",
   "vectors": [
     {
       "name": "BHD, a job created after #3122 (moneyDigits 3), 10% included: invoiced at the fils, then credited in two stamped notes",
@@ -66,7 +66,17 @@
         "receivable": 0
       },
       "vatReturn": 0,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "11.223",
+        "vat": "1.122",
+        "total": "12.345",
+        "notes": [
+          "5.000",
+          "7.345"
+        ],
+        "owed": "0.000"
+      }
     },
     {
       "name": "OMR, created after #3122, 5% on top: a partial note, then the rest",
@@ -133,7 +143,17 @@
         "receivable": 0
       },
       "vatReturn": 0,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "12.345",
+        "vat": "0.617",
+        "total": "12.962",
+        "notes": [
+          "4.537",
+          "8.425"
+        ],
+        "owed": "0.000"
+      }
     },
     {
       "name": "BHD at the fils, a partial stamped note only: the VAT return on what is left is the invoice's VAT less the note's",
@@ -193,7 +213,16 @@
         "receivable": 6.666
       },
       "vatReturn": 0.606,
-      "owed": 6.666
+      "owed": 6.666,
+      "paper": {
+        "net": "7.070",
+        "vat": "0.707",
+        "total": "7.777",
+        "notes": [
+          "1.111"
+        ],
+        "owed": "6.666"
+      }
     },
     {
       "name": "BHD at the fils: a note an older app wrote (unstamped), then a stamped one for the rest, closes exactly",
@@ -260,7 +289,17 @@
         "receivable": 0
       },
       "vatReturn": 0,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "11.223",
+        "vat": "1.122",
+        "total": "12.345",
+        "notes": [
+          "1.234",
+          "11.111"
+        ],
+        "owed": "0.000"
+      }
     },
     {
       "name": "JOD at the fils, 16% included, one note for the whole job",
@@ -320,7 +359,16 @@
         "receivable": 0
       },
       "vatReturn": 0,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "6.704",
+        "vat": "1.073",
+        "total": "7.777",
+        "notes": [
+          "7.777"
+        ],
+        "owed": "0.000"
+      }
     },
     {
       "name": "BHD issued BEFORE #3122 (a stamp without digits): stays at two, as printed and filed (VAT 0.91, not 0.909)",
@@ -379,7 +427,16 @@
         "receivable": 0
       },
       "vatReturn": 0,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "9.09",
+        "vat": "0.91",
+        "total": "10.00",
+        "notes": [
+          "10.00"
+        ],
+        "owed": "0.00"
+      }
     },
     {
       "name": "BHD, a quote from before #3122 part-paid at two (no moneyDigits, not numbered): stays at two, so 12.96 paid settles it",
@@ -414,7 +471,14 @@
         "receivable": 12.96
       },
       "vatReturn": 0.62,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "12.35",
+        "vat": "0.61",
+        "total": "12.96",
+        "notes": [],
+        "owed": "0.00"
+      }
     },
     {
       "name": "BHD, a proforma sent before #3122 (no moneyDigits, not numbered): stays at two",
@@ -449,7 +513,14 @@
         "receivable": 12.96
       },
       "vatReturn": 0.62,
-      "owed": 12.96
+      "owed": 12.96,
+      "paper": {
+        "net": "12.35",
+        "vat": "0.61",
+        "total": "12.96",
+        "notes": [],
+        "owed": "12.96"
+      }
     },
     {
       "name": "BHD, a new quote (moneyDigits 3, not numbered): worked to the fils, 12.962 owed",
@@ -484,7 +555,14 @@
         "receivable": 12.962
       },
       "vatReturn": 0.617,
-      "owed": 12.962
+      "owed": 12.962,
+      "paper": {
+        "net": "12.345",
+        "vat": "0.617",
+        "total": "12.962",
+        "notes": [],
+        "owed": "12.962"
+      }
     },
     {
       "name": "JPY: never fewer than two (this only raises to three)",
@@ -543,7 +621,16 @@
         "receivable": 0
       },
       "vatReturn": 0,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "913.64",
+        "vat": "91.36",
+        "total": "1005.00",
+        "notes": [
+          "1005.00"
+        ],
+        "owed": "0.00"
+      }
     },
     {
       "name": "SAR: two, as always",
@@ -609,7 +696,17 @@
         "receivable": 0
       },
       "vatReturn": 0,
-      "owed": 0
+      "owed": 0,
+      "paper": {
+        "net": "852.17",
+        "vat": "127.83",
+        "total": "980.00",
+        "notes": [
+          "333.33",
+          "646.67"
+        ],
+        "owed": "0.00"
+      }
     }
   ],
   "payments": [

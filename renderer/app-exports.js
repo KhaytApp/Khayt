@@ -84,8 +84,11 @@ async function exportQuoteApprovalPage(orderId) {
   const contactEmail = settings.email || '';
   const contactPhone = settings.phone || '';
   const cur = currencySymbol();
-  const _tp = KhaytTax.profileFromSettings(settings);
+  // The job's own tax and digits (#3136 review): its stamp, else today's tax at its frozen digits, so
+  // the quote the customer approves says what the invoice will.
+  const _tp = KhaytTax.profileForOrder(order, settings);
   const _t = KhaytTax.computeTax(+order.price || 0, _tp);
+  const _qaMoney = KhaytTax.taxDigits(_tp) === 3 ? (n) => KhaytTax.formatAt(n, 3) : fmtMoney;
   const vatRate = _tp.rates.reduce((sum, r) => sum + r.percent, 0);
   const vatEnabled = vatRate > 0;
   const subtotal = _t.subtotal;
@@ -108,8 +111,8 @@ async function exportQuoteApprovalPage(orderId) {
       <td>${i + 1}. ${escapeHtml(p.name || '')}</td>
       <td style="text-align:center;">${qty}</td>
       <td>${escapeHtml(p.material || '')}</td>
-      <td style="text-align:end;">${fmtMoney(unitPrice)} ${cur}</td>
-      <td style="text-align:end;">${fmtMoney(lineTotal)} ${cur}</td>
+      <td style="text-align:end;">${_qaMoney(unitPrice)} ${cur}</td>
+      <td style="text-align:end;">${_qaMoney(lineTotal)} ${cur}</td>
     </tr>`;
   }).join('');
 
@@ -201,9 +204,9 @@ async function exportQuoteApprovalPage(orderId) {
         <tfoot>
           <tr class="total-row">
             <td colspan="4" style="text-align:end;">${escapeHtml(t('inv.grand_total'))}</td>
-            <td style="text-align:end;">${fmtMoney(grandTotal)} ${cur}</td>
+            <td style="text-align:end;">${_qaMoney(grandTotal)} ${cur}</td>
           </tr>
-          ${vatEnabled ? `<tr style="font-size:0.82rem;color:#888;"><td colspan="4" style="text-align:end;">VAT (${vatRate}%)</td><td style="text-align:end;">${fmtMoney(vatAmt)} ${cur}</td></tr>` : ''}
+          ${vatEnabled ? `<tr style="font-size:0.82rem;color:#888;"><td colspan="4" style="text-align:end;">VAT (${vatRate}%)</td><td style="text-align:end;">${_qaMoney(vatAmt)} ${cur}</td></tr>` : ''}
         </tfoot>
       </table>
 

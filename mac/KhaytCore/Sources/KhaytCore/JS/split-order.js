@@ -34,9 +34,10 @@
    * @returns {{price:number, paidAmount:number, credited:number}[]} one per group
    */
   /** `amounts` moved so none is above its `caps`, keeping the total where it fits. */
-  function within(amounts, caps) {
-    const cents = amounts.map((a) => Math.round(a * 100));
-    const room = caps.map((c, i) => Math.round(c * 100) - cents[i]);
+  function within(amounts, caps, unit) {
+    const u = unit === 1000 ? 1000 : 100;
+    const cents = amounts.map((a) => Math.round(a * u));
+    const room = caps.map((c, i) => Math.round(c * u) - cents[i]);
     let spare = 0;
     for (let i = 0; i < cents.length; i++) {
       if (room[i] < 0 && cents[i] > 0) { const over = Math.min(-room[i], cents[i]); cents[i] -= over; spare += over; room[i] += over; }
@@ -47,10 +48,13 @@
     // Paid more than the whole price: what is left stays on the last part, as
     // it always has, rather than vanishing.
     if (spare > 0) cents[cents.length - 1] += spare;
-    return cents.map((c) => c / 100);
+    return cents.map((c) => c / u);
   }
 
-  function splitMoney({ price = 0, paid = 0, credited = 0, costs = [] } = {}) {
+  function splitMoney({ price = 0, paid = 0, credited = 0, costs = [], digits = 2 } = {}) {
+    // Shared in the job's own unit (#3136 review): the fils of a job worked to three digits (its
+    // `moneyDigits`, lib/tax.js orderDigits), else cents, exactly as before.
+    const unit = digits === 3 ? 1000 : 100;
     const weights = costs.map((c) => Math.max(0, +c || 0));
     const total = weights.reduce((s, c) => s + c, 0);
     const n = weights.length;
@@ -61,7 +65,7 @@
     const fracs = weights.map((w) => (even ? 1 / n : w / total));
 
     const share = (whole) => {
-      const cents = Math.round((+whole || 0) * 100);
+      const cents = Math.round((+whole || 0) * unit);
       const sign = cents < 0 ? -1 : 1;
       const abs = Math.abs(cents);
       const exact = fracs.map((f) => abs * f);
@@ -72,7 +76,7 @@
       for (let k = 0; left > 0 && order.length; k = (k + 1) % order.length, left -= 1) {
         out[order[k].i] += 1;
       }
-      return out.map((c) => (sign * c) / 100);
+      return out.map((c) => (sign * c) / unit);
     };
 
     const prices = share(price);
@@ -82,7 +86,7 @@
     // The excess moves, cent by cent, to the parts that still have room.
     // Only against a price: the deposit migration shares a payment with
     // `price: 0`, weighting by the children's own prices instead.
-    const paids = (+price || 0) > 0 ? within(share(paid), prices) : share(paid);
+    const paids = (+price || 0) > 0 ? within(share(paid), prices, unit) : share(paid);
     const credits = share(credited);
     return weights.map((_, i) => ({ price: prices[i], paidAmount: paids[i], credited: credits[i] }));
   }

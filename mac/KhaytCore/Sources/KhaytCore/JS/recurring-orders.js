@@ -183,11 +183,17 @@
    * The template's own `currency`, when it has one, was carried already.
    */
   function stampCurrency(job, settings, clients) {
-    if (job.currency) return;
     const base = (settings && settings.currency) || 'SAR';
-    const client = job.clientId ? arrayOf(clients).find(x => x && x.id === job.clientId) : null;
-    const cur = (client && client.currency) || base;
-    if (cur !== base) job.currency = cur;
+    if (!job.currency) {
+      const client = job.clientId ? arrayOf(clients).find(x => x && x.id === job.clientId) : null;
+      const cur = (client && client.currency) || base;
+      if (cur !== base) job.currency = cur;
+    }
+    // The new job's digits, frozen now (#3136 review, as lib/order-new.js newOrder): three when its
+    // currency and the shop's both have three.
+    const T = typeof globalThis !== 'undefined' ? globalThis.KhaytTax : undefined;
+    if (job.moneyDigits == null && T && typeof T.currencyDigits === 'function'
+      && T.currencyDigits(job.currency || base) === 3 && T.currencyDigits(base) === 3) job.moneyDigits = 3;
   }
 
   /** `srv`-style hex from the bytes the caller supplies, as `lib/order-new.js` writes it. */
