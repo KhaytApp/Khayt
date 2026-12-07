@@ -33,7 +33,11 @@ extension Shop {
     func refreshPortalQuestions() {
         guard let build = source.build else { portalQuestions = []; return }
         let file = PortalQuestions.load(beside: build.storeURL)
-        let handled = file.entries.filter { portalKeyOnJob(jobId: $0.jobId, key: $0.key) }
+        // Not one this Mac is answering right now: its own write noted it, and
+        // the answer removes it (#3099 re-check: no false "answered elsewhere").
+        let handled = file.entries.filter {
+            !portalAnswering.contains($0.id) && portalKeyOnJob(jobId: $0.jobId, key: $0.key)
+        }
         guard !handled.isEmpty else { portalQuestions = file.entries; return }
         var next = file
         for e in handled { next = PortalQuestions.removing(next, id: e.id) }
@@ -88,8 +92,9 @@ extension Shop {
     /// `PortalPaymentQuestion.noteSame`, the lib's notePortalPaymentSame);
     /// NO money is added. Not on Edit ▸ Undo, like every portal note: the way
     /// back is the inspector's "Undo portal deposit", which offers an owner's
-    /// matched note (`undoablePortalDeposit`) and takes it off, so the payment
-    /// is asked about again.
+    /// matched note (`undoablePortalDeposit`), takes it off and HOLDS the
+    /// question again first: without the hold, the next look would record the
+    /// payment (lib vector 6), the opposite of "undo my Same".
     ///
     /// The figure the owner agreed to is checked AGAIN inside the write,
     /// against the job on disk (#3099 review): a payment typed in or synced
@@ -110,16 +115,18 @@ extension Shop {
         let now = StoreWriter.iso(Date())
         let done = words.callIt("portalq.same_done", ["amount": .string(Money.text(entry.amount, entry.currency)),
                                                       "day": .string(String((entry.recordedOn ?? entry.day).prefix(10)))])
-        // Off the sidecar BEFORE the write, so the reload after it does not
-        // find the question answered and say "answered on another device";
-        // put back if the write does not happen (#3099 review).
-        let before = PortalQuestions.load(beside: build.storeURL)
-        let without = PortalQuestions.removing(before, id: entry.id)
-        if without != before { try? PortalQuestions.save(without, beside: build.storeURL) }
+        // The question STAYS on disk until the note is written (#3099
+        // re-check): while it is held, neither a timer look during the write
+        // nor the next launch after a crash records the payment. The reload
+        // after the write skips it (`portalAnswering`), and it is removed
+        // only once the note is in the book.
         var refused: String?
         var movedTo: (paid: Double, currency: String, recordedOn: String?)?
         let wrote = await writeToOneOrder(entry.jobId, named: words.callIt("portalq.same"),
                                           as: .person("invoicing", "edit"), undoable: false) { order, _, root in
+            #if DEBUG
+            self.portalSameDuringWriteForTests?()
+            #endif
             let settings = Self.settings(root), clients = Self.rows(root, "clients")
             // The figure on disk, to the currency's minor unit, against the one agreed to.
             let code = PortalPaymentQuestion.jobCurrency(order, settings: settings, clients: clients)
@@ -149,7 +156,7 @@ extension Shop {
                 again.paidNowCurrency = moved.currency
                 again.recordedOn = moved.recordedOn ?? again.recordedOn
             }
-            let file = PortalQuestions.holding(PortalQuestions.replacing(PortalQuestions.load(beside: build.storeURL), again), again)
+            let file = PortalQuestions.replacing(PortalQuestions.load(beside: build.storeURL), again)
             if (try? PortalQuestions.save(file, beside: build.storeURL)) != nil { portalQuestions = file.entries }
             if refused != nil || movedTo != nil { moveProblem = nil }
             if movedTo != nil {
@@ -157,8 +164,10 @@ extension Shop {
             }
             return refused == "not_paid" ? words.callIt("portalq.not_paid") : (moveProblem ?? words.callIt("portalq.not_recorded"))
         }
-        moveNotices = []
-        portalQuestions = PortalQuestions.load(beside: build.storeURL).entries
+        // Noted: the question goes now, and only now.
+        let file = PortalQuestions.removing(PortalQuestions.load(beside: build.storeURL), id: entry.id)
+        do { try PortalQuestions.save(file, beside: build.storeURL) } catch { moveProblem = self.said(error) }
+        portalQuestions = file.entries
         if portalQuestions.isEmpty { reviewingPortalQuestions = false }
         if refused == "already" { return words.callIt("portalq.already") }
         return done
@@ -168,7 +177,7 @@ extension Shop {
     /// merely missing from the decoded list (which drops rows it cannot read)
     /// and never on a book that did not load (#3099 review).
     func portalQuestionJobGone(_ entry: PortalQuestions.Entry) -> Bool {
-        guard source.build != nil, !orderRows.isEmpty else { return false }
+        guard source.build != nil, lastLoadReadBook else { return false }
         return portalRecord(entry.jobId) == nil
     }
 

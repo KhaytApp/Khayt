@@ -161,7 +161,7 @@ public enum PortalPaymentQuestion {
     public static func number(_ v: JSONValue?) -> Double? { jsNumber(v) }
 
     /// `String(n)` for the numbers a key can hold.
-    static func jsNumberString(_ n: Double) -> String {
+    public static func jsNumberString(_ n: Double) -> String {
         n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(n)
     }
 
