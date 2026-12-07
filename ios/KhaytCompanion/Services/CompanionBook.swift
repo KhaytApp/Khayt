@@ -114,8 +114,9 @@ struct CompanionBook {
                 return "This phone has not been given the shop's book yet. Pair with the Mac, "
                      + "which is what fills it the first time."
             case .busy:
-                return "The book was being changed on this phone while changes arrived. "
-                     + "They will be folded in on the next sync."
+                // Both ways: changes arriving, and this phone's own going out
+                // (#3127). In the person's language (review of #3127).
+                return L10n.tr("sync.busy")
             case .baseRevsUnreadable:
                 return "This phone cannot read its notes of what each unsent change was made from, "
                      + "so nothing is sent or folded until it can. Your changes are still here."

@@ -2018,6 +2018,7 @@
 "milestones.remove.warn" = "Bu parça için %@ tarihinde proforma gönderildi. Müşteri yine de ödeyebilir. Yine de kaldırılsın mı?";
 "milestones.remove.confirm" = "Kaldır";
 "sync.notes_recovered" = "Bu iPhone eşzamanlama notlarını okuyamadı; bu yüzden gönderilmemiş değişiklikleriniz (%d) sahibinin Mac’te denetlemesini bekliyor. Hiçbir şey kaybolmaz.";
+"sync.busy" = "Bu iPhone eşzamanlarken hâlâ bir değişikliği kaydediyordu. Hiçbir şey kaybolmaz: bir sonraki eşzamanlamada yeniden dener.";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "Bu Mac telefonları yalnızca sayıyla eşleştirir. Buradaki sayının Mac’tekiyle aynı olduğunu kontrol edin.";

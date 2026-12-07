@@ -2018,6 +2018,7 @@
 "milestones.remove.warn" = "A proforma for this part went out on %@. The customer may still pay it. Remove anyway?";
 "milestones.remove.confirm" = "Remove";
 "sync.notes_recovered" = "This phone couldn't read its sync notes, so your unsent changes (%d) are waiting for the owner to check on the Mac. Nothing is lost.";
+"sync.busy" = "This phone was still saving a change while it synced. Nothing is lost: it tries again at the next sync.";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "This Mac pairs phones by number only. Check that the number here matches the one on the Mac.";

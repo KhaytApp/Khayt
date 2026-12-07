@@ -2018,6 +2018,7 @@
 "milestones.remove.warn" = "Für diesen Teil wurde am %@ eine Proforma verschickt. Der Kunde zahlt sie vielleicht noch. Trotzdem entfernen?";
 "milestones.remove.confirm" = "Entfernen";
 "sync.notes_recovered" = "Dieses iPhone konnte seine Sync-Notizen nicht lesen. Deine nicht gesendeten Änderungen (%d) warten deshalb darauf, dass der Inhaber sie am Mac prüft. Es geht nichts verloren.";
+"sync.busy" = "Dieses iPhone hat beim Synchronisieren noch eine Änderung gespeichert. Es geht nichts verloren: Beim nächsten Sync wird es erneut versucht.";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "Dieser Mac koppelt Telefone nur per Zahl. Prüfe, ob die Zahl hier mit der auf dem Mac übereinstimmt.";
