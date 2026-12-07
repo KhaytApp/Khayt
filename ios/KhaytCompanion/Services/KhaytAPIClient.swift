@@ -3980,6 +3980,7 @@ final class KhaytAPIClient: ObservableObject {
             req.setValue(h.time, forHTTPHeaderField: "x-khayt-time")
             req.setValue(h.nonce, forHTTPHeaderField: "x-khayt-nonce")
             req.setValue(h.mac, forHTTPHeaderField: "x-khayt-mac")
+            if let hash = DeviceKey.contentHash(body) { req.setValue(hash, forHTTPHeaderField: DeviceKey.contentHashHeader) }
         }
 
         do {
