@@ -2779,8 +2779,30 @@ public actor KhaytEngine {
         // The PROFILE is still `lib/tax.js` — eight bundled modules read it, so
         // it has not moved — but which orders are invoices, and whose name goes
         // on each row, is `KhaytCore.AccountingRows` now.
-        let profile: JSONValue = (try? runtime.call2(
-            "KhaytTax.profileFromSettings(ARG0)", [.object(settings)], as: JSONValue.self)) ?? .null
+        //
+        // Each JOB is read in the tax its invoice was issued with
+        // (`lib/accounting-rows.js` taxOf → `KhaytTax.profileForOrder`, #3120):
+        // `issued[i]` is `KhaytTax.issuedProfile` of order i's stamp, null when
+        // it has none or it is not usable — then the shop's profile, as before.
+        // In the same crossing that fetched the shop's.
+        struct Profiles: Decodable { let shop: JSONValue; let issued: [JSONValue] }
+        let profiles = try? runtime.call2(#"""
+            (function (s, rows) {
+              var T = KhaytTax;
+              return {
+                shop: T.profileFromSettings(s),
+                issued: rows.map(function (o) {
+                  var p = o && typeof o === 'object' && typeof T.issuedProfile === 'function'
+                    ? T.issuedProfile(o.invoiceTax) : null;
+                  return p || null;
+                }),
+              };
+            })(ARG0, ARG1)
+            """#, [.object(settings), .array(orders)], as: Profiles.self)
+        let profile: JSONValue = profiles?.shop ?? .null
+        let jobTax: [AccountingRows.Tax?]? = profiles.map { p in
+            p.issued.map { $0 == .null ? nil : AccountingRows.tax(profile: $0) }
+        }
 
         // ── WHOSE NAME GOES ON THE ROW ────────────────────────────────────
         //
@@ -2853,6 +2875,7 @@ public actor KhaytEngine {
         let rows = AccountingRows.invoiceRows(
             orders: orders, settings: settings, clients: clients,
             tax: AccountingRows.tax(profile: profile),
+            jobTax: jobTax,
             currencyOf: money.map { m in
                 { order in
                     guard case .object(let o) = order, let id = o["id"],
@@ -10225,12 +10248,70 @@ public actor KhaytEngine {
         public let total: Double
         /// True when the tax is added on top rather than already inside.
         public let addsTax: Bool
+        /// Asked for with `issued: true`, and the job's invoice carries a usable
+        /// stamp (`order.invoiceTax`, #3120): what the issued invoice is drawn
+        /// with instead of today's settings. Nil draws live, as before.
+        public let issued: Issued?
+
+        /// An issued invoice, as issued — `KhaytInvoiceDocument.issuedSettings`:
+        /// the stamped tax profile (as `tax`), VAT number (`vat`) and seller
+        /// name and address keys laid over the live settings. Carried as the
+        /// DIFFERENCE from the settings sent, so the logo is not sent back.
+        public struct Issued: Decodable, Sendable, Equatable {
+            /// Keys whose value the issued settings change or add.
+            public let set: [String: JSONValue]
+            /// Keys the issued settings take out (today's seller keys).
+            public let removed: [String]
+            /// The seller's name in the language asked for, from the issued settings.
+            public let sellerName: String
+            /// The job's price split in the issued tax (`computeTax`).
+            public let subtotal: Double
+            public let taxTotal: Double
+            public let total: Double
+            /// The issued profile's rates added up, and its mode.
+            public let rate: Double
+            public let mode: String
+
+            /// The settings the issued invoice is drawn with, from the live ones.
+            public func settings(over live: [String: JSONValue]) -> [String: JSONValue] {
+                var out = live
+                for k in removed { out[k] = nil }
+                for (k, v) in set { out[k] = v }
+                return out
+            }
+        }
     }
 
-    public func invoiceSummary(order: JSONValue, settings: [String: JSONValue]) throws -> InvoiceSummary {
-        try runtime.call2(
-            "KhaytInvoiceDocument.invoiceSummary(ARG0, KhaytTax.profileFromSettings(ARG1))",
-            [order, .object(settings)], as: InvoiceSummary.self)
+    /// The lines under an invoice's table. `issued`: the job's invoice is
+    /// drawn as issued (`KhaytInvoiceDocument.issuedSettings`, #3120) — a
+    /// tax invoice; a proforma is not issued and passes false. `language`
+    /// resolves the issued seller's name, as `shopText("biz")` does.
+    public func invoiceSummary(order: JSONValue, settings: [String: JSONValue],
+                               issued: Bool = false, language: String = "en") throws -> InvoiceSummary {
+        try runtime.call2(#"""
+            (function (o, s, asIssued, lang) {
+              var D = KhaytInvoiceDocument, T = KhaytTax;
+              var S = asIssued && typeof D.issuedSettings === 'function' ? D.issuedSettings(o, s) : s;
+              var p = T.profileFromSettings(S);
+              var out = D.invoiceSummary(o, p);
+              if (S !== s) {
+                var set = {}, removed = [], has = Object.prototype.hasOwnProperty;
+                Object.keys(S).forEach(function (k) { if (!has.call(s, k) || S[k] !== s[k]) set[k] = S[k]; });
+                Object.keys(s).forEach(function (k) { if (!has.call(S, k)) removed.push(k); });
+                var t = T.computeTax(+(o && o.price) || 0, p);
+                var L = globalThis.KhaytContentLanguages;
+                out.issued = {
+                  set: set, removed: removed,
+                  sellerName: String((L && typeof L.read === 'function' ? L.read(S, 'biz', lang, S) : (S.bizEn || S.bizAr)) || ''),
+                  subtotal: t.subtotal, taxTotal: t.taxTotal, total: t.total,
+                  rate: (p.rates || []).reduce(function (sum, r) { return sum + r.percent; }, 0),
+                  mode: p.mode,
+                };
+              }
+              return out;
+            })(ARG0, ARG1, ARG2, ARG3)
+            """#,
+            [order, .object(settings), .bool(issued), .string(language)], as: InvoiceSummary.self)
     }
 
     /// The invoice, as HTML.
@@ -14219,12 +14300,15 @@ public actor KhaytEngine {
               for (var i = 0; i < rows.length; i++) {
                 var o = rows[i];
                 if (!o || !o.id) continue;
-                var split = T.computeTax(+o.price || 0, profile);
+                // The job's own tax: its invoice's stamp (#3120), else the
+                // shop's — the profile `billed` (orderGrossRaw) already reads.
+                var own = typeof T.profileForOrder === 'function' ? T.profileForOrder(o, ctx.settings || {}) : profile;
+                var split = T.computeTax(+o.price || 0, own);
                 var kept = Math.max(0, (+o.price || 0) - M.orderCreditedRaw(o));
                 out[o.id] = {
                   billed: M.orderGrossRaw(o, ctx), net: split.subtotal,
                   tax: split.taxTotal, owed: M.orderOwedRaw(o, ctx), due: M.orderDueRaw(o, ctx),
-                  earned: T.netOfTax(kept, profile),
+                  earned: T.netOfTax(kept, own),
                   // The job's cost, SHOP currency: the shared jobCost once it
                   // is in lib (#2581), else the same sum of what a job holds
                   // today (parts' baseCost, components, overhead).

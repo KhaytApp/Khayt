@@ -31,7 +31,9 @@ enum Invoice {
         guard let engine = shop.engine else { return nil }
         // The tax split, by the shop's own rule. A shop with no tax
         // registration has nothing to split: the whole price is what it keeps,
-        // and the document prints no tax line.
+        // and the document prints no tax line. Today's settings throughout:
+        // an issued invoice's own (its stamped tax and seller) replace them in
+        // `document`, through `asIssued`.
         let money = await shop.taxSplit(job.price)
         let row = shop.orderRow(job.id) ?? .object([:])
         // THE MOMENT, not the day. ZATCA's tag 3 is the invoice's date AND
@@ -100,9 +102,66 @@ enum Invoice {
         var milestone: Milestone? = nil
     }
 
+    /// An ISSUED invoice is drawn as issued (#3120): the tax profile, the VAT
+    /// number and the seller's name and address stamped on the job when its
+    /// number was given (`order.invoiceTax`), laid over today's settings by
+    /// `KhaytInvoiceDocument.issuedSettings` — so a reprint after the shop
+    /// changed its rate, its mode, its VAT number or its name says what the
+    /// customer's copy says. Everything downstream (the split, the rate, the
+    /// seller block, the ZATCA readiness and QR, the summary, the html) reads
+    /// the paper this returns. A proforma is not issued, and a job with no
+    /// usable stamp (issued before stamps, or synced garbage) draws live.
+    ///
+    /// Also hands back the summary lines, worked out in the same crossing.
+    static func asIssued(_ paper: Ingredients, engine: KhaytEngine)
+        async -> (paper: Ingredients, summary: KhaytEngine.InvoiceSummary?) {
+        let summary = try? await engine.invoiceSummary(
+            order: paper.row, settings: paper.settings,
+            issued: !paper.proforma, language: paper.language)
+        guard let issued = summary?.issued else { return (paper, summary) }
+        var drawn = paper
+        let settings = issued.settings(over: paper.settings)
+        drawn.settings = settings
+        drawn.sellerName = issued.sellerName
+        drawn.sellerAddress = ShopFields.value("addr", settings)
+        drawn.sellerFields = ShopFields.document(settings)
+        drawn.subtotal = issued.subtotal
+        drawn.taxTotal = issued.taxTotal
+        drawn.vatRate = issued.rate
+        return (drawn, summary)
+    }
+
+    /// The job card's "Shop keeps" and tax lines (OrderInspector, JobPage):
+    /// the split the invoice was ISSUED with when the job carries a usable
+    /// stamp, so the card, a reprint and what is owed (`figures.due`, which
+    /// the shared money rules already read stamp-first) never disagree after
+    /// the shop changes its rate. Today's split otherwise, and none for an
+    /// unregistered shop's unstamped job, as before. Through `asIssued`, so
+    /// it is the same engine call the invoice makes, not another one.
+    static func cardSplit(for job: Order, shop: Shop) async -> TaxSplit? {
+        let live = await shop.taxSplit(job.price)
+        guard let engine = shop.engine, let row = shop.orderRow(job.id) else { return live }
+        let paper = Ingredients(
+            row: row, settings: shop.settingsDict, clients: [], currencies: [:],
+            language: shop.words.language, sellerName: shop.shopName, sellerAddress: "",
+            sellerFields: [:], price: job.price,
+            subtotal: live?.subtotal ?? job.price, taxTotal: live?.taxTotal ?? 0,
+            vatRate: 0, timestamp: job.date)
+        let (drawn, summary) = await asIssued(paper, engine: engine)
+        guard summary?.issued != nil else { return live }
+        return TaxSplit(subtotal: drawn.subtotal, taxTotal: drawn.taxTotal)
+    }
+
     /// The document itself.
-    static func document(_ paper: Ingredients, engine: KhaytEngine,
+    static func document(_ given: Ingredients, engine: KhaytEngine,
                          words: Words) async -> InvoiceDocument? {
+        // The lines under the table, by the shared rule: the Subtotal row is
+        // the ITEMS, so Subtotal + Rush + Shipping − Discount is the total
+        // printed under them. This printed the whole price there, and a 280
+        // job of 225 goods, 25 rush and 30 shipping read Subtotal 280.
+        // Asked first, because the same answer says whether the invoice is
+        // drawn as issued (`asIssued`), and every line below reads that paper.
+        let (paper, summary) = await asIssued(given, engine: engine)
         // The QR, when the shop is registered AND every required field is
         // there. A refusal is passed to the document so it can say WHICH field
         // is missing, rather than printing an empty box.
@@ -140,11 +199,6 @@ enum Invoice {
             }
         }
 
-        // The lines under the table, by the shared rule: the Subtotal row is
-        // the ITEMS, so Subtotal + Rush + Shipping − Discount is the total
-        // printed under them. This printed the whole price there, and a 280
-        // job of 225 goods, 25 rush and 30 shipping read Subtotal 280.
-        let summary = try? await engine.invoiceSummary(order: paper.row, settings: paper.settings)
         var money: [String: JSONValue] = [
             "qrSvg": .string(qrSvg),
             "qrProblem": qrProblem.map(JSONValue.string) ?? .null,

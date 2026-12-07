@@ -2833,10 +2833,14 @@ extension Shop {
                 // no second number. Written into the before-copy here, so the
                 // field-by-field undo sees no change on these fields — the
                 // buyer and kind stamped with the number included, or an undo
-                // would drop them and nothing would stamp them again.
+                // would drop them and nothing would stamp them again. The same
+                // for `invoiceTax`, the tax and seller the invoice was issued
+                // with (lib/invoice-document.js stampInvoiceTax, #3120): an undo
+                // that dropped it would leave a numbered job with no stamp, and
+                // what it owes would follow the live rate from then on.
                 if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
                    case .object(var before) = ordersAsFound[at] {
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType"] where o[key] != nil {
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax"] where o[key] != nil {
                         before[key] = o[key]
                     }
                     ordersAsFound[at] = .object(before)

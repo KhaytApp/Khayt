@@ -145,7 +145,7 @@ struct JobPage: View {
                 .padding(Metric.screen)
             }
         }
-        .task(id: job.id) { split = await shop.taxSplit(job.price) }
+        .task(id: job.id) { split = await Invoice.cardSplit(for: job, shop: shop) }
         .task(id: job.id + "|" + job.status) { timeline = await shop.timeline(job.id) }
     }
 

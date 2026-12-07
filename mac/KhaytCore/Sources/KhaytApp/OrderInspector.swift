@@ -17,7 +17,7 @@ struct OrderInspector: View {
         Group {
             if let job = shop.selected {
                 JobDetail(job: job, shop: shop, split: split)
-                    .task(id: job.id) { split = await shop.taxSplit(job.price) }
+                    .task(id: job.id) { split = await Invoice.cardSplit(for: job, shop: shop) }
             } else {
                 EmptyHere(title: shop.words.callIt("mac.no_job"), message: shop.words.callIt("mac.no_job_hint"), mark: .jobs)
             }
