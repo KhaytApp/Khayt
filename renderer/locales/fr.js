@@ -3086,6 +3086,7 @@
   "mach.downtime_badge": "Temps d'arrêt planifié",
   "cn.reversal_of": "Annulation de la facture",
   "cn.original_date": "Date originale",
+  "cn.net_amount": "Montant hors TVA",
   "cn.reprinted_current": "Réimprimé avec les informations actuelles : cet avoir a été émis avant que Khayt n’en conserve une copie telle qu’émise.",
   "exp.recurring": "Récurrent",
   "exp.recurring_monthly": "Mensuel",

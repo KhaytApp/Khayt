@@ -3087,6 +3087,7 @@
   "mach.downtime_badge": "Downtime scheduled",
   "cn.reversal_of": "Reversal of Invoice",
   "cn.original_date": "Original date",
+  "cn.net_amount": "Amount excluding VAT",
   "cn.reprinted_current": "Reprinted from current details: this note was issued before Khayt kept a copy of it as issued.",
   "exp.recurring": "Recurring",
   "exp.recurring_monthly": "Monthly",
