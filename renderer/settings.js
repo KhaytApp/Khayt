@@ -4792,6 +4792,7 @@ function renderLanApiSettings() {
           <button class="btn ghost small" id="btnGenWebhookToken" title="Generate random token" aria-label="Generate random token"><span aria-hidden="true">🎲</span></button>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_token_hint">Used to authenticate printer webhook calls</div>
+        <div id="lanWhShort" role="status" style="font-size:11px;color:var(--warning, #b45309);margin-top:4px;" hidden></div>
       </div>
     </div>
     <div class="inline-pair lan-dev${devOnly(!!(lan.sallaWebhookSecret || lan.zidWebhookSecret))}" style="margin-top:10px;">
@@ -4890,6 +4891,15 @@ function renderLanApiSettings() {
     el.querySelector('#lanStatusRow').textContent = '⚫ Server stopped';
     el.querySelector('#lanQrWrap').style.display = 'none';
   });
+
+  // A saved token under the minimum is still accepted (the printer keeps working), but said, so the owner
+  // lengthens it: a right token of 16+ passes a lockout, a shorter one does not (#3103 review).
+  window.hubAPI?.lanWebhookTokenState?.().then((st) => {
+    const note = el.querySelector('#lanWhShort');
+    if (!note || !st || !st.short) return;
+    note.textContent = t('lan.wh_token_short', { n: st.min });
+    note.hidden = false;
+  }).catch(() => { /* no note */ });
 
   el.querySelector('#btnGenWebhookToken')?.addEventListener('click', () => {
     const arr = new Uint8Array(16);
@@ -6345,13 +6355,20 @@ function saveLanApiSettingsFromForm({ restartServer = false } = {}) {
   const pinRefused = !!typedPin && typeof KhaytLanAuth !== 'undefined' && KhaytLanAuth.pinTooShort(typedPin)
     && typedPin !== String(secretInputValue(prev.pin) || '');
   if (pinRefused && restartServer) toast(t('lan.pin_min', { n: KhaytLanAuth.MIN_LAN_PIN }), 'error', 8000);
+  // A NEW printer webhook token under the shared minimum is not saved (lib/lan-auth.js MIN_WEBHOOK_TOKEN):
+  // the old one stays and the toast says why. A saved short one is left alone (the note asks for longer).
+  const whEl = section.querySelector('#lan_wh_token');
+  const typedWh = String(whEl?.value || '').trim();
+  const whMin = (typeof KhaytLanAuth !== 'undefined' && KhaytLanAuth.MIN_WEBHOOK_TOKEN) || 16;
+  const whRefused = !!typedWh && typedWh.length < whMin && typedWh !== String(secretInputValue(prev.webhookToken) || '');
+  if (whRefused && restartServer) toast(t('lan.wh_token_min', { n: whMin }), 'error', 8000);
   settings.lanApi = {
     ...prev,
     enabled: section.querySelector('#lan_enabled')?.checked ?? prev.enabled,
     port: parseInt(section.querySelector('#lan_port')?.value, 10) || 3219,
     pin: pinRefused ? prev.pin : secretInputSave(prev.pin, pinEl?.value),
     intakePin: secretInputSave(prev.intakePin, section.querySelector('#lan_intake_pin')?.value),
-    webhookToken: secretInputSave(prev.webhookToken, section.querySelector('#lan_wh_token')?.value),
+    webhookToken: whRefused ? prev.webhookToken : secretInputSave(prev.webhookToken, whEl?.value),
     sallaWebhookSecret: secretInputSave(prev.sallaWebhookSecret, section.querySelector('#lan_salla_secret')?.value),
     zidWebhookSecret: secretInputSave(prev.zidWebhookSecret, section.querySelector('#lan_zid_secret')?.value),
     tunnelEnabled: !!section.querySelector('#lan_tunnel_enabled')?.checked,
