@@ -225,7 +225,7 @@ extension Shop {
                             engine: KhaytEngine, now: Date, noteId: String,
                             nothing: String, gone: String,
                             issued: [String: String]? = nil, language: String = "en",
-                            republish: Flag? = nil)
+                            republish: Flag? = nil, year: Int? = nil)
         async throws -> (undo: [ChangedRecord], note: JSONValue?) {
         let orders = rows(root, "printLog")
         guard let target = orders.first(where: { recordId($0) == id }) else {
@@ -233,13 +233,36 @@ extension Shop {
         }
         // The settings ON DISK, as the write sees them: the title and the
         // second language are decided from what the book says now.
+        // NUMBERED (#3075): the next CN-{year}-{seq4} from the shop's counter,
+        // past every number already in the book (two computers offline).
+        let shopYear = year ?? Calendar.book.component(.year, from: now)
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
-                                              issued: issued, settings: settings(root), language: language)
+                                              issued: issued, settings: settings(root), language: language,
+                                              counter: creditCounter(root), year: shopYear, book: orders)
         guard out.ok else { throw MoveRefused(sentence: nothing) }
         if out.republish == true { republish?.on = true }
         var undo: [ChangedRecord] = []
         write(&root, "printLog", changed: [out.order], before: orders, into: &undo)
+        // The counter is written OUTSIDE the undo: Edit ▸ Undo takes the note
+        // back but never its number, which may already be on a customer's paper.
+        keepCreditCounter(&root, out.counter)
         return (undo, out.note)
+    }
+
+    /// The shop's credit-note counter as the book holds it (`cnNumNext`, `cnNumYear`).
+    nonisolated static func creditCounter(_ root: [String: JSONValue]) -> [String: JSONValue] {
+        var c: [String: JSONValue] = [:]
+        let s = settings(root)
+        for key in ["cnNumNext", "cnNumYear"] { if let v = s[key] { c[key] = v } }
+        return c
+    }
+
+    /// The counter a rule moved, back into the book's settings. Nil: untouched.
+    nonisolated static func keepCreditCounter(_ root: inout [String: JSONValue], _ counter: JSONValue?) {
+        guard case .object(let c)? = counter else { return }
+        var s = settings(root)
+        for key in ["cnNumNext", "cnNumYear"] { if let v = c[key] { s[key] = v } }
+        root["settings"] = .object(s)
     }
 
     /// The day a stored credit note was ISSUED (`issuedAt`, YYYY-MM-DD): what
@@ -293,7 +316,16 @@ extension Shop {
     /// Build the credit note's document and open it. `reprint`: "Print
     /// again", so a note issued before snapshots says it is printed from
     /// current details (#2977). A note WITH one prints what it said then.
-    func showCreditNote(_ id: Order.ID, note: JSONValue, reprint: Bool = false) async {
+    func showCreditNote(_ id: Order.ID, note given: JSONValue, reprint: Bool = false) async {
+        // A CARRIED note (a split's share) takes its number at its first print
+        // (`ensureCreditNoteNumber`, #3075), written with the shop's counter;
+        // any other note is printed as it is.
+        let noteId = Self.asObject(given).flatMap { Self.plainString($0["id"]) } ?? ""
+        var note = given
+        if case .object(let n) = given, n["carried"] == .bool(true), Self.plainString(n["number"]) == nil,
+           let numbered = await numberCarriedCreditNote(id, noteId: noteId) {
+            note = numbered
+        }
         guard let engine, let row = orderRow(id), let job = orders.first(where: { $0.id == id }),
               let c = await creditNoteContext(id) else { return }
         guard let doc = try? await engine.creditNoteHtml(
@@ -303,7 +335,98 @@ extension Shop {
             clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint) else {
             moveProblem = words.callIt("mac.no_document"); return
         }
-        creditPaper = CreditPaperRequest(document: doc, number: "CN-" + job.id, project: job.project)
+        creditPaper = CreditPaperRequest(document: doc, number: CreditNotes.number(jobId: job.id, note: note),
+                                         project: job.project, jobId: id, noteId: noteId)
+    }
+
+    /// Number a carried credit note in the book (`ensureCreditNoteNumber`),
+    /// keeping the counter. → the note as numbered; nil when it could not be.
+    func numberCarriedCreditNote(_ id: Order.ID, noteId: String) async -> JSONValue? {
+        guard let build = source.build, !noteId.isEmpty else { return nil }
+        let year = Calendar.book.component(.year, from: Date())
+        let numbered: JSONValue?
+        do {
+            // lock: system — a number the tax sequence owes a paper about to be printed.
+            // Off the main actor: the rule is native now, so nothing in it awaits.
+            numbered = try await StoreWriter.updateOffMain(build) { root -> JSONValue? in
+                let orders = Self.rows(root, "printLog")
+                guard let target = orders.first(where: { Self.recordId($0) == id }) else { return nil }
+                // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
+                let out = CreditNotes.ensure(order: target, noteId: noteId, counter: Self.creditCounter(root),
+                                             year: year, book: orders)
+                guard out.ok, out.counter != nil, case .object(let job) = out.order else { return nil }
+                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
+                Self.keepCreditCounter(&root, out.counter)
+                return Self.creditNote(in: out.order, id: noteId)
+            }
+            await load(source)
+        } catch {
+            moveProblem = self.said(error)
+            return nil
+        }
+        return numbered
+    }
+
+    /// "New number" for one credit note two computers both issued
+    /// (`renumberCreditNote`, #3075). Refused for a note that has left the
+    /// shop; the owner corrects that one with a new credit note instead. No
+    /// undo: taking it back would free a number for reuse. → the new number.
+    func renumberCreditNote(_ id: Order.ID, noteId: String) async -> String? {
+        guard canMoveJobs, permitted("invoicing", "edit"), let build = source.build,
+              !noteId.isEmpty else { return nil }
+        let thisYear = Calendar.book.component(.year, from: Date())
+        let given: String?
+        do {
+            // Off the main actor: the rule is native now, so nothing in it awaits.
+            given = try await StoreWriter.updateOffMain(build) { root -> String? in
+                let orders = Self.rows(root, "printLog")
+                guard let target = orders.first(where: { Self.recordId($0) == id }) else { return nil }
+                // Native (KhaytCore `CreditNotes`): no engine hop, the same rule.
+                let out = CreditNotes.renumber(order: target, noteId: noteId, counter: Self.creditCounter(root),
+                                               book: orders, thisYear: thisYear)
+                guard out.ok, let number = out.number, case .object(let job) = out.order else { return nil }
+                StoreWriter.changeRecord(&root, collection: "printLog", id: id) { $0 = job }
+                Self.keepCreditCounter(&root, out.counter)
+                return number
+            }
+            await load(source)
+        } catch {
+            moveProblem = self.said(error)
+            return nil
+        }
+        return given
+    }
+
+    /// One credit note of a job, by its id.
+    nonisolated static func creditNote(in order: JSONValue, id: String) -> JSONValue? {
+        guard case .object(let o) = order, case .array(let notes)? = o["creditNotes"] else { return nil }
+        return notes.first { n in
+            if case .object(let x) = n, case .string(let nid)? = x["id"] { return nid == id }
+            return false
+        }
+    }
+
+    /// The note has LEFT the shop (saved as a PDF, shared, emailed): stamped
+    /// `printedAt` (or `sentAt`) so it is never renumbered; a duplicate is
+    /// then corrected by a new credit note (#3075). Once: a later print keeps
+    /// the first stamp.
+    func markCreditNoteOut(_ id: Order.ID, noteId: String, key: String = "printedAt") async {
+        guard let build = source.build, !noteId.isEmpty else { return }
+        let at = ISO8601DateFormatter().string(from: Date())
+        // lock: system — a fact about a paper that has gone to the customer.
+        let wrote = (try? await StoreWriter.updateRecordOffMain(build, collection: "printLog", id: id) { r in
+            guard case .array(var notes)? = r["creditNotes"] else { return false }
+            var changed = false
+            for i in notes.indices {
+                guard case .object(var n) = notes[i], n["id"] == .string(noteId), n[key] == nil else { continue }
+                n[key] = .string(at)
+                notes[i] = .object(n)
+                changed = true
+            }
+            if changed { r["creditNotes"] = .array(notes) }
+            return changed
+        }) ?? false
+        if wrote { await load(source) }
     }
 
     /// Who the credit note is FOR, as the desktop picks it
@@ -328,6 +451,9 @@ extension Shop {
         let document: InvoiceDocument
         let number: String
         let project: String
+        /// The job and the note, so saving the paper stamps it out (#3075).
+        var jobId: String = ""
+        var noteId: String = ""
     }
 
     // MARK: - What happened to a job

@@ -2010,3 +2010,4 @@
 "milestones.remove.q" = "「%@」を削除しますか？";
 "milestones.remove.warn" = "この分割のプロフォーマは %@ に送付済みです。顧客がまだ支払う可能性があります。それでも削除しますか？";
 "milestones.remove.confirm" = "削除";
+"sync.notes_recovered" = "この iPhone は同期メモを読み取れなかったため、未送信の変更（%d）はオーナーが Mac で確認するのを待っています。失われるものはありません。";

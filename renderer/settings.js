@@ -1810,6 +1810,80 @@ async function openStorefrontModal() {
  *        dealt with first and one modal cannot open over another.
  */
 /**
+ * Does this computer hold a change the cloud has not had? A record with no synced revision or a newer
+ * one (lib/sync.js), or a DELETION made after this computer last pushed its whole book (the cloud
+ * copy still has that record, so replacing this book with it would bring it back). True when it
+ * cannot tell: the safe answer, since it only decides whether to suggest replacing this book.
+ */
+function hasUnsentChanges() {
+  if (!window.KhaytSync || typeof KhaytSync.syncedRevOf !== 'function') return true;
+  const snap = buildStoreSnapshot();
+  let since = null;
+  try { since = localStorage.getItem(syncedAtKey()); } catch (e) { since = null; }
+  for (const tomb of (Array.isArray(snap.tombstones) ? snap.tombstones : [])) {
+    if (!tomb) continue;
+    if (!since || typeof tomb.deletedAt !== 'string' || tomb.deletedAt > since) return true;
+  }
+  for (const coll of Object.keys(snap)) {
+    if (coll === 'settings' || coll === 'tombstones' || coll === 'meta' || !Array.isArray(snap[coll])) continue;
+    for (const rec of snap[coll]) {
+      if (!rec || typeof rec.id !== 'string') continue;
+      const synced = KhaytSync.syncedRevOf(coll, rec.id);
+      const rev = (typeof rec.rev === 'number' && rec.rev > 0) ? rec.rev : 0;
+      if (synced === null || rev > synced) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Khayt Cloud refused this device's sign-in (401: a password reset replaces the shop's token,
+ * khayt-cloud #256). The account password only: the same email and shop, a new token, and the
+ * session keeps its data key (main: hub:cloud-retoken), so nothing on this computer is replaced and
+ * what waited is sent. A sign-in for a DIFFERENT shop is refused here, never adopted.
+ */
+function openCloudSignInAgain(c) {
+  openFormModal({
+    title: t('cloud.signin_again'),
+    saveLabel: t('cloud.signin_again'),
+    sizeLg: false,
+    bodyHtml: `
+      <p class="muted" style="font-size:12.5px;margin:0 0 12px;">${escapeHtml(t('cloud.signin_body'))}</p>
+      <label>${escapeHtml(t('cloud.email') || 'Email')}</label>
+      <input type="email" value="${escapeHtml(c.email || '')}" disabled>
+      <label style="margin-top:8px;">${escapeHtml(t('cloud.password') || 'Account password')}</label>
+      <input type="password" id="signInAgainPass" autocomplete="current-password">
+      <p id="signInAgainError" role="alert" style="color:var(--danger);font-size:12.5px;margin:10px 0 0;" hidden></p>`,
+    async onSave(modal) {
+      const say = (msg) => { const p = modal.querySelector('#signInAgainError'); p.textContent = msg; p.hidden = false; return false; };
+      const password = modal.querySelector('#signInAgainPass').value;
+      if (!password) return say(t('cloud.need_password') || 'Account password must be 8+ chars');
+      const lr = await window.hubAPI.cloudLogin({ url: c.url, email: c.email, password });
+      if (!lr || !lr.ok) return say((lr && lr.error) || t('cloud.signin_failed'));
+      if (String(lr.shopId) !== String(c.shopId)) return say(t('cloud.signin_other_shop'));
+      settings.cloud = Object.assign({}, settings.cloud, { token: lr.token, verified: !!lr.verified, role: lr.role || settings.cloud.role });
+      saveAll();
+      const rt = await window.hubAPI.cloudRetoken({ url: c.url, shopId: c.shopId, token: lr.token });
+      if (rt && rt.ok) {
+        if (window.KhaytCloudSync) await KhaytCloudSync.signedInAgain();
+        toast(t('cloud.signin_done'), 'success');
+      } else {
+        // The open session is another shop's or another cloud's: not this one to swap. Said as that.
+        if (rt && rt.error === 'different_shop') {
+          toast(t('cloud.signin_session_other'), 'error', 12000);
+        } else {
+          // No data key in this session: the new token is saved; Unlock opens the session with it.
+          if (window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) KhaytCloudSync.configure(null);
+          toast(t('cloud.signin_unlock'), 'info', 10000);
+        }
+      }
+      renderCloudSettings();
+      return true;
+    },
+  });
+}
+
+/**
  * "Unlock with your recovery key" (Figma 225:151): the key saved at sign-up opens the shop's data
  * and a new sync passphrase is set (main: hub:cloud-recover; lib/sync-crypto.js recoverWithKey). The
  * cloud copy is not touched and the same recovery key keeps working. A wrong key, a mismatch or a
@@ -2086,14 +2160,21 @@ function reportDuplicateNumbers({ force = false } = {}) {
 function openDuplicateNumbers() {
   const Doc = KhaytInvoiceDocument;
   const dups = Doc.duplicateNumbers(printLog, settings);
+  // A credit note (kind credit_note) is named as one, and is offered "New number" only when it never
+  // left the shop (not printed, not sent): a number on a customer's paper is never changed (#3075 review).
+  const action = (g, j) => {
+    if (g.kind !== 'credit_note') return `<button type="button" class="btn ghost small dupRenumber" data-id="${escapeHtml(j.id)}" data-number="${escapeHtml(g.number)}" data-year="${escapeHtml(g.year)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
+    if (j.sent) return `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dupnum.cn_out'))}</span>`;
+    return `<button type="button" class="btn ghost small dupRenumberCn" data-id="${escapeHtml(j.id)}" data-note="${escapeHtml(j.noteId)}" data-number="${escapeHtml(g.number)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
+  };
   const rows = dups.map((g) => `
       <div style="margin:10px 0;">
-        <div style="font-weight:600;font-family:var(--font-num);">${escapeHtml(g.number)}</div>
+        <div style="font-weight:600;font-family:var(--font-num);">${g.kind === 'credit_note' ? escapeHtml(t('dupnum.cn')) + ' ' : ''}${escapeHtml(g.number)}</div>
         ${g.jobs.map((j) => `
           <div style="display:flex;gap:8px;align-items:center;padding:3px 0;">
             <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(j.project || j.ref)}</span>
             <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-num);">${escapeHtml(j.date)}</span>
-            <button type="button" class="btn ghost small dupRenumber" data-id="${escapeHtml(j.id)}" data-number="${escapeHtml(g.number)}" data-year="${escapeHtml(g.year)}">${escapeHtml(t('dupnum.renumber'))}</button>
+            ${action(g, j)}
           </div>`).join('')}
       </div>`).join('');
   const overlay = appendStackedModal(`
@@ -2108,6 +2189,24 @@ function openDuplicateNumbers() {
         </div>
       </div>`);
   overlay.querySelector('#dupNumbersClose').addEventListener('click', () => overlay.remove());
+  overlay.querySelectorAll('.dupRenumberCn').forEach((btn) => btn.addEventListener('click', () => {
+    const order = printLog.find((o) => o && o.id === btn.dataset.id);
+    const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === btn.dataset.note);
+    if (!note) return;
+    const counter = { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext };
+    // Guarded: Bed Ready shares this file and has no credit notes (nor this module).
+    const Rev = typeof KhaytInvoiceReversal !== 'undefined' ? KhaytInvoiceReversal : null;
+    if (!Rev) return;
+    const r = Rev.renumberCreditNote(order, btn.dataset.note, settings, printLog);
+    if (!r.ok) { toast(t('dupnum.cn_out'), 'warning'); return; }
+    saveAll();
+    overlay.remove();
+    toast(t('dupnum.renumbered').replace(/\{old\}/g, r.old).replace('{new}', r.number), 'success', 12000, {
+      // A misclick is one Undo away: the old number back, and the counter as it was.
+      undo: () => { note.number = r.old; settings.cnNumYear = counter.cnNumYear; settings.cnNumNext = counter.cnNumNext; saveAll(); },
+    });
+    if (KhaytInvoiceDocument.duplicateNumbers(printLog, settings).length) openDuplicateNumbers();
+  }));
   overlay.querySelectorAll('.dupRenumber').forEach((btn) => btn.addEventListener('click', () => {
     const order = printLog.find((o) => o && o.id === btn.dataset.id);
     if (!order) return;
@@ -2288,7 +2387,17 @@ function cloudSyncDeps() {
     pull: () => window.hubAPI.cloudPull(),
     keepLosses: (losses) => (window.hubAPI.syncKeepLosses ? window.hubAPI.syncKeepLosses(losses) : null),
     onConflicts: (conflicts) => { reportSyncConflicts(conflicts); reportOverwrittenEdits(conflicts); reportDuplicateNumbers(); },
+    // When this computer last pushed its whole book: a deletion made after it has not reached the
+    // cloud (hasUnsentChanges). Kept on this device only, never in the book: a value in the book
+    // would be a change, and would push again.
+    onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
   };
+}
+
+/** This device's "last pushed the whole book" note, per cloud and shop. */
+function syncedAtKey() {
+  const c = settings.cloud || {};
+  return 'khayt.cloud.syncedAt.' + String(c.url || '') + '|' + String(c.shopId || '');
 }
 
 /** Turn on background auto-sync after a successful unlock. initialPull merges
@@ -2471,7 +2580,13 @@ function wireCloudSyncStatusOnce() {
     // one way out next to the badge (lib/cloud-revision-memory.js).
     const accept = document.getElementById('btnCloudAcceptRollback');
     if (accept) accept.style.display = (s === 'error' && detail && detail.code === 'CLOUD_WENT_BACKWARDS') ? '' : 'none';
-    const why = (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
+    // Khayt Cloud refused this device's sign-in (401): say so, and offer the one way back.
+    const signInAgain = s === 'error' && detail && detail.code === 'SIGN_IN_AGAIN';
+    const again = document.getElementById('btnCloudSignInAgain');
+    if (again) again.style.display = signInAgain ? '' : 'none';
+    if (signInAgain) badge.textContent = t('cloud.signin_needed');
+    const why = signInAgain ? t('cloud.signin_why')
+      : (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
       ? (t('cloud.went_backwards') || 'The cloud copy is older than one this computer has already seen, so it was not applied. If you restored the cloud on purpose, trust the older copy.')
       : (detail && detail.error)
       || (s === 'error' && window.KhaytCloudSync ? window.KhaytCloudSync.error() : '');
@@ -3298,7 +3413,7 @@ function renderCloudSettings() {
   const syncStatus = (connected && window.KhaytCloudSync) ? cloudSyncStatusLabel(KhaytCloudSync.status()) : '';
   const showUnverified = connected && c.email && c.verified === false;
   el.innerHTML = `
-    ${connected ? `<p style="font-size:12.5px;margin:0 0 8px;">${escapeHtml(t('cloud.signed_in_as') || 'Signed in as')}: <strong>${escapeHtml(c.email || c.shopId)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(c.url || '')}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${escapeHtml(syncStatus)}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${escapeHtml(t('cloud.accept_rollback') || "Trust the cloud's older copy")}</button></p>` : ''}
+    ${connected ? `<p style="font-size:12.5px;margin:0 0 8px;">${escapeHtml(t('cloud.signed_in_as') || 'Signed in as')}: <strong>${escapeHtml(c.email || c.shopId)}</strong> · <span style="color:var(--text-muted);">${escapeHtml(c.url || '')}</span> <span id="cloudSyncStatus" style="font-size:12px;margin-inline-start:6px;color:var(--text-muted);">${escapeHtml(syncStatus)}</span> <button type="button" id="btnCloudAcceptRollback" class="btn small" style="${(window.KhaytCloudSync && KhaytCloudSync.refusalCode() === 'CLOUD_WENT_BACKWARDS') ? '' : 'display:none;'}">${escapeHtml(t('cloud.accept_rollback') || "Trust the cloud's older copy")}</button> <button type="button" id="btnCloudSignInAgain" class="btn primary small" style="${(window.KhaytCloudSync && KhaytCloudSync.needsSignIn && KhaytCloudSync.needsSignIn()) ? '' : 'display:none;'}">${escapeHtml(t('cloud.signin_again'))}</button></p>` : ''}
     ${showUnverified ? `<div style="background:color-mix(in srgb, var(--warning,#d97706) 14%, transparent);border:1px solid var(--warning,#d97706);border-radius:6px;padding:8px 10px;margin:0 0 8px;font-size:12.5px;">⚠ ${escapeHtml(t('cloud.unverified') || 'Email not verified.')} <button id="btnCloudVerify" class="btn small" style="margin-inline-start:6px;">${escapeHtml(t('cloud.verify_email') || 'Verify email')}</button></div>` : ''}
     ${connected ? `<p id="cloudPlan" style="font-size:12.5px;margin:0 0 8px;color:var(--text-muted);"></p>` : ''}
     <label>${escapeHtml(t('cloud.url') || 'Server URL')}</label>
@@ -3473,7 +3588,9 @@ function renderCloudSettings() {
     // click "Restore from cloud" (full replace) to populate, then it stays synced.
     if (window.KhaytCloudSync) KhaytCloudSync.configure(cloudSyncDeps());
     renderCloudSettings();
-    toast(t('cloud.logged_in') || 'Logged in — use “Restore from cloud” to pull your data', 'success');
+    // "Restore from cloud" REPLACES this computer's book: never suggested to a computer holding
+    // changes the cloud has not had (they sync on the next save instead).
+    toast(hasUnsentChanges() ? t('cloud.logged_in_keeps') : (t('cloud.logged_in') || 'Logged in — use “Restore from cloud” to pull your data'), 'success');
   });
 
   // Join a team: accept an emailed invite → member account in the shared shop.
@@ -3533,6 +3650,7 @@ function renderCloudSettings() {
     showVerifyEmailModal(c.url, c.email, rv.sender);
   });
 
+  el.querySelector('#btnCloudSignInAgain')?.addEventListener('click', () => openCloudSignInAgain(c));
   // A forgotten sync passphrase: the recovery key opens the data and a new passphrase is set
   // (Figma page 225:151, frames B, B2 and C).
   el.querySelector('#btnCloudRecover')?.addEventListener('click', () => openCloudRecovery(c));

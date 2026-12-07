@@ -158,7 +158,11 @@ struct OrderToolsTests {
             order: .object(Self.job(root)), note: out.note ?? .null, settings: [:], language: "en",
             shopName: "Athar", currencySymbol: "SAR", invoiceNumber: "INV-2026-0001", jobRef: "ORD-1",
             clientName: "Sara", clientSub: "", today: "2026-11-05")
-        #expect(doc.html.contains("CN-ORD-1"))
+        // Its OWN number (#3075), never CN-<job id>: two notes on a job used to print the same one.
+        let own = CreditNotes.number(jobId: "ORD-1", note: out.note)
+        #expect(own.hasPrefix("CN-20") && own.hasSuffix("-0001"), "\(own)")
+        #expect(doc.html.contains(own))
+        #expect(!doc.html.contains("CN-ORD-1"))
         #expect(doc.html.contains("INV-2026-0001"))
         #expect(doc.html.contains("Credit Note"))
         #expect(doc.html.contains("60.00"))

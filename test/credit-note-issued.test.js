@@ -50,7 +50,7 @@ test('the desktop writes the snapshot when it issues a note, and prints from it'
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer/invoicing.js'), 'utf8');
   const fn = src.slice(src.indexOf('function generateCreditNote('), src.indexOf('function generateDeliveryNote('));
   assert.match(fn, /const issued = \{[\s\S]*clientName:[\s\S]*clientSub:[\s\S]*invoiceNumber:[\s\S]*jobRef:[\s\S]*currencySymbol: String\(orderCurrencySymbol\(order\) \|\| ''\),[\s\S]*titleKey: R\.creditNoteTitleKey\(order, settings\),[\s\S]*project:/);
-  assert.match(fn, /R\.creditNote\(order, \{[^}]*issued,\s*\}\)/, 'the snapshot goes onto the note');
+  assert.match(fn, /R\.creditNote\(order, \{[^}]*\bissued,/, 'the snapshot goes onto the note');
   assert.match(fn, /currencySymbol: escapeHtml\(issued\.currencySymbol\)/, 'the first print reads the same snapshot, escaped once');
 });
 

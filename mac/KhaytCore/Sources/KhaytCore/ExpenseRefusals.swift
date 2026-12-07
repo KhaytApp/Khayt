@@ -173,6 +173,21 @@ public enum ExpenseRefusals {
            !categories.contains(stringOf(normaliseCategory(.string(was))) ?? "\u{0}") {
             category = .string(was)
         }
+        // An expense with NO category (absent, null or blank) STAYS uncategorised when the edit
+        // leaves it blank or 'other' (#3050): blank books to no account and 'other' to the
+        // other-expenses one, so writing 'other' would re-account it on a note-only edit. Kept
+        // as it was, such an edit moves no money; a NAMED category still does.
+        let uncategorised: Bool = {
+            switch old["category"] {
+            case .none, .null?: return true
+            case .string(let s)?: return s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            default: return false
+            }
+        }()
+        let askedCategory = trim(i["category"]).lowercased()
+        if uncategorised, askedCategory.isEmpty || askedCategory == "other" {
+            category = normaliseCategory(old["category"])
+        }
         let ref = trim(i["receiptRef"])
         if !ref.isEmpty, expenses.contains(where: { x in
             guard case .object(let o) = x else { return false }

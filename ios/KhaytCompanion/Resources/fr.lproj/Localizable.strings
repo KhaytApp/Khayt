@@ -2010,3 +2010,4 @@
 "milestones.remove.q" = "Retirer « %@ » ?";
 "milestones.remove.warn" = "Une proforma pour cette part est partie le %@. Le client peut encore la payer. La retirer quand même ?";
 "milestones.remove.confirm" = "Retirer";
+"sync.notes_recovered" = "Cet iPhone n’a pas pu lire ses notes de synchronisation : vos modifications non envoyées (%d) attendent que le propriétaire les vérifie sur le Mac. Rien n’est perdu.";

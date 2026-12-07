@@ -2010,3 +2010,4 @@
 "milestones.remove.q" = "“%@” kaldırılsın mı?";
 "milestones.remove.warn" = "Bu parça için %@ tarihinde proforma gönderildi. Müşteri yine de ödeyebilir. Yine de kaldırılsın mı?";
 "milestones.remove.confirm" = "Kaldır";
+"sync.notes_recovered" = "Bu iPhone eşzamanlama notlarını okuyamadı; bu yüzden gönderilmemiş değişiklikleriniz (%d) sahibinin Mac’te denetlemesini bekliyor. Hiçbir şey kaybolmaz.";

@@ -2010,3 +2010,4 @@
 "milestones.remove.q" = "Remove “%@”?";
 "milestones.remove.warn" = "A proforma for this part went out on %@. The customer may still pay it. Remove anyway?";
 "milestones.remove.confirm" = "Remove";
+"sync.notes_recovered" = "This phone couldn't read its sync notes, so your unsent changes (%d) are waiting for the owner to check on the Mac. Nothing is lost.";

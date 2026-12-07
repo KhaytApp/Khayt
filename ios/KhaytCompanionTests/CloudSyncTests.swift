@@ -356,7 +356,7 @@ final class CloudSyncTests: XCTestCase {
               case .object(let rec)? = d["record"] else { return XCTFail("\(arrived)") }
         XCTAssertEqual(d["baseRev"], .number(1))
         XCTAssertNil(rec["baseRev"], "on the delta, not in the record")
-        XCTAssertEqual(book.baseRevs(), [:], "taken upstream, so nothing is left noted")
+        XCTAssertEqual(try book.baseRevs(), [:], "taken upstream, so nothing is left noted")
     }
 
     /// Two different `baseRev`s, never mixed: the record's rides INSIDE the
