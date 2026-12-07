@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
  * E2E: a voided invoice prints VOID, a credited one CREDITED, a paid one PAID.
+ * VOID and CREDITED are laid over the page; PAID sits in the flow under the
+ * invoice's details and must not cover any of its content (#3094).
  *
  * The stamp is the shared document's (`invoiceStampOf` in
  * lib/invoice-document.js, #2315) and its look is invoice.css, the same in
@@ -63,8 +65,36 @@ try {
 
   const p = await render('ORD-paid');
   if (p.kind !== 'paid' || p.word !== 'PAID') fail(`paid invoice: ${JSON.stringify(p)}`);
-  if (p.position !== 'absolute') fail(`PAID corner stamp not styled: ${JSON.stringify(p)}`);
   if (p.banner) fail(`a paid invoice got a reversal line: "${p.banner}"`);
+  // PAID is in the document's flow under the number, date and project (#3094): a tax invoice's stamp
+  // never lies over its content. Measured as PRINTED, where the page has its real layout.
+  await window.emulateMedia({ media: 'print' });
+  let laid;
+  try {
+    laid = await window.evaluate(() => {
+      const area = document.querySelector('#invoice-print-area');
+      const mark = area.querySelector('[data-stamp="paid"]');
+      if (!mark) return { missing: true };
+      const cs = getComputedStyle(mark);
+      const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+      const m = box(mark);
+      const hit = (o) => o.w > 0 && o.h > 0 && m.l < o.r && o.l < m.r && m.t < o.b && o.t < m.b;
+      const content = ['table.lines', '.bill-to', '.meta-row', '.inv-header .biz', '.totals']
+        .flatMap((sel) => [...area.querySelectorAll(sel)].map((el) => ({ sel, ...box(el) })));
+      return {
+        position: cs.position, pointerEvents: cs.pointerEvents, transform: cs.transform, mark: m,
+        overlaps: content.filter(hit).map((o) => o.sel),
+        measured: content.filter((o) => o.w > 0 && o.h > 0).length,
+      };
+    });
+  } finally { await window.emulateMedia({ media: 'screen' }); }
+  if (laid.missing) fail('PAID stamp not drawn');
+  if (!(laid.mark.w > 0 && laid.mark.h > 0)) fail(`PAID stamp has no size (invoice.css missing?): ${JSON.stringify(laid)}`);
+  if (laid.position === 'absolute' || laid.position === 'fixed') fail(`PAID is laid over the page again: ${JSON.stringify(laid)}`);
+  if (!laid.transform || laid.transform === 'none') fail(`PAID is not tilted: ${JSON.stringify(laid)}`);
+  if (laid.pointerEvents !== 'none') fail(`PAID takes clicks: ${JSON.stringify(laid)}`);
+  if (laid.measured < 4) fail(`too little of the invoice laid out to tell: ${JSON.stringify(laid)}`);
+  if (laid.overlaps.length) fail(`PAID covers invoice content (${laid.overlaps.join(', ')}): ${JSON.stringify(laid)}`);
 
   const o = await render('ORD-open');
   if (o.kind) fail(`an unpaid invoice got a stamp: ${JSON.stringify(o)}`);
