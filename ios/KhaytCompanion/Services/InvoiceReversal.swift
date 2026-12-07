@@ -137,7 +137,7 @@ extension BookWriter {
                 guard InvoiceReversalState.hasInvoice(o) else { throw CreditChanged.noInvoice }
             }
             if let seenRoom {
-                let room = try await engine.creditRoom(order)
+                let room = try await engine.creditRoom(order, digits: Self.digits(order))
                 if abs(room - seenRoom) > 0.005 { throw CreditChanged.room(room) }
             }
             // Numbered as the desktop and the Mac number it (#3075, #3086):
@@ -156,7 +156,8 @@ extension BookWriter {
             if case .array(let rows)? = store["printLog"] { orders = rows }
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
                                                   id: Self.creditNoteId(now), counter: counter,
-                                                  year: Self.bookYear(now), book: orders)
+                                                  year: Self.bookYear(now), book: orders,
+                                                  digits: Self.digits(order))
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
             issued = out.note
             return (out.order, nil)
@@ -200,6 +201,12 @@ extension BookWriter {
         throw NotPutBack()
     }
 
+
+    /// The job's money digits (#3122): three for a job worked to the fils.
+    nonisolated static func digits(_ order: JSONValue) -> Int {
+        if case .object(let o) = order { return BookReader.orderDigits(o) }
+        return 2
+    }
 
     /// The book's year for a note issued now: the shop's day, as every
     /// other date the phone writes.
@@ -259,7 +266,7 @@ extension BookReader {
     /// rule's room for another credit note. Nil when the job is not in the book.
     func reversalState(orderId: String) async throws -> InvoiceReversalState? {
         guard let row = Self.orderRow(try wholeBook(), orderId), case .object(let order) = row else { return nil }
-        let room = (try? await sharedEngine().creditRoom(row)) ?? 0
+        let room = (try? await sharedEngine().creditRoom(row, digits: BookWriter.digits(row))) ?? 0
         return InvoiceReversalState.read(order, room: room)
     }
 

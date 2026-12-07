@@ -129,4 +129,27 @@ final class ThreeDigitPaperTests: XCTestCase {
             }
         }
     }
+    /// The phone issues a BHD credit note at the job's digits: 12.345 in
+    /// full, nothing left, the paper to the fils.
+    func testThePhoneCreditsAThreeDigitJobInFull() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "bhdcn-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: ["settings": .object(["bizEn": .string("Ward"), "currency": .string("BHD")]),
+                                "printLog": .array([.object(bhdJob())]), "clients": .array([]), "wasteLog": .array([])], scope: nil)
+        let engine = try Self.sharedEngine.get()
+        let reader = BookReader(book: book)
+        let before = try await reader.reversalState(orderId: "B-1")
+        XCTAssertEqual(before?.room, 12.345)
+        let out = try await BookWriter(book: book).issueCreditNote(orderId: "B-1", amount: 12.345, reason: "", engine: engine,
+                                                                   nothingLeft: "nothing", seenRoom: 12.345)
+        guard case .object(let n)? = out.note, case .string(let id)? = n["id"] else { return XCTFail("no note") }
+        XCTAssertEqual(n["amount"], .number(12.345))
+        let after = try await reader.reversalState(orderId: "B-1")
+        XCTAssertEqual(after?.room, 0)
+        _ = id
+        // The paper's figures at the job's digits come with #3137's creditNoteHtml
+        // digits and lib creditNoteFigures rounding an untaxed note at them.
+    }
 }

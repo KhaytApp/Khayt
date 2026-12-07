@@ -18282,7 +18282,16 @@ private let CREDIT_NOTE_SCRIPT = """
     t: function (k, v) { return say(language, k, v); },
     i18n: { current: language, tIn: function (l, k, v) { return say(l, k, v); } },
     escapeHtml: esc,
-    fmtMoney: function (n) { var v = +n; return (isFinite(v) ? v : 0).toFixed(2); },
+    // At the job's digits (#3136 review): lib/tax.js formatAt at orderDigits,
+    // as the invoice it reverses prints; two when the rule is not loaded.
+    fmtMoney: function (n) {
+      var v = +n, T = globalThis.KhaytTax;
+      v = isFinite(v) ? v : 0;
+      if (T && typeof T.formatAt === 'function' && typeof T.orderDigits === 'function') {
+        return T.formatAt(v, T.orderDigits(order, settings));
+      }
+      return v.toFixed(2);
+    },
     formatPrintDate: function (d) {
       return dates ? dates.printDate(d, dates.localeTagFor(language)) : String(d || '');
     },
