@@ -763,6 +763,9 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // includes the tax or the tax is added to it is now the shop's setting rather
   // than an assumption baked into this line.
   const _taxProfile = KhaytTax.profileFromSettings(S);
+  // At the JOB's digits (#3122, lib/tax.js orderDigits): its stamp's, or the ones frozen on it when it
+  // was created; two for every job from before. A proforma is the job's live tax at the same digits.
+  if ((proforma ? (order.moneyDigits === 3 ? 3 : 2) : KhaytTax.orderDigits(order, S)) === 3) _taxProfile.digits = 3;
   const _tax      = KhaytTax.computeTax(price, _taxProfile);
   const rate      = _taxProfile.rates.reduce((sum, r) => sum + r.percent, 0);
   const vatAmt    = _tax.taxTotal;
@@ -1215,12 +1218,12 @@ function openCreditNoteModal(orderId) {
 }
 
 /**
- * The digits a credit note's amounts are kept and printed at: two, as the invoice, what is owed, the
- * VAT return and the journal all are today (#3132 review). A currency's own third digit comes with them
- * all at once (#3122), never on the note alone, or the note disagrees with its own invoice.
+ * The digits a credit note's amounts are kept and printed at: the JOB's (#3122, lib/tax.js
+ * orderDigits), the same as its invoice, what is owed, the VAT return and the journal: three for a job
+ * frozen at three, two for every other and every job from before.
  */
-function creditNoteDigits() {
-  return 2;
+function creditNoteDigits(order) {
+  return KhaytTax.orderDigits(order, settings);
 }
 
 async function generateCreditNote(order, creditAmount, reason) {
@@ -1242,6 +1245,7 @@ async function generateCreditNote(order, creditAmount, reason) {
   const S = InvoiceDocument().issuedSettings(order, settings);
   const taxProfile = KhaytTax.profileFromSettings(S);
   const digits = creditNoteDigits(order);
+  if (digits === 3) taxProfile.digits = 3;
   const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
     ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
   // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept

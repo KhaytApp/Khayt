@@ -94,13 +94,20 @@ test('the document: seller VAT number and address, Net / VAT / Total as negative
   assert.ok(!h2.includes('cn.net_amount') && !h2.includes('qr-box') && h2.includes('<bdi>−100.00</bdi>'));
 });
 
-test('#3132 review 1: to the cent, as the invoice is, for every currency (a third digit comes with #3122)', () => {
-  const o = { id: 'J', price: 10.5 };
-  R.creditNote(o, { amount: 3.333, now: 'x', id: 'a', digits: 3 });
-  assert.equal(o.creditNotes[0].amount, 3.33, 'a digits request does not take the note past its invoice');
-  const bhd = { id: 'B', price: 10 };
-  R.creditNote(bhd, { amount: 10, now: 'x', id: 'a', tax: { mode: 'inclusive', rates: [{ percent: 10 }] }, digits: 3 });
-  assert.equal(bhd.creditNotes[0].vat.vat, T.computeTax(10, { mode: 'inclusive', rates: [{ percent: 10 }] }).taxTotal, 'BHD 10.000 incl 10%: the note gives back the invoice\'s 0.91');
+test('#3122: a note is worked to its invoice\'s digits — two for every job from before, three for one stamped at three', () => {
+  const ten = { mode: 'inclusive', rates: [{ percent: 10 }] };
+  const old = { id: 'B', price: 10 };
+  R.creditNote(old, { amount: 10, now: 'x', id: 'a', tax: ten, digits: 3 });
+  assert.equal(old.creditNotes[0].vat.vat, T.computeTax(10, ten).taxTotal, 'a profile without digits is two: the 0.91 its invoice charged');
+  assert.equal(old.creditNotes[0].vat.vat, 0.91);
+  const fils = { id: 'F', price: 10 };
+  const ten3 = Object.assign({ digits: 3 }, ten);
+  R.creditNote(fils, { amount: 3.3333, now: 'x', id: 'a', tax: ten3 });
+  assert.equal(fils.creditNotes[0].amount, 3.333, 'to the fils');
+  R.creditNote(fils, { now: 'x', id: 'b', tax: ten3 });
+  const sum = (k) => R.roundAt(fils.creditNotes.reduce((s, n) => s + n.vat[k], 0), 3);
+  assert.equal(sum('vat'), T.computeTax(10, ten3).taxTotal, 'the notes give back the 0.909 the invoice charged');
+  assert.equal(T.computeTax(10, ten3).taxTotal, 0.909);
 });
 
 test('#3132 review 2: unstamped notes (an older app) then stamped ones always close the invoice exactly, and the journal agrees', () => {

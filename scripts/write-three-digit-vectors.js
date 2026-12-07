@@ -1,0 +1,167 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * Shared vectors for money worked to a job's own digits (#3122: lib/tax.js computeTax at the profile's
+ * `digits`, profileForOrder / liveProfileForOrder / orderDigits; lib/invoice-document.js stampInvoiceTax
+ * writing `digits`; lib/invoice-reversal.js notes at the invoice's digits; lib/order-money.js and
+ * lib/order-payment.js cashDue rounding at them). The contract the Mac and the iPhone replay.
+ *
+ * Each story is one job: its currency, its frozen `moneyDigits` (or none: a job from before #3122),
+ * how it was issued (stamped now, stamped before #3122 without `digits`, or not numbered), its tax, its
+ * credit notes in order (stamped in the invoice's tax, or unstamped as an older app wrote them), and
+ * what was paid. The generator replays it invoice → notes → journal → VAT return → owed, and refuses
+ * the file unless, for every story:
+ *   - the invoice is lib/tax.js computeTax at the story's digits;
+ *   - a FULL credit's notes add up to the invoice's net, VAT and total exactly, the journal leaves
+ *     nothing on Revenue, VAT Payable or Accounts Receivable, the VAT return on what is left is zero,
+ *     and nothing is owed;
+ *   - with stamped notes only, the VAT return on what is left is the invoice's VAT less the notes'.
+ *
+ *   node scripts/write-three-digit-vectors.js          write test/fixtures/three-digit-vectors.json
+ *   node scripts/write-three-digit-vectors.js --check  exit 1 if the file is not what the rule says
+ */
+const fs = require('fs');
+const path = require('path');
+const T = require('../lib/tax.js');
+require('../lib/currencies.js');
+const D = require('../lib/invoice-document.js');
+const R = require('../lib/invoice-reversal.js');
+const M = require('../lib/order-money.js');
+const P = require('../lib/order-payment.js');
+const J = require('../lib/journal-rows.js');
+const VR = require('../lib/vat-return.js');
+
+const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'three-digit-vectors.json');
+const tax = (percent, mode) => ({ name: 'VAT', mode: mode || 'inclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent }] });
+const shop = (t) => ({ bizEn: 'Al-Athar 3D Print Studio', vat: '300000000000003', currency: 'BHD', tax: t });
+
+const CASES = [
+  { name: 'BHD, a job created after #3122 (moneyDigits 3), 10% included: invoiced at the fils, then credited in two stamped notes',
+    currency: 'BHD', moneyDigits: 3, issue: 'stamp', price: 12.345, tax: tax(10), notes: [{ amount: 5 }, { rest: true }],
+    digits: 3, invoice: { net: 11.223, vat: 1.122, total: 12.345 } },
+  { name: 'OMR, created after #3122, 5% on top: a partial note, then the rest',
+    currency: 'OMR', moneyDigits: 3, issue: 'stamp', price: 12.345, tax: tax(5, 'exclusive'), notes: [{ amount: 4.321 }, { rest: true }],
+    digits: 3, invoice: { net: 12.345, vat: 0.617, total: 12.962 } },
+  { name: 'BHD at the fils, a partial stamped note only: the VAT return on what is left is the invoice\'s VAT less the note\'s',
+    currency: 'BHD', moneyDigits: 3, issue: 'stamp', price: 7.777, tax: tax(10), notes: [{ amount: 1.111 }],
+    digits: 3, invoice: { net: 7.07, vat: 0.707, total: 7.777 } },
+  { name: 'BHD at the fils: a note an older app wrote (unstamped), then a stamped one for the rest, closes exactly',
+    currency: 'BHD', moneyDigits: 3, issue: 'stamp', price: 12.345, tax: tax(10), notes: [{ amount: 1.234, unstamped: true }, { rest: true }],
+    digits: 3, invoice: { net: 11.223, vat: 1.122, total: 12.345 } },
+  { name: 'JOD at the fils, 16% included, one note for the whole job',
+    currency: 'JOD', moneyDigits: 3, issue: 'stamp', price: 7.777, tax: tax(16), notes: [{ rest: true }],
+    digits: 3, invoice: { net: 6.704, vat: 1.073, total: 7.777 } },
+  { name: 'BHD issued BEFORE #3122 (a stamp without digits): stays at two, as printed and filed (VAT 0.91, not 0.909)',
+    currency: 'BHD', issue: 'oldStamp', price: 10, tax: tax(10), notes: [{ rest: true }],
+    digits: 2, invoice: { net: 9.09, vat: 0.91, total: 10 } },
+  { name: 'BHD, a quote from before #3122 part-paid at two (no moneyDigits, not numbered): stays at two, so 12.96 paid settles it',
+    currency: 'BHD', issue: 'none', price: 12.345, tax: tax(5, 'exclusive'), paid: 12.96, notes: [],
+    digits: 2, invoice: { net: 12.35, vat: 0.61, total: 12.96 }, owed: 0 },
+  { name: 'BHD, a proforma sent before #3122 (no moneyDigits, not numbered): stays at two',
+    currency: 'BHD', issue: 'none', price: 12.345, tax: tax(5, 'exclusive'), notes: [],
+    digits: 2, invoice: { net: 12.35, vat: 0.61, total: 12.96 }, owed: 12.96 },
+  { name: 'BHD, a new quote (moneyDigits 3, not numbered): worked to the fils, 12.962 owed',
+    currency: 'BHD', moneyDigits: 3, issue: 'none', price: 12.345, tax: tax(5, 'exclusive'), notes: [],
+    digits: 3, invoice: { net: 12.345, vat: 0.617, total: 12.962 }, owed: 12.962 },
+  { name: 'JPY: never fewer than two (this only raises to three)',
+    currency: 'JPY', issue: 'stamp', price: 1005, tax: tax(10), notes: [{ rest: true }],
+    digits: 2, invoice: { net: 913.64, vat: 91.36, total: 1005 } },
+  { name: 'SAR: two, as always',
+    currency: 'SAR', issue: 'stamp', price: 980, tax: tax(15), notes: [{ amount: 333.33 }, { rest: true }],
+    digits: 2, invoice: { net: 852.17, vat: 127.83, total: 980 } },
+];
+
+const roundTo = (x, d) => Math.round((x + Number.EPSILON) * Math.pow(10, d)) / Math.pow(10, d);
+
+function run(c) {
+  const settings = shop(c.tax);
+  const order = { id: 'J1', jobNumber: 'J1', price: c.price, currency: c.currency, status: 'completed', date: '2026-12-01' };
+  if (c.moneyDigits) order.moneyDigits = c.moneyDigits;
+  if (c.issue !== 'none') {
+    order.invoiceNumber = 'INV-2026-0001';
+    order.invoiceNum = 'INV-2026-0001';
+    D.stampInvoiceTax(order, settings);
+    if (c.issue === 'oldStamp') delete order.invoiceTax.digits;   // as a stamp written before #3122 reads
+  }
+  const profile = T.profileForOrder(order, settings);
+  const digits = T.orderDigits(order, settings);
+  if (digits !== c.digits) throw new Error(`${c.name}: digits ${digits}, the case is for ${c.digits}`);
+  // Never from the reading computer's settings: a SAR-set computer reads the same digits.
+  if (T.orderDigits(order, Object.assign({}, settings, { currency: 'SAR' })) !== digits) throw new Error(`${c.name}: the digits follow the reader's settings`);
+  const ct = T.computeTax(c.price, profile);
+  const invoice = { net: ct.subtotal, vat: ct.taxTotal, total: ct.total };
+  if (JSON.stringify(invoice) !== JSON.stringify(c.invoice)) throw new Error(`${c.name}: invoice ${JSON.stringify(invoice)}, the case is for ${JSON.stringify(c.invoice)}`);
+  // The reprint: the issued settings' profile works to the same digits.
+  if (c.issue !== 'none') {
+    const re = T.computeTax(c.price, T.profileFromSettings(D.issuedSettings(order, settings)));
+    if (c.issue === 'stamp' && (re.taxTotal !== ct.taxTotal || re.total !== ct.total)) throw new Error(`${c.name}: the reprint says ${re.taxTotal}/${re.total}`);
+  }
+  // The notes, in order.
+  c.notes.forEach((n, i) => {
+    const room = R.creditRoom(order, digits);
+    const amount = n.rest ? room : n.amount;
+    if (n.unstamped) {
+      if (!Array.isArray(order.creditNotes)) order.creditNotes = [];
+      order.creditNotes.push({ id: 'n' + i, number: 'CN-2026-000' + (i + 1), amount, issuedAt: '2026-12-0' + (i + 2) + 'T10:00:00Z' });
+      return;
+    }
+    const r = R.creditNote(order, { amount, now: '2026-12-0' + (i + 2) + 'T10:00:00Z', id: 'n' + i, number: 'CN-2026-000' + (i + 1), tax: profile });
+    if (!r.ok) throw new Error(`${c.name}: note ${i} refused (${r.error})`);
+  });
+  const notes = (order.creditNotes || []).map((n) => {
+    const f = R.creditNoteFigures(order, n, profile);
+    return { amount: n.amount, stamped: !!n.vat, net: f.net, vat: f.vat, total: f.total };
+  });
+  const credited = roundTo(notes.reduce((s, n) => s + n.amount, 0), digits);
+  const full = credited >= c.price;
+  if (full) {
+    for (const k of ['net', 'vat', 'total']) {
+      const sum = roundTo(notes.reduce((s, n) => s + n[k], 0), digits);
+      if (sum !== invoice[k]) throw new Error(`${c.name}: the notes' ${k} ${sum}, the invoice's ${invoice[k]}`);
+    }
+  }
+  // The journal, in the job's currency.
+  const rows = J.journalRowsFor(order, { orders: [order], currency: c.currency,
+    net: (p) => { const t = T.computeTax(p, profile); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; } });
+  const bal = (acct) => roundTo(rows.filter((x) => x[4] === acct && (x[2] === 'Invoice' || x[2] === 'Credit Note'))
+    .reduce((s, x) => s + (+x[5] || 0) - (+x[6] || 0), 0), 3) + 0;
+  const journal = { revenue: bal('Revenue'), vat: bal('VAT Payable'), receivable: bal('Accounts Receivable') };
+  if (full && (journal.revenue || journal.vat || journal.receivable)) throw new Error(`${c.name}: a full credit leaves ${JSON.stringify(journal)}`);
+  // The VAT return on what is left of the price.
+  const left = Math.max(0, roundTo(c.price - credited, digits));
+  const ret = VR.boxes([order], [], { settings, from: '2026-12-01', to: '2026-12-31', revenueOf: () => left });
+  const vatReturn = roundTo(ret.box3, digits) + 0;
+  if (full && vatReturn !== 0) throw new Error(`${c.name}: the VAT return on a full credit says ${vatReturn}`);
+  if (notes.length && notes.every((n) => n.stamped)) {
+    const want = roundTo(invoice.vat - notes.reduce((s, n) => s + n.vat, 0), digits) + 0;
+    if (vatReturn !== want) throw new Error(`${c.name}: the VAT return on what is left says ${vatReturn}, the invoice less the notes ${want}`);
+  }
+  // What is owed.
+  if (c.paid) { order.paidAmount = c.paid; order.paidGross = true; }
+  // What is still owed: the cash the job asks for (cashDue, at its digits), less what was paid.
+  const owed = roundTo(Math.max(0, P.cashDue(order, { settings, orders: [order] }).cash - (+order.paidAmount || 0)), digits) + 0;
+  if (full && owed !== 0) throw new Error(`${c.name}: ${owed} still owed after a full credit`);
+  if (c.owed !== undefined && owed !== c.owed) throw new Error(`${c.name}: owed ${owed}, the case is for ${c.owed}`);
+  return { stamp: order.invoiceTax || null, digits, invoice, notes, journal, vatReturn, owed };
+}
+
+function build() {
+  return {
+    about: 'lib/tax.js computeTax at the job\'s digits (#3122). A job\'s digits come from the JOB alone: its stamp\'s `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer\'s settings. `issue`: "stamp" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), "oldStamp" (a stamp from before #3122: no `digits`), "none" (not numbered). `notes` are issued in order in the invoice\'s tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job\'s currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. Written by scripts/write-three-digit-vectors.js.',
+    vectors: CASES.map((c) => {
+      const out = run(c);
+      return { name: c.name, currency: c.currency, moneyDigits: c.moneyDigits || null, issue: c.issue, price: c.price, tax: c.tax,
+        paid: c.paid || 0, stamp: out.stamp, digits: out.digits, invoice: out.invoice, notes: out.notes,
+        journal: out.journal, vatReturn: out.vatReturn, owed: out.owed };
+    }),
+  };
+}
+
+const text = JSON.stringify(build(), null, 2) + '\n';
+if (process.argv.includes('--check')) {
+  const now = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  if (now !== text) { console.error('test/fixtures/three-digit-vectors.json is not what the rule says: run node scripts/write-three-digit-vectors.js'); process.exit(1); }
+} else {
+  fs.writeFileSync(OUT, text);
+  console.log('wrote', path.relative(path.join(__dirname, '..'), OUT));
+}

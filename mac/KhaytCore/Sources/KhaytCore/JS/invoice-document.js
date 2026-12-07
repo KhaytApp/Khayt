@@ -325,6 +325,9 @@ function stampInvoiceTax(order, settings) {
     return order;
   }
   const st = invoiceTaxOf(settings);
+  // The job's own digits, as frozen on it (#3122: `moneyDigits`, lib/tax.js liveProfileForOrder), so
+  // the issued invoice is billed, owed, reported and reprinted at them on every computer.
+  if (st && order.moneyDigits === 3) st.digits = 3;
   if (st) {
     order.invoiceTax = st;
     if (order.invoiceTaxHeld) delete order.invoiceTaxHeld;
@@ -447,6 +450,8 @@ function issuedSettings(order, settings) {
   Object.assign(out, st.seller);
   out.vat = st.vatNumber;
   out.tax = { name: st.name, mode: st.mode, registration: st.registration, rates: st.rates };
+  // Its digits (#3122), read by lib/tax.js profileFromSettings: a three-digit invoice reprints at three.
+  if (st.digits === 3) out.tax.digits = 3;
   return out;
 }
 

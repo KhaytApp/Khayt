@@ -56,6 +56,7 @@
   const InvoiceDocument = () => { try { return req('KhaytInvoiceDocument', './invoice-document.js'); } catch (_) { return null; } };
   const PrintedOutside = () => { try { return req('KhaytPrintedOutside', './printed-outside.js'); } catch (_) { return null; } };
   const OrderPayment = () => { try { return req('KhaytOrderPayment', './order-payment.js'); } catch (_) { return null; } };
+  const OrderMoney = () => { try { return req('KhaytOrderMoney', './order-money.js'); } catch (_) { return null; } };
   const OrderEdit = () => { try { return req('KhaytOrderEdit', './order-edit.js'); } catch (_) { return null; } };
   const Shipment = () => { try { return req('KhaytShipment', './shipment.js'); } catch (_) { return null; } };
   const Maintenance = () => { try { return req('KhaytMaintenance', './maintenance.js'); } catch (_) { return null; } };
@@ -1040,7 +1041,6 @@
   });
 
   const PAYMENT_AUDIT_MAX = 50;
-  const cents = (n) => Math.round(n * 100) / 100;
 
   /**
    * `POST /api/orders/:id/payment` — `{ totalPaid, method }`, `invoicing:write`.
@@ -1068,7 +1068,7 @@
     }
     const added = Number(body.amount);
     if (typeof body.amount !== 'number' || !Number.isFinite(added)) return err(400, 'amount must be a number');
-    if (!(cents(added) > 0)) {
+    if (!(added > 0)) {
       return { status: 400, body: { error: 'A payment adds money. A refund is recorded by the owner.', code: 'positive_only' } };
     }
     const method = str(body.method, 40) || null;
@@ -1082,14 +1082,22 @@
     if (before.voidedAt || before.creditedAt || before.status === 'cancelled') {
       return { status: 409, body: { error: 'This job is cancelled or credited.', code: 'not_payable' } };
     }
-    const paid = cents(Math.max(0, Number(before.paidAmount) || 0));
-    const total = cents(paid + added);
+    // At the JOB's digits (#3122: lib/order-money.js moneyDigitsOf): a Bahraini dinar job owed 12.962
+    // is paid 12.962, not 12.96 with a fils left owing. Two for every job from before.
+    const OM = OrderMoney();
+    const unit = Math.pow(10, OM && typeof OM.moneyDigitsOf === 'function' ? OM.moneyDigitsOf(before) : 2);
+    const money = (n) => Math.round(n * unit) / unit;
+    if (!(money(added) > 0)) {
+      return { status: 400, body: { error: 'A payment adds money. A refund is recorded by the owner.', code: 'positive_only' } };
+    }
+    const paid = money(Math.max(0, Number(before.paidAmount) || 0));
+    const total = money(paid + added);
     const due = P.cashDue(before, { settings, orders: log }).cash;
-    if (cents(total) > cents(due) + 0.005) {
-      return { status: 409, body: { error: 'More than is owed on this job.', code: 'over_balance', balance: cents(Math.max(0, due - paid)) } };
+    if (money(total) > money(due) + 0.5 / unit) {
+      return { status: 409, body: { error: 'More than is owed on this job.', code: 'over_balance', balance: money(Math.max(0, due - paid)) } };
     }
     const updated = deepCopy(before);
-    const r = P.recordPayment(updated, { amount: cents(total), method, paidAt: todayOf(ctx) }, { settings, today: todayOf(ctx), orders: log }) || {};
+    const r = P.recordPayment(updated, { amount: money(total), method, paidAt: todayOf(ctx) }, { settings, today: todayOf(ctx), orders: log }) || {};
     if (r.refused) {
       return { status: 409, body: { error: 'A payment plan already recorded more than this.', code: r.refused, floor: r.floor } };
     }
@@ -1097,7 +1105,7 @@
     const audit = Array.isArray(updated.paymentAudit) ? updated.paymentAudit.slice() : [];
     // Its own id: what the host keys this payment's outward sends on.
     const paymentId = lanId('pay', ctx);
-    audit.push({ id: paymentId, at: isoOf(ctx), device: who.device, role: who.role, added: cents(added), total, method });
+    audit.push({ id: paymentId, at: isoOf(ctx), device: who.device, role: who.role, added: money(added), total, method });
     updated.paymentAudit = audit.slice(-PAYMENT_AUDIT_MAX);
     log[idx] = updated;
     const changed = {};

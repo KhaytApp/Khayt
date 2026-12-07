@@ -1,0 +1,615 @@
+{
+  "about": "lib/tax.js computeTax at the job's digits (#3122). A job's digits come from the JOB alone: its stamp's `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer's settings. `issue`: \"stamp\" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), \"oldStamp\" (a stamp from before #3122: no `digits`), \"none\" (not numbered). `notes` are issued in order in the invoice's tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job's currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. Written by scripts/write-three-digit-vectors.js.",
+  "vectors": [
+    {
+      "name": "BHD, a job created after #3122 (moneyDigits 3), 10% included: invoiced at the fils, then credited in two stamped notes",
+      "currency": "BHD",
+      "moneyDigits": 3,
+      "issue": "stamp",
+      "price": 12.345,
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        },
+        "digits": 3
+      },
+      "digits": 3,
+      "invoice": {
+        "net": 11.223,
+        "vat": 1.122,
+        "total": 12.345
+      },
+      "notes": [
+        {
+          "amount": 5,
+          "stamped": true,
+          "net": 4.546,
+          "vat": 0.454,
+          "total": 5
+        },
+        {
+          "amount": 7.345,
+          "stamped": true,
+          "net": 6.677,
+          "vat": 0.668,
+          "total": 7.345
+        }
+      ],
+      "journal": {
+        "revenue": 0,
+        "vat": 0,
+        "receivable": 0
+      },
+      "vatReturn": 0,
+      "owed": 0
+    },
+    {
+      "name": "OMR, created after #3122, 5% on top: a partial note, then the rest",
+      "currency": "OMR",
+      "moneyDigits": 3,
+      "issue": "stamp",
+      "price": 12.345,
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 5
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 5,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        },
+        "digits": 3
+      },
+      "digits": 3,
+      "invoice": {
+        "net": 12.345,
+        "vat": 0.617,
+        "total": 12.962
+      },
+      "notes": [
+        {
+          "amount": 4.321,
+          "stamped": true,
+          "net": 4.321,
+          "vat": 0.216,
+          "total": 4.537
+        },
+        {
+          "amount": 8.024,
+          "stamped": true,
+          "net": 8.024,
+          "vat": 0.401,
+          "total": 8.425
+        }
+      ],
+      "journal": {
+        "revenue": 0,
+        "vat": 0,
+        "receivable": 0
+      },
+      "vatReturn": 0,
+      "owed": 0
+    },
+    {
+      "name": "BHD at the fils, a partial stamped note only: the VAT return on what is left is the invoice's VAT less the note's",
+      "currency": "BHD",
+      "moneyDigits": 3,
+      "issue": "stamp",
+      "price": 7.777,
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        },
+        "digits": 3
+      },
+      "digits": 3,
+      "invoice": {
+        "net": 7.07,
+        "vat": 0.707,
+        "total": 7.777
+      },
+      "notes": [
+        {
+          "amount": 1.111,
+          "stamped": true,
+          "net": 1.01,
+          "vat": 0.101,
+          "total": 1.111
+        }
+      ],
+      "journal": {
+        "revenue": -6.06,
+        "vat": -0.606,
+        "receivable": 6.666
+      },
+      "vatReturn": 0.606,
+      "owed": 6.666
+    },
+    {
+      "name": "BHD at the fils: a note an older app wrote (unstamped), then a stamped one for the rest, closes exactly",
+      "currency": "BHD",
+      "moneyDigits": 3,
+      "issue": "stamp",
+      "price": 12.345,
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        },
+        "digits": 3
+      },
+      "digits": 3,
+      "invoice": {
+        "net": 11.223,
+        "vat": 1.122,
+        "total": 12.345
+      },
+      "notes": [
+        {
+          "amount": 1.234,
+          "stamped": false,
+          "net": 1.122,
+          "vat": 0.112,
+          "total": 1.234
+        },
+        {
+          "amount": 11.111,
+          "stamped": true,
+          "net": 10.101,
+          "vat": 1.01,
+          "total": 11.111
+        }
+      ],
+      "journal": {
+        "revenue": 0,
+        "vat": 0,
+        "receivable": 0
+      },
+      "vatReturn": 0,
+      "owed": 0
+    },
+    {
+      "name": "JOD at the fils, 16% included, one note for the whole job",
+      "currency": "JOD",
+      "moneyDigits": 3,
+      "issue": "stamp",
+      "price": 7.777,
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 16
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 16,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        },
+        "digits": 3
+      },
+      "digits": 3,
+      "invoice": {
+        "net": 6.704,
+        "vat": 1.073,
+        "total": 7.777
+      },
+      "notes": [
+        {
+          "amount": 7.777,
+          "stamped": true,
+          "net": 6.704,
+          "vat": 1.073,
+          "total": 7.777
+        }
+      ],
+      "journal": {
+        "revenue": 0,
+        "vat": 0,
+        "receivable": 0
+      },
+      "vatReturn": 0,
+      "owed": 0
+    },
+    {
+      "name": "BHD issued BEFORE #3122 (a stamp without digits): stays at two, as printed and filed (VAT 0.91, not 0.909)",
+      "currency": "BHD",
+      "moneyDigits": null,
+      "issue": "oldStamp",
+      "price": 10,
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        }
+      },
+      "digits": 2,
+      "invoice": {
+        "net": 9.09,
+        "vat": 0.91,
+        "total": 10
+      },
+      "notes": [
+        {
+          "amount": 10,
+          "stamped": true,
+          "net": 9.09,
+          "vat": 0.91,
+          "total": 10
+        }
+      ],
+      "journal": {
+        "revenue": 0,
+        "vat": 0,
+        "receivable": 0
+      },
+      "vatReturn": 0,
+      "owed": 0
+    },
+    {
+      "name": "BHD, a quote from before #3122 part-paid at two (no moneyDigits, not numbered): stays at two, so 12.96 paid settles it",
+      "currency": "BHD",
+      "moneyDigits": null,
+      "issue": "none",
+      "price": 12.345,
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 5
+          }
+        ]
+      },
+      "paid": 12.96,
+      "stamp": null,
+      "digits": 2,
+      "invoice": {
+        "net": 12.35,
+        "vat": 0.61,
+        "total": 12.96
+      },
+      "notes": [],
+      "journal": {
+        "revenue": -12.35,
+        "vat": -0.61,
+        "receivable": 12.96
+      },
+      "vatReturn": 0.62,
+      "owed": 0
+    },
+    {
+      "name": "BHD, a proforma sent before #3122 (no moneyDigits, not numbered): stays at two",
+      "currency": "BHD",
+      "moneyDigits": null,
+      "issue": "none",
+      "price": 12.345,
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 5
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": null,
+      "digits": 2,
+      "invoice": {
+        "net": 12.35,
+        "vat": 0.61,
+        "total": 12.96
+      },
+      "notes": [],
+      "journal": {
+        "revenue": -12.35,
+        "vat": -0.61,
+        "receivable": 12.96
+      },
+      "vatReturn": 0.62,
+      "owed": 12.96
+    },
+    {
+      "name": "BHD, a new quote (moneyDigits 3, not numbered): worked to the fils, 12.962 owed",
+      "currency": "BHD",
+      "moneyDigits": 3,
+      "issue": "none",
+      "price": 12.345,
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 5
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": null,
+      "digits": 3,
+      "invoice": {
+        "net": 12.345,
+        "vat": 0.617,
+        "total": 12.962
+      },
+      "notes": [],
+      "journal": {
+        "revenue": -12.345,
+        "vat": -0.617,
+        "receivable": 12.962
+      },
+      "vatReturn": 0.617,
+      "owed": 12.962
+    },
+    {
+      "name": "JPY: never fewer than two (this only raises to three)",
+      "currency": "JPY",
+      "moneyDigits": null,
+      "issue": "stamp",
+      "price": 1005,
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 10,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        }
+      },
+      "digits": 2,
+      "invoice": {
+        "net": 913.64,
+        "vat": 91.36,
+        "total": 1005
+      },
+      "notes": [
+        {
+          "amount": 1005,
+          "stamped": true,
+          "net": 913.64,
+          "vat": 91.36,
+          "total": 1005
+        }
+      ],
+      "journal": {
+        "revenue": 0,
+        "vat": 0,
+        "receivable": 0
+      },
+      "vatReturn": 0,
+      "owed": 0
+    },
+    {
+      "name": "SAR: two, as always",
+      "currency": "SAR",
+      "moneyDigits": null,
+      "issue": "stamp",
+      "price": 980,
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "paid": 0,
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio"
+        }
+      },
+      "digits": 2,
+      "invoice": {
+        "net": 852.17,
+        "vat": 127.83,
+        "total": 980
+      },
+      "notes": [
+        {
+          "amount": 333.33,
+          "stamped": true,
+          "net": 289.85,
+          "vat": 43.48,
+          "total": 333.33
+        },
+        {
+          "amount": 646.67,
+          "stamped": true,
+          "net": 562.32,
+          "vat": 84.35,
+          "total": 646.67
+        }
+      ],
+      "journal": {
+        "revenue": 0,
+        "vat": 0,
+        "receivable": 0
+      },
+      "vatReturn": 0,
+      "owed": 0
+    }
+  ]
+}

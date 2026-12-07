@@ -94,7 +94,11 @@
     // ONE formula: cashDueRaw's, rounded here for a sheet and a ceiling (#3044 re-review).
     const raw = cashDueRaw(order, ctx);
     const { gross, credited, giftCard, carried } = raw;
-    const round = (n) => Math.round(n * 100) / 100;
+    // At the job's digits (#3122: lib/order-money.js moneyDigitsOf, from the job alone): a Bahraini
+    // dinar job worked to the fils is owed 12.962, not 12.96. Two for every job from before.
+    const M = moneyOf();
+    const m = Math.pow(10, M && typeof M.moneyDigitsOf === 'function' ? M.moneyDigitsOf(order) : 2);
+    const round = (n) => Math.round(n * m) / m;
     const out = {
       gross: round(gross), credited: round(credited), giftCard: round(giftCard),
       cash: round(raw.cash),
