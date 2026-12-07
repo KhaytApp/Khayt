@@ -31,8 +31,13 @@ test('the settings form: a note for a saved short token; a new short one is not 
   assert.match(s, /const whRefused = !!typedWh && typedWh\.length < whMin && typedWh !== String\(secretInputValue\(prev\.webhookToken\) \|\| ''\);/);
   assert.match(s, /webhookToken: whRefused \? prev\.webhookToken : secretInputSave\(prev\.webhookToken, whEl\?\.value\),/);
   assert.match(s, /toast\(t\('lan\.wh_token_min', \{ n: whMin \}\), 'error', 8000\)/);
-  // Generate fills 32 characters (16 random bytes, hex): over the minimum.
-  assert.match(s, /const arr = new Uint8Array\(16\);[\s\S]{0,200}padStart\(2,'0'\)\)\.join\(''\);/);
+  // Generate asks main for the token: never made in the window (Dev Hub; the Mac's #104).
+  assert.match(s, /const out = await window\.hubAPI\?\.lanWebhookTokenGenerate\?\.\(\);/);
+  const gen = s.slice(s.indexOf("el.querySelector('#btnGenWebhookToken')"), s.indexOf("el.querySelector('#btnGenWebhookToken')") + 600);
+  assert.doesNotMatch(gen, /getRandomValues|Math\.random/, 'no token is generated in the window');
+  const srv = read('lib/lan-server.js');
+  assert.match(srv, /ipcMain\.handle\('hub:lan-webhook-token-generate', async \(\) => \(\{ token: crypto\.randomBytes\(16\)\.toString\('hex'\) \}\)\);/);
+  assert.equal(require('crypto').randomBytes(16).toString('hex').length, 32, '32 characters, over the minimum');
 });
 
 test('both strings in all nine languages, each keeping {n}', () => {
@@ -40,5 +45,6 @@ test('both strings in all nine languages, each keeping {n}', () => {
     const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
     const L = g.KhaytLocales[l];
     for (const k of ['lan.wh_token_short', 'lan.wh_token_min']) assert.ok(L[k] && L[k].includes('{n}'), `${l} ${k}`);
+    assert.ok(L['lan.wh_generate'], `${l} lan.wh_generate`);
   }
 });

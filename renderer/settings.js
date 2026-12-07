@@ -4789,7 +4789,7 @@ function renderLanApiSettings() {
         <label data-i18n="lan.webhook_token">Printer Webhook Token</label>
         <div style="display:flex;gap:6px;">
           <input type="password" id="lan_wh_token" value="${escapeHtml(secretInputValue(lan.webhookToken))}" placeholder="${escapeHtml(secretFieldPlaceholder(lan.webhookToken) || 'e.g. secret123')}" style="flex:1;" autocomplete="off">
-          <button class="btn ghost small" id="btnGenWebhookToken" title="Generate random token" aria-label="Generate random token"><span aria-hidden="true">🎲</span></button>
+          <button class="btn ghost small" id="btnGenWebhookToken" data-i18n="lan.wh_generate">Generate</button>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" data-i18n="lan.webhook_token_hint">Used to authenticate printer webhook calls</div>
         <div id="lanWhShort" role="status" style="font-size:11px;color:var(--warning, #b45309);margin-top:4px;" hidden></div>
@@ -4901,11 +4901,15 @@ function renderLanApiSettings() {
     note.hidden = false;
   }).catch(() => { /* no note */ });
 
-  el.querySelector('#btnGenWebhookToken')?.addEventListener('click', () => {
-    const arr = new Uint8Array(16);
-    crypto.getRandomValues(arr);
-    const token = Array.from(arr).map(b => b.toString(16).padStart(2,'0')).join('');
-    el.querySelector('#lan_wh_token').value = token;
+  // Generate: 32 random characters made in main (lib/lan-server.js), never in the window.
+  el.querySelector('#btnGenWebhookToken')?.addEventListener('click', async () => {
+    const out = await window.hubAPI?.lanWebhookTokenGenerate?.();
+    if (!out || typeof out.token !== 'string' || !out.token) return;
+    const field = el.querySelector('#lan_wh_token');
+    field.value = out.token;
+    field.type = 'text';   // shown once, to copy into the printer; saved with the form
+    const note = el.querySelector('#lanWhShort');
+    if (note) note.hidden = true;
   });
 
   el.querySelector('#btnStartTunnel')?.addEventListener('click', () => {

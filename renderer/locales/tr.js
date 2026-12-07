@@ -4443,6 +4443,7 @@
   "lan.webhook_token_hint": "OctoPrint / Moonraker'dan gelen webhook çağrılarını doğrulamak için kullanılır",
   "lan.wh_token_short": "Bu belirteç {n} karakterden kısa. Yenisini oluşturun ya da daha uzun birini yazın ve yazıcıya da girin.",
   "lan.wh_token_min": "Yazıcı webhook belirteci en az {n} karakter olmalı. Önceki belirteç korundu.",
+  "lan.wh_generate": "Oluştur",
   "lan.printer_webhook": "Yazıcı Webhook URL'si",
   "lan.webhook_url_hint": "Bu URL'yi yazıcı eklentinizde yapılandırın (makine başına)",
   "lan.tunnel_enable": "Uzak tüneli etkinleştir (localtunnel.me üzerinden)",

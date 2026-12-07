@@ -4443,6 +4443,7 @@
   "lan.webhook_token_hint": "用于验证OctoPrint / Moonraker的Webhook请求",
   "lan.wh_token_short": "此令牌短于 {n} 个字符。请生成新令牌或输入更长的令牌，并同样填入打印机。",
   "lan.wh_token_min": "打印机 Webhook 令牌至少需要 {n} 个字符。已保留之前的令牌。",
+  "lan.wh_generate": "生成",
   "lan.printer_webhook": "打印机Webhook URL",
   "lan.webhook_url_hint": "在打印机插件中配置此URL（每台设备）",
   "lan.tunnel_enable": "启用远程通道（via localtunnel.me）",

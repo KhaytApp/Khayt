@@ -4450,6 +4450,7 @@
   "lan.webhook_token_hint": "يُستخدم للتحقق من طلبات OctoPrint / Moonraker",
   "lan.wh_token_short": "هذا الرمز أقصر من {n} حرفًا. أنشئ رمزًا جديدًا أو اكتب رمزًا أطول، وضعه في الطابعة أيضًا.",
   "lan.wh_token_min": "يحتاج رمز webhook الطابعة إلى {n} حرفًا على الأقل. بقي الرمز السابق.",
+  "lan.wh_generate": "إنشاء",
   "lan.printer_webhook": "رابط Webhook للطابعة",
   "lan.webhook_url_hint": "أضف هذا الرابط في إضافة الطابعة (لكل جهاز)",
   "lan.tunnel_enable": "تفعيل النفق البعيد (localtunnel.me)",

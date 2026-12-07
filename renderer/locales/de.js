@@ -4443,6 +4443,7 @@
   "lan.webhook_token_hint": "Zur Authentifizierung von OctoPrint / Moonraker Webhooks",
   "lan.wh_token_short": "Dieser Token ist kürzer als {n} Zeichen. Erzeugen Sie einen neuen oder geben Sie einen längeren ein, und tragen Sie ihn auch im Drucker ein.",
   "lan.wh_token_min": "Ein Drucker-Webhook-Token braucht mindestens {n} Zeichen. Der bisherige Token bleibt.",
+  "lan.wh_generate": "Erzeugen",
   "lan.printer_webhook": "Drucker-Webhook-URL",
   "lan.webhook_url_hint": "Diese URL im Drucker-Plugin konfigurieren (pro Gerät)",
   "lan.tunnel_enable": "Fernzugang aktivieren (via localtunnel.me)",
