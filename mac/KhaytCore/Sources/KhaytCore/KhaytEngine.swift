@@ -18081,8 +18081,14 @@ private let INVOICE_SCRIPT = """
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  // At the JOB's digits (#3136 review): lib/tax.js formatAt at orderDigits —
+  // three for a fils job (its stamp's, else its frozen moneyDigits), two
+  // otherwise — as the desktop's invoiceHtml prints every figure.
+  var T = globalThis.KhaytTax;
+  var jobDigits = T && typeof T.orderDigits === 'function' ? T.orderDigits(order, settings) : 2;
   function money2(n) {
     var v = +n;
+    if (T && typeof T.formatAt === 'function') return T.formatAt(isFinite(v) ? v : 0, jobDigits);
     return (isFinite(v) ? v : 0).toFixed(2);
   }
 
@@ -18188,7 +18194,12 @@ private let SHOP_PAPER_SCRIPT = """
   // mark, on the side its currency writes it, joined by a narrow space.
   function fmtPrice(n) {
     var cur = currencies[settings.currency] || currencies.SAR || { symbol: settings.currency || '', pos: 'after' };
-    var num = (Math.round((+n || 0) * 100) / 100).toFixed(2);
+    // At the shop currency's digits (#3136 review): three for a dinar shop,
+    // as the desktop's statement prints its balance (lib/tax.js formatAt).
+    var Tx = globalThis.KhaytTax;
+    var num = Tx && typeof Tx.formatAt === 'function'
+      ? Tx.formatAt(+n || 0, Tx.currencyDigits(settings.currency))
+      : (Math.round((+n || 0) * 100) / 100).toFixed(2);
     return cur.pos === 'before' ? cur.symbol + '\\u202f' + num : num + '\\u202f' + cur.symbol;
   }
   var ctx = {

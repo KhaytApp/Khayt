@@ -81,6 +81,52 @@ struct InvoiceCardSplitStampTests {
         #expect(today.contains("20"), "the shop's own rule is today's: \(today)")
     }
 
+    @Test("a three-digit job (#3122): the paper and the card are split and printed to the fils, stamped or not")
+    func threeDigitPaperAndCard() async throws {
+        let tax: JSONValue = .object([
+            "name": .string("VAT"), "mode": .string("inclusive"), "registration": .string("VAT No."),
+            "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(10)])]),
+        ])
+        let stamp: JSONValue = .object([
+            "name": .string("VAT"), "mode": .string("inclusive"), "registration": .string("VAT No."),
+            "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"),
+                                      "percent": .number(10), "compound": .bool(false)])]),
+            "vatNumber": .string("300000000000003"), "seller": .object(["bizEn": .string("Al-Athar")]),
+            "digits": .number(3),
+        ])
+        var book = PerfBook.synthesize(models: 1)
+        book["settings"] = .object(["currency": .string("BHD"), "enableVat": .bool(true), "vatRate": .number(10),
+                                    "tax": tax, "bizEn": .string("Al-Athar"), "vat": .string("300000000000003")])
+        book["printLog"] = .array([
+            // Issued: the fixture's BHD story (three-digit-vectors.json, first case).
+            .object(["id": .string("a1b2d1"), "project": .string("Bracket"), "status": .string("completed"),
+                     "price": .number(12.345), "moneyDigits": .number(3), "currency": .string("BHD"),
+                     "invoiceNumber": .string("INV-2026-0001"), "invoiceTax": stamp]),
+            // A quote: no stamp, its own frozen moneyDigits.
+            .object(["id": .string("a1b2d2"), "project": .string("Plate"), "status": .string("quote"),
+                     "price": .number(12.345), "moneyDigits": .number(3), "currency": .string("BHD")]),
+        ])
+        try await withPerfBook(book) { shop, _ in
+            let issued = try #require(shop.orders.first { $0.id == "a1b2d1" })
+            let paper = try #require(await Invoice.ingredients(for: issued, shop: shop))
+            #expect(paper.digits == 3)
+            #expect(abs(paper.subtotal - 11.223) < 1e-9, "net \(paper.subtotal)")
+            #expect(abs(paper.taxTotal - 1.122) < 1e-9, "vat \(paper.taxTotal)")
+            #expect(Invoice.amount(paper.subtotal + paper.taxTotal, digits: paper.digits) == "12.345")
+            #expect(Invoice.amount(paper.taxTotal, digits: paper.digits) == "1.122")
+            let card = try #require(await Invoice.cardSplit(for: issued, shop: shop))
+            #expect(abs(card.split.taxTotal - 1.122) < 1e-9, "card vat \(card.split.taxTotal)")
+
+            let quote = try #require(shop.orders.first { $0.id == "a1b2d2" })
+            let quotePaper = try #require(await Invoice.ingredients(for: quote, shop: shop, proforma: true))
+            #expect(quotePaper.digits == 3, "a quote's own moneyDigits")
+            #expect(abs(quotePaper.taxTotal - 1.122) < 1e-9, "quote vat \(quotePaper.taxTotal)")
+        }
+        // Two-digit money is printed as it always was.
+        #expect(Invoice.amount(12.5) == "12.50")
+        #expect(Invoice.amount(12.5, digits: 2) == "12.50")
+    }
+
     @Test("a stamp with no seller name, in a shop named since: the invoice's seller is empty, never today's name")
     func stampWithoutSellerNeverBorrowsTodaysName() async throws {
         let engine = try KhaytEngine()

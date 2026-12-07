@@ -73,6 +73,20 @@ struct InvoiceTaxStampNativeTests {
             #expect(abs(split.taxTotal - vat) < 1e-9, Comment(rawValue: "\(name): vat \(split.taxTotal) want \(vat)"))
         }
         #expect(threes >= 5, "the fixture's five three-digit stamps; \(threes) seen")
+        // orderDigits, native vs lib, on every case: its stamp, else its moneyDigits.
+        for c in cases {
+            var order: [String: JSONValue] = ["id": .string("J1"), "price": c["price"] ?? .number(0)]
+            if let stamp = c["stamp"], stamp != .null { order["invoiceTax"] = stamp }
+            if let md = c["moneyDigits"] { order["moneyDigits"] = md }
+            let js = try await engine.orderDigitsForTests(.object(order))
+            #expect(InvoiceTaxStamp.orderDigits(.object(order)) == js, Comment(rawValue: "orderDigits \(order)"))
+        }
+        // A usable stamp issued before #3122 (no digits) stays at two, even on a three-digit job.
+        var old = Self.good
+        old["digits"] = nil
+        let held: [String: JSONValue] = ["invoiceTax": .object(old), "moneyDigits": .number(3)]
+        #expect(InvoiceTaxStamp.orderDigits(.object(held)) == 2)
+        #expect(try await engine.orderDigitsForTests(.object(held)) == 2)
         // A stamp whose digits are anything but the number 3 is two: no key.
         for odd: JSONValue in [.number(2), .string("3"), .number(4), .null, .bool(true)] {
             var s = Self.good
@@ -226,6 +240,11 @@ extension KhaytEngine {
     /// stamps natively.
     func issuedProfileForTests(_ stamp: JSONValue) throws -> JSONValue {
         try runtime.call2("KhaytTax.issuedProfile(ARG0)", [stamp], as: JSONValue.self)
+    }
+
+    /// Test-only: the bundled `KhaytTax.orderDigits` (#3122), with no settings.
+    func orderDigitsForTests(_ order: JSONValue) throws -> Int {
+        try runtime.call2("KhaytTax.orderDigits(ARG0, {})", [order], as: Int.self)
     }
 
     /// Test-only: the bundled `KhaytInvoiceDocument.issuedSettings`.

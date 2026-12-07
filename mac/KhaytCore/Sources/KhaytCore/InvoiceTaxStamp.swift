@@ -33,6 +33,17 @@ public enum InvoiceTaxStamp {
 
     /// The stamped tax profile — `{ name, mode, registration, rates }` — or
     /// nil when the stamp is absent or not usable. `KhaytTax.issuedProfile`.
+    /// The digits ONE job's money is worked to (#3122) — `lib/tax.js`
+    /// `orderDigits`: its invoice stamp's when the stamp is usable (3 when it
+    /// says so, else 2 — a stamp issued before #3122 stays at two), otherwise
+    /// the job's own frozen `moneyDigits` (exactly 3, else 2). Never today's
+    /// currency: what was priced, issued or paid never moves.
+    public static func orderDigits(_ order: JSONValue?) -> Int {
+        guard case .object(let o)? = order else { return 2 }
+        if case .object(let p)? = issuedProfile(o["invoiceTax"]) { return p["digits"] == .number(3) ? 3 : 2 }
+        return o["moneyDigits"] == .number(3) ? 3 : 2
+    }
+
     public static func issuedProfile(_ stamp: JSONValue?) -> JSONValue? {
         guard let p = profile(stamp) else { return nil }
         return .object(p)
