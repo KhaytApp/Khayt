@@ -88,7 +88,7 @@ extension LanServer {
         await lockCounters()
         defer { unlockCounters() }
         let now = Date(timeIntervalSince1970: host.lockoutClock())
-        let visitor = Self.throttleKey(remote)
+        let visitor = Self.guessKey(remote)
         if (try? await host.engine.lanIsLockedOut(slicerFailures[visitor], now: now)) == true {
             return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
         }

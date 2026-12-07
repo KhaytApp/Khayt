@@ -58,7 +58,7 @@ extension LanServer {
         await lockCounters()
         defer { unlockCounters() }
         let now = Date(timeIntervalSince1970: host.lockoutClock())
-        let key = Self.throttleKey(request.remote) + ":apitok"
+        let key = Self.guessKey(request.remote) + ":apitok"
         let record = tokenFailures[key]
         if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
             return .open(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
@@ -78,6 +78,11 @@ extension LanServer {
                             body: body)
         }
         request.tokenScoped = true
+        // The token's id (stable, never secret) and its label, as the owner named it.
+        let id: String? = { if case .string(let s)? = token["id"], !s.isEmpty { return s }; return nil }()
+        let label: String? = { if case .string(let s)? = token["label"], !s.isEmpty { return s }; return nil }()
+        let named = [id, label.map { "(" + $0 + ")" }].compactMap { $0 }.joined(separator: " ")
+        request.tokenName = named.isEmpty ? nil : named
         return nil
     }
 
@@ -212,13 +217,19 @@ extension LanServer {
     /// for the PIN, a token for an API token. Read only after `pinGate`
     /// passed (the route's closure runs after it). Never from the body.
     func restActor(_ request: Request) async -> JSONValue {
+        // A token request FIRST (LAN audit, Dec 6): the device header is not
+        // verified on a bearer request, so it never names who did this. The
+        // actor is the token itself, by its own name.
+        if request.tokenScoped {
+            let who = String(("api-token:" + (request.tokenName ?? "unnamed")).prefix(128))
+            return .object(["device": .string(who), "role": .string("token")])
+        }
         if let id = request.headers["x-khayt-device"], let stored = host.devices.rulesRecord(id) {
             let device = KhaytEngine.deviceRecord(kind: stored["kind"], role: stored["role"],
                                                   rolesVersion: stored["rolesVersion"].flatMap(Int.init))
             let role = (try? await host.engine.deviceRole(device)) ?? "viewer"
             return .object(["device": .string(id), "role": .string(role)])
         }
-        if request.tokenScoped { return .object(["device": .string("api-token"), "role": .string("token")]) }
         return .object(["device": .string("pin"), "role": .string("owner")])
     }
 }
@@ -308,9 +319,12 @@ extension LanServer {
         return id
     }
 
+    /// The printer could not be read. The sentence is fixed: the printer's
+    /// own error text (addresses, paths, firmware strings) is never sent to
+    /// the phone (LAN audit, Dec 6, item 6).
     static func unreadable(_ error: Error) -> Response {
-        let said = String(String(describing: error).prefix(160))
-        return .json(502, jsonText(["error": .string("Could not read the printer's history: \(said)"),
+        _ = error
+        return .json(502, jsonText(["error": .string("Could not read the printer's history."),
                                     "code": .string("printer-unreadable")]))
     }
 
@@ -379,7 +393,7 @@ extension LanServer {
             return .json(404, (try? await host.engine.lanNotFoundBody(endpoints: Self.endpoints)) ?? #"{"error":"Not found"}"#)
         }
         let now = host.now()
-        let key = Self.throttleKey(request.remote) + ":wh:printer"
+        let key = Self.guessKey(request.remote) + ":wh:printer"
         let record = webhookFailures[key]
         if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
             return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)

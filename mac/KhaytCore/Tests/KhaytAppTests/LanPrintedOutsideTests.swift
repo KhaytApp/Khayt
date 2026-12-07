@@ -147,6 +147,8 @@ struct LanPrintedOutsideTests {
         let phone = try PhoneRolesTests.codePaired(bench.devices, role: "owner")
         let (read, said) = try await PhoneRolesTests.status(bench, phone, "GET", "/api/machines/\(Self.machineId)/history")
         #expect(read == 502 && said["code"] as? String == "printer-unreadable")
+        // A fixed sentence: the printer's own error text never reaches the phone.
+        #expect(said["error"] as? String == "Could not read the printer's history.")
         let (keep, _) = try await PhoneRolesTests.status(
             bench, phone, "POST", "/api/orders/\(Self.jobId)/printed-outside",
             body: Self.json(["machineId": Self.machineId, "historyId": "00004F"]))
