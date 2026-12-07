@@ -964,7 +964,10 @@ extension Shop {
             let done = try await engine.recordPayment(
                 order: order, amount: amount, method: method,
                 paidAt: Self.localDay(paidAt), today: Self.localDay(), settings: settings,
-                orders: Self.rows(root, "printLog"))
+                orders: Self.rows(root, "printLog"),
+                // Typed by hand in the Record payment sheet: above what is
+                // owed is refused, never silently kept as overpaid (#3055).
+                refuseOverCap: true)
             // Refused by the rule: nothing is written, and the shop is told why.
             try Self.throwIfRefused(done, words: self.words, settings: settings)
 
@@ -1315,6 +1318,11 @@ extension Shop {
         if let floor = done.floor {
             params["amount"] = .string(Money.text(floor, shopCurrencyOf(settings)))
             params["floor"] = .number(floor)
+        }
+        if let cap = done.cap {
+            // In the JOB's currency: the cap is what this job is billed.
+            let currency = asObject(done.order).flatMap { plainString($0["currency"]) } ?? shopCurrencyOf(settings)
+            params["cap"] = .string(Money.text(cap, currency))
         }
         let fallback = words.callIt("mac.payment_refused")
         let sentence = done.refusedKey.map { key -> String in
