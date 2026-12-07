@@ -4622,5 +4622,8 @@
  "mac.sync_sign_in": "再サインインが必要",
  "portalq.same_live": "同じ支払い：すでに {paid} に含まれています",
  "portalq.dismiss": "閉じる：{provider} で対応します",
- "mac.terms_net_one": "ネット {n}"
+ "mac.terms_net_one": "ネット {n}",
+ "mac.ms_remove_q": "「{name}」を削除しますか？",
+ "mac.ms_remove_warn": "この分割のプロフォーマは {date} に送付済みです。顧客がまだ支払う可能性があります。それでも削除しますか？",
+ "mac.ms_remove": "削除"
 }

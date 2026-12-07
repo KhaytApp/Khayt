@@ -4622,5 +4622,8 @@
  "mac.sync_sign_in": "请重新登录",
  "portalq.same_live": "同一笔：已包含在 {paid} 中",
  "portalq.dismiss": "忽略：我会在 {provider} 中处理",
- "mac.terms_net_one": "净 {n} 天"
+ "mac.terms_net_one": "净 {n} 天",
+ "mac.ms_remove_q": "移除“{name}”？",
+ "mac.ms_remove_warn": "此期的形式发票已于 {date} 发出，客户仍可能付款。仍要移除吗？",
+ "mac.ms_remove": "移除"
 }

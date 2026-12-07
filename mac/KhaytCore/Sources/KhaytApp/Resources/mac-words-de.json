@@ -4622,5 +4622,8 @@
  "mac.sync_sign_in": "Erneut anmelden",
  "portalq.same_live": "Dieselbe: sie steckt schon in den {paid}",
  "portalq.dismiss": "Ausblenden: Ich kläre das in {provider}",
- "mac.terms_net_one": "Netto {n}"
+ "mac.terms_net_one": "Netto {n}",
+ "mac.ms_remove_q": "„{name}“ entfernen?",
+ "mac.ms_remove_warn": "Für diesen Teil wurde am {date} eine Proforma verschickt. Der Kunde zahlt sie vielleicht noch. Trotzdem entfernen?",
+ "mac.ms_remove": "Entfernen"
 }

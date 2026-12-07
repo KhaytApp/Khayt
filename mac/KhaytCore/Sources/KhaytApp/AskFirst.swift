@@ -17,7 +17,7 @@ import SwiftUI
 extension View {
     func askFirst<Item>(_ item: Binding<Item?>,
                         title: @escaping (Item) -> String,
-                        message: ((Item) -> String)? = nil,
+                        message: ((Item) -> String?)? = nil,
                         confirm: String,
                         cancel: String,
                         perform: @escaping (Item) -> Void) -> some View {
@@ -37,7 +37,8 @@ extension View {
             Button(cancel, role: .cancel) { item.wrappedValue = nil }
                 .keyboardShortcut(.defaultAction)
         } message: { chosen in
-            if let message { Text(message(chosen)) }
+            // Nil for an item that needs no more than its title asked.
+            if let message, let text = message(chosen) { Text(text) }
         }
     }
 }

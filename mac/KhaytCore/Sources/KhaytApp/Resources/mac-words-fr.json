@@ -4622,5 +4622,8 @@
  "mac.sync_sign_in": "Reconnectez-vous",
  "portalq.same_live": "La même : elle est déjà dans les {paid}",
  "portalq.dismiss": "Ignorer : je m'en occupe dans {provider}",
- "mac.terms_net_one": "Net {n}"
+ "mac.terms_net_one": "Net {n}",
+ "mac.ms_remove_q": "Retirer « {name} » ?",
+ "mac.ms_remove_warn": "Une proforma pour cette part est partie le {date}. Le client peut encore la payer. La retirer quand même ?",
+ "mac.ms_remove": "Retirer"
 }

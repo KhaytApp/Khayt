@@ -4622,5 +4622,8 @@
  "mac.sync_sign_in": "Yeniden oturum açın",
  "portalq.same_live": "Aynı: zaten {paid} içinde",
  "portalq.dismiss": "Kapat: {provider} üzerinden halledeceğim",
- "mac.terms_net_one": "Net {n}"
+ "mac.terms_net_one": "Net {n}",
+ "mac.ms_remove_q": "“{name}” kaldırılsın mı?",
+ "mac.ms_remove_warn": "Bu parça için {date} tarihinde proforma gönderildi. Müşteri yine de ödeyebilir. Yine de kaldırılsın mı?",
+ "mac.ms_remove": "Kaldır"
 }

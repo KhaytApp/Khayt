@@ -4622,5 +4622,8 @@
  "mac.sync_sign_in": "Entre novamente",
  "portalq.same_live": "O mesmo: já está nos {paid}",
  "portalq.dismiss": "Dispensar: vou resolver no {provider}",
- "mac.terms_net_one": "Net {n}"
+ "mac.terms_net_one": "Net {n}",
+ "mac.ms_remove_q": "Remover “{name}”?",
+ "mac.ms_remove_warn": "Uma proforma desta parte foi enviada em {date}. O cliente ainda pode pagá-la. Remover mesmo assim?",
+ "mac.ms_remove": "Remover"
 }
