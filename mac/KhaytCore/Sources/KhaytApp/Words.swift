@@ -6916,6 +6916,14 @@ final class Words {
                                     + "with a webhook secret moves the parcel along by itself.",
                               "ar": "اكتب رقم التتبّع من إيصال شركة الشحن. شركة الشحن المُعدّة "
                                     + "بسرّ ويب هوك تُحدّث حالة الشحنة تلقائيًا."],
+        "mac.pinph_title": ["en": "Phones still using the PIN", "ar": "جوالات ما زالت تستخدم رمز المالك"],
+        "mac.pinph_by": ["en": "Pair these phones again by number by {date}.", "ar": "أعد اقتران هذه الجوالات بالرقم قبل {date}."],
+        "mac.pinph_since": ["en": "Since {date} these phones are refused until they pair again by number.", "ar": "منذ {date} تُرفض هذه الجوالات حتى تقترن من جديد بالرقم."],
+        "mac.pinph_why": ["en": "They send the owner's PIN with every request. After that date this Mac answers them “Pair this phone again by number”; an older Khayt on the phone may only say it was refused.", "ar": "ترسل رمز المالك مع كل طلب. بعد ذلك التاريخ يجيبها هذا الماك «أعد اقتران هذا الجوال بالرقم»، وقد يقول تطبيق خيط القديم على الجوال إنه رُفض فقط."],
+        "mac.pinph_why_after": ["en": "They still send the owner's PIN. Pair each one by number to bring it back.", "ar": "ما زالت ترسل رمز المالك. أعد اقتران كل جوال بالرقم ليعود."],
+        "mac.pinph_build": ["en": "Khayt build {b}", "ar": "إصدار خيط {b}"],
+        "mac.pinph_seen": ["en": "Last seen {when}", "ar": "آخر ظهور {when}"],
+        "mac.pinph_how": ["en": "On each phone, open Khayt and choose Pair with this Mac. A phone that has paired by number leaves this list.", "ar": "على كل جوال، افتح خيط واختر «الاقتران بهذا الماك». الجوال الذي يقترن بالرقم يخرج من هذه القائمة."],
         "mac.storefront_hooks_title": ["en": "Orders from a storefront",
                                        "ar": "طلبات المتجر الإلكتروني"],
         "mac.storefront_hooks_hint": ["en": "Paste the secret from the storefront's dashboard, and give it "

@@ -135,6 +135,12 @@ final class LanServer {
         /// the book cannot be written, which the customer is told is OUR
         /// failure, not theirs.
         var record: (JSONValue) async throws -> Void = { _ in throw CocoaError(.fileWriteUnknown) }
+        /// A phone sent the owner PIN on a request (item 67): its address and
+        /// the app build its User-Agent named, for the owner's list.
+        var pinPhoneSeen: (@MainActor (_ address: String, _ build: String?) -> Void)? = nil
+        /// A signed request was answered from this address: a phone there has
+        /// paired by number, and leaves the list.
+        var signedPhoneSeen: (@MainActor (_ address: String) -> Void)? = nil
         /// The id an entry is minted with — the Node server's `uniqueLanId`.
         var mintId: () -> String = { LanServer.uniqueId("intake") }
         /// Random bytes for a session token, hex. Injectable for a test.
@@ -1276,6 +1282,17 @@ final class LanServer {
 
     func respond(to request: Request) async -> Response {
         var response = await route(request)
+        // ── PHONES STILL ON THE PIN (item 67) ──────────────────────────
+        //
+        // Every answer to a PIN-only phone says by when it must pair by
+        // number, success or refusal, during the grace and after it.
+        if PinPhoneGrace.isPinOnlyPhone(request.headers), let until = pinPhonesUntil {
+            response.headers[PinPhoneGrace.header] = until
+            let build = PinPhoneGrace.build(fromUserAgent: request.headers["user-agent"])
+            await MainActor.run { host.pinPhoneSeen?(request.remote, build) }
+        } else if request.headers["x-khayt-device"] != nil, response.status < 400 {
+            await MainActor.run { host.signedPhoneSeen?(request.remote) }
+        }
         // Set for every response, JSON included, whatever the route did.
         let security = (try? await host.engine.lanSecurityHeaders()) ?? [:]
         for (name, value) in security where response.headers[name] == nil { response.headers[name] = value }
@@ -2105,6 +2122,14 @@ final class LanServer {
     var pinPairingRetired: Bool {
         guard let window = host.phonePairing else { return false }
         return window.enabledHere ?? LanConnectorPairing.phoneCodeEnabled
+    }
+
+    /// `settings.lanApi.pinPhonesUntil`, as the book holds it (item 67).
+    var pinPhonesUntil: String? {
+        guard case .object(let settings)? = host.store()["settings"],
+              case .object(let lan)? = settings["lanApi"],
+              case .string(let until)? = lan[PinPhoneGrace.settingsKey], !until.isEmpty else { return nil }
+        return until
     }
 
     /// An owner route's refusal, readable by the intake page's origin like
@@ -3361,6 +3386,16 @@ final class LanServer {
             // audit MED-1, Dec 2). The route signs once the body verifies.
             return await roleRefusal(request, sign: !headOnly)
         }
+        // After the grace (item 67), a phone still sending the PIN is told to
+        // pair by number BEFORE the PIN is read or counted: the same 401
+        // whatever PIN it sent, and nothing added to any lockout.
+        if formPin == nil,
+           case .refuse(let pairBy) = PinPhoneGrace.verdict(headers: request.headers, now: host.now(),
+                                                           until: pinPhonesUntil) {
+            var refused = Response.json(401, PinPhoneGrace.body(pairBy: pairBy))
+            refused.headers[PinPhoneGrace.header] = pairBy
+            return refused
+        }
         let provided = (formPin ?? Self.pinProvided(request)).trimmingCharacters(in: .whitespaces)
         // Under the counter lock: see `lockCounters`.
         await lockCounters()
@@ -3872,6 +3907,9 @@ extension Shop {
     }
 
     func startLanServer() async {
+        // The date phones on the PIN must pair by number by (item 67): set
+        // once, never moved later, before the server answers anyone.
+        await stampPinPhonesUntil()
         // A restart (a settings save) keeps an open pairing window; a start
         // that fails, or comes up on loopback, closes it below.
         stopLanServer(keepPairing: true)
@@ -3890,6 +3928,8 @@ extension Shop {
         host.pairing = lanPairing
         host.connectorPairing = lanConnectorPairing
         host.phonePairing = lanPhonePairing
+        host.pinPhoneSeen = { [weak self] address, build in self?.notePinPhone(address, build: build) }
+        host.signedPhoneSeen = { [weak self] address in self?.lanPinPhones.removeAll { $0.address == address } }
         // "Show prices in OrcaSlicer": this Mac's, beside "Pair a slicer".
         host.connectorPrices = { LanConnectorPairing.pricesOn }
         host.slicePriceContext = { [weak self] in self?.slicePriceContext ?? .object([:]) }
