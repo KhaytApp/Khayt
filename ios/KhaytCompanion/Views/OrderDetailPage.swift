@@ -68,6 +68,8 @@ struct OrderDetailPage: View {
     private var canAddPhoto: Bool { api.canAddJobPhoto && order.status != "quote" && order.status != "cancelled" }
     @State private var showingInvoice = false
     @State private var showingProforma = false
+    /// The job's milestones (parity 5a, frame 397:2).
+    @State private var showingMilestones = false
     /// The carriers to ship with, when this job is finished and not yet sent.
     @State private var shipChoices: [KhaytEngine.CarrierChoice]?
     @State private var shipping = false
@@ -200,6 +202,10 @@ struct OrderDetailPage: View {
                 await refresh(status: order.status, machineId: order.machineId, machine: order.machine)
             }
         }
+        .sheet(isPresented: $showingMilestones) {
+            MilestonesSheet(order: order, currency: currency)
+                .presentationDetents([.large])
+        }
         .sheet(isPresented: $crediting) {
             if let reversal {
                 CreditNoteSheet(order: order, state: reversal, currency: currency, onStuck: { said in
@@ -299,6 +305,14 @@ struct OrderDetailPage: View {
             if whatsApp != nil, UserDefaults.standard.bool(forKey: "KhaytWASheet") { writingWhatsApp = true }
             // `-KhaytInvoice YES` with `-KhaytOpen order:<id>`: the invoice, for screenshots.
             if UserDefaults.standard.bool(forKey: "KhaytInvoice") { showingInvoice = true }
+            // `-KhaytMilestones list|add|detail` with the sample shop and
+            // `-KhaytOpen order:<id>`: frame 397:2's screens, for screenshots.
+            if settings.isSampleShop, UserDefaults.standard.string(forKey: "KhaytMilestones") != nil, !Self.milestonesShown {
+                Self.milestonesShown = true
+                await api.seedMilestonesForScreenshots(orderId: order.id)
+                try? await Task.sleep(for: .milliseconds(1200))
+                showingMilestones = true
+            }
             // `-KhaytPaper packingSlip|deliveryNote|workOrder`: that paper, for screenshots.
             if let k = UserDefaults.standard.string(forKey: "KhaytPaper"), let kind = KhaytEngine.ShopPaper(rawValue: k) {
                 paper = .job(kind, orderId: order.id)
@@ -509,6 +523,14 @@ struct OrderDetailPage: View {
         }
         if BookReader.offersProforma(status: order.status), reversal?.voided != true {
             Button { showingProforma = true } label: { Label(L10n.tr("proforma.open"), systemImage: "doc.text.below.ecg") }
+            // Offered where a proforma is, as the Mac (`offersMilestones`):
+            // owner and manager, with the book on this phone.
+            if api.holdsBook, api.mayEditMilestones(settings) {
+                Button { showingMilestones = true } label: {
+                    Label(L10n.tr("milestones.menu"), systemImage: "chart.bar.doc.horizontal")
+                    Text(Self.milestonesLine(api.milestones(orderId: order.id).rows))
+                }
+            }
         }
         reversalItems
         if api.holdsBook, !isQuote, !isCancelled {
@@ -522,6 +544,16 @@ struct OrderDetailPage: View {
             Button { Task { await startEditing() } } label: { Label(L10n.tr("edit.title"), systemImage: "square.and.pencil") }
                 .disabled(!api.canWrite)
         }
+    }
+
+    #if DEBUG
+    static var milestonesShown = false
+    #endif
+
+    /// "3 parts · 2 asked for" under Milestones… (frame 397:2 · A).
+    static func milestonesLine(_ rows: [Milestone]) -> String {
+        rows.isEmpty ? L10n.tr("milestones.menu.none")
+            : L10n.format("milestones.menu.sub", rows.count, rows.filter { !($0.issuedAt ?? "").isEmpty }.count)
     }
 
     /// Credit note and Void invoice (signed frame 270:3 · A): once the job
