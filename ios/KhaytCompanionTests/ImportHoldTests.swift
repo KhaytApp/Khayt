@@ -551,6 +551,35 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertEqual(api.waitingForTheMac, 0)
     }
 
+    /// Release review Dec 7, 3a: if a write keeps landing first and the
+    /// cloud's copy can't be put back, nothing is said lost and nothing
+    /// moves. The edit, its note (rev 5, still stale) and the baseline stay,
+    /// so the next round judges it again and it never goes up over the newer
+    /// copy.
+    func testACloudOnlyPhoneThatCannotPutTheCloudsCopyBackSaysNothingAndKeepsTheNote() async throws {
+        let (api, cloud) = try staleAndFreshPhone(macPaired: false)
+        defer { api.setCloudForTesting(nil); CompanionBook.swapLosesForTesting = nil }
+        // Every swap that would put the cloud's copy of Sara back loses.
+        CompanionBook.swapLosesForTesting = { next in
+            guard case .array(let rows)? = next["clients"] else { return false }
+            return rows.contains { if case .object(let o) = $0 { return o["id"] == .string("C-1") && o["notes"] == .string("paid on the Mac") }; return false }
+        }
+        let first = await api.syncThroughCloud()
+        XCTAssertNil(first, "the round stopped (busy)")
+        XCTAssertNotNil(api.cloudProblem, "and says so")
+        XCTAssertEqual(pushedBodies(cloud), 0, "nothing went up this round")
+        XCTAssertEqual(api.notKeptNames, [], "not said lost: it is still here")
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+        XCTAssertEqual(try book.baseRevs()["clients/C-1"], 5, "its note is kept, so it is still seen stale")
+
+        // The next round can put it back: then it is said, as before.
+        CompanionBook.swapLosesForTesting = nil
+        let outcome = await api.syncThroughCloud()
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 2))
+        XCTAssertEqual(try notes("C-1"), .string("paid on the Mac"))
+        XCTAssertEqual(api.notKeptNames, ["Sara"])
+    }
+
     /// Fable review #3: markSynced reads the hold fail-closed.
     func testMarkSyncedFailsClosedOnAnUnreadableHoldFile() throws {
         try phoneWithEdits()

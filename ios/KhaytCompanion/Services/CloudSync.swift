@@ -480,11 +480,18 @@ struct CloudSync {
                         return BookReader.Dropped(key: key, name: BookReader.recordName(collection, ImportHold.row(mine, key), id: id),
                                                   deleted: false)
                     }
+                    // Put back only if a swap lands: otherwise the edits are
+                    // still in the book, and dropping their notes and naming
+                    // them lost would let them go up later, measured from a
+                    // baseline that moved, over the newer copy (release
+                    // review Dec 7, 3a). The next round tries again.
+                    var putBack = false
                     for _ in 1...3 {
                         let now = try book.read()
                         let next = ImportHold.overlay(now, from: baseline, keys: stale)
-                        if try next == now || book.swap(from: now, to: next) { break }
+                        if try next == now || book.swap(from: now, to: next) { putBack = true; break }
                     }
+                    guard putBack else { throw CompanionBook.Failure.busy }
                     var notes = try book.baseRevs()
                     for key in stale { notes[key] = nil }
                     try book.writeBaseRevs(notes)

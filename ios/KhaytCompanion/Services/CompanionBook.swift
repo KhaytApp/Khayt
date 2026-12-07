@@ -456,6 +456,10 @@ struct CompanionBook {
     /// And it passes `recordingDeletes: false`, as the Mac's own folds do: what
     /// a merge removes, it removes because of a tombstone it already carries.
     func swap(from expected: [String: JSONValue], to next: [String: JSONValue]) throws -> Bool {
+        #if DEBUG
+        // Tests: this swap loses, as to a write that keeps landing first.
+        if Self.swapLosesForTesting?(next) == true { return false }
+        #endif
         var current = true
         try storeUpdate(recordingDeletes: false) { root in
             guard root == expected else { current = false; return }
@@ -464,6 +468,10 @@ struct CompanionBook {
         if current { writeAlertIndex(next) }
         return current
     }
+
+    #if DEBUG
+    nonisolated(unsafe) static var swapLosesForTesting: (([String: JSONValue]) -> Bool)?
+    #endif
 
     /// Record which part of the shop this book holds — after a swap that
     /// changed which part that is.
