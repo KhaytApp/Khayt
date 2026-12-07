@@ -1579,6 +1579,157 @@
           ]
         }
       ]
+    },
+    {
+      "name": "same on a KWD job: the amount to the fils (12.3456 → 12.346)",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 20,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1",
+        "currency": "KWD"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "12.3456",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 12.346,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 12.346,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a JPY job: no minor unit (1500.6 → 1501)",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 3000,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1",
+        "currency": "JPY"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "1500.6",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 1501,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 1501,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "same on a job with NO currency of its own whose customer is in KWD: the customer's currency (12.3456 → 12.346)",
+      "key": "ref:moyasar:pay_1",
+      "settings": {
+        "currency": "SAR",
+        "enableVat": true,
+        "vatRate": 15
+      },
+      "order": {
+        "id": "ORD-1",
+        "status": "quote",
+        "price": 20,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "cloudDeposit": 0,
+        "trackingToken": "tok1",
+        "clientId": "C-KW"
+      },
+      "payment": {
+        "status": "paid",
+        "amount": "12.3456",
+        "ref": "moyasar:pay_1",
+        "at": 1793700000000
+      },
+      "clients": [
+        {
+          "id": "C-KW",
+          "name": "Kuwait customer",
+          "currency": "KWD"
+        }
+      ],
+      "steps": [
+        {
+          "step": "same",
+          "outcome": "matched",
+          "amount": 12.346,
+          "after": {
+            "paidAmount": 0,
+            "paymentStatus": "unpaid"
+          },
+          "notes": [
+            {
+              "key": "ref:moyasar:pay_1",
+              "outcome": "matched",
+              "amount": 12.346,
+              "recorded": 0,
+              "day": "2026-11-03",
+              "byOwner": true,
+              "ref": "moyasar:pay_1",
+              "at": "2026-11-04T09:00:00.000Z"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
