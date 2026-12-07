@@ -14,8 +14,10 @@ import Testing
 /// is owed (`grossRaw`), the VAT return's boxes for the job alone, and the
 /// accountant's row (`invoiceRows` → `AccountingRows`) must all say `drawn`.
 ///
-/// The vectors' `xml` (the ZATCA Phase 2 submission fields) is NOT replayed:
-/// the Mac builds no Phase 2 submission.
+/// The vectors' `xml` (the ZATCA Phase 2 submission fields) is replayed
+/// through the bundled `KhaytInvoiceDocument.zatcaXmlFields` on this Mac's
+/// engine. The Mac builds no Phase 2 submission of its own; this holds the
+/// shared builder, as the Mac bundles it, to the desktop's answer.
 @MainActor
 struct InvoiceTaxStampVectorTests {
 
@@ -30,6 +32,11 @@ struct InvoiceTaxStampVectorTests {
         let addrEn: String
     }
     struct Boxes: Decodable { let box1: Double; let box2: Double; let box3: Double }
+    /// The Phase 2 XML's fields the vectors pin.
+    struct Xml: Decodable, Equatable {
+        let total: Double; let subtotal: Double; let vatAmount: Double; let vatRate: Double
+        let vatNumber: String; let sellerName: String
+    }
     struct Vector: Decodable {
         let name: String
         let price: Double
@@ -40,6 +47,7 @@ struct InvoiceTaxStampVectorTests {
         let drawn: Drawn
         let owed: Double
         let vatReturn: Boxes
+        let xml: Xml
     }
     struct File: Decodable { let vectors: [Vector] }
 
@@ -72,7 +80,7 @@ struct InvoiceTaxStampVectorTests {
         return order
     }
 
-    @Test("all 23 vectors: the stamp, the drawn invoice, what is owed, the VAT return and the accountant's row")
+    @Test("all 23 vectors: the stamp, the drawn invoice, the Phase 2 XML fields, what is owed, the VAT return and the accountant's row")
     func vectors() async throws {
         let engine = try KhaytEngine()
         let all = try Self.vectors()
@@ -130,6 +138,10 @@ struct InvoiceTaxStampVectorTests {
             let proforma = try await engine.invoiceSummary(
                 order: .object(order), settings: v.later, issued: false, language: "en")
             #expect(proforma.issued == nil, what)
+
+            // THE PHASE 2 XML, by the shared builder on this engine.
+            let xml = try await engine.zatcaXmlFieldsForTests(order: .object(order), settings: v.later)
+            #expect(xml == v.xml, Comment(rawValue: "\(v.name): xml \(xml)"))
 
             // WHAT IS OWED.
             let owed = try await engine.grossRaw(order: .object(order), settings: v.later)
@@ -194,5 +206,18 @@ struct InvoiceTaxStampVectorTests {
             guard case .object(let m) = mine, case .object(let t) = them else { continue }
             #expect(m["vatRate"] == t["vatRate"] && m["taxMode"] == t["taxMode"], Comment(rawValue: "\(m["id"] ?? .null)"))
         }
+    }
+}
+
+extension KhaytEngine {
+    /// Test-only: the bundled `zatcaXmlFields` (lib/invoice-document.js), the
+    /// one builder for the printed and the submitted invoice, with a fixed id
+    /// and counter (the vectors pin only the money, the VAT number and the
+    /// seller). Not in Sources: the Mac submits no Phase 2 invoice.
+    func zatcaXmlFieldsForTests(order: JSONValue, settings: [String: JSONValue]) throws
+        -> InvoiceTaxStampVectorTests.Xml {
+        try runtime.call2(
+            "KhaytInvoiceDocument.zatcaXmlFields(ARG0, ARG1, { uuid: 'u', invoiceCounter: 1, lang: 'en' })",
+            [order, .object(settings)], as: InvoiceTaxStampVectorTests.Xml.self)
     }
 }
