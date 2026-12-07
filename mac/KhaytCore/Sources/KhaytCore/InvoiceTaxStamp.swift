@@ -90,12 +90,17 @@ public enum InvoiceTaxStamp {
         }
         if sum > 100 { return nil }
         let name = cut(st["name"].flatMap { $0 == .null ? nil : JSSemantics.text($0) } ?? "Tax", 60)
-        return [
+        var profile: [String: JSONValue] = [
             "name": .string(name.isEmpty ? "Tax" : name),
             "mode": .string(mode),
             "registration": .string(cut(nullable(st["registration"]), 60)),
             "rates": .array(normalizeRates(rates).map(JSONValue.object)),
         ]
+        // THE STAMP'S DIGITS (#3122): kept only when exactly the number 3 —
+        // `stamp.digits === 3` in lib/tax.js issuedProfile. Anything else, or
+        // no key, was issued at two, and the profile then has no `digits`.
+        if case .number(let digits)? = st["digits"], digits == 3 { profile["digits"] = .number(3) }
+        return profile
     }
 
     /// `String(x == null ? '' : x)`.

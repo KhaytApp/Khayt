@@ -39,6 +39,65 @@ struct InvoiceTaxStampNativeTests {
         #expect(stamped > 10, "most cases carry a usable stamp; \(stamped) did")
     }
 
+    /// `test/fixtures/three-digit-vectors.json` (#3122): its stamps carry
+    /// `digits: 3` where the job's money is worked to the fils.
+    static func threeDigitCases() throws -> [[String: JSONValue]] {
+        let url = CrossAppFixtureTests.fixture("three-digit-vectors.json")
+        guard case .object(let o) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
+              case .array(let rows)? = o["vectors"] else { return [] }
+        return rows.compactMap { if case .object(let r) = $0 { return r }; return nil }
+    }
+
+    @Test("three-digit stamps (#3122): the native reading keeps digits: 3 as the JS does, and the issued split is worked to the fils through TaxProfile")
+    func threeDigitStamps() async throws {
+        let engine = try KhaytEngine()
+        let cases = try Self.threeDigitCases()
+        var threes = 0
+        for c in cases {
+            guard case .object(let stamp)? = c["stamp"] else { continue }
+            let name = { if case .string(let s)? = c["name"] { return s }; return "?" }()
+            let order: [String: JSONValue] = ["id": .string("J1"), "status": .string("completed"),
+                                              "price": c["price"] ?? .number(0), "invoiceTax": .object(stamp)]
+            try await Self.agree(order, settings: Self.live, engine: engine, name)
+            guard stamp["digits"] == .number(3),
+                  let drawn = InvoiceTaxStamp.issuedSettings(order: .object(order), settings: Self.live) else { continue }
+            threes += 1
+            // The profile crosses Swift (TaxProfile) between taxProfile and
+            // computeTax, the path Shop.taxSplit takes: digits must survive it.
+            let profile = try await engine.taxProfile(settings: drawn)
+            #expect(profile.digits == 3, Comment(rawValue: "\(name): digits lost in TaxProfile"))
+            guard case .number(let price)? = c["price"], case .object(let invoice)? = c["invoice"],
+                  case .number(let net)? = invoice["net"], case .number(let vat)? = invoice["vat"] else { continue }
+            let split = try await engine.computeTax(price, profile: profile)
+            #expect(abs(split.subtotal - net) < 1e-9, Comment(rawValue: "\(name): net \(split.subtotal) want \(net)"))
+            #expect(abs(split.taxTotal - vat) < 1e-9, Comment(rawValue: "\(name): vat \(split.taxTotal) want \(vat)"))
+        }
+        #expect(threes >= 5, "the fixture's five three-digit stamps; \(threes) seen")
+        // A stamp whose digits are anything but the number 3 is two: no key.
+        for odd: JSONValue in [.number(2), .string("3"), .number(4), .null, .bool(true)] {
+            var s = Self.good
+            s["digits"] = odd
+            let native = InvoiceTaxStamp.issuedProfile(.object(s))
+            let js = try await engine.issuedProfileForTests(.object(s))
+            #expect((native ?? .null) == js, Comment(rawValue: "digits \(odd)"))
+            if case .object(let p)? = native { #expect(p["digits"] == nil, Comment(rawValue: "digits \(odd)")) }
+        }
+    }
+
+    @Test("TaxProfile carries digits only when 3: decoded from lib, encoded back, and absent means two")
+    func taxProfileDigits() throws {
+        let three = try JSONDecoder().decode(TaxProfile.self, from: Data(#"{"name":"VAT","mode":"inclusive","registration":"","rates":[],"digits":3}"#.utf8))
+        #expect(three.digits == 3)
+        let encoded = try #require(String(data: try JSONEncoder().encode(three), encoding: .utf8))
+        #expect(encoded.contains(#""digits":3"#), Comment(rawValue: encoded))
+        let two = try JSONDecoder().decode(TaxProfile.self, from: Data(#"{"name":"VAT","mode":"inclusive","registration":"","rates":[]}"#.utf8))
+        #expect(two.digits == nil)
+        #expect(!(String(data: try JSONEncoder().encode(two), encoding: .utf8) ?? "").contains("digits"))
+        let odd = try JSONDecoder().decode(TaxProfile.self, from: Data(#"{"name":"VAT","mode":"inclusive","registration":"","rates":[],"digits":2}"#.utf8))
+        #expect(odd.digits == nil, "only 3 is kept; 2 is the default, not stored")
+        #expect(TaxProfile(name: "VAT", mode: .inclusive, registration: "", rates: [], digits: 4).digits == nil)
+    }
+
     static let live: [String: JSONValue] = [
         "enableVat": .bool(true), "vatRate": .number(20), "vat": .string("399999999999993"),
         "bizEn": .string("New Name Ltd"), "bizAr": .string("اسم جديد"), "biz_tr": .string("Yeni"),
