@@ -2086,14 +2086,21 @@ function reportDuplicateNumbers({ force = false } = {}) {
 function openDuplicateNumbers() {
   const Doc = KhaytInvoiceDocument;
   const dups = Doc.duplicateNumbers(printLog, settings);
+  // A credit note (kind credit_note) is named as one, and is offered "New number" only when it never
+  // left the shop (not printed, not sent): a number on a customer's paper is never changed (#3075 review).
+  const action = (g, j) => {
+    if (g.kind !== 'credit_note') return `<button type="button" class="btn ghost small dupRenumber" data-id="${escapeHtml(j.id)}" data-number="${escapeHtml(g.number)}" data-year="${escapeHtml(g.year)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
+    if (j.sent) return `<span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('dupnum.cn_out'))}</span>`;
+    return `<button type="button" class="btn ghost small dupRenumberCn" data-id="${escapeHtml(j.id)}" data-note="${escapeHtml(j.noteId)}" data-number="${escapeHtml(g.number)}">${escapeHtml(t('dupnum.renumber'))}</button>`;
+  };
   const rows = dups.map((g) => `
       <div style="margin:10px 0;">
-        <div style="font-weight:600;font-family:var(--font-num);">${escapeHtml(g.number)}</div>
+        <div style="font-weight:600;font-family:var(--font-num);">${g.kind === 'credit_note' ? escapeHtml(t('dupnum.cn')) + ' ' : ''}${escapeHtml(g.number)}</div>
         ${g.jobs.map((j) => `
           <div style="display:flex;gap:8px;align-items:center;padding:3px 0;">
             <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(j.project || j.ref)}</span>
             <span style="font-size:11px;color:var(--text-muted);font-family:var(--font-num);">${escapeHtml(j.date)}</span>
-            <button type="button" class="btn ghost small dupRenumber" data-id="${escapeHtml(j.id)}" data-number="${escapeHtml(g.number)}" data-year="${escapeHtml(g.year)}">${escapeHtml(t('dupnum.renumber'))}</button>
+            ${action(g, j)}
           </div>`).join('')}
       </div>`).join('');
   const overlay = appendStackedModal(`
@@ -2108,6 +2115,24 @@ function openDuplicateNumbers() {
         </div>
       </div>`);
   overlay.querySelector('#dupNumbersClose').addEventListener('click', () => overlay.remove());
+  overlay.querySelectorAll('.dupRenumberCn').forEach((btn) => btn.addEventListener('click', () => {
+    const order = printLog.find((o) => o && o.id === btn.dataset.id);
+    const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === btn.dataset.note);
+    if (!note) return;
+    const counter = { cnNumYear: settings.cnNumYear, cnNumNext: settings.cnNumNext };
+    // Guarded: Bed Ready shares this file and has no credit notes (nor this module).
+    const Rev = typeof KhaytInvoiceReversal !== 'undefined' ? KhaytInvoiceReversal : null;
+    if (!Rev) return;
+    const r = Rev.renumberCreditNote(order, btn.dataset.note, settings, printLog);
+    if (!r.ok) { toast(t('dupnum.cn_out'), 'warning'); return; }
+    saveAll();
+    overlay.remove();
+    toast(t('dupnum.renumbered').replace(/\{old\}/g, r.old).replace('{new}', r.number), 'success', 12000, {
+      // A misclick is one Undo away: the old number back, and the counter as it was.
+      undo: () => { note.number = r.old; settings.cnNumYear = counter.cnNumYear; settings.cnNumNext = counter.cnNumNext; saveAll(); },
+    });
+    if (KhaytInvoiceDocument.duplicateNumbers(printLog, settings).length) openDuplicateNumbers();
+  }));
   overlay.querySelectorAll('.dupRenumber').forEach((btn) => btn.addEventListener('click', () => {
     const order = printLog.find((o) => o && o.id === btn.dataset.id);
     if (!order) return;

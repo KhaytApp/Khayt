@@ -8806,6 +8806,11 @@ public actor KhaytEngine {
             public let ref: String
             public let project: String
             public let date: String
+            /// On a credit-note group (`kind: credit_note`, #3075): which note,
+            /// and whether it has left the shop (printed or sent), when it
+            /// is never renumbered.
+            public var noteId: String? = nil
+            public var sent: Bool? = nil
         }
         public let number: String
         public let kind: String
@@ -9905,24 +9910,44 @@ public actor KhaytEngine {
     /// (`creditNoteSecondLanguage`) and the reversed invoice's date are added
     /// here by the shared rules, as the desktop adds them. Nil `issued`: no
     /// snapshot (an older caller).
+    ///
+    /// NUMBERED (#3075): with `year`, the note takes the next `CN-{year}-{seq4}`
+    /// from the shop's counter (`allocateCreditNoteNumber`, moving past every
+    /// number in `book`), and only when there is room to credit at all, so a
+    /// refused note uses none. `counter` is the shop's `cnNumNext` / `cnNumYear`
+    /// as the book holds them; the result's `counter` is what to write back.
     public func creditNote(_ order: JSONValue, amount: Double, reason: String, now: Date,
                            id: String, issued: [String: String]? = nil,
-                           settings: [String: JSONValue] = [:], language: String = "en") throws -> CreditIssued {
+                           settings: [String: JSONValue] = [:], language: String = "en",
+                           counter: [String: JSONValue] = [:], year: Int? = nil,
+                           book: [JSONValue] = []) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
-            "(function (o, s, lang, kept) { var R = KhaytInvoiceReversal, issued = null;"
+            "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
           + " if (kept) { issued = {};"
           + "   Object.keys(kept).forEach(function (k) { issued[k] = kept[k]; });"
           + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
           + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
           + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
-          + " var r = R.creditNote(o, { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued });"
+          + " if (year && Number(R.creditRoom(o)) >= 0.01) number = R.allocateCreditNoteNumber(c, year, book);"
+          + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
+          + " if (number) opts.number = number;"
+          + " var r = R.creditNote(o, opts);"
           + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
-          + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) }; })(ARG0, ARG5, ARG6, ARG7)",
+          + "   number: r.ok ? number : null,"
+          + "   counter: r.ok && number ? { cnNumNext: c.cnNumNext, cnNumYear: c.cnNumYear } : null,"
+          + "   republish: (r.effects || []).some(function (e) { return e && e.type === 'republish_portal'; }) };"
+          + " })(ARG0, ARG5, ARG6, ARG7, ARG8, ARG9, ARG10)",
             [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id),
-             .object(ruleSettings(settings)), .string(language), kept],
+             .object(ruleSettings(settings)), .string(language), kept,
+             .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book)],
             as: CreditIssued.self)
     }
+
+    // Renumbering a credit note and numbering a carried one are native:
+    // `CreditNotes.renumber` / `CreditNotes.ensure` in OrderRecords.swift,
+    // called by the app directly (no engine hop), held to the lib by
+    // NativeCreditNumberTests and the credit-note vectors.
 
     /// The credit note a customer is handed — the desktop's document
     /// (`lib/invoice-reversal.js creditNoteHtml`), in the shop's language.

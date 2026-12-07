@@ -91,9 +91,9 @@ struct InvoiceBlock: View {
         return list
     }
 
-    /// One issued note: CN-<job> #n · its day · −amount. Every note on a job
-    /// prints as CN-<job> until Turki decides the numbering; the #n tells
-    /// them apart here.
+    /// One issued note: its number · its day · −amount. A note issued since
+    /// #3075 has its own CN-{year}-{seq4}; an older one prints CN-<job>, and
+    /// the #n tells those apart here.
     private func noteLine(_ note: JSONValue, number n: Int) -> String {
         guard case .object(let o) = note else { return "" }
         var issued: String?
@@ -101,7 +101,10 @@ struct InvoiceBlock: View {
         let day = JobPage.dayText(issued, words: w) ?? ""
         var amount = 0.0
         if case .number(let a)? = o["amount"] { amount = a }
-        let number = "CN-" + job.id + " #" + w.numeral(n)
+        // Its own number (`creditNoteNumber`, #3075); a note from before
+        // notes were numbered prints CN-<job>, so #n still tells those apart.
+        let own = CreditNotes.number(jobId: job.id, note: note)
+        let number = own == "CN-" + job.id ? own + " #" + w.numeral(n) : own
         let minus = "\u{2212}" + Money.text(amount, job.currency)
         return [number, day, minus].filter { !$0.isEmpty }.joined(separator: " · ")
     }
