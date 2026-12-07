@@ -3232,7 +3232,7 @@ final class LanServer {
             } catch .closed {
                 return .json(403, LanConnectorPairing.closedBody)
             } catch .busy {
-                return .json(409, LanConnectorPairing.busyBody)
+                return .json(409, LanConnectorPairing.phoneBusyBody)
             } catch {
                 return .json(400, #"{"error":"commit"}"#)
             }

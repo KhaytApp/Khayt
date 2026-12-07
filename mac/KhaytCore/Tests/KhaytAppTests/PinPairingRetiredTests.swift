@@ -89,6 +89,19 @@ struct PinPairingRetiredTests {
         #expect(r.status == 200, Comment(rawValue: r.text))
     }
 
+    @Test("the phone route's 409 carries reason pairing-busy, in a phone's words (iPhone #3104 reads the reason)")
+    func phoneBusyReason() {
+        #expect(Self.json(LanConnectorPairing.phoneBusyBody) == .object([
+            "reason": .string("pairing-busy"),
+            "error": .string("Another phone is waiting for the shop to answer. Try again in a minute"),
+        ]))
+        let source = MenuCoverageTests.source("LanServer.swift")
+        guard let route = source.range(of: "static let phonePairPath = \"/api/devices/pair\"") else {
+            Issue.record("phone pair route not found"); return
+        }
+        #expect(source[route.upperBound...].contains("return .json(409, LanConnectorPairing.phoneBusyBody)"))
+    }
+
     @Test("pairing by number is on unless the defaults key says NO")
     func onByDefault() {
         let key = "phonePairingByCode"

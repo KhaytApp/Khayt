@@ -436,4 +436,8 @@ final class LanConnectorPairing {
         #"{"reason":"pairing-upgrade","error":"Update Khayt for OrcaSlicer: this Mac pairs with version 2 of the handshake"}"#
     nonisolated static let busyBody =
         #"{"reason":"pairing-busy","error":"Another slicer is waiting for the shop to answer. Try again in a minute"}"#
+    /// The phone route's own words for the same answer: the phone reads the
+    /// reason (`pairing-busy`, iPhone #3104); the sentence is for a person.
+    nonisolated static let phoneBusyBody =
+        #"{"reason":"pairing-busy","error":"Another phone is waiting for the shop to answer. Try again in a minute"}"#
 }
