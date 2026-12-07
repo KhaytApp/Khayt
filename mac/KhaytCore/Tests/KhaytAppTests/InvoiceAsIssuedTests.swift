@@ -74,17 +74,7 @@ struct InvoiceAsIssuedTests {
         let all = try Self.vectors()
         #expect(all.count == 23)
         for v in all {
-            if v.issued?.isEmpty == true {
-                // KNOWN MISMATCH in lib/order-new.js, not the Mac's: see
-                // `InvoiceTaxStampVectorTests` — numbering from `{}` writes the
-                // counter first, so the "empty settings" guard never fires and
-                // an empty stamp is written. Fails loudly once lib is fixed.
-                await withKnownIssue("lib/order-new.js stamps after the counter is written into empty settings") {
-                    try await Self.check(v, engine: engine)
-                }
-            } else {
-                try await Self.check(v, engine: engine)
-            }
+            try await Self.check(v, engine: engine)
         }
     }
 

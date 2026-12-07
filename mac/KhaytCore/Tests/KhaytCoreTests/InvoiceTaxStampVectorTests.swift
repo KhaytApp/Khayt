@@ -77,27 +77,14 @@ struct InvoiceTaxStampVectorTests {
         let engine = try KhaytEngine()
         let all = try Self.vectors()
         #expect(all.count == 23, "the fixture lost or gained cases")
+        // Every one, the empty-settings case included: numbering from `{}`
+        // advances the counter into the settings before the stamp, and
+        // `invoiceTaxOf` reads settings holding only counter keys as unloaded
+        // (#3120, e08b3f07c), so no permanent "no VAT, no seller" stamp.
         for v in all {
-            if Self.emptyIssueDay(v) {
-                // KNOWN MISMATCH, in lib/ and not the Mac's: `ensureInvoiceNumber`
-                // advances the counter (writes `invNumNext`/`invNumYear` into the
-                // settings) BEFORE `stampIssued`, so settings that were `{}` are no
-                // longer empty when `invoiceTaxOf` looks, and a job numbered from
-                // an unloaded book is stamped "no VAT, no seller" for good — the
-                // very thing this vector forbids. The generator stamps with
-                // `stampInvoiceTax` directly and never sees it. Fails loudly here
-                // once lib/order-new.js is fixed, so this can come off.
-                await withKnownIssue("lib/order-new.js stamps after the counter is written into empty settings") {
-                    try await Self.check(v, engine: engine)
-                }
-            } else {
-                try await Self.check(v, engine: engine)
-            }
+            try await Self.check(v, engine: engine)
         }
     }
-
-    /// The vector whose issue-day settings are `{}` (the empty-settings guard).
-    static func emptyIssueDay(_ v: Vector) -> Bool { v.issued?.isEmpty == true }
 
     static func check(_ v: Vector, engine: KhaytEngine) async throws {
         do {
