@@ -247,21 +247,21 @@
     // A note STAMPED with what it reverses (#3119: lib/invoice-reversal.js creditNote `vat`) takes off
     // exactly the total its paper prints (#3132 review 5: 1742.37 + 15% with 17.83 credited printed
     // −20.51 while the balance dropped 20.50). Any other note: its share of what is due, as before.
-    let off = 0;
+    // The unstamped notes exactly as before (#3132 re-check: a settled job stays settled): their sum,
+    // scaled once and rounded once.
+    let stamped = 0, older = 0;
     for (const n of Array.isArray(o.creditNotes) ? o.creditNotes : []) {
       const amt = +((n && n.amount)) || 0;
       const kept = stampedCreditTotal(n && n.vat, amt);
-      // Each share to the cent as lib/invoice-reversal.js shareOfBill rounds it (#3132 re-check B), so
-      // what is owed and the journal take the same cents off.
-      off += kept != null ? kept : roundCent(Math.max(0, amt) * (due / price));
+      if (kept != null) stamped += kept; else older += amt;
     }
+    // A job credited in full with stamped notes owes nothing, exactly: the older notes' one rounding and
+    // the new notes' remainder (closed against the journal's per-note figures) can disagree by a cent.
+    // (What is due itself, unrounded, so due − credited is nothing.) A job of older notes only keeps
+    // main's formula below.
+    if (stamped > 0 && credited >= price - 0.000001) return due;
+    const off = (older ? Math.round(older * (due / price) * 100) / 100 : 0) + stamped;
     return Math.round(off * 100) / 100;
-  }
-
-  /** Half away from zero to the cent, as lib/invoice-reversal.js roundAt(x, 2). */
-  function roundCent(x) {
-    const a = Math.round((Math.abs(x) + Number.EPSILON) * 100) / 100;
-    return x < 0 ? -a : a;
   }
 
   /**

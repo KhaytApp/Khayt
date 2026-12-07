@@ -131,6 +131,9 @@ test('#3132 review 2: unstamped notes (an older app) then stamped ones always cl
       const bal = R.roundAt(rows.filter((row) => row[4] === acct && (row[2] === 'Invoice' || row[2] === 'Credit Note')).reduce((s, row) => s + (+row[5] || 0) - (+row[6] || 0), 0), 2);
       assert.equal(bal + 0, 0, `price ${price}, ${profile.mode}: ${acct} left at ${bal}`);   // + 0: -0 is nothing left too
     }
+    const M = require('../lib/order-money.js');
+    const ctx = { settings: { currency: 'SAR', tax: profile }, clients: [] };
+    assert.equal(R.roundAt(M.orderDueRaw(order, ctx) - M.orderCreditedDueRaw(order, ctx), 2) + 0, 0, `price ${price}, ${profile.mode}: still owed after a full credit`);
   }
 });
 
@@ -212,6 +215,46 @@ test('#3132 re-check B: an unstamped note is booked, owed and remaindered by one
     assert.equal(bal + 0, 0, acct);
   }
   assert.equal(R.roundAt(M.orderGrossRaw(o, {}) - M.orderCreditedDueRaw(o, {}), 2) + 0, 0, 'nothing left owed');
+});
+
+test('#3132 re-check: notes already issued (unstamped) keep main\'s journal rows and what is owed, to the bit', () => {
+  // main's arithmetic before #3119, written out: the journal books each note at its share of the bill,
+  // rounded with Math.round at the currency's digits in turn; what is owed scales their SUM once.
+  require('../lib/currencies.js');
+  const J = require('../lib/journal-rows.js');
+  const M = require('../lib/order-money.js');
+  const r = rng(54);
+  for (const cur of ['SAR', 'BHD', 'JPY']) for (const mode of ['inclusive', 'exclusive']) for (let i = 0; i < 1500; i++) {
+    const prof = { mode, rates: [{ id: 'vat', label: 'VAT', percent: [15, 5, 10][i % 3] }] };
+    const price = Math.round((0.5 + r() * (r() < 0.3 ? 20 : 2000)) * 100) / 100;
+    const notes = []; let left = price;
+    for (let k = 0; k < 1 + (i % 3) && left > 0.02; k++) {
+      const amt = Math.max(0.01, Math.round(r() * left * 0.7 * 100) / 100);
+      notes.push({ id: 'n' + k, number: 'CN-' + k, amount: amt, issuedAt: '2026-02-01T10:00:00Z' });
+      left = Math.round((left - amt) * 100) / 100;
+    }
+    const o = { id: 'J', price, currency: cur, status: 'completed', date: '2026-01-01', creditNotes: notes };
+    const net = (p) => { const t = T.computeTax(p, prof); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; };
+    const rows = J.journalRowsFor(o, { orders: [o], currency: cur, net }).filter((x) => x[2] === 'Credit Note');
+    const dg = globalThis.KhaytCurrencies.minorDigits(cur);
+    const rd = (n) => Math.round(n * Math.pow(10, dg)) / Math.pow(10, dg);
+    const t = net(price); const vat = rd(t.taxTotal); const bill = rd(rd(t.subtotal) + vat);
+    const gross = bill > price ? bill / price : 1;
+    const want = [];
+    for (const n of notes) {
+      if (!(rd(n.amount) > 0)) continue;   // a note under the currency's least unit books nothing, as on main
+      const g = rd(rd(n.amount) * gross); const gv = bill > 0 ? rd(g * vat / bill) : 0;
+      want.push(['Revenue', rd(g - gv).toFixed(dg), '']);
+      if (gv > 0) want.push(['VAT Payable', gv.toFixed(dg), '']);
+      want.push(['Accounts Receivable', '', g.toFixed(dg)]);
+    }
+    assert.deepEqual(rows.map((x) => x.slice(4, 7)), want, `${cur} ${mode} ${price} ${JSON.stringify(notes.map((n) => n.amount))}`);
+    const ctx = { settings: { currency: cur, tax: prof }, clients: [] };
+    const due = M.orderDueRaw(o, ctx);
+    const sum = notes.reduce((s, n) => s + n.amount, 0);
+    const mainOff = due > price ? Math.round(sum * (due / price) * 100) / 100 : sum;
+    assert.equal(M.orderCreditedDueRaw(o, ctx), mainOff, `${cur} ${mode} ${price}: owed`);
+  }
 });
 
 test('#3132 re-check C: a stamp with a debit in it is refused, by both readers', () => {

@@ -245,23 +245,27 @@
    */
   function proRataFigures(order, note, profile) {
     const inv = invoiceSplit(num(order && order.price), profile, 2);
-    return shareOfBill(note && note.amount, order && order.price, inv.total, inv.vat);
+    return shareOfBill(note && note.amount, order && order.price, inv.total, inv.vat, 2);
   }
 
   /**
-   * THE pro-rata rule (#3132 re-check B), the one lib/journal-rows.js books an unstamped note by and
-   * lib/order-money.js takes off what is owed by: a note of `amount` (price terms) on a job priced
-   * `price` whose bill is `bill` with `vat` in it. Its gross is amount × bill/price when the bill is
-   * more than the price (tax on top), else the amount; its VAT is gross × vat/bill; each to the cent,
-   * half away from zero (roundAt).
+   * THE pro-rata rule (#3132 re-check B): how lib/journal-rows.js has always booked an UNSTAMPED note,
+   * in its own arithmetic to the bit (#3132 re-check: a note already issued keeps the figures it had),
+   * and the one the next note's remainder closes against. A note of `amount` (price terms) on a job
+   * priced `price` whose bill is `bill` with `vat` in it: the amount, then its gross (× bill/price when
+   * the bill is more than the price, tax on top), then its VAT (gross × vat/bill), each rounded in turn
+   * with Math.round at `digits` (the journal's currency's; two by default).
    */
-  function shareOfBill(amount, price, bill, vat) {
+  function shareOfBill(amount, price, bill, vat, digits) {
+    const d = Number.isInteger(digits) && digits >= 0 && digits <= 4 ? digits : 2;
+    const m = Math.pow(10, d);
+    const rd = (x) => Math.round(num(x) * m) / m;
     const p = num(price), b = num(bill), v = num(vat);
-    const amt = Math.max(0, num(amount));
+    const amt = rd(amount);
     const gross = p > 0 && b > p ? b / p : 1;
-    const g = roundAt(amt * gross, 2);
-    const gv = b > 0 ? roundAt(g * v / b, 2) : 0;
-    return { net: roundAt(g - gv, 2), vat: gv, total: g };
+    const g = rd(amt * gross);
+    const gv = b > 0 ? rd(g * v / b) : 0;
+    return { net: rd(g - gv), vat: gv, total: g };
   }
 
   /**
