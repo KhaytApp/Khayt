@@ -650,5 +650,29 @@
 			<string>%d تعديل على هذا الـ iPhone لم تُسلَّم. استبدال الورشة يحذفها.</string>
 		</dict>
 	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا تغييرات على هذا الهاتف بانتظار الماك.</string>
+			<key>one</key>
+			<string>تغيير واحد على هذا الهاتف، بانتظار الماك.</string>
+			<key>two</key>
+			<string>تغييران على هذا الهاتف، بانتظار الماك.</string>
+			<key>few</key>
+			<string>%d تغييرات على هذا الهاتف، بانتظار الماك.</string>
+			<key>many</key>
+			<string>%d تغييرًا على هذا الهاتف، بانتظار الماك.</string>
+			<key>other</key>
+			<string>%d تغيير على هذا الهاتف، بانتظار الماك.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

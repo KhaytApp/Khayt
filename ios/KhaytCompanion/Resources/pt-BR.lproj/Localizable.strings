@@ -17,7 +17,6 @@
 "connection.unauthorized" = "PIN da rede local incorreto";
 "connection.banner.unreachable" = "Não foi possível acessar o Khayt na sua rede. Verifique o Wi‑Fi e a API de rede local do computador.";
 "connection.banner.pin" = "PIN da rede local recusado. Atualize o PIN nos Ajustes para corresponder ao do computador.";
-"sync.pending" = "%d alteração(ões) neste iPhone aguardando o Mac.";
 "sync.mac_refused" = "O Mac não aceitou %d delas. Elas ficam neste iPhone e são enviadas de novo.";
 "sync.mac_newer" = "Alterado antes no Mac, então as mudanças deste iPhone não foram mantidas (%d). Agora aparece a versão do Mac.";
 "sync.mac_newer.named" = "Alterados primeiro no Mac, então as mudanças deste telefone não foram mantidas em: %@. A versão do Mac é mostrada agora; refaça-as se ainda forem necessárias.";
@@ -1980,3 +1979,4 @@
 "sameshop.counts" = "Aguardando: %1$d para enviar, %2$d com o dono. Só vão para este Mac se ele guardar a mesma oficina.";
 "sameshop.other" = "Se for outra oficina, cancele e pareie o Mac daquela oficina ou saia.";
 "sameshop.confirm" = "É a mesma oficina";
+"sync.notes_recovered" = "Este iPhone não conseguiu ler suas notas de sincronização, então suas alterações não enviadas (%d) aguardam a verificação do proprietário no Mac. Nada se perde.";

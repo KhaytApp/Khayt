@@ -221,7 +221,13 @@ final class LocalizationCompletenessTests: XCTestCase {
         XCTAssertEqual(L10n.count("reports.jobs", 2), "طلبان")
         XCTAssertTrue(L10n.count("reports.cash.total", 6).hasSuffix(" أشهر"))
         XCTAssertEqual(L10n.count("success.cancelled", 2), "طلبان ملغيان غير محسوبين")
+        // The strip of a phone with changes waiting read "3 تغيير" (Dec 7).
+        XCTAssertEqual(L10n.count("sync.pending", 1), "تغيير واحد على هذا الهاتف، بانتظار الماك.")
+        XCTAssertTrue(L10n.count("sync.pending", 3).hasSuffix(" تغييرات على هذا الهاتف، بانتظار الماك."))
         L10n.setLanguage(.en)
+        // "3 change(s) on this phone" (Dec 7).
+        XCTAssertEqual(L10n.count("sync.pending", 1), "1 change on this phone, waiting for the Mac.")
+        XCTAssertEqual(L10n.count("sync.pending", 3), "3 changes on this phone, waiting for the Mac.")
         XCTAssertEqual(L10n.count("spool.add.n", 1), "Add 1 spool")
         XCTAssertEqual(L10n.count("reports.jobs", 1), "1 job")
         XCTAssertEqual(L10n.count("reports.cash.total", 1), "1 month")

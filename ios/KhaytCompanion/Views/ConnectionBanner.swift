@@ -117,6 +117,7 @@ struct ConnectionBanner: View {
                 }
                 if let decided = api.ownerDecided { notKeptStrip(decided) { api.ownerDecided = nil } }
                 if let note = api.notKeptOnMac { notKeptStrip(note) { api.dismissNotKept() } }
+                if let note = api.syncNotesRecoveredLine { notKeptStrip(note) { api.dismissSyncNotesRecovered() } }
                 if api.savedNotShown { notKeptStrip(L10n.tr("route.saved_not_shown")) { api.savedNotShown = false } }
             }
         }
@@ -183,7 +184,7 @@ struct ConnectionBanner: View {
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
     }
 
-    private var pending: String { L10n.format("sync.pending", api.pendingCount) }
+    private var pending: String { L10n.count("sync.pending", api.pendingCount) }
 
     /// Edits held for a Mac this phone is no longer paired with (frame 339:40):
     /// offered to this one's owner, never sent there unasked.

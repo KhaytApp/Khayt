@@ -2020,6 +2020,8 @@ final class Shop {
             job.carriedAmount = f.carriedAmount ?? 0
             job.carryProblem = f.problem
             job.paidBeforeVoid = f.paidBeforeVoid ?? 0
+            job.overpaidIn = f.overpaidIn ?? 0
+            job.overpaidRefunded = f.overpaidRefunded ?? 0
         }
     }
 
@@ -2031,6 +2033,8 @@ final class Shop {
         guard case .object(let o) = row else { return false }
         if case .object? = o["paidAfterVoid"] { return true }
         if case .object? = o["carriedFrom"] { return true }
+        // Received above the bill on a live job (#3055): owed back too.
+        if case .object(let op)? = o["overpaid"], case .array(let r)? = op["receipts"], !r.isEmpty { return true }
         func set(_ key: String) -> Bool {
             switch o[key] {
             case .string(let s)?: return !s.isEmpty

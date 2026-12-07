@@ -4607,5 +4607,6 @@
  "mac.cloud_err_malformed": "Khayt Cloud の応答がこのアプリの想定する形式ではありません: {what}",
  "mac.cloud_err_no_base": "Khayt Cloud は変更を送信しましたが、適用先のブックがないため何も適用されませんでした。",
  "mac.cloud_err_answered": "Khayt Cloud の応答: {code}{body}",
- "mac.sync_sign_in": "再サインインが必要"
+ "mac.sync_sign_in": "再サインインが必要",
+ "mac.terms_net_one": "ネット {n}"
 }

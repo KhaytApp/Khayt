@@ -17,7 +17,6 @@
 "connection.unauthorized" = "LAN PINが正しくありません";
 "connection.banner.unreachable" = "ネットワーク上のKhaytに接続できません。Wi‑Fiとデスクトップ版のLAN APIを確認してください。";
 "connection.banner.pin" = "LAN PINが拒否されました。設定でデスクトップ版と同じPINに更新してください。";
-"sync.pending" = "このiPhoneにある%d件の変更がMacへの送信待ちです。";
 "sync.mac_refused" = "Macは%d件を受け取りませんでした。このiPhoneに残り、再送信されます。";
 "sync.mac_newer" = "先に Mac で変更されたため、この iPhone の変更は保持されませんでした（%d）。Mac の内容を表示しています。";
 "sync.mac_newer.named" = "Mac で先に変更されたため、次の項目へのこの iPhone の変更は保持されませんでした：%@。Mac の内容を表示しています。必要ならもう一度行ってください。";
@@ -1980,3 +1979,4 @@
 "sameshop.counts" = "待機中：送信待ち %1$d 件、オーナーの判断待ち %2$d 件。同じショップを管理している場合のみこの Mac に送られます。";
 "sameshop.other" = "別のショップの場合はキャンセルし、そのショップの Mac とペアリングするかサインアウトしてください。";
 "sameshop.confirm" = "同じショップです";
+"sync.notes_recovered" = "この iPhone は同期メモを読み取れなかったため、未送信の変更（%d）はオーナーが Mac で確認するのを待っています。失われるものはありません。";

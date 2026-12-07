@@ -410,6 +410,9 @@ final class KhaytAPIClient: ObservableObject {
     /// `-KhaytReadOnly YES` on the launch line: the read-only state, for a
     /// screenshot. Debug builds only.
     static var debugReadOnly = false
+    /// `-KhaytAwayShot N`: the strip of a phone working from its book with N
+    /// changes waiting for the Mac, for a help-article screenshot.
+    nonisolated(unsafe) static var debugPendingShot: Int?
     #endif
 
     nonisolated static func mayEdit(cloudRole: String?, macPaired: Bool, sample: Bool) -> Bool {
@@ -548,6 +551,14 @@ final class KhaytAPIClient: ObservableObject {
         min(max(defaults.integer(forKey: notKeptKey), 0), notKeptCeiling)
     }
     func dismissNotKept() { notKeptCount = 0; notKeptNames = []; notKeptNamesShop = "" }
+
+    /// Edits this phone handed to the Mac to check because its sync notes
+    /// could not be read (Dev Hub review of #3089): said until dismissed.
+    @Published private(set) var syncNotesRecovered = 0
+    var syncNotesRecoveredLine: String? {
+        syncNotesRecovered > 0 ? L10n.format("sync.notes_recovered", syncNotesRecovered) : nil
+    }
+    func dismissSyncNotesRecovered() { book?.dismissSyncNotesRecovered(); syncNotesRecovered = 0 }
 
     struct SyncMark: Equatable {
         enum Route: Equatable { case mac, cloud }
@@ -1775,7 +1786,11 @@ final class KhaytAPIClient: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: [
             "token": hex, "bundleId": Bundle.main.bundleIdentifier ?? "com.khaytapp.companion",
-            "env": Self.pushEnvironment])
+            "env": Self.pushEnvironment,
+            // The kinds switched off in Settings: the cloud does not send them
+            // to this token (spec to khayt-cloud, Dec 6). A cloud that does not
+            // know the field ignores it, and the extension redacts them.
+            "notifyOff": settings.notifyOff])
         // Said, not swallowed: an answer that is not 2xx used to be dropped
         // silently, and the phone looked set up while nothing reached it.
         do {
@@ -2043,7 +2058,19 @@ final class KhaytAPIClient: ObservableObject {
 
     /// How many edits are waiting to reach the Mac, for a screen that says so.
     func refreshPendingCount() async {
+        #if DEBUG
+        if let shot = Self.debugPendingShot { pendingCount = shot; return }
+        #endif
         guard let reader else { return }
+        let recoveredBefore = book?.syncNotesRecovered ?? 0
+        // After the snapshot below, which heals a corrupt notes file first,
+        // handing its edits to the owner: posted to the Mac now.
+        defer {
+            if let book {
+                syncNotesRecovered = book.syncNotesRecovered
+                if syncNotesRecovered > recoveredBefore { Task { await settleWithOwner() } }
+            }
+        }
         // A failed read is not an empty outbox: the last count stands, so a
         // background refresh is not withdrawn over it (#2942 read, N4).
         let outbox: KhaytEngine.Outbox?
@@ -3959,6 +3986,7 @@ final class KhaytAPIClient: ObservableObject {
             req.setValue(h.time, forHTTPHeaderField: "x-khayt-time")
             req.setValue(h.nonce, forHTTPHeaderField: "x-khayt-nonce")
             req.setValue(h.mac, forHTTPHeaderField: "x-khayt-mac")
+            if let hash = DeviceKey.contentHash(body) { req.setValue(hash, forHTTPHeaderField: DeviceKey.contentHashHeader) }
         }
 
         do {

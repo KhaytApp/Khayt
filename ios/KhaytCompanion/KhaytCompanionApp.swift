@@ -149,6 +149,15 @@ struct KhaytCompanionApp: App {
             default: api.heldForOwnerCount = 4
             }
         }
+        // `-KhaytAwayShot N` (with the sample shop): the phone working from
+        // its book, the Mac out of reach, N changes waiting (help: iphone-away).
+        let away = defaults.integer(forKey: "KhaytAwayShot")
+        if away > 0 {
+            settings.isSampleShop = false
+            settings.host = "192.0.2.1"
+            KhaytAPIClient.debugPendingShot = away
+            Task { await api.refreshPendingCount() }
+        }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
         if let role = defaults.string(forKey: "KhaytRole"), DeviceRole.ladder.contains(role) {
@@ -243,6 +252,10 @@ struct KhaytCompanionApp: App {
                 .onChange(of: api.cloud) { _, _ in channel.setActive(scenePhase == .active) }
                 // Alerts turned on or off in iOS Settings: tell the cloud at once.
                 .onReceive(CompanionNotifications.shared.$isAuthorized.removeDuplicates().dropFirst()) { _ in
+                    Task { await api.refreshPushRegistration(force: true) }
+                }
+                // A Notifications switch changed: the cloud is told at once.
+                .onReceive(NotificationCenter.default.publisher(for: .khaytNotifySwitchesChanged)) { _ in
                     Task { await api.refreshPushRegistration(force: true) }
                 }
                 .task { channel.setActive(true) }

@@ -434,5 +434,21 @@
 			<string>%d changes on this phone haven’t been delivered. Replacing the shop deletes them.</string>
 		</dict>
 	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 change on this phone, waiting for the Mac.</string>
+			<key>other</key>
+			<string>%d changes on this phone, waiting for the Mac.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

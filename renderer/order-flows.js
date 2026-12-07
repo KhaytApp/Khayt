@@ -3429,8 +3429,10 @@ async function splitOrderAcrossMachines(orderId) {
       ...(order.fxRate != null ? { fxRate: order.fxRate } : {}),
       paidAmount: subPaid,
       paymentStatus: KhaytSplitOrder.paymentStatusFor(subPrice, subPaid),
+      // CARRIED, not issued: numbered from the tax sequence only when it is first printed or sent
+      // (lib/invoice-reversal.js ensureCreditNoteNumber), so no gap is left for a paper never issued.
       creditNotes: subCredit > 0
-        ? [{ id: uid('CN'), amount: subCredit, at: new Date().toISOString(), reason: `Carried from ${jobRef(order)}` }]
+        ? [{ id: uid('CN'), amount: subCredit, at: new Date().toISOString(), reason: `Carried from ${jobRef(order)}`, carried: true }]
         : [],
       materialDeducted: false,
       statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
