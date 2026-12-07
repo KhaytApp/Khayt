@@ -6109,6 +6109,12 @@ registerLanServer({
     highestSeen: () => { try { return networkSwitchSync.state().highestSeen || null; } catch (_) { return null; } },
     notify: (network) => BrowserWindow.getAllWindows().forEach((w) => { try { w.webContents.send('hub:network-applied', network); } catch (_) { /* gone */ } }),
   }),
+  // This computer's own copy of the PIN-phone grace date (item 67), outside the book: a book restored
+  // without the date gets this one back, never a new "now + 7 days" (lib/pin-phone-grace.js).
+  pinPhonesLocal: {
+    read: () => { try { const v = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'pin-phones-until.json'), 'utf8')); return v && typeof v.pinPhonesUntil === 'string' ? v.pinPhonesUntil : null; } catch (_) { return null; } },
+    write: (iso) => { fs.writeFileSync(path.join(app.getPath('userData'), 'pin-phones-until.json'), JSON.stringify({ pinPhonesUntil: iso })); },
+  },
   phonePairing: require('./lib/main/phone-pairing').createPhonePairing({
     enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE !== '0',
   }),

@@ -155,6 +155,17 @@ Phones already paired on the PIN keep signing; a PIN change still signs them out
 code. The PIN for the browser pages, API tokens and connectors is unchanged. With pairing by code switched
 off (a developer only), PIN enrolment works as below.
 
+**Phones still sending the PIN on every request: seven days' grace** (item 67, both apps, held with the
+switch above). A request carrying `x-khayt-pin`, no `x-khayt-device`, and a `User-Agent` starting
+`KhaytCompanion/` (case-sensitive) is a PIN-only phone request. Once pairing by code is on, each app
+stamps `settings.lanApi.pinPhonesUntil` once (ISO UTC, now + 7 days; never moved later, the earlier of two
+wins, and each computer keeps its own copy so a restored book never gets a new date). Until then every
+answer to such a request carries `x-khayt-pair-by: <date>`; from then on it is answered **401**
+`{"reason":"pair-by-number-required","pairBy":"<date>","error":"Pair this phone again by number."}` before
+the PIN is read or counted. Scripts without that User-Agent, browser pages, signed phones and API tokens
+are untouched. Shared vectors:
+[`test/fixtures/pin-phone-grace-vectors.json`](../test/fixtures/pin-phone-grace-vectors.json).
+
 **Enrolment** — `POST /api/devices` (owner PIN, the last time it is sent):
 
 ```json

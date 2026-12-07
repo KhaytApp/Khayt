@@ -457,6 +457,8 @@ const hubAPI = {
   startLanServer: (config) => ipcRenderer.invoke('hub:start-lan-server', config),
   stopLanServer:  ()       => ipcRenderer.invoke('hub:stop-lan-server'),
   getLanUrl:      ()       => ipcRenderer.invoke('hub:get-lan-url'),
+  // Phones still on the PIN, and the date they must pair by number by (item 67; lib/lan-server.js).
+  lanPinPhones:   ()       => ipcRenderer.invoke('hub:lan-pin-phones'),
   // Phone can't connect? (renderer/connect-help.js): which OS this is, and Windows' own firewall panel.
   platform: process.platform,
   openFirewallSettings: () => ipcRenderer.invoke('hub:open-firewall-settings'),

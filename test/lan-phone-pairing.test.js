@@ -764,6 +764,39 @@ test('the two routes are mapped for a phone\'s role: reading a printer\'s histor
   assert.equal(Roles.requiredScope('/api/orders/o1/printed-outside', 'POST'), 'orders:write');
 });
 
+// ── PHONES STILL ON THE PIN: SEVEN DAYS' GRACE (item 67) ─────────────────
+test('the grace: stamped once at start; during it the header and the owner list; after it 401 before the PIN; scripts and signed phones untouched', async () => {
+  pairOn = true;
+  const until = store.settings.lanApi.pinPhonesUntil;
+  assert.ok(typeof until === 'string' && Date.parse(until) > Date.now(), 'stamped at start: now + 7 days');
+  const UA = 'KhaytCompanion/202612022324 CFNetwork/3826.500.111 Darwin/25.0.0';
+  const res = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': PIN, 'user-agent': UA } });
+  assert.equal(res.status, 200, 'during the grace: answered as today');
+  assert.equal(res.headers.get('x-khayt-pair-by'), until);
+  const listed = await ipc('hub:lan-pin-phones');
+  assert.equal(listed.pairBy, until);
+  assert.ok(listed.phones.some((p) => p.build === '202612022324'), 'the phone is on the owner list');
+  // A script on the documented header: no header, never refused by this rule.
+  const script = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': PIN, 'user-agent': 'curl/8.7.1' } });
+  assert.equal(script.headers.get('x-khayt-pair-by'), null);
+  // After the date (a book synced with an EARLIER one moves it at once): 401 before the PIN, a wrong
+  // PIN included, and not counted.
+  store.settings.lanApi.pinPhonesUntil = '2026-01-01T00:00:00.000Z';
+  try {
+    for (const pin of [PIN, 'wrong-pin']) {
+      const r = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': pin, 'user-agent': UA } });
+      assert.equal(r.status, 401, pin);
+      assert.deepEqual(await r.json(), { reason: 'pair-by-number-required', pairBy: '2026-01-01T00:00:00.000Z', error: 'Pair this phone again by number.' });
+      assert.equal(r.headers.get('x-khayt-pair-by'), '2026-01-01T00:00:00.000Z');
+    }
+    for (let i = 0; i < 12; i++) await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': 'w' + i, 'user-agent': UA } });
+    assert.equal((await call('GET', '/api/queue', { headers: { 'x-khayt-pin': PIN } })).status, 200, 'none of those counted as a wrong PIN');
+    // A signed phone after the date: untouched.
+    const dev = await pairPhone('operator');
+    assert.equal((await signed(dev, 'GET', '/api/queue')).status, 200);
+  } finally { store.settings.lanApi.pinPhonesUntil = until; }
+});
+
 // ── PIN PAIRING FOR PHONES IS RETIRED (item 48, Option B; test/fixtures/pin-pairing-retired-vectors.json) ──
 // The fixture is the Mac lane's, byte for byte (also in the iPhone's and the Mac's PRs). LAST in this
 // file: its locked-out case trips the PIN lockout for this address.
