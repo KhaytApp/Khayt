@@ -4133,6 +4133,7 @@
   "cloud.passphrase_ph": "encrypts your data — keep it safe",
   "cloud.unlock_ph": "enter to unlock this session",
   "cloud.unlock": "Unlock",
+  "sync.losses_more": "…and {n} more changes from this sync were not kept on this computer (only 500 are kept at a time).",
   "cloud.signin_again": "Sign in again",
   "cloud.signin_needed": "Sign in again",
   "cloud.signin_why": "Khayt Cloud no longer accepts this computer's sign-in (the account password may have been reset). Nothing is sent until you sign in again; everything on this computer stays as it is.",

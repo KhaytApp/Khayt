@@ -76,4 +76,16 @@ struct MilestoneVectorTests {
                     "\(Self.string(c["name"]) ?? "")")
         }
     }
+
+    /// Removing a milestone whose proforma went out warns, naming the day.
+    @Test func removal() throws {
+        let rows = try Self.cases("removal")
+        #expect(rows.count >= 4)
+        for c in rows {
+            let made = try #require(Self.milestone(c["milestone"]))
+            var want = Milestones.Removal.allowed
+            if case .object(let w)? = c["expect"], let day = Self.string(w["warn"]) { want = .warn(issuedAt: day) }
+            #expect(Milestones.removal(made) == want, "\(Self.string(c["name"]) ?? "")")
+        }
+    }
 }

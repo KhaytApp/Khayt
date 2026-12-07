@@ -1979,6 +1979,36 @@
 "sameshop.counts" = "等待中：%1$d 项待发送，%2$d 项在店主处。只有当这台 Mac 管理同一家店时才会发送给它。";
 "sameshop.other" = "如果是另一家店，请取消，并配对那家店的 Mac 或退出登录。";
 "sameshop.confirm" = "这是同一家店";
+"milestones.menu" = "分期节点…";
+"milestones.menu.sub" = "分期：%1$d · 已请款：%2$d";
+"milestones.menu.none" = "将价格拆分为多期";
+"milestones.title" = "分期节点";
+"milestones.empty" = "暂无分期节点。将价格拆分为多期，每期用各自的形式发票请款。";
+"milestones.footer" = "每期用各自的形式发票请款。订单的税务发票不变。";
+"milestones.planned" = "计划";
+"milestones.off_price" = "各期合计 %1$@，与价格 %2$@ 不符。";
+"milestones.add" = "添加分期节点";
+"milestones.add.confirm" = "添加";
+"milestones.label" = "名称";
+"milestones.label.placeholder" = "例如：定金";
+"milestones.percent" = "占价格的百分比";
+"milestones.amount" = "金额（%@）";
+"milestones.amount.plain" = "金额";
+"milestones.amount.hint" = "从 %2$@ 的 %1$@ 开始，可直接修改。";
+"milestones.not_saved" = "无法在此 iPhone 上保存分期节点。";
+"milestones.asked_on" = "形式发票 %@";
+"milestones.asked_on.long" = "其形式发票于 %@ 开具。";
+"milestones.due_on" = "到期 %@";
+"milestones.not_asked" = "尚未请款";
+"milestones.proforma" = "形式发票";
+"milestones.proforma.title" = "形式发票 · %@";
+"milestones.due" = "到期日";
+"milestones.due.footer" = "过了这一天，付款提醒会跟进。";
+"milestones.due.clear" = "移除到期日";
+"milestones.remove" = "移除此分期节点";
+"milestones.remove.q" = "移除“%@”？";
+"milestones.remove.warn" = "此期的形式发票已于 %@ 发出，客户仍可能付款。仍要移除吗？";
+"milestones.remove.confirm" = "移除";
 "sync.notes_recovered" = "此 iPhone 无法读取其同步记录，因此你未发送的更改（%d）正等待店主在 Mac 上检查。不会丢失任何内容。";
 
 /* Phones pair by number only (item 48 option B) */

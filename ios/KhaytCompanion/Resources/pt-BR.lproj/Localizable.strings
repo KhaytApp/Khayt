@@ -1979,6 +1979,36 @@
 "sameshop.counts" = "Aguardando: %1$d para enviar, %2$d com o dono. Só vão para este Mac se ele guardar a mesma oficina.";
 "sameshop.other" = "Se for outra oficina, cancele e pareie o Mac daquela oficina ou saia.";
 "sameshop.confirm" = "É a mesma oficina";
+"milestones.menu" = "Marcos de pagamento…";
+"milestones.menu.sub" = "Partes: %1$d · solicitadas: %2$d";
+"milestones.menu.none" = "Divida o preço em partes";
+"milestones.title" = "Marcos de pagamento";
+"milestones.empty" = "Ainda não há marcos. Divida o preço em partes, cada uma solicitada com sua própria proforma.";
+"milestones.footer" = "Cada parte é solicitada com sua própria proforma. A nota fiscal do trabalho não muda.";
+"milestones.planned" = "Planejado";
+"milestones.off_price" = "As partes somam %1$@, não o preço %2$@.";
+"milestones.add" = "Adicionar marco";
+"milestones.add.confirm" = "Adicionar";
+"milestones.label" = "Nome";
+"milestones.label.placeholder" = "ex.: Sinal";
+"milestones.percent" = "Porcentagem do preço";
+"milestones.amount" = "Valor (%@)";
+"milestones.amount.plain" = "Valor";
+"milestones.amount.hint" = "Começa em %1$@ de %2$@; você pode alterar.";
+"milestones.not_saved" = "Não foi possível salvar o marco neste iPhone.";
+"milestones.asked_on" = "proforma %@";
+"milestones.asked_on.long" = "A proforma foi feita em %@.";
+"milestones.due_on" = "vence %@";
+"milestones.not_asked" = "ainda não solicitado";
+"milestones.proforma" = "Proforma";
+"milestones.proforma.title" = "Proforma · %@";
+"milestones.due" = "Vence em";
+"milestones.due.footer" = "O lembrete de pagamento cobra após este dia.";
+"milestones.due.clear" = "Remover a data de vencimento";
+"milestones.remove" = "Remover este marco";
+"milestones.remove.q" = "Remover “%@”?";
+"milestones.remove.warn" = "Uma proforma desta parte foi enviada em %@. O cliente ainda pode pagá-la. Remover mesmo assim?";
+"milestones.remove.confirm" = "Remover";
 "sync.notes_recovered" = "Este iPhone não conseguiu ler suas notas de sincronização, então suas alterações não enviadas (%d) aguardam a verificação do proprietário no Mac. Nada se perde.";
 
 /* Phones pair by number only (item 48 option B) */

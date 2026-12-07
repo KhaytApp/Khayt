@@ -4132,6 +4132,7 @@
   "cloud.passphrase_ph": "用于加密您的数据 — 请妥善保管",
   "cloud.unlock_ph": "输入以解锁本次会话",
   "cloud.unlock": "解锁",
+  "sync.losses_more": "……另有 {n} 项此次同步的更改未保存在此电脑上（每次最多保存 500 项）。",
   "cloud.signin_again": "重新登录",
   "cloud.signin_needed": "重新登录",
   "cloud.signin_why": "Khayt Cloud 不再接受此电脑的登录（账户密码可能已被重置）。重新登录之前不会发送任何内容；此电脑上的一切保持不变。",

@@ -4132,6 +4132,7 @@
   "cloud.passphrase_ph": "chiffre vos données — gardez-la en lieu sûr",
   "cloud.unlock_ph": "saisissez-la pour déverrouiller cette session",
   "cloud.unlock": "Déverrouiller",
+  "sync.losses_more": "…et {n} autres changements de cette synchronisation n’ont pas été conservés sur cet ordinateur (500 au plus à la fois).",
   "cloud.signin_again": "Se reconnecter",
   "cloud.signin_needed": "Se reconnecter",
   "cloud.signin_why": "Khayt Cloud n’accepte plus la connexion de cet ordinateur (le mot de passe du compte a peut-être été réinitialisé). Rien n’est envoyé avant que vous vous reconnectiez ; tout ce qui est sur cet ordinateur reste tel quel.",

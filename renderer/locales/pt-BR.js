@@ -4133,6 +4133,7 @@
   "cloud.passphrase_ph": "criptografa seus dados — guarde bem",
   "cloud.unlock_ph": "digite para desbloquear esta sessão",
   "cloud.unlock": "Desbloquear",
+  "sync.losses_more": "…e outras {n} alterações desta sincronização não foram guardadas neste computador (só 500 são guardadas por vez).",
   "cloud.signin_again": "Entrar novamente",
   "cloud.signin_needed": "Entrar novamente",
   "cloud.signin_why": "O Khayt Cloud não aceita mais o login deste computador (a senha da conta pode ter sido redefinida). Nada é enviado até você entrar novamente; tudo neste computador continua como está.",

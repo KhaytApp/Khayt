@@ -1979,6 +1979,36 @@
 "sameshop.counts" = "بالانتظار: %1$d للإرسال، و%2$d لدى المالك. تُرسل إلى هذا الماك فقط إن كان يحفظ الورشة نفسها.";
 "sameshop.other" = "إن كانت ورشة أخرى، فاختر إلغاء، واقرن ماك تلك الورشة أو سجّل الخروج.";
 "sameshop.confirm" = "هذه الورشة نفسها";
+"milestones.menu" = "الدفعات المرحلية…";
+"milestones.menu.sub" = "الأجزاء: %1$d · المطلوبة: %2$d";
+"milestones.menu.none" = "قسّم السعر إلى أجزاء";
+"milestones.title" = "الدفعات المرحلية";
+"milestones.empty" = "لا دفعات مرحلية بعد. قسّم السعر إلى أجزاء، يُطلب كلٌّ منها بفاتورة مبدئية خاصة به.";
+"milestones.footer" = "يُطلب كل جزء بفاتورة مبدئية خاصة به. لا تتغير الفاتورة الضريبية للطلب.";
+"milestones.planned" = "المخطط";
+"milestones.off_price" = "مجموع الأجزاء %1$@، وليس السعر %2$@.";
+"milestones.add" = "إضافة دفعة مرحلية";
+"milestones.add.confirm" = "إضافة";
+"milestones.label" = "الاسم";
+"milestones.label.placeholder" = "مثل: دفعة مقدمة";
+"milestones.percent" = "النسبة من السعر";
+"milestones.amount" = "المبلغ (%@)";
+"milestones.amount.plain" = "المبلغ";
+"milestones.amount.hint" = "يبدأ بنسبة %1$@ من %2$@، ويمكنك تعديله.";
+"milestones.not_saved" = "تعذّر حفظ الدفعة المرحلية على هذا الهاتف.";
+"milestones.asked_on" = "فاتورة مبدئية %@";
+"milestones.asked_on.long" = "أُعدّت فاتورته المبدئية في %@.";
+"milestones.due_on" = "تستحق %@";
+"milestones.not_asked" = "لم تُطلب بعد";
+"milestones.proforma" = "فاتورة مبدئية";
+"milestones.proforma.title" = "فاتورة مبدئية · %@";
+"milestones.due" = "تاريخ الاستحقاق";
+"milestones.due.footer" = "يتابعها تذكير الدفع بعد هذا اليوم.";
+"milestones.due.clear" = "إزالة تاريخ الاستحقاق";
+"milestones.remove" = "إزالة هذه الدفعة المرحلية";
+"milestones.remove.q" = "إزالة «%@»؟";
+"milestones.remove.warn" = "صدرت فاتورة مبدئية لهذا الجزء في %@، وقد يدفعها العميل. هل تريد الإزالة مع ذلك؟";
+"milestones.remove.confirm" = "إزالة";
 "sync.notes_recovered" = "تعذّر على هذا الهاتف قراءة ملاحظات المزامنة، لذا تنتظر تغييراتك غير المُرسلة (%d) أن يراجعها المالك على الماك. لم يضِع شيء.";
 
 /* Phones pair by number only (item 48 option B) */

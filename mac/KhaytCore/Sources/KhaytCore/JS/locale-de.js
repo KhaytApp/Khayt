@@ -4132,6 +4132,7 @@
   "cloud.passphrase_ph": "verschlüsselt Ihre Daten — sicher aufbewahren",
   "cloud.unlock_ph": "zum Entsperren dieser Sitzung eingeben",
   "cloud.unlock": "Entsperren",
+  "sync.losses_more": "…und {n} weitere Änderungen aus dieser Synchronisierung wurden auf diesem Computer nicht aufbewahrt (es werden jeweils nur 500 aufbewahrt).",
   "cloud.signin_again": "Erneut anmelden",
   "cloud.signin_needed": "Erneut anmelden",
   "cloud.signin_why": "Khayt Cloud akzeptiert die Anmeldung dieses Computers nicht mehr (das Kontopasswort wurde vielleicht zurückgesetzt). Bis Sie sich erneut anmelden, wird nichts gesendet; alles auf diesem Computer bleibt, wie es ist.",

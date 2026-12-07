@@ -4132,6 +4132,7 @@
   "cloud.passphrase_ph": "cifra tus datos — guárdala bien",
   "cloud.unlock_ph": "introdúcela para desbloquear esta sesión",
   "cloud.unlock": "Desbloquear",
+  "sync.losses_more": "…y otros {n} cambios de esta sincronización no se guardaron en este equipo (solo se guardan 500 cada vez).",
   "cloud.signin_again": "Iniciar sesión de nuevo",
   "cloud.signin_needed": "Iniciar sesión de nuevo",
   "cloud.signin_why": "Khayt Cloud ya no acepta el inicio de sesión de este equipo (quizá se restableció la contraseña de la cuenta). No se envía nada hasta que vuelva a iniciar sesión; todo lo de este equipo queda como está.",
