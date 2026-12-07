@@ -459,6 +459,10 @@ const hubAPI = {
   startLanServer: (config) => ipcRenderer.invoke('hub:start-lan-server', config),
   stopLanServer:  ()       => ipcRenderer.invoke('hub:stop-lan-server'),
   getLanUrl:      ()       => ipcRenderer.invoke('hub:get-lan-url'),
+  // { set, short, min } for the saved printer webhook token; never the token (lib/lan-server.js).
+  lanWebhookTokenState: () => ipcRenderer.invoke('hub:lan-webhook-token-state'),
+  // 32 random characters made in main (crypto.randomBytes), never in the window.
+  lanWebhookTokenGenerate: () => ipcRenderer.invoke('hub:lan-webhook-token-generate'),
   // Phone can't connect? (renderer/connect-help.js): which OS this is, and Windows' own firewall panel.
   platform: process.platform,
   openFirewallSettings: () => ipcRenderer.invoke('hub:open-firewall-settings'),
