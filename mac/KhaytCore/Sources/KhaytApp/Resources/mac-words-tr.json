@@ -4607,5 +4607,7 @@
  "mac.cloud_err_malformed": "Khayt Cloud'un yanıtı bu uygulamanın beklediği biçimde değildi: {what}",
  "mac.cloud_err_no_base": "Khayt Cloud değişiklik gönderdi ama uygulanacak bir defter göndermedi, bu yüzden hiçbir şey uygulanmadı.",
  "mac.cloud_err_answered": "Khayt Cloud {code} yanıtını verdi{body}",
- "mac.sync_sign_in": "Yeniden oturum açın"
+ "mac.sync_sign_in": "Yeniden oturum açın",
+ "portalq.same_live": "Aynı: zaten {paid} içinde",
+ "portalq.dismiss": "Kapat: {provider} üzerinden halledeceğim"
 }

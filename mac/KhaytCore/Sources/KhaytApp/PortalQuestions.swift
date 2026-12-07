@@ -32,6 +32,11 @@ enum PortalQuestions {
         var askedAt: String
         /// The job's currency when the payment came in another one, else nil.
         var jobCurrency: String? = nil
+        /// What the job had paid when "Same" found it CHANGED since the
+        /// question was asked (#92): the question is asked again with this
+        /// live figure, and "Same: it's already in the {paid}" notes it
+        /// (`PortalPaymentQuestion.noteSame`). Nil while the job still matches.
+        var paidNow: Double? = nil
         var id: String { jobId + "|" + key }
     }
 
@@ -61,6 +66,15 @@ enum PortalQuestions {
         guard !file.entries.contains(where: { $0.id == entry.id }) else { return file }
         var next = file
         next.entries.append(entry)
+        return next
+    }
+
+    /// The file with `entry` in place of the one with its id (asked again with
+    /// live figures). Unchanged when it is not there.
+    static func replacing(_ file: File, _ entry: Entry) -> File {
+        var next = file
+        guard let at = next.entries.firstIndex(where: { $0.id == entry.id }) else { return file }
+        next.entries[at] = entry
         return next
     }
 

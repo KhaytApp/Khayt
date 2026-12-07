@@ -157,6 +157,9 @@ public enum PortalPaymentQuestion {
         }
     }
 
+    /// A stored figure as JavaScript's `+v` reads it, nil when not a number.
+    public static func number(_ v: JSONValue?) -> Double? { jsNumber(v) }
+
     /// `String(n)` for the numbers a key can hold.
     static func jsNumberString(_ n: Double) -> String {
         n == n.rounded() && abs(n) < 1e15 ? String(Int64(n)) : String(n)
@@ -165,4 +168,85 @@ public enum PortalPaymentQuestion {
     /// `Math.round`: half rounds up, also below zero.
     static func jsRound(_ n: Double) -> Double { (n + 0.5).rounded(.down) }
     static func cents(_ n: Double) -> Double { jsRound(n * 100) / 100 }
+
+    // MARK: - "Same payment", noted (lib/portal-owner.js notePortalPaymentSame, #3068)
+
+    /// The answer of `noteSame`: the job as written (unchanged when refused).
+    public struct NotedSame: Sendable {
+        public let ok: Bool
+        /// `already` | `not_paid` | `no_amount` | `bad_key`
+        public let refused: String?
+        public let amount: Double
+        public let order: JSONValue
+    }
+
+    /// How many portal notes a job keeps (`KEEP_PAYMENTS`).
+    static let keepPayments = 50
+
+    /// `lib/currencies.js minorDigits`: 2 unless the table says otherwise.
+    public static func minorDigits(_ code: String) -> Int {
+        ["KWD": 3, "BHD": 3, "OMR": 3, "TND": 3, "IQD": 3, "JOD": 3, "JPY": 0, "KRW": 0][code.uppercased()] ?? 2
+    }
+
+    /// `KhaytOrderMoney.orderCurrency`: the job's own code, else its
+    /// customer's, else the shop's (SAR when none is said).
+    static func orderCurrency(_ o: [String: JSONValue], settings: [String: JSONValue], clients: [JSONValue]) -> String {
+        let own = jsString(o["currency"])
+        if !own.isEmpty, o["currency"] != nil, case .string = o["currency"] { return own }
+        let shop: String = { let s = jsString(settings["currency"]); return s.isEmpty ? "SAR" : s }()
+        guard case .string(let clientId)? = o["clientId"], !clientId.isEmpty else { return shop }
+        for case .object(let c) in clients where c["id"] == .string(clientId) {
+            let code = jsString(c["currency"])
+            return code.isEmpty ? shop : code
+        }
+        return shop
+    }
+
+    /// `paymentAmount(payment, order, digits)`: at the job currency's own
+    /// minor digits, so a dinar keeps its fils.
+    static func paymentAmount(_ p: [String: JSONValue], _ order: [String: JSONValue], digits: Int) -> Double {
+        let d = (0...3).contains(digits) ? digits : 2
+        let scale = pow(10.0, Double(d))
+        let round = { (v: Double) in jsRound(v * scale) / scale }
+        let said = jsString(p["amount"]).trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
+        if said.range(of: #"^[0-9]+(\.[0-9]+)?$"#, options: .regularExpression) != nil, let n = Double(said), n > 0 {
+            return round(n)
+        }
+        if let asked = jsNumber(order["cloudDeposit"]), asked > 0 { return round(asked) }
+        return 0
+    }
+
+    /// `notePortalPaymentSame`: the owner says this portal payment IS money
+    /// already on the job ("Same payment"), even where the live rule would now
+    /// record it. Its note is written `matched` and NO money is added; once per
+    /// key. Refused when the key is already noted (a currency mismatch's note
+    /// does not consume it), when the payment is not paid, when it has no
+    /// amount, and when `key` is not this payment's (paymentKey with the page
+    /// token: `pubToken`, else the job's `trackingToken`). Undo with
+    /// `portalUndoPayment`, which takes a matched note off.
+    public static func noteSame(order: JSONValue, key: String, payment: JSONValue,
+                                settings: [String: JSONValue], clients: [JSONValue],
+                                today: String, now: String?, pubToken: String? = nil,
+                                zone: TimeZone = .current) -> NotedSame {
+        let refuse = { (why: String) in NotedSame(ok: false, refused: why, amount: 0, order: order) }
+        guard case .object(var o) = order, !key.isEmpty else { return refuse("bad_key") }
+        guard case .object(let pay) = payment, pay["status"] == .string("paid") else { return refuse("not_paid") }
+        let token = (pubToken?.isEmpty == false ? pubToken : nil) ?? jsString(o["trackingToken"])
+        guard key == paymentKey(token, pay) else { return refuse("bad_key") }
+        let seen: [JSONValue] = { if case .array(let a)? = o["portalPayments"] { return a }; return [] }()
+        if seen.contains(where: { if case .object(let p) = $0 { return p["key"] == .string(key) && p["outcome"] != .string("currency_mismatch") }; return false }) {
+            return refuse("already")
+        }
+        let code = orderCurrency(o, settings: settings, clients: clients)
+        let amount = paymentAmount(pay, o, digits: minorDigits(code))
+        guard amount > 0 else { return refuse("no_amount") }
+        let day: String = { let d = localDay(pay["at"], zone: zone) ?? ""; return d.isEmpty ? today : d }()
+        var entry: [String: JSONValue] = ["key": .string(key), "outcome": .string("matched"), "amount": .number(amount),
+                                          "recorded": .number(0), "day": .string(day), "byOwner": .bool(true)]
+        let ref = jsString(pay["ref"])
+        if !ref.isEmpty, pay["ref"] != .bool(false) { entry["ref"] = .string(String(ref.utf16.prefix(120)) ?? ref) }
+        if let now, !now.isEmpty { entry["at"] = .string(now) }
+        o["portalPayments"] = .array(Array((seen + [.object(entry)]).suffix(keepPayments)))
+        return NotedSame(ok: true, refused: nil, amount: amount, order: .object(o))
+    }
 }

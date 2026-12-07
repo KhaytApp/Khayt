@@ -450,6 +450,13 @@ extension Shop {
             return OneOrderEdit(order: done.order,
                                 activity: "\(id) → " + self.portalDepositSentence(done, another: another, log: true, answered: !asking))
         }
+        if holdInstead || changedSince {
+            // The write was abandoned because the book ON DISK moved (a
+            // payment typed in meanwhile, or another computer's): read it
+            // again before asking from it, or the question would quote the
+            // figures this Mac had before (#92).
+            await load(source)
+        }
         if holdInstead {
             moveProblem = keptProblem; moveNotices = keptNotices
             if let live = portalRecord(id) {

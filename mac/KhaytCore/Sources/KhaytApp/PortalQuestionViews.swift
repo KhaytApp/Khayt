@@ -12,29 +12,51 @@ struct PortalQuestionAsk: View {
     @State private var working = false
     @State private var answer: String?
 
+    /// The question as the file holds it NOW: asked again with live figures
+    /// after "Same" found the job changed (#92).
+    private var current: PortalQuestions.Entry? { shop.portalQuestions.first { $0.id == entry.id } }
+    private var jobGone: Bool { !shop.orders.contains { $0.id == entry.jobId } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // What the last answer did; the buttons stay while the question
+            // still waits (#92: a reply that kept it open hid them for good).
             if let answer {
                 Text(answer).font(.callout).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(Self.line(entry, words: shop.words))
+            }
+            if let q = current {
+                Text(Self.line(q, words: shop.words))
                     .font(.callout.weight(.medium)).foregroundStyle(Khayt.attention)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    Button(shop.words.callIt("portalq.same")) { answerIt(another: false) }
-                    Button(shop.words.callIt("portalq.another")) { answerIt(another: true) }
-                        .buttonStyle(.borderedProminent)
+                    if jobGone {
+                        // The job was deleted: nothing can be recorded on it.
+                        Button(shop.words.callIt("portalq.dismiss", [
+                            "provider": .string(PortalQuestions.provider(of: q.item)
+                                ?? shop.words.callIt("portalq.provider_generic")),
+                        ])) { shop.dismissPortalQuestion(q) }
+                    } else if let paid = q.paidNow {
+                        Button(shop.words.callIt("portalq.same_live", ["paid": .string(Money.text(paid, q.jobCurrency ?? q.currency))])) {
+                            run { await shop.notePortalSame(q) }
+                        }
+                        Button(shop.words.callIt("portalq.another")) { run { await shop.answerPortalQuestion(q, another: true) } }
+                            .buttonStyle(.borderedProminent)
+                    } else {
+                        Button(shop.words.callIt("portalq.same")) { run { await shop.answerPortalQuestion(q, another: false) } }
+                        Button(shop.words.callIt("portalq.another")) { run { await shop.answerPortalQuestion(q, another: true) } }
+                            .buttonStyle(.borderedProminent)
+                    }
                 }
                 .disabled(working)
             }
         }
     }
 
-    private func answerIt(another: Bool) {
+    private func run(_ act: @escaping () async -> String?) {
         guard !working else { return }
         working = true   // before the task: a second click finds it off
         Task {
-            let said = await shop.answerPortalQuestion(entry, another: another)
+            let said = await act()
             working = false
             if let said { answer = said }
         }

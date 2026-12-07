@@ -82,6 +82,59 @@ extension Shop {
         portalQuestions = next.entries
     }
 
+    /// "Same: it's already in the {paid}" (#92): the owner says the portal
+    /// payment IS money already in the job's paid figure, after the job changed
+    /// since the question was asked. Noted `matched` under its key (native
+    /// `PortalPaymentQuestion.noteSame`, the lib's notePortalPaymentSame);
+    /// NO money is added. Not on Edit ▸ Undo, like every portal note: the way
+    /// back is "Undo portal deposit", which takes a matched note off.
+    @discardableResult
+    func notePortalSame(_ entry: PortalQuestions.Entry) async -> String? {
+        guard !portalAnswering.contains(entry.id) else { return nil }
+        guard permitted("invoicing", "edit") else { return nil }
+        guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return nil }
+        guard case .object(let it) = entry.item, let payment = it["payment"] else { return nil }
+        portalAnswering.insert(entry.id)
+        defer { portalAnswering.remove(entry.id) }
+        moveProblem = nil
+        let now = StoreWriter.iso(Date())
+        var refused: String?
+        let wrote = await writeToOneOrder(entry.jobId, named: words.callIt("portalq.same"),
+                                          as: .person("invoicing", "edit"), undoable: false) { order, _, root in
+            let r = PortalPaymentQuestion.noteSame(order: order, key: entry.key, payment: payment,
+                                                   settings: Self.settings(root), clients: Self.rows(root, "clients"),
+                                                   today: Self.localDay(), now: now, pubToken: entry.token)
+            guard r.ok else {
+                refused = r.refused
+                throw MoveRefused(sentence: "", code: "portalq_same_" + (r.refused ?? "refused"))
+            }
+            return OneOrderEdit(order: r.order)
+        }
+        // Noted, or already noted elsewhere: either way nothing waits.
+        guard wrote || refused == "already" else {
+            if refused != nil { moveProblem = nil }
+            return refused == "not_paid" ? words.callIt("portalq.not_paid") : (moveProblem ?? words.callIt("portalq.not_recorded"))
+        }
+        let file = PortalQuestions.removing(PortalQuestions.load(beside: build.storeURL), id: entry.id)
+        do { try PortalQuestions.save(file, beside: build.storeURL) } catch { moveProblem = self.said(error) }
+        portalQuestions = file.entries
+        if portalQuestions.isEmpty { reviewingPortalQuestions = false }
+        if refused == "already" { return words.callIt("portalq.already") }
+        return words.callIt("portalq.same_done", ["amount": .string(Money.text(entry.amount, entry.currency)),
+                                                  "day": .string(String((entry.recordedOn ?? entry.day).prefix(10)))])
+    }
+
+    /// "Dismiss: I'll handle it in {provider}" for a question whose job no
+    /// longer exists (#92): nothing is recorded anywhere; the question goes.
+    func dismissPortalQuestion(_ entry: PortalQuestions.Entry) {
+        guard permitted("invoicing", "edit"), let build = source.build else { return }
+        guard !orders.contains(where: { $0.id == entry.jobId }) else { return }
+        let file = PortalQuestions.removing(PortalQuestions.load(beside: build.storeURL), id: entry.id)
+        do { try PortalQuestions.save(file, beside: build.storeURL) } catch { moveProblem = self.said(error); return }
+        portalQuestions = file.entries
+        if portalQuestions.isEmpty { reviewingPortalQuestions = false }
+    }
+
     /// Answer one question. Returns what was done, in the words the shop sees.
     /// The question stays waiting unless the rule's outcome settles it.
     @discardableResult
@@ -103,7 +156,16 @@ extension Shop {
             if portalQuestions.isEmpty { reviewingPortalQuestions = false }
             return done.said ?? words.callIt("portalq.already")
         case "changed"?:
-            // Same, but the job no longer matches: nothing written, asked afresh.
+            // Same, but the job no longer matches: nothing written. Asked
+            // AGAIN with what the job holds now (#92), so "Same" can note it
+            // as the money already in the paid figure.
+            if let live = portalRecord(entry.jobId) {
+                var again = entry
+                again.paidNow = PortalPaymentQuestion.number(live["paidAmount"])
+                if case .string(let at)? = live["paidAt"] { again.recordedOn = at }
+                let file = PortalQuestions.replacing(PortalQuestions.load(beside: build.storeURL), again)
+                if (try? PortalQuestions.save(file, beside: build.storeURL)) != nil { portalQuestions = file.entries }
+            }
             return words.callIt("portalq.changed", ["amount": .string(amount)])
         case "job_gone"?:
             let provider = PortalQuestions.provider(of: entry.item) ?? words.callIt("portalq.provider_generic")
