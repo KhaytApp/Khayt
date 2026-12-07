@@ -765,31 +765,35 @@ test('the two routes are mapped for a phone\'s role: reading a printer\'s histor
 });
 
 // ── PIN PAIRING FOR PHONES IS RETIRED (item 48, Option B; test/fixtures/pin-pairing-retired-vectors.json) ──
-// LAST in this file: its locked-out case trips the PIN lockout for this address.
+// The fixture is the Mac lane's, byte for byte (also in the iPhone's and the Mac's PRs). LAST in this
+// file: its locked-out case trips the PIN lockout for this address.
 test('while pairing by code is on, enrolling on the PIN is 410 for every shape, enrols nothing, and counts no PIN failure', async () => {
   const V = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/pin-pairing-retired-vectors.json'), 'utf8'));
   assert.ok(V.cases.length >= 5);
   pairOn = true;
-  const pinFor = (c) => (c.pin === 'right' ? PIN : c.pin === 'wrong' ? '00000000' : null);
-  const send = (c) => call('POST', '/api/devices', {
-    headers: pinFor(c) ? { 'x-khayt-pin': pinFor(c) } : {},
-    body: c.body ? Object.assign({}, c.body, { publicKey: rawPub(crypto.generateKeyPairSync('x25519').privateKey) }) : undefined,
+  const send = (pin) => call('POST', '/api/devices', {
+    headers: pin ? { 'x-khayt-pin': pin } : {},
+    body: { publicKey: rawPub(crypto.generateKeyPairSync('x25519').privateKey), name: 'Test phone' },
   });
+  const pinOf = { right: PIN, wrong: '00000000', none: null, 'right-locked-out': PIN, 'right-window-open': PIN };
   const before = lanDevices.list().length;
-  for (const c of V.cases.filter((x) => !x.lockedOut)) {
-    const r = await send(c);
-    assert.equal(r.status, V.expect.status, `${c.name}: ${r.status} ${r.text}`);
-    assert.deepEqual(r.json, V.expect.body, c.name);
-  }
-  // Not counted as PIN failures: fifteen wrong ones, and the PIN still opens a PIN route.
-  for (let i = 0; i < 15; i++) assert.equal((await send({ pin: 'wrong', body: {} })).status, 410);
-  assert.equal((await call('GET', '/api/queue', { headers: { 'x-khayt-pin': PIN } })).status, 200, 'the 410s were not counted against the PIN');
-  // Locked out by wrong PINs elsewhere: still the same 410, not a 429 that would say the PIN path is live.
-  for (let i = 0; i < 12; i++) await call('GET', '/api/queue', { headers: { 'x-khayt-pin': 'wrong' + i } });
-  for (const c of V.cases.filter((x) => x.lockedOut)) {
-    const r = await send(c);
-    assert.equal(r.status, V.expect.status, `${c.name}: ${r.status}`);
-    assert.deepEqual(r.json, V.expect.body, c.name);
+  const order = ['right', 'wrong', 'none', 'right-window-open', 'right-locked-out'];   // the lockout last
+  for (const kind of order) {
+    for (const c of V.cases.filter((x) => x.pin === kind)) {
+      if (kind === 'right-window-open') { asOwner(); const o = await ipc('hub:phone-pair-open'); assert.equal(o.ok, true, JSON.stringify(o)); }
+      if (kind === 'right-locked-out') {
+        // Not counted as PIN failures first: fifteen wrong ones here, and the PIN still opens a PIN route.
+        for (let i = 0; i < 15; i++) assert.equal((await send('00000000')).status, V.status);
+        assert.equal((await call('GET', '/api/queue', { headers: { 'x-khayt-pin': PIN } })).status, 200, 'the 410s were not counted against the PIN');
+        // Then really locked out, by wrong PINs elsewhere.
+        for (let i = 0; i < 12; i++) await call('GET', '/api/queue', { headers: { 'x-khayt-pin': 'wrong' + i } });
+      }
+      const r = await send(pinOf[kind]);
+      assert.equal(r.status, c.status, `${c.name}: ${r.status} ${r.text}`);
+      assert.deepEqual(r.json, V.body, c.name);
+      assert.equal(c.enrols, false);
+      assert.equal(c.countsAsWrongPin, false);
+    }
   }
   assert.equal(lanDevices.list().length, before, 'nothing enrolled');
 });

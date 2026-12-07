@@ -1,52 +1,12 @@
 {
-  "about": "POST /api/devices once phones pair by code only (item 48, Option B; ~/Khayt-proposals/phone-pair-by-code-switch-on-plan.md). Every shape gets the same 410 and nothing is enrolled; the PIN is never read, checked or counted, so the answer cannot tell a right PIN from a wrong one. Read by the desktop's node test (test/lan-phone-pairing.test.js) and the Mac's.",
-  "expect": {
-    "status": 410,
-    "body": {
-      "reason": "pin-pairing-retired",
-      "error": "This computer pairs phones by number only."
-    },
-    "enrolled": false,
-    "countsAsPinFailure": false
-  },
+  "about": "POST /api/devices once phones pair by number (Turki, item 48 option B, Dec 7 2026). The answer is 410 with this exact body, given BEFORE the PIN is read or counted: it says nothing about whether the PIN was right, and nothing is enrolled. The desktop (lib/lan-server.js), the Mac (LanServer.swift) and the iPhone (which reads it) hold to this file.",
+  "status": 410,
+  "body": { "reason": "pin-pairing-retired", "error": "This computer pairs phones by number only." },
   "cases": [
-    {
-      "name": "the right PIN",
-      "pin": "right",
-      "body": {
-        "publicKey": "<the phone's public key, as each app enrols it>",
-        "name": "Test phone"
-      }
-    },
-    {
-      "name": "a wrong PIN",
-      "pin": "wrong",
-      "body": {
-        "publicKey": "<the phone's public key, as each app enrols it>",
-        "name": "Test phone"
-      }
-    },
-    {
-      "name": "no PIN",
-      "pin": null,
-      "body": {
-        "publicKey": "<the phone's public key, as each app enrols it>",
-        "name": "Test phone"
-      }
-    },
-    {
-      "name": "the right PIN while this address is locked out",
-      "pin": "right",
-      "lockedOut": true,
-      "body": {
-        "publicKey": "<the phone's public key, as each app enrols it>",
-        "name": "Test phone"
-      }
-    },
-    {
-      "name": "no body at all",
-      "pin": "right",
-      "body": null
-    }
+    { "name": "the right PIN", "pin": "right", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "a wrong PIN", "pin": "wrong", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "no PIN", "pin": "none", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "the right PIN while this address is locked out", "pin": "right-locked-out", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "the right PIN with the pairing window open", "pin": "right-window-open", "status": 410, "enrols": false, "countsAsWrongPin": false }
   ]
 }
