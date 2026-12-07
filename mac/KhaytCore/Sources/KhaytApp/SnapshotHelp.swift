@@ -265,8 +265,16 @@ extension Snapshot {
             }
         }
         await settle()
+        // No field focused: a sheet opening on its first field shows that
+        // field's text selected in the accent colour, which reads in an
+        // article as something the reader is meant to have done.
+        window.makeFirstResponder(nil)
         await settle()
-        let ok = await helpScreencapture(window.windowNumber, to: url)
+        let titleBar = Int(((window.frame.height - window.contentLayoutRect.height) * window.backingScaleFactor).rounded())
+        var ok = await helpScreencapture(window.windowNumber, to: url)
+        // The plain window's empty title bar is not part of any sheet, and a
+        // grouped Form leaves the window's blank height below its last row.
+        if ok { ok = helpTrim(url, top: titleBar) }
         window.orderOut(nil)
         window.contentView = nil
         await settle()
@@ -283,6 +291,50 @@ extension Snapshot {
             do { try process.run() } catch { done.resume(returning: false) }
         }
         return exited && FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// Cut `top` pixels (the title bar) off a captured PNG, and the rows at the
+    /// bottom that are all one colour (the window's background below the
+    /// content), keeping a 16-pixel margin. Rewrites the file in place.
+    static func helpTrim(_ url: URL, top: Int) -> Bool {
+        guard let data = try? Data(contentsOf: url), let rep = NSBitmapImageRep(data: data),
+              let image = rep.cgImage else { return false }
+        let width = image.width, height = image.height
+        guard top >= 0, top < height - 1 else { return true }
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { raw in
+            guard let context = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return false }
+        // Rows in the buffer run top to bottom. The window's corners are
+        // rounded and transparent, so the background is read mid-width a few
+        // rows up, and the 12 columns at each side are not looked at. A row
+        // is blank when every other pixel is within 3 of the background.
+        func px(_ x: Int, _ y: Int) -> (Int, Int, Int) {
+            let i = (y * width + x) * 4
+            return (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]))
+        }
+        guard width > 40, height > 8 else { return true }
+        let background = px(width / 2, height - 5)
+        func blank(_ y: Int) -> Bool {
+            for x in 12..<(width - 12) {
+                let p = px(x, y)
+                if abs(p.0 - background.0) > 3 || abs(p.1 - background.1) > 3 || abs(p.2 - background.2) > 3 { return false }
+            }
+            return true
+        }
+        var last = height - 1
+        while last > top, blank(last) { last -= 1 }
+        let bottom = min(height, last + 1 + 16)
+        guard top > 0 || bottom < height else { return true }
+        guard let cut = image.cropping(to: CGRect(x: 0, y: top, width: width, height: bottom - top)) else { return false }
+        let out = NSBitmapImageRep(cgImage: cut)
+        guard let png = out.representation(using: .png, properties: [:]) else { return false }
+        return (try? png.write(to: url)) != nil
     }
 
     /// A PNG's size in pixels.
