@@ -56,8 +56,11 @@ test('(1) every summary string in all nine languages, each with the placeholders
 
 test('(2) a credit note\'s negative amounts keep the minus with the number (bdi)', () => {
   const src = read('lib/invoice-reversal.js');
-  assert.equal((src.match(/<bdi>−\$\{esc\(amount\)\}<\/bdi>/g) || []).length, 2, 'the line and the total');
-  assert.doesNotMatch(src, /(?<!<bdi)>−\$\{esc\(amount\)\}/, 'no bare minus left');
+  // Every negative figure goes through ONE helper that keeps the minus inside the <bdi> (#3119: the
+  // line, the net, the VAT and the total).
+  assert.match(src, /const neg = \(x\) => `<bdi>−\$\{esc\(money\(x\)\)\}<\/bdi>`;/);
+  assert.equal((src.match(/\$\{neg\(/g) || []).length, 4, 'the line, the net, the VAT and the total');
+  assert.doesNotMatch(src, /(?<!<bdi)>−\$\{esc\(/, 'no bare minus left');
   // The name and each part of the contact line too, as the invoice does (lib/invoice-document.js isolate):
   // the capture showed «.Khalid M» and «0011 999 53 966+».
   assert.match(src, /<div class="name"><bdi>\$\{esc\(clientName\)\}<\/bdi><\/div>/);

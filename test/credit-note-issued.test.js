@@ -125,6 +125,9 @@ test('LOW: an old note with no snapshot, REPRINTED, says it shows current detail
 test('the desktop freezes shop, invoice date and second language too', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'renderer/invoicing.js'), 'utf8');
   const fn = src.slice(src.indexOf('function generateCreditNote('), src.indexOf('function generateDeliveryNote('));
-  assert.match(fn, /shopName: String\(shopName\(\) \|\| ''\),\s*invoiceDate: String\(order\.date \|\| ''\),\s*secondLang: R\.creditNoteSecondLanguage\(settings, i18n\.current\),/);
+  // The seller as the INVOICE was issued (#3119: lib/invoice-document.js issuedSettings), with its VAT
+  // number and address frozen too.
+  assert.match(fn, /shopName: String\(sellerField\('biz'\) \|\| ''\),\s*invoiceDate: String\(order\.date \|\| ''\),\s*secondLang: R\.creditNoteSecondLanguage\(settings, i18n\.current\),\s*vatNumber: String\(S\.vat \|\| ''\)\.trim\(\),\s*shopAddress: String\(sellerField\('addr'\) \|\| ''\)\.trim\(\),/);
+  assert.match(fn, /const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);/);
   assert.match(fn, /shopName: issued\.shopName, logo: safeBizLogo\(\)/);
 });

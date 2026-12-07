@@ -115,6 +115,8 @@
    * notes could credit a job twice over; the remainder is the honest ceiling.
    */
   function creditRoom(order) {
+    // To the cent, as the invoice, what is owed, the VAT return and the journal all are today: a
+    // currency's own third digit comes with them all at once (#3122), never here alone (#3132 review).
     return Math.max(0, Math.round((num(order && order.price) - credited(order)) * 100) / 100);
   }
 
@@ -130,7 +132,9 @@
   // ('none' or a language code), so a reprint is the paper issued even when the settings changed.
   // The logo stays live: it is a data URL, far over the 300-character cap; the name is kept.
   const ISSUED_KEYS = ['clientName', 'clientSub', 'invoiceNumber', 'jobRef', 'currencySymbol', 'titleKey', 'project',
-    'shopName', 'invoiceDate', 'secondLang'];
+    'shopName', 'invoiceDate', 'secondLang',
+    // #3119: the seller as the invoice it reverses names them (lib/invoice-document.js issuedSettings).
+    'vatNumber', 'shopAddress'];
   const LANG_RE = /^(none|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
 
   function creditNote(order, opts) {
@@ -153,11 +157,234 @@
       if (kept.secondLang && !LANG_RE.test(kept.secondLang)) delete kept.secondLang;
       if (Object.keys(kept).length) note.issued = kept;
     }
+    // WHAT IT REVERSES (#3119), stamped at issue so a reprint prints the paper given: `{ net, vat,
+    // total, percent, mode }`, in the tax the INVOICE was issued with (the caller passes it:
+    // lib/invoice-document.js issuedSettings → lib/tax.js profileFromSettings). Worked out against
+    // the notes before it AS THEY WERE BOOKED (nextNoteFigures), so a stamped note after an unstamped
+    // one still closes the invoice exactly. Without `tax` the note is kept as before.
+    if (o.tax && typeof o.tax === 'object') {
+      const mine = nextNoteFigures(order, order.creditNotes, amount, o.tax);
+      note.vat = { net: mine.net, vat: mine.vat, total: mine.total, percent: ratePercent(o.tax),
+        mode: o.tax.mode === 'exclusive' ? 'exclusive' : 'inclusive' };
+    }
     order.creditNotes.push(note);
     // Credited in full reads as voided for reporting (order-payment statusOf).
     if (credited(order) >= num(order.price)) { keepPaidAtVoid(order); order.creditedAt = o.now; }
     // A credit note lowers what is owed: the customer's page and its `due` must say so.
     return { ok: true, order, note, effects: [{ type: 'republish_portal' }] };
+  }
+
+  // ── THE VAT A CREDIT NOTE REVERSES (#3119) ───────────────────────────────
+  //
+  // A note's `amount` is in PRICE terms (creditRoom): the gross on a tax-inclusive shop, the net on a
+  // tax-on-top one. What it reverses is split by REMAINDER: the invoice's own split of the price as it
+  // stood before the note, less the split of the price after it. So a full credit, in one note or
+  // several, gives back exactly the invoice's VAT; a partial one is proportional; and the figure is the
+  // one a VAT return computes on what is left of the price. To the cent, half away from zero, as the
+  // invoice is (a third digit comes with computeTax's, #3122). Pure: the tax profile ({ mode, rates }) and the digits are given, so the Mac and the
+  // iPhone run the same arithmetic through KhaytCore (test/fixtures/credit-note-vat-vectors.json).
+
+  /**
+   * Half away from zero at `digits`, in lib/tax.js round2's own arithmetic ((|n| + ε) × 10^d), so at
+   * two digits it is the invoice's rounding to the bit: a credit note's pennies must agree with the
+   * invoice it reverses, and the invoice is what the customer holds.
+   */
+  function roundAt(x, digits) {
+    const n = num(x);
+    const m = Math.pow(10, digits);
+    const a = Math.round((Math.abs(n) + Number.EPSILON) * m) / m;
+    return n < 0 ? -a : a;
+  }
+
+  /** The rates a profile charges: as lib/tax.js normalizeRates keeps them (a 0% rate charges nothing). */
+  function chargedRates(profile) {
+    return arrayOf(profile && profile.rates)
+      .map((r) => ({ percent: num(r && r.percent), compound: !!(r && r.compound) }))
+      .filter((r) => Number.isFinite(r.percent) && r.percent > 0);
+  }
+
+  /** lib/tax.js grossFactor: what the rates multiply a base of 1 to. */
+  function grossFactorOf(rates) {
+    let f = 1;
+    for (const r of rates) f += (r.compound ? f : 1) * (r.percent / 100);
+    return f;
+  }
+
+  /**
+   * An invoice's split of `price`: lib/tax.js computeTax step for step (the same float operations in
+   * the same order, the cent drift pushed onto the tax), only at the given digits. At two digits it
+   * is computeTax's answer exactly (test/credit-note-vat.test.js sweeps it), so a credit note reverses
+   * the very figures the invoice printed. VAT is total − net, so the three always add up.
+   */
+  function invoiceSplit(price, profile, digits) {
+    // Capped at two (#3132 review): computeTax, the invoice, what is owed, the VAT return and the
+    // journal's invoice row are all to the cent today; a note split at three would disagree with its
+    // own invoice (BHD 10.000 incl 10%: the invoice's VAT 0.91, a note's 0.909). #3122 moves them all.
+    const d = Math.min(2, Number.isInteger(digits) && digits >= 0 ? digits : 2);
+    const p = num(price);
+    const rates = chargedRates(profile);
+    if (!rates.length) { const v = roundAt(p, d); return { net: v, vat: 0, total: v }; }
+    const exclusive = profile && profile.mode === 'exclusive';
+    const subRaw = exclusive ? p : p / grossFactorOf(rates);
+    let running = subRaw;
+    let taxSum = 0;
+    for (const r of rates) {
+      const t = (r.compound ? running : subRaw) * (r.percent / 100);
+      running += t;
+      taxSum += t;
+    }
+    const net = roundAt(subRaw, d);
+    const total = roundAt(exclusive ? subRaw + taxSum : p, d);
+    return { net, vat: roundAt(total - net, d), total };
+  }
+
+  /**
+   * What an UNSTAMPED note books: its share of the bill, as lib/journal-rows.js has always booked it
+   * (the gross = its amount × bill/price on a tax-on-top shop, its VAT = gross × VAT/bill), to the cent.
+   * With no tax at all that is its amount, net, no VAT: what such a note printed and booked before.
+   */
+  function proRataFigures(order, note, profile) {
+    const inv = invoiceSplit(num(order && order.price), profile, 2);
+    return shareOfBill(note && note.amount, order && order.price, inv.total, inv.vat, 2);
+  }
+
+  /**
+   * THE pro-rata rule (#3132 re-check B): how lib/journal-rows.js has always booked an UNSTAMPED note,
+   * in its own arithmetic to the bit (#3132 re-check: a note already issued keeps the figures it had),
+   * and the one the next note's remainder closes against. A note of `amount` (price terms) on a job
+   * priced `price` whose bill is `bill` with `vat` in it: the amount, then its gross (× bill/price when
+   * the bill is more than the price, tax on top), then its VAT (gross × vat/bill), each rounded in turn
+   * with Math.round at `digits` (the journal's currency's; two by default).
+   */
+  function shareOfBill(amount, price, bill, vat, digits) {
+    const d = Number.isInteger(digits) && digits >= 0 && digits <= 4 ? digits : 2;
+    const m = Math.pow(10, d);
+    const rd = (x) => Math.round(num(x) * m) / m;
+    const p = num(price), b = num(bill), v = num(vat);
+    const amt = rd(amount);
+    const gross = p > 0 && b > p ? b / p : 1;
+    const g = rd(amt * gross);
+    const gv = b > 0 ? rd(g * v / b) : 0;
+    return { net: rd(g - gv), vat: gv, total: g };
+  }
+
+  /**
+   * A stamped `note.vat` as data (it syncs): finite numbers that add up (net + VAT = total), a total
+   * that is not negative, and one that is THIS note's (#3132 review 8): its total on a tax-inclusive
+   * stamp, its net on a tax-on-top one, within a few cents of the note's amount. Else null, and the
+   * note is read as unstamped.
+   */
+  function stampedFigures(v, amount) {
+    if (!v || typeof v !== 'object') return null;
+    const f = { net: +v.net, vat: +v.vat, total: +v.total, percent: +v.percent };
+    if (![f.net, f.vat, f.total, f.percent].every((x) => Number.isFinite(x))) return null;
+    // Each figure a credit, none a debit (#3132 re-check C): {net −885, vat 1000, total 115} adds up and
+    // is still not a credit note.
+    if (f.net < 0 || f.vat < 0 || f.vat > f.total || f.percent < 0) return null;
+    if (Math.abs(f.net + f.vat - f.total) > 0.0005) return null;
+    const mode = v.mode === 'exclusive' ? 'exclusive' : 'inclusive';
+    if (amount != null && Number.isFinite(+amount)) {
+      const own = mode === 'exclusive' ? f.net : f.total;
+      if (Math.abs(own - +amount) > 0.05) return null;
+    }
+    return Object.assign(f, { mode });
+  }
+
+  /** What a note BOOKS: its stamp when it has a usable one, else its share of the bill. */
+  function bookedFigures(order, note, profile) {
+    return stampedFigures(note && note.vat, note && note.amount) || proRataFigures(order, note, profile);
+  }
+
+  /**
+   * The figures for a NEW note of `amount` after `prior` notes (#3132 review 2): what the invoice gives
+   * back for everything credited by the end of this note — the invoice's split of the price, less the
+   * split of what is left (its whole split when nothing is) — less what the prior notes BOOKED. So
+   * every note, stamped or not, adds up with the ones before it to the invoice's figures, and a run of
+   * stamped notes alone is exactly the remainder: the VAT return's figure on what is left.
+   */
+  function nextNoteFigures(order, prior, amount, profile) {
+    const price = num(order && order.price);
+    const notes = arrayOf(prior);
+    const before = notes.reduce((s, n) => s + Math.max(0, num(n && n.amount)), 0);
+    const after = Math.min(price, before + Math.max(0, num(amount)));
+    const inv = invoiceSplit(price, profile, 2);
+    const left = after >= price ? { net: 0, vat: 0, total: 0 } : invoiceSplit(roundAt(price - after, 2), profile, 2);
+    const booked = notes.reduce((s, n) => {
+      const f = bookedFigures(order, n, profile);
+      return { net: s.net + f.net, vat: s.vat + f.vat, total: s.total + f.total };
+    }, { net: 0, vat: 0, total: 0 });
+    const total = Math.max(0, roundAt(inv.total - left.total - booked.total, 2));
+    // Held between nothing and the note's total (#3132 re-check A): after an unstamped note booked a
+    // cent of VAT too many, the remainder can come out at −0.01, and a credit note never charges VAT.
+    // The cent stays with the next note, or with what the unstamped note booked.
+    const vat = Math.min(total, Math.max(0, roundAt(inv.vat - left.vat - booked.vat, 2)));
+    return { net: roundAt(total - vat, 2), vat, total };
+  }
+
+  /**
+   * What each of the job's credit notes reverses, in issue order: `[{ id, net, vat, total }]`, as
+   * each is booked (bookedFigures). `notes` defaults to the job's own.
+   */
+  function creditNoteSplits(order, profile, digits, notes) {
+    return arrayOf(notes || (order && order.creditNotes)).map((n) => {
+      const f = bookedFigures(order, n, profile);
+      return { id: n && n.id, net: f.net, vat: f.vat, total: f.total };
+    });
+  }
+
+  /** The total percent a profile charges (15 for Saudi VAT), as the document prints it. */
+  function ratePercent(profile) {
+    return roundAt(chargedRates(profile).reduce((s, r) => s + r.percent, 0), 4);
+  }
+
+  /**
+   * What a note reverses, for its paper: its stamp when it has a usable one; else, with the invoice's
+   * tax given (`profile`), its share of the bill as the journal books it; and with NO tax given, its
+   * own amount, net, as it always printed (#3132 review 4: a reprint never changes a paper already
+   * given — a legacy over-credit of 80 reprints 80, not what is left of the price).
+   * `{ net, vat, total, percent, mode }`.
+   */
+  function creditNoteFigures(order, note, profile, digits) {
+    const kept = stampedFigures(note && note.vat, note && note.amount);
+    if (kept) return kept;
+    if (!profile || typeof profile !== 'object') {
+      const amt = roundAt(Math.max(0, num(note && note.amount)), 2);
+      return { net: amt, vat: 0, total: amt, percent: 0, mode: 'inclusive' };
+    }
+    const f = proRataFigures(order, note, profile);
+    return { net: f.net, vat: f.vat, total: f.total, percent: ratePercent(profile),
+      mode: profile.mode === 'exclusive' ? 'exclusive' : 'inclusive' };
+  }
+
+  /**
+   * The ZATCA QR a credit note carries, as the invoice's (renderer/invoicing.js renderInvoiceForOrder):
+   * Phase 1, five tags. `ctx`: { settings (the invoice's issued settings), sellerName, vatNumber,
+   * figures }. Tags 4 and 5 are the note's total and VAT as POSITIVE riyals: in ZATCA's XML a credit
+   * note is told by its type code (381; subtype 02 simplified) and its amounts stay positive; the QR
+   * carries the same figures (inferred from that rule; no published text addresses QR tags on a note).
+   * Converted at the job's stored rate by lib/zatca-qr.js qrAmounts. Returns `{ show: false }` when
+   * the shop is not on ZATCA, `{ show, ok: false, missing }` when a tag cannot be filled honestly
+   * (missing seller or VAT number, no rate for a foreign currency), else `{ show, ok: true, fields }`
+   * for lib/zatca-qr.js buildTLV. Phase 2 credit notes are not signed here (#3121).
+   */
+  function creditNoteQr(order, note, ctx) {
+    const c = ctx || {};
+    const s = c.settings || {};
+    if (!s.enableZatca) return { show: false };
+    const Q = global.KhaytZatcaQr || (typeof require === 'function' ? (() => { try { return require('./zatca-qr.js'); } catch (_) { return null; } })() : null);
+    if (!Q) return { show: true, ok: false, missing: ['inv.qr_failed'] };
+    const sellerName = String(c.sellerName || '').trim();
+    const vatNumber = String(c.vatNumber || '').trim();
+    const ready = Q.readiness(Object.assign({}, s, { vat: vatNumber }), sellerName);
+    const f = c.figures || { total: 0, vat: 0 };
+    const money = Q.qrAmounts(order, s, { total: f.total, vatAmount: f.vat });
+    const missing = ready.missing.concat(money.ok ? [] : money.missing);
+    if (missing.length) return { show: true, ok: false, missing };
+    return { show: true, ok: true, fields: {
+      sellerName, vatNumber, timestamp: (note && note.issuedAt) || '',
+      total: (Math.round(Math.abs(money.total) * 100) / 100).toFixed(2),
+      vatAmount: (Math.round(Math.abs(money.vatAmount) * 100) / 100).toFixed(2),
+    } };
   }
 
   /**
@@ -300,12 +527,24 @@
     const ref = was.jobRef || c.jobRef || o.jobNumber || o.id || '';
     // The host passes its symbol escaped; the snapshot's is plain data, escaped here.
     const sym = was.currencySymbol ? esc(was.currencySymbol) : (c.currencySymbol || '');
-    const amount = money(n.amount);
     const logo = c.logo || '';
     const project = was.project || o.project;
     const clientName = was.clientName || c.clientName || String(project || '').trim() || t('inv.walk_in');
     const clientSub = was.clientName ? (was.clientSub || '') : (c.clientSub || '');
     const invoiceNumber = was.invoiceNumber || c.invoiceNumber;
+    // THE SELLER AND THE VAT (#3119), as the invoice it reverses: the VAT number and the address kept
+    // at issue, else the host's (from the invoice's issued settings). The figures are the note's stamp,
+    // else worked out from the invoice's tax (`taxProfile`, `digits`); a host that passes neither prints
+    // the amount as its total and no VAT, as before. A VAT block when the invoice charged a rate or
+    // the shop had a VAT number (zero-rated: VAT 0.00); a shop with neither prints the total alone.
+    const vatNumber = was.vatNumber || String(c.vatNumber || '').trim();
+    const shopAddress = was.shopAddress || String(c.shopAddress || '').trim();
+    const fig = creditNoteFigures(o, n, c.taxProfile, c.digits);
+    const showVat = fig.percent > 0 || !!vatNumber;
+    const neg = (x) => `<bdi>−${esc(money(x))}</bdi>`;
+    // On a tax-on-top shop the line is the net, as its invoice's lines are; tax-inclusive, the total.
+    const lineAmount = showVat && fig.mode === 'exclusive' ? fig.net : fig.total;
+    const qr = c.qr && c.qr.show ? c.qr : null;
     const html = `
     <div class="inv-wrap">
     <div class="inv-top-bar" style="background:#b91c1c;"></div>
@@ -315,6 +554,10 @@
           <div class="mark">${logo ? `<img src="${esc(logo)}" style="max-height:60px; max-width:120px; object-fit:contain;" alt="logo">` : (c.BRAND_MARK_SVG || '')}</div>
           <div class="biz-name">
             <h1>${esc(was.shopName || c.shopName || 'Khayt')}</h1>
+            ${shopAddress || vatNumber ? `<div class="biz-meta">
+              ${shopAddress ? `<p>${esc(shopAddress)}</p>` : ''}
+              ${vatNumber ? `<p><bdi>VAT ${esc(vatNumber)}</bdi></p>` : ''}
+            </div>` : ''}
           </div>
         </div>
         <div class="doc">
@@ -357,16 +600,31 @@
               ${n.reason ? `<div class="meta">${esc(n.reason)}</div>` : ''}
             </td>
             <td class="center">1</td>
-            <td class="amount" style="color:#dc2626;"><bdi>−${esc(amount)}</bdi> <span style="color:#666; font-weight:500;">${sym}</span></td>
+            <td class="amount" style="color:#dc2626;">${neg(lineAmount)} <span style="color:#666; font-weight:500;">${sym}</span></td>
           </tr>
         </tbody>
       </table>
 
       <div class="totals">
+        ${qr ? `
+        <div class="qr-box">
+          <div class="qr-svg">${c.qrSvg || `<div style="font-size:11px;color:#b91c1c;padding:18px 8px;line-height:1.5;">
+            <strong>${esc(t('inv.qr_not_compliant'))}</strong><br>${esc(c.qrProblem || t('inv.qr_failed'))}</div>`}</div>
+          <div class="qr-label"><span>${esc(t('doc.qr_label'))}</span></div>
+        </div>` : ''}
         <div class="summary">
+          ${showVat ? `
+          <div class="row">
+            <span class="label-en">${esc(t('cn.net_amount'))}</span>
+            <span class="v">${neg(fig.net)}<span class="unit">${sym}</span></span>
+          </div>
+          <div class="row">
+            <span class="label-en">${esc(t('doc.vat', { rate: String(fig.percent) }))}</span>
+            <span class="v">${neg(fig.vat)}<span class="unit">${sym}</span></span>
+          </div>` : ''}
           <div class="row grand">
             <span class="label-en" style="color:#dc2626;">${esc(t('doc.credit_total'))}</span>
-            <span class="v" style="color:#dc2626;"><bdi>−${esc(amount)}</bdi><span class="unit">${sym}</span></span>
+            <span class="v" style="color:#dc2626;">${neg(fig.total)}<span class="unit">${sym}</span></span>
           </div>
         </div>
       </div>
@@ -379,7 +637,7 @@
     return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals), selector: '.v, .amount, .meta-row' };
   }
 
-  const api = { creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
+  const api = { roundAt, invoiceSplit, creditNoteSplits, nextNoteFigures, bookedFigures, shareOfBill, ratePercent, creditNoteFigures, creditNoteQr, stampedFigures, creditNoteTitleKey, creditNoteSecondLanguage, HISTORY_CAP, materialOf, voidInvoice, credited, creditRoom, creditNote, creditNoteNumber, allocateCreditNoteNumber, renumberCreditNote, ensureCreditNoteNumber, creditNoteHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytInvoiceReversal = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

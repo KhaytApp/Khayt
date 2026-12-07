@@ -1183,9 +1183,11 @@ async function voidInvoice(orderId) {
 function openCreditNoteModal(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
-  // What is left to credit: the price less any earlier credit notes.
-  const creditRoom = Reversal().creditRoom(order);
-  if (creditRoom < 0.01) { toast(t('cn.nothing_left'), 'warning'); return; }
+  // What is left to credit: the price less any earlier credit notes, at the job's currency's digits.
+  const cnDigits = creditNoteDigits(order);
+  const cnStep = 1 / Math.pow(10, cnDigits);
+  const creditRoom = Reversal().creditRoom(order, cnDigits);
+  if (creditRoom < cnStep) { toast(t('cn.nothing_left'), 'warning'); return; }
   let creditAmt = creditRoom;
   let reason = '';
 
@@ -1194,7 +1196,7 @@ function openCreditNoteModal(orderId) {
       ${escapeHtml(t('cn.ref_order'))}: <strong>${escapeHtml(jobRef(order))}</strong> · ${fmtOrderPrice(order.price, order)}
     </p>
     <label>${escapeHtml(t('cn.credit_amount'))} (${escapeHtml(orderCurrencySymbol(order))})</label>
-    <input type="number" id="cnAmtInput" value="${creditAmt.toFixed(2)}" min="0.01" step="0.01" max="${creditRoom}">
+    <input type="number" id="cnAmtInput" value="${creditAmt.toFixed(cnDigits)}" min="${cnStep}" step="${cnStep}" max="${creditRoom}">
     <label style="margin-top:14px;">${escapeHtml(t('cn.reason'))}</label>
     <textarea id="cnReasonInput" rows="3" style="resize:vertical;" placeholder="${escapeHtml(t('cn.reason_ph'))}">${escapeHtml(reason)}</textarea>`;
 
@@ -1212,7 +1214,16 @@ function openCreditNoteModal(orderId) {
   });
 }
 
-function generateCreditNote(order, creditAmount, reason) {
+/**
+ * The digits a credit note's amounts are kept and printed at: two, as the invoice, what is owed, the
+ * VAT return and the journal all are today (#3132 review). A currency's own third digit comes with them
+ * all at once (#3122), never on the note alone, or the note disagrees with its own invoice.
+ */
+function creditNoteDigits() {
+  return 2;
+}
+
+async function generateCreditNote(order, creditAmount, reason) {
   // A credit note reduces the amount DUE (a refund / cancelled charge). It is
   // recorded only in creditNotes[]; paidAmount is left untouched so the credit
   // is applied exactly once — orderOwedBase and payStatus both subtract it from
@@ -1221,6 +1232,18 @@ function generateCreditNote(order, creditAmount, reason) {
   // the same credit note.
   const R = Reversal();
   const linkedClient = order.clientId ? clients.find(c => c.id === order.clientId) : null;
+  // THE INVOICE IT REVERSES, AS ISSUED (#3119): its tax, its VAT number and its seller
+  // (lib/invoice-document.js issuedSettings; a job issued before the stamp reads today's), and the
+  // job's currency digits, so the note reverses the VAT the invoice charged, to the fils.
+  // An invoice issued before stamps existed takes today's tax for this note, and is stamped with it
+  // once the note is issued (#3132 review 3; re-check E: not when the note is refused), so every later
+  // note and every reading of what is owed use one tax, not today's at each turn.
+  const stampAfter = !order.invoiceTax;
+  const S = InvoiceDocument().issuedSettings(order, settings);
+  const taxProfile = KhaytTax.profileFromSettings(S);
+  const digits = creditNoteDigits(order);
+  const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
+    ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
   // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
   // on the note, so a reprint (the Mac's #2954 "Print again") is this note, not one re-derived from
   // the job and the customer as they are later. Plain text: the lib escapes it when it prints.
@@ -1236,26 +1259,47 @@ function generateCreditNote(order, creditAmount, reason) {
     currencySymbol: String(orderCurrencySymbol(order) || ''),
     titleKey: R.creditNoteTitleKey(order, settings),
     project: String(order.project || ''),
-    shopName: String(shopName() || ''),
+    shopName: String(sellerField('biz') || ''),
     invoiceDate: String(order.date || ''),
     secondLang: R.creditNoteSecondLanguage(settings, i18n.current),
+    vatNumber: String(S.vat || '').trim(),
+    shopAddress: String(sellerField('addr') || '').trim(),
   };
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
+    tax: taxProfile, digits,
     // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), only once
     // the note can be issued, so a refused one uses no number.
-    number: R.creditRoom(order) >= 0.01 ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
+    number: R.creditRoom(order, digits) >= 1 / Math.pow(10, digits) ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
+  if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   saveAll();
   runReversalEffects(order, out.effects);
+  // The ZATCA QR, as the invoice draws its own (lib/invoice-reversal.js creditNoteQr: Phase 1, the
+  // note's total and VAT as positive riyals). Refused like the invoice's when a tag cannot be filled.
+  const figures = R.creditNoteFigures(order, out.note, taxProfile, digits);
+  const qr = R.creditNoteQr(order, out.note, { settings: S, sellerName: issued.shopName, vatNumber: issued.vatNumber, figures });
+  let qrSvg = '';
+  let qrProblem = null;
+  if (qr.show && !qr.ok) {
+    qrProblem = (qr.missing || []).map((k) => t(k)).join(' · ');
+    if (typeof toast === 'function') toast(t('inv.qr_not_compliant') + ' — ' + qrProblem, 'error', 12000);
+  } else if (qr.show && window.hubAPI?.generateQR) {
+    try { qrSvg = await window.hubAPI.generateQR(buildZatcaTLV(qr.fields), { width: 140, margin: 1 }); }
+    catch (e) { console.error('Credit note QR error:', e); qrProblem = t('inv.qr_failed'); }
+  }
   const area = $('#invoice-print-area');
   const doc = R.creditNoteHtml(order, out.note, {
-    t, i18n, escapeHtml, fmtMoney, formatPrintDate, settings,
+    t, i18n, escapeHtml, formatPrintDate, settings: S,
+    // At the job's currency's own digits (a Kuwaiti dinar has three), as the figures were worked out.
+    fmtMoney: (n) => R.roundAt(n, digits).toFixed(digits),
     shopName: issued.shopName, logo: safeBizLogo(), BRAND_MARK_SVG,
     currencySymbol: escapeHtml(issued.currencySymbol),
     jobRef: issued.jobRef, invoiceNumber: issued.invoiceNumber,
     clientName: issued.clientName, clientSub: issued.clientSub,
+    vatNumber: issued.vatNumber, shopAddress: issued.shopAddress,
+    taxProfile, digits, qr, qrSvg, qrProblem,
     today: localDateStr(),
   });
   area.innerHTML = doc.html;

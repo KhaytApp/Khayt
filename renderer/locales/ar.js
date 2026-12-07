@@ -3460,6 +3460,7 @@
   "mach.api_live": "مباشر",
   "cn.reversal_of": "عكس الفاتورة",
   "cn.original_date": "التاريخ الأصلي",
+  "cn.net_amount": "المبلغ غير شامل ضريبة القيمة المضافة",
   "cn.reprinted_current": "أُعيدت طباعته من البيانات الحالية: صدر هذا الإشعار قبل أن يحفظ خيط نسخته كما صدرت.",
   "exp.recurring": "متكرر",
   "exp.recurring_monthly": "شهري",
