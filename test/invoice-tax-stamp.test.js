@@ -220,6 +220,13 @@ test('#3135 review: the shop\'s settings save releases every held job, stamped w
   assert.ok(fn.indexOf(call) > fn.indexOf('KhaytSettingsEdit.apply('), 'released after the form is applied');
   assert.ok(fn.indexOf(call) < fn.indexOf('saveAll();'), 'and before the book is saved');
   assert.match(read('renderer/app-state.js'), /let printLog\b/, 'the jobs the desktop holds are printLog');
-  assert.match(read('renderer/app-state.js'), /if \(usable && settings && !settings\.settingsLostAt[^\n]*\n[^\n]*releaseHeldStamps\(printLog, settings\)/, 'and a book loaded with usable settings releases too');
+  // #3135 re-check: never on a load or a pull, where another computer's settings would freeze them.
+  const calls = (read('renderer/app-state.js') + read('renderer/cloud-sync.js') + read('renderer/app-boot.js')).match(/releaseHeldStamps\(/g);
+  assert.equal(calls, null, 'released only by the shop\'s own settings save');
+  const fresh = { id: 'F', invoiceNumber: 'INV-2026-0009', price: 10, invoiceTaxHeld: true };
+  for (const s of [{}, { currency: 'SAR', enableVat: true, vatRate: 15, invNumNext: 9 }, { tax: ON_TOP.tax, lang: 'en' }]) {
+    assert.deepEqual(D.releaseHeldStamps([fresh], s), [], 'empty or default-only settings release nothing: ' + JSON.stringify(s));
+  }
+  assert.equal(fresh.invoiceTaxHeld, true);
   assert.ok(require('../lib/import-once.js').NEVER_SHOWN.includes('invoiceTaxHeld'), 'the mark is never shown as a field');
 });

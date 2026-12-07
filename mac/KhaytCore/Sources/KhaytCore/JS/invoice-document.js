@@ -338,13 +338,18 @@ function stampInvoiceTax(order, settings) {
  * The shop's settings are back (its own save cleared `settingsLostAt`): stamp every job HELD while they
  * were lost (stampInvoiceTax), with these settings, so the tax a held job is billed in is fixed from
  * now on, not today's at every later turn (#3135 review: renderer/invoicing.js never asks lib for a
- * number once a job has one, so nothing else would release the hold). The desktop calls it on every
- * settings save, the Mac on its own; settings still lost (or not usable) stamp nothing and the jobs
- * stay held. Changes the orders in place; returns the ids stamped.
+ * number once a job has one, so nothing else would release the hold). Called on the SHOP'S OWN
+ * settings save only (#3135 re-check): never when a book is loaded or pulled, where another computer's
+ * never-synced settings would freeze this shop's held invoices with that computer's tax and seller.
+ * Settings still lost, empty, or carrying no seller and no VAT number (defaults only) stamp nothing,
+ * and the jobs stay held. Changes the orders in place; returns the ids stamped.
  */
 function releaseHeldStamps(orders, settings) {
   const done = [];
-  if (!Array.isArray(orders) || !invoiceTaxOf(settings)) return done;
+  if (!Array.isArray(orders)) return done;
+  const st = invoiceTaxOf(settings);
+  // Defaults alone name no seller and no VAT number: not the shop's settings, so nothing is released.
+  if (!st || !(st.vatNumber || Object.keys(st.seller).length)) return done;
   for (const o of orders) {
     if (!o || typeof o !== 'object' || !o.invoiceTaxHeld) continue;
     if (o.invoiceTax && typeof o.invoiceTax === 'object') { delete o.invoiceTaxHeld; continue; }
