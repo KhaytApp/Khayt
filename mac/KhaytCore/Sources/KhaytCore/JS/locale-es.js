@@ -3086,6 +3086,7 @@
   "mach.downtime_badge": "Inactividad programada",
   "cn.reversal_of": "Reversión de factura",
   "cn.original_date": "Fecha original",
+  "cn.net_amount": "Importe sin IVA",
   "cn.reprinted_current": "Reimpreso con los datos actuales: esta nota se emitió antes de que Khayt guardara una copia tal como se emitió.",
   "exp.recurring": "Recurrente",
   "exp.recurring_monthly": "Mensualmente",

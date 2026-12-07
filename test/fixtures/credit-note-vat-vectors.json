@@ -1,0 +1,400 @@
+{
+  "about": "lib/invoice-reversal.js (#3119). Each story issues `notes` (amounts in PRICE terms: the gross on a tax-inclusive shop, the net on a tax-on-top one) in order on one job priced `price`, in `profile` at `digits`; `notes` out is each note's stamped {net, vat, total}. `vatBlock`: the document prints Net / VAT / Total (else the total alone). `qr`: the Phase 1 QR for the LAST note (positive tags 4 and 5, the timestamp its issuedAt, seller \"Al-Athar 3D Print Studio\"), or why not, or null when the shop is not on ZATCA. Written by scripts/write-credit-note-vat-vectors.js.",
+  "vectors": [
+    {
+      "name": "tax-inclusive 15%: one note for the whole job gives back the invoice’s VAT exactly",
+      "price": 980,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "digits": 2,
+      "vatNumber": "300000000000003",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR"
+      },
+      "amounts": [
+        980
+      ],
+      "invoice": {
+        "net": 852.17,
+        "vat": 127.83,
+        "total": 980
+      },
+      "notes": [
+        {
+          "net": 852.17,
+          "vat": 127.83,
+          "total": 980
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": {
+        "total": "980.00",
+        "vatAmount": "127.83",
+        "tlv": "ARhBbC1BdGhhciAzRCBQcmludCBTdHVkaW8CDzMwMDAwMDAwMDAwMDAwMwMUMjAyNi0xMi0wMVQxMDowMDowMFoEBjk4MC4wMAUGMTI3Ljgz"
+      }
+    },
+    {
+      "name": "tax-inclusive 15%: the whole job in three notes adds up to the invoice to the halala",
+      "price": 980,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "digits": 2,
+      "vatNumber": "300000000000003",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR"
+      },
+      "amounts": [
+        333.33,
+        333.33,
+        313.34
+      ],
+      "invoice": {
+        "net": 852.17,
+        "vat": 127.83,
+        "total": 980
+      },
+      "notes": [
+        {
+          "net": 289.85,
+          "vat": 43.48,
+          "total": 333.33
+        },
+        {
+          "net": 289.85,
+          "vat": 43.48,
+          "total": 333.33
+        },
+        {
+          "net": 272.47,
+          "vat": 40.87,
+          "total": 313.34
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": {
+        "total": "313.34",
+        "vatAmount": "40.87",
+        "tlv": "ARhBbC1BdGhhciAzRCBQcmludCBTdHVkaW8CDzMwMDAwMDAwMDAwMDAwMwMUMjAyNi0xMi0wM1QxMDowMDowMFoEBjMxMy4zNAUFNDAuODc="
+      }
+    },
+    {
+      "name": "tax-inclusive 15%: a partial note reverses its share (50 of 115: 43.48 + 6.52)",
+      "price": 115,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "digits": 2,
+      "vatNumber": "300000000000003",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR"
+      },
+      "amounts": [
+        50
+      ],
+      "invoice": {
+        "net": 100,
+        "vat": 15,
+        "total": 115
+      },
+      "notes": [
+        {
+          "net": 43.48,
+          "vat": 6.52,
+          "total": 50
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": {
+        "total": "50.00",
+        "vatAmount": "6.52",
+        "tlv": "ARhBbC1BdGhhciAzRCBQcmludCBTdHVkaW8CDzMwMDAwMDAwMDAwMDAwMwMUMjAyNi0xMi0wMVQxMDowMDowMFoEBTUwLjAwBQQ2LjUy"
+      }
+    },
+    {
+      "name": "tax on top 15%: the note is in price terms (the net), and gives back its tax with it (40 → 40 + 6)",
+      "price": 100,
+      "profile": {
+        "mode": "exclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "digits": 2,
+      "vatNumber": "300000000000003",
+      "settings": {},
+      "amounts": [
+        40
+      ],
+      "invoice": {
+        "net": 100,
+        "vat": 15,
+        "total": 115
+      },
+      "notes": [
+        {
+          "net": 40,
+          "vat": 6,
+          "total": 46
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "tax on top 15%: the whole job in two notes adds up to the invoice (11.70 → 13.45, as computeTax rounds it)",
+      "price": 11.7,
+      "profile": {
+        "mode": "exclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "digits": 2,
+      "vatNumber": "1",
+      "settings": {},
+      "amounts": [
+        5.85,
+        5.85
+      ],
+      "invoice": {
+        "net": 11.7,
+        "vat": 1.75,
+        "total": 13.45
+      },
+      "notes": [
+        {
+          "net": 5.85,
+          "vat": 0.87,
+          "total": 6.72
+        },
+        {
+          "net": 5.85,
+          "vat": 0.88,
+          "total": 6.73
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "Kuwaiti dinar, three digits, tax-inclusive 5%: to the fils (3.333 of 10.500: 3.174 + 0.159)",
+      "price": 10.5,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "percent": 5
+          }
+        ]
+      },
+      "digits": 3,
+      "vatNumber": "1",
+      "settings": {},
+      "amounts": [
+        3.333
+      ],
+      "invoice": {
+        "net": 10,
+        "vat": 0.5,
+        "total": 10.5
+      },
+      "notes": [
+        {
+          "net": 3.174,
+          "vat": 0.159,
+          "total": 3.333
+        }
+      ],
+      "percent": 5,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "Kuwaiti dinar: the rest of the job closes it to the invoice exactly",
+      "price": 10.5,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "percent": 5
+          }
+        ]
+      },
+      "digits": 3,
+      "vatNumber": "1",
+      "settings": {},
+      "amounts": [
+        3.333,
+        7.167
+      ],
+      "invoice": {
+        "net": 10,
+        "vat": 0.5,
+        "total": 10.5
+      },
+      "notes": [
+        {
+          "net": 3.174,
+          "vat": 0.159,
+          "total": 3.333
+        },
+        {
+          "net": 6.826,
+          "vat": 0.341,
+          "total": 7.167
+        }
+      ],
+      "percent": 5,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "zero-rated (a VAT number, no rate): a VAT block that says 0.00",
+      "price": 500,
+      "profile": {
+        "mode": "inclusive",
+        "rates": []
+      },
+      "digits": 2,
+      "vatNumber": "300000000000003",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR"
+      },
+      "amounts": [
+        100
+      ],
+      "invoice": {
+        "net": 500,
+        "vat": 0,
+        "total": 500
+      },
+      "notes": [
+        {
+          "net": 100,
+          "vat": 0,
+          "total": 100
+        }
+      ],
+      "percent": 0,
+      "vatBlock": true,
+      "qr": {
+        "total": "100.00",
+        "vatAmount": "0.00",
+        "tlv": "ARhBbC1BdGhhciAzRCBQcmludCBTdHVkaW8CDzMwMDAwMDAwMDAwMDAwMwMUMjAyNi0xMi0wMVQxMDowMDowMFoEBjEwMC4wMAUEMC4wMA=="
+      }
+    },
+    {
+      "name": "not registered (no rate, no VAT number): the total alone, and no QR",
+      "price": 500,
+      "profile": {
+        "mode": "inclusive",
+        "rates": []
+      },
+      "digits": 2,
+      "vatNumber": "",
+      "settings": {},
+      "amounts": [
+        100
+      ],
+      "invoice": {
+        "net": 500,
+        "vat": 0,
+        "total": 500
+      },
+      "notes": [
+        {
+          "net": 100,
+          "vat": 0,
+          "total": 100
+        }
+      ],
+      "percent": 0,
+      "vatBlock": false,
+      "qr": null
+    },
+    {
+      "name": "ZATCA on with no VAT number: the QR is refused, never drawn short of a tag",
+      "price": 115,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "digits": 2,
+      "vatNumber": "",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR"
+      },
+      "amounts": [
+        50
+      ],
+      "invoice": {
+        "net": 100,
+        "vat": 15,
+        "total": 115
+      },
+      "notes": [
+        {
+          "net": 43.48,
+          "vat": 6.52,
+          "total": 50
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": {
+        "missing": [
+          "inv.qr_missing_vat"
+        ]
+      }
+    }
+  ]
+}

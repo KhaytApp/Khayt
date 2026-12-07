@@ -49,7 +49,7 @@ test('the journal books each note under the number it PRINTS (an old note: CN-<j
 
 test('the desktop numbers a note only when it can be issued, from the book', () => {
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /number: R\.creditRoom\(order\) >= 0\.01 \? R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\) : undefined,/);
+  assert.match(inv, /number: R\.creditRoom\(order, digits\) >= 1 \/ Math\.pow\(10, digits\) \? R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\) : undefined,/);
   assert.equal(read('mac/KhaytCore/Sources/KhaytCore/JS/invoice-reversal.js'), read('lib/invoice-reversal.js'), 'the Mac runs this very file');
 });
 
