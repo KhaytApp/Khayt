@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * Shared vectors for an issued invoice's tax and seller (lib/invoice-document.js invoiceTaxOf,
+ * stampInvoiceTax, issuedSettings), for the Mac's and the iPhone's ports. An issued invoice was
+ * redrawn from TODAY's settings, so a reprint after a rate, mode, VAT number or name change showed
+ * different VAT and a different seller from the paper the customer holds (Dev Hub, Dec 7, before
+ * #3119). Each case stamps a job with the settings of the day it was issued, then draws it with the
+ * settings of a later day, and states what the issued invoice must say: the profile (lib/tax.js
+ * profileFromSettings of the drawn settings), its VAT figures for the job's price, the VAT number,
+ * and the seller's name and address in English and Arabic (lib/content-languages.js read).
+ *
+ *   node scripts/write-invoice-tax-stamp-vectors.js          write test/fixtures/invoice-tax-stamp-vectors.json
+ *   node scripts/write-invoice-tax-stamp-vectors.js --check  exit 1 if the file is not what the rule says
+ */
+const fs = require('fs');
+const path = require('path');
+const T = require('../lib/tax.js');
+const D = require('../lib/invoice-document.js');
+const L = require('../lib/content-languages.js');
+
+const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'invoice-tax-stamp-vectors.json');
+
+const SA = { enableVat: true, vatRate: 15, vat: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia', addrAr: 'الرياض', currency: 'SAR', enableZatca: true };
+
+const CASES = [
+  { name: 'drawn on the day it was issued: the stamp says what today says',
+    price: 980, issued: SA, later: SA,
+    for: { percent: 15, mode: 'inclusive', vat: 127.83, total: 980, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'the rate moved from 15% to 20% after issue: the invoice keeps 15%',
+    price: 980, issued: SA, later: Object.assign({}, SA, { vatRate: 20 }),
+    for: { percent: 15, mode: 'inclusive', vat: 127.83, total: 980, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'the VAT number, the name and the address changed after issue: the invoice keeps its seller',
+    price: 980, issued: SA, later: Object.assign({}, SA, { vat: '399999999999993', bizEn: 'New Name Ltd', bizAr: 'اسم جديد', addrEn: 'Jeddah' }),
+    for: { percent: 15, mode: 'inclusive', vat: 127.83, total: 980, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'a language added after issue does not appear on the old invoice (its Arabic name is the one it had)',
+    price: 100, issued: Object.assign({}, SA, { bizAr: '' }), later: Object.assign({}, SA, { bizAr: 'اسم أضيف لاحقًا' }),
+    for: { percent: 15, mode: 'inclusive', vat: 13.04, total: 100, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'Al-Athar 3D Print Studio', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'the shop moved from tax-inclusive to tax-on-top after issue: the invoice stays inclusive',
+    price: 115, issued: SA, later: Object.assign({}, SA, { tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } }),
+    for: { percent: 15, mode: 'inclusive', vat: 15, total: 115, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'issued tax-on-top with two rates: both kept, the tax on top of the price',
+    price: 1000, issued: { vat: '27AAAAA0000A1Z5', bizEn: 'Pune Prints', tax: { name: 'GST', mode: 'exclusive', registration: 'GSTIN', rates: [{ id: 'cgst', label: 'CGST', percent: 9 }, { id: 'sgst', label: 'SGST', percent: 9 }] } },
+    later: { vat: '27AAAAA0000A1Z5', bizEn: 'Pune Prints', tax: { name: 'GST', mode: 'exclusive', registration: 'GSTIN', rates: [{ id: 'gst', label: 'GST', percent: 12 }] } },
+    for: { percent: 18, mode: 'exclusive', vat: 180, total: 1180, vatNumber: '27AAAAA0000A1Z5', bizEn: 'Pune Prints', bizAr: 'Pune Prints', addrEn: '' } },
+  { name: 'not registered when issued, registered since: the invoice still charges no tax and names no VAT number',
+    price: 500, issued: { bizEn: 'Small Shop' }, later: { enableVat: true, vatRate: 15, vat: '300000000000003', bizEn: 'Small Shop' },
+    for: { percent: 0, mode: 'inclusive', vat: 0, total: 500, vatNumber: '', bizEn: 'Small Shop', bizAr: 'Small Shop', addrEn: '' } },
+  { name: 'zero-rated when issued (a VAT number, no rate): the number is kept and the tax is nil',
+    price: 500, issued: { vat: '300000000000003', bizEn: 'Zero Rated Co' }, later: { enableVat: true, vatRate: 15, vat: '300000000000003', bizEn: 'Zero Rated Co' },
+    for: { percent: 0, mode: 'inclusive', vat: 0, total: 500, vatNumber: '300000000000003', bizEn: 'Zero Rated Co', bizAr: 'Zero Rated Co', addrEn: '' } },
+  { name: 'a job issued before the stamp existed draws live, as it always did',
+    price: 980, issued: null, later: Object.assign({}, SA, { vatRate: 20 }),
+    for: { percent: 20, mode: 'inclusive', vat: 163.33, total: 980, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'a stamp that is not usable (synced garbage: rates not a list) draws live',
+    price: 980, stamp: { mode: 'inclusive', rates: 'x', vatNumber: '1' }, later: SA,
+    for: { percent: 15, mode: 'inclusive', vat: 127.83, total: 980, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+  { name: 'a stamp with a rate over 100% is not usable and draws live',
+    price: 980, stamp: { mode: 'inclusive', rates: [{ id: 'vat', percent: 150 }], vatNumber: '1', seller: { bizEn: 'X' } }, later: SA,
+    for: { percent: 15, mode: 'inclusive', vat: 127.83, total: 980, vatNumber: '300000000000003', bizEn: 'Al-Athar 3D Print Studio', bizAr: 'استوديو الأثر', addrEn: 'Riyadh, Saudi Arabia' } },
+];
+
+function run(c) {
+  const order = { id: 'J1', price: c.price };
+  if (c.issued) D.stampInvoiceTax(order, c.issued);
+  if (c.stamp) order.invoiceTax = c.stamp;
+  if (order.invoiceTax) {
+    const stampedOnce = JSON.stringify(order.invoiceTax);
+    D.stampInvoiceTax(order, c.later);   // a second stamp never changes the first
+    if (JSON.stringify(order.invoiceTax) !== stampedOnce) throw new Error(`${c.name}: a second stamp changed the first`);
+  }
+  const S = D.issuedSettings(order, c.later);
+  const p = T.profileFromSettings(S);
+  const tax = T.computeTax(c.price, p);
+  return {
+    stamp: order.invoiceTax || null,
+    drawn: {
+      percent: Math.round(p.rates.reduce((s, r) => s + r.percent, 0) * 10000) / 10000,
+      mode: p.mode, vat: tax.taxTotal, total: tax.total,
+      vatNumber: String(S.vat || ''),
+      bizEn: L.read(S, 'biz', 'en', S), bizAr: L.read(S, 'biz', 'ar', S), addrEn: L.read(S, 'addr', 'en', S),
+    },
+  };
+}
+
+function build() {
+  return {
+    about: 'lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say. Written by scripts/write-invoice-tax-stamp-vectors.js.',
+    vectors: CASES.map((c) => {
+      const out = run(c);
+      if (JSON.stringify(out.drawn) !== JSON.stringify(c.for)) throw new Error(`${c.name}: drew ${JSON.stringify(out.drawn)}, the case is for ${JSON.stringify(c.for)}`);
+      return { name: c.name, price: c.price, issued: c.issued || null, givenStamp: c.stamp || null, later: c.later, stamp: out.stamp, drawn: out.drawn };
+    }),
+  };
+}
+
+const text = JSON.stringify(build(), null, 2) + '\n';
+if (process.argv.includes('--check')) {
+  const now = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  if (now !== text) { console.error('test/fixtures/invoice-tax-stamp-vectors.json is not what the rule says: run node scripts/write-invoice-tax-stamp-vectors.js'); process.exit(1); }
+} else {
+  fs.writeFileSync(OUT, text);
+  console.log('wrote', path.relative(path.join(__dirname, '..'), OUT));
+}

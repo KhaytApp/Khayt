@@ -1,0 +1,561 @@
+{
+  "about": "lib/invoice-document.js invoiceTaxOf / stampInvoiceTax / issuedSettings. `issued`: the settings on the day the number was given (null: a job from before the stamp); `stamp`: a stamp given as is (synced data); `later`: the settings the invoice is drawn with. `drawn` is what the issued invoice must say. Written by scripts/write-invoice-tax-stamp-vectors.js.",
+  "vectors": [
+    {
+      "name": "drawn on the day it was issued: the stamp says what today says",
+      "price": 980,
+      "issued": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio",
+          "bizAr": "استوديو الأثر",
+          "addrEn": "Riyadh, Saudi Arabia",
+          "addrAr": "الرياض"
+        }
+      },
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 127.83,
+        "total": 980,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    },
+    {
+      "name": "the rate moved from 15% to 20% after issue: the invoice keeps 15%",
+      "price": 980,
+      "issued": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 20,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio",
+          "bizAr": "استوديو الأثر",
+          "addrEn": "Riyadh, Saudi Arabia",
+          "addrAr": "الرياض"
+        }
+      },
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 127.83,
+        "total": 980,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    },
+    {
+      "name": "the VAT number, the name and the address changed after issue: the invoice keeps its seller",
+      "price": 980,
+      "issued": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "399999999999993",
+        "bizEn": "New Name Ltd",
+        "bizAr": "اسم جديد",
+        "addrEn": "Jeddah",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio",
+          "bizAr": "استوديو الأثر",
+          "addrEn": "Riyadh, Saudi Arabia",
+          "addrAr": "الرياض"
+        }
+      },
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 127.83,
+        "total": 980,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    },
+    {
+      "name": "a language added after issue does not appear on the old invoice (its Arabic name is the one it had)",
+      "price": 100,
+      "issued": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "اسم أضيف لاحقًا",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio",
+          "addrEn": "Riyadh, Saudi Arabia",
+          "addrAr": "الرياض"
+        }
+      },
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 13.04,
+        "total": 100,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "Al-Athar 3D Print Studio",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    },
+    {
+      "name": "the shop moved from tax-inclusive to tax-on-top after issue: the invoice stays inclusive",
+      "price": 115,
+      "issued": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true,
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15,
+            "compound": false
+          }
+        ],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Al-Athar 3D Print Studio",
+          "bizAr": "استوديو الأثر",
+          "addrEn": "Riyadh, Saudi Arabia",
+          "addrAr": "الرياض"
+        }
+      },
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 15,
+        "total": 115,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    },
+    {
+      "name": "issued tax-on-top with two rates: both kept, the tax on top of the price",
+      "price": 1000,
+      "issued": {
+        "vat": "27AAAAA0000A1Z5",
+        "bizEn": "Pune Prints",
+        "tax": {
+          "name": "GST",
+          "mode": "exclusive",
+          "registration": "GSTIN",
+          "rates": [
+            {
+              "id": "cgst",
+              "label": "CGST",
+              "percent": 9
+            },
+            {
+              "id": "sgst",
+              "label": "SGST",
+              "percent": 9
+            }
+          ]
+        }
+      },
+      "givenStamp": null,
+      "later": {
+        "vat": "27AAAAA0000A1Z5",
+        "bizEn": "Pune Prints",
+        "tax": {
+          "name": "GST",
+          "mode": "exclusive",
+          "registration": "GSTIN",
+          "rates": [
+            {
+              "id": "gst",
+              "label": "GST",
+              "percent": 12
+            }
+          ]
+        }
+      },
+      "stamp": {
+        "name": "GST",
+        "mode": "exclusive",
+        "registration": "GSTIN",
+        "rates": [
+          {
+            "id": "cgst",
+            "label": "CGST",
+            "percent": 9,
+            "compound": false
+          },
+          {
+            "id": "sgst",
+            "label": "SGST",
+            "percent": 9,
+            "compound": false
+          }
+        ],
+        "vatNumber": "27AAAAA0000A1Z5",
+        "seller": {
+          "bizEn": "Pune Prints"
+        }
+      },
+      "drawn": {
+        "percent": 18,
+        "mode": "exclusive",
+        "vat": 180,
+        "total": 1180,
+        "vatNumber": "27AAAAA0000A1Z5",
+        "bizEn": "Pune Prints",
+        "bizAr": "Pune Prints",
+        "addrEn": ""
+      }
+    },
+    {
+      "name": "not registered when issued, registered since: the invoice still charges no tax and names no VAT number",
+      "price": 500,
+      "issued": {
+        "bizEn": "Small Shop"
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Small Shop"
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [],
+        "vatNumber": "",
+        "seller": {
+          "bizEn": "Small Shop"
+        }
+      },
+      "drawn": {
+        "percent": 0,
+        "mode": "inclusive",
+        "vat": 0,
+        "total": 500,
+        "vatNumber": "",
+        "bizEn": "Small Shop",
+        "bizAr": "Small Shop",
+        "addrEn": ""
+      }
+    },
+    {
+      "name": "zero-rated when issued (a VAT number, no rate): the number is kept and the tax is nil",
+      "price": 500,
+      "issued": {
+        "vat": "300000000000003",
+        "bizEn": "Zero Rated Co"
+      },
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Zero Rated Co"
+      },
+      "stamp": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [],
+        "vatNumber": "300000000000003",
+        "seller": {
+          "bizEn": "Zero Rated Co"
+        }
+      },
+      "drawn": {
+        "percent": 0,
+        "mode": "inclusive",
+        "vat": 0,
+        "total": 500,
+        "vatNumber": "300000000000003",
+        "bizEn": "Zero Rated Co",
+        "bizAr": "Zero Rated Co",
+        "addrEn": ""
+      }
+    },
+    {
+      "name": "a job issued before the stamp existed draws live, as it always did",
+      "price": 980,
+      "issued": null,
+      "givenStamp": null,
+      "later": {
+        "enableVat": true,
+        "vatRate": 20,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": null,
+      "drawn": {
+        "percent": 20,
+        "mode": "inclusive",
+        "vat": 163.33,
+        "total": 980,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    },
+    {
+      "name": "a stamp that is not usable (synced garbage: rates not a list) draws live",
+      "price": 980,
+      "issued": null,
+      "givenStamp": {
+        "mode": "inclusive",
+        "rates": "x",
+        "vatNumber": "1"
+      },
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": {
+        "mode": "inclusive",
+        "rates": "x",
+        "vatNumber": "1"
+      },
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 127.83,
+        "total": 980,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    },
+    {
+      "name": "a stamp with a rate over 100% is not usable and draws live",
+      "price": 980,
+      "issued": null,
+      "givenStamp": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "percent": 150
+          }
+        ],
+        "vatNumber": "1",
+        "seller": {
+          "bizEn": "X"
+        }
+      },
+      "later": {
+        "enableVat": true,
+        "vatRate": 15,
+        "vat": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia",
+        "addrAr": "الرياض",
+        "currency": "SAR",
+        "enableZatca": true
+      },
+      "stamp": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "percent": 150
+          }
+        ],
+        "vatNumber": "1",
+        "seller": {
+          "bizEn": "X"
+        }
+      },
+      "drawn": {
+        "percent": 15,
+        "mode": "inclusive",
+        "vat": 127.83,
+        "total": 980,
+        "vatNumber": "300000000000003",
+        "bizEn": "Al-Athar 3D Print Studio",
+        "bizAr": "استوديو الأثر",
+        "addrEn": "Riyadh, Saudi Arabia"
+      }
+    }
+  ]
+}

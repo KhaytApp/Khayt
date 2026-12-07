@@ -351,6 +351,8 @@
     } else if (settings && settings.enableZatca && !order.invoiceType) {
       order.invoiceType = 'simplified';
     }
+    // The tax and the seller as issued, whether or not the customer was found (invoice-document.js).
+    if (Doc && typeof Doc.stampInvoiceTax === 'function') Doc.stampInvoiceTax(order, settings || {});
     return order;
   }
 
