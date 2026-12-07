@@ -4630,5 +4630,8 @@
  "mac.pinph_since": "Depuis le {date}, ces téléphones sont refusés jusqu'à ce qu'ils soient associés de nouveau par nombre.",
  "mac.pinph_title": "Téléphones utilisant encore le code PIN",
  "mac.pinph_why": "Ils envoient le code PIN du propriétaire à chaque requête. Après cette date, ce Mac leur répond « Associez de nouveau ce téléphone par nombre » ; un ancien Khayt sur le téléphone dira peut-être seulement qu'il a été refusé.",
- "mac.pinph_why_after": "Ils envoient toujours le code PIN du propriétaire. Associez chacun par nombre pour le rétablir."
+ "mac.pinph_why_after": "Ils envoient toujours le code PIN du propriétaire. Associez chacun par nombre pour le rétablir.",
+ "mac.ms_remove_q": "Retirer « {name} » ?",
+ "mac.ms_remove_warn": "Une proforma pour cette part est partie le {date}. Le client peut encore la payer. La retirer quand même ?",
+ "mac.ms_remove": "Retirer"
 }

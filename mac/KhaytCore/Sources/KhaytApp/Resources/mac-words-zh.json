@@ -4630,5 +4630,8 @@
  "mac.pinph_since": "自 {date} 起，这些手机会被拒绝，直到用数字重新配对。",
  "mac.pinph_title": "仍在使用 PIN 的手机",
  "mac.pinph_why": "它们每次请求都会发送店主 PIN。该日期之后，这台 Mac 会回复“请用数字重新配对这部手机”；手机上的旧版 Khayt 可能只显示被拒绝。",
- "mac.pinph_why_after": "它们仍在发送店主 PIN。用数字重新配对每部手机即可恢复。"
+ "mac.pinph_why_after": "它们仍在发送店主 PIN。用数字重新配对每部手机即可恢复。",
+ "mac.ms_remove_q": "移除“{name}”？",
+ "mac.ms_remove_warn": "此期的形式发票已于 {date} 发出，客户仍可能付款。仍要移除吗？",
+ "mac.ms_remove": "移除"
 }
