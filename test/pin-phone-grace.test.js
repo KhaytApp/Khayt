@@ -45,3 +45,23 @@ test('Settings → LAN lists the phones still on the PIN (Figma 256:151), by dat
     assert.ok(L['lan.pinphones_by'].includes('{date}') && L['lan.pinphones_build'].includes('{build}') && L['lan.pinphones_seen'].includes('{when}'), l);
   }
 });
+
+test('a window save keeps the disk\'s lanApi.pinPhonesUntil, whatever the window sent (main stamps it, a window never does)', () => {
+  const os = require('node:os');
+  const crypto = require('node:crypto');
+  const { createStoreIo } = require('../lib/store-io');
+  const { safeJsonParse } = require('../lib/safe-json');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-pinphones-'));
+  try {
+    const io = createStoreIo({ app: { getPath: () => dir }, fs, crypto, safeJsonParse, safeStorage: { isEncryptionAvailable: () => false } });
+    const D = '2026-12-14T09:00:00.000Z';
+    fs.writeFileSync(io.dataFilePath(), JSON.stringify({ settings: { lanApi: { port: 3219, pinPhonesUntil: D } }, printLog: [] }));
+    const kept = io.mergeStoreSecretsFromDisk({ settings: { lanApi: { port: 4000 } }, printLog: [] }).settings.lanApi;
+    assert.equal(kept.pinPhonesUntil, D, 'an older copy without it does not drop it');
+    assert.equal(kept.port, 4000, 'the window\'s own fields still save');
+    assert.equal(io.mergeStoreSecretsFromDisk({ settings: { lanApi: { pinPhonesUntil: '2027-06-01T00:00:00.000Z' } }, printLog: [] }).settings.lanApi.pinPhonesUntil, D, 'a window cannot move it');
+    assert.equal(io.mergeStoreSecretsFromDisk({ settings: {}, printLog: [] }).settings.lanApi.pinPhonesUntil, D, 'a window with no LAN block keeps it');
+    fs.writeFileSync(io.dataFilePath(), JSON.stringify({ settings: { lanApi: { port: 3219 } }, printLog: [] }));
+    assert.equal('pinPhonesUntil' in io.mergeStoreSecretsFromDisk({ settings: { lanApi: { pinPhonesUntil: D } }, printLog: [] }).settings.lanApi, false, 'a window cannot invent one');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

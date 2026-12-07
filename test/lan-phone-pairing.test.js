@@ -770,6 +770,10 @@ test('the grace: stamped once at start; during it the header and the owner list;
   const until = store.settings.lanApi.pinPhonesUntil;
   assert.ok(typeof until === 'string' && Date.parse(until) > Date.now(), 'stamped at start: now + 7 days');
   const UA = 'KhaytCompanion/202612022324 CFNetwork/3826.500.111 Darwin/25.0.0';
+  // A wrong PIN lists nothing: only a phone whose PIN passed is the owner's to see (#3111 review).
+  const stranger = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': 'not-the-pin', 'user-agent': 'KhaytCompanion/209901010000' } });
+  assert.equal(stranger.status, 401);
+  assert.ok(!(await ipc('hub:lan-pin-phones')).phones.some((p) => p.build === '209901010000'), 'a wrong PIN is not listed');
   const res = await fetch(BASE + '/api/queue', { headers: { 'x-khayt-pin': PIN, 'user-agent': UA } });
   assert.equal(res.status, 200, 'during the grace: answered as today');
   assert.equal(res.headers.get('x-khayt-pair-by'), until);
@@ -794,6 +798,8 @@ test('the grace: stamped once at start; during it the header and the owner list;
     // A signed phone after the date: untouched.
     const dev = await pairPhone('operator');
     assert.equal((await signed(dev, 'GET', '/api/queue')).status, 200);
+    // A VERIFIED signature from that address takes it off the owner's list (here, the same address).
+    assert.equal((await ipc('hub:lan-pin-phones')).phones.length, 0, 'signed: off the list');
   } finally { store.settings.lanApi.pinPhonesUntil = until; }
 });
 
