@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const T = require('../lib/tax.js');
 const D = require('../lib/invoice-document.js');
+const N = require('../lib/order-new.js');
 const L = require('../lib/content-languages.js');
 require('../lib/pnl-report.js');
 const M = require('../lib/order-money.js');
@@ -103,8 +104,14 @@ const CASES = [
 ];
 
 function run(c) {
-  const order = { id: 'J1', price: c.price };
-  if (c.issued) D.stampInvoiceTax(order, c.issued);
+  // Issued THROUGH THE REAL NUMBERING PATH (lib/order-new.js ensureInvoiceNumber, which writes the
+  // counter into the settings and then stamps), not by calling the stamp: the Mac lane's #3120 find
+  // was a counter making empty settings look loaded.
+  const order = { id: 'QUO-2026-0001', jobNumber: 'QUO-2026-0001', status: 'pending', quoteAcceptedAt: '2026-12-01', price: c.price };
+  if (c.issued) {
+    const given = N.ensureInvoiceNumber(order, JSON.parse(JSON.stringify(c.issued)), 2026, [], []);
+    if (!given) throw new Error(`${c.name}: no number was given`);
+  }
   if (c.stamp) order.invoiceTax = c.stamp;
   if (order.invoiceTax) {
     const stampedOnce = JSON.stringify(order.invoiceTax);

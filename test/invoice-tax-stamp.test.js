@@ -162,3 +162,16 @@ test('#3120 re-review N2: deregistering reverses nothing; a STAMPED job is still
   assert.equal(out.find((r) => r.kind === 'adjustment').vat, -15, 'a stamped job cancelled: its 15 is reversed');
 });
 
+test('the Mac lane\'s #3120 find: a number given on unloaded settings stamps nothing (the counter written first does not count)', () => {
+  const o = { id: 'QUO-1', jobNumber: 'QUO-2026-0001', status: 'pending', price: 1150, quoteAcceptedAt: '2026-12-01' };
+  const s = {};
+  N.ensureInvoiceNumber(o, s, 2026, [], []);
+  assert.ok(o.invoiceNumber, 'numbered');
+  assert.deepEqual(Object.keys(s).sort(), ['invNumNext', 'invNumYear'], 'the counter was written first');
+  assert.equal(o.invoiceTax, undefined, 'and still no stamp');
+  const r = { id: 'INV-2026-0001', invoiceNumber: 'INV-2026-0001', invoiceNum: 'INV-2026-0001', status: 'pending' };
+  N.renumber(r, {}, [r], 2026, []);
+  assert.equal(r.invoiceTax, undefined, 'renumber, the same');
+  assert.equal(D.invoiceTaxOf({ invNumNext: 3, cnNumYear: 2026 }), null, 'counters alone are not settings');
+});
+
