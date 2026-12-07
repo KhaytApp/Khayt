@@ -70,7 +70,7 @@ test('tunnelClientIp trusts X-Forwarded-For only when tunnelling a loopback sock
   assert.equal(tunnelClientIp('192.168.1.5', '1.2.3.4', false), '192.168.1.5');
   assert.equal(tunnelClientIp('192.168.1.5', '1.2.3.4', true), '192.168.1.5');
   // Behind the tunnel the socket is loopback — fall back to the XFF first hop.
-  assert.equal(tunnelClientIp('127.0.0.1', '203.0.113.9, 10.0.0.1', true), '203.0.113.9');
+  assert.equal(tunnelClientIp('127.0.0.1', '203.0.113.9, 10.0.0.1', true), '10.0.0.1');   // the tunnel's own hop (#3110 review)
   assert.equal(tunnelClientIp('::ffff:127.0.0.1', '203.0.113.9', true), '203.0.113.9');
   assert.equal(tunnelClientIp('::1', '203.0.113.9', true), '203.0.113.9');
   // Loopback but no tunnel, or no XFF present — keep the direct address.
@@ -157,7 +157,7 @@ test('tunnelClientIp trusts X-Forwarded-For only when tunnelling a loopback sock
   assert.equal(tunnelClientIp('192.168.1.5', '1.2.3.4', false), '192.168.1.5');
   assert.equal(tunnelClientIp('192.168.1.5', '1.2.3.4', true), '192.168.1.5');
   // Behind the tunnel the socket is loopback — fall back to the XFF first hop.
-  assert.equal(tunnelClientIp('127.0.0.1', '203.0.113.9, 10.0.0.1', true), '203.0.113.9');
+  assert.equal(tunnelClientIp('127.0.0.1', '203.0.113.9, 10.0.0.1', true), '10.0.0.1');   // the tunnel's own hop (#3110 review)
   assert.equal(tunnelClientIp('::ffff:127.0.0.1', '203.0.113.9', true), '203.0.113.9');
   assert.equal(tunnelClientIp('::1', '203.0.113.9', true), '203.0.113.9');
   // Loopback but no tunnel, or no XFF present — keep the direct address.
@@ -176,14 +176,15 @@ test('scriptSafeJson neutralizes </script> and HTML metacharacters', () => {
 
 /* ── Auth throttling under a spoofable client id ────────────────────────── */
 
-test('the per-IP bucket is bypassable, which is why the global gate exists', () => {
-  // tunnelClientIp trusts the FIRST X-Forwarded-For entry, and that value is supplied by
-  // the remote caller — so rotating it hands the attacker a fresh bucket every request.
+test('rotating the caller-supplied X-Forwarded-For entries no longer mints buckets; the global gate still stands', () => {
+  // tunnelClientIp used to trust the FIRST entry, which the remote caller supplies, so rotating it
+  // handed out a fresh bucket every request. It reads the LAST entry now, the one the tunnel's own
+  // proxy appended (#3110 review): whatever the caller puts first, it lands in one bucket.
   const seen = new Set();
   for (let i = 0; i < 1000; i++) {
     seen.add(LAN.tunnelClientIp('127.0.0.1', `10.0.0.${i % 256}, 1.2.3.4`, true));
   }
-  assert.ok(seen.size > 100, 'a caller can mint many distinct per-IP buckets');
+  assert.deepEqual([...seen], ['1.2.3.4'], 'one bucket, whatever the caller sends first');
 
   // The global gate does not depend on the client id at all, so it still trips.
   const state = { count: 0, windowStart: 0, blockedUntil: 0 };
