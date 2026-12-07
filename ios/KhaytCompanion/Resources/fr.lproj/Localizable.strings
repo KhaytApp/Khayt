@@ -2010,6 +2010,7 @@
 "milestones.remove.warn" = "Une proforma pour cette part est partie le %@. Le client peut encore la payer. La retirer quand même ?";
 "milestones.remove.confirm" = "Retirer";
 "sync.notes_recovered" = "Cet iPhone n’a pas pu lire ses notes de synchronisation : vos modifications non envoyées (%d) attendent que le propriétaire les vérifie sur le Mac. Rien n’est perdu.";
+"sync.busy" = "Cet iPhone enregistrait encore une modification pendant la synchronisation. Rien n’est perdu : il réessaiera à la prochaine synchronisation.";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "Ce Mac n’associe les téléphones que par nombre. Vérifiez que le nombre ici correspond à celui du Mac.";

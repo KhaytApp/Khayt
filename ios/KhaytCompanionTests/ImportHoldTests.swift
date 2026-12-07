@@ -183,6 +183,30 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: ImportHold.url(book).path))
     }
 
+    /// Release review Dec 7, 3b: signed in to Khayt Cloud too, the decision
+    /// still clears over the MAC's copy. The settle runs before any cloud
+    /// round (and with none at all from `handOverToOwner` and
+    /// `refreshPendingCount`), and the cloud has the owner's taken edit only
+    /// after the Mac's next merge, so the baseline here is from before the
+    /// owner applied it. Clearing over that showed the edit undone.
+    func testADecisionClearsOverTheMacsCopyEvenWhenSignedInToTheCloud() async throws {
+        try phoneWithEdits()
+        let api = client()
+        let id = try await handedOver(api)
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: "manager", seenRev: nil))
+        defer { api.setCloudForTesting(nil) }
+        try macHolds([Self.person("C-1", "Sara", notes: "phone", rev: 2),
+                      Self.person("C-2", "Omar", notes: "blue", rev: 1)])
+        OwnerMac.decision = #"{"status":"decided","taken":["clients:C-1"],"declined":["clients:C-2"],"stale":[],"couldNotApply":[],"decidedAt":"2026-12-05T12:00:00.000Z"}"#
+        await api.settleWithOwner()
+        XCTAssertEqual(try notes("C-1"), .string("phone"), "taken: shown as the Mac now has it, not undone")
+        XCTAssertEqual(try notes("C-2"), .string("blue"), "declined: the Mac's copy")
+        XCTAssertEqual(OwnerMac.deletes, [id])
+    }
+
     /// couldNotApply: the owner ticked it and the Mac's own rule refused it.
     /// Cleared like the rest (design §2.4; the Mac keeps this phone's copy as
     /// a sync loss the owner has seen), and NOT sent again: the same rule

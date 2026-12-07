@@ -2010,6 +2010,7 @@
 "milestones.remove.warn" = "此期的形式发票已于 %@ 发出，客户仍可能付款。仍要移除吗？";
 "milestones.remove.confirm" = "移除";
 "sync.notes_recovered" = "此 iPhone 无法读取其同步记录，因此你未发送的更改（%d）正等待店主在 Mac 上检查。不会丢失任何内容。";
+"sync.busy" = "此 iPhone 在同步时仍在保存一项更改。不会丢失任何内容：下次同步时会再试一次。";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "这台 Mac 只用数字配对手机。请确认这里的数字与 Mac 上的一致。";

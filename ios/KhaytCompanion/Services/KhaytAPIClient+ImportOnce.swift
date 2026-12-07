@@ -84,9 +84,12 @@ extension KhaytAPIClient {
                     // phone cannot read the book (no `book:read`): its edits
                     // go back to the copy they were made from, and the book
                     // itself goes once nothing is held (`forgetBookForFloorMode`).
-                    // Signed in to the cloud, the round just made took the
-                    // cloud's copy, which is never behind the Mac's.
-                    if settings.mayHoldBook, cloud == nil, !pulled { _ = try await pullBook(into: book); pulled = true }
+                    // Signed in to the cloud too: the Mac's copy all the same
+                    // (release review Dec 7, 3b). This runs before any cloud
+                    // round, or with none, and the cloud has the owner's
+                    // taken edits only after the Mac's next merge: clearing
+                    // over the cloud's older baseline showed them undone.
+                    if settings.mayHoldBook, !pulled { _ = try await pullBook(into: book); pulled = true }
                     try clear(request, decision: decision, in: book)
                     try await confirmCleared(request, in: book)
                 }
