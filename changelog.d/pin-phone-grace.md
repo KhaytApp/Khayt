@@ -1,1 +1,0 @@
-- Phones: phones still using the owner PIN on every request get seven days to pair again by number; after that date they are asked to pair again.
