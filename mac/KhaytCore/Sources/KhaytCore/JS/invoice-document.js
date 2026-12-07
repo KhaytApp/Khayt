@@ -335,6 +335,27 @@ function stampInvoiceTax(order, settings) {
 }
 
 /**
+ * The shop's settings are back (its own save cleared `settingsLostAt`): stamp every job HELD while they
+ * were lost (stampInvoiceTax), with these settings, so the tax a held job is billed in is fixed from
+ * now on, not today's at every later turn (#3135 review: renderer/invoicing.js never asks lib for a
+ * number once a job has one, so nothing else would release the hold). The desktop calls it on every
+ * settings save, the Mac on its own; settings still lost (or not usable) stamp nothing and the jobs
+ * stay held. Changes the orders in place; returns the ids stamped.
+ */
+function releaseHeldStamps(orders, settings) {
+  const done = [];
+  if (!Array.isArray(orders) || !invoiceTaxOf(settings)) return done;
+  for (const o of orders) {
+    if (!o || typeof o !== 'object' || !o.invoiceTaxHeld) continue;
+    if (o.invoiceTax && typeof o.invoiceTax === 'object') { delete o.invoiceTaxHeld; continue; }
+    if (!(o.invoiceNumber || o.invoiceNum)) continue;
+    stampInvoiceTax(o, settings);
+    if (o.invoiceTax) done.push(o.id);
+  }
+  return done;
+}
+
+/**
  * A stamp as data (it syncs, so it is read as untrusted). The tax part is lib/tax.js issuedProfile,
  * the one rule every reader of the stamp uses (what is owed, the VAT return, the reprint). Here too:
  * the VAT number a string of at most 40, the seller an object whose known keys are strings (cut to
@@ -1253,7 +1274,7 @@ function invoiceHtml(order, ctx) {
   return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals),
            selector: NUMERAL_SELECTOR };
 }
-const api = { invoiceTaxOf, stampInvoiceTax, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
+const api = { invoiceTaxOf, stampInvoiceTax, releaseHeldStamps, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
   isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;

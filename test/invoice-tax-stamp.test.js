@@ -197,3 +197,29 @@ test('a job from before the stamp (numbered, never held) is not stamped by askin
 test('the app writes settingsLostAt with the counters beside it, which is the case the rule refuses', () => {
   assert.match(read('renderer/app-state.js'), /settings\.settingsLostAt = new Date\(\)\.toISOString\(\)/);
 });
+
+test('#3135 review: the shop\'s settings save releases every held job, stamped with the restored settings', () => {
+  const lost = { settingsLostAt: '2026-12-07T09:00:00Z', invNumNext: 4, invNumYear: 2026 };
+  const ON_TOP = Object.assign({}, SA, { tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } });
+  const held = { id: 'H', invoiceNumber: 'INV-2026-0004', price: 1000 };
+  const other = { id: 'O', invoiceNumber: 'INV-2025-0001', price: 100 };   // from before the stamp: never held
+  const unnumbered = { id: 'U', price: 50, invoiceTaxHeld: true };
+  D.stampInvoiceTax(held, lost);
+  assert.equal(held.invoiceTaxHeld, true);
+  assert.deepEqual(D.releaseHeldStamps([held, other, unnumbered], lost), [], 'settings still lost release nothing');
+  assert.equal(held.invoiceTax, undefined);
+  assert.deepEqual(D.releaseHeldStamps([held, other, unnumbered], ON_TOP), ['H']);
+  assert.equal('invoiceTaxHeld' in held, false);
+  assert.equal(other.invoiceTax, undefined, 'a job never held is not touched');
+  const M = require('../lib/order-money.js');
+  assert.equal(M.orderGrossRaw(held, { settings: Object.assign({}, ON_TOP, { tax: Object.assign({}, ON_TOP.tax, { rates: [{ id: 'vat', label: 'VAT', percent: 20 }] }) }) }), 1150,
+    'released at 15% on top, it owes 1150 even after the rate moves to 20%');
+  const src = read('renderer/settings.js');
+  const fn = src.slice(src.indexOf('function saveSettingsFromForm('), src.indexOf('async function askVatRegisteredIfNowSaudi('));
+  const call = 'KhaytInvoiceDocument.releaseHeldStamps(printLog, settings)';
+  assert.ok(fn.indexOf(call) > fn.indexOf('KhaytSettingsEdit.apply('), 'released after the form is applied');
+  assert.ok(fn.indexOf(call) < fn.indexOf('saveAll();'), 'and before the book is saved');
+  assert.match(read('renderer/app-state.js'), /let printLog\b/, 'the jobs the desktop holds are printLog');
+  assert.match(read('renderer/app-state.js'), /if \(usable && settings && !settings\.settingsLostAt[^\n]*\n[^\n]*releaseHeldStamps\(printLog, settings\)/, 'and a book loaded with usable settings releases too');
+  assert.ok(require('../lib/import-once.js').NEVER_SHOWN.includes('invoiceTaxHeld'), 'the mark is never shown as a field');
+});

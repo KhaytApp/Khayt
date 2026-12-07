@@ -777,6 +777,11 @@ function applyStoreFromSnapshot(store) {
     const usable = store.settings && typeof store.settings === 'object' && !Array.isArray(store.settings);
     const holdsRecords = ['printLog', 'expenses', 'clients', 'inventory'].some((k) => Array.isArray(store[k]) && store[k].length > 0);
     if (!usable && holdsRecords && settings && !settings.settingsLostAt) settings.settingsLostAt = new Date().toISOString();
+    // A book that loads WITH usable settings (a restore from backup, a book synced back) releases the
+    // jobs held while they were lost: lib/invoice-document.js releaseHeldStamps, a no-op on settings
+    // still lost and on a book with nothing held (#3135 review).
+    if (usable && settings && !settings.settingsLostAt && typeof KhaytInvoiceDocument !== 'undefined'
+      && typeof KhaytInvoiceDocument.releaseHeldStamps === 'function') KhaytInvoiceDocument.releaseHeldStamps(printLog, settings);
   }
   migrateLanApiSettings();
   migrateLegacyDesignTheme();
