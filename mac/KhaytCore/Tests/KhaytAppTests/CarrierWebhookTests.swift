@@ -108,11 +108,13 @@ struct CarrierWebhookTests {
         #expect(reply.text.contains(#""carrier":"smsa""#))
     }
 
-    @Test("no secret is 403, a wrong one 401, the X-Signature spelling works, and a replay is 409")
+    @Test("no secret answers as a wrong one (401), the X-Signature spelling works, and a replay is 409")
     func refusals() async throws {
         let bench = try await Bench()
         defer { bench.stop() }
-        #expect(try await bench.send(#"{"awb":"SM123","status":"delivered"}"#, carrier: "aramex").status == 403)
+        // Unconfigured says nothing before auth (LAN audit, Dec 6, item 6).
+        let none = try await bench.send(#"{"awb":"SM123","status":"delivered"}"#, carrier: "aramex")
+        #expect(none.status == 401 && none.text.contains("Invalid signature") && !none.text.contains("configured"))
         #expect(try await bench.send(#"{"awb":"SM123","status":"delivered"}"#, secret: "wrong").status == 401)
         let body = #"{"awb":"SM123","status":"in transit"}"#
         #expect(try await bench.send(body, header: "X-Signature").status == 200)
