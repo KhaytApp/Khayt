@@ -82,6 +82,29 @@ public struct CreditNoteQr: Codable, Sendable, Equatable {
     }
 }
 
+/// What a credit note's paper is to work out for its host (#3119):
+/// the seller and VAT number its QR states, the settings it is judged on
+/// (the invoice's as issued), and `noQr` for a note issued without one.
+public struct CreditNoteFactsAsk: Codable, Sendable, Equatable {
+    public let sellerName: String
+    public let vatNumber: String
+    public let qrSettings: [String: JSONValue]
+    public let noQr: Bool
+    public init(sellerName: String, vatNumber: String, qrSettings: [String: JSONValue], noQr: Bool = false) {
+        self.sellerName = sellerName; self.vatNumber = vatNumber; self.qrSettings = qrSettings; self.noQr = noQr
+    }
+}
+
+/// What a credit note's paper said (#3119): whether it carries a stamp lib
+/// reads, what it reverses, and its QR (the image is drawn by the host in
+/// place of `CreditNotePrint.qrMarker`).
+public struct CreditNotePrint: Decodable, Sendable, Equatable {
+    public static let qrMarker = "<!--khayt-cn-qr-->"
+    public let stamped: Bool
+    public let figures: CreditNoteFigures
+    public let qr: CreditNoteQr
+}
+
 /// A credit note's answer: the job, and the note pushed onto `creditNotes`.
 public struct CreditIssued: Decodable, Sendable {
     public let ok: Bool

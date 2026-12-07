@@ -37,11 +37,19 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
                                         "client": .string("Acme Robotics"), "date": .string("2026-11-28"), "price": .number(115),
                                         "currency": .string("SAR"), "rev": .number(1),
                                         "invoiceNumber": .string("INV-2026-0001")]
-        let issued = try await engine.stampInvoiceTax(.object(job), settings: Self.then)
+        let issued = try await Self.stamp(.object(job), Self.then, engine)
         var old = job
         old["id"] = .string("J-2")
         try book.replace(with: ["settings": .object(Self.now), "printLog": .array([issued, .object(old)]),
                                 "clients": .array([]), "wasteLog": .array([])], scope: nil)
+    }
+
+    /// An invoice stamped as lib stamps it at numbering (`stampInvoiceTax`).
+    static func stamp(_ job: JSONValue, _ settings: [String: JSONValue], _ engine: KhaytEngine) async throws -> JSONValue {
+        let enc = JSONEncoder()
+        let j = String(decoding: try enc.encode(job), as: UTF8.self)
+        let st = String(decoding: try enc.encode(JSONValue.object(settings)), as: UTF8.self)
+        return try await engine.raw("KhaytInvoiceDocument.stampInvoiceTax(\(j), \(st))", as: JSONValue.self)
     }
 
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
@@ -221,7 +229,7 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         let job: [String: JSONValue] = ["id": .string("T-1"), "status": .string("completed"), "project": .string("Box"),
                                         "date": .string("2026-11-28"), "price": .number(100), "currency": .string("SAR"),
                                         "invoiceNumber": .string("INV-2026-0009"), "rev": .number(1)]
-        let stamped = try await engine.stampInvoiceTax(.object(job), settings: onTop)
+        let stamped = try await Self.stamp(.object(job), onTop, engine)
         try book.update { root in
             root["settings"] = .object(["settingsLostAt": .string("2026-12-07T09:00:00.000Z"),
                                         "invNumNext": .number(10), "invNumYear": .number(2026)])

@@ -797,6 +797,8 @@ public struct InvoiceDocument: Decodable, Sendable {
     public let arabicNumerals: Bool
     /// The elements that pass applies to.
     public let selector: String
+    /// A credit note's paper, when its facts were asked for (#3119).
+    public var creditNote: CreditNotePrint? = nil
 
     /// Memberwise, so a test can hand `page` a document without running the
     /// whole rule set to get one — the wrapping is its own question.

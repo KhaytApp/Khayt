@@ -76,22 +76,32 @@ final class CreditNoteVatVectorTests: XCTestCase {
             guard case .object(let o) = job else { return XCTFail(name) }
             let notes = list(o["creditNotes"])
             XCTAssertEqual(notes.map { if case .object(let x) = $0 { return x["vat"] != nil }; return false }, stamped, "\(name): stamped")
-            var figures: [CreditNoteFigures] = []
-            for note in notes { figures.append(try await engine.creditNoteFigures(order: job, note: note, tax: tax)) }
+            // Each note's paper, through the one call that draws it (`facts`).
+            let ask = CreditNoteFactsAsk(sellerName: Self.seller, vatNumber: s(c["vatNumber"]) ?? "", qrSettings: S)
+            var docs: [InvoiceDocument] = []
+            for note in notes {
+                docs.append(try await engine.creditNoteHtml(
+                    order: job, note: note, settings: S, language: "en", shopName: Self.seller, currencySymbol: "",
+                    invoiceNumber: "INV-1", jobRef: "J1", clientName: "C", clientSub: "", today: "2026-12-07",
+                    tax: tax, vatNumber: s(c["vatNumber"]) ?? "", facts: ask))
+            }
+            let figures = docs.compactMap { $0.creditNote?.figures }
+            XCTAssertEqual(figures.count, notes.count, "\(name): facts for every note")
             let want = list(c["notes"]).compactMap { v -> [Double]? in
                 guard case .object(let w) = v, let a = n(w["net"]), let b = n(w["vat"]), let t = n(w["total"]) else { return nil }
                 return [a, b, t]
             }
             XCTAssertEqual(figures.map { [$0.net, $0.vat, $0.total] }, want, "\(name): what each note reverses")
-            guard let lastNote = notes.last, let fig = figures.last else { return XCTFail(name) }
+            guard let doc = docs.last, let facts = doc.creditNote, let fig = figures.last else { return XCTFail(name) }
+            XCTAssertEqual(facts.stamped, stamped.last ?? false, "\(name): stamped as lib reads it")
 
             // The QR for the last note, and its payload, as the vector states it.
-            let qr = try await engine.creditNoteQr(order: job, note: lastNote, settings: S, sellerName: Self.seller,
-                                                   vatNumber: s(c["vatNumber"]) ?? "", figures: fig)
+            let qr = facts.qr
             switch c["qr"] {
             case .object(let w)? where w["missing"] != nil:
                 XCTAssertTrue(qr.show, name); XCTAssertEqual(qr.ok, false, name)
                 XCTAssertEqual(qr.missing ?? [], list(w["missing"]).compactMap(s), name)
+                XCTAssertFalse(doc.html.contains(CreditNotePrint.qrMarker), name)
             case .object(let w)?:
                 guard qr.show, qr.ok == true, let f = qr.fields else { XCTFail("\(name): no QR"); continue }
                 XCTAssertEqual(f.total, s(w["total"]), name)
@@ -99,20 +109,15 @@ final class CreditNoteVatVectorTests: XCTestCase {
                 let tlv = try await engine.zatcaPayload(sellerName: f.sellerName, vatNumber: f.vatNumber, timestamp: f.timestamp,
                                                         total: f.total, vatAmount: f.vatAmount)
                 XCTAssertEqual(tlv, s(w["tlv"]), "\(name): QR payload")
+                XCTAssertTrue(doc.html.contains(CreditNotePrint.qrMarker), "\(name): the QR's place")
             default:
                 XCTAssertFalse(qr.show, "\(name): a QR where none is due")
             }
 
             // The paper: Net / VAT / Total when the vector says so, never otherwise.
-            let doc = try await engine.creditNoteHtml(
-                order: job, note: lastNote, settings: S, language: "en", shopName: Self.seller, currencySymbol: "",
-                invoiceNumber: "INV-1", jobRef: "J1", clientName: "C", clientSub: "", today: "2026-12-07",
-                tax: tax, qr: qr, qrSvg: qr.ok == true ? "<svg id=\"cnqr\"></svg>" : "",
-                qrProblem: qr.ok == false ? "missing" : nil, vatNumber: s(c["vatNumber"]) ?? "")
             let vatBlock = c["vatBlock"] == .bool(true)
             let net = try await engine.translations(language: "en")["cn.net_amount"] ?? "cn.net_amount"
             XCTAssertEqual(doc.html.contains(net), vatBlock, "\(name): VAT block")
-            if qr.ok == true { XCTAssertTrue(doc.html.contains("id=\"cnqr\""), "\(name): QR drawn") }
             let shown = String(format: "%.2f", vatBlock && fig.mode == "exclusive" ? fig.net : fig.total)
             XCTAssertTrue(doc.html.contains("−" + shown), "\(name): the line prints \(shown)")
         }

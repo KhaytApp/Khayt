@@ -180,7 +180,8 @@ extension BookWriter {
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
                                                   id: Self.creditNoteId(now), issued: snapshot,
                                                   settings: live, language: language, counter: counter,
-                                                  year: Self.bookYear(now), book: orders, tax: tax)
+                                                  year: Self.bookYear(now), book: orders, tax: tax,
+                                                  stampInvoice: true)
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
             // Whether the paper was issued with its ZATCA QR, kept on the
             // snapshot, so a reprint follows the paper given and not today's
@@ -197,12 +198,10 @@ extension BookWriter {
                 note = .object(made)
             }
             issued = note
-            // An invoice issued before stamps is stamped with the tax this
-            // note was worked out in, once the note is issued, so every later
-            // note and what is owed read one tax (`stampInvoiceTax`: a stamped
-            // job is left as it is).
-            let stamped = try await engine.stampInvoiceTax(written, settings: live)
-            return (stamped, nil)
+            // An invoice issued before stamps was stamped in the same call
+            // (`stampInvoice`), with the tax this note was worked out in, so
+            // every later note and what is owed read one tax.
+            return (written, nil)
         }
         return (issued, written)
     }
@@ -329,57 +328,47 @@ extension BookReader {
         var kept: [String: JSONValue] = [:]
         var hasSnapshot = false
         if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
-        // Stamped as lib reads a stamp (`stampedFigures`): a synced `vat` lib
-        // refuses is read as no stamp, here as on every other app.
-        let stamped = ((try? await engine.stampedFigures(note: note)) ?? nil) != nil
-        // A note issued WITHOUT its VAT stamp (before #3119, or on a Mac that
-        // does not stamp yet) printed as a total alone, and a reprint never
-        // changes a paper already given (`creditNoteFigures`, #3132 review
-        // 4): no tax, no VAT number, no QR for it — what the Mac prints too.
-        let tax = stamped ? c.tax : nil
         let seller = Self.text(kept["shopName"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.shopName
         let vatNumber = Self.text(kept["vatNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.vatNumber
-        // Its ZATCA QR (#3119): Phase 1, the note's total and VAT as positive
-        // riyals, refused like the invoice's when a tag cannot be filled.
-        var qr: CreditNoteQr?
-        var qrSvg = ""
-        var qrProblem: String?
-        let words = (try? await engine.translations(language: language)) ?? [:]
-        // Issued WITH its QR: reprinted with it, whatever today's switch.
+        // Whether the note was issued with its ZATCA QR (`zatcaQr`): a
+        // reprint follows the paper given, not today's switch; a note from
+        // before the mark follows today's.
         var qrSettings = c.settings
         if kept["zatcaQr"] == .string("1") { qrSettings["enableZatca"] = .bool(true) }
-        if !stamped {
-            // as it was printed
-        } else if kept["zatcaQr"] == .string("0") {
-            // issued without its QR: reprinted without it
-        } else if let figures = try? await engine.creditNoteFigures(order: row, note: note, tax: tax),
-           let made = try? await engine.creditNoteQr(order: row, note: note, settings: qrSettings,
-                                                     sellerName: seller, vatNumber: vatNumber, figures: figures),
-           made.show {
-            qr = made
-            if made.ok == true, let f = made.fields,
-               let payload = try? await engine.zatcaPayload(sellerName: f.sellerName, vatNumber: f.vatNumber,
-                                                           timestamp: f.timestamp, total: f.total, vatAmount: f.vatAmount),
-               let image = Self.qrImage(payload) {
-                qrSvg = "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
-            } else if made.ok == true {
-                qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
-            } else {
-                qrProblem = (made.missing ?? []).map { words[$0] ?? $0 }.joined(separator: " · ")
-            }
-        } else if qrSettings["enableZatca"] == .bool(true) {
-            // The rule could not be asked: a ZATCA shop's note says so where
-            // its QR goes, as the invoice does, never prints without the box.
-            qr = CreditNoteQr(show: true, ok: false, missing: ["inv.qr_failed"], fields: nil)
-            qrProblem = words["inv.qr_failed"] ?? "inv.qr_failed"
-        }
-        guard let doc = try? await engine.creditNoteHtml(
+        // What the paper says is worked out by the shared rule in the one
+        // call that draws it (`facts`): stamped as lib reads a stamp, so a
+        // note without one prints as it was given (the total alone, no VAT
+        // number, no QR), and its QR, Phase 1, refused like the invoice's
+        // when a tag cannot be filled.
+        let ask = CreditNoteFactsAsk(sellerName: seller, vatNumber: vatNumber, qrSettings: qrSettings,
+                                     noQr: kept["zatcaQr"] == .string("0"))
+        guard var doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: c.settings, language: language,
             shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
             clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
-            tax: tax, qr: qr, qrSvg: qrSvg, qrProblem: qrProblem,
-            vatNumber: stamped ? c.vatNumber : "", shopAddress: stamped ? c.shopAddress : "") else {
+            tax: c.tax, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
             return .refused(.failed)
+        }
+        if doc.html.contains(CreditNotePrint.qrMarker) {
+            var image = ""
+            if let f = doc.creditNote?.qr.fields,
+               let payload = try? await engine.zatcaPayload(sellerName: f.sellerName, vatNumber: f.vatNumber,
+                                                           timestamp: f.timestamp, total: f.total, vatAmount: f.vatAmount),
+               let png = Self.qrImage(payload) {
+                image = "<img src=\"\(png)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
+            } else {
+                // The code could not be drawn: said where it goes, as the invoice says it.
+                let words = (try? await engine.translations(language: language)) ?? [:]
+                func esc(_ t: String) -> String {
+                    t.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                        .replacingOccurrences(of: ">", with: "&gt;")
+                }
+                image = "<div style=\"font-size:11px;color:#b91c1c;padding:18px 8px;line-height:1.5;\"><strong>"
+                    + esc(words["inv.qr_not_compliant"] ?? "inv.qr_not_compliant") + "</strong><br>"
+                    + esc(words["inv.qr_failed"] ?? "inv.qr_failed") + "</div>"
+            }
+            doc = InvoiceDocument(html: doc.html.replacingOccurrences(of: CreditNotePrint.qrMarker, with: image),
+                                  arabicNumerals: doc.arabicNumerals, selector: doc.selector)
         }
         // The note's own number names the file; CN-<job> only for a note from
         // before numbers (as `creditNoteNumber` prints it).
