@@ -84,12 +84,18 @@ extension KhaytAPIClient {
                     // phone cannot read the book (no `book:read`): its edits
                     // go back to the copy they were made from, and the book
                     // itself goes once nothing is held (`forgetBookForFloorMode`).
-                    // Signed in to the cloud too: the Mac's copy all the same
-                    // (release review Dec 7, 3b). This runs before any cloud
-                    // round, or with none, and the cloud has the owner's
-                    // taken edits only after the Mac's next merge: clearing
-                    // over the cloud's older baseline showed them undone.
-                    if settings.mayHoldBook, !pulled { _ = try await pullBook(into: book); pulled = true }
+                    // Signed in to the cloud too, the Mac's copy of the
+                    // DECIDED keys only (release review Dec 7, 3b): this runs
+                    // before any cloud round, or with none, and the cloud has
+                    // the owner's taken edits only after the Mac's next merge,
+                    // so clearing over the cloud's baseline showed them undone.
+                    // Never the whole book there: adopting it would roll back
+                    // what came through the cloud and the Mac has not merged,
+                    // and the next warm cloud pull would not bring it again
+                    // (#3128 review).
+                    if settings.mayHoldBook, cloud != nil {
+                        try takeMacRows(try await macStore(), keys: decision.settled, into: book)
+                    } else if settings.mayHoldBook, !pulled { _ = try await pullBook(into: book); pulled = true }
                     try clear(request, decision: decision, in: book)
                     try await confirmCleared(request, in: book)
                 }
@@ -100,6 +106,39 @@ extension KhaytAPIClient {
             }
         }
         await refreshHeld()
+    }
+
+    /// The Mac's book as it answers now, read and not adopted.
+    private func macStore() async throws -> [String: JSONValue] {
+        struct Pulled: Decodable { let store: [String: JSONValue] }
+        let (data, response) = try await request(path: "/api/store", method: "GET", body: nil, requiresPin: true)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw KhaytAPIError.transport(URLError(.badServerResponse))
+        }
+        let store = try await OffMain.run { try JSONDecoder().decode(Pulled.self, from: data).store }
+        // An empty answer is not a shop (as `pullBook`): nothing is taken from it.
+        guard !store.isEmpty else { throw KhaytAPIError.server(L10n.tr("error.empty_book")) }
+        return store
+    }
+
+    /// The baseline takes the Mac's copy of each decided key that the Mac
+    /// holds at a rev at least as new as the baseline's: the cloud's newer
+    /// copy, when it has one, stands. Nothing else in the baseline or the
+    /// book moves; `clear` then lays the baseline over the keys still as
+    /// handed over.
+    func takeMacRows(_ mac: [String: JSONValue], keys: Set<String>, into book: CompanionBook) throws {
+        guard var baseline = book.baseline() else { return }
+        func rev(_ row: [String: JSONValue]?) -> Double {
+            if case .number(let r)? = row?["rev"] { return r }
+            return -1
+        }
+        let take = keys.filter { key in
+            guard let theirs = ImportHold.row(mac, key) else { return false }
+            return rev(theirs) >= rev(ImportHold.row(baseline, key))
+        }
+        guard !take.isEmpty else { return }
+        baseline = ImportHold.overlay(baseline, from: mac, keys: take)
+        try book.replaceBaseline(with: baseline)
     }
 
     /// POST the request. 202: the Mac holds it. A Mac without the route

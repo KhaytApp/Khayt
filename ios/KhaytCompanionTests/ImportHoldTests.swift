@@ -198,12 +198,26 @@ final class ImportHoldTests: XCTestCase {
         api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
                                             dek: key, role: "manager", seenRev: nil))
         defer { api.setCloudForTesting(nil) }
+        // Laila came through the cloud (in the book and the baseline at rev 3);
+        // the Mac has not merged it yet (#3128 review): it must not go back.
+        let laila = Self.person("C-9", "Laila", notes: "from the cloud", rev: 3)
+        func adding(_ store: [String: JSONValue]) -> [String: JSONValue] {
+            var out = store
+            if case .array(let rows)? = store["clients"] { out["clients"] = .array(rows + [laila]) }
+            return out
+        }
+        _ = try book.swap(from: try book.read(), to: adding(try book.read()))
+        try book.replaceBaseline(with: adding(try XCTUnwrap(book.baseline())))
         try macHolds([Self.person("C-1", "Sara", notes: "phone", rev: 2),
-                      Self.person("C-2", "Omar", notes: "blue", rev: 1)])
+                      Self.person("C-2", "Omar", notes: "blue", rev: 1),
+                      Self.person("C-9", "Laila", notes: "older", rev: 2)])
         OwnerMac.decision = #"{"status":"decided","taken":["clients:C-1"],"declined":["clients:C-2"],"stale":[],"couldNotApply":[],"decidedAt":"2026-12-05T12:00:00.000Z"}"#
         await api.settleWithOwner()
         XCTAssertEqual(try notes("C-1"), .string("phone"), "taken: shown as the Mac now has it, not undone")
         XCTAssertEqual(try notes("C-2"), .string("blue"), "declined: the Mac's copy")
+        XCTAssertEqual(try notes("C-9"), .string("from the cloud"), "not decided: the cloud's newer copy stands")
+        XCTAssertEqual(ImportHold.row(try XCTUnwrap(book.baseline()), "clients/C-9")?["rev"], .number(3),
+                       "and the baseline keeps it, so the next edit starts from rev 3")
         XCTAssertEqual(OwnerMac.deletes, [id])
     }
 
