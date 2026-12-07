@@ -184,7 +184,7 @@ struct ConnectionBanner: View {
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
     }
 
-    private var pending: String { L10n.format("sync.pending", api.pendingCount) }
+    private var pending: String { L10n.count("sync.pending", api.pendingCount) }
 
     /// Edits held for a Mac this phone is no longer paired with (frame 339:40):
     /// offered to this one's owner, never sent there unasked.

@@ -17,7 +17,6 @@
 "connection.unauthorized" = "LAN PIN’i yanlış";
 "connection.banner.unreachable" = "Ağınızdaki Khayt’a ulaşılamıyor. Wi‑Fi’yi ve masaüstü LAN API’sini kontrol edin.";
 "connection.banner.pin" = "LAN PIN’i reddedildi. Ayarlar’da PIN’i masaüstündekiyle eşleşecek şekilde güncelleyin.";
-"sync.pending" = "Bu iPhone’da Mac’i bekleyen %d değişiklik var.";
 "sync.mac_refused" = "Mac bunlardan %d tanesini almadı. Bu iPhone’da kalır ve yeniden gönderilir.";
 "sync.mac_newer" = "Önce Mac’te değiştirildi, bu yüzden bu iPhone’daki değişiklikler korunmadı (%d). Şimdi Mac’teki sürüm gösteriliyor.";
 "sync.mac_newer.named" = "Önce Mac’te değiştirildiği için bu telefonun şu kayıtlardaki değişiklikleri korunmadı: %@. Şimdi Mac’teki sürüm gösteriliyor; hâlâ gerekiyorsa yeniden yapın.";

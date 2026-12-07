@@ -17,7 +17,6 @@
 "connection.unauthorized" = "Wrong LAN PIN";
 "connection.banner.unreachable" = "Cannot reach Khayt on your network. Check Wi‑Fi and desktop LAN API.";
 "connection.banner.pin" = "LAN PIN rejected. Update PIN in Settings to match desktop.";
-"sync.pending" = "%d change(s) on this phone, waiting for the Mac.";
 "sync.mac_refused" = "The Mac did not take %d of them. They stay on this phone and are sent again.";
 "sync.mac_newer" = "Changed on the Mac first, so this phone's changes there were not kept (%d). The Mac's version is shown now.";
 "sync.mac_newer.named" = "Changed on the Mac first, so this phone’s changes to these were not kept: %@. The Mac’s version is shown now; redo them if they’re still needed.";

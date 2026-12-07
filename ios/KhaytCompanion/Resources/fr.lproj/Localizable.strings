@@ -17,7 +17,6 @@
 "connection.unauthorized" = "Code PIN LAN incorrect";
 "connection.banner.unreachable" = "Impossible de joindre Khayt sur votre réseau. Vérifiez le Wi‑Fi et l’API LAN de l’ordinateur.";
 "connection.banner.pin" = "Code PIN LAN refusé. Mettez-le à jour dans les réglages pour qu’il corresponde à l’ordinateur.";
-"sync.pending" = "%d modification(s) sur cet iPhone en attente du Mac.";
 "sync.mac_refused" = "Le Mac n’en a pas accepté %d. Elles restent sur cet iPhone et seront renvoyées.";
 "sync.mac_newer" = "Modifié d’abord sur le Mac, donc les modifications de cet iPhone n’ont pas été conservées (%d). La version du Mac est affichée.";
 "sync.mac_newer.named" = "Modifiés d’abord sur le Mac, les changements de ce téléphone n’ont pas été conservés pour : %@. La version du Mac est affichée ; refaites-les s’ils sont encore nécessaires.";

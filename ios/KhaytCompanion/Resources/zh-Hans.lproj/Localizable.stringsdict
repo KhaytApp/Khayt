@@ -380,5 +380,19 @@
 			<string>此 iPhone 上有 %d 项更改尚未送达。替换店铺会删除它们。</string>
 		</dict>
 	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>此 iPhone 上有 %d 项更改，正在等待同步到 Mac。</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
