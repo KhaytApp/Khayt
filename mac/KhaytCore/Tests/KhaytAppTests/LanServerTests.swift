@@ -80,7 +80,10 @@ struct LanServerTests {
              slicerRoot: URL? = nil, slicerMaxBytes: Int = LanServer.maxInflate,
              connectorsEnabled: Bool = true, slicersAccepting: Bool = true,
              connectorPrices: Bool = false, priceContext: JSONValue? = nil,
-             phoneCodePairing: Bool = false, keepAliveIdle: TimeInterval = LanServer.keepAliveIdle) async throws {
+             phoneCodePairing: Bool = false, keepAliveIdle: TimeInterval = LanServer.keepAliveIdle,
+             pinPhonesUntil: String? = nil,
+             onPinPhone: (@MainActor (String, String?) -> Void)? = nil,
+             onSignedPhone: (@MainActor (String) -> Void)? = nil) async throws {
             let shop = Shop()
             await shop.load(.sample)
             let engine = try #require(shop.engine)
@@ -120,6 +123,9 @@ struct LanServerTests {
                                                    flavor: .phone)
             self.phonePairing = phonePairing
             host.phonePairing = phonePairing
+            host.pinPhonesUntil = pinPhonesUntil
+            host.pinPhoneSeen = onPinPhone
+            host.signedPhoneSeen = onSignedPhone
             self.connectorPairing = connectorPairing
             host.connectorPairing = connectorPairing
             host.library = { [shop] q, folder, offset, limit, filter in

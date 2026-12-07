@@ -138,6 +138,10 @@ final class LanServer {
         /// A phone sent the owner PIN on a request (item 67): its address and
         /// the app build its User-Agent named, for the owner's list.
         var pinPhoneSeen: (@MainActor (_ address: String, _ build: String?) -> Void)? = nil
+        /// The date phones on the PIN must pair by number by, as the Shop
+        /// stamped it at start (#3106 review 3): never a live book read, so a
+        /// settings save or a sync between starts cannot move it.
+        var pinPhonesUntil: String? = nil
         /// A signed request was answered from this address: a phone there has
         /// paired by number, and leaves the list.
         var signedPhoneSeen: (@MainActor (_ address: String) -> Void)? = nil
@@ -1286,12 +1290,8 @@ final class LanServer {
         //
         // Every answer to a PIN-only phone says by when it must pair by
         // number, success or refusal, during the grace and after it.
-        if PinPhoneGrace.isPinOnlyPhone(request.headers), let until = pinPhonesUntil {
+        if PinPhoneGrace.isPinOnlyPhone(request.headers), pinPairingRetired, let until = pinPhonesUntil {
             response.headers[PinPhoneGrace.header] = until
-            let build = PinPhoneGrace.build(fromUserAgent: request.headers["user-agent"])
-            await MainActor.run { host.pinPhoneSeen?(request.remote, build) }
-        } else if request.headers["x-khayt-device"] != nil, response.status < 400 {
-            await MainActor.run { host.signedPhoneSeen?(request.remote) }
         }
         // Set for every response, JSON included, whatever the route did.
         let security = (try? await host.engine.lanSecurityHeaders()) ?? [:]
@@ -2124,13 +2124,9 @@ final class LanServer {
         return window.enabledHere ?? LanConnectorPairing.phoneCodeEnabled
     }
 
-    /// `settings.lanApi.pinPhonesUntil`, as the book holds it (item 67).
-    var pinPhonesUntil: String? {
-        guard case .object(let settings)? = host.store()["settings"],
-              case .object(let lan)? = settings["lanApi"],
-              case .string(let until)? = lan[PinPhoneGrace.settingsKey], !until.isEmpty else { return nil }
-        return until
-    }
+    /// The date phones on the PIN must pair by number by: the Shop's stamp,
+    /// held for this server's life (#3106 review 3).
+    var pinPhonesUntil: String? { host.pinPhonesUntil }
 
     /// An owner route's refusal, readable by the intake page's origin like
     /// every other intake answer.
@@ -3384,12 +3380,13 @@ final class LanServer {
             // yet), so a refusal is NOT signed: a sniffed device id must not
             // get answers signed for a nonce of its choosing (whole-server
             // audit MED-1, Dec 2). The route signs once the body verifies.
+            if !headOnly { let remote = request.remote; await MainActor.run { host.signedPhoneSeen?(remote) } }
             return await roleRefusal(request, sign: !headOnly)
         }
         // After the grace (item 67), a phone still sending the PIN is told to
         // pair by number BEFORE the PIN is read or counted: the same 401
         // whatever PIN it sent, and nothing added to any lockout.
-        if formPin == nil,
+        if formPin == nil, pinPairingRetired,
            case .refuse(let pairBy) = PinPhoneGrace.verdict(headers: request.headers, now: host.now(),
                                                            until: pinPhonesUntil) {
             var refused = Response.json(401, PinPhoneGrace.body(pairBy: pairBy))
@@ -3466,6 +3463,11 @@ final class LanServer {
         }
         failures.removeValue(forKey: key)
         throttleTrips = 0
+        if formPin == nil, PinPhoneGrace.isPinOnlyPhone(request.headers) {
+            let remote = request.remote
+            let build = PinPhoneGrace.build(fromUserAgent: request.headers["user-agent"])
+            await MainActor.run { host.pinPhoneSeen?(remote, build) }
+        }
         return nil
     }
 
@@ -3930,6 +3932,7 @@ extension Shop {
         host.phonePairing = lanPhonePairing
         host.pinPhoneSeen = { [weak self] address, build in self?.notePinPhone(address, build: build) }
         host.signedPhoneSeen = { [weak self] address in self?.lanPinPhones.removeAll { $0.address == address } }
+        host.pinPhonesUntil = pinPhonesStamp
         // "Show prices in OrcaSlicer": this Mac's, beside "Pair a slicer".
         host.connectorPrices = { LanConnectorPairing.pricesOn }
         host.slicePriceContext = { [weak self] in self?.slicePriceContext ?? .object([:]) }

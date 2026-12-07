@@ -20,25 +20,66 @@ extension Shop {
 
     /// Stamp `settings.lanApi.pinPhonesUntil` once: the earlier of the book's
     /// and this Mac's own copy, else now + 7 days when pairing by code is on.
+    ///
+    /// Written STRAIGHT INTO THE BOOK inside the write chain, as the calendar
+    /// token is (#3106 review 1): a settings save rebuilds `lanApi` from the
+    /// form's fields and dropped this key, so the book never held the date and
+    /// every LAN start did a whole settings save. The rule is decided again on
+    /// the book as it is inside the write. This Mac's own copy is written only
+    /// AFTER the book write succeeded, so a failed write never leaves a date
+    /// here that the book does not have. A second start writes nothing.
     func stampPinPhonesUntil() async {
-        let lan: [String: JSONValue] = { if case .object(let o)? = settingsDict["lanApi"] { return o }; return [:] }()
-        let book: String? = { if case .string(let s)? = lan[PinPhoneGrace.settingsKey], !s.isEmpty { return s }; return nil }()
         let local = UserDefaults.standard.string(forKey: Self.pinPhonesLocalKey)
-        guard let until = PinPhoneGrace.stamp(book: book, local: local, now: Date(),
-                                              codeOn: LanConnectorPairing.phoneCodeEnabled) else { return }
-        if local != until { UserDefaults.standard.set(until, forKey: Self.pinPhonesLocalKey) }
-        guard book != until else { return }
-        var next = lan
-        next[PinPhoneGrace.settingsKey] = .string(until)
-        await saveSettings(["lanApi": .object(next)], opened: ["lanApi": .object(lan)])
+        let codeOn = LanConnectorPairing.phoneCodeEnabled
+        let now = Date()
+        guard let build = source.build else {
+            pinPhonesStamp = PinPhoneGrace.stamp(book: Self.bookPinPhonesUntil(settingsDict), local: local, now: now, codeOn: codeOn)
+            return
+        }
+        let held: String?
+        do {
+            // lock: system — the date phones on the PIN must pair by number by (item 67).
+            held = try await StoreWriter.updateOffMain(build) { root -> String? in
+                var settings: [String: JSONValue] = [:]
+                if case .object(let s)? = root["settings"] { settings = s }
+                let book = Self.bookPinPhonesUntil(settings)
+                // Nothing to write: thrown, so the book is not rewritten on
+                // every LAN start (the write chain has no "unchanged" path).
+                guard let until = PinPhoneGrace.stamp(book: book, local: local, now: now, codeOn: codeOn) else {
+                    throw AlreadyStamped(value: nil)
+                }
+                guard book != until else { throw AlreadyStamped(value: until) }
+                var lanApi: [String: JSONValue] = [:]
+                if case .object(let l)? = settings["lanApi"] { lanApi = l }
+                lanApi[PinPhoneGrace.settingsKey] = .string(until)
+                settings["lanApi"] = .object(lanApi)
+                root["settings"] = .object(settings)
+                return until
+            }
+        } catch let already as AlreadyStamped {
+            held = already.value
+        } catch {
+            // The book was not written: the server holds no date and this Mac's
+            // copy is left as it was.
+            pinPhonesStamp = nil
+            return
+        }
+        pinPhonesStamp = held
+        if let held, local != held { UserDefaults.standard.set(held, forKey: Self.pinPhonesLocalKey) }
     }
 
-    /// The date, as the book holds it.
-    var pinPhonesUntil: Date? {
-        guard case .object(let lan)? = settingsDict["lanApi"],
-              case .string(let s)? = lan[PinPhoneGrace.settingsKey] else { return nil }
-        return PinPhoneGrace.parse(s)
+    /// The book already holds the date (or there is none to hold): the write
+    /// is abandoned, and this is what the book has.
+    struct AlreadyStamped: Error { let value: String? }
+
+    nonisolated static func bookPinPhonesUntil(_ settings: [String: JSONValue]) -> String? {
+        guard case .object(let lan)? = settings["lanApi"],
+              case .string(let s)? = lan[PinPhoneGrace.settingsKey], !s.isEmpty else { return nil }
+        return s
     }
+
+    /// The date, as stamped at the last LAN start.
+    var pinPhonesUntil: Date? { pinPhonesStamp.flatMap(PinPhoneGrace.parse) }
 
     func notePinPhone(_ address: String, build: String?) {
         let now = Date()
