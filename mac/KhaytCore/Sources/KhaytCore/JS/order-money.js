@@ -244,7 +244,32 @@
     if (price <= 0) return credited;
     const due = orderDueRaw(o, ctx);
     if (!(due > price)) return credited;
-    return Math.round(credited * (due / price) * 100) / 100;
+    // A note STAMPED with what it reverses (#3119: lib/invoice-reversal.js creditNote `vat`) takes off
+    // exactly the total its paper prints (#3132 review 5: 1742.37 + 15% with 17.83 credited printed
+    // −20.51 while the balance dropped 20.50). Any other note: its share of what is due, as before.
+    let off = 0;
+    for (const n of Array.isArray(o.creditNotes) ? o.creditNotes : []) {
+      const amt = +((n && n.amount)) || 0;
+      const kept = stampedCreditTotal(n && n.vat, amt);
+      off += kept != null ? kept : amt * (due / price);
+    }
+    return Math.round(off * 100) / 100;
+  }
+
+  /**
+   * A credit note's stamped total, when its stamp is usable: lib/invoice-reversal.js stampedFigures's
+   * rule, here rather than read off that module, so this file needs no other global (Bed Ready's page
+   * and the Mac's engine load it without invoice-reversal). test/credit-note-vat.test.js holds the two
+   * to one answer. Null when unusable.
+   */
+  function stampedCreditTotal(v, amount) {
+    if (!v || typeof v !== 'object') return null;
+    const net = +v.net, vat = +v.vat, total = +v.total, percent = +v.percent;
+    if (![net, vat, total, percent].every((x) => Number.isFinite(x))) return null;
+    if (total < 0 || percent < 0 || Math.abs(net + vat - total) > 0.0005) return null;
+    const own = v.mode === 'exclusive' ? net : total;
+    if (Number.isFinite(+amount) && Math.abs(own - +amount) > 0.05) return null;
+    return total;
   }
 
   /**

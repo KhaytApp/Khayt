@@ -1214,10 +1214,13 @@ function openCreditNoteModal(orderId) {
   });
 }
 
-/** The job's currency's minor digits (a Kuwaiti dinar has three), for a credit note's amounts (#3119). */
-function creditNoteDigits(order) {
-  const code = (typeof orderCurrency === 'function' ? orderCurrency(order) : '') || (settings && settings.currency) || 'SAR';
-  return typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.minorDigits ? KhaytCurrencies.minorDigits(code) : 2;
+/**
+ * The digits a credit note's amounts are kept and printed at: two, as the invoice, what is owed, the
+ * VAT return and the journal all are today (#3132 review). A currency's own third digit comes with them
+ * all at once (#3122), never on the note alone, or the note disagrees with its own invoice.
+ */
+function creditNoteDigits() {
+  return 2;
 }
 
 async function generateCreditNote(order, creditAmount, reason) {
@@ -1232,6 +1235,9 @@ async function generateCreditNote(order, creditAmount, reason) {
   // THE INVOICE IT REVERSES, AS ISSUED (#3119): its tax, its VAT number and its seller
   // (lib/invoice-document.js issuedSettings; a job issued before the stamp reads today's), and the
   // job's currency digits, so the note reverses the VAT the invoice charged, to the fils.
+  // An invoice issued before stamps existed is stamped NOW, at its first credit note (#3132 review 3),
+  // so every later note and every reading of what is owed use one tax, not today's at each turn.
+  if (!order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);
   const S = InvoiceDocument().issuedSettings(order, settings);
   const taxProfile = KhaytTax.profileFromSettings(S);
   const digits = creditNoteDigits(order);

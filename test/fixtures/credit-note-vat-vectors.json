@@ -1,9 +1,11 @@
 {
-  "about": "lib/invoice-reversal.js (#3119). Each story issues `notes` (amounts in PRICE terms: the gross on a tax-inclusive shop, the net on a tax-on-top one) in order on one job priced `price`, in `profile` at `digits`; `notes` out is each note's stamped {net, vat, total}. `vatBlock`: the document prints Net / VAT / Total (else the total alone). `qr`: the Phase 1 QR for the LAST note (positive tags 4 and 5, the timestamp its issuedAt, seller \"Al-Athar 3D Print Studio\"), or why not, or null when the shop is not on ZATCA. Written by scripts/write-credit-note-vat-vectors.js.",
+  "about": "lib/invoice-reversal.js (#3119/#3132). Each story issues `notes` in order on one job priced `price` in `currency` (amounts in PRICE terms: the gross on a tax-inclusive shop, the net on a tax-on-top one); a note `stamped` false was written by an older app (no `vat`). `profile` is the tax the invoice was issued with (null: none known). `notes` out is what each note reverses and prints, to the cent, as the invoice is. `vatBlock`: the document prints Net / VAT / Total. `qr`: the Phase 1 QR for the LAST note (positive tags 4 and 5, the timestamp its issuedAt, seller \"Al-Athar 3D Print Studio\"), or why not, or null off ZATCA. The generator checks every story against computeTax, a full credit against the invoice, and lib/journal-rows.js. Written by scripts/write-credit-note-vat-vectors.js.",
   "vectors": [
     {
-      "name": "tax-inclusive 15%: one note for the whole job gives back the invoice’s VAT exactly",
+      "name": "SAR, tax-inclusive 15%: one note for the whole job gives back the invoice exactly",
       "price": 980,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
         "rates": [
@@ -14,7 +16,6 @@
           }
         ]
       },
-      "digits": 2,
       "vatNumber": "300000000000003",
       "settings": {
         "enableZatca": true,
@@ -23,11 +24,9 @@
       "amounts": [
         980
       ],
-      "invoice": {
-        "net": 852.17,
-        "vat": 127.83,
-        "total": 980
-      },
+      "stamped": [
+        true
+      ],
       "notes": [
         {
           "net": 852.17,
@@ -44,8 +43,10 @@
       }
     },
     {
-      "name": "tax-inclusive 15%: the whole job in three notes adds up to the invoice to the halala",
+      "name": "SAR, tax-inclusive 15%: the whole job in three notes adds up to the invoice to the halala",
       "price": 980,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
         "rates": [
@@ -56,7 +57,6 @@
           }
         ]
       },
-      "digits": 2,
       "vatNumber": "300000000000003",
       "settings": {
         "enableZatca": true,
@@ -67,11 +67,11 @@
         333.33,
         313.34
       ],
-      "invoice": {
-        "net": 852.17,
-        "vat": 127.83,
-        "total": 980
-      },
+      "stamped": [
+        true,
+        true,
+        true
+      ],
       "notes": [
         {
           "net": 289.85,
@@ -98,8 +98,10 @@
       }
     },
     {
-      "name": "tax-inclusive 15%: a partial note reverses its share (50 of 115: 43.48 + 6.52)",
+      "name": "SAR, tax-inclusive 15%: a partial note reverses its share (50 of 115: 43.48 + 6.52)",
       "price": 115,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
         "rates": [
@@ -110,7 +112,6 @@
           }
         ]
       },
-      "digits": 2,
       "vatNumber": "300000000000003",
       "settings": {
         "enableZatca": true,
@@ -119,11 +120,9 @@
       "amounts": [
         50
       ],
-      "invoice": {
-        "net": 100,
-        "vat": 15,
-        "total": 115
-      },
+      "stamped": [
+        true
+      ],
       "notes": [
         {
           "net": 43.48,
@@ -142,6 +141,8 @@
     {
       "name": "tax on top 15%: the note is in price terms (the net), and gives back its tax with it (40 → 40 + 6)",
       "price": 100,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "exclusive",
         "rates": [
@@ -152,17 +153,14 @@
           }
         ]
       },
-      "digits": 2,
       "vatNumber": "300000000000003",
       "settings": {},
       "amounts": [
         40
       ],
-      "invoice": {
-        "net": 100,
-        "vat": 15,
-        "total": 115
-      },
+      "stamped": [
+        true
+      ],
       "notes": [
         {
           "net": 40,
@@ -177,6 +175,8 @@
     {
       "name": "tax on top 15%: the whole job in two notes adds up to the invoice (11.70 → 13.45, as computeTax rounds it)",
       "price": 11.7,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "exclusive",
         "rates": [
@@ -187,18 +187,16 @@
           }
         ]
       },
-      "digits": 2,
       "vatNumber": "1",
       "settings": {},
       "amounts": [
         5.85,
         5.85
       ],
-      "invoice": {
-        "net": 11.7,
-        "vat": 1.75,
-        "total": 13.45
-      },
+      "stamped": [
+        true,
+        true
+      ],
       "notes": [
         {
           "net": 5.85,
@@ -216,33 +214,67 @@
       "qr": null
     },
     {
-      "name": "Kuwaiti dinar, three digits, tax-inclusive 5%: to the fils (3.333 of 10.500: 3.174 + 0.159)",
-      "price": 10.5,
+      "name": "BHD, tax-inclusive 10%: to the cent, as its invoice is today (10.000 → VAT 0.91, not 0.909; #3122 brings the third digit to all at once)",
+      "price": 10,
+      "currency": "BHD",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
         "rates": [
           {
             "id": "vat",
+            "label": "VAT",
+            "percent": 10
+          }
+        ]
+      },
+      "vatNumber": "1",
+      "settings": {},
+      "amounts": [
+        10
+      ],
+      "stamped": [
+        true
+      ],
+      "notes": [
+        {
+          "net": 9.09,
+          "vat": 0.91,
+          "total": 10
+        }
+      ],
+      "percent": 10,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "OMR, tax on top 5%: the note agrees with its invoice (12.345 + 5% is 12.96 owed, so the note is 12.96)",
+      "price": 12.345,
+      "currency": "OMR",
+      "fxRate": null,
+      "profile": {
+        "mode": "exclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
             "percent": 5
           }
         ]
       },
-      "digits": 3,
       "vatNumber": "1",
       "settings": {},
       "amounts": [
-        3.333
+        12.35
       ],
-      "invoice": {
-        "net": 10,
-        "vat": 0.5,
-        "total": 10.5
-      },
+      "stamped": [
+        true
+      ],
       "notes": [
         {
-          "net": 3.174,
-          "vat": 0.159,
-          "total": 3.333
+          "net": 12.35,
+          "vat": 0.61,
+          "total": 12.96
         }
       ],
       "percent": 5,
@@ -250,53 +282,216 @@
       "qr": null
     },
     {
-      "name": "Kuwaiti dinar: the rest of the job closes it to the invoice exactly",
-      "price": 10.5,
+      "name": "JPY, tax-inclusive 10%: to the cent, as its invoice is today",
+      "price": 1100,
+      "currency": "JPY",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
         "rates": [
           {
             "id": "vat",
-            "percent": 5
+            "label": "VAT",
+            "percent": 10
           }
         ]
       },
-      "digits": 3,
       "vatNumber": "1",
       "settings": {},
       "amounts": [
-        3.333,
-        7.167
+        550,
+        550
       ],
-      "invoice": {
-        "net": 10,
-        "vat": 0.5,
-        "total": 10.5
-      },
+      "stamped": [
+        true,
+        true
+      ],
       "notes": [
         {
-          "net": 3.174,
-          "vat": 0.159,
-          "total": 3.333
+          "net": 500,
+          "vat": 50,
+          "total": 550
         },
         {
-          "net": 6.826,
-          "vat": 0.341,
-          "total": 7.167
+          "net": 500,
+          "vat": 50,
+          "total": 550
         }
       ],
-      "percent": 5,
+      "percent": 10,
       "vatBlock": true,
       "qr": null
     },
     {
-      "name": "zero-rated (a VAT number, no rate): a VAT block that says 0.00",
-      "price": 500,
+      "name": "two rates on top (9% + 9%): one note for the whole job is the invoice",
+      "price": 1000,
+      "currency": "INR",
+      "fxRate": null,
+      "profile": {
+        "mode": "exclusive",
+        "rates": [
+          {
+            "id": "cgst",
+            "percent": 9
+          },
+          {
+            "id": "sgst",
+            "percent": 9
+          }
+        ]
+      },
+      "vatNumber": "1",
+      "settings": {},
+      "amounts": [
+        1000
+      ],
+      "stamped": [
+        true
+      ],
+      "notes": [
+        {
+          "net": 1000,
+          "vat": 180,
+          "total": 1180
+        }
+      ],
+      "percent": 18,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "compound rates on top (5%, then 9.975% on base plus the first): a partial note, then the rest",
+      "price": 100,
+      "currency": "CAD",
+      "fxRate": null,
+      "profile": {
+        "mode": "exclusive",
+        "rates": [
+          {
+            "id": "gst",
+            "percent": 5
+          },
+          {
+            "id": "qst",
+            "percent": 9.975,
+            "compound": true
+          }
+        ]
+      },
+      "vatNumber": "1",
+      "settings": {},
+      "amounts": [
+        30,
+        70
+      ],
+      "stamped": [
+        true,
+        true
+      ],
+      "notes": [
+        {
+          "net": 30,
+          "vat": 4.64,
+          "total": 34.64
+        },
+        {
+          "net": 70,
+          "vat": 10.83,
+          "total": 80.83
+        }
+      ],
+      "percent": 14.975,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "an unstamped note (an older app), then a stamped one for the rest: it closes the invoice exactly",
+      "price": 143.36,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
-        "rates": []
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
       },
-      "digits": 2,
+      "vatNumber": "1",
+      "settings": {},
+      "amounts": [
+        5.4,
+        137.96
+      ],
+      "stamped": [
+        false,
+        true
+      ],
+      "notes": [
+        {
+          "net": 4.7,
+          "vat": 0.7,
+          "total": 5.4
+        },
+        {
+          "net": 119.96,
+          "vat": 18,
+          "total": 137.96
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": null
+    },
+    {
+      "name": "a legacy over-credit (no tax known, 80 and 80 on a price of 100): each reprints its own amount, as it always did",
+      "price": 100,
+      "currency": "SAR",
+      "fxRate": null,
+      "profile": null,
+      "vatNumber": "",
+      "settings": {},
+      "amounts": [
+        80,
+        80
+      ],
+      "stamped": [
+        false,
+        false
+      ],
+      "notes": [
+        {
+          "net": 80,
+          "vat": 0,
+          "total": 80
+        },
+        {
+          "net": 80,
+          "vat": 0,
+          "total": 80
+        }
+      ],
+      "percent": 0,
+      "vatBlock": false,
+      "qr": null
+    },
+    {
+      "name": "a job in USD on a SAR shop, with its rate stored (3.75): the QR states riyals",
+      "price": 100,
+      "currency": "USD",
+      "fxRate": 3.75,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
       "vatNumber": "300000000000003",
       "settings": {
         "enableZatca": true,
@@ -305,11 +500,85 @@
       "amounts": [
         100
       ],
-      "invoice": {
-        "net": 500,
-        "vat": 0,
-        "total": 500
+      "stamped": [
+        true
+      ],
+      "notes": [
+        {
+          "net": 86.96,
+          "vat": 13.04,
+          "total": 100
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": {
+        "total": "375.00",
+        "vatAmount": "48.90",
+        "tlv": "ARhBbC1BdGhhciAzRCBQcmludCBTdHVkaW8CDzMwMDAwMDAwMDAwMDAwMwMUMjAyNi0xMi0wMVQxMDowMDowMFoEBjM3NS4wMAUFNDguOTA="
+      }
+    },
+    {
+      "name": "a job in USD with no rate stored: no honest riyal figure, so the QR is refused",
+      "price": 100,
+      "currency": "USD",
+      "fxRate": null,
+      "profile": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
       },
+      "vatNumber": "300000000000003",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR"
+      },
+      "amounts": [
+        100
+      ],
+      "stamped": [
+        true
+      ],
+      "notes": [
+        {
+          "net": 86.96,
+          "vat": 13.04,
+          "total": 100
+        }
+      ],
+      "percent": 15,
+      "vatBlock": true,
+      "qr": {
+        "missing": [
+          "inv.qr_foreign_currency"
+        ]
+      }
+    },
+    {
+      "name": "zero-rated (a VAT number, no rate): a VAT block that says 0.00",
+      "price": 500,
+      "currency": "SAR",
+      "fxRate": null,
+      "profile": {
+        "mode": "inclusive",
+        "rates": []
+      },
+      "vatNumber": "300000000000003",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR"
+      },
+      "amounts": [
+        100
+      ],
+      "stamped": [
+        true
+      ],
       "notes": [
         {
           "net": 100,
@@ -328,21 +597,20 @@
     {
       "name": "not registered (no rate, no VAT number): the total alone, and no QR",
       "price": 500,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
         "rates": []
       },
-      "digits": 2,
       "vatNumber": "",
       "settings": {},
       "amounts": [
         100
       ],
-      "invoice": {
-        "net": 500,
-        "vat": 0,
-        "total": 500
-      },
+      "stamped": [
+        true
+      ],
       "notes": [
         {
           "net": 100,
@@ -357,6 +625,8 @@
     {
       "name": "ZATCA on with no VAT number: the QR is refused, never drawn short of a tag",
       "price": 115,
+      "currency": "SAR",
+      "fxRate": null,
       "profile": {
         "mode": "inclusive",
         "rates": [
@@ -367,7 +637,6 @@
           }
         ]
       },
-      "digits": 2,
       "vatNumber": "",
       "settings": {
         "enableZatca": true,
@@ -376,11 +645,9 @@
       "amounts": [
         50
       ],
-      "invoice": {
-        "net": 100,
-        "vat": 15,
-        "total": 115
-      },
+      "stamped": [
+        true
+      ],
       "notes": [
         {
           "net": 43.48,

@@ -46,9 +46,9 @@ test('any run of notes: a full credit gives back the invoice exactly; every pref
     let left = price;
     while (left >= 0.01) {
       const amt = r() < 0.3 ? left : Math.max(0.01, Math.round(r() * left * 100) / 100);
-      const out = R.creditNote(order, { amount: amt, now: 'x', id: 'n' + order.creditNotes?.length, tax: profile, digits: 2 });
+      const out = R.creditNote(order, { amount: amt, now: 'x', id: 'n' + order.creditNotes?.length, tax: profile });
       assert.equal(out.ok, true);
-      left = R.creditRoom(order, 2);
+      left = R.creditRoom(order);
       // What has been reversed so far is the invoice less the split of what is left: the VAT return's figure.
       const done = order.creditNotes.reduce((s, n) => s + n.vat.vat, 0);
       const expect = T.computeTax(price, profile).taxTotal - T.computeTax(Math.round((price - R.credited(order)) * 100) / 100, profile).taxTotal;
@@ -94,20 +94,94 @@ test('the document: seller VAT number and address, Net / VAT / Total as negative
   assert.ok(!h2.includes('cn.net_amount') && !h2.includes('qr-box') && h2.includes('<bdi>−100.00</bdi>'));
 });
 
-test('a Kuwaiti dinar credit is kept to the fils; two digits stay the default', () => {
+test('#3132 review 1: to the cent, as the invoice is, for every currency (a third digit comes with #3122)', () => {
   const o = { id: 'J', price: 10.5 };
-  assert.equal(R.creditRoom(o, 3), 10.5);
   R.creditNote(o, { amount: 3.333, now: 'x', id: 'a', digits: 3 });
-  assert.equal(o.creditNotes[0].amount, 3.333);
-  const p = { id: 'P', price: 10.5 };
-  R.creditNote(p, { amount: 3.333, now: 'x', id: 'a' });
-  assert.equal(p.creditNotes[0].amount, 3.33, 'without digits, as before');
+  assert.equal(o.creditNotes[0].amount, 3.33, 'a digits request does not take the note past its invoice');
+  const bhd = { id: 'B', price: 10 };
+  R.creditNote(bhd, { amount: 10, now: 'x', id: 'a', tax: { mode: 'inclusive', rates: [{ percent: 10 }] }, digits: 3 });
+  assert.equal(bhd.creditNotes[0].vat.vat, T.computeTax(10, { mode: 'inclusive', rates: [{ percent: 10 }] }).taxTotal, 'BHD 10.000 incl 10%: the note gives back the invoice\'s 0.91');
+});
+
+test('#3132 review 2: unstamped notes (an older app) then stamped ones always close the invoice exactly, and the journal agrees', () => {
+  const J = require('../lib/journal-rows.js');
+  const r = rng(3132);
+  for (let i = 0; i < 3000; i++) {
+    const profile = r() < 0.5 ? SA : ON_TOP;
+    const price = Math.round(r() * 300000) / 100 + 1;
+    const order = { id: 'J', price, status: 'completed', date: '2026-11-28', creditNotes: [] };
+    // One to three notes as an older app wrote them, then stamped ones for the rest.
+    const olds = 1 + Math.floor(r() * 3);
+    for (let k = 0; k < olds && R.creditRoom(order) > 0.02; k++) {
+      order.creditNotes.push({ id: 'o' + k, number: 'CN-O' + k, amount: Math.max(0.01, Math.round(r() * R.creditRoom(order) * 50) / 100) });
+    }
+    let k = 0;
+    while (R.creditRoom(order) >= 0.01) {
+      const left = R.creditRoom(order);
+      const amt = r() < 0.4 ? left : Math.max(0.01, Math.round(r() * left * 100) / 100);
+      assert.equal(R.creditNote(order, { amount: amt, now: 'x', id: 's' + k, number: 'CN-S' + k++, tax: profile }).ok, true);
+    }
+    const inv = T.computeTax(price, profile);
+    const figs = order.creditNotes.map((n) => R.creditNoteFigures(order, n, profile));
+    for (const [k2, want] of [['vat', inv.taxTotal], ['total', inv.total]]) {
+      assert.equal(R.roundAt(figs.reduce((s, f) => s + f[k2], 0), 2), want, `price ${price}, ${profile.mode}: ${k2}`);
+    }
+    const rows = J.journalRowsFor(order, { orders: [order], currency: 'SAR', net: (p) => { const t = T.computeTax(p, profile); return { subtotal: t.subtotal, taxTotal: t.taxTotal }; } });
+    for (const acct of ['Revenue', 'VAT Payable', 'Accounts Receivable']) {
+      const bal = R.roundAt(rows.filter((row) => row[4] === acct && (row[2] === 'Invoice' || row[2] === 'Credit Note')).reduce((s, row) => s + (+row[5] || 0) - (+row[6] || 0), 0), 2);
+      assert.equal(bal + 0, 0, `price ${price}, ${profile.mode}: ${acct} left at ${bal}`);   // + 0: -0 is nothing left too
+    }
+  }
+});
+
+test('#3132 review 4: a reprint never changes a paper already given (a legacy over-credit reprints its own amount)', () => {
+  const o = { id: 'J', price: 100, creditNotes: [{ id: 'a', amount: 80 }, { id: 'b', amount: 80 }] };
+  for (const n of o.creditNotes) assert.equal(R.creditNoteFigures(o, n).total, 80);
+  const html = R.creditNoteHtml(o, o.creditNotes[1], { t: (k) => k }).html;
+  assert.ok(html.includes('<bdi>−80.00</bdi>') && !html.includes('−20.00'));
+});
+
+test('#3132 review 5: on a tax-on-top shop, what is owed drops by exactly what the note prints', () => {
+  require('../lib/tax.js');
+  const M = require('../lib/order-money.js');
+  const D = require('../lib/invoice-document.js');
+  const r = rng(5);
+  for (let i = 0; i < 4000; i++) {
+    const price = Math.round(r() * 300000) / 100 + 1;
+    const o = { id: 'J', price, currency: 'SAR' };
+    D.stampInvoiceTax(o, { bizEn: 'X', tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } });
+    const before = M.orderGrossRaw(o, {}) - M.orderCreditedDueRaw(o, {});
+    const out = R.creditNote(o, { amount: Math.max(0.01, Math.round(r() * price * 100) / 100), now: 'x', id: 'a', tax: ON_TOP });
+    const after = M.orderGrossRaw(o, {}) - M.orderCreditedDueRaw(o, {});
+    assert.equal(R.roundAt(before - after, 2), out.note.vat.total, `price ${price}, note ${out.note.amount}`);
+  }
+});
+
+test('order-money reads a stamp by the same rule as stampedFigures (it keeps its own copy: no extra global)', () => {
+  const src = read('lib/order-money.js');
+  const fn = new Function(src.slice(src.indexOf('  function stampedCreditTotal('), src.indexOf('\n  }\n', src.indexOf('  function stampedCreditTotal(')) + 4) + '; return stampedCreditTotal;')();
+  const r = rng(8);
+  const pick = (xs) => xs[Math.floor(r() * xs.length)];
+  for (let i = 0; i < 20000; i++) {
+    const net = pick([10, 43.48, -1, NaN, 'x', 869.57, 0]);
+    const vat = pick([6.52, 1, 0, -0.5, 130.43]);
+    const v = pick([null, 'x', { net, vat, total: pick([net + vat, 50, 1000, 16.52, -2]), percent: pick([15, -1, 0, 'y']), mode: pick(['inclusive', 'exclusive', undefined]) }]);
+    const amt = pick([50, 10, 43.48, 1000, 16.52]);
+    const want = R.stampedFigures(v, amt);
+    assert.equal(fn(v, amt), want ? want.total : null, JSON.stringify([v, amt]));
+  }
+});
+
+test('#3132 review 8: a stamp is THIS note\'s, or it is not used', () => {
+  const o = { id: 'J', price: 115, creditNotes: [{ id: 'a', amount: 50, vat: { net: 869.57, vat: 130.43, total: 1000, percent: 15 } }] };
+  assert.equal(R.stampedFigures(o.creditNotes[0].vat, 50), null, 'a total of 1000 on a note of 50 is refused');
+  assert.equal(R.creditNoteFigures(o, o.creditNotes[0], SA).total, 50, 'and the note is read as unstamped');
 });
 
 test('the desktop issues the note in the invoice\'s issued tax and draws its QR', () => {
   const s = read('renderer/invoicing.js');
   const fn = s.slice(s.indexOf('async function generateCreditNote('), s.indexOf('function generateDeliveryNote('));
-  assert.match(fn, /const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);\s*const taxProfile = KhaytTax\.profileFromSettings\(S\);/);
+  assert.match(fn, /if \(!order\.invoiceTax\) InvoiceDocument\(\)\.stampInvoiceTax\(order, settings\);\s*const S = InvoiceDocument\(\)\.issuedSettings\(order, settings\);\s*const taxProfile = KhaytTax\.profileFromSettings\(S\);/, '#3132 review 3: an unstamped invoice is stamped at its first note');
   assert.match(fn, /tax: taxProfile, digits,/);
   assert.match(fn, /const qr = R\.creditNoteQr\(order, out\.note, \{ settings: S, sellerName: issued\.shopName, vatNumber: issued\.vatNumber, figures \}\);/);
   assert.match(fn, /qrSvg = await window\.hubAPI\.generateQR\(buildZatcaTLV\(qr\.fields\)/);
