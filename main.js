@@ -6115,6 +6115,12 @@ registerLanServer({
     read: () => { try { const v = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'pin-phones-until.json'), 'utf8')); return v && typeof v.pinPhonesUntil === 'string' ? v.pinPhonesUntil : null; } catch (_) { return null; } },
     write: (iso) => { fs.writeFileSync(path.join(app.getPath('userData'), 'pin-phones-until.json'), JSON.stringify({ pinPhonesUntil: iso })); },
   },
+  // The owner's list of phones still on the PIN, kept between runs (at most 50 rows, none older than
+  // seven days: lib/pin-phone-grace.js keepRows decides on read and on write).
+  pinPhonesSeenLocal: {
+    read: () => { try { const v = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'pin-phones-seen.json'), 'utf8')); return v && Array.isArray(v.phones) ? v.phones : []; } catch (_) { return []; } },
+    write: (rows) => { fs.writeFileSync(path.join(app.getPath('userData'), 'pin-phones-seen.json'), JSON.stringify({ phones: rows })); },
+  },
   phonePairing: require('./lib/main/phone-pairing').createPhonePairing({
     enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE !== '0',
   }),

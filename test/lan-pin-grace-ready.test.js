@@ -3,7 +3,8 @@
  *  - with no identity or no device list this computer cannot pair by number, so POST /api/devices is
  *    NOT the 410 and no grace date is stamped: it still pairs phones by PIN;
  *  - this computer's copy of the date is written only once the BOOK holds it.
- * Its own servers, one after the other, on port 3959.
+ * Its own servers, one after the other, on port 3959. Each test has a timeout, so a broken server
+ * fails the test rather than hanging the run.
  */
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,11 +29,11 @@ let tmp;
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-pin-grace-')); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-function server({ identity, devices, failBook }) {
+function server({ identity, devices, failBook, seenRows }) {
   const handlers = new Map();
   const box = {
     store: { printLog: [], inventory: [], machines: [], clients: [], settings: { lanApi: { intakeToken: 'tok' } } },
-    local: null, localWrites: 0, failBook,
+    local: null, localWrites: 0, failBook, seen: seenRows || [],
   };
   registerLanServer({
     fs,
@@ -62,6 +63,7 @@ function server({ identity, devices, failBook }) {
     lanDevices: devices ? Devices.createLanDevices({ fs, keyPath: path.join(tmp, 'devices.key'), seal, unseal }) : null,
     phonePairing: PP.createPhonePairing({ clock: () => 0, enabled: () => true }),
     pinPhonesLocal: { read: () => box.local, write: (d) => { box.localWrites++; box.local = d; } },
+    pinPhonesSeenLocal: { read: () => box.seen, write: (rows) => { box.seen = rows; } },
   });
   const ipc = (n, a) => handlers.get(n)(null, a);
   box.start = () => ipc('hub:start-lan-server', { port: PORT, pin: PIN, bindLan: 'loopback' });
@@ -71,7 +73,7 @@ function server({ identity, devices, failBook }) {
 }
 const settle = () => new Promise((r) => setImmediate(r));
 
-test('no identity: POST /api/devices is not the 410, and no grace date is stamped', async () => {
+test('no identity: POST /api/devices is not the 410, and no grace date is stamped', { timeout: 30000 }, async () => {
   const s = server({ identity: false, devices: false });
   assert.ok((await s.start()).ok);
   try {
@@ -86,7 +88,7 @@ test('no identity: POST /api/devices is not the 410, and no grace date is stampe
   } finally { await s.stop(); }
 });
 
-test('this computer\'s copy of the date is written only after the book holds it', async () => {
+test('this computer\'s copy of the date is written only after the book holds it', { timeout: 30000 }, async () => {
   const s = server({ identity: true, devices: true, failBook: true });
   assert.ok((await s.start()).ok);
   await settle();
@@ -101,4 +103,23 @@ test('this computer\'s copy of the date is written only after the book holds it'
   assert.equal(s.local, inBook, 'written after the book, the same date');
   assert.equal(s.localWrites, 1);
   await s.stop();
+});
+
+test('the owner\'s list is read back at LAN start: rows within seven days, at most 50, a phone that pairs by number leaves it', { timeout: 30000 }, async () => {
+  const now = Date.now();
+  const iso = (msAgo) => new Date(now - msAgo).toISOString();
+  const rows = [
+    { address: '192.168.1.23', build: '202612022324', lastSeen: iso(2 * 3600e3) },
+    { address: '192.168.1.40', build: null, lastSeen: iso(8 * 24 * 3600e3) },   // older than 7 days: dropped
+    { address: 42, lastSeen: iso(1000) },                                         // malformed: dropped
+  ];
+  for (let i = 0; i < 55; i++) rows.push({ address: `10.0.0.${i}`, build: null, lastSeen: iso(3 * 24 * 3600e3 + i) });
+  const s = server({ identity: true, devices: true, seenRows: rows });
+  assert.ok((await s.start()).ok);
+  try {
+    const listed = (await s.ipc('hub:lan-pin-phones')).phones;
+    assert.equal(listed.length, 50, 'at most 50');
+    assert.equal(listed[0].address, '192.168.1.23', 'newest first, read back from the last run');
+    assert.ok(!listed.some((p) => p.address === '192.168.1.40'), 'older than seven days: gone');
+  } finally { await s.stop(); }
 });

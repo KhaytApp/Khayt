@@ -65,3 +65,22 @@ test('a window save keeps the disk\'s lanApi.pinPhonesUntil, whatever the window
     assert.equal('pinPhonesUntil' in io.mergeStoreSecretsFromDisk({ settings: { lanApi: { pinPhonesUntil: D } }, printLog: [] }).settings.lanApi, false, 'a window cannot invent one');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('keepRows: the owner list kept between runs (50 newest, seven days, newest row per address)', () => {
+  const now = Date.parse('2026-12-07T12:00:00.000Z');
+  const iso = (h) => new Date(now - h * 3600e3).toISOString();
+  const kept = G.keepRows([
+    { address: 'a', build: 'x', lastSeen: iso(5) },
+    { address: 'a', build: 'y', lastSeen: iso(1) },
+    { address: 'b', lastSeen: iso(24 * 7 + 1) },
+    { address: '', lastSeen: iso(1) },
+    { address: 'c', lastSeen: 'not a date' },
+    { address: 'd', build: 7, lastSeen: iso(2) },
+  ], now);
+  assert.deepEqual(kept, [{ address: 'd', build: null, lastSeen: iso(2) }, { address: 'a', build: 'y', lastSeen: iso(1) }]);
+  assert.deepEqual(G.keepRows(null, now), []);
+  const many = Array.from({ length: 60 }, (_, i) => ({ address: 'p' + i, lastSeen: iso(60 - i) }));
+  const top = G.keepRows(many, now);
+  assert.equal(top.length, 50);
+  assert.equal(top[49].address, 'p59', 'the newest kept, oldest dropped');
+});
