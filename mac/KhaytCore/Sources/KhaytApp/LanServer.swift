@@ -3931,7 +3931,7 @@ extension Shop {
         host.connectorPairing = lanConnectorPairing
         host.phonePairing = lanPhonePairing
         host.pinPhoneSeen = { [weak self] address, build in self?.notePinPhone(address, build: build) }
-        host.signedPhoneSeen = { [weak self] address in self?.lanPinPhones.removeAll { $0.address == address } }
+        host.signedPhoneSeen = { [weak self] address in self?.forgetPinPhone(address) }
         host.pinPhonesUntil = pinPhonesStamp
         // "Show prices in OrcaSlicer": this Mac's, beside "Pair a slicer".
         host.connectorPrices = { LanConnectorPairing.pricesOn }

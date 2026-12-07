@@ -5,7 +5,7 @@ import KhaytCore
 /// ~/Khayt-proposals/pin-phone-grace.md; Figma page 40, node 344:221): the
 /// date they must pair by number by, and the list the owner re-pairs from.
 /// They send no name, so each is named by what it does send.
-struct PinPhone: Identifiable, Equatable {
+struct PinPhone: Identifiable, Equatable, Codable {
     let address: String
     var build: String?
     var lastSeen: Date
@@ -15,7 +15,14 @@ struct PinPhone: Identifiable, Equatable {
 extension Shop {
     /// This Mac's own copy of the date, so a book restored from before it
     /// never gets a later one.
-    nonisolated static let pinPhonesLocalKey = "pinPhonesUntil"
+    ///
+    /// V2 (#3106 re-check): a Mac that ran the first build of this stamped its
+    /// copy BEFORE the book write (which never landed), and an early stale date
+    /// must never win the earlier-wins rule. A new key starts clean.
+    nonisolated static let pinPhonesLocalKey = "pinPhonesUntilV2"
+    /// The owner's list, kept across relaunches: after the date these phones
+    /// are refused before the PIN is read, so they could never be listed again.
+    nonisolated static let pinPhonesSeenKey = "pinPhonesSeenV1"
     nonisolated static let pinPhonesKept = 50
 
     /// Stamp `settings.lanApi.pinPhonesUntil` once: the earlier of the book's
@@ -29,6 +36,7 @@ extension Shop {
     /// AFTER the book write succeeded, so a failed write never leaves a date
     /// here that the book does not have. A second start writes nothing.
     func stampPinPhonesUntil() async {
+        if lanPinPhones.isEmpty { lanPinPhones = Self.loadPinPhones() }
         let local = UserDefaults.standard.string(forKey: Self.pinPhonesLocalKey)
         let codeOn = LanConnectorPairing.phoneCodeEnabled
         let now = Date()
@@ -91,6 +99,25 @@ extension Shop {
             list.append(PinPhone(address: address, build: build, lastSeen: now))
         }
         lanPinPhones = Array(list.sorted { $0.lastSeen > $1.lastSeen }.prefix(Self.pinPhonesKept))
+        Self.savePinPhones(lanPinPhones)
+    }
+
+    /// A phone at this address signed a request: it paired by number.
+    func forgetPinPhone(_ address: String) {
+        guard lanPinPhones.contains(where: { $0.address == address }) else { return }
+        lanPinPhones.removeAll { $0.address == address }
+        Self.savePinPhones(lanPinPhones)
+    }
+
+    nonisolated static func loadPinPhones(_ defaults: UserDefaults = .standard) -> [PinPhone] {
+        guard let data = defaults.data(forKey: pinPhonesSeenKey),
+              let list = try? JSONDecoder().decode([PinPhone].self, from: data) else { return [] }
+        let now = Date()
+        return list.filter { now.timeIntervalSince($0.lastSeen) < TimeInterval(PinPhoneGrace.days) * 86_400 }
+    }
+
+    nonisolated static func savePinPhones(_ list: [PinPhone], _ defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: pinPhonesSeenKey) }
     }
 }
 

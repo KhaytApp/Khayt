@@ -55,6 +55,8 @@ struct PinPhoneGraceServerTests {
 
     @Test("the owner's list: one row per address, newest first, the build kept, at most 50")
     func ownersList() async throws {
+        let d = UserDefaults.standard, had = d.data(forKey: Shop.pinPhonesSeenKey)
+        defer { if let had { d.set(had, forKey: Shop.pinPhonesSeenKey) } else { d.removeObject(forKey: Shop.pinPhonesSeenKey) } }
         let shop = Shop()
         shop.notePinPhone("192.168.1.23", build: "202612022324")
         shop.notePinPhone("fe80::1%en0", build: nil)
@@ -64,7 +66,7 @@ struct PinPhoneGraceServerTests {
         for i in 0..<60 { shop.notePinPhone("10.0.0.\(i)", build: nil) }
         #expect(shop.lanPinPhones.count == Shop.pinPhonesKept)
         // A signed request from an address takes it off the list.
-        shop.lanPinPhones.removeAll { $0.address == "10.0.0.59" }
+        shop.forgetPinPhone("10.0.0.59")
         #expect(!shop.lanPinPhones.contains { $0.address == "10.0.0.59" })
     }
 
@@ -82,6 +84,20 @@ struct PinPhoneGraceServerTests {
         let respondBody = server[respond.upperBound..<route.lowerBound]
         #expect(!respondBody.contains("pinPhoneSeen") && !respondBody.contains("signedPhoneSeen"))
         #expect(server.contains("if !headOnly { let remote = request.remote; await MainActor.run { host.signedPhoneSeen?(remote) } }"))
+    }
+
+    @Test("the list survives a relaunch (after the date these phones are never listed again), and old rows drop off")
+    func listSurvivesRelaunch() throws {
+        let suite = "khayt-test-pinphones-\(UUID().uuidString)"
+        let d = try #require(UserDefaults(suiteName: suite))
+        defer { d.removePersistentDomain(forName: suite) }
+        let now = Date()
+        Shop.savePinPhones([PinPhone(address: "192.168.1.23", build: "202612022324", lastSeen: now),
+                            PinPhone(address: "192.168.1.9", build: nil, lastSeen: now.addingTimeInterval(-8 * 86_400))], d)
+        let back = Shop.loadPinPhones(d)
+        #expect(back.map(\.address) == ["192.168.1.23"], "the one seen more than 7 days ago drops off")
+        #expect(back.first?.build == "202612022324")
+        #expect(Shop.pinPhonesLocalKey == "pinPhonesUntilV2", "a fresh key: a stale stamp from the first build cannot win")
     }
 
     final class Seen { var listed: [(String, String?)] = []; var signed: [String] = [] }
