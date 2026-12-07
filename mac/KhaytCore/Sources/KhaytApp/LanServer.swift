@@ -4971,9 +4971,19 @@ extension Shop {
     ///
     /// `opened` is the pane's own `lanForm` of what it opened with, so the
     /// fields nobody touched are kept as the book holds them (`RoundTrip`).
+    /// The printer webhook token in the book, opened; nil when there is none
+    /// or it cannot be opened (#104).
+    func openPrinterWebhookToken() async -> String? {
+        let lan = SettingsReader(settings: SettingsReader(settings: settingsDict).object("lanApi"))
+        let sealed = lan.text("webhookToken")
+        guard !sealed.isEmpty, let opened = try? await Secrets.open(sealed, for: source), !opened.isEmpty else { return nil }
+        return opened
+    }
+
     func saveLanSettings(enabled: Bool, port: Int, pin typed: String, bindLan: Bool,
                          intakeQuote: [String: JSONValue]? = nil,
                          storefrontSecrets typedSecrets: [String: String] = [:],
+                         printerWebhookToken typedToken: String = "",
                          opened: [String: JSONValue]?) async {
         var lan = Self.lanForm(enabled: enabled, port: port, bindLan: bindLan, intakeQuote: intakeQuote)
         let trimmed = typed.trimmingCharacters(in: .whitespaces)
@@ -4989,6 +4999,18 @@ extension Shop {
                   let field = LanServer.storefrontSecretField[platform] else { continue }
             do { lan[field] = .string(try await Secrets.seal(secret, for: build)) }
             catch { settingsProblem = ErrorText.plain(error); return }
+        }
+        // The printer webhook token (#104): the same key the desktop writes,
+        // sealed. Blank keeps what is stored; a short one is never written.
+        let token = typedToken.trimmingCharacters(in: .whitespaces)
+        if !token.isEmpty {
+            guard token.count >= LanServer.webhookTokenMinimum else {
+                settingsProblem = words.callIt("mac.ph_too_short"); return
+            }
+            if let build = source.build {
+                do { lan["webhookToken"] = .string(try await Secrets.seal(token, for: build)) }
+                catch { settingsProblem = ErrorText.plain(error); return }
+            }
         }
         await saveSettings(["lanApi": .object(lan)], opened: opened.map { ["lanApi": .object($0)] })
         // NOW, not on the next tick. The publisher runs ninety seconds after
