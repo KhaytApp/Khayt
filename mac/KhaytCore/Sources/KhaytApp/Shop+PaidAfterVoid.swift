@@ -39,7 +39,8 @@ extension Shop {
                                           as: .person("invoicing", "edit")) { order, engine, root in
             let done = try await engine.recordRefundAfterVoid(
                 order: order, amount: amount, at: Self.localDay(day), method: method,
-                orders: Self.rows(root, "printLog"))
+                orders: Self.rows(root, "printLog"), settings: Self.settings(root),
+                clients: Self.rows(root, "clients"))
             // Refused by the rule: nothing is written, and the shop is told why
             // in the desktop's own words.
             if let refused = done.refused {

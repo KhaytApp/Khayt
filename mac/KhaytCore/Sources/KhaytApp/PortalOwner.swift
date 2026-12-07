@@ -513,7 +513,8 @@ extension Shop {
         let wrote = await writeToOneOrder(id, named: words.callIt("mac.undo_portal_deposit"),
                                           as: .person("invoicing", "edit")) { order, engine, root in
             let out = try await engine.portalUndoPayment(order: order, key: key, settings: Self.settings(root),
-                                                         orders: Self.rows(root, "printLog"))
+                                                         orders: Self.rows(root, "printLog"),
+                                                         clients: Self.rows(root, "clients"))
             guard out.ok else { throw MoveRefused(sentence: self.words.callIt("mac.move_gone")) }
             back = out
             return OneOrderEdit(order: out.order,

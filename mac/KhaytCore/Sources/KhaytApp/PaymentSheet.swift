@@ -77,7 +77,9 @@ struct PaymentSheet: View {
                     // It said "SAR" here and drew the mark two rows above, so
                     // one sheet spelled one currency two ways.
                     HStack(spacing: 4) {
-                        TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                        // The currency's own digits: a dinar's fils (3), a yen's none.
+                        TextField("", value: $amount, format: .number.locale(Money.digits)
+                            .precision(.fractionLength(0...CurrencyDigits.minor(currency))))
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .focused($focused)
@@ -89,7 +91,7 @@ struct PaymentSheet: View {
                         //
                         // Offered only when it can RAISE what is recorded and
                         // the bill is known (`paidInFull`): see there.
-                        let full = Self.paidInFull(due: due, recorded: job?.paidAmount ?? 0)
+                        let full = Self.paidInFull(due: due, recorded: job?.paidAmount ?? 0, currency: currency)
                         Button(shop.words.callIt("mac.paid_in_full")) {
                             if let full { amount = full }
                         }
@@ -220,10 +222,17 @@ struct PaymentSheet: View {
     ///   - when what is `recorded` already covers the cash due. A 100 job paid
     ///     100 and then given a 30 credit note has a cash due of 70, and the
     ///     button wrote 70 over the 100 the customer actually handed over.
-    static func paidInFull(due: KhaytEngine.CashDue?, recorded: Double) -> Double? {
+    ///
+    /// At the CURRENCY's own digits, and never above the cap a typed payment is
+    /// refused above (`manualCap`, #3098 review): `cash` comes rounded to
+    /// cents, so a dinar job owing 10.125 offered 10.13, over its own cap, and
+    /// Save was off after pressing the button.
+    static func paidInFull(due: KhaytEngine.CashDue?, recorded: Double, currency: String = "SAR") -> Double? {
         guard let figure = due?.cash, figure.isFinite else { return nil }
-        let full = (max(0, figure) * 100).rounded() / 100
-        guard !(recorded >= full - 0.005) else { return nil }
+        var full = CurrencyDigits.round(max(0, figure), currency)
+        if let cap = due?.cap, cap.isFinite { full = min(full, cap) }
+        let half = 0.5 / pow(10.0, Double(CurrencyDigits.minor(currency)))
+        guard !(recorded >= full - half) else { return nil }
         return full
     }
 

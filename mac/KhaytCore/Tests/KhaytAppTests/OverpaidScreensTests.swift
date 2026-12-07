@@ -95,7 +95,8 @@ import KhaytCore
         #expect(code.components(separatedBy: "overpaidWrites: Self.overpaidWrites").count == 3,
                 "both portalRecordPayment calls carry the flag")
         #expect(code.contains("portalUndoPayment(order: order, key: key, settings: Self.settings(root),\n")
-                && code.contains("orders: Self.rows(root, \"printLog\"))"), "the undo has the book")
+                && code.contains("orders: Self.rows(root, \"printLog\"),\n")
+                && code.contains("clients: Self.rows(root, \"clients\"))"), "the undo has the book and the customers")
         let sheet = try String(contentsOf: dir.appending(path: "PaymentSheet.swift"), encoding: .utf8)
         #expect(sheet.contains("guard !over else { return }"), "nothing is saved over the cap")
         #expect(sheet.contains("|| over)"), "Save is off over the cap")

@@ -419,7 +419,10 @@ struct JobDetail: View {
             // Portal payments left UNRECORDED because they said another
             // currency (#3055, Figma p38 B2): each said until it is recorded or
             // the owner dismisses it ("I'll handle it in Moyasar").
-            ForEach(job.mismatches, id: \.key) { m in
+            // By the whole payment, not its key: two mismatches under one
+            // `tok:` key (stories 21, 27) shared an id, and Dismiss could
+            // stamp the other one (#3098 review).
+            ForEach(job.mismatches, id: \.self) { m in
                 VStack(alignment: .leading, spacing: 4) {
                     Label(shop.words.callIt("jp.mismatch_line", [
                         "amount": .string(Self.jsNumber(m.amount)), "paid": .string(m.paidIn),

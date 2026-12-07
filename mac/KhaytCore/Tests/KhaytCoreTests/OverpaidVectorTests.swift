@@ -55,7 +55,12 @@ import Testing
         // The vectors' payments are at 10:00 UTC on 3 Nov: the same day from
         // UTC-10 to UTC+13, and the engine reads a day in this Mac's zone.
         let hours = Double(TimeZone.current.secondsFromGMT()) / 3600
-        guard hours >= -10, hours <= 13 else { return }
+        // Said, never skipped in silence (#3098 review): a run outside this
+        // range proves nothing about the stories, so it fails and says why.
+        guard hours >= -10, hours <= 13 else {
+            Issue.record("run these stories in a zone between UTC-10 and UTC+13 (this Mac is at \(hours)): the engine reads a payment's day in its own zone")
+            return
+        }
         let engine = try KhaytEngine()
         let all = try Self.stories()
         #expect(all.count >= 30, "the file lost stories")

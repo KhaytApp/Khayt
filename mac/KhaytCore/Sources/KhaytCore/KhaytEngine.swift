@@ -11833,10 +11833,11 @@ public actor KhaytEngine {
     /// `orders`: the whole book. An undo whose overpaid money was carried onto
     /// another job is refused, and only the book can say it was.
     public func portalUndoPayment(order: JSONValue, key: String, settings: [String: JSONValue],
-                                  now: Date = Date(), orders: [JSONValue] = []) throws -> PortalUndo {
+                                  now: Date = Date(), orders: [JSONValue] = [],
+                                  clients: [JSONValue] = []) throws -> PortalUndo {
         try runtime.call2("""
             (function () {
-              var order = ARG0, ctx = { settings: ARG2 || {}, now: ARG3, orders: ARG4 || [] };
+              var order = ARG0, ctx = { settings: ARG2 || {}, now: ARG3, orders: ARG4 || [], clients: ARG5 || [] };
               var r = KhaytPortalOwner.undoPortalPayment(order, ARG1, ctx);
               return { ok: !!r.ok, amount: r.amount || 0,
                 currency: KhaytOrderMoney.orderCurrency(order, ctx), order: order,
@@ -11844,7 +11845,7 @@ public actor KhaytEngine {
             })()
             """,
             [order, .string(key), .object(settings), .string(ISO8601DateFormatter().string(from: now)),
-             .array(orders)],
+             .array(orders), .array(clients)],
             as: PortalUndo.self)
     }
 
@@ -17436,12 +17437,21 @@ public actor KhaytEngine {
     /// Through `recordRefund` (#3055), which sends a voided or credited job to
     /// `recordRefundAfterVoid` and refunds a LIVE job's money received above
     /// the bill (`order.overpaid`): one door, the lib choosing the room.
+    ///
+    /// `settings` and `clients` are the rule's context, as the desktop passes
+    /// them (job-page.js): without them the job's currency fell back to SAR, a
+    /// carry in another currency counted as nothing, and on a USD shop a refund
+    /// of 300 was accepted on 300 owed back with 200 of it already carried
+    /// (#3098 review).
     public func recordRefundAfterVoid(order: JSONValue, amount: Double, at: String,
-                                      method: String, orders: [JSONValue]) throws -> RefundAfterVoid {
+                                      method: String, orders: [JSONValue],
+                                      settings: [String: JSONValue] = [:],
+                                      clients: [JSONValue] = []) throws -> RefundAfterVoid {
         try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.recordRefund(o,"
-                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4, {});"
+                        + " {amount: ARG1, at: ARG2, method: ARG3}, ARG4, {orders: ARG4, settings: ARG5, clients: ARG6});"
                         + " return { order: o, refused: r.refused || null, owed: r.owed == null ? null : r.owed };})()",
-                          [order, .number(amount), .string(at), .string(method), .array(orders)], as: RefundAfterVoid.self)
+                          [order, .number(amount), .string(at), .string(method), .array(orders),
+                           .object(ruleSettings(settings)), .array(clients)], as: RefundAfterVoid.self)
     }
 
     // MARK: - Carrying money paid after a void onto another job (#2981)
