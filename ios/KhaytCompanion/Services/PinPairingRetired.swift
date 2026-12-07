@@ -118,15 +118,17 @@ extension ConnectionSettings {
         offerPairingByNumberOnce()
     }
 
-    /// The Mac's `401 pair-by-number-required`, its recognisable word: this
-    /// pairing is by number now (the flag, as the 410 sets it), and the PIN is
-    /// held on the phone instead of crossing the Wi-Fi in the clear on every
-    /// poll (review item 2). One request an hour goes through to see whether
-    /// that is still so; one let in releases the PIN again.
+    /// The Mac's `401 pair-by-number-required`: the PIN is held on the phone
+    /// instead of crossing the Wi-Fi in the clear on every poll (review item
+    /// 2). One request an hour goes through to see whether that is still so;
+    /// one let in releases the PIN again. It does NOT set `pairsByNumberOnly`
+    /// (release review, Dec 7): the 401 is as unsigned as the header, so
+    /// anything on the Wi-Fi could send it and take PIN pairing away for good
+    /// from a phone whose desktop is older. The Mac's own pair route says so
+    /// (its 410) when pairing by PIN really is over.
     func pinRefusedForPairByNumber(_ date: Date?, now: Date = Date()) {
         guard device == nil, !pin.isEmpty, !isSampleShop else { return }
         if let date { learnPairBy(date) }
-        markPairsByNumberOnly()
         UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.pinHeldKey)
     }
 

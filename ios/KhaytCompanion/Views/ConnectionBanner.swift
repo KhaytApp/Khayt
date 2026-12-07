@@ -179,7 +179,7 @@ struct ConnectionBanner: View {
     private func pairByNumberLine(required: Bool) -> String {
         if required { return L10n.tr("pair.by_number.required") }
         guard let date = settings.pairByDate, date > Date() else { return L10n.tr("pair.by_number.line") }
-        let when = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale))
+        let when = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: OwnerViews.bookCalendar).locale(L10n.locale))
         return L10n.format("pair.by_number.by_date", when)
     }
 

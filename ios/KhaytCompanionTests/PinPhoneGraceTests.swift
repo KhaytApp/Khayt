@@ -122,7 +122,8 @@ final class PinPhoneGraceTests: XCTestCase {
         XCTAssertEqual(s.macIdentityKey, StubMac.identity.publicKey.rawRepresentation.base64EncodedString())
         XCTAssertTrue(s.isPaired)
         XCTAssertEqual(s.pairByDate, PinPhoneGrace.parse(f.until))
-        XCTAssertTrue(s.pairsByNumberOnly)
+        XCTAssertFalse(s.pairsByNumberOnly, "an unsigned 401 never takes PIN pairing away for good")
+        XCTAssertTrue(s.offerPairByNumber, "it still offers pairing by number")
         XCTAssertEqual(KhaytAPIError.pairByNumberRequired.localizedDescription, L10n.tr("pair.by_number.title"))
 
         // The PIN is held on the phone now (#3114 review 2): nothing goes out.
