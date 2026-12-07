@@ -222,3 +222,11 @@ test('the invoice summary rows (items subtotal, discount, rush, shipping) are at
   assert.equal(D.invoiceSummary({ price: 12.345, shippingCost: 1.111 }, p3).itemsSubtotal, 11.234);
   assert.equal(D.invoiceSummary({ price: 12.345, shippingCost: 1.111 }, { mode: 'exclusive', rates: [{ percent: 5 }] }).itemsSubtotal, 11.23, 'two, as before');
 });
+
+test('an unstamped note with no tax known prints its own amount at the caller\'s digits', () => {
+  const o = { id: 'J', price: 20, creditNotes: [{ id: 'a', amount: 12.345 }] };
+  assert.equal(R.creditNoteFigures(o, o.creditNotes[0], null, 3).total, 12.345);
+  assert.equal(R.creditNoteFigures(o, o.creditNotes[0], null).total, 12.35, 'two by default, as before');
+  const p3 = { mode: 'inclusive', rates: [{ percent: 10 }], digits: 3 };
+  assert.equal(R.creditNoteFigures(o, o.creditNotes[0], p3).total, 12.345, 'with a three-digit profile, pro rata at three');
+});

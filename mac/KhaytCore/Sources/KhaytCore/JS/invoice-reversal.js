@@ -359,7 +359,8 @@
     const kept = stampedFigures(note && note.vat, note && note.amount);
     if (kept) return kept;
     if (!profile || typeof profile !== 'object') {
-      const amt = roundAt(Math.max(0, num(note && note.amount)), 2);
+      // At the caller's digits (#3136, the iPhone lane's find): a fils job's note of 12.345 is 12.345.
+      const amt = roundAt(Math.max(0, num(note && note.amount)), digitsOf(digits));
       return { net: amt, vat: 0, total: amt, percent: 0, mode: 'inclusive' };
     }
     const f = proRataFigures(order, note, profile);
