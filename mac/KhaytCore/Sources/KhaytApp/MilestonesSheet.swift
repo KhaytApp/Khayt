@@ -70,12 +70,25 @@ struct MilestonesSheet: View {
         .onAppear { amount = Milestones.amount(percent: percentage, of: price) }
         // Asked first, as every removal is (`AskFirstTests`). It can be
         // undone (Edit ▸ Undo Delete Milestone), so the question says nothing
-        // about it being final.
+        // about it being final. A part whose proforma went out warns, naming
+        // the day, because the customer may still pay it (`Milestones.removal`,
+        // the rule the iPhone and the desktop share); Cancel stays the default.
         .askFirst($deleting,
-                  title: { shop.words.callIt("mac.delete_product_q", ["name": .string($0.label)]) },
-                  confirm: shop.words.callIt("common.delete"),
+                  title: { shop.words.callIt("mac.ms_remove_q", ["name": .string($0.label)]) },
+                  message: { Self.removalWarning($0, words: shop.words) },
+                  confirm: shop.words.callIt("mac.ms_remove"),
                   cancel: shop.words.callIt("common.cancel")) { row in
             Task { await shop.deleteMilestone(from: subject.id, milestone: row.id) }
+        }
+    }
+
+    /// What removing `milestone` says under its question: the shared rule's
+    /// warning when its proforma went out (on the day as the sheet shows it),
+    /// nothing otherwise.
+    static func removalWarning(_ milestone: Milestone, words: Words) -> String? {
+        switch Milestones.removal(milestone) {
+        case .allowed: return nil
+        case .warn(let day): return words.callIt("mac.ms_remove_warn", ["date": .string(day)])
         }
     }
 

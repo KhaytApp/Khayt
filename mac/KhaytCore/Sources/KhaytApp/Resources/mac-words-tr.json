@@ -4630,5 +4630,8 @@
  "mac.pinph_since": "{date} tarihinden beri bu telefonlar sayıyla yeniden eşleşene kadar reddediliyor.",
  "mac.pinph_title": "Hâlâ PIN kullanan telefonlar",
  "mac.pinph_why": "Her istekte sahibin PIN'ini gönderiyorlar. Bu tarihten sonra bu Mac onlara “Bu telefonu sayıyla yeniden eşleştirin” der; telefondaki eski bir Khayt yalnızca reddedildiğini söyleyebilir.",
- "mac.pinph_why_after": "Hâlâ sahibin PIN'ini gönderiyorlar. Geri getirmek için her birini sayıyla eşleştirin."
+ "mac.pinph_why_after": "Hâlâ sahibin PIN'ini gönderiyorlar. Geri getirmek için her birini sayıyla eşleştirin.",
+ "mac.ms_remove_q": "“{name}” kaldırılsın mı?",
+ "mac.ms_remove_warn": "Bu parça için {date} tarihinde proforma gönderildi. Müşteri yine de ödeyebilir. Yine de kaldırılsın mı?",
+ "mac.ms_remove": "Kaldır"
 }

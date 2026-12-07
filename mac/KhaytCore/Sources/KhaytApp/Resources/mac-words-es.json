@@ -4630,5 +4630,8 @@
  "mac.pinph_since": "Desde el {date} estos teléfonos se rechazan hasta que se vuelvan a emparejar por número.",
  "mac.pinph_title": "Teléfonos que aún usan el PIN",
  "mac.pinph_why": "Envían el PIN del propietario en cada solicitud. Después de esa fecha este Mac les responde «Vuelve a emparejar este teléfono por número»; un Khayt antiguo en el teléfono quizá solo diga que fue rechazado.",
- "mac.pinph_why_after": "Siguen enviando el PIN del propietario. Empareja cada uno por número para recuperarlo."
+ "mac.pinph_why_after": "Siguen enviando el PIN del propietario. Empareja cada uno por número para recuperarlo.",
+ "mac.ms_remove_q": "¿Quitar «{name}»?",
+ "mac.ms_remove_warn": "El {date} se envió una proforma por esta parte. Puede que el cliente aún la pague. ¿Quitarla de todos modos?",
+ "mac.ms_remove": "Quitar"
 }

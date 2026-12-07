@@ -4630,5 +4630,8 @@
  "mac.pinph_since": "Seit {date} werden diese Telefone abgewiesen, bis sie erneut per Zahl gekoppelt sind.",
  "mac.pinph_title": "Telefone, die noch die PIN verwenden",
  "mac.pinph_why": "Sie senden bei jeder Anfrage die PIN des Inhabers. Nach diesem Datum antwortet dieser Mac ihnen „Dieses Telefon erneut per Zahl koppeln“; ein älteres Khayt auf dem Telefon meldet vielleicht nur eine Ablehnung.",
- "mac.pinph_why_after": "Sie senden weiterhin die PIN des Inhabers. Koppeln Sie jedes per Zahl, um es zurückzuholen."
+ "mac.pinph_why_after": "Sie senden weiterhin die PIN des Inhabers. Koppeln Sie jedes per Zahl, um es zurückzuholen.",
+ "mac.ms_remove_q": "„{name}“ entfernen?",
+ "mac.ms_remove_warn": "Für diesen Teil wurde am {date} eine Proforma verschickt. Der Kunde zahlt sie vielleicht noch. Trotzdem entfernen?",
+ "mac.ms_remove": "Entfernen"
 }
