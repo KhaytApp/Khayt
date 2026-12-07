@@ -60,12 +60,16 @@ extension LanServer {
         let now = Date(timeIntervalSince1970: host.lockoutClock())
         let key = Self.guessKey(request.remote) + ":apitok"
         let record = tokenFailures[key]
-        if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
-            return .open(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
-        }
+        // The token FIRST (review item 2): with guesses counted per /64, one
+        // device's wrong guesses would otherwise lock every IPv6 client on the
+        // Wi-Fi out. A right token (32 random bytes, compared in constant
+        // time) passes whatever the lockout says; only a wrong one meets it.
         var settings: [String: JSONValue]?
         if case .object(let s)? = host.store()["settings"] { settings = s }
         guard let token = ApiTokens.verify(bearer, against: ApiTokens.records(in: settings)) else {
+            if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
+                return .open(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
+            }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) { tokenFailures[key] = bumped }
             sweep(&tokenFailures, now: now)
             return .open(401, #"{"error":"invalid_token"}"#)
@@ -314,6 +318,9 @@ extension LanServer {
         return id
     }
 
+    /// A printer webhook token at least this long passes a lockout when right.
+    nonisolated static let webhookTokenPassesLockout = 16
+
     nonisolated static func printedOutsidePath(_ path: String) -> String? {
         guard let (id, rest) = restSegment(path, under: "/api/orders/"), rest == "printed-outside", !id.isEmpty else { return nil }
         return id
@@ -395,11 +402,17 @@ extension LanServer {
         let now = host.now()
         let key = Self.guessKey(request.remote) + ":wh:printer"
         let record = webhookFailures[key]
-        if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
+        let lockedOut = (try? await host.engine.lanIsLockedOut(record, now: now)) == true
+        let provided = request.headers["x-khayt-webhook-token"] ?? ""
+        let token = host.printerWebhookToken
+        // The token FIRST (review item 2), but only a token long enough not to
+        // be worth guessing passes a lockout: the owner types this one, and a
+        // short one stays behind the lockout as before.
+        let right = !token.isEmpty && Self.constantTimeEqual(provided, token)
+        if lockedOut && !(right && token.count >= Self.webhookTokenPassesLockout) {
             return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
         }
-        let provided = request.headers["x-khayt-webhook-token"] ?? ""
-        guard !host.printerWebhookToken.isEmpty, Self.constantTimeEqual(provided, host.printerWebhookToken) else {
+        guard right else {
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) { webhookFailures[key] = bumped }
             sweepWebhookFailures(now: now)
             return .json(401, #"{"error":"Unauthorized — set webhook token in Khayt LAN settings"}"#)

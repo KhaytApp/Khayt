@@ -81,32 +81,78 @@ struct LanAuditDec6Tests {
         #expect(source.contains("if LanServer.waitingFromIntake(list) >= LanServer.maxWaitingFromIntake { throw LanServer.IntakeFull() }"))
         #expect(source.contains("catch is IntakeFull {\n            return .open(503"))
         #expect(source.contains("if sessions.count >= Self.maxIntakeSessions {"))
+        #expect(LanServer.maxSessionsPerVisitor == 20)
+        #expect(source.contains("if mine.count >= Self.maxSessionsPerVisitor,"))
     }
 
     // MARK: - 5 · a sniffed device id stops getting large heads
 
-    @Test("an enrolled id whose body signature fails twice is refused at the head, before its body")
+    @Test("forgeries of a phone's id from another address strike only that address; the phone's own 1.2 MB upload lands")
     func sniffedIdStruckAtTheHead() async throws {
         let bench = try await PhoneRolesTests.bench()
         defer { bench.stop() }
         let phone = try PhoneRolesTests.codePaired(bench.devices, role: "owner", name: "P")
         let big = Data(repeating: 0x41, count: 1_200_000)
-        func forged() -> [String: String] {
-            var h = phone.headers("POST", "/api/orders/x/photos", body: Data())
+        let target = "/api/orders/x/photos"
+        func forged(from remote: String) -> LanServer.Request {
+            var h = phone.headers("POST", target, body: Data())
             h["x-khayt-mac"] = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
-            h["Content-Type"] = "image/jpeg"
-            return h
+            return LanServer.Request(method: "POST", path: target, query: [:], headers: h, body: big, remote: remote)
         }
-        // Two forgeries: each head passes (no body yet), each body fails.
+        func head(from remote: String) -> LanServer.Request {
+            let h = phone.headers("POST", target, body: Data())
+            return LanServer.Request(method: "POST", path: target, query: [:], headers: h, body: Data(), remote: remote)
+        }
+        let stranger = "10.9.9.9"
+        // Two forged bodies from the stranger: each refused, each a strike there.
         for _ in 0..<LanServer.headStrikeLimit {
-            let r = try await bench.send("POST", "/api/orders/x/photos", body: big, headers: forged())
-            #expect(r.status == 401, Comment(rawValue: r.text))
+            let refused = await bench.server.pinGate(forged(from: stranger))
+            #expect(refused?.status == 401)
         }
-        let struck = try await bench.send("POST", "/api/orders/x/photos", body: big, headers: forged())
-        #expect(struck.status == 401 && struck.text.contains("device-auth"))
-        // The genuine phone's small, signed requests are untouched.
-        let (ok, _) = try await PhoneRolesTests.status(bench, phone, "GET", "/api/orders")
+        // The stranger's next head is 429 (retry, never "pair again")...
+        let struck = await bench.server.pinGate(head(from: stranger), headOnly: true)
+        #expect(struck?.status == 429)
+        let struckBody = struck.map { String(decoding: $0.body, as: UTF8.self) } ?? ""
+        #expect(struckBody.contains("device-busy"))
+        // ...and the phone, from its own address, is not touched.
+        #expect(await bench.server.pinGate(head(from: "127.0.0.1"), headOnly: true) == nil)
+        // A bare request with the id and no signature is never a strike.
+        let bare = LanServer.Request(method: "GET", path: "/api/queue", query: [:],
+                                     headers: ["x-khayt-device": phone.id], body: Data(), remote: "10.8.8.8")
+        for _ in 0..<5 { _ = await bench.server.pinGate(bare) }
+        #expect(await bench.server.pinGate(head(from: "10.8.8.8"), headOnly: true) == nil)
+        // The genuine phone's own large upload goes through the head and is read.
+        let reply = try await LanConnectorRoutesTests.call(bench, phone, "POST", target, body: big,
+                                                           extra: ["Content-Type": "image/jpeg"])
+        #expect(reply.status != 429 && reply.status != 401, Comment(rawValue: "\(reply.status) \(reply.text)"))
+    }
+
+    @Test("a strike is cleared when that id from that address verifies in full")
+    func strikeCleared() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        defer { bench.stop() }
+        let phone = try PhoneRolesTests.codePaired(bench.devices, role: "owner", name: "P")
+        let key = LanServer.headStrikeKey(phone.id, "127.0.0.1")
+        bench.server.headStrikes[key] = (LanServer.headStrikeLimit, Date())
+        let (ok, _) = try await PhoneRolesTests.status(bench, phone, "GET", "/api/queue")
         #expect(ok == 200)
+        #expect(bench.server.headStrikes[key] == nil)
+    }
+
+    @Test("a right token, slicer key or long printer token passes a lockout; a wrong one meets it")
+    func rightSecretPassesLockout() {
+        let rest = MenuCoverageTests.source("LanServer+Rest.swift")
+        let slicer = MenuCoverageTests.source("LanServer+SlicerUpload.swift")
+        // The token is verified before the lockout is read, and the lockout is
+        // read only on its failure branch.
+        guard let verify = rest.range(of: "guard let token = ApiTokens.verify("),
+              let lock = rest.range(of: "lanIsLockedOut(record, now: now)) == true {\n                return .open(429") else {
+            Issue.record("apiTokenGate shape not found"); return
+        }
+        #expect(verify.lowerBound < lock.lowerBound)
+        #expect(slicer.contains("if !right, (try? await host.engine.lanIsLockedOut(slicerFailures[visitor], now: now)) == true {"))
+        #expect(rest.contains("if lockedOut && !(right && token.count >= Self.webhookTokenPassesLockout) {"))
+        #expect(LanServer.webhookTokenPassesLockout >= 16)
     }
 
     @Test("the estimate's hourly allowance is looked at from the head, before 32 MB is read")
@@ -131,5 +177,8 @@ struct LanAuditDec6Tests {
         let source = MenuCoverageTests.source("LanServer.swift")
         #expect(!source.contains("webhook secret not configured"))
         #expect(!source.contains("Carrier webhook secret not configured"))
+        #expect(source.components(separatedBy: "let signingKey = secret.isEmpty ? Self.launchKey : secret").count == 3,
+                "both webhooks sign under the launch key when unset, so timing says nothing")
+        #expect(LanServer.launchKey.count == 64)
     }
 }

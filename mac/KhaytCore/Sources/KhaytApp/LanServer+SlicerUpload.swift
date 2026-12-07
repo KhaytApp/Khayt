@@ -89,13 +89,17 @@ extension LanServer {
         defer { unlockCounters() }
         let now = Date(timeIntervalSince1970: host.lockoutClock())
         let visitor = Self.guessKey(remote)
-        if (try? await host.engine.lanIsLockedOut(slicerFailures[visitor], now: now)) == true {
+        // The key FIRST (review item 2): 128 random bits, compared in constant
+        // time, so a right key passes whatever the lockout says; only a wrong
+        // or missing one meets it.
+        let right = !provided.isEmpty && Self.constantTimeEqual(provided, key)
+        if !right, (try? await host.engine.lanIsLockedOut(slicerFailures[visitor], now: now)) == true {
             return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#)
         }
         guard !provided.isEmpty else {
             return .json(401, #"{"error":"No API key provided"}"#)
         }
-        guard Self.constantTimeEqual(provided, key) else {
+        guard right else {
             if let bumped = try? await host.engine.lanBumpFailure(slicerFailures[visitor], now: now) {
                 slicerFailures[visitor] = bumped
             }

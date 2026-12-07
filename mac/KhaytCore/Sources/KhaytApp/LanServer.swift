@@ -376,13 +376,24 @@ final class LanServer {
     private var submits: [String: KhaytEngine.LanFailures] = [:]
     private var surveys: [String: KhaytEngine.LanFailures] = [:]
     private var estimates: [String: KhaytEngine.LanFailures] = [:]
-    /// Device ids whose signature FAILED on a body after their head passed
-    /// without one (LAN audit, Dec 6, item 5): the large-upload head checks
-    /// only that the id is enrolled, so a sniffed id could send big bodies
-    /// that fail only once read. Two strikes in ten minutes and that id's
-    /// heads are refused. A genuine phone's signature does not fail.
+    /// A device id, FROM ONE ADDRESS, whose signature failed on a large body
+    /// after its head passed without one (LAN audit, Dec 6, item 5; review
+    /// HIGH-1): the large-upload head checks only that the id is enrolled, so
+    /// a sniffed id could send big bodies that fail only once read.
+    ///
+    /// Keyed by the id AND the full address (`headStrikeKey`), so a stranger
+    /// forging the owner's id strikes only their own address, never the
+    /// phone's. Counted only for a body over `maxBody`, which can reach the
+    /// full check only through a passed head, never for a bare request that
+    /// failed for want of headers. Cleared when that id from that address
+    /// verifies in full. Two in ten minutes and that pair's large heads are
+    /// answered 429, which the phone retries and does not read as "pair again".
     var headStrikes: [String: (count: Int, since: Date)] = [:]
     nonisolated static let headStrikeLimit = 2
+    /// A random key drawn once per launch, signed under when a webhook has no
+    /// secret, so a refusal costs the same either way. Never accepted.
+    nonisolated static let launchKey: String = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+    nonisolated static func headStrikeKey(_ id: String, _ remote: String) -> String { id + "|" + remote }
     nonisolated static let headStrikeWindow: TimeInterval = 600
     /// Wrong slicer API keys, by visitor — their own bucket, so a slicer with
     /// a stale key cannot lock the owner's phone out of the PIN.
@@ -2119,6 +2130,8 @@ final class LanServer {
 
     /// The most intake sessions held at once.
     nonisolated static let maxIntakeSessions = 500
+    /// The most intake sessions one visitor (`guessKey`) holds at once.
+    nonisolated static let maxSessionsPerVisitor = 20
 
     /// The most intake-form requests waiting at once; past it the form is
     /// refused (503) until the shop works through them (LAN audit, Dec 6).
@@ -2143,9 +2156,22 @@ final class LanServer {
         // Capped (LAN audit, Dec 6): a visitor rotating addresses could
         // otherwise grow the map without bound inside one session lifetime.
         // The oldest go first.
+        // Per visitor first (review item 3): one /64 keeps at most
+        // `maxSessionsPerVisitor`, its own oldest going, so it cannot push
+        // everyone else's out. At the global cap, the oldest of the visitor
+        // holding the most goes.
+        let visitor = Self.guessKey(ip)
+        let mine = sessions.filter { Self.guessKey($0.value.ip) == visitor }
+        if mine.count >= Self.maxSessionsPerVisitor,
+           let oldest = mine.min(by: { $0.value.created < $1.value.created })?.key {
+            sessions.removeValue(forKey: oldest)
+        }
         if sessions.count >= Self.maxIntakeSessions {
-            let oldest = sessions.sorted { $0.value.created < $1.value.created }.prefix(sessions.count - Self.maxIntakeSessions + 1)
-            for (key, _) in oldest { sessions.removeValue(forKey: key) }
+            let byVisitor = Dictionary(grouping: sessions, by: { Self.guessKey($0.value.ip) })
+            if let biggest = byVisitor.max(by: { $0.value.count < $1.value.count })?.value,
+               let oldest = biggest.min(by: { $0.value.created < $1.value.created })?.key {
+                sessions.removeValue(forKey: oldest)
+            }
         }
         let token = host.token()
         sessions[token] = (created: now, ip: ip)
@@ -2862,9 +2888,13 @@ final class LanServer {
         // (LAN audit, Dec 6, item 6): before auth a stranger learns nothing
         // of what this shop set up. Never an HMAC under an empty key.
         let secret = host.storefrontSecrets[source] ?? ""
+        // Unset: an HMAC under this launch's own random key, then refused, so
+        // the time taken does not say whether a secret is set (review item 5).
+        let signingKey = secret.isEmpty ? Self.launchKey : secret
         let header = source == "salla" ? "x-salla-signature" : "x-zid-signature"
         let provided = request.headers[header] ?? ""
-        guard !secret.isEmpty, Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: secret)) else {
+        let signed = Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: signingKey))
+        guard signed, !secret.isEmpty else {
             if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) {
                 webhookFailures[key] = bumped
@@ -2939,8 +2969,10 @@ final class LanServer {
         let lockedOut = (try? await host.engine.lanIsLockedOut(record, now: now)) == true
         // No secret set answers as a wrong signature (LAN audit, Dec 6, item 6).
         let secret = host.carrierSecrets[carrier] ?? ""
+        let signingKey = secret.isEmpty ? Self.launchKey : secret
         let provided = request.headers["x-khayt-signature"] ?? request.headers["x-signature"] ?? ""
-        guard !secret.isEmpty, Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: secret)) else {
+        let signed = Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: signingKey))
+        guard signed, !secret.isEmpty else {
             if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) {
                 webhookFailures[key] = bumped
@@ -3360,23 +3392,26 @@ final class LanServer {
         }
         if let refused = connectorRefusal(request.headers, path: Self.routePath(request.path)) { return refused }
         if formPin == nil, LanDevices.isSigned(request.headers) {
-            if headOnly, let id = request.headers["x-khayt-device"], let s = headStrikes[id],
+            if headOnly, let id = request.headers["x-khayt-device"],
+               let s = headStrikes[Self.headStrikeKey(id, request.remote)],
                host.now().timeIntervalSince(s.since) < Self.headStrikeWindow, s.count >= Self.headStrikeLimit {
-                return .json(401, LanDevices.body(.refused("device-auth", now: nil)))
+                return .json(429, #"{"reason":"device-busy","error":"Too many failed uploads from here — try again later"}"#)
             }
             let verdict = host.devices.verify(headers: request.headers, method: request.method,
                                               target: request.target.isEmpty ? request.path : request.target,
                                               body: request.body, pin: host.pin,
                                               now: host.now(), headOnly: headOnly)
             guard verdict == .pass else {
-                if !headOnly, verdict == .refused("device-auth", now: nil), let id = request.headers["x-khayt-device"],
-                   host.devices.rulesRecord(id) != nil {
-                    // An enrolled id whose signature is wrong: a strike.
+                if !headOnly, request.body.count > Self.maxBody, verdict == .refused("device-auth", now: nil),
+                   let id = request.headers["x-khayt-device"], host.devices.rulesRecord(id) != nil {
+                    // An enrolled id whose signature is wrong on a body that
+                    // came in through a head check: a strike for that address.
                     let now = host.now()
-                    var s = headStrikes[id] ?? (0, now)
+                    let key = Self.headStrikeKey(id, request.remote)
+                    var s = headStrikes[key] ?? (0, now)
                     if now.timeIntervalSince(s.since) >= Self.headStrikeWindow { s = (0, now) }
                     s.count += 1
-                    headStrikes[id] = s
+                    headStrikes[key] = s
                     if headStrikes.count > 1000 {
                         headStrikes = headStrikes.filter { now.timeIntervalSince($0.value.since) < Self.headStrikeWindow }
                     }
@@ -3399,6 +3434,10 @@ final class LanServer {
                     refusal.headers["Cache-Control"] = "no-store"
                 }
                 return refusal
+            }
+            // Verified in full: this id from this address has no strikes.
+            if !headOnly, let id = request.headers["x-khayt-device"] {
+                headStrikes.removeValue(forKey: Self.headStrikeKey(id, request.remote))
             }
             // The key is good: now what this PHONE's role opens (C9). On a
             // large-upload HEAD the MAC was not checked (there is no body

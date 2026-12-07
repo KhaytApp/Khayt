@@ -192,12 +192,15 @@ struct LanSlicerUploadTests {
         #expect(SlicerInbox.list(root: b.box.root).isEmpty)
     }
 
-    @Test("ten wrong keys lock the visitor out of the slicer routes")
+    @Test("ten wrong keys lock the WRONG keys out; the right key (128 random bits) still gets through")
     func wrongKeysLockOut() async throws {
         let b = try await Self.bench()
         defer { b.server.stop() }
         for _ in 0..<10 { _ = try await Self.send(b.port, "/api/version", key: "WRONG") }
-        #expect(try await Self.send(b.port, "/api/version", key: Self.key).status == 429)
+        // Guesses count per /64 now, so a lockout that stopped the right key
+        // would let one device lock every IPv6 slicer out (#3103 review item 2).
+        #expect(try await Self.send(b.port, "/api/version", key: "WRONG").status == 429)
+        #expect(try await Self.send(b.port, "/api/version", key: Self.key).status == 200)
     }
 
     @Test("an upload lands in the inbox with the slicer's grams and time read off it")
