@@ -28,4 +28,26 @@ final class CreditNoteSentTests: XCTestCase {
         XCTAssertEqual(note["sentAt"], .string(StoreWriter.iso(t)), "the first share, kept")
         XCTAssertEqual(note["number"], .string("CN-2026-0001"))
     }
+
+    /// Opening a credit note's paper is not sending it (release review Dec 7):
+    /// the PDF is made as the page opens, so stamping there marked every note
+    /// only looked at as sent, and the #3086 duplicate rule could never give
+    /// an offline-numbered note a new number. Only a share the sheet reports
+    /// completed stamps it.
+    func testOnlyACompletedShareStampsTheNote() throws {
+        let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("KhaytCompanion/Views/InvoicePage.swift"), encoding: .utf8)
+        // makeFile's body: up to the next declaration in the file.
+        let start = try XCTUnwrap(src.range(of: "private func makeFile()")).upperBound
+        let end = src.range(of: "\n/// ", range: start..<src.endIndex)?.lowerBound ?? src.endIndex
+        let body = String(src[start..<end])
+        XCTAssertTrue(body.contains("pdfFile()"), "the slice is makeFile's body")
+        XCTAssertFalse(body.contains("onShare"), "making the PDF does not mark the note sent")
+        XCTAssertEqual(src.components(separatedBy: "onShare?()").count - 1, 1, "one caller only")
+        let caller = try XCTUnwrap(src.range(of: "onShare?()")).lowerBound
+        let before = src.index(caller, offsetBy: -40, limitedBy: src.startIndex) ?? src.startIndex
+        XCTAssertTrue(src[before..<caller].contains("completed"),
+                      "and that caller is the share sheet's completed answer")
+    }
 }
+
