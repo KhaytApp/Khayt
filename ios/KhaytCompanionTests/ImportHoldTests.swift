@@ -564,7 +564,9 @@ final class ImportHoldTests: XCTestCase {
             guard case .array(let rows)? = next["clients"] else { return false }
             return rows.contains { if case .object(let o) = $0 { return o["id"] == .string("C-1") && o["notes"] == .string("paid on the Mac") }; return false }
         }
-        _ = await api.syncThroughCloud()
+        let first = await api.syncThroughCloud()
+        XCTAssertNil(first, "the round stopped (busy)")
+        XCTAssertNotNil(api.cloudProblem, "and says so")
         XCTAssertEqual(pushedBodies(cloud), 0, "nothing went up this round")
         XCTAssertEqual(api.notKeptNames, [], "not said lost: it is still here")
         XCTAssertEqual(try notes("C-1"), .string("phone"))
