@@ -30,6 +30,8 @@ const M = require('../lib/order-money.js');
 const P = require('../lib/order-payment.js');
 const J = require('../lib/journal-rows.js');
 const VR = require('../lib/vat-return.js');
+const L = require('../lib/lan-rest.js');
+const PO = require('../lib/portal-owner.js');
 
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'three-digit-vectors.json');
 const tax = (percent, mode) => ({ name: 'VAT', mode: mode || 'inclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent }] });
@@ -145,15 +147,59 @@ function run(c) {
   return { stamp: order.invoiceTax || null, digits, invoice, notes, journal, vatReturn, owed };
 }
 
+// EVERY WAY A FULL PAYMENT IS RECORDED (#3122, Dev Hub): the desktop sheet in cash and by card
+// (lib/order-payment.js recordPayment), the LAN manager payment (lib/lan-rest.js orderPayment) and the
+// customer's portal (lib/portal-owner.js recordPortalPayment). Each pays the whole of a job worked to the
+// fils, and must leave nothing owed, the job paid, and a payment log that says the very amount paid
+// (lib/order-payment.js paymentLogFor adds up), so the receipt and the statement print it. A job from
+// before #3122 paid at two settles as it always did.
+const PAY_CASES = [
+  { name: 'cash on the desktop sheet', path: 'sheet', method: 'cash' },
+  { name: 'card on the desktop sheet', path: 'sheet', method: 'card' },
+  { name: 'a manager over the LAN', path: 'lan' },
+  { name: 'the customer on the portal', path: 'portal' },
+  { name: 'a job from before #3122 (two digits), cash on the sheet', path: 'sheet', method: 'cash', old: true },
+];
+
+function payRun(c) {
+  const settings = shop(tax(5, 'exclusive'));
+  const order = { id: 'J1', jobNumber: 'J1', price: 12.345, currency: 'BHD', status: 'completed', date: '2026-12-01',
+    invoiceNumber: 'INV-2026-0001', invoiceNum: 'INV-2026-0001', paidAmount: 0 };
+  if (!c.old) order.moneyDigits = 3;
+  D.stampInvoiceTax(order, settings);
+  const digits = T.orderDigits(order, settings);
+  const due = P.cashDue(order, { settings, orders: [order] }).cash;
+  let job = order;
+  if (c.path === 'sheet') {
+    const r = P.recordPayment(job, { amount: due, method: c.method, paidAt: '2026-12-07' }, { settings, today: '2026-12-07', orders: [job] }) || {};
+    if (r.refused) throw new Error(`${c.name}: refused (${r.refused})`);
+  } else if (c.path === 'lan') {
+    const r = L.orderPayment({ settings, printLog: [job] }, 'J1', { amount: due, method: 'cash' }, { now: '2026-12-07T10:00:00Z', today: '2026-12-07' });
+    if (r.status !== 200) throw new Error(`${c.name}: ${r.status} ${JSON.stringify(r.body)}`);
+    job = r.store.printLog[0];
+  } else {
+    const items = [{ token: 'pub1', payment: { status: 'paid', amount: due, currency: 'BHD', id: 'pay_1', paidAt: '2026-12-07T10:00:00Z' } }];
+    const r = PO.recordPortalPayment(items, 'pub1', job, { settings, clients: [], orders: [job], today: '2026-12-07' });
+    if (r.outcome !== 'recorded') throw new Error(`${c.name}: ${r.outcome}`);
+  }
+  const owed = roundTo(Math.max(0, P.cashDue(job, { settings, orders: [job] }).cash - (+job.paidAmount || 0)), digits) + 0;
+  const log = P.paymentLogFor(job);
+  if (owed !== 0) throw new Error(`${c.name}: ${owed} still owed`);
+  if (job.paymentStatus !== 'paid') throw new Error(`${c.name}: status ${job.paymentStatus}`);
+  if (!log || log.length !== 1 || log[0].amount !== due) throw new Error(`${c.name}: the log says ${JSON.stringify(log)}, ${due} was paid`);
+  return { digits, due, paid: job.paidAmount, owed, status: job.paymentStatus, logged: log.map((e) => e.amount) };
+}
+
 function build() {
   return {
-    about: 'lib/tax.js computeTax at the job\'s digits (#3122). A job\'s digits come from the JOB alone: its stamp\'s `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer\'s settings. `issue`: "stamp" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), "oldStamp" (a stamp from before #3122: no `digits`), "none" (not numbered). `notes` are issued in order in the invoice\'s tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job\'s currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. Written by scripts/write-three-digit-vectors.js.',
+    about: 'lib/tax.js computeTax at the job\'s digits (#3122). A job\'s digits come from the JOB alone: its stamp\'s `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer\'s settings. `issue`: "stamp" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), "oldStamp" (a stamp from before #3122: no `digits`), "none" (not numbered). `notes` are issued in order in the invoice\'s tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job\'s currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. Written by scripts/write-three-digit-vectors.js.',
     vectors: CASES.map((c) => {
       const out = run(c);
       return { name: c.name, currency: c.currency, moneyDigits: c.moneyDigits || null, issue: c.issue, price: c.price, tax: c.tax,
         paid: c.paid || 0, stamp: out.stamp, digits: out.digits, invoice: out.invoice, notes: out.notes,
         journal: out.journal, vatReturn: out.vatReturn, owed: out.owed };
     }),
+    payments: PAY_CASES.map((c) => Object.assign({ name: c.name, path: c.path, method: c.method || null, moneyDigits: c.old ? null : 3 }, payRun(c))),
   };
 }
 

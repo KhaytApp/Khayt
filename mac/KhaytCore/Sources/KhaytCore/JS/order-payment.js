@@ -371,14 +371,15 @@
       // the record dropped the refunds recorded against it and moved its date, so 300 in, 300
       // refunded, then 100 more read as 400 owed back. `amount` is the receipts' sum; `at` stays
       // the first receipt's day; a record from before receipts is read as its one receipt.
-      const added = Math.round((numberOf(order.paidAmount) - paidBefore) * 100) / 100;
+      const unit = logUnitOf(order);   // the job's digits (#3122)
+      const added = Math.round((numberOf(order.paidAmount) - paidBefore) * unit) / unit;
       const prev = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? order.paidAfterVoid : {};
       const had = Array.isArray(prev.receipts) ? prev.receipts
         : (numberOf(prev.amount) > 0 ? [{ at: prev.at || null, amount: numberOf(prev.amount) }] : []);
       const receipts = had.concat([{ at: order.paidAt || null, amount: added }]);
       order.paidAfterVoid = Object.assign({}, prev, {
         receipts,
-        amount: Math.round(receipts.reduce((s, r) => s + numberOf(r && r.amount), 0) * 100) / 100,
+        amount: Math.round(receipts.reduce((s, r) => s + numberOf(r && r.amount), 0) * unit) / unit,
         at: prev.at || order.paidAt || null,
       });
       notices.push({ type: 'paid_after_void', key: 'inv.paid_after_void' });
@@ -557,13 +558,24 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   };
 
+  /**
+   * The unit a job's payment records are kept to (#3122): its own digits (lib/order-money.js
+   * moneyDigitsOf, from the job alone). A 12.962 payment on a job worked to the fils is logged as
+   * 12.962, never 12.96, so its receipt and statement say what was paid. Two for every job from before.
+   */
+  function logUnitOf(order) {
+    const M = moneyOf();
+    return Math.pow(10, M && typeof M.moneyDigitsOf === 'function' ? M.moneyDigitsOf(order) : 2);
+  }
+
   function logPaymentChange(order, before, after, at, method, beforeAt) {
     if (!order || typeof order !== 'object') return;
-    const delta = Math.round((numberOf(after) - numberOf(before)) * 100) / 100;
-    if (Math.abs(delta) < 0.005) return;
+    const unit = logUnitOf(order);
+    const delta = Math.round((numberOf(after) - numberOf(before)) * unit) / unit;
+    if (Math.abs(delta) < 0.5 / unit) return;
     if (!Array.isArray(order.paymentLog)) {
-      order.paymentLog = numberOf(before) > 0.005
-        ? [{ at: dayOnly(beforeAt !== undefined ? beforeAt : order.paidAt) || dayOnly(order.date), amount: Math.round(numberOf(before) * 100) / 100, method: null, combined: true }]
+      order.paymentLog = numberOf(before) > 0.5 / unit
+        ? [{ at: dayOnly(beforeAt !== undefined ? beforeAt : order.paidAt) || dayOnly(order.date), amount: Math.round(numberOf(before) * unit) / unit, method: null, combined: true }]
         : [];
     }
     order.paymentLog.push({ at: dayOnly(at), amount: delta, method: method || null });
@@ -579,7 +591,8 @@
     const afterVoid = order.paidAfterVoid && typeof order.paidAfterVoid === 'object' ? numberOf(order.paidAfterVoid.amount) : 0;
     const held = Math.max(0, numberOf(order.paidAmount) - afterVoid);
     const sum = log.reduce((s, e) => s + numberOf(e && e.amount), 0);
-    if (Math.abs(sum - held) >= 0.005) return null;
+    // To half the job's unit (#3122): a log a fils short of what was paid does not add up.
+    if (Math.abs(sum - held) >= 0.5 / logUnitOf(order)) return null;
     return log.map((e) => ({ at: dayOnly(e.at), amount: numberOf(e.amount), combined: e.combined === true }));
   }
 
