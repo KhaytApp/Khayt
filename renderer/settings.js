@@ -6604,6 +6604,10 @@ function saveSettingsFromForm() {
   });
   // A calculator still showing the old shop price follows the new one.
   if (typeof seedCalcElecRate === 'function') seedCalcElecRate(elecBefore);
+  // Jobs numbered while the settings were lost were held, not stamped (lib/invoice-document.js): the
+  // shop's own save is the settings back, so they take these now (#3135 review).
+  if (typeof KhaytInvoiceDocument !== 'undefined' && typeof KhaytInvoiceDocument.releaseHeldStamps === 'function'
+    && Array.isArray(printLog)) KhaytInvoiceDocument.releaseHeldStamps(printLog, settings);
   saveAll();
   syncUpdaterOptionsFromSettings();
   i18n.set(settings.lang);

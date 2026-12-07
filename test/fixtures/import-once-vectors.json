@@ -305,7 +305,8 @@
       "editHistory",
       "statusHistory",
       "invoiceNum",
-      "invoiceNumber"
+      "invoiceNumber",
+      "invoiceTaxHeld"
     ],
     "JOB_SHOWN_ELSEWHERE": [
       "status",
