@@ -48,15 +48,84 @@ final class ThreeDigitPaperTests: XCTestCase {
     func testAFullCreditAtThreeDigitsLeavesNothing() async throws {
         let engine = try Self.sharedEngine.get()
         let job: JSONValue = .object(bhdJob())
-        XCTAssertEqual(try await engine.creditRoom(job, digits: 3), 12.345)
+        let room = try await engine.creditRoom(job, digits: 3)
+        XCTAssertEqual(room, 12.345)
         let out = try await engine.creditNote(job, amount: 12.345, reason: "", now: Date(), id: "CN-1",
                                               year: 2026, digits: 3)
         XCTAssertTrue(out.ok)
         guard case .object(let n)? = out.note else { return XCTFail("no note") }
         XCTAssertEqual(n["amount"], .number(12.345))
         XCTAssertNotNil(out.number, "numbered: a fils of room is room")
-        XCTAssertEqual(try await engine.creditRoom(out.order, digits: 3), 0)
+        let left = try await engine.creditRoom(out.order, digits: 3)
+        XCTAssertEqual(left, 0)
         // Without digits, as before: two.
-        XCTAssertEqual(try await engine.creditRoom(job), 12.35)
+        let two = try await engine.creditRoom(job)
+        XCTAssertEqual(two, 12.35)
+    }
+    /// test/fixtures/three-digit-vectors.json: every story's paper, as the
+    /// phone works it out — the job's digits from the job alone, the invoice
+    /// split at them, and each credit note issued through the engine in the
+    /// invoice's tax — printed as the vectors' `paper` strings.
+    func testTheSharedStoriesPrintAsTheVectorsSay() async throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "test/fixtures/three-digit-vectors.json")
+        guard case .object(let root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
+              case .array(let stories)? = root["vectors"] else { return XCTFail("no vectors") }
+        XCTAssertGreaterThanOrEqual(stories.count, 11)
+        let engine = try Self.sharedEngine.get()
+        func n(_ v: JSONValue?) -> Double { if case .number(let x)? = v { return x }; return .nan }
+        func s(_ v: JSONValue?) -> String? { if case .string(let x)? = v { return x }; return nil }
+        for case .object(let c) in stories {
+            let name = s(c["name"]) ?? "?"
+            var order: [String: JSONValue] = ["id": .string("J1"), "price": c["price"] ?? .null,
+                                              "currency": c["currency"] ?? .null, "status": .string("completed"),
+                                              "date": .string("2026-11-28")]
+            if let md = c["moneyDigits"], md != .null { order["moneyDigits"] = md }
+            if let st = c["stamp"], st != .null { order["invoiceTax"] = st }
+            let digits = BookReader.orderDigits(order)
+            XCTAssertEqual(Double(digits), n(c["digits"]), "\(name): the job's digits")
+            // The tax the invoice is in: its stamp, else the shop's, at the job's digits.
+            let source = (c["stamp"].flatMap { $0 == .null ? nil : $0 }) ?? c["tax"] ?? .null
+            let decoded = try JSONDecoder().decode(TaxProfile.self, from: JSONEncoder().encode(source))
+            let profile = TaxProfile(name: decoded.name, mode: decoded.mode, registration: decoded.registration,
+                                     rates: decoded.rates, digits: decoded.digits ?? (digits == 3 ? 3 : nil))
+            let split = try await engine.computeTax(n(c["price"]), profile: profile)
+            guard case .object(let paper)? = c["paper"] else { return XCTFail(name) }
+            XCTAssertEqual(BookReader.amount(split.subtotal, digits: digits), s(paper["net"]), "\(name): net")
+            XCTAssertEqual(BookReader.amount(split.taxTotal, digits: digits), s(paper["vat"]), "\(name): VAT")
+            XCTAssertEqual(BookReader.amount(split.subtotal + split.taxTotal, digits: digits), s(paper["total"]), "\(name): total")
+
+            var job: JSONValue = .object(order)
+            var printed: [String] = []
+            if case .array(let notes)? = c["notes"] {
+                for (i, item) in notes.enumerated() {
+                    guard case .object(let note) = item else { continue }
+                    let amount = n(note["amount"])
+                    if note["stamped"] != .bool(true) {
+                        guard case .object(var o) = job else { break }
+                        var list: [JSONValue] = []
+                        if case .array(let had)? = o["creditNotes"] { list = had }
+                        list.append(.object(["id": .string("old\(i)"), "amount": .number(amount)]))
+                        o["creditNotes"] = .array(list)
+                        job = .object(o)
+                        printed.append(BookReader.amount(amount, digits: digits))
+                        continue
+                    }
+                    let out = try await engine.creditNote(job, amount: amount, reason: "", now: Date(), id: "n\(i)",
+                                                          tax: profile, digits: digits)
+                    XCTAssertTrue(out.ok, "\(name): note \(i)")
+                    job = out.order
+                    guard case .object(let made)? = out.note, case .object(let vat)? = made["vat"] else {
+                        XCTFail("\(name): note \(i) not stamped"); continue
+                    }
+                    XCTAssertEqual(vat["net"], note["net"], "\(name): note \(i) net")
+                    XCTAssertEqual(vat["vat"], note["vat"], "\(name): note \(i) VAT")
+                    printed.append(BookReader.amount(n(vat["total"]), digits: digits))
+                }
+            }
+            if case .array(let want)? = paper["notes"] {
+                XCTAssertEqual(printed, want.compactMap(s), "\(name): the notes printed")
+            }
+        }
     }
 }
