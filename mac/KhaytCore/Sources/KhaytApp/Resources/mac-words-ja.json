@@ -4620,5 +4620,7 @@
  "mac.cloud_err_no_base": "Khayt Cloud は変更を送信しましたが、適用先のブックがないため何も適用されませんでした。",
  "mac.cloud_err_answered": "Khayt Cloud の応答: {code}{body}",
  "mac.sync_sign_in": "再サインインが必要",
+ "portalq.same_live": "同じ支払い：すでに {paid} に含まれています",
+ "portalq.dismiss": "閉じる：{provider} で対応します",
  "mac.terms_net_one": "ネット {n}"
 }

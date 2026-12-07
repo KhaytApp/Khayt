@@ -1,0 +1,1 @@
+- Local network: the printer webhook token needs at least 16 characters. A shorter new token is not saved; a saved short one gets a note under the field asking for a longer one. The Generate button already makes a 32-character token.
