@@ -9929,8 +9929,12 @@ public actor KhaytEngine {
     }
 
     /// The most a new credit note can be for — the price less earlier credit.
-    public func creditRoom(_ order: JSONValue) throws -> Double {
-        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0)", [order], as: Double.self)
+    ///
+    /// At the job's digits (#3122): three for a job worked to the fils
+    /// (`orderDigits`), else two, the default when none is given.
+    public func creditRoom(_ order: JSONValue, digits: Int? = nil) throws -> Double {
+        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0, ARG1 == null ? undefined : ARG1)",
+                          [order, digits.map { .number(Double($0)) } ?? .null], as: Double.self)
     }
 
     /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
@@ -9952,7 +9956,12 @@ public actor KhaytEngine {
                            id: String, issued: [String: String]? = nil,
                            settings: [String: JSONValue] = [:], language: String = "en",
                            counter: [String: JSONValue] = [:], year: Int? = nil,
-                           book: [JSONValue] = []) throws -> CreditIssued {
+                           book: [JSONValue] = [], tax: TaxProfile? = nil,
+                           digits: Int? = nil) throws -> CreditIssued {
+        // #3119/#3122: `tax` is the tax the INVOICE was issued with (its
+        // issued settings' profile, whose `digits` are the job's); the note's
+        // VAT is split in it and stamped (`note.vat`). `digits` is the job's,
+        // for a note issued without a tax. Neither given: as before, at two.
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9961,9 +9970,11 @@ public actor KhaytEngine {
           + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
           + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
           + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
-          + " if (year && Number(R.creditRoom(o)) >= 0.01) number = R.allocateCreditNoteNumber(c, year, book);"
+          + " var tax = ARG11 || null, d = tax ? (tax.digits === 3 ? 3 : 2) : (ARG12 === 3 ? 3 : 2);"
+          + " if (year && Number(R.creditRoom(o, d)) >= 1 / Math.pow(10, d)) number = R.allocateCreditNoteNumber(c, year, book);"
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
           + " if (number) opts.number = number;"
+          + " if (tax) opts.tax = tax; if (ARG12 != null) opts.digits = ARG12;"
           + " var r = R.creditNote(o, opts);"
           + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
           + "   number: r.ok ? number : null,"
@@ -9972,8 +9983,14 @@ public actor KhaytEngine {
           + " })(ARG0, ARG5, ARG6, ARG7, ARG8, ARG9, ARG10)",
             [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id),
              .object(ruleSettings(settings)), .string(language), kept,
-             .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book)],
+             .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
+             try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null],
             as: CreditIssued.self)
+    }
+
+    /// A Codable value as the bridge's JSON.
+    static func json<T: Encodable>(_ value: T) throws -> JSONValue {
+        try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
     }
 
     // Renumbering a credit note and numbering a carried one are native:

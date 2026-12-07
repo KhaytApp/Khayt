@@ -1,0 +1,1 @@
+- iPhone: an invoice for a job in a three-digit currency (Bahraini, Kuwaiti or Omani dinar) shows its amounts to the fils, and a credit note for the whole job credits it to the fils.
