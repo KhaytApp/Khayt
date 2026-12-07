@@ -70,8 +70,14 @@ function boxes(orders, expenses, opts) {
   for (const o of periodOrders) {
     const gross = revenueOf(o);
     if (!gross) continue;
-    if (vatRegistered) {
-      const t = Tax.computeTax(gross, taxProfile);
+    // Each job in the tax its invoice was ISSUED with (lib/tax.js profileForOrder, #3120): a job
+    // invoiced at 15% is a 15% line in the return after the shop moved to 20%. A job with no stamp
+    // reads today's tax, as every job did before.
+    const orderProfile = typeof Tax.profileForOrder === 'function' ? Tax.profileForOrder(o, settings) : taxProfile;
+    // Gated on the JOB's tax, not on today's registration (#3120 re-review N2): a shop that has
+    // deregistered still owes the VAT on the invoices it issued while registered.
+    if (orderProfile.rates.length) {
+      const t = Tax.computeTax(gross, orderProfile);
       box1 += t.subtotal;
       box3 += t.taxTotal;
     } else {
@@ -83,7 +89,7 @@ function boxes(orders, expenses, opts) {
 
   // A FILED RETURN IS NOT REWRITTEN (lib/vat-periods.js).
   let adjSales = 0, adjVat = 0;
-  if (vatRegistered && typeof Pnl.vatCorrections === 'function') {
+  if (typeof Pnl.vatCorrections === 'function') {
     const corrections = Pnl.vatCorrections(orders, {
       settings, clients: o2.clients || [], currencies: o2.currencies,
     });

@@ -83,10 +83,10 @@ test('the builder still produces an empty tag if called directly', () => {
 });
 
 test('the invoice refuses to draw an incomplete QR, and tells the shop', () => {
-  const at = src.indexOf('if (settings.enableZatca && !proforma && window.hubAPI?.generateQR)');
+  const at = src.indexOf('if (S.enableZatca && !proforma && window.hubAPI?.generateQR)');
   assert.ok(at > 0, 'the ZATCA block is gone');
   const body = src.slice(at, at + 2200);
-  assert.match(body, /const ready = zatcaQrReadiness\(settings\)/, 'nothing checks readiness');
+  assert.match(body, /const ready = zatcaQrReadiness\(S, sellerName\(\)\)/, 'nothing checks readiness');
   assert.match(body, /if \(!ready\.ok\) throw new Error\('zatca-qr-not-ready'\)/,
     'an incomplete QR is still generated');
   // Specifically the READINESS branch. There are two toasts in this block — the

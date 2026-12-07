@@ -1410,7 +1410,7 @@ function checkSubscriptionBilling() {
         const invoiceNum = invoice.number;
         const jobNumber = `${settings.invPrefix || 'INV'}-${nowD.getFullYear()}-${invoice.seq4}`;
         const client = clients.find(c => c.id === sub.clientId);
-        printLog.unshift(stampJobCurrency({
+        const subJob = stampJobCurrency({
           id: ON.mintOrderId(jobNumber, crypto.getRandomValues(new Uint8Array(4))),
           jobNumber,
           invoiceNum, invoiceNumber: invoiceNum,
@@ -1425,7 +1425,11 @@ function checkSubscriptionBilling() {
           subscriptionId: sub.id, recurringCycle: cycle,
           // The amount was typed in the shop's currency (the plan's own, if
           // it has one), not the customer's.
-        }, sub.currency));
+        }, sub.currency);
+        // Issued here (its number given): the buyer, the kind, and the tax and seller it was issued
+        // with (lib/invoice-document.js stampInvoiceParty, #3120 review).
+        if (window.KhaytInvoiceDocument && KhaytInvoiceDocument.stampInvoiceParty) KhaytInvoiceDocument.stampInvoiceParty(subJob, client || null, settings);
+        printLog.unshift(subJob);
         created++;
       }
       // Advance one cycle (calendar-safe).

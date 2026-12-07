@@ -147,8 +147,10 @@
     const settings = c.settings || {};
     const tax = (typeof global !== 'undefined' && global.KhaytTax) || null;
     if (!tax) return null;
+    // Today's profile is only the fallback for a job with no stamp. It no longer gates the whole
+    // book (#3120 re-review N2): a shop that has deregistered still holds the VAT of the invoices it
+    // issued while registered; each job's own tax decides (taxEntryOf).
     const profile = tax.profileFromSettings(settings);
-    if (!profile || !Array.isArray(profile.rates) || !profile.rates.length) return null;
     return {
       settings, tax, profile,
       money: (typeof global !== 'undefined' && global.KhaytOrderMoney) || null,
@@ -164,8 +166,12 @@
     if (!o || typeof o !== 'object' || !isTaxPoint(o)) return null;
     if (env.scope && !env.scope.countsForBusiness(o)) return null;
     const charged = env.money ? env.money.orderNetRevenueBase(o, env.moneyCtx, env.known) : (+o.price || 0);
-    const vat = env.tax.computeTax(charged, env.profile).taxTotal;
-    const sales = env.tax.netOfTax(charged, env.profile);
+    // The job's own tax (its invoice's stamp, #3120), else the shop's. A job charged no tax has no
+    // tax entry, as a whole book of them had none before.
+    const profile = typeof env.tax.profileForOrder === 'function' ? env.tax.profileForOrder(o, env.settings) : env.profile;
+    if (!profile || !Array.isArray(profile.rates) || !profile.rates.length) return null;
+    const vat = env.tax.computeTax(charged, profile).taxTotal;
+    const sales = env.tax.netOfTax(charged, profile);
     if (!vat && !sales) return null;
     return { day: taxPointDate(o), vat: round2(vat), sales: round2(sales) };
   }
@@ -304,6 +310,12 @@
     if (!snapped.length) return [];
     const byId = new Map();
     const current = new Map();
+    // A shop that charges no tax TODAY (deregistered, #3120 re-review N2) still corrects the jobs
+    // whose tax is KNOWN — stamped when issued. A job with no stamp (issued before stamps), or one gone
+    // from the book, has no tax that can be read now: it is left out, keeping what was filed, exactly
+    // as such a shop's book was before. Deregistering is not a change to any invoice.
+    const shopCharges = !!(env.profile && Array.isArray(env.profile.rates) && env.profile.rates.length);
+    const knownTax = (o) => shopCharges || !!(o && typeof env.tax.issuedProfile === 'function' && env.tax.issuedProfile(o.invoiceTax));
     for (const o of orders || []) {
       if (!o || o.id == null) continue;
       byId.set(String(o.id), o);
@@ -358,6 +370,7 @@
       for (const [id, e] of current) if (e.mark === m) ids.add(id);
       for (const id of ids) {
         const o = byId.get(id) || null;
+        if (!knownTax(o)) continue;
         const e = current.get(id);
         const cur = (e && e.mark === m) ? e : { vat: 0, sales: 0 };
         const snap = m.orders[id];
@@ -1014,7 +1027,9 @@
       const charged = money ? money.orderNetRevenueBase(o, moneyCtx, known) : (+o.price || 0);
       // On what was CHARGED, not on the net figure below — computing tax on a
       // figure the tax has already been taken out of understates it.
-      const vat = (taxPoint && tax && profile) ? tax.computeTax(charged, profile).taxTotal : 0;
+      // In the tax the job's invoice was issued with (lib/tax.js profileForOrder, #3120), else today's.
+      const orderProfile = (tax && typeof tax.profileForOrder === 'function') ? tax.profileForOrder(o, c.settings || {}) : profile;
+      const vat = (taxPoint && tax && orderProfile) ? tax.computeTax(charged, orderProfile).taxTotal : 0;
       // REVENUE IS NET OF TAX. ZATCA and IFRS 15 both treat tax collected on a
       // sale as money held for the government — a liability until it is
       // remitted, and never income. This report showed the charged figure as
@@ -1029,7 +1044,7 @@
       // `netOfTax` is mode-aware: an exclusive-VAT shop's price IS the net
       // figure and comes back unchanged, and a shop that is not registered has
       // nothing to take out.
-      const revenue = (tax && profile) ? tax.netOfTax(charged, profile) : charged;
+      const revenue = (tax && orderProfile) ? tax.netOfTax(charged, orderProfile) : charged;
       // Tax with nothing on it opens no period row of zeros on its own (an
       // unregistered shop's pending job); in the revenue's own row it is
       // carried as it always was.
