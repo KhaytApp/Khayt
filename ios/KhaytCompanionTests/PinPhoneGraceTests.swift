@@ -76,7 +76,8 @@ final class PinPhoneGraceTests: XCTestCase {
         StubMac.pinGrace = (f.until, false, f.afterBody)
         _ = try await api.fetchQueue()
         XCTAssertEqual(s.pairByDate, PinPhoneGrace.parse(f.until))
-        XCTAssertTrue(s.pairsByNumberOnly, "a Mac with a date pairs by number: no PIN pairing offered")
+        XCTAssertFalse(s.pairsByNumberOnly,
+                       "an unsigned header sets the date and the strip only, never takes PIN pairing away (#3114 review 1)")
         XCTAssertTrue(s.offerPairByNumber)
         s.dismissPairByNumberOffer()
         _ = try await api.fetchQueue()
@@ -94,6 +95,12 @@ final class PinPhoneGraceTests: XCTestCase {
         StubMac.pinGrace = (f.until, false, f.afterBody)
         _ = try await api.fetchQueue()
         XCTAssertTrue(s.offerPairByNumber)
+        // Once per date learned: another value updates the date, the strip stays dismissed.
+        s.dismissPairByNumberOffer()
+        StubMac.pinGrace = ("2026-12-21T08:00:00.000Z", false, f.afterBody)
+        _ = try await api.fetchQueue()
+        XCTAssertEqual(s.pairByDate, PinPhoneGrace.parse("2026-12-21T08:00:00.000Z"))
+        XCTAssertFalse(s.offerPairByNumber, "a new header value does not show the strip again")
     }
 
     /// After the date: "pair again by number", never a wrong PIN, and the PIN
@@ -117,6 +124,36 @@ final class PinPhoneGraceTests: XCTestCase {
         XCTAssertEqual(s.pairByDate, PinPhoneGrace.parse(f.until))
         XCTAssertTrue(s.pairsByNumberOnly)
         XCTAssertEqual(KhaytAPIError.pairByNumberRequired.localizedDescription, L10n.tr("pair.by_number.title"))
+
+        // The PIN is held on the phone now (#3114 review 2): nothing goes out.
+        let before = StubMac.seen.count
+        do { _ = try await api.fetchQueue(); XCTFail("sent while held") }
+        catch KhaytAPIError.pairByNumberRequired {} catch { XCTFail("\(error)") }
+        XCTAssertEqual(StubMac.seen.count, before, "no x-khayt-pin in the clear on every poll")
+        XCTAssertTrue(s.pinHeld())
+
+        // An hour later one request goes as the probe; a Mac that lets it in
+        // (the 401 was forged, or the rule was lifted) releases the PIN.
+        s.pinRefusedForPairByNumber(nil, now: Date().addingTimeInterval(-ConnectionSettings.pinProbeInterval - 1))
+        XCTAssertFalse(s.pinHeld())
+        StubMac.pinGrace = nil
+        _ = try await api.fetchQueue()
+        XCTAssertEqual(StubMac.seen.last?.pin, "12345678")
+        XCTAssertFalse(s.pinHeld(), "let in: the PIN works again")
+        _ = try await api.fetchQueue()
+        XCTAssertEqual(StubMac.seen.count, before + 2)
+    }
+
+    /// The probe meeting the 401 again holds the PIN for another hour.
+    func testAProbeThatMeetsTheRefusalHoldsThePinAgain() async throws {
+        let f = try Self.fixture()
+        let s = pinPhone()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        StubMac.pinGrace = (f.until, true, f.afterBody)
+        s.pinRefusedForPairByNumber(nil, now: Date().addingTimeInterval(-ConnectionSettings.pinProbeInterval - 1))
+        do { _ = try await api.fetchQueue(); XCTFail("let in") } catch KhaytAPIError.pairByNumberRequired {} catch { XCTFail("\(error)") }
+        XCTAssertEqual(StubMac.seen.count, 1, "the probe went")
+        XCTAssertTrue(s.pinHeld(), "and the PIN is held for the next hour")
     }
 
     /// A phone paired by number signs: no date, no strip.

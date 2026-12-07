@@ -60,7 +60,8 @@ extension ConnectionSettings {
     /// still signing in with the PIN (no device key), after its own Mac said it
     /// pairs by number. Dismissed, it does not come back.
     var offerPairByNumber: Bool {
-        UserDefaults.standard.bool(forKey: Self.offerKey) && pairsByNumberOnly && device == nil && !pin.isEmpty
+        UserDefaults.standard.bool(forKey: Self.offerKey) && (pairsByNumberOnly || pairByDate != nil)
+            && device == nil && !pin.isEmpty
             && isPaired && !isSampleShop
     }
 
@@ -68,7 +69,8 @@ extension ConnectionSettings {
     /// met the 410 never leaves an offer behind.
     func offerPairingByNumberOnce() {
         let d = UserDefaults.standard
-        guard pairsByNumberOnly, device == nil, !pin.isEmpty, !d.bool(forKey: Self.offeredKey) else { return }
+        guard pairsByNumberOnly || pairByDate != nil, device == nil, !pin.isEmpty,
+              !d.bool(forKey: Self.offeredKey) else { return }
         objectWillChange.send()
         d.set(true, forKey: Self.offeredKey)
         d.set(true, forKey: Self.offerKey)
@@ -82,7 +84,7 @@ extension ConnectionSettings {
     /// `unpair()`: the pairing is over, and so is what its Mac said. The way out
     /// for a phone that met a newer Mac and is now pairing an older one.
     func forgetPinPairingRetired() {
-        for k in [Self.byNumberOnlyKey, Self.offerKey, Self.offeredKey, Self.pairByKey] {
+        for k in [Self.byNumberOnlyKey, Self.offerKey, Self.offeredKey, Self.pairByKey, Self.pinHeldKey] {
             UserDefaults.standard.removeObject(forKey: k)
         }
     }
@@ -98,27 +100,58 @@ extension ConnectionSettings {
         return t > 0 ? Date(timeIntervalSince1970: t) : nil
     }
 
-    /// A Mac that gives phones on the PIN a date pairs by number: the PIN is
-    /// never offered to pair with it again, and the strip is offered once
-    /// more, with the date, when the date is new (a strip dismissed before the
-    /// Mac had a date did not know there was one). Only a phone still on the
-    /// PIN learns it; the PIN itself is kept, whatever the date.
+    /// The Mac's date for phones on the PIN (`x-khayt-pair-by`, unsigned).
+    /// It sets the date and offers the strip, nothing else (Dev Hub's review
+    /// of #3114, item 1): a header anything on the Wi-Fi can add must not take
+    /// PIN pairing away for good from a phone whose desktop is older. The
+    /// strip is offered once, when this phone first learns there is a date; a
+    /// later, different value updates the date but does not show it again.
+    /// Only a phone still on the PIN learns it.
     func learnPairBy(_ date: Date) {
         guard !isSampleShop, device == nil, !pin.isEmpty else { return }
         let d = UserDefaults.standard
         if pairByDate != date {
             objectWillChange.send()
+            if pairByDate == nil { d.removeObject(forKey: Self.offeredKey) }
             d.set(date.timeIntervalSince1970, forKey: Self.pairByKey)
-            d.removeObject(forKey: Self.offeredKey)
         }
-        markPairsByNumberOnly()
         offerPairingByNumberOnce()
+    }
+
+    /// The Mac's `401 pair-by-number-required`, its recognisable word: this
+    /// pairing is by number now (the flag, as the 410 sets it), and the PIN is
+    /// held on the phone instead of crossing the Wi-Fi in the clear on every
+    /// poll (review item 2). One request an hour goes through to see whether
+    /// that is still so; one let in releases the PIN again.
+    func pinRefusedForPairByNumber(_ date: Date?, now: Date = Date()) {
+        guard device == nil, !pin.isEmpty, !isSampleShop else { return }
+        if let date { learnPairBy(date) }
+        markPairsByNumberOnly()
+        UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.pinHeldKey)
+    }
+
+    private static let pinHeldKey = "khayt.pair.pinHeldSince"
+    /// How often a held PIN is tried again.
+    static let pinProbeInterval: TimeInterval = 3600
+
+    /// Is the PIN held now (a request would not be sent)? Not within the hour
+    /// after the last refusal: then one request goes, as the probe.
+    func pinHeld(now: Date = Date()) -> Bool {
+        let t = UserDefaults.standard.double(forKey: Self.pinHeldKey)
+        guard t > 0, device == nil else { return false }
+        return now.timeIntervalSince1970 - t < Self.pinProbeInterval
+    }
+
+    /// A PIN request let in: whatever said pair by number is not so (any more).
+    func pinLetIn() {
+        guard UserDefaults.standard.double(forKey: Self.pinHeldKey) > 0 else { return }
+        UserDefaults.standard.removeObject(forKey: Self.pinHeldKey)
     }
 
     #if DEBUG
     /// Tests: forget the flag, the offer and the date.
     static func resetPinPairingRetired() {
-        for k in [byNumberOnlyKey, offerKey, offeredKey, pairByKey] { UserDefaults.standard.removeObject(forKey: k) }
+        for k in [byNumberOnlyKey, offerKey, offeredKey, pairByKey, pinHeldKey] { UserDefaults.standard.removeObject(forKey: k) }
     }
     #endif
 }

@@ -150,7 +150,9 @@ final class ConnectionHealth: ObservableObject {
                 if case .pinTooShort = err {
                     state = .pinTooShort
                 } else if case .pairByNumberRequired = err {
-                    state = .pairByNumber
+                    // A phone on the PIN only (review, low): a signed phone
+                    // is never told so by an unsigned 401.
+                    state = settings?.device == nil ? .pairByNumber : .unreachable
                 } else if case .unauthorized = err {
                     state = .unauthorized
                 } else {
@@ -164,7 +166,7 @@ final class ConnectionHealth: ObservableObject {
             lastStatus = nil
             if case .unauthorized = err { state = .unauthorized }
             else if case .pinTooShort = err { state = .pinTooShort }
-            else if case .pairByNumberRequired = err { state = .pairByNumber }
+            else if case .pairByNumberRequired = err { state = settings?.device == nil ? .pairByNumber : .unreachable }
             else { state = .unreachable }
             lastChecked = Date()
             notifyConnectionChange()
