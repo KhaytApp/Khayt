@@ -434,6 +434,22 @@
 			<string>%d cambios de este iPhone no se han entregado. Reemplazar el taller los borra.</string>
 		</dict>
 	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 gasto espera que el Mac lo revise</string>
+			<key>other</key>
+			<string>%d gastos esperan que el Mac los revise</string>
+		</dict>
+	</dict>
 	<key>sync.pending</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

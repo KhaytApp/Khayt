@@ -434,6 +434,22 @@
 			<string>%d changes on this phone haven’t been delivered. Replacing the shop deletes them.</string>
 		</dict>
 	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 expense waits for the Mac to check it</string>
+			<key>other</key>
+			<string>%d expenses wait for the Mac to check them</string>
+		</dict>
+	</dict>
 	<key>sync.pending</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

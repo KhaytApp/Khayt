@@ -120,6 +120,12 @@ struct ConnectionBanner: View {
                           title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),
                           line: L10n.tr("cloud.waiting_for_mac.line"), action: false)
                 }
+                if let refused = api.notSavedOnMac { notSavedStrip(refused) }
+                if api.waitingForMacCheck > 0 {
+                    strip(tint: KhaytDesign.note, loud: false,
+                          title: L10n.count("expense.waiting_check", api.waitingForMacCheck),
+                          line: L10n.tr("expense.waiting_check.line"), action: false)
+                }
                 if let decided = api.ownerDecided { notKeptStrip(decided) { api.ownerDecided = nil } }
                 if let note = api.notKeptOnMac { notKeptStrip(note) { api.dismissNotKept() } }
                 if let note = api.syncNotesRecoveredLine { notKeptStrip(note) { api.dismissSyncNotesRecovered() } }
@@ -245,6 +251,23 @@ struct ConnectionBanner: View {
     }
 
     private var pending: String { L10n.count("sync.pending", api.pendingCount) }
+
+    /// Expenses the Mac refused for good (#87): the short line, "Copy
+    /// details" with every field of each record, and Done (frame 394:2).
+    private func notSavedStrip(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            notKeptStrip(text) { api.notSavedOnMac = nil }
+            if !api.notSavedDetails.isEmpty {
+                Button(L10n.tr("expense.not_saved.copy")) { UIPasteboard.general.string = api.notSavedDetails }
+                    .font(.khayt(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(KhaytDesign.brand)
+                    .padding(.horizontal, KhaytDesign.pad)
+                    .padding(.bottom, 6)
+                    .tapTarget()
+            }
+        }
+        .background(KhaytDesign.attention.opacity(0.14))
+    }
 
     /// Edits held for a Mac this phone is no longer paired with (frame 339:40):
     /// offered to this one's owner, never sent there unasked.

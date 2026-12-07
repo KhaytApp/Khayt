@@ -759,20 +759,22 @@ actor BookReader {
     /// The outbox AND the book it was measured from. A sender hands `book`
     /// to `CompanionBook.markSynced` once upstream has taken the outbox, so
     /// anything written here while the send was in flight stays pending.
-    func pendingSnapshot() async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
-                                             baseRevs: [String: Double])? {
+    /// `withholding`: keys held out of this send only (an expense the Mac
+    /// could not judge yet), measured at the baseline like a held one.
+    func pendingSnapshot(withholding: Set<String> = []) async throws -> (outbox: KhaytEngine.Outbox, book: [String: JSONValue],
+                                                                         baseRevs: [String: Double])? {
         try await healSyncNotes()
         guard let baseline = book.baseline() else { return nil }
         // Held for the owner (item 12): measured as the baseline has them, so
         // they are never sent and `markSynced` never moves past them.
         let mine = try book.read(), held = try ImportHold.read(book)
-        let local = ImportHold.sendable(mine, baseline: baseline, held: held)
+        let local = ImportHold.overlay(ImportHold.sendable(mine, baseline: baseline, held: held), from: baseline, keys: withholding)
         let outbox = try await Self.outbox(engine(), local: local, server: baseline)
         let revs = Self.baseRevs(of: outbox, baseline: baseline, held: try book.baseRevs())
         // A held key's note is kept: it is not sent, but it is still this
         // phone's edit, made from that rev.
         try book.writeBaseRevs(ImportHold.withHeldRevs(revs, noted: try book.baseRevs(),
-                                                   frozen: ImportHold.frozen(mine, held: held)))
+                                                   frozen: ImportHold.frozen(mine, held: held).union(withholding)))
         return (outbox, local, revs)
     }
 
@@ -897,6 +899,8 @@ actor BookReader {
         switch collection {
         case "printLog": named = [text("project") ?? text("title"), text("client")]
         case "clients": named = [text("name")]
+        // An expense has no name: what it was for, and its day.
+        case "expenses": named = [text("note") ?? text("category"), text("date")]
         default: named = [text("name") ?? text("title") ?? text("material")]
         }
         let parts = named.compactMap { $0 }.map { String($0.prefix(60)) }

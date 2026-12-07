@@ -1967,6 +1967,14 @@
 "exp.date.future" = "这个日期在未来。请选择收据的日期。";
 "expense.refused.future_date" = "这个日期在未来。请选择收据的日期。没有保存任何内容。";
 "expense.check_unreadable" = "此 iPhone 无法读取它保存的店铺副本来检查这笔支出。没有发送任何内容，你的支出仍在这里。";
+"expense.not_saved.filed_period" = "未保存：%1$@。增值税期间 %2$@ 已申报。";
+"expense.not_saved.filed" = "未保存：%@。其增值税期间已申报。";
+"expense.not_saved.bad_date" = "未保存：%@。其日期不是真实存在的日子。";
+"expense.not_saved.settings" = "未保存：%@。需要先检查 Mac 的设置。";
+"expense.not_saved.other" = "未保存：%@。Mac 拒绝了它。";
+"exp.receipt_ref" = "收据";
+"expense.not_saved.copy" = "复制详情";
+"expense.waiting_check.line" = "Mac 还无法检查它们。它们会留在此 iPhone 上，稍后再次发送。";
 "sync.other_shop_edits.title" = "这台 Mac 管理的是另一家店";
 "sync.other_shop_edits" = "此 iPhone 仍保存着上一家店的更改。它们不会发送到这里。请重新配对那家店的 Mac，或退出登录以删除它们。";
 "pair.sample.unsent_unknown" = "此 iPhone 无法统计未发送的更改。请先在设置中退出登录，再打开示例店铺。";

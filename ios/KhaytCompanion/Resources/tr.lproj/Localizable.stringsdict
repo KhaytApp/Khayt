@@ -434,6 +434,22 @@
 			<string>Bu iPhone’daki %d değişiklik teslim edilmedi. Atölyeyi değiştirmek bunları siler.</string>
 		</dict>
 	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 gider Mac’in kontrolünü bekliyor</string>
+			<key>other</key>
+			<string>%d gider Mac’in kontrolünü bekliyor</string>
+		</dict>
+	</dict>
 	<key>sync.pending</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
