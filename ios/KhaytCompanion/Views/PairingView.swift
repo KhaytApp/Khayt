@@ -90,6 +90,8 @@ struct PairingView: View {
                 if settings.host.isEmpty { settings.host = "192.168.1.42" }
                 shot.apply(step: &step, notPaired: &notPaired, olderMac: &olderMac, sample: &sampleCheck,
                            role: &sampleRole)
+                // `retired`: the Mac answered the PIN with "pairs by number only".
+                if shot == .retired { pinRetired = true; settings.markPairsByNumberOnly() }
             }
         }
         #endif
@@ -865,12 +867,12 @@ struct PairingView: View {
 /// The pairing-by-number screens with sample data (`-KhaytPairStep …`),
 /// DEBUG only, for comparing the built screens with the signed-off frames.
 enum PairShot: String {
-    case code, approved, viewer, denied, expired, busy, older
+    case code, approved, viewer, denied, expired, busy, older, retired
 
     func apply(step: inout PairingView.Step, notPaired: inout PairingView.NotPaired, olderMac: inout Bool,
                sample: inout String?, role: inout String?) {
         switch self {
-        case .code: step = .code; sample = "481207"
+        case .code, .retired: step = .code; sample = "481207"
         case .approved: step = .approved; role = "operator"
         case .viewer: step = .approved; role = "viewer"
         case .denied: step = .notPaired; notPaired = .denied

@@ -149,6 +149,14 @@ struct KhaytCompanionApp: App {
             default: api.heldForOwnerCount = 4
             }
         }
+        // `-KhaytPinOffer YES` (with the sample shop): a phone still on the
+        // PIN, its Mac pairing by number now: the offer strip (item 48 B).
+        if defaults.bool(forKey: "KhaytPinOffer") {
+            settings.isSampleShop = false
+            settings.host = "192.168.1.42"
+            settings.device = nil
+            settings.offerPairingByNumberOnce()
+        }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
         if let role = defaults.string(forKey: "KhaytRole"), DeviceRole.ladder.contains(role) {
