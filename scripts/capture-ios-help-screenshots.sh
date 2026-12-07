@@ -32,6 +32,9 @@ fresh_install() {
   xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl uninstall "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
   xcrun simctl install "$UDID" "$APP"
+  # The app lock off: a phone holding a real shop's book locks by default (AppLockRule), and the
+  # away strip is shot as one. A Bool from the launch line arrives as a string, so it is written here.
+  xcrun simctl spawn "$UDID" defaults write "$BUNDLE" khayt.lock.choice -bool NO
 }
 
 lang_flags() {
@@ -73,7 +76,8 @@ app_shot() { # lang slot flags...
 # The Lock Screen: the simulator's window (Device Hub in Xcode 27, Simulator before it) takes Cmd-L.
 simulator_app() {
   local dev; dev=$(xcode-select -p)
-  for a in "$dev/Applications/DeviceHub.app" "$dev/Applications/Simulator.app"; do
+  for a in "$dev/../Applications/DeviceHub.app" "$dev/Applications/DeviceHub.app" \
+           "$dev/Applications/Simulator.app"; do
     [ -d "$a" ] && { echo "$a"; return; }
   done
 }
@@ -81,7 +85,7 @@ simulator_app() {
 lock_shot() { # lang
   local lang=$1 slot=iphone-live-activity app name tries
   app=$(simulator_app)
-  [ -n "$app" ] || { note "$lang/$slot: no simulator app in $(xcode-select -p)/Applications"; return; }
+  [ -n "$app" ] || { note "$lang/$slot: no DeviceHub.app or Simulator.app under $(xcode-select -p)/.."; return; }
   name=$(defaults read "$app/Contents/Info" CFBundleName 2>/dev/null || basename "$app" .app)
   for tries in 1 2 3; do
     system_lang "$lang"
