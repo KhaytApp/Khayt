@@ -149,6 +149,16 @@ struct KhaytCompanionApp: App {
             default: api.heldForOwnerCount = 4
             }
         }
+        // `-KhaytPinOffer YES` (with the sample shop): a phone still on the
+        // PIN, its Mac pairing by number now: the offer strip (item 48 B).
+        if defaults.bool(forKey: "KhaytPinOffer") {
+            settings.isSampleShop = false
+            settings.host = "192.168.1.42"
+            settings.pin = "00000000"   // a made-up PIN: the strip is for phones still on one
+            settings.device = nil
+            settings.markPairsByNumberOnly()
+            settings.offerPairingByNumberOnce()
+        }
         // `-KhaytAwayShot N` (with the sample shop): the phone working from
         // its book, the Mac out of reach, N changes waiting (help: iphone-away).
         let away = defaults.integer(forKey: "KhaytAwayShot")

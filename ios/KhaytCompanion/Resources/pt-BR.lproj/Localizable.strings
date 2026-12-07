@@ -2010,3 +2010,12 @@
 "milestones.remove.warn" = "Uma proforma desta parte foi enviada em %@. O cliente ainda pode pagá-la. Remover mesmo assim?";
 "milestones.remove.confirm" = "Remover";
 "sync.notes_recovered" = "Este iPhone não conseguiu ler suas notas de sincronização, então suas alterações não enviadas (%d) aguardam a verificação do proprietário no Mac. Nada se perde.";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "Este Mac só pareia telefones por número. Confira se o número aqui é o mesmo do Mac.";
+"pair.by_number.title" = "Pareie este iPhone novamente por número";
+"pair.by_number.line" = "Este iPhone ainda entra no Mac com o PIN do proprietário. Pareado por número, ele ganha uma chave própria.";
+"pair.by_number.button" = "Parear por número";
+"pair.by_number.later" = "Agora não";
+"pair.not.other_mac.title" = "Não é o Mac que este iPhone conhece";
+"pair.not.other_mac.body" = "Este Mac pode ter sido configurado de novo. Para parear este iPhone com ele, primeiro saia em Ajustes. Sair remove a cópia do livro neste iPhone e as alterações que ele ainda não enviou.";

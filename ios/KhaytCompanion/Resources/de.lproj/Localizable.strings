@@ -2010,3 +2010,12 @@
 "milestones.remove.warn" = "Für diesen Teil wurde am %@ eine Proforma verschickt. Der Kunde zahlt sie vielleicht noch. Trotzdem entfernen?";
 "milestones.remove.confirm" = "Entfernen";
 "sync.notes_recovered" = "Dieses iPhone konnte seine Sync-Notizen nicht lesen. Deine nicht gesendeten Änderungen (%d) warten deshalb darauf, dass der Inhaber sie am Mac prüft. Es geht nichts verloren.";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "Dieser Mac koppelt Telefone nur per Zahl. Prüfe, ob die Zahl hier mit der auf dem Mac übereinstimmt.";
+"pair.by_number.title" = "Dieses iPhone per Zahl neu koppeln";
+"pair.by_number.line" = "Dieses iPhone meldet sich noch mit der Inhaber-PIN am Mac an. Per Zahl gekoppelt, bekommt es einen eigenen Schlüssel.";
+"pair.by_number.button" = "Per Zahl koppeln";
+"pair.by_number.later" = "Nicht jetzt";
+"pair.not.other_mac.title" = "Nicht der Mac, den dieses iPhone kennt";
+"pair.not.other_mac.body" = "Dieser Mac wurde vielleicht neu eingerichtet. Um dieses iPhone mit ihm zu koppeln, melde dich zuerst in den Einstellungen ab. Das Abmelden entfernt die Kopie des Buchs auf diesem iPhone und alle Änderungen, die es noch nicht gesendet hat.";

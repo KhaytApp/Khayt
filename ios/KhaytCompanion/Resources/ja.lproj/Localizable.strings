@@ -2010,3 +2010,12 @@
 "milestones.remove.warn" = "この分割のプロフォーマは %@ に送付済みです。顧客がまだ支払う可能性があります。それでも削除しますか？";
 "milestones.remove.confirm" = "削除";
 "sync.notes_recovered" = "この iPhone は同期メモを読み取れなかったため、未送信の変更（%d）はオーナーが Mac で確認するのを待っています。失われるものはありません。";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "このMacは番号でのみ電話をペアリングします。ここの番号がMacの番号と同じか確かめてください。";
+"pair.by_number.title" = "このiPhoneを番号でもう一度ペアリング";
+"pair.by_number.line" = "このiPhoneはまだオーナーPINでMacにサインインしています。番号でペアリングすると、専用の鍵を持てます。";
+"pair.by_number.button" = "番号でペアリング";
+"pair.by_number.later" = "今はしない";
+"pair.not.other_mac.title" = "このiPhoneが知っているMacではありません";
+"pair.not.other_mac.body" = "このMacは設定し直された可能性があります。このiPhoneとペアリングするには、先に設定でサインアウトしてください。サインアウトすると、このiPhoneにある帳簿のコピーと、まだ送信していない変更が削除されます。";

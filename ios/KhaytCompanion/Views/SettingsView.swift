@@ -622,6 +622,9 @@ struct SettingsMacPage: View {
     @State private var showConnection = false
     @State private var securing = false
     @State private var secureAnswer: String?
+    /// A Mac that pairs by number only (item 48 option B): securing this
+    /// phone is pairing it by number, never the PIN again.
+    @State private var securingByNumber = false
     @State private var confirmUnpair = false
     /// Edits on this phone the Mac does not have yet, counted as Sign out is
     /// tapped: signing out deletes them with the book (frame 330:22).
@@ -724,6 +727,7 @@ struct SettingsMacPage: View {
                 Text(secureAnswer).font(.khayt(12.5, relativeTo: .footnote)).foregroundStyle(KhaytDesign.note)
             }
             Button {
+                if settings.pairsByNumberOnly { securingByNumber = true; return }
                 Task {
                     securing = true
                     defer { securing = false }
@@ -732,6 +736,7 @@ struct SettingsMacPage: View {
                     case .closed: secureAnswer = L10n.tr("settings.secure.closed")
                     case .locked: secureAnswer = L10n.tr("pair.window_locked")
                     case .unsupported, .failed: secureAnswer = L10n.tr("settings.secure.failed")
+                    case .retired: securingByNumber = true
                     }
                 }
             } label: {
@@ -742,6 +747,12 @@ struct SettingsMacPage: View {
             .disabled(securing)
         }
         .padding(14).card().padding(.top, 10)
+        .sheet(isPresented: $securingByNumber) {
+            PairingView(onDone: {
+                securingByNumber = false
+                if settings.device != nil { secureAnswer = L10n.tr("settings.secure.done") }
+            })
+        }
     }
 
     private var unpairButton: some View {

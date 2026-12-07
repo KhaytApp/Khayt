@@ -2010,3 +2010,12 @@
 "milestones.remove.warn" = "Bu parça için %@ tarihinde proforma gönderildi. Müşteri yine de ödeyebilir. Yine de kaldırılsın mı?";
 "milestones.remove.confirm" = "Kaldır";
 "sync.notes_recovered" = "Bu iPhone eşzamanlama notlarını okuyamadı; bu yüzden gönderilmemiş değişiklikleriniz (%d) sahibinin Mac’te denetlemesini bekliyor. Hiçbir şey kaybolmaz.";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "Bu Mac telefonları yalnızca sayıyla eşleştirir. Buradaki sayının Mac’tekiyle aynı olduğunu kontrol edin.";
+"pair.by_number.title" = "Bu telefonu sayıyla yeniden eşleştirin";
+"pair.by_number.line" = "Bu telefon Mac’e hâlâ sahip PIN’iyle giriyor. Sayıyla eşleşince kendine ait bir anahtarı olur.";
+"pair.by_number.button" = "Sayıyla eşleştir";
+"pair.by_number.later" = "Şimdi değil";
+"pair.not.other_mac.title" = "Bu telefonun tanıdığı Mac değil";
+"pair.not.other_mac.body" = "Bu Mac yeniden kurulmuş olabilir. Bu telefonu onunla eşleştirmek için önce Ayarlar’dan çıkış yapın. Çıkış yapmak, bu telefondaki defter kopyasını ve henüz gönderilmemiş değişiklikleri siler.";

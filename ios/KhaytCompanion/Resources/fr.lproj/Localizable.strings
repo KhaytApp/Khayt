@@ -2010,3 +2010,12 @@
 "milestones.remove.warn" = "Une proforma pour cette part est partie le %@. Le client peut encore la payer. La retirer quand même ?";
 "milestones.remove.confirm" = "Retirer";
 "sync.notes_recovered" = "Cet iPhone n’a pas pu lire ses notes de synchronisation : vos modifications non envoyées (%d) attendent que le propriétaire les vérifie sur le Mac. Rien n’est perdu.";
+
+/* Phones pair by number only (item 48 option B) */
+"pair.retired" = "Ce Mac n’associe les téléphones que par nombre. Vérifiez que le nombre ici correspond à celui du Mac.";
+"pair.by_number.title" = "Associer de nouveau cet iPhone par nombre";
+"pair.by_number.line" = "Cet iPhone se connecte encore au Mac avec le code PIN du propriétaire. Associé par nombre, il obtient sa propre clé.";
+"pair.by_number.button" = "Associer par nombre";
+"pair.by_number.later" = "Plus tard";
+"pair.not.other_mac.title" = "Ce n’est pas le Mac que connaît cet iPhone";
+"pair.not.other_mac.body" = "Ce Mac a peut-être été configuré à nouveau. Pour y associer cet iPhone, déconnectez-vous d’abord dans Réglages. La déconnexion supprime la copie du registre sur cet iPhone et les modifications qu’il n’a pas encore envoyées.";
