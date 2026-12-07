@@ -1,0 +1,1 @@
+- iPhone: when the Mac refuses an expense because its VAT period is filed, its date isn't a real day or its settings were lost, the phone undoes that one change, names it with the reason, and sends the rest.

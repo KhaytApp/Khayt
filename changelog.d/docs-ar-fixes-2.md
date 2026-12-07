@@ -1,0 +1,2 @@
+- Arabic invoices: a line's detail reads the right way round ("4 hrs · 120 g"), and the English labels under the column headings sit under their own columns.
+- Arabic VAT summary: says «ضريبة القيمة المضافة» instead of "VAT" when the shop uses the default tax name; a tax name you typed yourself is shown as you typed it.

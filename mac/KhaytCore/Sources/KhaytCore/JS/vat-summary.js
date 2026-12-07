@@ -79,7 +79,9 @@
       expensesWithVat: 0, expensesWithoutVat: 0,
       adjustment: 0, salesAdjustment: 0, adjustments: 0,
     };
-    if (!rates.length) return empty;
+    // Not "no rates today, so nothing": a shop that has deregistered still collected the VAT on the
+    // invoices it issued while registered (#3120 re-review N2), and the rows carry each job's own tax.
+    // Empty only when today charges nothing AND the rows hold no tax.
 
     let sales = 0, output = 0, input = 0, adjustment = 0, salesAdjustment = 0, adjustments = 0;
     for (const r of Array.isArray(rows) ? rows : []) {
@@ -97,6 +99,7 @@
       salesAdjustment += +r.salesAdjustment || 0;
       adjustments += +r.adjustments || 0;
     }
+    if (!rates.length && !round2(output) && !round2(adjustment)) return empty;
     let withVat = 0, without = 0;
     for (const e of Array.isArray(c.expenses) ? c.expenses : []) {
       if (!e || !(+e.amount > 0) || !inSpan(e.date, c.range)) continue;

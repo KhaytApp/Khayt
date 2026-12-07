@@ -1967,6 +1967,14 @@
 "exp.date.future" = "Esta data está no futuro. Escolha a data do recibo.";
 "expense.refused.future_date" = "Esta data está no futuro. Escolha a data do recibo. Nada foi salvo.";
 "expense.check_unreadable" = "Este iPhone não conseguiu ler sua cópia da oficina para conferir esta despesa. Nada foi enviado, e sua despesa continua aqui.";
+"expense.not_saved.filed_period" = "Não salvo: %1$@. O período de IVA %2$@ já foi declarado.";
+"expense.not_saved.filed" = "Não salvo: %@. O período de IVA já foi declarado.";
+"expense.not_saved.bad_date" = "Não salvo: %@. A data não é um dia real.";
+"expense.not_saved.settings" = "Não salvo: %@. Os ajustes do Mac precisam ser conferidos primeiro.";
+"expense.not_saved.other" = "Não salvo: %@. O Mac recusou.";
+"exp.receipt_ref" = "Recibo";
+"expense.not_saved.copy" = "Copiar detalhes";
+"expense.waiting_check.line" = "O Mac ainda não conseguiu conferi-las. Elas ficam neste iPhone e vão de novo depois.";
 "sync.other_shop_edits.title" = "Este Mac guarda outra oficina";
 "sync.other_shop_edits" = "Este iPhone ainda guarda alterações da última oficina. Elas não são enviadas para cá. Pareie de novo o Mac daquela oficina, ou saia para apagá-las.";
 "pair.sample.unsent_unknown" = "Este iPhone não conseguiu contar suas alterações não enviadas. Saia primeiro, nos Ajustes, para abrir a oficina de exemplo.";
@@ -2010,6 +2018,7 @@
 "milestones.remove.warn" = "Uma proforma desta parte foi enviada em %@. O cliente ainda pode pagá-la. Remover mesmo assim?";
 "milestones.remove.confirm" = "Remover";
 "sync.notes_recovered" = "Este iPhone não conseguiu ler suas notas de sincronização, então suas alterações não enviadas (%d) aguardam a verificação do proprietário no Mac. Nada se perde.";
+"sync.busy" = "Este iPhone ainda estava salvando uma alteração enquanto sincronizava. Nada se perde: ele tenta de novo na próxima sincronização.";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "Este Mac só pareia telefones por número. Confira se o número aqui é o mesmo do Mac.";

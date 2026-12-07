@@ -183,6 +183,80 @@ final class ImportHoldTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: ImportHold.url(book).path))
     }
 
+    /// Release review Dec 7, 3b: signed in to Khayt Cloud too, the decision
+    /// still clears over the MAC's copy. The settle runs before any cloud
+    /// round (and with none at all from `handOverToOwner` and
+    /// `refreshPendingCount`), and the cloud has the owner's taken edit only
+    /// after the Mac's next merge, so the baseline here is from before the
+    /// owner applied it. Clearing over that showed the edit undone.
+    func testADecisionClearsOverTheMacsCopyEvenWhenSignedInToTheCloud() async throws {
+        try phoneWithEdits()
+        let api = client()
+        let id = try await handedOver(api)
+        var key = Data(count: 32)
+        _ = key.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
+        api.setCloudForTesting(CloudSession(url: "https://cloud.test", shopId: "shop_1", token: "tok",
+                                            dek: key, role: "manager", seenRev: nil))
+        defer { api.setCloudForTesting(nil) }
+        // Laila came through the cloud (in the book and the baseline at rev 3);
+        // the Mac has not merged it yet (#3128 review): it must not go back.
+        let laila = Self.person("C-9", "Laila", notes: "from the cloud", rev: 3)
+        func adding(_ store: [String: JSONValue]) -> [String: JSONValue] {
+            var out = store
+            if case .array(let rows)? = store["clients"] { out["clients"] = .array(rows + [laila]) }
+            return out
+        }
+        _ = try book.swap(from: try book.read(), to: adding(try book.read()))
+        try book.replaceBaseline(with: adding(try XCTUnwrap(book.baseline())))
+        try macHolds([Self.person("C-1", "Sara", notes: "phone", rev: 2),
+                      Self.person("C-2", "Omar", notes: "blue", rev: 1),
+                      Self.person("C-9", "Laila", notes: "older", rev: 2)])
+        OwnerMac.decision = #"{"status":"decided","taken":["clients:C-1"],"declined":["clients:C-2"],"stale":[],"couldNotApply":[],"decidedAt":"2026-12-05T12:00:00.000Z"}"#
+        await api.settleWithOwner()
+        XCTAssertEqual(try notes("C-1"), .string("phone"), "taken: shown as the Mac now has it, not undone")
+        XCTAssertEqual(try notes("C-2"), .string("blue"), "declined: the Mac's copy")
+        XCTAssertEqual(try notes("C-9"), .string("from the cloud"), "not decided: the cloud's newer copy stands")
+        XCTAssertEqual(ImportHold.row(try XCTUnwrap(book.baseline()), "clients/C-9")?["rev"], .number(3),
+                       "and the baseline keeps it, so the next edit starts from rev 3")
+        XCTAssertEqual(OwnerMac.deletes, [id])
+    }
+
+    /// #3128 re-review (a): a decided key edited AGAIN on the phone keeps its
+    /// baseline, so the new edit stays above it and pending, never silently
+    /// lost. (d): a delete the Mac took is taken, so the row does not come
+    /// back. A key the cloud has newer than the Mac keeps the cloud's.
+    func testTakeMacRowsOnlyForKeysStillAsHandedOverAndTakesDeletes() throws {
+        let tomb: JSONValue = .object(["collection": .string("clients"), "id": .string("C-5"), "deletedAt": .string("2026-12-05T11:00:00.000Z")])
+        let baseline: [String: JSONValue] = ["settings": .object([:]),
+            "clients": .array([Self.person("C-1", "Sara", notes: "blue", rev: 1),
+                               Self.person("C-5", "Huda", notes: "x", rev: 1),
+                               Self.person("C-7", "Nora", notes: "cloud", rev: 5)]),
+            "tombstones": .array([])]
+        let handed1 = Self.person("C-1", "Sara", notes: "phone", rev: 2)
+        let handed7 = Self.person("C-7", "Nora", notes: "phone", rev: 4)
+        var local = baseline
+        local["clients"] = .array([handed1, handed7])
+        local["tombstones"] = .array([tomb])
+        let digests = ["clients/C-1": ImportOnce.fingerprint(try XCTUnwrap(ImportHold.row(local, "clients/C-1"))),
+                       "clients/C-5": ImportHold.tombstoneDigest,
+                       "clients/C-7": ImportOnce.fingerprint(try XCTUnwrap(ImportHold.row(local, "clients/C-7")))]
+        // C-1 edited again since it was handed over.
+        local["clients"] = .array([Self.person("C-1", "Sara", notes: "phone again", rev: 3), handed7])
+        try book.replace(with: baseline, scope: nil)
+        _ = try book.swap(from: try book.read(), to: local)
+        try book.replaceBaseline(with: baseline)
+        let mac: [String: JSONValue] = ["settings": .object([:]),
+            "clients": .array([Self.person("C-1", "Sara", notes: "owner later", rev: 3),
+                               Self.person("C-7", "Nora", notes: "mac", rev: 4)]),
+            "tombstones": .array([tomb])]
+        try client().takeMacRows(mac, keys: ["clients/C-1", "clients/C-5", "clients/C-7"], handedOver: digests, into: book)
+        let after = try XCTUnwrap(book.baseline())
+        XCTAssertEqual(ImportHold.row(after, "clients/C-1")?["notes"], .string("blue"), "(a) edited again: its baseline stays")
+        XCTAssertNil(ImportHold.row(after, "clients/C-5"), "(d) the Mac's delete is taken")
+        XCTAssertEqual(ImportHold.digest(after, "clients/C-5"), ImportHold.tombstoneDigest)
+        XCTAssertEqual(ImportHold.row(after, "clients/C-7")?["notes"], .string("cloud"), "the cloud's newer copy stands")
+    }
+
     /// couldNotApply: the owner ticked it and the Mac's own rule refused it.
     /// Cleared like the rest (design §2.4; the Mac keeps this phone's copy as
     /// a sync loss the owner has seen), and NOT sent again: the same rule
@@ -549,6 +623,35 @@ final class ImportHoldTests: XCTestCase {
         await api.refreshPendingCount()
         XCTAssertEqual(api.pendingCount, 0)
         XCTAssertEqual(api.waitingForTheMac, 0)
+    }
+
+    /// Release review Dec 7, 3a: if a write keeps landing first and the
+    /// cloud's copy can't be put back, nothing is said lost and nothing
+    /// moves. The edit, its note (rev 5, still stale) and the baseline stay,
+    /// so the next round judges it again and it never goes up over the newer
+    /// copy.
+    func testACloudOnlyPhoneThatCannotPutTheCloudsCopyBackSaysNothingAndKeepsTheNote() async throws {
+        let (api, cloud) = try staleAndFreshPhone(macPaired: false)
+        defer { api.setCloudForTesting(nil); CompanionBook.swapLosesForTesting = nil }
+        // Every swap that would put the cloud's copy of Sara back loses.
+        CompanionBook.swapLosesForTesting = { next in
+            guard case .array(let rows)? = next["clients"] else { return false }
+            return rows.contains { if case .object(let o) = $0 { return o["id"] == .string("C-1") && o["notes"] == .string("paid on the Mac") }; return false }
+        }
+        let first = await api.syncThroughCloud()
+        XCTAssertNil(first, "the round stopped (busy)")
+        XCTAssertNotNil(api.cloudProblem, "and says so")
+        XCTAssertEqual(pushedBodies(cloud), 0, "nothing went up this round")
+        XCTAssertEqual(api.notKeptNames, [], "not said lost: it is still here")
+        XCTAssertEqual(try notes("C-1"), .string("phone"))
+        XCTAssertEqual(try book.baseRevs()["clients/C-1"], 5, "its note is kept, so it is still seen stale")
+
+        // The next round can put it back: then it is said, as before.
+        CompanionBook.swapLosesForTesting = nil
+        let outcome = await api.syncThroughCloud()
+        XCTAssertEqual(outcome, .sent(count: 1, rev: 2))
+        XCTAssertEqual(try notes("C-1"), .string("paid on the Mac"))
+        XCTAssertEqual(api.notKeptNames, ["Sara"])
     }
 
     /// Fable review #3: markSynced reads the hold fail-closed.

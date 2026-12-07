@@ -114,8 +114,9 @@ struct CompanionBook {
                 return "This phone has not been given the shop's book yet. Pair with the Mac, "
                      + "which is what fills it the first time."
             case .busy:
-                return "The book was being changed on this phone while changes arrived. "
-                     + "They will be folded in on the next sync."
+                // Both ways: changes arriving, and this phone's own going out
+                // (#3127). In the person's language (review of #3127).
+                return L10n.tr("sync.busy")
             case .baseRevsUnreadable:
                 return "This phone cannot read its notes of what each unsent change was made from, "
                      + "so nothing is sent or folded until it can. Your changes are still here."
@@ -456,6 +457,10 @@ struct CompanionBook {
     /// And it passes `recordingDeletes: false`, as the Mac's own folds do: what
     /// a merge removes, it removes because of a tombstone it already carries.
     func swap(from expected: [String: JSONValue], to next: [String: JSONValue]) throws -> Bool {
+        #if DEBUG
+        // Tests: this swap loses, as to a write that keeps landing first.
+        if Self.swapLosesForTesting?(next) == true { return false }
+        #endif
         var current = true
         try storeUpdate(recordingDeletes: false) { root in
             guard root == expected else { current = false; return }
@@ -464,6 +469,10 @@ struct CompanionBook {
         if current { writeAlertIndex(next) }
         return current
     }
+
+    #if DEBUG
+    nonisolated(unsafe) static var swapLosesForTesting: (([String: JSONValue]) -> Bool)?
+    #endif
 
     /// Record which part of the shop this book holds — after a swap that
     /// changed which part that is.

@@ -44,7 +44,7 @@ test('(1) the VAT summary in Arabic: right to left, Arabic words, the figures un
 
 test('(1) every summary string in all nine languages, each with the placeholders its English has', () => {
   const keys = Object.keys(locale('en')).filter((k) => k.startsWith('vatr.'));
-  assert.equal(keys.length, 18);
+  assert.equal(keys.length, 19);
   for (const lang of ['ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = locale(lang), E = locale('en');
     for (const k of keys) {
@@ -80,4 +80,34 @@ test('(4)(5) Arabic: Back points back; a credit note reverses the invoice', () =
   const ar = locale('ar');
   assert.equal(ar['wiz.back'], '→ رجوع');
   assert.equal(ar['cn.reversal_of'], 'عكس الفاتورة');
+});
+
+// The second pass (Dev Hub, Dec 7), from help-screenshot run 47706416674.
+test('(a) every part of an invoice line\'s detail is isolated, so "4 hrs" stays "4 hrs" in Arabic', () => {
+  const doc = read('lib/invoice-document.js');
+  assert.match(doc, /\]\.filter\(Boolean\)\.map\(\(bit\) => isolate\(bit, escapeHtml\)\)\.join\(' · '\);/);
+  assert.match(doc, /<div class="meta">\$\{meta\}<\/div>/, 'escaped once, part by part, not again');
+  assert.match(read('test/fixtures/invoices/paid-with-bank.html'), /<div class="meta"><bdi>[^<]+<\/bdi> · <bdi>/);
+});
+
+test('(b) a column\'s second-language label sits where its header does, in both directions and all three copies', () => {
+  for (const f of ['renderer/invoice.css', 'ios/KhaytCompanion/Resources/invoice.css', 'mac/KhaytCore/Sources/KhaytApp/Resources/invoice.css']) {
+    const css = read(f);
+    for (const rule of ['.inv[dir="rtl"] table.lines thead th .sub { text-align: right; }',
+      '.inv[dir="ltr"] table.lines thead th .sub { text-align: left; }',
+      '.inv table.lines thead th:nth-child(2) .sub { text-align: center; }',
+      '.inv[dir="rtl"] table.lines thead th.th-amount .sub { text-align: left; }',
+      '.inv[dir="ltr"] table.lines thead th.th-amount .sub { text-align: right; }']) assert.ok(css.includes(rule), `${f}: ${rule}`);
+    // The centre rule comes after the direction rules (same specificity), so it wins for the quantity.
+    assert.ok(css.indexOf('th:nth-child(2) .sub') > css.indexOf('.inv[dir="ltr"] table.lines thead th .sub'), f);
+  }
+});
+
+test('(c) the VAT summary in Arabic says ضريبة القيمة المضافة for the default name, and a typed name as typed', () => {
+  const ar = { shopName: 'ورشة', periodTitle: '2026', currencySymbol: 'SAR', t: tFor(locale('ar')), lang: 'ar', dir: 'rtl' };
+  const html = VR.html(boxes, ar);
+  assert.match(html, /صافي ضريبة القيمة المضافة المستحقة/);
+  assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ''), /\bVAT\b/, 'no Latin VAT left in the Arabic summary');
+  assert.match(VR.html(Object.assign({}, boxes, { taxName: 'GST' }), ar), /صافي GST المستحقة/, 'a custom name is kept');
+  assert.match(VR.html(boxes, Object.assign({}, ar, { t: tFor(locale('en')), lang: 'en', dir: 'ltr' })), /Net VAT payable/);
 });

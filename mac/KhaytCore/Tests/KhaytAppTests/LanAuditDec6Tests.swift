@@ -80,9 +80,9 @@ struct LanAuditDec6Tests {
         let source = MenuCoverageTests.source("LanServer.swift")
         #expect(source.contains("if LanServer.waitingFromIntake(list) >= LanServer.maxWaitingFromIntake { throw LanServer.IntakeFull() }"))
         #expect(source.contains("catch is IntakeFull {\n            return .open(503"))
-        #expect(source.contains("if sessions.count >= Self.maxIntakeSessions {"))
+        #expect(source.contains("if out.count >= maxIntakeSessions {"), "the global cap, in makingRoom")
         #expect(LanServer.maxSessionsPerVisitor == 20)
-        #expect(source.contains("if mine.count >= Self.maxSessionsPerVisitor,"))
+        #expect(source.contains("sessions = Self.makingRoom(sessions, for: ip)"))
     }
 
     // MARK: - 5 · a sniffed device id stops getting large heads
@@ -180,5 +180,51 @@ struct LanAuditDec6Tests {
         #expect(source.components(separatedBy: "let signingKey = secret.isEmpty ? Self.launchKey : secret").count == 3,
                 "both webhooks sign under the launch key when unset, so timing says nothing")
         #expect(LanServer.launchKey.count == 64)
+    }
+
+    // MARK: - #105 · sessions per full address; loopback by the global cap only
+
+    typealias Sessions = [String: (created: Date, ip: String)]
+    static func sessions(_ ips: [String], from start: Int = 0) -> Sessions {
+        var out: Sessions = [:]
+        for (i, ip) in ips.enumerated() {
+            out["s\(start + i)"] = (created: Date(timeIntervalSince1970: TimeInterval(1_000 + start + i)), ip: ip)
+        }
+        return out
+    }
+
+    @Test("every phone on the Wi-Fi is its own visitor: one link-local device filling its 20 evicts only its own")
+    func linkLocalPhonesAreSeparate() {
+        let others = Self.sessions((1...10).map { "fe80::\($0)%en0" })
+        let mine = Self.sessions(Array(repeating: "fe80::99%en0", count: 20), from: 100)
+        let all = others.merging(mine) { a, _ in a }
+        let next = LanServer.makingRoom(all, for: "fe80::99%en0", onLink: [])
+        #expect(next.count == all.count - 1, "its own oldest went")
+        #expect(next["s100"] == nil)
+        for k in others.keys { #expect(next[k] != nil, "another phone's session is kept") }
+        // A different phone on the same /64 is not held to the first one's 20.
+        let other = LanServer.makingRoom(all, for: "fe80::5%en0", onLink: [])
+        #expect(other.count == all.count, "nothing evicted for a phone with one session")
+    }
+
+    @Test("customers through a tunnel on this Mac (loopback) have no per-visitor cap; the global cap still bounds them")
+    func loopbackIsNotOneVisitor() {
+        #expect(LanServer.isLoopback("127.0.0.1") && LanServer.isLoopback("::1") && LanServer.isLoopback("::ffff:127.0.0.1"))
+        #expect(!LanServer.isLoopback("192.168.1.5") && !LanServer.isLoopback("fe80::1"))
+        let tunnel = Self.sessions(Array(repeating: "127.0.0.1", count: 60))
+        #expect(LanServer.makingRoom(tunnel, for: "127.0.0.1", onLink: []).count == 60, "sixty customers, none evicted")
+        let full = Self.sessions(Array(repeating: "127.0.0.1", count: LanServer.maxIntakeSessions))
+        #expect(LanServer.makingRoom(full, for: "127.0.0.1", onLink: []).count == LanServer.maxIntakeSessions - 1)
+    }
+
+    @Test("at the global cap, the /64 holding the most loses its oldest: a stranger minting addresses fills only its own prefix")
+    func globalCapEvictsTheBiggestPrefix() {
+        let stranger = Self.sessions((1...(LanServer.maxIntakeSessions - 5)).map { "2001:db8:9:9::\(String($0, radix: 16))" })
+        let phones = Self.sessions((1...5).map { "192.168.1.\($0)" }, from: 10_000)
+        let all = stranger.merging(phones) { a, _ in a }
+        #expect(all.count == LanServer.maxIntakeSessions)
+        let next = LanServer.makingRoom(all, for: "192.168.1.200", onLink: [])
+        #expect(next.count == LanServer.maxIntakeSessions - 1)
+        for k in phones.keys { #expect(next[k] != nil, "the shop's own customers are kept") }
     }
 }

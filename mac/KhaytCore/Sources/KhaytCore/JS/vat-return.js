@@ -70,8 +70,14 @@ function boxes(orders, expenses, opts) {
   for (const o of periodOrders) {
     const gross = revenueOf(o);
     if (!gross) continue;
-    if (vatRegistered) {
-      const t = Tax.computeTax(gross, taxProfile);
+    // Each job in the tax its invoice was ISSUED with (lib/tax.js profileForOrder, #3120): a job
+    // invoiced at 15% is a 15% line in the return after the shop moved to 20%. A job with no stamp
+    // reads today's tax, as every job did before.
+    const orderProfile = typeof Tax.profileForOrder === 'function' ? Tax.profileForOrder(o, settings) : taxProfile;
+    // Gated on the JOB's tax, not on today's registration (#3120 re-review N2): a shop that has
+    // deregistered still owes the VAT on the invoices it issued while registered.
+    if (orderProfile.rates.length) {
+      const t = Tax.computeTax(gross, orderProfile);
       box1 += t.subtotal;
       box3 += t.taxTotal;
     } else {
@@ -83,7 +89,7 @@ function boxes(orders, expenses, opts) {
 
   // A FILED RETURN IS NOT REWRITTEN (lib/vat-periods.js).
   let adjSales = 0, adjVat = 0;
-  if (vatRegistered && typeof Pnl.vatCorrections === 'function') {
+  if (typeof Pnl.vatCorrections === 'function') {
     const corrections = Pnl.vatCorrections(orders, {
       settings, clients: o2.clients || [], currencies: o2.currencies,
     });
@@ -176,6 +182,11 @@ function html(b, opts) {
  * the language does not have falls back to its English.
  */
 function localisedHtml(b, o2) {
+  const tr0 = (key, en) => {
+    let v = '';
+    try { v = o2.t('vatr.' + key); } catch (e) { v = ''; }
+    return (!v || v === 'vatr.' + key) ? en : v;
+  };
   const tr = (key, en, vars) => {
     let v = '';
     try { v = o2.t('vatr.' + key, vars); } catch (e) { v = ''; }
@@ -185,7 +196,9 @@ function localisedHtml(b, o2) {
   // A date isolated from the text around it (FSI … PDI): in Arabic a bare 2026-12-31 after a word showed
   // as 31-12-2026 (the help capture, Dec 7). Marks, not <bdi>, because tr escapes what it returns.
   const iso = (d) => '\u2068' + String(d == null ? '' : d) + '\u2069';
-  const taxName = b.taxName;
+  // The default name is translated (vatr.tax_default; Arabic «ضريبة القيمة المضافة», Dev Hub Dec 7);
+  // a tax name the shop typed itself is shown as typed.
+  const taxName = b.taxName === 'VAT' ? tr0('tax_default', 'VAT') : b.taxName;
   const tax = { tax: taxName };
   const rtl = o2.dir === 'rtl';
   const boxNo = (n) => (b.isSaudiForm ? tr('box_n', 'Box {n}', { n }) : '');

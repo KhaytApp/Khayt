@@ -4651,6 +4651,44 @@ function canSignOutPhones() {
   return typeof operatorCan !== 'function' || operatorCan('settings', 'edit');
 }
 
+/**
+ * Settings → LAN: the phones still sending the owner's PIN on every request (item 67; Figma 256:151,
+ * mirroring the Mac's page 40). Shown only while there is a date and a phone seen doing it: during the
+ * seven days, "pair again by number by {date}"; after it, "refused since {date}". Main keeps the list
+ * (lib/lan-server.js hub:lan-pin-phones); a phone sends no name, so each is its address and build.
+ */
+async function renderLanPinPhones() {
+  const box = document.getElementById('lanPinPhones');
+  if (!box) return;
+  const res = await window.hubAPI?.lanPinPhones?.().catch(() => null);
+  const phones = (res && Array.isArray(res.phones)) ? res.phones : [];
+  if (!res || !res.pairBy || !phones.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const day = (iso) => { try { return new Date(iso).toLocaleDateString(localeTag(), { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return iso; } };
+  const when = (iso) => { try { return new Date(iso).toLocaleString(localeTag(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; } };
+  const after = Date.now() >= Date.parse(res.pairBy);
+  const date = day(res.pairBy);
+  box.innerHTML = `
+    <label>${escapeHtml(t('lan.pinphones_head'))}</label>
+    <div role="status" style="background:color-mix(in srgb, var(--warning, #d97706) 14%, transparent);color:var(--warning-text, #92400e);border-radius:8px;padding:10px 12px;margin:6px 0 8px;font-size:12.5px;">
+      <b>${escapeHtml(t(after ? 'lan.pinphones_since' : 'lan.pinphones_by', { date }))}</b>
+      <div style="margin-top:3px;">${escapeHtml(t(after ? 'lan.pinphones_since_body' : 'lan.pinphones_by_body'))}</div>
+    </div>
+    ${phones.map((ph) => `
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13px;padding:4px 0;">
+        <span dir="ltr" style="font-variant-numeric:tabular-nums;">${escapeHtml(ph.address)}</span>
+        ${ph.build ? `<span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_build', { build: ph.build }))}</span>` : ''}
+        <span style="color:var(--text-muted);">${escapeHtml(t('lan.pinphones_seen', { when: when(ph.lastSeen) }))}</span>
+      </div>`).join('')}
+    <div style="font-size:11.5px;color:var(--text-muted);margin:6px 0 8px;">${escapeHtml(t('lan.pinphones_how'))}</div>
+    <button type="button" class="btn primary small" id="btnPinPhonesPair">${escapeHtml(t('pp.pair_btn'))}…</button>`;
+  box.hidden = false;
+  box.querySelector('#btnPinPhonesPair')?.addEventListener('click', () => {
+    if (window.KhaytPhonePairing && typeof window.KhaytPhonePairing.openDialog === 'function') {
+      window.KhaytPhonePairing.openDialog(() => { renderLanPairedPhones(); renderLanPinPhones(); });
+    }
+  });
+}
+
 async function renderLanPairedPhones() {
   const box = document.getElementById('lanPairedPhones');
   if (!box) return;
@@ -4814,6 +4852,7 @@ function renderLanApiSettings() {
       <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${escapeHtml(t('lan.phones_hint'))}</div>
       ${global.KhaytConnectHelp ? `<div style="margin-top:6px;">${global.KhaytConnectHelp.linkHtml('phone')}</div>` : ''}
     </div>
+    <div id="lanPinPhones" style="margin:12px 0;" hidden></div>
     <div id="lanWebhookSection" style="display:${lan.enabled && lan.webhookToken ? 'block' : 'none'};margin:10px 0;">
       <label data-i18n="lan.printer_webhook">Printer Webhook URL</label>
       <button type="button" style="font-size:11px;color:var(--text-muted);padding:8px 10px;background:var(--bg-elev);border:none;border-radius:var(--radius);word-break:break-all;cursor:pointer;text-align:start;width:100%;" id="webhookUrlDisplay" data-i18n-title="lan.click_to_copy" data-i18n-aria="lan.click_to_copy" title="Click to copy" aria-label="Click to copy">—</button>
@@ -4877,6 +4916,7 @@ function renderLanApiSettings() {
   el.querySelector('#lan_iq_filament')?.dispatchEvent(new Event('change'));
   el.querySelector('#btnStartLan')?.addEventListener('click', startLanServer);
   renderLanPairedPhones();
+  renderLanPinPhones();
   el.querySelector('#lanPairedPhones')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-sign-out]');
     if (!btn || !canSignOutPhones()) return;

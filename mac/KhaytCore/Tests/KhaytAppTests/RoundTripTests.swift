@@ -738,6 +738,7 @@ struct RoundTripTests {
         "saveLibrarySearch": "writes only settings.librarySavedSearches, inside the write chain, as LibrarySavedSearch.encode of the list read back leniently; every other settings key goes back as read, and LibraryEditPerfTests.savedSearchWritePath proves bizEn survives",
         "editFiles": "a library edit hands one closure per field the shop changed; it never re-encodes a record",
         "saveSeen": "the LAN server's replay list, a file of its own; not a record in the book",
+        "savePinPhones": "never writes the book: the owner's list of phones still on the PIN (item 67), JSON in this Mac's UserDefaults; PinPhoneGraceServerTests.listSurvivesRelaunch round-trips it",
         "saveLedger": "never writes the book: Spotlight's ledger of what this Mac's index holds, a cache file of its own; SpotlightLedgerTests covers it against a fake index",
         "saveConnectorSettings": "writes only entry.config of one connector through lib/plugin-host.js withConfig (declared keys, type-checked); ConnectorSettingsFormTests proves the rest of the entry and other connectors are untouched",
         "saveConnectorFields": "writes only a connector's own values under record.plugins, through lib/plugin-host.js withFieldValues; ConnectorActionTests.reply proves only declared fields land and the rev goes up",

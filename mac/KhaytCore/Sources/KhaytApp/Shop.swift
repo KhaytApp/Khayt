@@ -2342,6 +2342,11 @@ final class Shop {
     /// with Pair a phone; does nothing until the Mac has code pairing on.
     /// `var` only so a test can stand an enabled one here.
     var lanPhonePairing = LanConnectorPairing(flavor: .phone)
+    /// Phones seen sending the owner PIN on every request (item 67), newest first.
+    var lanPinPhones: [PinPhone] = []
+    /// `settings.lanApi.pinPhonesUntil` as stamped at the last LAN start; what
+    /// the server and Settings ▸ Online use (#3106 review 3).
+    var pinPhonesStamp: String?
     /// Slicer plugins paired with this Mac (`Shop+ConnectedApps`), as last read.
     var connectedApps: [LanDevices.Listed] = []
     /// What each polled printer needs from a person (`KhaytEngine.printerNeeds`),

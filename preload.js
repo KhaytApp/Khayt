@@ -459,6 +459,8 @@ const hubAPI = {
   startLanServer: (config) => ipcRenderer.invoke('hub:start-lan-server', config),
   stopLanServer:  ()       => ipcRenderer.invoke('hub:stop-lan-server'),
   getLanUrl:      ()       => ipcRenderer.invoke('hub:get-lan-url'),
+  // Phones still on the PIN, and the date they must pair by number by (item 67; lib/lan-server.js).
+  lanPinPhones:   ()       => ipcRenderer.invoke('hub:lan-pin-phones'),
   // { set, short, min } for the saved printer webhook token; never the token (lib/lan-server.js).
   lanWebhookTokenState: () => ipcRenderer.invoke('hub:lan-webhook-token-state'),
   // 32 random characters made in main (crypto.randomBytes), never in the window.

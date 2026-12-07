@@ -127,7 +127,7 @@ function appendStackedModal(innerHtml, { zIndex = 10050 } = {}) {
   return overlay;
 }
 
-function confirmModal(message, { okText, cancelText, danger = false, title } = {}) {
+function confirmModal(message, { okText, cancelText, danger = false, title, focusCancel = false } = {}) {
   return new Promise(resolve => {
     const mount = $('#modalMount');
     const overlay = document.createElement('div');
@@ -152,6 +152,9 @@ function confirmModal(message, { okText, cancelText, danger = false, title } = {
     // confirm). Left on the button underneath, a second Enter pressed that
     // button again and stacked a second confirm (double-submit audit, Nov 30).
     if (dialog) { dialog.setAttribute('tabindex', '-1'); try { dialog.focus(); } catch (_) { /* ignore */ } }
+    // `focusCancel`: Cancel is the DEFAULT button, so Enter (or Space) keeps things as they were — for
+    // a question whose "yes" may lose money (a milestone whose proforma went out, #3096).
+    if (focusCancel) { try { overlay.querySelector('[data-act="cancel"]').focus(); } catch (_) { /* ignore */ } }
     let answered = false;
     const cleanup = (val) => {
       if (answered) return;   // one answer: a double click on OK resolves once

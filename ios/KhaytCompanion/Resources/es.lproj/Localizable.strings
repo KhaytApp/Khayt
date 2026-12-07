@@ -1967,6 +1967,14 @@
 "exp.date.future" = "Esta fecha está en el futuro. Elige la fecha del recibo.";
 "expense.refused.future_date" = "Esta fecha está en el futuro. Elige la fecha del recibo. No se guardó nada.";
 "expense.check_unreadable" = "Este iPhone no pudo leer su copia del taller para revisar este gasto. No se envió nada y tu gasto sigue aquí.";
+"expense.not_saved.filed_period" = "No guardado: %1$@. El periodo de IVA %2$@ ya está declarado.";
+"expense.not_saved.filed" = "No guardado: %@. Su periodo de IVA ya está declarado.";
+"expense.not_saved.bad_date" = "No guardado: %@. Su fecha no es un día real.";
+"expense.not_saved.settings" = "No guardado: %@. Primero hay que revisar los ajustes del Mac.";
+"expense.not_saved.other" = "No guardado: %@. El Mac lo rechazó.";
+"exp.receipt_ref" = "Recibo";
+"expense.not_saved.copy" = "Copiar detalles";
+"expense.waiting_check.line" = "El Mac aún no pudo revisarlos. Se quedan en este iPhone y se envían más tarde.";
 "sync.other_shop_edits.title" = "Este Mac lleva otro taller";
 "sync.other_shop_edits" = "Este iPhone aún tiene cambios del último taller. No se envían aquí. Vincula de nuevo el Mac de ese taller o cierra sesión para borrarlos.";
 "pair.sample.unsent_unknown" = "Este iPhone no pudo contar sus cambios sin enviar. Cierra sesión primero en Ajustes para abrir el taller de ejemplo.";
@@ -2010,6 +2018,7 @@
 "milestones.remove.warn" = "El %@ se envió una proforma por esta parte. Puede que el cliente aún la pague. ¿Quitarla de todos modos?";
 "milestones.remove.confirm" = "Quitar";
 "sync.notes_recovered" = "Este iPhone no pudo leer sus notas de sincronización, así que tus cambios sin enviar (%d) esperan a que el propietario los revise en el Mac. No se pierde nada.";
+"sync.busy" = "Este iPhone aún estaba guardando un cambio mientras se sincronizaba. No se pierde nada: lo intentará de nuevo en la próxima sincronización.";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "Este Mac solo vincula teléfonos por número. Comprueba que el número de aquí coincide con el del Mac.";

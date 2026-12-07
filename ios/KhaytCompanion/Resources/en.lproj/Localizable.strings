@@ -1967,6 +1967,14 @@
 "exp.date.future" = "This date is in the future. Pick the receipt’s date.";
 "expense.refused.future_date" = "This date is in the future. Pick the receipt’s date. Nothing was saved.";
 "expense.check_unreadable" = "This phone couldn’t read its copy of the shop to check this expense. Nothing was sent, and your expense is still here.";
+"expense.not_saved.filed_period" = "Not saved: %1$@. The VAT period %2$@ is already filed.";
+"expense.not_saved.filed" = "Not saved: %@. Its VAT period is already filed.";
+"expense.not_saved.bad_date" = "Not saved: %@. Its date isn’t a real day.";
+"expense.not_saved.settings" = "Not saved: %@. The Mac’s settings need checking first.";
+"expense.not_saved.other" = "Not saved: %@. The Mac refused it.";
+"exp.receipt_ref" = "Receipt";
+"expense.not_saved.copy" = "Copy details";
+"expense.waiting_check.line" = "The Mac couldn’t check them yet. They stay on this phone and go again later.";
 "sync.other_shop_edits.title" = "This Mac keeps another shop";
 "sync.other_shop_edits" = "This phone still holds changes for the last shop. They are not sent here. Pair that shop’s Mac again, or Sign out to delete them.";
 "pair.sample.unsent_unknown" = "This phone couldn’t count its unsent changes. Sign out first, from Settings, to open the sample shop.";
@@ -2010,6 +2018,7 @@
 "milestones.remove.warn" = "A proforma for this part went out on %@. The customer may still pay it. Remove anyway?";
 "milestones.remove.confirm" = "Remove";
 "sync.notes_recovered" = "This phone couldn't read its sync notes, so your unsent changes (%d) are waiting for the owner to check on the Mac. Nothing is lost.";
+"sync.busy" = "This phone was still saving a change while it synced. Nothing is lost: it tries again at the next sync.";
 
 /* Phones pair by number only (item 48 option B) */
 "pair.retired" = "This Mac pairs phones by number only. Check that the number here matches the one on the Mac.";
