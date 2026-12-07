@@ -702,7 +702,10 @@ test('one SHA-256 dedupe for both ways in', async () => {
   assert.equal(slicerInbox.list().length, before + 1);
   // Ten wrong keys from one visitor: 429, in its own bucket (the PIN still works).
   for (let i = 0; i < 10; i++) assert.equal((await call('GET', '/api/version', { headers: { 'x-api-key': 'WRONG' } })).status, 403);
-  assert.equal((await call('GET', '/api/version', { headers: { 'x-api-key': dev.octoKey } })).status, 429);
+  // The key is checked BEFORE the lockout (#3103 review): the right key still passes, so one device's
+  // wrong guesses cannot lock its /64 out; another wrong one is refused 429.
+  assert.equal((await call('GET', '/api/version', { headers: { 'x-api-key': dev.octoKey } })).status, 200);
+  assert.equal((await call('GET', '/api/version', { headers: { 'x-api-key': 'WRONG' } })).status, 429);
   assert.equal((await call('GET', '/api/queue', { headers: { 'x-khayt-pin': PIN } })).status, 200);
 });
 
