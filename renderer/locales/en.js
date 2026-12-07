@@ -4703,6 +4703,7 @@
   "gcExpired": "Expired",
   "vatReturn": "VAT Return",
   "exportVatReturn": "Export VAT Return",
+  "vatr.tax_default": "VAT",
   "vatr.box": "Box",
   "vatr.box_n": "Box {n}",
   "vatr.description": "Description",

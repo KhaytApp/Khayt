@@ -4709,6 +4709,7 @@
   "gcExpired": "منتهية",
   "vatReturn": "إقرار ضريبة القيمة المضافة",
   "exportVatReturn": "تصدير إقرار ضريبة القيمة المضافة",
+  "vatr.tax_default": "ضريبة القيمة المضافة",
   "vatr.box": "الخانة",
   "vatr.box_n": "الخانة {n}",
   "vatr.description": "البيان",

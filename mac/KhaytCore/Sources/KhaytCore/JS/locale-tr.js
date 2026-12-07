@@ -4702,6 +4702,7 @@
   "gcExpired": "Süresi doldu",
   "vatReturn": "KDV Beyannamesi",
   "exportVatReturn": "KDV Beyannamesini Dışa Aktar",
+  "vatr.tax_default": "VAT",
   "vatr.box": "Kutu",
   "vatr.box_n": "Kutu {n}",
   "vatr.description": "Açıklama",

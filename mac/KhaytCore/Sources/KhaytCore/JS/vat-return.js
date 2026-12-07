@@ -176,6 +176,11 @@ function html(b, opts) {
  * the language does not have falls back to its English.
  */
 function localisedHtml(b, o2) {
+  const tr0 = (key, en) => {
+    let v = '';
+    try { v = o2.t('vatr.' + key); } catch (e) { v = ''; }
+    return (!v || v === 'vatr.' + key) ? en : v;
+  };
   const tr = (key, en, vars) => {
     let v = '';
     try { v = o2.t('vatr.' + key, vars); } catch (e) { v = ''; }
@@ -185,7 +190,9 @@ function localisedHtml(b, o2) {
   // A date isolated from the text around it (FSI … PDI): in Arabic a bare 2026-12-31 after a word showed
   // as 31-12-2026 (the help capture, Dec 7). Marks, not <bdi>, because tr escapes what it returns.
   const iso = (d) => '\u2068' + String(d == null ? '' : d) + '\u2069';
-  const taxName = b.taxName;
+  // The default name is translated (vatr.tax_default; Arabic «ضريبة القيمة المضافة», Dev Hub Dec 7);
+  // a tax name the shop typed itself is shown as typed.
+  const taxName = b.taxName === 'VAT' ? tr0('tax_default', 'VAT') : b.taxName;
   const tax = { tax: taxName };
   const rtl = o2.dir === 'rtl';
   const boxNo = (n) => (b.isSaudiForm ? tr('box_n', 'Box {n}', { n }) : '');

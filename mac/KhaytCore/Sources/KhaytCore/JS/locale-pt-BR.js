@@ -4703,6 +4703,7 @@
   "gcExpired": "Vencido",
   "vatReturn": "Declaração de imposto",
   "exportVatReturn": "Exportar declaração de imposto",
+  "vatr.tax_default": "VAT",
   "vatr.box": "Campo",
   "vatr.box_n": "Campo {n}",
   "vatr.description": "Descrição",
