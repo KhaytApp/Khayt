@@ -120,7 +120,9 @@ test('a weak PIN is refused for the tunnel and tolerated on the LAN', () => {
  * all remote callers into one bucket.
  */
 test('the client IP comes from the tunnel hop only when the socket is loopback', () => {
-  assert.equal(auth.tunnelClientIp('::1', '203.0.113.9, 10.0.0.1', true), '203.0.113.9');
+  // The LAST entry: the one the tunnel's own proxy appended. Earlier ones are the caller's own (#3110 review).
+  assert.equal(auth.tunnelClientIp('::1', '203.0.113.9, 10.0.0.1', true), '10.0.0.1');
+  assert.equal(auth.tunnelClientIp('::1', 'spoofed-1, spoofed-2, 198.51.100.7', true), '198.51.100.7');
   assert.equal(auth.tunnelClientIp('127.0.0.1', '203.0.113.9', true), '203.0.113.9');
   assert.equal(auth.tunnelClientIp('::ffff:127.0.0.1', '203.0.113.9', true), '203.0.113.9');
   // Not loopback: the header is the caller's and must not be believed.
@@ -174,4 +176,11 @@ test('an IPv6 client is counted by its /64, an IPv4 one by its address', () => {
   assert.equal(auth.lockoutKeyOf('2001:DB8:1:2::ffff'), a, 'a fresh address in the same /64 is the same client');
   assert.notEqual(auth.lockoutKeyOf('2001:db8:1:3::1'), a);
   assert.equal(auth.lockoutKeyOf('fe80::1%en0'), auth.lockoutKeyOf('fe80::2'));
+});
+
+test('#3110 review: the token compare takes the longer length; a right PIN does not clear its /64 count', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'lib/lan-server.js'), 'utf8');
+  assert.match(src, /const n = Math\.max\(ba\.length, bb\.length\);[\s\S]{0,160}return same && ba\.length === bb\.length;/);
+  assert.doesNotMatch(src, /if \(ba\.length !== bb\.length\) return false;/, 'no early return on a length mismatch');
+  assert.doesNotMatch(src, /failedAttempts\.delete\(rateKey\)|intakePinAttempts\.delete\(rateKey\)/, 'a right PIN never resets the count');
 });

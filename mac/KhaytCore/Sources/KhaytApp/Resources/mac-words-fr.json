@@ -4620,6 +4620,8 @@
  "mac.cloud_err_no_base": "Khayt Cloud a envoyé des modifications mais aucun registre auquel les appliquer : rien n'a été appliqué.",
  "mac.cloud_err_answered": "Khayt Cloud a répondu {code}{body}",
  "mac.sync_sign_in": "Reconnectez-vous",
+ "portalq.same_live": "La même : elle est déjà dans les {paid}",
+ "portalq.dismiss": "Ignorer : je m'en occupe dans {provider}",
  "mac.terms_net_one": "Net {n}",
  "mac.pinph_build": "Khayt build {b}",
  "mac.pinph_by": "Associez de nouveau ces téléphones par nombre avant le {date}.",

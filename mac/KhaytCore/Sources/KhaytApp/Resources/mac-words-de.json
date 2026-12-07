@@ -4620,6 +4620,8 @@
  "mac.cloud_err_no_base": "Khayt Cloud hat Änderungen gesendet, aber kein Buch, auf das sie angewendet werden können, daher wurde nichts angewendet.",
  "mac.cloud_err_answered": "Khayt Cloud hat mit {code} geantwortet{body}",
  "mac.sync_sign_in": "Erneut anmelden",
+ "portalq.same_live": "Dieselbe: sie steckt schon in den {paid}",
+ "portalq.dismiss": "Ausblenden: Ich kläre das in {provider}",
  "mac.terms_net_one": "Netto {n}",
  "mac.pinph_build": "Khayt-Build {b}",
  "mac.pinph_by": "Koppeln Sie diese Telefone bis {date} erneut per Zahl.",

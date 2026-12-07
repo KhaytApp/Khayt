@@ -5166,6 +5166,9 @@ final class Words {
             "ar": "لم يعد هذا الطلب موجودًا. دفعة {amount} موجودة في {provider}؛ ولم يُسجّل شيء."],
         "portalq.not_paid": ["en": "The portal no longer shows this payment as paid. Nothing was recorded.",
             "ar": "لم تعد البوابة تُظهر هذه الدفعة مدفوعة. لم يُسجّل شيء."],
+        // #92: asked again with the live figure, and a deleted job's question dismissed.
+        "portalq.same_live": ["en": "Same: it's already in the {paid}", "ar": "الدفعة نفسها: هي ضمن {paid} المسجّلة"],
+        "portalq.dismiss": ["en": "Dismiss: I'll handle it in {provider}", "ar": "تجاهُل: سأتولاها في {provider}"],
         "portalq.not_recorded": ["en": "Nothing was recorded; the question is still waiting.",
             "ar": "لم يُسجّل شيء؛ والسؤال ما زال بالانتظار."],
         "portalq.currency_differs": ["en": "Paid in {paid}; the job is in {job}.",

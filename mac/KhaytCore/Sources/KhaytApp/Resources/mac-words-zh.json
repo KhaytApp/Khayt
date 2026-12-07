@@ -4620,6 +4620,8 @@
  "mac.cloud_err_no_base": "Khayt Cloud 发送了更改，但没有可应用的账本，因此未应用任何内容。",
  "mac.cloud_err_answered": "Khayt Cloud 返回 {code}{body}",
  "mac.sync_sign_in": "请重新登录",
+ "portalq.same_live": "同一笔：已包含在 {paid} 中",
+ "portalq.dismiss": "忽略：我会在 {provider} 中处理",
  "mac.terms_net_one": "净 {n} 天",
  "mac.pinph_build": "Khayt 版本 {b}",
  "mac.pinph_by": "请在 {date} 之前用数字重新配对这些手机。",

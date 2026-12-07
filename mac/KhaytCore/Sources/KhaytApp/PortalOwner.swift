@@ -452,6 +452,13 @@ extension Shop {
             return OneOrderEdit(order: done.order,
                                 activity: "\(id) → " + self.portalDepositSentence(done, another: another, log: true, answered: !asking))
         }
+        if holdInstead || changedSince {
+            // The write was abandoned because the book ON DISK moved (a
+            // payment typed in meanwhile, or another computer's): read it
+            // again before asking from it, or the question would quote the
+            // figures this Mac had before (#92).
+            await load(source)
+        }
         if holdInstead {
             moveProblem = keptProblem; moveNotices = keptNotices
             if let live = portalRecord(id) {
@@ -494,6 +501,33 @@ extension Shop {
         let notice: String
     }
 
+    /// The question an owner's matched note answered, rebuilt from the note
+    /// and the job so its payment key is the note's: `ref:` from the
+    /// reference, `at:<token>:<ms>` from the moment, `tok:` from the link.
+    /// Nil for any other note.
+    func portalQuestionForOwnerSame(_ id: Order.ID, key: String) -> PortalQuestions.Entry? {
+        guard let job = portalRecord(id), case .array(let log)? = job["portalPayments"] else { return nil }
+        guard let note = log.reversed().compactMap(Self.asObject).first(where: {
+            Self.plainString($0["key"]) == key && $0["outcome"] == .string("matched") && $0["byOwner"] == .bool(true)
+        }), let token = Self.plainString(job["trackingToken"]) else { return nil }
+        var payment: [String: JSONValue] = ["status": .string("paid")]
+        let amount = PortalPaymentQuestion.number(note["amount"]) ?? 0
+        payment["amount"] = .string(PortalPaymentQuestion.jsNumberString(amount))
+        if key.hasPrefix("ref:") { payment["ref"] = .string(String(key.dropFirst(4))) }
+        else if key.hasPrefix("at:" + token + ":"), let ms = Double(key.dropFirst(4 + token.count)) { payment["at"] = .number(ms) }
+        else if key != "tok:" + token { return nil }
+        guard PortalPaymentQuestion.paymentKey(token, payment) == key else { return nil }
+        let currency = PortalPaymentQuestion.jobCurrency(.object(job), settings: settingsDict, clients: clientRows)
+        var q = PortalQuestions.Entry(jobId: id, token: token, key: key, amount: amount, currency: currency,
+                                      day: Self.plainString(note["day"]) ?? Self.localDay(),
+                                      recordedOn: Self.plainString(job["paidAt"]),
+                                      item: .object(["token": .string(token), "payment": .object(payment)]),
+                                      askedAt: StoreWriter.iso(Date()))
+        q.paidNow = PortalPaymentQuestion.number(job["paidAmount"]) ?? 0
+        q.paidNowCurrency = currency
+        return q
+    }
+
     /// The portal payment recorded on job `id` most recently and not yet
     /// taken back, by its key — what the inspector's undo link acts on.
     func undoablePortalDeposit(_ id: Order.ID) -> String? {
@@ -501,6 +535,10 @@ extension Shop {
         for entry in log.reversed() {
             guard case .object(let o) = entry else { continue }
             if o["outcome"] == .string("recorded"), let key = Self.plainString(o["key"]) { return key }
+            // The owner's own "Same" (#92, noteSame): no money moved, and the
+            // undo takes the note off so the payment is asked about again.
+            if o["outcome"] == .string("matched"), o["byOwner"] == .bool(true),
+               let key = Self.plainString(o["key"]) { return key }
         }
         return nil
     }
@@ -509,6 +547,14 @@ extension Shop {
     /// added comes off the paid figure, and its note stays, marked undone, so
     /// no later check — this Mac's or the other app's — records it again.
     func undoPortalDeposit(_ id: Order.ID, key: String) async {
+        // Undoing the owner's own "Same" (#3099 re-check): the question is held
+        // again BEFORE the note comes off, so no look in between records the
+        // payment. Taken back off if the undo does not happen.
+        let rehold = portalQuestionForOwnerSame(id, key: key)
+        if let q = rehold, let build = source.build {
+            let file = PortalQuestions.holding(PortalQuestions.load(beside: build.storeURL), q)
+            if (try? PortalQuestions.save(file, beside: build.storeURL)) != nil { portalQuestions = file.entries }
+        }
         var back: KhaytEngine.PortalUndo?
         let wrote = await writeToOneOrder(id, named: words.callIt("mac.undo_portal_deposit"),
                                           as: .person("invoicing", "edit")) { order, engine, root in
@@ -521,6 +567,11 @@ extension Shop {
                                 activity: "\(id) → " + self.words.callIt("mac.undo_portal_deposit"))
         }
         if portalDepositUndo?.key == key { portalDepositUndo = nil }
+        if !(wrote && back != nil), let q = rehold, let build = source.build {
+            // The note is still on the job: the question it answered goes again.
+            let file = PortalQuestions.removing(PortalQuestions.load(beside: build.storeURL), id: q.id)
+            if (try? PortalQuestions.save(file, beside: build.storeURL)) != nil { portalQuestions = file.entries }
+        }
         guard wrote, let back else { return }
         moveNotices = [words.callIt("cloud.portal_deposit_undone",
                                     ["amount": .string(Money.text(back.amount, back.currency))])]
