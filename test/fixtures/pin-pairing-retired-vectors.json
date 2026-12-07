@@ -1,0 +1,12 @@
+{
+  "about": "POST /api/devices once phones pair by number (Turki, item 48 option B, Dec 7 2026). The answer is 410 with this exact body, given BEFORE the PIN is read or counted: it says nothing about whether the PIN was right, and nothing is enrolled. The desktop (lib/lan-server.js), the Mac (LanServer.swift) and the iPhone (which reads it) hold to this file.",
+  "status": 410,
+  "body": { "reason": "pin-pairing-retired", "error": "This computer pairs phones by number only." },
+  "cases": [
+    { "name": "the right PIN", "pin": "right", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "a wrong PIN", "pin": "wrong", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "no PIN", "pin": "none", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "the right PIN while this address is locked out", "pin": "right-locked-out", "status": 410, "enrols": false, "countsAsWrongPin": false },
+    { "name": "the right PIN with the pairing window open", "pin": "right-window-open", "status": 410, "enrols": false, "countsAsWrongPin": false }
+  ]
+}

@@ -79,6 +79,14 @@ function record(slot, lang, file, size) {
   entry.files[lang] = { file: path.relative(outRoot, file), width: size.width, height: size.height };
 }
 
+/** Width and height from a PNG's IHDR chunk (bytes 16–23, big-endian). */
+function pngSize(file) {
+  const head = Buffer.alloc(24);
+  const fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, head, 0, 24, 0); } finally { fs.closeSync(fd); }
+  return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
+}
+
 async function shoot(page, slot, lang, target) {
   const dir = path.join(outRoot, lang);
   fs.mkdirSync(dir, { recursive: true });
@@ -86,8 +94,9 @@ async function shoot(page, slot, lang, target) {
   const loc = target ? page.locator(target).first() : null;
   if (loc) await loc.screenshot({ path: file, type: 'png' });
   else await page.screenshot({ path: file, type: 'png' });
-  const box = loc ? await loc.boundingBox() : VIEWPORT;
-  record(slot, lang, file, { width: Math.round(box ? box.width : VIEWPORT.width), height: Math.round(box ? box.height : VIEWPORT.height) });
+  // The size the PNG really has (its IHDR), not the element's box, which can round a pixel off
+  // (Website lane: invoice-tax-qr listed 762, the file was 763).
+  record(slot, lang, file, pngSize(file));
   console.log(`  ${lang}/${slot.key}.png`);
 }
 
@@ -242,7 +251,9 @@ try {
               currencies: (typeof CURRENCIES !== 'undefined') ? CURRENCIES : undefined,
               from: `${year}-01-01`, to: `${year}-12-31`, revenueOf: orderNetRevenueBase,
             });
-            return KhaytVatReturn.html(boxes, { shopName: shopName() || '', periodTitle: String(year), currencySymbol: currencySymbol() });
+            return KhaytVatReturn.html(boxes, { shopName: shopName() || '', periodTitle: String(year), currencySymbol: currencySymbol(),
+              // The export's own options (renderer/operations-extras.js): the summary in the shop's language.
+              t, lang: (typeof i18n !== 'undefined' && i18n.current) || 'en', dir: document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr' });
           });
           await showDocument(page, html);
           await shoot(page, slot, lang, '#helpShotFrame');

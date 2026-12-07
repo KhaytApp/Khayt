@@ -527,11 +527,14 @@ html.printing-labels #label-print-area {
    all three apps (renderer, Mac, iPhone), so the stamp prints the same
    everywhere. inset-inline-end mirrors it on an Arabic invoice. */
 .inv { position: relative; }
+/* PAID sits in the document's flow, under the number, date and project (Dev Hub, Dec 6: an absolute
+   stamp at a fixed height covered the project line of a tax document). A small tilt only, inside its
+   own margin, so it can never reach a line of the invoice. */
 .inv .inv-stamp {
-  position: absolute;
-  top: 130px;
-  inset-inline-end: 40px;
-  transform: rotate(-12deg);
+  position: static;
+  display: inline-block;
+  margin: 12px 6px 4px;
+  transform: rotate(-6deg);
   border: 3px solid currentColor;
   padding: 6px 18px;
   font-size: 22px;

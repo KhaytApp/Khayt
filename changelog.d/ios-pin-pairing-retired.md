@@ -1,0 +1,1 @@
+- iPhone: when your Mac pairs phones by number only, the phone never sends it the owner PIN to pair: it shows the number to check on the Mac instead, and Pair again and Secure this phone pair by number too. A phone that still signs in with the PIN is offered, once, to pair again by number; it keeps working meanwhile. Phones already paired change nothing.

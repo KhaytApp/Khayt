@@ -1061,6 +1061,54 @@
           "N": "carried"
         }
       }
+    },
+    {
+      "name": "KWD to the fils: 12.345 paid on a voided dinar job, 0.125 carried to another dinar job, 12.220 still owed back",
+      "jobs": [
+        {
+          "id": "VK",
+          "status": "completed",
+          "price": 12.345,
+          "currency": "KWD",
+          "voidedAt": "2026-11-02",
+          "paidAmount": 12.345,
+          "paidAfterVoid": {
+            "amount": 12.345,
+            "refunded": 0
+          }
+        },
+        {
+          "id": "NK",
+          "status": "completed",
+          "price": 5,
+          "currency": "KWD",
+          "carriedFrom": {
+            "jobId": "VK",
+            "amount": 0.125,
+            "currency": "KWD",
+            "id": "ck1",
+            "at": "2026-11-05"
+          }
+        }
+      ],
+      "expect": {
+        "owedBack": {
+          "VK": 12.22
+        },
+        "excess": {
+          "VK": 0
+        },
+        "carriedIn": {
+          "NK": 0.125
+        },
+        "undo": {
+          "VK": []
+        },
+        "deleteReason": {
+          "NK": "carried",
+          "VK": "invoiced"
+        }
+      }
     }
   ]
 }

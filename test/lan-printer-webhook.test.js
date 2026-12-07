@@ -170,3 +170,37 @@ test('PATCH /api/orders/:id keeps the existing history and adds exactly one entr
   assert.equal(bad.status, 400, 'a machineId that is not a string, number or null is refused');
   assert.equal(store.printLog[0].machineId, 'm1', 'and the job keeps its printer');
 });
+
+// ── A RIGHT TOKEN OF 16+ PASSES A LOCKOUT; A SHORT ONE DOES NOT (#3103 review) ──
+const wrongTimes = async (n) => {
+  for (let i = 0; i < n; i++) {
+    await fetch(`${BASE}/api/webhook/printer/m1`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-webhook-token': 'nope' + i },
+      body: JSON.stringify({ event: 'print_started' }),
+    });
+  }
+};
+test('locked out by wrong tokens: the RIGHT long token still moves the job, a wrong one is 429', async () => {
+  store = { ...freshStore(), printLog: [job('pending')] };
+  await wrongTimes(12);
+  const wrong = await fetch(`${BASE}/api/webhook/printer/m1`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-webhook-token': 'still-wrong' },
+    body: JSON.stringify({ event: 'print_started' }),
+  });
+  assert.equal(wrong.status, 429);
+  assert.ok(TOKEN.length >= 16);
+  const r = await fire('print_started');
+  assert.notEqual(r.status, 429, 'a right token of 16+ characters is never locked out');
+  assert.notEqual(r.status, 401);
+});
+test('a SHORT token (under 16) stays lockout-first: right, but refused 429 while locked', async () => {
+  store = { ...freshStore(), printLog: [job('pending')] };
+  store.settings.lanApi.webhookToken = 'short1';
+  await wrongTimes(12);
+  const r = await fetch(`${BASE}/api/webhook/printer/m1`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-khayt-webhook-token': 'short1' },
+    body: JSON.stringify({ event: 'print_started' }),
+  });
+  assert.equal(r.status, 429);
+  assert.equal(store.printLog[0].status, 'pending');
+});
