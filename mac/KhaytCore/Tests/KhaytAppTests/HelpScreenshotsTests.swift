@@ -52,4 +52,12 @@ struct HelpScreenshotsTests {
         #expect(printer.serial == nil)
         #expect(printer.name.contains("example"))
     }
+
+    @Test func thePairingCardsAddressIsADocumentationAddress() {
+        // The card says "enter the address below"; the runner has no LAN
+        // server, so it shows a TEST-NET address (RFC 5737), never a real one,
+        // and only while that slot is photographed.
+        #expect(Snapshot.helpPairAddress.hasPrefix("http://192.0.2."))
+        #expect(Shop.pretendLanURL == nil)
+    }
 }

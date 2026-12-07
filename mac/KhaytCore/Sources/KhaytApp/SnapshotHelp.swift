@@ -61,6 +61,8 @@ extension Snapshot {
 
     /// The made-up printer's address: TEST-NET-1, reserved for documentation.
     static let helpPrinterHost = "192.0.2.10"
+    /// The Mac's address the pairing card shows (TEST-NET, RFC 5737).
+    static let helpPairAddress = "http://192.0.2.20:8787/"
 
     /// A printer that does not exist, as a scan would report one. Decoded,
     /// because `FoundPrinter`'s memberwise initialiser is not public.
@@ -210,6 +212,10 @@ extension Snapshot {
 
             case "iphone/pair":
                 PairAPhone.pretendReachable = true
+                // The card says "enter the address below": a made-up one
+                // (TEST-NET, RFC 5737), as the runner has no LAN server.
+                Shop.pretendLanURL = Self.helpPairAddress
+                defer { Shop.pretendLanURL = nil }
                 shop.openPairing()
                 await settle()
                 ok = await host(Form { PairedPhones(shop: shop) }.formStyle(.grouped),
