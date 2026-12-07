@@ -312,16 +312,17 @@ extension Snapshot {
         guard drawn else { return false }
         // Rows in the buffer run top to bottom. The window's corners are
         // rounded and transparent, so the background is read mid-width a few
-        // rows up, and the 12 columns at each side are not looked at. A row
+        // rows up, and the 40 columns at each side are not looked at (macOS 26
+        // rounds a window's bottom corners 24 pixels in, measured). A row
         // is blank when every other pixel is within 3 of the background.
         func px(_ x: Int, _ y: Int) -> (Int, Int, Int) {
             let i = (y * width + x) * 4
             return (Int(pixels[i]), Int(pixels[i + 1]), Int(pixels[i + 2]))
         }
-        guard width > 40, height > 8 else { return true }
+        guard width > 120, height > 8 else { return true }
         let background = px(width / 2, height - 5)
         func blank(_ y: Int) -> Bool {
-            for x in 12..<(width - 12) {
+            for x in 40..<(width - 40) {
                 let p = px(x, y)
                 if abs(p.0 - background.0) > 3 || abs(p.1 - background.1) > 3 || abs(p.2 - background.2) > 3 { return false }
             }
