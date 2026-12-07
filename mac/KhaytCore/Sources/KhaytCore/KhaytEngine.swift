@@ -2789,7 +2789,7 @@ public actor KhaytEngine {
         // Khayt writes on no customer — and the name came off the ORDER
         // instead, where it is stamped in English at the moment the job is
         // taken. For a bilingual shop that means the same quarter exports as
-        // "KAUST Prototyping Lab" from this Mac and "مختبر النماذج — كاوست"
+        // "Dune Prototyping Lab" from this Mac and "مختبر الكثبان للنماذج"
         // from the other app: two accountant's files for one set of invoices,
         // which is exactly what this function's own comment promises cannot
         // happen.

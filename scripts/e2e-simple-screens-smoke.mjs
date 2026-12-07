@@ -52,9 +52,9 @@ try {
       { name: 'Silver', minOrders: 10, minSpend: 0, discountPct: 8 },
       { name: 'Gold', minOrders: 25, minSpend: 0, discountPct: 12 },
     ];
-    clients.push({ id: 'C-najd', nameEn: 'Najd Architects' }, { id: 'C-rsg', nameEn: 'Red Sea Global' });
+    clients.push({ id: 'C-najd', nameEn: 'Najd Architects' }, { id: 'C-rsg', nameEn: 'Coastal Resorts Co.' });
     printLog.push(
-      { id: 'ORD-m1', project: 'Facade model', clientId: 'C-rsg', client: 'Red Sea Global', status: 'completed', date: d(2), price: 1150, paidAmount: 1150, paymentStatus: 'paid', parts: [] },
+      { id: 'ORD-m1', project: 'Facade model', clientId: 'C-rsg', client: 'Coastal Resorts Co.', status: 'completed', date: d(2), price: 1150, paidAmount: 1150, paymentStatus: 'paid', parts: [] },
       { id: 'ORD-m2', project: 'Site model', clientId: 'C-najd', client: 'Najd Architects', status: 'completed', date: d(1), price: 2300, paidAmount: 0, paymentStatus: 'unpaid', parts: [] },
     );
     expenses.push(
@@ -169,7 +169,7 @@ try {
   ok(money.owed === '2,300' && money.spent === '2,410' && money.spentSub === '3 expenses', `Owed and Spent (${money.owed}, ${money.spent}, ${money.spentSub})`);
   ok(money.vat, 'a VAT-registered shop sees VAT due this period');
   ok(money.who.length === 1 && /Najd Architects/.test(money.who[0]) && /2,300\.00/.test(money.who[0]), `Who owes me (${JSON.stringify(money.who)})`);
-  ok(/Najd Architects 2,000/.test(money.best[0] || '') && /Red Sea Global 1,000/.test(money.best[1] || ''), `Best customers this year (${JSON.stringify(money.best)})`);
+  ok(/Najd Architects 2,000/.test(money.best[0] || '') && /Coastal Resorts Co. 1,000/.test(money.best[1] || ''), `Best customers this year (${JSON.stringify(money.best)})`);
   await window.click('#moneyWhoOwes button[data-act="money-client-owes"]');
   await window.waitForTimeout(200);
   const jobs = await window.evaluate(() => ({ tab: document.querySelector('.tab-content.active')?.id, client: logClientFilter, rows: document.querySelectorAll('#logTable tbody tr[data-id], #logTable tbody tr[data-order-id]').length }));

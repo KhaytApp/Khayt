@@ -168,7 +168,7 @@
    "date": "2026-07-02",
    "status": "delivered",
    "project": "Turbine bracket",
-   "client": "KAUST Prototyping Lab",
+   "client": "Dune Prototyping Lab",
    "clientId": "CLI-8A5045",
    "machineId": "MACH-core-one",
    "parts": [
@@ -1077,7 +1077,7 @@
    "date": "2026-08-29",
    "status": "completed",
    "project": "Ramadan lantern",
-   "client": "Red Sea Global",
+   "client": "Coastal Resorts Co.",
    "clientId": "CLI-75DFFA",
    "machineId": "MACH-x1c",
    "parts": [
@@ -1274,7 +1274,7 @@
    "date": "2026-08-14",
    "status": "quote",
    "project": "Souq stall sign",
-   "client": "Red Sea Global",
+   "client": "Coastal Resorts Co.",
    "clientId": "CLI-75DFFA",
    "machineId": "MACH-x1c",
    "parts": [
@@ -1492,7 +1492,7 @@
    "date": "2026-06-25",
    "status": "completed",
    "project": "Cable chain, 40 links",
-   "client": "KAUST Prototyping Lab",
+   "client": "Dune Prototyping Lab",
    "clientId": "CLI-8A5045",
    "machineId": "MACH-u1",
    "parts": [
@@ -1927,7 +1927,7 @@
    "date": "2026-08-07",
    "status": "delivered",
    "project": "Coffee dallah stand",
-   "client": "KAUST Prototyping Lab",
+   "client": "Dune Prototyping Lab",
    "clientId": "CLI-8A5045",
    "machineId": "MACH-x1c",
    "parts": [
@@ -2338,7 +2338,7 @@
    "date": "2026-08-14",
    "status": "pending",
    "project": "Souq stall sign",
-   "client": "KAUST Prototyping Lab",
+   "client": "Dune Prototyping Lab",
    "clientId": "CLI-8A5045",
    "machineId": "MACH-u1",
    "parts": [
@@ -4793,8 +4793,8 @@
  "clients": [
   {
    "id": "CLI-8A5045",
-   "nameEn": "KAUST Prototyping Lab",
-   "nameAr": "مختبر النماذج — كاوست",
+   "nameEn": "Dune Prototyping Lab",
+   "nameAr": "مختبر الكثبان للنماذج",
    "phone": "+966 50 123 4567",
    "email": "",
    "cr": "",
@@ -5043,8 +5043,8 @@
   },
   {
    "id": "CLI-75DFFA",
-   "nameEn": "Red Sea Global",
-   "nameAr": "البحر الأحمر العالمية",
+   "nameEn": "Coastal Resorts Co.",
+   "nameAr": "شركة منتجعات الساحل",
    "phone": "",
    "email": "",
    "cr": "",
@@ -5997,7 +5997,7 @@
    "initialBalance": 50,
    "balance": 50,
    "issuedTo": "CLI-8A5045",
-   "issuedToName": "KAUST Prototyping Lab",
+   "issuedToName": "Dune Prototyping Lab",
    "issuedAt": "2026-08-28T11:05:00.000Z",
    "expiresAt": null,
    "redeemedOrders": [],
@@ -6009,7 +6009,7 @@
    "initialBalance": 500,
    "balance": 500,
    "issuedTo": "CLI-8A5045",
-   "issuedToName": "KAUST Prototyping Lab",
+   "issuedToName": "Dune Prototyping Lab",
    "issuedAt": "2026-08-14T09:20:00.000Z",
    "expiresAt": null,
    "redeemedOrders": []
