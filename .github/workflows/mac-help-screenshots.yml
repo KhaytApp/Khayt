@@ -3,10 +3,14 @@
 # Website lane — the Mac half of help-screenshots.yml and ios-help-screenshots.yml. Manual: Actions >
 # Mac help screenshots > Run workflow. Also runs on a pull request that changes this file.
 #
-# STEP 0 (this version): a probe. The Mac app cannot photograph its own SwiftUI words without a
-# screen-recording grant (Snapshot.captureSheet), so the captures must come from `screencapture` on
-# the runner. This asks the runner whether it may, and proves it on a stock app's window, before any
-# capture code is written. GitHub's runner only; nothing is published or released.
+# The probe: the Mac app cannot photograph its own SwiftUI words without a screen-recording grant
+# (Snapshot.captureSheet), so the captures come from `screencapture` on the runner. `probe` asks the
+# runner whether it may, and proves it on a stock app's window.
+#
+# The capture: a DEBUG build of the app run twice (KHAYT_LANG=en, then ar) with KHAYT_SNAPSHOT_HELP=1
+# (mac/KhaytCore/Sources/KhaytApp/SnapshotHelp.swift, DEBUG-only), each run photographing the twelve
+# help slots by window number and merging manifest.json. GitHub's runner only; nothing is published
+# or released.
 name: Mac help screenshots
 
 on:
@@ -76,3 +80,64 @@ jobs:
           path: ${{ runner.temp }}/probe
           retention-days: 3
           if-no-files-found: warn
+
+  capture:
+    name: "Capture the help screenshots (EN + AR)"
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Sync the shared JavaScript into KhaytCore
+        run: bash mac/sync-js.sh
+
+      - name: Resolve Swift packages (three tries)
+        run: |
+          for try in 1 2 3; do
+            if swift package --package-path mac/KhaytCore resolve; then exit 0; fi
+            [ "$try" = 3 ] && break
+            sleep $((try * 20))
+          done
+          echo "::error::Could not resolve Swift packages after three tries."; exit 1
+
+      # DEBUG on purpose: the help runner is compiled into a debug build only.
+      - name: Build the app (debug)
+        run: cd mac/KhaytCore && swift build -c debug --product Khayt
+
+      # Two processes, not one: the writing direction is settled before AppKit starts
+      # (Direction.settle), and the Arabic run relaunches itself once to take it — which is why
+      # KHAYT_NO_RELAUNCH is NOT set. Each run merges its half into manifest.json.
+      - name: Capture, English then Arabic
+        env:
+          KHAYT_SNAPSHOT_DIR: ${{ runner.temp }}/help-screenshots-mac
+          KHAYT_SNAPSHOT_HELP: "1"
+          KHAYT_SNAPSHOT_DEADLINE: "240"
+        run: |
+          BIN="$(cd mac/KhaytCore && swift build -c debug --product Khayt --show-bin-path)/Khayt"
+          mkdir -p "$KHAYT_SNAPSHOT_DIR"
+          status=0
+          for lang in en ar; do
+            log="$RUNNER_TEMP/help-$lang.log"
+            KHAYT_LANG="$lang" "$BIN" > "$log" 2>&1 &
+            pid=$!
+            for _ in $(seq 1 300); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+            if kill -0 "$pid" 2>/dev/null; then
+              echo "::error::The $lang run was still going after 300 s; stopped."
+              kill -9 "$pid" 2>/dev/null || true
+              status=1
+            fi
+            wait "$pid" || echo "::warning::The $lang run exited $?."
+            echo "── $lang ──"; cat "$log"
+          done
+          ls -laR "$KHAYT_SNAPSHOT_DIR"
+          cat "$KHAYT_SNAPSHOT_DIR/manifest.json" || { echo "::error::No manifest.json was written."; status=1; }
+          exit $status
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: help-screenshots-mac
+          path: ${{ runner.temp }}/help-screenshots-mac
+          retention-days: 14
+          if-no-files-found: error

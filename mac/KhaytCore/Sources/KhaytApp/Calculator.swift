@@ -44,7 +44,25 @@ struct Calculator: View {
     /// The model the From a model row starts on — the snapshot harness's.
     private var pickedModel: (file: LibraryFile, plate: Int?)?
 
-    init(shop: Shop) { self.shop = shop }
+    init(shop: Shop) {
+        self.shop = shop
+        #if DEBUG
+        // The help screenshot run's calculator: a part, a preset chosen and
+        // the Cost rates open (`SnapshotHelp`). Nil everywhere else.
+        if let start = Self.pretendOpening {
+            var m = CalculatorModel(grams: start.grams, hours: start.hours)
+            m.presetId = start.presetId
+            _model = State(initialValue: m)
+            _showRates = State(initialValue: true)
+        }
+        #endif
+    }
+
+    #if DEBUG
+    /// How the calculator opens for the help screenshot run only; a debug
+    /// build only.
+    static var pretendOpening: (presetId: String, grams: String, hours: String)?
+    #endif
 
     /// Filled in from outside, for the snapshot harness: `ImageRenderer`
     /// cannot type into the fields or wait for the From a model sheet.

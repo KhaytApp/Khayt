@@ -10,6 +10,11 @@ extension Shop {
 
     /// Ask the network what is on it. Owner-initiated, time-boxed, never a timer.
     func findPrinters() async -> [KhaytEngine.FoundPrinter] {
+        #if DEBUG
+        // The help screenshots' made-up printer (`SnapshotHelp`): no scan, and
+        // nothing remembered on this computer.
+        if let made = Self.pretendFound { return made }
+        #endif
         guard let engine else { return [] }
         let found = await finder.find(engine: engine)
         // Remembered on this computer for a few days, so a printer that was
@@ -17,6 +22,12 @@ extension Shop {
         await rememberFound(found)
         return found
     }
+
+    #if DEBUG
+    /// What `findPrinters` answers instead of scanning, for the help
+    /// screenshot run only. Nil everywhere else; a debug build only.
+    static var pretendFound: [KhaytEngine.FoundPrinter]?
+    #endif
 
     // MARK: - A printer that changed address
 

@@ -802,6 +802,17 @@ final class Activator: NSObject, NSApplicationDelegate {
             for window in NSApp.windows { window.appearance = NSAppearance(named: want) }
             startWatchdog()
             resizeIfAsked()
+            #if DEBUG
+            // Only the help articles' Mac screenshots (`SnapshotHelp.swift`),
+            // on the sample, in memory, and BEFORE the detached renders so the
+            // folder holds nothing but the help pictures and their manifest.
+            if ProcessInfo.processInfo.environment["KHAYT_SNAPSHOT_HELP"] == "1" {
+                try? await Task.sleep(for: .seconds(2))
+                if let shop = subject { await captureHelp(shop, into: dir) }
+                NSApp.terminate(nil)
+                return
+            }
+            #endif
             captureDetached(into: dir)
             // The window has to have laid out and drawn once. Two seconds is
             // generous; capturing an unlaid-out window yields a blank sheet.
