@@ -935,6 +935,8 @@
   "pay.keep_excess": "Record {cap} and keep {rest} as owed back",
   "pay.below_kept_head": "{kept} is already kept as owed back.",
   "pay.below_kept_sub": "Type {total} to keep it, or {cap} or less to take it back.",
+  "pay.below_kept_sub_portal": "Type {total} to keep it. Money that came in online above the bill is refunded or carried from the job page.",
+  "pay.taken_back": "{amount} is no longer kept as owed back.",
   "pay.kept_line": "Includes {kept} kept as owed back.",
   "pay.kept_owed_back": "{amount} kept as owed back. Refund it or carry it to another job from the job page.",
   "pay.clear_owed_back_moved": "Part of what this job kept as owed back was already refunded or carried. Undo that first, then clear the payment.",

@@ -935,6 +935,8 @@
   "pay.keep_excess": "Enregistrer {cap} et garder {rest} comme dû au client",
   "pay.below_kept_head": "{kept} est déjà gardé comme dû au client.",
   "pay.below_kept_sub": "Saisissez {total} pour le garder, ou {cap} ou moins pour le reprendre.",
+  "pay.below_kept_sub_portal": "Saisissez {total} pour le garder. L’argent reçu en ligne au-delà de la facture se rembourse ou se reporte depuis la page de la commande.",
+  "pay.taken_back": "{amount} n’est plus gardé comme dû au client.",
   "pay.kept_line": "Comprend {kept} gardé comme dû au client.",
   "pay.kept_owed_back": "{amount} gardé comme dû au client. Remboursez-le ou reportez-le sur une autre commande depuis sa page.",
   "pay.clear_owed_back_moved": "Une partie de ce que cette commande devait au client a déjà été remboursée ou reportée. Annulez cela d’abord, puis effacez le paiement.",

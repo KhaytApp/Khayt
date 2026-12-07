@@ -936,6 +936,8 @@
   "pay.keep_excess": "Registrar {cap} e guardar {rest} como valor a devolver",
   "pay.below_kept_head": "{kept} já está guardado como valor a devolver.",
   "pay.below_kept_sub": "Digite {total} para mantê-lo, ou {cap} ou menos para retirá-lo.",
+  "pay.below_kept_sub_portal": "Digite {total} para mantê-lo. O valor recebido online acima da fatura é reembolsado ou transferido pela página do pedido.",
+  "pay.taken_back": "{amount} não está mais guardado como valor a devolver.",
   "pay.kept_line": "Inclui {kept} guardado como valor a devolver.",
   "pay.kept_owed_back": "{amount} guardado como valor a devolver. Reembolse ou transfira para outro pedido pela página do pedido.",
   "pay.clear_owed_back_moved": "Parte do valor a devolver deste pedido já foi reembolsada ou transferida. Desfaça isso primeiro e depois limpe o pagamento.",

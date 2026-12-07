@@ -935,6 +935,8 @@
   "pay.keep_excess": "{cap} erfassen und {rest} als Guthaben behalten",
   "pay.below_kept_head": "{kept} ist bereits als Guthaben des Kunden behalten.",
   "pay.below_kept_sub": "Geben Sie {total} ein, um es zu behalten, oder {cap} oder weniger, um es zurückzunehmen.",
+  "pay.below_kept_sub_portal": "Geben Sie {total} ein, um es zu behalten. Online über die Rechnung hinaus gezahltes Geld wird auf der Auftragsseite erstattet oder übertragen.",
+  "pay.taken_back": "{amount} wird nicht mehr als Guthaben des Kunden behalten.",
   "pay.kept_line": "Enthält {kept}, als Guthaben des Kunden behalten.",
   "pay.kept_owed_back": "{amount} als Guthaben des Kunden behalten. Erstatten oder übertragen Sie es auf der Auftragsseite.",
   "pay.clear_owed_back_moved": "Ein Teil des Guthabens dieses Auftrags wurde bereits erstattet oder übertragen. Machen Sie das zuerst rückgängig und löschen Sie dann die Zahlung.",

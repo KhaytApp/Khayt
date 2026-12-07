@@ -21,7 +21,7 @@ const ctxFor = (book, extra) => Object.assign({ settings: { currency: 'SAR' }, o
 
 test('the vectors hold for the new cases (30–36), and the generator agrees with the file', () => {
   const v = require('./fixtures/overpaid-vectors.json').vectors;
-  for (const n of ['30.', '30b.', '31.', '32.', '33.', '34.', '35.', '36.', '37.', '38.', '38b.', '38c.', '39.', '39b.', '40.', '41.', '42.', '42b.', '43.']) assert.ok(v.some((c) => c.name.startsWith(n)), `case ${n}`);
+  for (const n of ['30.', '30b.', '31.', '32.', '33.', '34.', '35.', '36.', '37.', '38.', '38b.', '38c.', '39.', '39b.', '40.', '41.', '42.', '42b.', '43.', '44.', '45.', '46.', '47.', '48.', '49.']) assert.ok(v.some((c) => c.name.startsWith(n)), `case ${n}`);
   const r = require('child_process').spawnSync(process.execPath, [path.join(root, 'scripts', 'write-overpaid-vectors.js'), '--check']);
   assert.equal(r.status, 0, String(r.stdout) + String(r.stderr));
 });
@@ -50,7 +50,7 @@ test('the sheet: one key per opening, the second button only when there is somet
   // The box opens at what the customer paid IN ALL (paid + kept), so a plain re-save keeps the owed-back money.
   assert.match(src, /draft\.paidAmount = Math\.round\(\(\+order\.paidAmount \+ keptBack\)/);
   assert.match(src, /const over = live && draft\.paidAmount > m\.cap \+ half && rest >= half;/);
-  assert.match(src, /const between = live && draft\.paidAmount > m\.cap \+ half && rest <= -half;/);
+  assert.match(src, /const between = live && draft\.paidAmount > m\.cap \+ half && rest <= -half && !shrinks;/);
   assert.match(src, /t\('pay\.kept_line', \{ kept: fmtPay\(keptBack\) \}\)/);
   assert.match(src, /draft\.keepExcess = false;   \/\/ a new figure is asked about again/);
   // Through the modal's own Save (one save at a time), never a second path that could double up.
@@ -67,7 +67,7 @@ test('the words: the sub-line no longer promises a refund nothing could record, 
   for (const l of ['ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const L = load(l);
     for (const k of ['pay.over_owed', 'pay.over_owed_sub', 'pay.keep_excess', 'pay.kept_owed_back', 'pay.clear_owed_back_moved',
-      'pay.below_kept_head', 'pay.below_kept_sub', 'pay.kept_line']) {
+      'pay.below_kept_head', 'pay.below_kept_sub', 'pay.kept_line', 'pay.below_kept_sub_portal', 'pay.taken_back']) {
       assert.ok(L[k] && L[k] !== en[k], `${l} ${k}`);
       for (const ph of (en[k].match(/\{\w+\}/g) || [])) assert.ok(L[k].includes(ph), `${l} ${k} keeps ${ph}`);
     }

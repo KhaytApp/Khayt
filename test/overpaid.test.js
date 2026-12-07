@@ -93,7 +93,7 @@ test('PROOF that every writer keeps `overpaid` (Dev Hub addition 1): validate, a
 
 test('the desktop uses it: the payment sheet refuses above the cap with its words, the portal says what came in above the bill, the undo says why it is refused', () => {
   const flows = read('renderer/order-flows.js');
-  assert.match(flows, /\{ today: localDateStr\(\), settings, orders: printLog, refuseOverCap: true,\s*keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true \}\);\n\s+if \(out\.refused === 'below_kept'\) \{[\s\S]{0,200}?\}\n\s+if \(out\.refused === 'over_owed' \|\| out\.refused === 'no_key'\) \{/);
+  assert.match(flows, /\{ today: localDateStr\(\), settings, orders: printLog, refuseOverCap: true,\s*keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true \}\);\n\s+if \(out\.refused === 'below_kept'\) \{[\s\S]{0,200}?\}\n\s+if \(out\.refused === 'over_owed' \|\| out\.refused === 'no_key' \|\| out\.refused === 'key_reused'\) \{/);
   assert.match(flows, /toast\(t\('pay\.over_owed', \{ cap: fmtPay\(out\.cap\) \}\), 'error', 12000\);\n\s+showOver\(modal\);\n\s+return false;/);
   const inte = read('renderer/integrations.js');
   // the desktop keeps overpaid money (the flag); the Mac does not pass it until its Swift readers land

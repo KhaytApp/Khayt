@@ -935,6 +935,8 @@
   "pay.keep_excess": "{cap} を記録し、{rest} を返金待ちとして残す",
   "pay.below_kept_head": "{kept} はすでに返金待ちとして残っています。",
   "pay.below_kept_sub": "残す場合は {total}、取り消す場合は {cap} 以下を入力してください。",
+  "pay.below_kept_sub_portal": "残す場合は {total} を入力してください。オンラインで請求額を超えて受け取った分は、注文ページから返金または振替します。",
+  "pay.taken_back": "{amount} は返金待ちではなくなりました。",
   "pay.kept_line": "返金待ちの {kept} を含みます。",
   "pay.kept_owed_back": "{amount} を返金待ちとして残しました。注文ページから返金するか、別の注文に振り替えてください。",
   "pay.clear_owed_back_moved": "この注文の返金待ちの一部はすでに返金または振替済みです。先にそれを取り消してから、支払いを消去してください。",

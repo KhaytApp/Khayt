@@ -935,6 +935,8 @@
   "pay.keep_excess": "Registrar {cap} y guardar {rest} como saldo a devolver",
   "pay.below_kept_head": "{kept} ya está guardado como saldo a devolver.",
   "pay.below_kept_sub": "Escriba {total} para mantenerlo, o {cap} o menos para retirarlo.",
+  "pay.below_kept_sub_portal": "Escriba {total} para mantenerlo. El dinero recibido en línea por encima de la factura se reembolsa o traslada desde la página del trabajo.",
+  "pay.taken_back": "{amount} ya no se guarda como saldo a devolver.",
   "pay.kept_line": "Incluye {kept} guardado como saldo a devolver.",
   "pay.kept_owed_back": "{amount} guardado como saldo a devolver. Reembólselo o trasládelo a otro trabajo desde la página del trabajo.",
   "pay.clear_owed_back_moved": "Parte del saldo a devolver de este trabajo ya se reembolsó o trasladó. Deshaga eso primero y luego borre el pago.",

@@ -70,7 +70,7 @@ function run(c) {
     } else if (st.step === 'manual') {
       // `keepExcess`: the sheet's "Record {cap} and keep {rest} as owed back" (keepExcessAsOwedBack), on a
       // host that keeps overpaid money unless the story says `withoutFlag` (the Mac until its port).
-      const pay = Object.assign({ amount: st.amount, method: 'cash', paidAt: '2026-11-03' }, st.key ? { key: st.key } : {});
+      const pay = Object.assign({ amount: st.amount, method: st.method || 'cash', paidAt: st.paidAt || '2026-11-03' }, st.key ? { key: st.key } : {});
       // `flag`: a host that keeps overpaid money saving WITHOUT the keep option (lowering, the same total).
       const flags = Object.assign({}, st.refuseOverCap ? { refuseOverCap: true } : {},
         st.keepExcess ? { keepExcessAsOwedBack: true } : {}, (st.keepExcess || st.flag) && !st.withoutFlag ? { overpaidWrites: true } : {});
@@ -78,9 +78,12 @@ function run(c) {
       r = r.refused ? Object.assign({ refused: r.refused, cap: r.cap }, r.kept !== undefined ? { kept: r.kept } : {})
         : Object.assign({ ok: true }, r.overpaid !== undefined ? { overpaid: r.overpaid } : {}, r.repeat ? { repeat: true, effects: r.effects.length } : {},
           st.showEffects ? { effects: r.effects.map((e) => e.type), paidAt: a.paidAt || null, method: a.paymentMethod || null } : {});
-    } else if (st.step === 'clear' || st.step === 'clearNoBook') {
-      // clearNoBook: a host that does not pass the book (the Mac before this PR) must FAIL CLOSED.
-      r = Pay.clearPayment(a, st.step === 'clear' ? ctx : undefined);
+    } else if (st.step === 'clear' || st.step === 'clearNoBook' || st.step === 'clearEmptyBook' || st.step === 'clearOtherBook') {
+      // clearNoBook: a host that does not pass the book (the Mac before this PR) must FAIL CLOSED; so must
+      // an EMPTY book, or one that does not hold this job (they cannot show a carry out of it, N7).
+      const shapes = { clear: ctx, clearNoBook: undefined, clearEmptyBook: Object.assign({}, ctx, { orders: [] }),
+        clearOtherBook: Object.assign({}, ctx, { orders: book.filter((o) => o !== a) }) };
+      r = Pay.clearPayment(a, shapes[st.step]);
       r = r.refused ? { refused: r.refused } : { ok: true };
     } else if (st.step === 'setPrice') {
       a.price = st.price;
@@ -237,7 +240,7 @@ const CASES = [
     steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s38b' }, { step: 'setPrice', price: 1300 },
       { step: 'manual', amount: 1350, refuseOverCap: true, flag: true }],
     for: { paid: 1300, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
-  { name: '38c. a key reused for ANOTHER figure keeps nothing more: 1200 kept under k, then 1250 under the same k: the cap only, still 50 owed back',
+  { name: '38c. a key reused for ANOTHER figure is REFUSED (key_reused), nothing changed and nothing sent: 1200 kept under k, then 1250 under k: still 50 owed back',
     book: [job({ paidAmount: 0 })],
     steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s38c' }, { step: 'manual', amount: 1250, refuseOverCap: true, keepExcess: true, key: 'manual:s38c' }],
     for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
@@ -272,6 +275,34 @@ const CASES = [
     book: [job({ paidAmount: 1150, paymentStatus: 'paid', paidAt: '2026-10-01', paymentMethod: 'card' })],
     steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s43', showEffects: true }],
     for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
+  { name: '44. the same total with a CORRECTED date or method is recorded, not swallowed as a repeat: 50 kept, 1200 again on another day by card',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s44-1' },
+      { step: 'manual', amount: 1200, refuseOverCap: true, flag: true, paidAt: '2026-11-04', method: 'card', showEffects: true }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 0, owedBack: 50 } },
+  { name: '45. DUST at the cap: a gift card and a credit note make the cap 800; 800.004 records 800, not 800.004',
+    book: [job({ paidAmount: 0, giftCardDiscount: 250, creditNotes: [{ id: 'CN-0', amount: 100 }] })],
+    steps: [{ step: 'manual', amount: 800.004, refuseOverCap: true, flag: true }],
+    for: { paid: 800, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '46. after a RAISE the kept money SHRINKS: 50 kept, the price goes to 1300, 1320 typed: paid 1300, 20 still owed back',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s46' }, { step: 'setPrice', price: 1300 },
+      { step: 'manual', amount: 1320, refuseOverCap: true, flag: true }],
+    for: { paid: 1300, overpaidIn: 20, overpaidRefunded: 0, owedBack: 20 } },
+  { name: '47. TAKE-BACK at the cap moves no payment: 50 kept, 1150 typed with the same date and method: paidAt and method stay, no payment webhook or email',
+    book: [job({ paidAmount: 0 })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s47' },
+      { step: 'manual', amount: 1150, refuseOverCap: true, flag: true, showEffects: true }],
+    for: { paid: 1150, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '48. an EMPTY book, or a book without this job, is NO book: Clear payment refuses both (owed_back_moved); with the real book it clears',
+    book: [job({ paidAmount: 0 }), job({ id: 'B', price: 200, trackingToken: 'tokB' })],
+    steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s48' }, { step: 'clearEmptyBook' }, { step: 'clearOtherBook' }, { step: 'clear' }],
+    for: { paid: 0, overpaidIn: 0, overpaidRefunded: 0, owedBack: 0 } },
+  { name: '49. MANUAL + PORTAL + a PARTIAL REFUND: 900 paid, 300 online (50 over), 1250 kept (50 more), 30 refunded; lowering to 1150 takes back the sheet\'s 50 and leaves the portal\'s 50 less the 30',
+    book: [job({ paidAmount: 900, paymentStatus: 'partial', paidAt: '2026-10-01' })],
+    steps: [portal(300, 'p49'), { step: 'manual', amount: 1250, refuseOverCap: true, keepExcess: true, key: 'manual:s49' }, { step: 'refund', amount: 30 },
+      { step: 'manual', amount: 1150, refuseOverCap: true, flag: true }],
+    for: { paid: 1150, overpaidIn: 50, overpaidRefunded: 30, owedBack: 20 } },
   { name: '30b. the box is the TOTAL: the sheet opened again (a new key) with 1200 is the same total, nothing more kept; 1250 keeps 50 more (100 owed back)',
     book: [job({ paidAmount: 0 })],
     steps: [{ step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s30b-1' }, { step: 'manual', amount: 1200, refuseOverCap: true, keepExcess: true, key: 'manual:s30b-2' },

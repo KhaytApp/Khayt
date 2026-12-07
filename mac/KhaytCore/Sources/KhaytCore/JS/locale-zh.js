@@ -935,6 +935,8 @@
   "pay.keep_excess": "记录 {cap}，并将 {rest} 保留为应退款项",
   "pay.below_kept_head": "{kept} 已保留为应退款项。",
   "pay.below_kept_sub": "输入 {total} 以保留，或输入 {cap} 及以下以撤回。",
+  "pay.below_kept_sub_portal": "输入 {total} 以保留。在线收到的超出账单部分，请在订单页面退款或转出。",
+  "pay.taken_back": "{amount} 不再保留为应退款项。",
   "pay.kept_line": "含已保留为应退款项的 {kept}。",
   "pay.kept_owed_back": "已将 {amount} 保留为应退款项。请在订单页面退款或转到其他订单。",
   "pay.clear_owed_back_moved": "此订单保留的应退款项中，已有部分被退款或转出。请先撤销该操作，再清除付款。",
