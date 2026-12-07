@@ -80,4 +80,23 @@ struct InvoiceCardSplitStampTests {
         let today = try #require(await shop.describeTax(shop.settingsValue))
         #expect(today.contains("20"), "the shop's own rule is today's: \(today)")
     }
+
+    @Test("a stamp with no seller name, in a shop named since: the invoice's seller is empty, never today's name")
+    func stampWithoutSellerNeverBorrowsTodaysName() async throws {
+        let engine = try KhaytEngine()
+        let v = try Self.vector("the rate moved from 15% to 20%")
+        var row = try await InvoiceAsIssuedTests.row(v, engine: engine)
+        guard case .object(var stamp)? = row["invoiceTax"] else { Issue.record("not stamped"); return }
+        stamp["seller"] = .object([:])
+        row["invoiceTax"] = .object(stamp)
+        let (shop, job) = try await InvoiceAsIssuedTests.shop(v, row: row)
+        #expect(!shop.shopName.isEmpty, "the shop has a name today: \(shop.shopName)")
+        let paper = try #require(await Invoice.ingredients(for: job, shop: shop))
+        // The desktop refuses the ZATCA QR for it (no seller); the Mac's QR
+        // and readiness check read this same name.
+        #expect(paper.sellerName == "", Comment(rawValue: paper.sellerName))
+        // A proforma is not issued: today's name.
+        let proforma = try #require(await Invoice.ingredients(for: job, shop: shop, proforma: true))
+        #expect(proforma.sellerName == shop.shopName)
+    }
 }

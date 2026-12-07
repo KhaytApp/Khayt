@@ -65,8 +65,13 @@ enum Invoice {
         if case .object(let fields) = row, let ts = Shop.plainString(fields["timestamp"]), !ts.isEmpty {
             stamp = ts
         }
+        // An issued invoice's seller is the stamp's, and only the stamp's: a
+        // stamp with no seller name gives "", never today's name — the
+        // desktop then refuses the ZATCA QR (no seller), and a QR or
+        // readiness check carrying a name the invoice was not issued under
+        // would say something the customer's copy does not.
         let sellerName = issued == nil ? shop.shopName
-            : (await Shop.shopName(from: drawn, engine: engine, language: shop.words.language) ?? shop.shopName)
+            : (await Shop.shopName(from: drawn, engine: engine, language: shop.words.language) ?? "")
         return Ingredients(
             row: row,
             settings: drawn,
