@@ -17,7 +17,6 @@
 "connection.unauthorized" = "Falsche LAN-PIN";
 "connection.banner.unreachable" = "Khayt ist in deinem Netzwerk nicht erreichbar. Prüfe das WLAN und die LAN-API am Desktop.";
 "connection.banner.pin" = "LAN-PIN abgelehnt. Aktualisiere die PIN in den Einstellungen passend zum Desktop.";
-"sync.pending" = "%d Änderung(en) auf diesem iPhone warten auf den Mac.";
 "sync.mac_refused" = "Der Mac hat %d davon nicht übernommen. Sie bleiben auf diesem iPhone und werden erneut gesendet.";
 "sync.mac_newer" = "Zuerst am Mac geändert, daher wurden die Änderungen dieses iPhones nicht übernommen (%d). Jetzt wird die Version des Mac angezeigt.";
 "sync.mac_newer.named" = "Zuerst auf dem Mac geändert, daher wurden die Änderungen dieses iPhones daran nicht übernommen: %@. Jetzt wird die Mac-Version angezeigt; wiederhole sie, falls noch nötig.";

@@ -1,0 +1,1 @@
+- iPhone: the strip of a phone with changes waiting for the Mac counts them properly ("1 change", "3 changes"; in Arabic «تغييران», «3 تغييرات»), where it said "3 change(s)".

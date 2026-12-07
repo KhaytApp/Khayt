@@ -268,6 +268,36 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertTrue(ConnectionSettings().pairsByNumberOnly == false)
     }
 
+    /// #3103: a signed request with a body carries its hash in the head, so
+    /// the Mac can check the MAC before reading the body and refuse a forged
+    /// one unread. The signed string is unchanged (khayt-req-v1).
+    func testASignedBodyCarriesItsHashInTheHead() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        XCTAssertNotNil(s.device)
+        let body = Data(#"{"part":"Bracket","grams":42}"#.utf8)
+        _ = try await api.request(path: "/api/queue", method: "POST", body: body, requiresPin: true)
+        let post = try XCTUnwrap(StubMac.seen.last)
+        XCTAssertEqual(post.method, "POST")
+        XCTAssertEqual(post.contentHash, DeviceKey.sha256Hex(body), "lowercase hex SHA-256 of the exact bytes")
+        XCTAssertTrue(post.signedOK, "the MAC checks out over the hash in the head")
+        _ = try await api.request(path: "/api/queue", method: "GET", body: nil, requiresPin: true)
+        XCTAssertNil(StubMac.seen.last?.contentHash, "nothing to protect on a GET")
+        XCTAssertEqual(StubMac.seen.last?.signedOK, true)
+    }
+
+    func testTheContentHashIsTheSignedStringsLastLine() {
+        XCTAssertNil(DeviceKey.contentHash(nil))
+        XCTAssertNil(DeviceKey.contentHash(Data()), "an empty body sends no header")
+        // SHA-256("abc"), the FIPS 180-2 vector.
+        XCTAssertEqual(DeviceKey.contentHash(Data("abc".utf8)),
+                       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        let canonical = DeviceKey.canonical(method: "post", target: "/api/expense", time: 1, nonce: "n", body: Data("abc".utf8))
+        XCTAssertEqual(canonical.split(separator: "\n").last.map(String.init), DeviceKey.contentHash(Data("abc".utf8)))
+        XCTAssertTrue(canonical.hasPrefix("khayt-req-v1\n"), "the signed string's version is unchanged")
+    }
+
     func testThePinIsGoneOnceThePhoneEnrols() async throws {
         let s = pairedSettings()
         let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
@@ -605,7 +635,7 @@ final class DeviceKeyTests: XCTestCase {
 
 /// A Mac that speaks `/api/devices` and checks signatures, per `docs/LAN_API.md`.
 final class StubMac: URLProtocol, @unchecked Sendable {
-    struct Seen { let path: String; let pin: String?; let signedOK: Bool }
+    struct Seen { let path: String; let pin: String?; let signedOK: Bool; var contentHash: String? = nil; var method = "GET" }
 
     nonisolated(unsafe) static var seen: [Seen] = []
     nonisolated(unsafe) static var hasRoute = true
@@ -695,6 +725,20 @@ final class StubMac: URLProtocol, @unchecked Sendable {
                 answer = (401, ["reason": "device-unknown"])
             } else if abs(now - TimeInterval(time)) > 120 {
                 answer = (401, ["reason": "device-clock", "now": Int(now)])
+            } else if let claimed = request.value(forHTTPHeaderField: DeviceKey.contentHashHeader) {
+                // As the Mac checks a large upload at the head (#3103): the MAC
+                // over the CLAIMED hash, then the body against the claim.
+                let head = ["khayt-req-v1", (request.httpMethod ?? "GET").uppercased(), DeviceKey.requestTarget(url),
+                            String(time), nonce, claimed].joined(separator: "\n")
+                let expected = Data(HMAC<SHA256>.authenticationCode(for: Data(head.utf8), using: Self.key!)).base64EncodedString()
+                if expected != mac {
+                    answer = (401, ["reason": "device-auth"])
+                } else if DeviceKey.sha256Hex(body ?? Data()) != claimed {
+                    answer = (400, ["reason": "body-hash-mismatch"])
+                } else {
+                    signedOK = true
+                    answer = self.route(url.path(), body: body)
+                }
             } else {
                 let canonical = DeviceKey.canonical(method: request.httpMethod ?? "GET", target: DeviceKey.requestTarget(url),
                                                     time: time, nonce: nonce, body: body)
@@ -707,7 +751,9 @@ final class StubMac: URLProtocol, @unchecked Sendable {
         } else {
             answer = (401, ["error": "unauthorized"])
         }
-        Self.seen.append(Seen(path: url.path(), pin: pin, signedOK: signedOK))
+        Self.seen.append(Seen(path: url.path(), pin: pin, signedOK: signedOK,
+                              contentHash: request.value(forHTTPHeaderField: DeviceKey.contentHashHeader),
+                              method: request.httpMethod ?? "GET"))
 
         let data = try! JSONSerialization.data(withJSONObject: answer.1)
         var headers = ["Content-Type": "application/json"]

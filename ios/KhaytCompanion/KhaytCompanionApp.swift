@@ -159,6 +159,15 @@ struct KhaytCompanionApp: App {
             settings.markPairsByNumberOnly()
             settings.offerPairingByNumberOnce()
         }
+        // `-KhaytAwayShot N` (with the sample shop): the phone working from
+        // its book, the Mac out of reach, N changes waiting (help: iphone-away).
+        let away = defaults.integer(forKey: "KhaytAwayShot")
+        if away > 0 {
+            settings.isSampleShop = false
+            settings.host = "192.0.2.1"
+            KhaytAPIClient.debugPendingShot = away
+            Task { await api.refreshPendingCount() }
+        }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
         if let role = defaults.string(forKey: "KhaytRole"), DeviceRole.ladder.contains(role) {

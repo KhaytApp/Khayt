@@ -1,0 +1,108 @@
+# The help articles' iPhone screenshots (khayt-website draft #210), captured from a DEBUG build of the
+# iPhone app in the simulator with sample data only, EN and AR, and kept as an artifact for the Website
+# lane — the iPhone half of help-screenshots.yml. Manual: Actions > iPhone help screenshots > Run
+# workflow. It also runs on a pull request that changes the capture scripts or this file, so a change
+# to either is proven before anyone relies on it.
+# GitHub's runner only, never the laptop runner: nothing runs on anyone's own computer, and nothing is
+# published or released from here.
+name: iPhone help screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/capture-ios-help-screenshots.sh
+      - scripts/ios-shot-has-card.py
+      - .github/workflows/ios-help-screenshots.yml
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: "Capture help screenshots (iPhone, EN + AR)"
+    # As ios-contract.yml: the xcode-27 image has the iOS 27 SDK and simulators.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore Swift packages
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/spm
+          key: ios-spm-${{ hashFiles('mac/KhaytCore/Package.resolved', 'ios/KhaytCompanion.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: ios-spm-
+
+      - name: Resolve Swift packages (three tries)
+        run: |
+          for try in 1 2 3; do
+            if xcodebuild -resolvePackageDependencies \
+                 -project ios/KhaytCompanion.xcodeproj -scheme KhaytCompanion \
+                 -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"; then exit 0; fi
+            [ "$try" = 3 ] && break
+            sleep $((try * 20))
+          done
+          echo "::error::Could not resolve Swift packages after three tries."; exit 1
+
+      # Mid-morning wherever the runner is: the simulator takes the Mac's time zone when it boots,
+      # and a screenshot whose clock says 2:36 AM over "Good evening" reads as broken. The app's
+      # own clock is left alone (no pinned 9:41), so the status bar and "as of" agree.
+      - name: A mid-morning time zone
+        run: |
+          off=$(( (10 - 10#$(date -u +%H) + 24) % 24 )); [ "$off" -gt 14 ] && off=$((off - 24))
+          if [ "$off" -gt 0 ]; then zone="Etc/GMT-$off"; elif [ "$off" -lt 0 ]; then zone="Etc/GMT+${off#-}"; else zone="Etc/GMT"; fi
+          sudo ln -sf "/var/db/timezone/zoneinfo/$zone" /etc/localtime
+          echo "Time zone $zone: $(date)"
+
+      - name: Boot the simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if runtime.endswith("iOS-27-0"):
+                  for d in devices:
+                      if d["name"] == "iPhone 18 Pro":
+                          print(d["udid"]); sys.exit()
+          ')
+          if [ -z "$UDID" ]; then
+            echo "::error::No available iPhone 18 Pro on iOS 27.0"; xcrun simctl list devices available; exit 1
+          fi
+          xcrun simctl boot "$UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$UDID" -b
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      # DEBUG, for the screenshot launch flags. Ad-hoc signed, not unsigned: an unsigned simulator
+      # app has no App Group, so the sample shop's book cannot be written and the app sits on pairing.
+      - name: Build the app (Debug, simulator)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/KhaytCompanion.xcodeproj -scheme KhaytCompanion -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$RUNNER_TEMP/dd-shots" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            2>&1 | tail -30
+
+      - name: Pillow (the Lock Screen check)
+        run: python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+
+      - name: Capture
+        env:
+          APP: ${{ runner.temp }}/dd-shots/Build/Products/Debug-iphonesimulator/KhaytCompanion.app
+          UDID: ${{ steps.sim.outputs.udid }}
+          OUT: ${{ runner.temp }}/help-screenshots-iphone
+        run: bash scripts/capture-ios-help-screenshots.sh
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: help-screenshots-iphone
+          path: ${{ runner.temp }}/help-screenshots-iphone
+          retention-days: 14
+          if-no-files-found: error

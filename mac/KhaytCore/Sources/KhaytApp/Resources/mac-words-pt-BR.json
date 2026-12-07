@@ -4607,5 +4607,6 @@
  "mac.cloud_err_malformed": "A resposta do Khayt Cloud não veio no formato que este app espera: {what}",
  "mac.cloud_err_no_base": "O Khayt Cloud enviou alterações, mas nenhum livro onde aplicá-las, então nada foi aplicado.",
  "mac.cloud_err_answered": "O Khayt Cloud respondeu {code}{body}",
- "mac.sync_sign_in": "Entre novamente"
+ "mac.sync_sign_in": "Entre novamente",
+ "mac.terms_net_one": "Net {n}"
 }

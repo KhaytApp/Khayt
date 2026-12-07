@@ -189,6 +189,81 @@ final class InvoiceReversalTests: XCTestCase {
         }
     }
 
+    // MARK: - Numbered credit notes (#3075, #3086)
+
+    private func note(_ issued: JSONValue?) -> [String: JSONValue] {
+        if case .object(let n)? = issued { return n }
+        return [:]
+    }
+
+    /// The phone numbers a credit note as the desktop and the Mac do: the
+    /// next CN-{year}-{seq4}, moving past every number already in the book,
+    /// so two in a row never share one.
+    func testCreditNotesTakeTheNextNumber() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        let year = BookWriter.bookYear(now)
+        let a = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "", now: now)
+        let b = try await writer.issueCreditNote(orderId: "P-1", amount: 10, reason: "", engine: engine, nothingLeft: "",
+                                                 now: now.addingTimeInterval(1))
+        XCTAssertEqual(note(a.note)["number"], .string("CN-\(year)-0001"))
+        XCTAssertEqual(note(b.note)["number"], .string("CN-\(year)-0002"), "past the one already in the book")
+        // settings are the Mac's on the phone: not written.
+        guard case .object(let st)? = try book.read()["settings"] else { return XCTFail() }
+        XCTAssertNil(st["cnNumNext"])
+    }
+
+    /// The shop's counter, as the Mac left it in settings, is where it starts.
+    func testTheShopsCounterIsWhereItStarts() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        let year = BookWriter.bookYear(now)
+        var store = try book.read()
+        store["settings"] = .object(["shopName": .string("Ward"), "currency": .string("USD"),
+                                     "cnNumNext": .number(7), "cnNumYear": .number(Double(year))])
+        try book.replace(with: store, scope: nil)
+        let a = try await writer.issueCreditNote(orderId: "J-1", amount: 10, reason: "", engine: engine, nothingLeft: "", now: now)
+        XCTAssertEqual(note(a.note)["number"], .string("CN-\(year)-0007"))
+    }
+
+    /// The paper's file is named by the note's own number.
+    func testThePaperIsNamedByTheNotesNumber() async throws {
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        let issued = try await writer.issueCreditNote(orderId: "J-1", amount: 40, reason: "", engine: engine, nothingLeft: "", now: now)
+        guard case .string(let id)? = note(issued.note)["id"], case .string(let number)? = note(issued.note)["number"] else {
+            return XCTFail("no number")
+        }
+        guard case .paper(let doc, let filename) = try await reader.creditNotePaper(orderId: "J-1", noteId: id, language: "en") else {
+            return XCTFail("refused")
+        }
+        XCTAssertTrue(filename.contains(number), filename)
+        XCTAssertTrue(doc.html.contains(number), "the number is printed")
+    }
+
+    /// A split's carried note has no number until its first print, then
+    /// takes the next one (`CreditNotes.ensure`, native since #3086).
+    @MainActor func testACarriedNoteIsNumberedAtItsFirstPrint() async throws {
+        var store = try book.read()
+        guard case .array(var rows)? = store["printLog"], case .object(var j) = rows[0] else { return XCTFail() }
+        j["creditNotes"] = .array([.object(["id": .string("CN-carried"), "amount": .number(20), "carried": .bool(true),
+                                            "reason": .string(""), "date": .string("2026-12-06")])])
+        j["invoiceNumber"] = .string("INV-2026-0001")
+        rows[0] = .object(j)
+        store["printLog"] = .array(rows)
+        try book.replace(with: store, scope: nil)
+        let s = ConnectionSettings()
+        let saved = (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole)
+        defer { (s.host, s.pin, s.isPaired, s.isSampleShop, s.pairedByCode, s.deviceRole) = saved }
+        s.host = ""; s.pin = ""; s.isPaired = true; s.isSampleShop = true; s.pairedByCode = false; s.deviceRole = nil
+        let api = KhaytAPIClient(settings: s, book: book)
+        let now = ISO8601DateFormatter().date(from: "2026-12-06T10:00:00Z")!
+        try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now)
+        guard case .array(let notes)? = try job("J-1")["creditNotes"], case .object(let n) = notes[0] else { return XCTFail() }
+        XCTAssertEqual(n["number"], .string("CN-\(BookWriter.bookYear(now))-0001"))
+        // Printed again: the number it has is kept.
+        try await api.numberCarriedCreditNote(orderId: "J-1", noteId: "CN-carried", now: now.addingTimeInterval(60))
+        guard case .array(let again)? = try job("J-1")["creditNotes"], case .object(let m) = again[0] else { return XCTFail() }
+        XCTAssertEqual(m["number"], n["number"])
+    }
+
     /// Review Dec 2, #2854 MED-2: a change the Mac did not take is put back
     /// on the phone, waste row and all, so nothing is left to land later.
     func testAVoidTheMacDidNotTakeIsPutBack() async throws {

@@ -69,6 +69,23 @@ public enum CashFlow {
         return max(0, cents(num(o["paidAmount"]) - after))
     }
 
+    /// `KhaytOrderPayment.overpaidReceipts`: the receipts of money received
+    /// above the bill that count, one per key, in the order written. A receipt
+    /// written twice (two devices, one payment) counts once; one with no key
+    /// always counts.
+    public static func overpaidReceipts(_ o: [String: JSONValue]) -> [[String: JSONValue]] {
+        guard case .object(let op)? = o["overpaid"], case .array(let list)? = op["receipts"] else { return [] }
+        var out: [[String: JSONValue]] = [], seen = Set<String>()
+        for case .object(let r) in list {
+            guard num(r["amount"]) > 0 else { continue }
+            let key: String = { switch r["key"] { case .none, .null?: return ""; default: return JSSemantics.text(r["key"]) } }()
+            if !key.isEmpty, seen.contains(key) { continue }
+            if !key.isEmpty { seen.insert(key) }
+            out.append(r)
+        }
+        return out
+    }
+
     /// The `YYYY-MM` a stored date falls in — the first seven UTF-16 units of
     /// it, and nothing at all if it is shorter than that. No clock and no
     /// parsing, so a timezone cannot move a month.
@@ -112,6 +129,8 @@ public enum CashFlow {
                               receiptsIn: [[Double]]? = nil,
                               refundsOut: [[Double]]? = nil,
                               beforeIn: [Double]? = nil,
+                              overpaidIn: [[Double]]? = nil,
+                              overpaidOut: [[Double]]? = nil,
                               expenses: [JSONValue], endMonth: String,
                               months: Double = 6,
                               countsForBusiness: (JSONValue) -> Bool = {
@@ -161,6 +180,27 @@ public enum CashFlow {
                     } else {
                         undated += before
                     }
+                }
+            }
+            // MONEY RECEIVED ABOVE THE BILL (`order.overpaid`, #3055): real cash
+            // in, owed back, on each receipt's day (one per key); each refund of
+            // it is money out on its day. Not in paidAmount, so the main loop
+            // never counts it. lib/cash-flow.js, exactly.
+            for (k, rc) in overpaidReceipts(o).enumerated() {
+                let base = given(overpaidIn, index, k) ?? num(rc["amount"])
+                guard base > 0 else { continue }
+                guard JSSemantics.truthy(rc["at"]) else { undated += base; continue }
+                let month = monthOf(rc["at"])
+                if collected[month] != nil { collected[month]! += base }
+            }
+            if case .object(let op)? = o["overpaid"], case .array(let refunds)? = op["refunds"] {
+                for (k, refund) in refunds.enumerated() {
+                    guard case .object(let rf) = refund else { continue }
+                    let base = given(overpaidOut, index, k) ?? num(rf["amount"])
+                    guard base > 0 else { continue }
+                    guard JSSemantics.truthy(rf["at"]) else { undatedOut += base; continue }
+                    let month = monthOf(rf["at"])
+                    if paidOut[month] != nil { paidOut[month]! += base }
                 }
             }
             guard case .object(let pav)? = o["paidAfterVoid"] else { continue }
