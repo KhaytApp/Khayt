@@ -190,7 +190,7 @@ struct ConnectionBanner: View {
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
     }
 
-    private var pending: String { L10n.format("sync.pending", api.pendingCount) }
+    private var pending: String { L10n.count("sync.pending", api.pendingCount) }
 
     /// Expenses the Mac refused for good (#87): the short line, "Copy
     /// details" with every field of each record, and Done (frame 394:2).

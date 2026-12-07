@@ -450,5 +450,21 @@
 			<string>%d despesas aguardam o Mac conferir</string>
 		</dict>
 	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d alteração neste iPhone aguardando o Mac.</string>
+			<key>other</key>
+			<string>%d alterações neste iPhone aguardando o Mac.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -394,5 +394,19 @@
 			<string>%d 件の経費が Mac の確認を待っています</string>
 		</dict>
 	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>このiPhoneにある%d件の変更がMacへの送信待ちです。</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

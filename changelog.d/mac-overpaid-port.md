@@ -1,0 +1,4 @@
+- **Mac: money paid above the bill is shown as owed back, as on the desktop.**
+  - A job paid more than its bill shows how much came in above it, when, and how, with Record refund… and Carry to a job….
+  - A payment in another currency than the job's waits on the job, with "Dismiss: I'll handle it in Moyasar".
+  - Record payment no longer cuts a figure above what is owed without a word: it names the figure owed and keeps Save off until the amount is within. A job paid 1,150 and credited 100 can be saved at 1,150 again; it used to be cut to 1,050.
