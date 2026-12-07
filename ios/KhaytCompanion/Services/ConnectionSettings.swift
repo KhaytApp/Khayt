@@ -428,6 +428,7 @@ final class ConnectionSettings: ObservableObject {
 
     func unpair() {
         PendingRoutes.clearAll()
+        forgetPinPairingRetired()
         // The book goes: where it came from, and the wait for a first pull, with it.
         pullBeforeSend = false
         bookMacIdentity = ""

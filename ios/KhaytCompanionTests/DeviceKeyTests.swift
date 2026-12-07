@@ -179,44 +179,81 @@ final class DeviceKeyTests: XCTestCase {
     }
 
     /// Item 48 option B: the Mac pairs phones by number only. The PIN is
-    /// never tried with it again, and a phone still on the PIN is offered,
-    /// once, to pair again by number.
+    /// never tried again in this pairing, and a paired phone still on the PIN
+    /// is offered, once, to pair again by number.
     func testAMacThatRetiredPinPairingIsNeverSentThePinToEnrolAgain() async throws {
         let s = pairedSettings()
         let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
         StubMac.pinRetired = true
         XCTAssertFalse(s.pairsByNumberOnly)
         let now = Date()
-        let result = await api.enrolDevice(name: "Test iPhone", now: now)
+        let result = await api.enrolDevice(name: "Test iPhone", now: now, background: true)
         XCTAssertEqual(result, .retired)
         XCTAssertNil(s.device, "nothing enrolled")
-        XCTAssertTrue(s.pairsByNumberOnly, "the Mac is remembered as pairing by number")
+        XCTAssertTrue(s.pairsByNumberOnly, "this pairing's Mac pairs by number")
         XCTAssertFalse(api.wantsEnrolment(now: now.addingTimeInterval(400 * 86_400)), "never the PIN again")
-        XCTAssertTrue(s.offerPairByNumber, "a phone on the PIN is offered to pair by number")
+        XCTAssertTrue(s.offerPairByNumber, "a paired phone on the PIN is offered to pair by number")
         XCTAssertEqual(s.pin, "12345678", "offered, not forced: its PIN still works until the shop changes it")
         s.dismissPairByNumberOffer()
         XCTAssertFalse(s.offerPairByNumber)
         s.offerPairingByNumberOnce()
         XCTAssertFalse(s.offerPairByNumber, "once: Not now is for good")
-        // Typed again (Pair again, or pairing on the PIN): the key pinned
-        // with the PIN is let go, so the next try starts clean.
+        // Every PIN pairing path now refuses before anything is sent.
+        let before = StubMac.seen.count
         let typed = await api.enrolWithTypedPin(name: "Test iPhone")
         XCTAssertEqual(typed, .retired)
-        XCTAssertEqual(s.macIdentityKey, "")
+        let secured = await api.secureThisPhone(name: "Test iPhone")
+        XCTAssertEqual(secured, .retired)
+        let again = try await api.pairAgain(pin: "12345678", name: "Test iPhone")
+        XCTAssertEqual(again, .retired)
+        XCTAssertEqual(StubMac.seen.count, before, "nothing went to the Mac")
     }
 
-    func testAnswerFromTheNumberRouteMeansNoPinForThatMac() async throws {
+    /// A fresh pairing that meets the 410 (typed PIN) leaves no offer behind
+    /// (review of #3104, item 3).
+    func testATypedPinMeetingTheRetirementLeavesNoOffer() async throws {
         let s = pairedSettings()
-        XCTAssertFalse(s.pairsByNumberOnly)
-        s.markPairsByNumberOnly()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        StubMac.pinRetired = true
+        let result = await api.enrolDevice(name: "Test iPhone")
+        XCTAssertEqual(result, .retired)
         XCTAssertTrue(s.pairsByNumberOnly)
-        XCTAssertTrue(ConnectionSettings().pairsByNumberOnly, "kept across launches")
-        s.port = 3220
-        XCTAssertFalse(s.pairsByNumberOnly, "another address is another Mac")
-        s.port = 3219
+        XCTAssertFalse(s.offerPairByNumber)
+    }
+
+    /// The flag belongs to the pairing, not to an address (review item 1): a
+    /// move nobody proved, to an address that may be spoofed, gets no PIN.
+    func testAMoveKeepsThePairingByNumberAndNoPinGoesToTheNewAddress() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        let health = ConnectionHealth(api: api, settings: s)
+        s.markPairsByNumberOnly()
+        health.offerMove(to: MacAddress(host: "khayt-stub.invalid", port: 3300))
+        await health.acceptMove()
+        XCTAssertEqual(s.port, 3300)
+        XCTAssertTrue(s.needsPairAgain)
+        XCTAssertTrue(s.pairsByNumberOnly, "carried through the move")
+        StubMac.seen = []
+        let again = try await api.pairAgain(pin: "12345678", name: "Test iPhone")
+        XCTAssertEqual(again, .retired)
+        _ = await api.enrolWithTypedPin(name: "Test iPhone")
+        _ = await api.secureThisPhone(name: "Test iPhone")
+        XCTAssertFalse(api.wantsEnrolment())
+        XCTAssertEqual(StubMac.seen.filter { $0.pin != nil }.count, 0, "no request carries x-khayt-pin")
+        // Unpairing ends the pairing, and what its Mac said with it.
         s.unpair()
-        s.host = "khayt-stub.invalid"; s.port = 3219
-        XCTAssertTrue(s.pairsByNumberOnly, "a fact about the Mac, kept when this phone unpairs")
+        XCTAssertFalse(s.pairsByNumberOnly)
+    }
+
+    func testChoosingAnotherMacBeforePairingStartsAfresh() {
+        let s = pairedSettings()
+        s.markPairsByNumberOnly()
+        s.newPairingTarget()
+        XCTAssertTrue(s.pairsByNumberOnly, "a paired phone keeps it: only unpair clears it")
+        s.isPaired = false
+        s.newPairingTarget()
+        XCTAssertFalse(s.pairsByNumberOnly, "another Mac on the pairing screen: what the last one said does not carry")
+        XCTAssertTrue(ConnectionSettings().pairsByNumberOnly == false)
     }
 
     func testThePinIsGoneOnceThePhoneEnrols() async throws {

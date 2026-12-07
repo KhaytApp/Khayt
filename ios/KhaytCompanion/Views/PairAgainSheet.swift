@@ -76,7 +76,7 @@ struct PairAgainSheet: View {
         do {
             let result = try await api.pairAgain(pin: pin, name: settings.nameToSend)
             // `.retired` marks the Mac, and the sheet turns to the number.
-            if result == .retired { settings.pin = ""; CompanionHaptics.warning(); return }
+            if result == .retired { settings.pin = ""; pin = ""; CompanionHaptics.warning(); return }
             if result == .closed || result == .locked {
                 problem = L10n.tr(result == .closed ? "pair.window_closed" : "pair.window_locked")
                 CompanionHaptics.warning()

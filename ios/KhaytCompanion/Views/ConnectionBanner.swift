@@ -112,12 +112,7 @@ struct ConnectionBanner: View {
                 }
                 // Item 48 option B: a phone still on the PIN, its Mac pairing by
                 // number now. Offered once, never forced.
-                if settings.offerPairByNumber {
-                    pairByNumberStrip
-                        .sheet(isPresented: $pairingByNumber) {
-                            PairingView(onDone: { pairingByNumber = false })
-                        }
-                }
+                if settings.offerPairByNumber { pairByNumberStrip }
                 if api.waitingForTheMac > 0 {
                     strip(tint: KhaytDesign.note, loud: false,
                           title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),
@@ -132,7 +127,6 @@ struct ConnectionBanner: View {
     }
 
     @State private var pairingAgain = false
-    @State private var pairingByNumber = false
 
     /// "Pair this phone again by number" (frame: iPhone file, Pair by number
     /// offer): this phone signs in with the owner PIN, sent on every request,
@@ -153,7 +147,10 @@ struct ConnectionBanner: View {
             }
             Spacer(minLength: 0)
             VStack(spacing: 2) {
-                Button(L10n.tr("pair.by_number.button")) { pairingByNumber = true }
+                // Presented by the tab view, not here: this strip goes as soon
+                // as the phone has its key, mid-pairing, and a sheet hung on it
+                // would go with it before Approved and the copy (review item 5).
+                Button(L10n.tr("pair.by_number.button")) { health.pairingByNumber = true }
                     .font(.khayt(12, .semibold, relativeTo: .caption))
                     .foregroundStyle(KhaytDesign.onBrand)
                     .padding(.horizontal, 11)

@@ -43,6 +43,10 @@ final class ConnectionHealth: ObservableObject {
     /// with a book on the phone, the screens read the book and `state` reads
     /// connected whether the Mac is there or not. The strip needs the truth.
     @Published private(set) var macInReach = false
+    /// "Pair by number" from the connection strip (item 48 option B): the
+    /// number flow over the paired phone, presented by the tab view, which
+    /// stays while the strip goes the moment the phone has its key.
+    @Published var pairingByNumber = false
     /// Where the paired Mac's name answers now, when that is not where the
     /// phone has it — waiting for the person to say it is their Mac.
     @Published private(set) var macMoved: MacAddress?
@@ -223,7 +227,7 @@ final class ConnectionHealth: ObservableObject {
     /// (`DeviceKey`). The client paces retries.
     private func enrolThisPhone() async {
         guard api.wantsEnrolment() else { return }
-        await api.enrolDevice(name: settings?.nameToSend ?? ConnectionSettings.defaultPhoneName)
+        await api.enrolDevice(name: settings?.nameToSend ?? ConnectionSettings.defaultPhoneName, background: true)
     }
 
     /// Ask about `address`, unless the person already said no to it.

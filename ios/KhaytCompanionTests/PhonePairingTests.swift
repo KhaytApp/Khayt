@@ -430,6 +430,59 @@ final class PhonePairingTests: XCTestCase {
         XCTAssertFalse(StubPairMac.cancelled)
     }
 
+    /// Review of #3104, item 2: only an answer that is recognisably the pair
+    /// route's marks the pairing as by number.
+    func testOnlyTheRoutesOwnAnswersMarkThePairingAsByNumber() async {
+        let s = freshSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubPairMac.self], withBook: false)
+        StubPairMac.pinGate = true
+        let gated = await api.startCodePairing(name: "x", version: "1")
+        XCTAssertEqual(gated, .refused)
+        XCTAssertFalse(s.pairsByNumberOnly, "a desktop before v4.12.0 keeps its PIN link")
+        StubPairMac.pinGate = false
+        StubPairMac.busy = true
+        let busy = await api.startCodePairing(name: "x", version: "1")
+        XCTAssertEqual(busy, .busy)
+        XCTAssertTrue(s.pairsByNumberOnly, "pairing-busy is the route's own answer")
+    }
+
+    /// Review item 4: pairing again over a phone that knows its Mac's key
+    /// takes only that Mac.
+    func testPairingAgainTakesOnlyTheMacThePhoneKnows() async {
+        let s = freshSettings()
+        s.macIdentityKey = StubPairMac.identity.publicKey.rawRepresentation.base64EncodedString()
+        let api = KhaytAPIClient(settings: s, protocols: [StubPairMac.self], withBook: false)
+        StubPairMac.otherIdentity = true
+        let other = await api.startCodePairing(name: "x", version: "1")
+        XCTAssertEqual(other, .refused)
+        XCTAssertFalse(s.pairsByNumberOnly, "something else answering marks nothing")
+        XCTAssertEqual(s.macIdentityKey, StubPairMac.identity.publicKey.rawRepresentation.base64EncodedString())
+    }
+
+    /// Review item 5, below the view: a paired phone still on the PIN pairs
+    /// again by number through approval, staying paired, with the same Mac.
+    func testAPairedPhoneOnThePinPairsAgainByNumberThroughApproval() async throws {
+        let s = freshSettings()
+        s.pin = "12345678"
+        s.isPaired = true
+        let key = StubPairMac.identity.publicKey.rawRepresentation.base64EncodedString()
+        s.macIdentityKey = key
+        s.markPairsByNumberOnly()
+        let api = KhaytAPIClient(settings: s, protocols: [StubPairMac.self], withBook: false)
+        guard case .number(let ticket) = await api.startCodePairing(name: "x", version: "1") else { return XCTFail("a number") }
+        XCTAssertNil(StubPairMac.sentPin, "no PIN crosses the Wi-Fi")
+        StubPairMac.approved = true
+        let state = await api.pollCodePairing(ticket)
+        XCTAssertEqual(state, .approved)
+        let done = await api.finishCodePairing(ticket, markPaired: false)
+        XCTAssertTrue(done)
+        XCTAssertEqual(s.device?.deviceId, StubPairMac.deviceId, "a key of its own")
+        XCTAssertEqual(s.macIdentityKey, key, "the same Mac")
+        XCTAssertEqual(s.pin, "", "the PIN let go")
+        XCTAssertTrue(s.isPaired)
+        XCTAssertFalse(s.offerPairByNumber, "the offer goes with the PIN")
+    }
+
     func testAnOlderMacFallsBackToThePin() async {
         let s = freshSettings()
         StubPairMac.hasRoute = false
@@ -441,8 +494,8 @@ final class PhonePairingTests: XCTestCase {
         StubPairMac.closed = true
         let shut = await api.startCodePairing(name: "x", version: "1")
         XCTAssertEqual(shut, .closed)
-        // Item 48 option B: the route answered (anything but 404), so the PIN
-        // is not offered for this Mac again, and a later 404 from it is not
+        // Item 48 option B: pairing-closed is the route's own answer, so the
+        // PIN is not offered in this pairing again, and a later 404 is not
         // taken as an older Mac by the pairing screen.
         XCTAssertTrue(s.pairsByNumberOnly)
     }
@@ -464,6 +517,11 @@ final class PhonePairingTests: XCTestCase {
 final class StubPairMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var hasRoute = true
     nonisolated(unsafe) static var closed = false
+    /// A desktop before v4.12.0: the route sits behind its PIN gate (401).
+    nonisolated(unsafe) static var pinGate = false
+    nonisolated(unsafe) static var busy = false
+    /// The offer signed by some other Mac's key.
+    nonisolated(unsafe) static var otherIdentity = false
     nonisolated(unsafe) static var approved = false
     nonisolated(unsafe) static var enrols = true
     nonisolated(unsafe) static var role: String? = "operator"
@@ -486,7 +544,7 @@ final class StubPairMac: URLProtocol, @unchecked Sendable {
     static func reset() {
         hasRoute = true; closed = false; approved = false; enrols = true; role = "operator"; commit = ""; check = ""
         key = nil; sentPin = nil; selfSigned = false; server = Curve25519.KeyAgreement.PrivateKey()
-        replySigning = .signed; cancelled = false
+        replySigning = .signed; cancelled = false; pinGate = false; busy = false; otherIdentity = false
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-pair-stub.invalid" }
@@ -514,12 +572,16 @@ final class StubPairMac: URLProtocol, @unchecked Sendable {
         var replyMacFor: (SymmetricKey, String)?
         switch (request.httpMethod ?? "GET", path) {
         case ("POST", "/api/devices/pair") where Self.hasRoute:
+            if Self.pinGate { answer = (401, ["error": "unauthorized"]); break }
             if Self.closed { answer = (403, ["reason": "pairing-closed"]); break }
+            if Self.busy { answer = (409, ["reason": "pairing-busy", "error": "Another phone is waiting"]); break }
             Self.commit = obj["commit"] as? String ?? ""
-            let sig = try! Self.identity.signature(for: PairCode.offerMessage(.phone, deviceId: Self.deviceId,
-                                                                               serverPublic: serverPub, commit: Self.commit))
+            let signer = Self.otherIdentity ? Curve25519.Signing.PrivateKey() : Self.identity
+            let sig = try! signer.signature(for: PairCode.offerMessage(.phone, deviceId: Self.deviceId,
+                                                                        serverPublic: serverPub, commit: Self.commit))
             answer = (200, ["pairId": Self.pairId, "pollSecret": Self.poll, "deviceId": Self.deviceId,
-                            "publicKey": serverPub, "sig": sig.base64EncodedString(), "identity": idPub])
+                            "publicKey": serverPub, "sig": sig.base64EncodedString(),
+                            "identity": Self.otherIdentity ? signer.publicKey.rawRepresentation.base64EncodedString() : idPub])
         case ("POST", "/api/devices/pair/\(Self.pairId)/reveal") where request.value(forHTTPHeaderField: "x-khayt-poll") == Self.poll:
             let pub = obj["publicKey"] as? String ?? "", nonce = obj["nonce"] as? String ?? ""
             guard PairCode.commit(.phone, publicKey: pub, nonce: nonce) == Self.commit,

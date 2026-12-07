@@ -154,7 +154,9 @@ struct KhaytCompanionApp: App {
         if defaults.bool(forKey: "KhaytPinOffer") {
             settings.isSampleShop = false
             settings.host = "192.168.1.42"
+            settings.pin = "00000000"   // a made-up PIN: the strip is for phones still on one
             settings.device = nil
+            settings.markPairsByNumberOnly()
             settings.offerPairingByNumberOnce()
         }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor

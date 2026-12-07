@@ -229,6 +229,7 @@ struct PairingView: View {
         settings.port = Int(found.port)
         settings.shopLabel = shop.name
         settings.serviceName = shop.id
+        settings.newPairingTarget()
         goToCode()
     }
 
@@ -266,6 +267,7 @@ struct PairingView: View {
                     settings.shopLabel = settings.host
                 }
                 settings.serviceName = ""
+                settings.newPairingTarget()
                 goToCode()
             }
             secondary(L10n.tr("pair.back")) { step = .find }
@@ -307,9 +309,15 @@ struct PairingView: View {
             // back to the PIN because something answered "no such route":
             // that is how a host on the Wi-Fi would ask for the owner PIN.
             if settings.pairedByCode, settings.macIdentityKey != nil { return stop(.refused) }
-            // Nor a Mac that has already answered the route, or said it
-            // pairs by number only (item 48 option B).
-            if settings.pairsByNumberOnly { return stop(.refused) }
+            // Nor a pairing whose Mac has answered the route, or said it
+            // pairs by number only (item 48 option B) — nor pairing again
+            // from the strip or a sheet, which never turns to the PIN: going
+            // to the PIN step would let a paired phone's PIN and key go.
+            if settings.pairsByNumberOnly || onDone != nil { return stop(.refused) }
+            // FOLLOW-UP, due Jan 4 2027 (two weekly releases after the Mac and
+            // desktop switch-on ship): remove this fallback. A Mac never seen
+            // before can still answer 404 here and be sent the PIN (accepted
+            // limit, review of #3104 item 6).
             olderMac = true; goToPin()
         case .closed: stop(.expired)
         case .busy: stop(.busy)
@@ -467,7 +475,7 @@ struct PairingView: View {
             .padding(.top, 16)
             foot(L10n.tr("pair.code.foot")).padding(.top, 8)
             Spacer(minLength: 18)
-            if !settings.pairsByNumberOnly {
+            if !settings.pairsByNumberOnly, onDone == nil {
                 centredLink(L10n.tr("pair.code.use_pin")) { giveUpTheNumber(); olderMac = false; goToPin() }
             }
             tonal(L10n.tr("pair.code.cancel")) {
@@ -550,7 +558,7 @@ struct PairingView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(KhaytDesign.hairline, lineWidth: 1))
             Spacer(minLength: 18)
             primary(L10n.tr("pair.not.again")) { goToCode() }
-            if !settings.pairsByNumberOnly {
+            if !settings.pairsByNumberOnly, onDone == nil {
                 centredLink(L10n.tr("pair.code.use_pin")) { olderMac = false; goToPin() }
                     .padding(.top, 8)
             }
