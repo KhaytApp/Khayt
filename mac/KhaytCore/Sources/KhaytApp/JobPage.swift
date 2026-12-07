@@ -116,7 +116,7 @@ struct JobPills: View {
 struct JobPage: View {
     let job: Order
     let shop: Shop
-    @State private var split: TaxSplit?
+    @State private var split: Invoice.CardMoney?
     @State private var timeline: OrderTimeline?
 
     var body: some View {
@@ -145,7 +145,7 @@ struct JobPage: View {
                 .padding(Metric.screen)
             }
         }
-        .task(id: job.id) { split = await shop.taxSplit(job.price) }
+        .task(id: job.id) { split = await Invoice.cardSplit(for: job, shop: shop) }
         .task(id: job.id + "|" + job.status) { timeline = await shop.timeline(job.id) }
     }
 

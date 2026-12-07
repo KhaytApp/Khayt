@@ -2781,6 +2781,15 @@ public actor KhaytEngine {
         // on each row, is `KhaytCore.AccountingRows` now.
         let profile: JSONValue = (try? runtime.call2(
             "KhaytTax.profileFromSettings(ARG0)", [.object(settings)], as: JSONValue.self)) ?? .null
+        // Each JOB is read in the tax its invoice was issued with
+        // (`lib/accounting-rows.js` taxOf → `KhaytTax.profileForOrder`, #3120):
+        // its `invoiceTax` stamp, read natively (`InvoiceTaxStamp.issuedProfile`,
+        // the port of `KhaytTax.issuedProfile`); nil when it has none or it is
+        // not usable — then the shop's profile, as before.
+        let jobTax: [AccountingRows.Tax?] = orders.map { order in
+            guard case .object(let o) = order else { return nil }
+            return InvoiceTaxStamp.issuedProfile(o["invoiceTax"]).map { AccountingRows.tax(profile: $0) }
+        }
 
         // ── WHOSE NAME GOES ON THE ROW ────────────────────────────────────
         //
@@ -2853,6 +2862,7 @@ public actor KhaytEngine {
         let rows = AccountingRows.invoiceRows(
             orders: orders, settings: settings, clients: clients,
             tax: AccountingRows.tax(profile: profile),
+            jobTax: jobTax,
             currencyOf: money.map { m in
                 { order in
                     guard case .object(let o) = order, let id = o["id"],
@@ -14219,12 +14229,15 @@ public actor KhaytEngine {
               for (var i = 0; i < rows.length; i++) {
                 var o = rows[i];
                 if (!o || !o.id) continue;
-                var split = T.computeTax(+o.price || 0, profile);
+                // The job's own tax: its invoice's stamp (#3120), else the
+                // shop's — the profile `billed` (orderGrossRaw) already reads.
+                var own = typeof T.profileForOrder === 'function' ? T.profileForOrder(o, ctx.settings || {}) : profile;
+                var split = T.computeTax(+o.price || 0, own);
                 var kept = Math.max(0, (+o.price || 0) - M.orderCreditedRaw(o));
                 out[o.id] = {
                   billed: M.orderGrossRaw(o, ctx), net: split.subtotal,
                   tax: split.taxTotal, owed: M.orderOwedRaw(o, ctx), due: M.orderDueRaw(o, ctx),
-                  earned: T.netOfTax(kept, profile),
+                  earned: T.netOfTax(kept, own),
                   // The job's cost, SHOP currency: the shared jobCost once it
                   // is in lib (#2581), else the same sum of what a job holds
                   // today (parts' baseCost, components, overhead).
