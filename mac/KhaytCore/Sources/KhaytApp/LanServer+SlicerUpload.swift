@@ -109,7 +109,10 @@ extension LanServer {
             }
             return .json(403, #"{"error":"Invalid API key"}"#)
         }
-        slicerFailures.removeValue(forKey: visitor)
+        // A right key does NOT clear the count (#3103 follow-up, as the desktop
+        // #3110): with the key checked first and guesses counted per /64, a
+        // genuine slicer's successes would keep resetting a guesser's count on
+        // the same prefix. A count only expires.
         return nil
     }
 

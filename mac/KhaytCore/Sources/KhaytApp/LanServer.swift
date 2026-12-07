@@ -387,7 +387,9 @@ final class LanServer {
     /// full check only through a passed head, never for a bare request that
     /// failed for want of headers. Cleared when that id from that address
     /// verifies in full. Two in ten minutes and that pair's large heads are
-    /// answered 429, which the phone retries and does not read as "pair again".
+    /// answered 429 (`device-busy`). The phone does not retry it by itself:
+    /// it shows the refusal and the person tries again. What matters is that
+    /// it is never `device-auth`, which the phone reads as "pair again".
     var headStrikes: [String: (count: Int, since: Date)] = [:]
     nonisolated static let headStrikeLimit = 2
     /// A random key drawn once per launch, signed under when a webhook has no
@@ -2130,8 +2132,45 @@ final class LanServer {
 
     /// The most intake sessions held at once.
     nonisolated static let maxIntakeSessions = 500
-    /// The most intake sessions one visitor (`guessKey`) holds at once.
+    /// The most intake sessions one visitor (`throttleKey`, its full on-link
+    /// address) holds at once. Loopback is exempt (see `grantSession`).
     nonisolated static let maxSessionsPerVisitor = 20
+
+    /// The sessions with room made for one more from `ip` (see `grantSession`).
+    nonisolated static func makingRoom(_ sessions: [String: (created: Date, ip: String)], for ip: String,
+                                       onLink: [LanOnLink.Prefix] = LanOnLink.prefixes())
+        -> [String: (created: Date, ip: String)] {
+        var out = sessions
+        // Per visitor first: one address keeps at most `maxSessionsPerVisitor`,
+        // its own oldest going, so it cannot push everyone else's out.
+        //
+        // By its FULL on-link address (`throttleKey`), not its /64 (#3103
+        // re-check): every phone on the shop's Wi-Fi shares fe80::/64, so a
+        // /64 cap made all of them one visitor that one device could empty.
+        // Loopback has no per-visitor cap at all: a tunnel or proxy on this
+        // Mac brings every customer in from 127.0.0.1 or ::1, so it is not one
+        // visitor; only the global cap bounds it. The interfaces are read once
+        // (`onLink`), not once per stored session.
+        if !isLoopback(ip) {
+            let visitor = throttleKey(ip, onLink: onLink)
+            let mine = out.filter { throttleKey($0.value.ip, onLink: onLink) == visitor }
+            if mine.count >= maxSessionsPerVisitor,
+               let oldest = mine.min(by: { $0.value.created < $1.value.created })?.key {
+                out.removeValue(forKey: oldest)
+            }
+        }
+        // At the global cap, the oldest session of the /64 holding the most
+        // goes: a stranger minting addresses fills only its own prefix.
+        if out.count >= maxIntakeSessions {
+            let byVisitor = Dictionary(grouping: out, by: { guessKey($0.value.ip) })
+            if let biggest = byVisitor.max(by: { $0.value.count < $1.value.count })?.value,
+               let oldest = biggest.min(by: { $0.value.created < $1.value.created })?.key {
+                out.removeValue(forKey: oldest)
+            }
+        }
+        return out
+    }
+
 
     /// The most intake-form requests waiting at once; past it the form is
     /// refused (503) until the shop works through them (LAN audit, Dec 6).
@@ -2156,23 +2195,7 @@ final class LanServer {
         // Capped (LAN audit, Dec 6): a visitor rotating addresses could
         // otherwise grow the map without bound inside one session lifetime.
         // The oldest go first.
-        // Per visitor first (review item 3): one /64 keeps at most
-        // `maxSessionsPerVisitor`, its own oldest going, so it cannot push
-        // everyone else's out. At the global cap, the oldest of the visitor
-        // holding the most goes.
-        let visitor = Self.guessKey(ip)
-        let mine = sessions.filter { Self.guessKey($0.value.ip) == visitor }
-        if mine.count >= Self.maxSessionsPerVisitor,
-           let oldest = mine.min(by: { $0.value.created < $1.value.created })?.key {
-            sessions.removeValue(forKey: oldest)
-        }
-        if sessions.count >= Self.maxIntakeSessions {
-            let byVisitor = Dictionary(grouping: sessions, by: { Self.guessKey($0.value.ip) })
-            if let biggest = byVisitor.max(by: { $0.value.count < $1.value.count })?.value,
-               let oldest = biggest.min(by: { $0.value.created < $1.value.created })?.key {
-                sessions.removeValue(forKey: oldest)
-            }
-        }
+        sessions = Self.makingRoom(sessions, for: ip)
         let token = host.token()
         sessions[token] = (created: now, ip: ip)
         return token
@@ -3486,7 +3509,7 @@ final class LanServer {
                 sweepFailures(now: now)
                 return .json(401, #"{"error":"Unauthorized"}"#)
             }
-            failures.removeValue(forKey: key)
+            // A right PIN does NOT clear the count (see below).
             return nil
         }
         if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
@@ -3514,7 +3537,11 @@ final class LanServer {
             sweepFailures(now: now)
             return .json(401, #"{"error":"Unauthorized"}"#)
         }
-        failures.removeValue(forKey: key)
+        // A right PIN does NOT clear its /64's count (#3103 follow-up, Dev Hub
+        // Dec 7): the PIN is the lowest-entropy secret, and with guesses counted
+        // per /64 a genuine phone's right PIN on the same prefix would keep
+        // resetting a guesser's count. The count only expires; an owner who
+        // mistyped twice carries those two for a minute.
         throttleTrips = 0
         return nil
     }
