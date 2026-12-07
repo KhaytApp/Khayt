@@ -54,6 +54,34 @@ public struct VoidMaterial: Decodable, Sendable, Equatable {
     public let loggable: Bool
 }
 
+/// What a credit note reverses (#3119, `creditNoteFigures`), as its paper prints it.
+public struct CreditNoteFigures: Codable, Sendable, Equatable {
+    public let net: Double
+    public let vat: Double
+    public let total: Double
+    public let percent: Double
+    public let mode: String
+}
+
+/// A credit note's ZATCA QR (`creditNoteQr`): not shown off ZATCA; refused
+/// with what is missing; or the five tags' values for `zatcaPayload`.
+public struct CreditNoteQr: Codable, Sendable, Equatable {
+    public struct Fields: Codable, Sendable, Equatable {
+        public let sellerName: String
+        public let vatNumber: String
+        public let timestamp: String
+        public let total: String
+        public let vatAmount: String
+    }
+    public let show: Bool
+    public let ok: Bool?
+    public let missing: [String]?
+    public let fields: Fields?
+    public init(show: Bool, ok: Bool?, missing: [String]?, fields: Fields?) {
+        self.show = show; self.ok = ok; self.missing = missing; self.fields = fields
+    }
+}
+
 /// A credit note's answer: the job, and the note pushed onto `creditNotes`.
 public struct CreditIssued: Decodable, Sendable {
     public let ok: Bool

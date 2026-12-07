@@ -9952,7 +9952,8 @@ public actor KhaytEngine {
                            id: String, issued: [String: String]? = nil,
                            settings: [String: JSONValue] = [:], language: String = "en",
                            counter: [String: JSONValue] = [:], year: Int? = nil,
-                           book: [JSONValue] = []) throws -> CreditIssued {
+                           book: [JSONValue] = [], tax: TaxProfile? = nil,
+                           digits: Int? = nil) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9964,6 +9965,7 @@ public actor KhaytEngine {
           + " if (year && Number(R.creditRoom(o)) >= 0.01) number = R.allocateCreditNoteNumber(c, year, book);"
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
           + " if (number) opts.number = number;"
+          + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
           + " var r = R.creditNote(o, opts);"
           + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
           + "   number: r.ok ? number : null,"
@@ -9972,8 +9974,42 @@ public actor KhaytEngine {
           + " })(ARG0, ARG5, ARG6, ARG7, ARG8, ARG9, ARG10)",
             [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id),
              .object(ruleSettings(settings)), .string(language), kept,
-             .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book)],
+             .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
+             try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null],
             as: CreditIssued.self)
+    }
+
+    /// A Codable value as the bridge's JSON.
+    private static func json<T: Encodable>(_ value: T) throws -> JSONValue {
+        try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
+    }
+
+    /// What a credit note reverses, for its paper (#3119): its stamp when it
+    /// has a usable one, else its share of the bill in the invoice's tax, else
+    /// (no tax given) its own amount — `lib/invoice-reversal.js creditNoteFigures`.
+    public func creditNoteFigures(order: JSONValue, note: JSONValue, tax: TaxProfile?,
+                                  digits: Int? = nil) throws -> CreditNoteFigures {
+        try runtime.call2("KhaytInvoiceReversal.creditNoteFigures(ARG0, ARG1, ARG2 || undefined, ARG3 == null ? undefined : ARG3)",
+                          [order, note, try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null],
+                          as: CreditNoteFigures.self)
+    }
+
+    /// The ZATCA Phase 1 QR a credit note carries (#3119) —
+    /// `lib/invoice-reversal.js creditNoteQr`: `settings` are the invoice's AS
+    /// ISSUED, the seller and VAT number the note's.
+    public func creditNoteQr(order: JSONValue, note: JSONValue, settings: [String: JSONValue],
+                             sellerName: String, vatNumber: String,
+                             figures: CreditNoteFigures) throws -> CreditNoteQr {
+        try runtime.call2(
+            "KhaytInvoiceReversal.creditNoteQr(ARG0, ARG1, { settings: ARG2, sellerName: ARG3, vatNumber: ARG4, figures: ARG5 })",
+            [order, note, .object(ruleSettings(settings)), .string(sellerName), .string(vatNumber), try Self.json(figures)],
+            as: CreditNoteQr.self)
+    }
+
+    /// Stamp the job's `invoiceTax` once, from these settings —
+    /// `lib/invoice-document.js stampInvoiceTax`. A stamped job is unchanged.
+    public func stampInvoiceTax(_ order: JSONValue, settings: [String: JSONValue]) throws -> JSONValue {
+        try runtime.call2("KhaytInvoiceDocument.stampInvoiceTax(ARG0, ARG1)", [order, .object(ruleSettings(settings))], as: JSONValue.self)
     }
 
     // Renumbering a credit note and numbering a carried one are native:
@@ -9986,7 +10022,10 @@ public actor KhaytEngine {
     public func creditNoteHtml(order: JSONValue, note: JSONValue, settings: [String: JSONValue],
                                language: String, shopName: String, currencySymbol: String,
                                invoiceNumber: String, jobRef: String, clientName: String,
-                               clientSub: String, today: String, reprint: Bool = false) throws -> InvoiceDocument {
+                               clientSub: String, today: String, reprint: Bool = false,
+                               tax: TaxProfile? = nil, digits: Int? = nil, qr: CreditNoteQr? = nil,
+                               qrSvg: String = "", qrProblem: String? = nil,
+                               vatNumber: String = "", shopAddress: String = "") throws -> InvoiceDocument {
         ensureLocale(language)
         if case .string(let second)? = settings["invoiceSecondLang"] { ensureLocale(second) }
         // The second language a note KEPT at issue may not be today's.
@@ -9997,7 +10036,12 @@ public actor KhaytEngine {
              .object(["shopName": .string(shopName), "currencySymbol": .string(currencySymbol),
                       "invoiceNumber": .string(invoiceNumber), "jobRef": .string(jobRef),
                       "clientName": .string(clientName), "clientSub": .string(clientSub),
-                      "today": .string(today), "reprint": .bool(reprint)])],
+                      "today": .string(today), "reprint": .bool(reprint),
+                      "taxProfile": try tax.map(Self.json) ?? .null,
+                      "digits": digits.map { .number(Double($0)) } ?? .null,
+                      "qr": try qr.map(Self.json) ?? .null, "qrSvg": .string(qrSvg),
+                      "qrProblem": qrProblem.map(JSONValue.string) ?? .null,
+                      "vatNumber": .string(vatNumber), "shopAddress": .string(shopAddress)])],
             as: InvoiceDocument.self)
     }
 
@@ -18254,7 +18298,16 @@ private let CREDIT_NOTE_SCRIPT = """
     t: function (k, v) { return say(language, k, v); },
     i18n: { current: language, tIn: function (l, k, v) { return say(l, k, v); } },
     escapeHtml: esc,
-    fmtMoney: function (n) { var v = +n; return (isFinite(v) ? v : 0).toFixed(2); },
+    // At the digits the figures were worked out at when the host says (#3122
+    // brings a currency's own); two, as every paper is today, otherwise.
+    fmtMoney: function (n) {
+      var v = +n;
+      v = isFinite(v) ? v : 0;
+      if (typeof x.digits === 'number' && x.digits >= 0 && x.digits <= 4) {
+        return KhaytInvoiceReversal.roundAt(v, x.digits).toFixed(x.digits);
+      }
+      return v.toFixed(2);
+    },
     formatPrintDate: function (d) {
       return dates ? dates.printDate(d, dates.localeTagFor(language)) : String(d || '');
     },
@@ -18263,7 +18316,12 @@ private let CREDIT_NOTE_SCRIPT = """
     clientName: x.clientName, clientSub: x.clientSub, today: x.today,
     // "Print again": a note WITHOUT a snapshot says it is reprinted from
     // current details (#2977); a first print is never marked.
-    reprint: x.reprint === true
+    reprint: x.reprint === true,
+    // #3119: what the note reverses in the invoice's tax, and its QR (drawn by the host).
+    taxProfile: x.taxProfile || undefined, digits: x.digits == null ? undefined : x.digits,
+    qr: x.qr || undefined, qrSvg: x.qrSvg || '', qrProblem: x.qrProblem || null,
+    // The seller as the invoice names them, for a note that kept no snapshot of its own.
+    vatNumber: x.vatNumber || '', shopAddress: x.shopAddress || ''
   });
 })()
 """

@@ -99,6 +99,18 @@ extension BookReader {
             number = try await engine.documentNumber(order: row, settings: settings)
         }
 
+        // AN ISSUED INVOICE IS DRAWN AS ISSUED (#3120), as the Mac draws it
+        // (`Invoice.ingredients`): the tax, the VAT number and the seller
+        // stamped on the job when its number was given (`order.invoiceTax`),
+        // laid over today's settings, so a reprint after the shop changed its
+        // rate, mode, VAT number or name says what the customer's copy says.
+        // Every ingredient below reads them: the split, the seller, the ZATCA
+        // readiness and QR, the summary. A proforma is not issued, and a job
+        // with no usable stamp draws live.
+        if !proforma, let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: settings) {
+            settings = issued
+        }
+
         let price = Self.number(order["price"])
         let profile = try? await engine.taxProfile(settings: settings)
         let registered = profile?.isRegistered == true
