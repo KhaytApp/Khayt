@@ -2023,7 +2023,7 @@
  "mac.ppair_waiting": "正在等待手机…",
  "mac.ppair_left": "剩余 {time}",
  "mac.ppair_how": "在手机上打开 Khayt，选择“与这台 Mac 配对”，并输入下面的地址。没有人需要在手机上输入店铺的 PIN。",
- "mac.ppair_note": "请求配对的手机会显示一个 6 位数字。这里会出现相同的数字，由你批准。旧版手机仍可用店主 PIN 配对。",
+ "mac.ppair_note": "请求配对的手机会显示一个 6 位数字。这里会出现相同的数字，由你批准。手机只通过数字配对：不在手机上输入店主 PIN。",
  "mac.ppair_stop": "停止",
  "mac.ppair_asks": "{name} 请求配对",
  "mac.ppair_check": "请确认手机显示的是相同的数字。",
@@ -4622,5 +4622,13 @@
  "mac.sync_sign_in": "请重新登录",
  "portalq.same_live": "同一笔：已包含在 {paid} 中",
  "portalq.dismiss": "忽略：我会在 {provider} 中处理",
- "mac.terms_net_one": "净 {n} 天"
+ "mac.terms_net_one": "净 {n} 天",
+ "mac.pinph_build": "Khayt 版本 {b}",
+ "mac.pinph_by": "请在 {date} 之前用数字重新配对这些手机。",
+ "mac.pinph_how": "在每部手机上打开 Khayt，选择“与这台 Mac 配对”。用数字配对后的手机会从此列表中移除。",
+ "mac.pinph_seen": "最后出现 {when}",
+ "mac.pinph_since": "自 {date} 起，这些手机会被拒绝，直到用数字重新配对。",
+ "mac.pinph_title": "仍在使用 PIN 的手机",
+ "mac.pinph_why": "它们每次请求都会发送店主 PIN。该日期之后，这台 Mac 会回复“请用数字重新配对这部手机”；手机上的旧版 Khayt 可能只显示被拒绝。",
+ "mac.pinph_why_after": "它们仍在发送店主 PIN。用数字重新配对每部手机即可恢复。"
 }

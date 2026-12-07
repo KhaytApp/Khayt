@@ -2023,7 +2023,7 @@
  "mac.ppair_waiting": "En attente d'un téléphone…",
  "mac.ppair_left": "{time} restantes",
  "mac.ppair_how": "Sur le téléphone, ouvrez Khayt, choisissez Jumeler avec ce Mac et saisissez l'adresse ci-dessous. Personne ne saisit le code de l'atelier sur le téléphone.",
- "mac.ppair_note": "Un téléphone qui demande affiche un nombre à 6 chiffres. Le même nombre apparaît ici, et vous l'approuvez. Un téléphone plus ancien peut encore se jumeler avec le code du propriétaire.",
+ "mac.ppair_note": "Un téléphone qui demande affiche un nombre à 6 chiffres. Le même nombre apparaît ici, et vous l'approuvez. Les téléphones s'associent uniquement par nombre : personne ne saisit le code PIN du propriétaire sur un téléphone.",
  "mac.ppair_stop": "Arrêter",
  "mac.ppair_asks": "{name} souhaite se jumeler",
  "mac.ppair_check": "Vérifiez que le téléphone affiche le même nombre.",
@@ -4622,5 +4622,13 @@
  "mac.sync_sign_in": "Reconnectez-vous",
  "portalq.same_live": "La même : elle est déjà dans les {paid}",
  "portalq.dismiss": "Ignorer : je m'en occupe dans {provider}",
- "mac.terms_net_one": "Net {n}"
+ "mac.terms_net_one": "Net {n}",
+ "mac.pinph_build": "Khayt build {b}",
+ "mac.pinph_by": "Associez de nouveau ces téléphones par nombre avant le {date}.",
+ "mac.pinph_how": "Sur chaque téléphone, ouvrez Khayt et choisissez Associer à ce Mac. Un téléphone associé par nombre quitte cette liste.",
+ "mac.pinph_seen": "Vu pour la dernière fois {when}",
+ "mac.pinph_since": "Depuis le {date}, ces téléphones sont refusés jusqu'à ce qu'ils soient associés de nouveau par nombre.",
+ "mac.pinph_title": "Téléphones utilisant encore le code PIN",
+ "mac.pinph_why": "Ils envoient le code PIN du propriétaire à chaque requête. Après cette date, ce Mac leur répond « Associez de nouveau ce téléphone par nombre » ; un ancien Khayt sur le téléphone dira peut-être seulement qu'il a été refusé.",
+ "mac.pinph_why_after": "Ils envoient toujours le code PIN du propriétaire. Associez chacun par nombre pour le rétablir."
 }

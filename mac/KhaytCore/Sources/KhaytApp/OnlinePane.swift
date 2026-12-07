@@ -390,6 +390,8 @@ struct OnlinePane: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     PairedPhones(shop: shop)
+                    // Phones still on the PIN, and the date they must pair by number by (item 67).
+                    PinPhonesSection(shop: shop)
                     // Unless the shop turned pairing off (on by default from
                     // beta.44, `LanConnectorPairing.enabled`).
                     if LanConnectorPairing.enabled {

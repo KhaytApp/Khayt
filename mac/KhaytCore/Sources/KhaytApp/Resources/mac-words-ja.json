@@ -2023,7 +2023,7 @@
  "mac.ppair_waiting": "電話を待っています…",
  "mac.ppair_left": "残り {time}",
  "mac.ppair_how": "電話でKhaytを開き、「このMacとペアリング」を選んで、下のアドレスを入力します。電話にショップのPINを入力する人はいません。",
- "mac.ppair_note": "ペアリングを求める電話には6桁の数字が表示されます。同じ数字がここにも表示され、あなたが承認します。古い電話はオーナーPINでもペアリングできます。",
+ "mac.ppair_note": "ペアリングを求める電話には6桁の数字が表示されます。同じ数字がここにも表示され、あなたが承認します。電話は数字だけでペアリングします。電話でオーナーPINを入力することはありません。",
  "mac.ppair_stop": "停止",
  "mac.ppair_asks": "{name} がペアリングを求めています",
  "mac.ppair_check": "電話に同じ数字が表示されていることを確認してください。",
@@ -4622,5 +4622,13 @@
  "mac.sync_sign_in": "再サインインが必要",
  "portalq.same_live": "同じ支払い：すでに {paid} に含まれています",
  "portalq.dismiss": "閉じる：{provider} で対応します",
- "mac.terms_net_one": "ネット {n}"
+ "mac.terms_net_one": "ネット {n}",
+ "mac.pinph_build": "Khaytビルド {b}",
+ "mac.pinph_by": "{date}までに、これらの電話を数字でペアリングし直してください。",
+ "mac.pinph_how": "各電話でKhaytを開き、「このMacとペアリング」を選んでください。数字でペアリングした電話はこの一覧から消えます。",
+ "mac.pinph_seen": "最終確認 {when}",
+ "mac.pinph_since": "{date}以降、これらの電話は数字でペアリングし直すまで拒否されます。",
+ "mac.pinph_title": "まだPINを使っている電話",
+ "mac.pinph_why": "これらはリクエストのたびにオーナーPINを送っています。その日以降、このMacは「この電話を数字でペアリングし直してください」と応答します。古いKhaytでは拒否されたとしか表示されないことがあります。",
+ "mac.pinph_why_after": "まだオーナーPINを送っています。数字でペアリングし直すと使えるようになります。"
 }

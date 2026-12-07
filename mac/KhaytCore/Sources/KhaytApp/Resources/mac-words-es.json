@@ -2023,7 +2023,7 @@
  "mac.ppair_waiting": "Esperando un teléfono…",
  "mac.ppair_left": "quedan {time}",
  "mac.ppair_how": "En el teléfono, abre Khayt, elige Emparejar con este Mac e introduce la dirección de abajo. Nadie escribe el PIN de la tienda en el teléfono.",
- "mac.ppair_note": "Un teléfono que lo pide muestra un número de 6 cifras. El mismo número aparece aquí, y tú lo apruebas. Un teléfono antiguo aún puede emparejarse con el PIN del propietario.",
+ "mac.ppair_note": "Un teléfono que lo pide muestra un número de 6 cifras. El mismo número aparece aquí, y tú lo apruebas. Los teléfonos se emparejan solo por número: nadie escribe el PIN del propietario en un teléfono.",
  "mac.ppair_stop": "Detener",
  "mac.ppair_asks": "{name} quiere emparejarse",
  "mac.ppair_check": "Comprueba que el teléfono muestra el mismo número.",
@@ -4622,5 +4622,13 @@
  "mac.sync_sign_in": "Vuelve a iniciar sesión",
  "portalq.same_live": "La misma: ya está en los {paid}",
  "portalq.dismiss": "Descartar: lo resolveré en {provider}",
- "mac.terms_net_one": "Neto {n}"
+ "mac.terms_net_one": "Neto {n}",
+ "mac.pinph_build": "Khayt compilación {b}",
+ "mac.pinph_by": "Vuelve a emparejar estos teléfonos por número antes del {date}.",
+ "mac.pinph_how": "En cada teléfono, abre Khayt y elige Emparejar con este Mac. Un teléfono emparejado por número sale de esta lista.",
+ "mac.pinph_seen": "Visto por última vez {when}",
+ "mac.pinph_since": "Desde el {date} estos teléfonos se rechazan hasta que se vuelvan a emparejar por número.",
+ "mac.pinph_title": "Teléfonos que aún usan el PIN",
+ "mac.pinph_why": "Envían el PIN del propietario en cada solicitud. Después de esa fecha este Mac les responde «Vuelve a emparejar este teléfono por número»; un Khayt antiguo en el teléfono quizá solo diga que fue rechazado.",
+ "mac.pinph_why_after": "Siguen enviando el PIN del propietario. Empareja cada uno por número para recuperarlo."
 }
