@@ -47,6 +47,16 @@ jobs:
           done
           echo "::error::Could not resolve Swift packages after three tries."; exit 1
 
+      # Mid-morning wherever the runner is: the simulator takes the Mac's time zone when it boots,
+      # and a screenshot whose clock says 2:36 AM over "Good evening" reads as broken. The app's
+      # own clock is left alone (no pinned 9:41), so the status bar and "as of" agree.
+      - name: A mid-morning time zone
+        run: |
+          off=$(( (10 - 10#$(date -u +%H) + 24) % 24 )); [ "$off" -gt 14 ] && off=$((off - 24))
+          if [ "$off" -gt 0 ]; then zone="Etc/GMT-$off"; elif [ "$off" -lt 0 ]; then zone="Etc/GMT+${off#-}"; else zone="Etc/GMT"; fi
+          sudo ln -sf "/var/db/timezone/zoneinfo/$zone" /etc/localtime
+          echo "Time zone $zone: $(date)"
+
       - name: Boot the simulator
         id: sim
         run: |

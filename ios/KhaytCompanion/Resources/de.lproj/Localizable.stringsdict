@@ -434,5 +434,21 @@
 			<string>%d Änderungen auf diesem iPhone wurden nicht zugestellt. Das Ersetzen des Shops löscht sie.</string>
 		</dict>
 	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung auf diesem iPhone wartet auf den Mac.</string>
+			<key>other</key>
+			<string>%d Änderungen auf diesem iPhone warten auf den Mac.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

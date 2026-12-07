@@ -65,7 +65,9 @@ shoot() { # lang slot
 app_shot() { # lang slot flags...
   local lang=$1 slot=$2; shift 2
   fresh_install
-  xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 \
+  # The real clock, not 9:41: the strip says "as of" the time the book was taken, and the greeting
+  # follows the hour. The workflow gives the runner a mid-morning time zone.
+  xcrun simctl status_bar "$UDID" override --batteryState charged --batteryLevel 100 \
     --wifiBars 3 --cellularBars 4 >/dev/null 2>&1 || true
   # shellcheck disable=SC2046
   xcrun simctl launch "$UDID" "$BUNDLE" "$@" $(lang_flags "$lang") >/dev/null
