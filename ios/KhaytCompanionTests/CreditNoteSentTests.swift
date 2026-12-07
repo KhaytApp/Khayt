@@ -37,11 +37,17 @@ final class CreditNoteSentTests: XCTestCase {
     func testOnlyACompletedShareStampsTheNote() throws {
         let src = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("KhaytCompanion/Views/InvoicePage.swift"), encoding: .utf8)
-        let makeFile = try XCTUnwrap(src.range(of: "private func makeFile()")).upperBound
-        let body = String(src[makeFile...].prefix(while: { $0 != "}" }))
+        // makeFile's body: up to the next declaration in the file.
+        let start = try XCTUnwrap(src.range(of: "private func makeFile()")).upperBound
+        let end = src.range(of: "\n/// ", range: start..<src.endIndex)?.lowerBound ?? src.endIndex
+        let body = String(src[start..<end])
+        XCTAssertTrue(body.contains("pdfFile()"), "the slice is makeFile's body")
         XCTAssertFalse(body.contains("onShare"), "making the PDF does not mark the note sent")
-        XCTAssertTrue(src.contains("if completed { onShare?() }"), "only a completed share does")
-        XCTAssertEqual(src.components(separatedBy: "onShare?()").count - 1, 1, "and nothing else calls it")
+        XCTAssertEqual(src.components(separatedBy: "onShare?()").count - 1, 1, "one caller only")
+        let caller = try XCTUnwrap(src.range(of: "onShare?()")).lowerBound
+        let before = src.index(caller, offsetBy: -40, limitedBy: src.startIndex) ?? src.startIndex
+        XCTAssertTrue(src[before..<caller].contains("completed"),
+                      "and that caller is the share sheet's completed answer")
     }
 }
 
