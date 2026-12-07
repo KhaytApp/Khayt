@@ -216,3 +216,9 @@ test('recurring and subscription jobs freeze their digits as newOrder does', () 
   assert.equal(typeof RO, 'object');
   assert.match(read('lib/recurring-orders.js'), /T\.currencyDigits\(job\.currency \|\| base\) === 3 && T\.currencyDigits\(base\) === 3\) job\.moneyDigits = 3;/);
 });
+
+test('the invoice summary rows (items subtotal, discount, rush, shipping) are at the profile\'s digits', () => {
+  const p3 = { mode: 'exclusive', rates: [{ percent: 5 }], digits: 3 };
+  assert.equal(D.invoiceSummary({ price: 12.345, shippingCost: 1.111 }, p3).itemsSubtotal, 11.234);
+  assert.equal(D.invoiceSummary({ price: 12.345, shippingCost: 1.111 }, { mode: 'exclusive', rates: [{ percent: 5 }] }).itemsSubtotal, 11.23, 'two, as before');
+});

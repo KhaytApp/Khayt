@@ -607,10 +607,13 @@ function hoursForPrint(hours) {
  */
 function invoiceSummary(order, profile) {
   const o = order || {};
-  const r2 = (n) => Math.round(((+n || 0) + Number.EPSILON) * 100) / 100;
+  const p = profile || {};
+  // At the profile's digits (#3136, the iPhone lane's find): a fils job's Subtotal row is 12.345, not
+  // 12.350; two, exactly as before, for every other.
+  const unit = p.digits === 3 ? 1000 : 100;
+  const r2 = (n) => Math.round(((+n || 0) + Number.EPSILON) * unit) / unit;
   const price = +o.price || 0;
   const T = (typeof globalThis !== 'undefined') ? globalThis.KhaytTax : undefined;
-  const p = profile || {};
   const tax = (T && typeof T.computeTax === 'function')
     ? T.computeTax(price, p)
     : { subtotal: r2(price), taxTotal: 0, total: r2(price) };
