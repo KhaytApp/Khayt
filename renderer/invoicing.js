@@ -601,53 +601,19 @@ function appendZatcaSubmissionLog(entry) {
   ZatcaSubmit().appendZatcaSubmissionLog(z2, entry);
 }
 
-function zatcaInvoiceAmounts(order) {
-  const ts = order.timestamp
-    || (order.date && !Number.isNaN(Date.parse(`${order.date}T12:00:00`))
-      ? new Date(`${order.date}T12:00:00`).toISOString()
-      : '');
-  const price = +order.price || 0;
-  // The arithmetic lives in lib/tax.js now. It was written out by hand in ten
-  // places, all of them assuming the price INCLUDES the tax — true in the Gulf
-  // and most of Europe, false in the US and Canada, where the tax is added on
-  // top. profileFromSettings() maps a shop that has never seen the new settings
-  // onto exactly the old inclusive single-rate behaviour, so this computes the
-  // identical number for every existing shop.
-  const _taxProfile = KhaytTax.profileFromSettings(settings);
-  const _tax = KhaytTax.computeTax(price, _taxProfile);
-  const rate = _taxProfile.rates.reduce((sum, r) => sum + r.percent, 0);
-  const vatAmt = _tax.taxTotal;
-  const exVat = _tax.subtotal;
-  return { ts, price, rate, vatAmt, exVat, total: fmtMoney(price), vatAmount: fmtMoney(vatAmt), subtotal: fmtMoney(exVat) };
+/**
+ * A Phase 2 invoice's XML fields: lib/invoice-document.js zatcaXmlFields, the ONE builder for the
+ * printed invoice and the submitted one, reading the invoice as issued (#3120 review).
+ */
+function zatcaInvoiceXmlFields(order, { uuid, invoiceCounter }) {
+  return InvoiceDocument().zatcaXmlFields(order, settings, { uuid, invoiceCounter, lang: i18n.current });
 }
 
 async function prepareZatcaPhase2Payload(order) {
   const z2 = settings.zatcaPhase2 || {};
-  const { ts, price, rate, vatAmt, exVat } = zatcaInvoiceAmounts(order);
   const icv = nextZatcaIcv(order);
   const uuid = ensureZatcaUuid(order);
-  const issueDt = ts.split('T');
-  const xml = buildZatcaInvoiceXml({
-    invoiceNumber: invoiceDocNumber(order),
-    uuid,
-    issueDate: issueDt[0],
-    issueTime: (issueDt[1] || '00:00:00').split('.')[0],
-    sellerName: shopName() || '',
-    // ZATCA requires the seller's address. `settings.address` is not a key
-    // this app has ever written — the field is `addr`, per language — so every
-    // Phase-2 XML went to the authority with the street blank.
-    sellerStreet: shopField('addr') || '',
-    sellerCity: z2.city || 'Riyadh',
-    vatNumber: settings.vat || '',
-    buyerName: order.client || '',
-    total: price,
-    subtotal: exVat,
-    vatAmount: vatAmt,
-    vatRate: settings.enableVat ? rate : 0,
-    itemName: order.project || jobRef(order),
-    invoiceCounter: icv,
-    pih: z2.lastInvoiceHash || 'NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI4NjJhNGRhNjM3NWQ2OGM5',
-  });
+  const xml = buildZatcaInvoiceXml(zatcaInvoiceXmlFields(order, { uuid, invoiceCounter: icv }));
   const signResult = await window.hubAPI?.zatcaSignInvoice?.({ canonicalData: xml });
   if (!signResult?.ok) throw new Error(signResult?.error || 'Invoice signing failed');
   return {
@@ -793,7 +759,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
       : '');
   const price    = +order.price || 0;
   const shipping = +order.shippingCost || 0;
-  // Same engine as zatcaInvoiceAmounts — see lib/tax.js. Whether the price
+  // Same engine as zatcaInvoiceXmlFields — see lib/tax.js. Whether the price
   // includes the tax or the tax is added to it is now the shop's setting rather
   // than an assumption baked into this line.
   const _taxProfile = KhaytTax.profileFromSettings(S);
@@ -848,32 +814,9 @@ async function renderInvoiceForOrder(order, opts = {}) {
       const z2 = S.zatcaPhase2;
       let tlvB64;
       if (z2?.enabled && (z2.csid || z2.pcsid)) {
-        // Phase 2: generate UBL XML, sign it, build TLV with tags 1–8
-        const issueDt  = (ts || new Date().toISOString()).split('T');
-        const _z2profile = KhaytTax.profileFromSettings(S);
-        const _z2tax = KhaytTax.computeTax(+price || 0, _z2profile);
-        const xml = buildZatcaInvoiceXml({
-          invoiceNumber: invoiceDocNumber(order),
-          uuid:          order.zatcaUuid || order.id,
-          issueDate:     issueDt[0],
-          issueTime:     (issueDt[1] || '00:00:00').split('.')[0],
-          sellerName:    sellerName() || '',
-          sellerStreet:  sellerField('addr') || '',   // see the note on the other XML build
-          sellerCity:    z2.city || 'Riyadh',
-          vatNumber:     S.vat || '',
-          buyerName:     order.client || '',
-          // Through the engine like every other money path. Identical arithmetic
-          // for an inclusive shop — which is every shop that should have ZATCA
-          // on — but a Saudi shop that switched to exclusive pricing would
-          // otherwise submit a total that disagreed with its own invoice.
-          total:         _z2tax.total,
-          subtotal:      _z2tax.subtotal,
-          vatAmount:     _z2tax.taxTotal,
-          vatRate:       _z2profile.rates.reduce((sum, r) => sum + r.percent, 0),
-          itemName:      order.project || jobRef(order),
-          invoiceCounter: (z2.invoiceCounter || 0) + 1,
-          pih:           z2.lastInvoiceHash || 'NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI4NjJhNGRhNjM3NWQ2OGM5',
-        });
+        // Phase 2: generate UBL XML (the one builder the submission uses too), sign it, build TLV with tags 1–8
+        const xml = buildZatcaInvoiceXml(zatcaInvoiceXmlFields(order, {
+          uuid: order.zatcaUuid || order.id, invoiceCounter: (z2.invoiceCounter || 0) + 1 }));
         tlvB64 = await buildZatcaPhase2TLV({
           sellerName: sellerName() || '',
           vatNumber:  S.vat || '',

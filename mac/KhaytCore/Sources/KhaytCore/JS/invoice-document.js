@@ -268,9 +268,14 @@ function taxApi() {
   try { return typeof require === 'function' ? require('./tax.js') : null; } catch (_) { return null; }
 }
 
-/** What an invoice issued now would say about its tax and its seller; null with no tax engine. */
+/**
+ * What an invoice issued now would say about its tax and its seller. Null with no tax engine, and
+ * null from ABSENT or EMPTY settings (#3120 review): a stamp is permanent, and one taken from a book
+ * that had not loaded its settings would print no VAT and no seller on that invoice for good.
+ */
 function invoiceTaxOf(settings) {
-  const s = settings || {};
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings) || !Object.keys(settings).length) return null;
+  const s = settings;
   const T = taxApi();
   if (!T || typeof T.profileFromSettings !== 'function') return null;
   const p = T.profileFromSettings(s);
@@ -300,27 +305,73 @@ function stampInvoiceTax(order, settings) {
 }
 
 /**
- * A stamp as data (it syncs, so it is read as untrusted): its rates must be a list of
- * non-negative numbers and its mode one of the two, or it is not used and the invoice draws live.
+ * A stamp as data (it syncs, so it is read as untrusted). The tax part is lib/tax.js issuedProfile,
+ * the one rule every reader of the stamp uses (what is owed, the VAT return, the reprint). Here too:
+ * the VAT number a string of at most 40, the seller an object whose known keys are strings (cut to
+ * 500; any other key is dropped). Anything else, and the whole stamp is not used: the invoice draws
+ * live, as before.
  */
 function validTaxStamp(st) {
-  if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
-  if (!TAX_MODES.includes(st.mode) || !Array.isArray(st.rates)) return null;
-  const rates = [];
-  for (const r of st.rates) {
-    const percent = r && typeof r === 'object' ? +r.percent : NaN;
-    if (!Number.isFinite(percent) || percent < 0 || percent > 100) return null;
-    rates.push({ id: String(r.id || ''), label: String(r.label || ''), percent, compound: !!r.compound });
-  }
+  const T = taxApi();
+  // lib/tax.js issuedProfile decides the WHOLE stamp (its VAT number and seller too), so the reprint
+  // and what is owed, reported and submitted always take or refuse the same one.
+  const profile = T && typeof T.issuedProfile === 'function' ? T.issuedProfile(st) : null;
+  if (!profile) return null;
   const seller = {};
-  if (st.seller && typeof st.seller === 'object' && !Array.isArray(st.seller)) {
-    for (const k of Object.keys(st.seller)) {
-      if (SELLER_KEY.test(k) && typeof st.seller[k] === 'string') seller[k] = st.seller[k];
-    }
+  for (const k of Object.keys(st.seller)) {
+    if (SELLER_KEY.test(k)) seller[k] = String(st.seller[k]).slice(0, 500);
   }
+  return Object.assign({}, profile, { vatNumber: st.vatNumber.trim(), seller });
+}
+
+const DEFAULT_PIH = 'NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI4NjJhNGRhNjM3NWQ2OGM5';
+
+/** The moment an invoice was issued, as its ZATCA XML and QR state it (a bare day at local noon). */
+function zatcaIssueTimestamp(order) {
+  const o = order || {};
+  if (o.timestamp) return o.timestamp;
+  return o.date && !Number.isNaN(Date.parse(`${o.date}T12:00:00`)) ? new Date(`${o.date}T12:00:00`).toISOString() : '';
+}
+
+/**
+ * THE ONE BUILDER of a Phase 2 invoice's XML fields (#3120 review), for the invoice that is printed
+ * AND the one that is submitted to ZATCA: both built their own, and had drifted (the submission
+ * stated the PRICE as the total — on a tax-on-top shop the pre-tax figure — and a 0% rate for a shop
+ * configured through `settings.tax`), and both read today's settings. Here the invoice is read AS
+ * ISSUED (issuedSettings: its tax, VAT number and seller), so the paper, its QR and what ZATCA
+ * receives are one invoice. `opts`: { uuid, invoiceCounter (the caller's: a print previews the next,
+ * a submission takes it), lang (the seller's language), now (when the job has no date) }.
+ */
+function zatcaXmlFields(order, settings, opts) {
+  const o = order || {};
+  const x = opts || {};
+  const S = issuedSettings(o, settings);
+  const T = taxApi();
+  const CL = global.KhaytContentLanguages;
+  const seller = (base) => (CL && typeof CL.read === 'function'
+    ? CL.read(S, base, x.lang || 'en', S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
+  const profile = T ? T.profileFromSettings(S) : { rates: [] };
+  const tax = T ? T.computeTax(+o.price || 0, profile) : { total: +o.price || 0, subtotal: +o.price || 0, taxTotal: 0 };
+  const issueDt = (zatcaIssueTimestamp(o) || x.now || new Date().toISOString()).split('T');
+  const z2 = (settings && settings.zatcaPhase2) || {};
   return {
-    name: String(st.name || 'Tax'), mode: st.mode, registration: String(st.registration || ''),
-    rates, vatNumber: typeof st.vatNumber === 'string' ? st.vatNumber : '', seller,
+    invoiceNumber: documentNumber(o, settings || {}),
+    uuid: x.uuid,
+    issueDate: issueDt[0],
+    issueTime: (issueDt[1] || '00:00:00').split('.')[0],
+    sellerName: seller('biz') || '',
+    // ZATCA requires the seller's address: `addr`, per language (`settings.address` was never a key).
+    sellerStreet: seller('addr') || '',
+    sellerCity: z2.city || 'Riyadh',
+    vatNumber: S.vat || '',
+    buyerName: o.client || '',
+    total: tax.total,
+    subtotal: tax.subtotal,
+    vatAmount: tax.taxTotal,
+    vatRate: (profile.rates || []).reduce((sum, r) => sum + r.percent, 0),
+    itemName: o.project || String((typeof o.jobNumber === 'string' && o.jobNumber) || o.id || ''),
+    invoiceCounter: x.invoiceCounter,
+    pih: z2.lastInvoiceHash || DEFAULT_PIH,
   };
 }
 
@@ -1172,7 +1223,7 @@ function invoiceHtml(order, ctx) {
   return { html, arabicNumerals: !!(isAr && settings.useArabicNumerals),
            selector: NUMERAL_SELECTOR };
 }
-const api = { invoiceTaxOf, stampInvoiceTax, issuedSettings, invoiceHtml, invoiceSummary, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
+const api = { invoiceTaxOf, stampInvoiceTax, issuedSettings, zatcaXmlFields, zatcaIssueTimestamp, invoiceHtml, invoiceSummary, contactLine, isolate, documentNumber, duplicateNumbers, invoiceStampOf, NUMERAL_SELECTOR,
   isValidSaudiVat, buyerPartyOf, stampInvoiceParty, invoiceTitleKeyOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 global.KhaytInvoiceDocument = api;

@@ -20,7 +20,8 @@ const SA = { enableVat: true, vatRate: 15, vat: '300000000000003', bizEn: 'Al-At
 test('the vectors are what the rule says (regenerate with scripts/write-invoice-tax-stamp-vectors.js)', () => {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'write-invoice-tax-stamp-vectors.js'), '--check'], { stdio: 'pipe' });
   const v = JSON.parse(read('test/fixtures/invoice-tax-stamp-vectors.json')).vectors;
-  assert.ok(v.length >= 11);
+  assert.ok(v.length >= 23);
+  for (const c of v) assert.equal(c.xml.vatAmount, c.drawn.vat, `${c.name}: the submission states the printed VAT`);
 });
 
 test('every way a number is given stamps the tax: with the customer found, and without', () => {
@@ -71,4 +72,46 @@ test('the desktop draws an issued invoice with its stamp, and a proforma live', 
   assert.match(s, /const docSettings = \(money && money\.settings\) \|\| settings;/);
   assert.match(s, /settings: docSettings, clients, CURRENCIES/);
   assert.match(s, /shopField: docShopField, safeBizLogo/);
+});
+
+test('#3120 review: no stamp from absent or empty settings (it would print no VAT and no seller for good)', () => {
+  for (const s of [undefined, null, {}, []]) {
+    const o = { id: 'E' };
+    D.stampInvoiceTax(o, s);
+    assert.equal(o.invoiceTax, undefined, JSON.stringify(s));
+  }
+});
+
+test('#3120 review: one rule takes or refuses a stamp for every reader (what is owed and the reprint agree)', () => {
+  const bad = { mode: 'inclusive', rates: [{ id: 'vat', percent: 10 }], vatNumber: 300000000000003, seller: { bizEn: 'X' } };
+  assert.equal(T.issuedProfile(bad), null, 'tax.js refuses it');
+  assert.equal(D.issuedSettings({ invoiceTax: bad }, SA), SA, 'and so does the reprint');
+  assert.equal(T.profileForOrder({ invoiceTax: bad }, SA).rates[0].percent, 15, 'today’s tax, for both');
+});
+
+test('#3120 review: undoing a renumber takes off the stamp it gave an older job', () => {
+  const o = { id: 'INV-2026-0001', invoiceNumber: 'INV-2026-0001', invoiceNum: 'INV-2026-0001', status: 'pending' };
+  const settings = Object.assign({ invNumYear: 2026, invNumNext: 2 }, SA);
+  const before = N.renumberSnapshot(o, settings);
+  N.renumber(o, settings, [o], 2026, []);
+  assert.ok(o.invoiceTax, 'renumbering stamped it');
+  const after = N.renumberSnapshot(o, settings);
+  N.undoRenumber(o, settings, before, after);
+  assert.equal(o.invoiceTax, undefined, 'the undo took it back off');
+});
+
+test('#3120 review: subscription jobs are stamped; split parts keep the parent’s stamp', () => {
+  const c = read('renderer/clients.js');
+  assert.match(c, /KhaytInvoiceDocument\.stampInvoiceParty\(subJob, client \|\| null, settings\);\s*printLog\.unshift\(subJob\);/);
+  const f = read('renderer/order-flows.js');
+  assert.match(f, /for \(const k of \['invoiceTax', 'invoiceBuyer'\]\) \{\s*if \(order\[k\] && typeof order\[k\] === 'object'\) subOrder\[k\] = JSON\.parse\(JSON\.stringify\(order\[k\]\)\);/);
+  assert.match(f, /if \(typeof stampIssuedInvoice === 'function'\) stampIssuedInvoice\(subOrder\);\s*printLog\.push\(subOrder\);/);
+});
+
+test('#3120 review: the printed and the submitted Phase 2 XML come from one builder', () => {
+  const s = read('renderer/invoicing.js');
+  assert.match(s, /function zatcaInvoiceXmlFields\(order, \{ uuid, invoiceCounter \}\) \{\s*return InvoiceDocument\(\)\.zatcaXmlFields\(order, settings,/);
+  assert.match(s, /const xml = buildZatcaInvoiceXml\(zatcaInvoiceXmlFields\(order, \{ uuid, invoiceCounter: icv \}\)\);/);
+  assert.match(s, /const xml = buildZatcaInvoiceXml\(zatcaInvoiceXmlFields\(order, \{\s*uuid: order\.zatcaUuid \|\| order\.id, invoiceCounter: \(z2\.invoiceCounter \|\| 0\) \+ 1 \}\)\);/);
+  assert.doesNotMatch(s, /vatRate: settings\.enableVat \? rate : 0/, 'the submission no longer states 0% for a settings.tax shop');
 });
