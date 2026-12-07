@@ -380,6 +380,20 @@
 			<string>この iPhone の %d 件の変更はまだ届いていません。ショップを置き換えると削除されます。</string>
 		</dict>
 	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>other</key>
+			<string>%d 件の経費が Mac の確認を待っています</string>
+		</dict>
+	</dict>
 	<key>sync.pending</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

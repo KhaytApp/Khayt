@@ -287,6 +287,14 @@ html.printing-labels #label-print-area {
    aligns with the column's numeric content in both directions */
 .inv table.lines thead th.th-amount { text-align: end; }
 .inv table.lines thead th.th-amount .sub { text-align: end; }
+/* The second-language label is a block in the OTHER direction, so `start`/`end` turned around inside it
+   and the English labels of an Arabic invoice sat away from their columns (help capture, Dec 7). Each
+   one is placed where its own header is: the description's edge, the quantity's centre, the amount's end. */
+.inv[dir="rtl"] table.lines thead th .sub { text-align: right; }
+.inv[dir="ltr"] table.lines thead th .sub { text-align: left; }
+.inv table.lines thead th:nth-child(2) .sub { text-align: center; }
+.inv[dir="rtl"] table.lines thead th.th-amount .sub { text-align: left; }
+.inv[dir="ltr"] table.lines thead th.th-amount .sub { text-align: right; }
 .inv table.lines td {
   padding: 14px 8px;
   border-bottom: 1px solid var(--line);

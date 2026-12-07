@@ -1967,6 +1967,14 @@
 "exp.date.future" = "Cette date est dans le futur. Choisissez la date du reçu.";
 "expense.refused.future_date" = "Cette date est dans le futur. Choisissez la date du reçu. Rien n’a été enregistré.";
 "expense.check_unreadable" = "Cet iPhone n’a pas pu lire sa copie de l’atelier pour vérifier cette dépense. Rien n’a été envoyé, et votre dépense est toujours là.";
+"expense.not_saved.filed_period" = "Non enregistré : %1$@. La période de TVA %2$@ est déjà déclarée.";
+"expense.not_saved.filed" = "Non enregistré : %@. Sa période de TVA est déjà déclarée.";
+"expense.not_saved.bad_date" = "Non enregistré : %@. Sa date n’est pas un vrai jour.";
+"expense.not_saved.settings" = "Non enregistré : %@. Les réglages du Mac doivent d’abord être vérifiés.";
+"expense.not_saved.other" = "Non enregistré : %@. Le Mac l’a refusé.";
+"exp.receipt_ref" = "Reçu";
+"expense.not_saved.copy" = "Copier les détails";
+"expense.waiting_check.line" = "Le Mac n’a pas encore pu les vérifier. Elles restent sur cet iPhone et repartent plus tard.";
 "sync.other_shop_edits.title" = "Ce Mac tient un autre atelier";
 "sync.other_shop_edits" = "Cet iPhone garde encore des modifications pour le dernier atelier. Elles ne sont pas envoyées ici. Associez de nouveau le Mac de cet atelier, ou déconnectez-vous pour les supprimer.";
 "pair.sample.unsent_unknown" = "Cet iPhone n’a pas pu compter ses modifications non envoyées. Déconnectez-vous d’abord dans Réglages pour ouvrir l’atelier d’exemple.";

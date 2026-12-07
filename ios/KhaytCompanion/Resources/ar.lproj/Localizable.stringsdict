@@ -650,6 +650,30 @@
 			<string>%d تعديل على هذا الـ iPhone لم تُسلَّم. استبدال الورشة يحذفها.</string>
 		</dict>
 	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>zero</key>
+			<string>لا مصروفات بانتظار تحقق الماك</string>
+			<key>one</key>
+			<string>مصروف واحد بانتظار تحقق الماك</string>
+			<key>two</key>
+			<string>مصروفان بانتظار تحقق الماك</string>
+			<key>few</key>
+			<string>%d مصروفات بانتظار تحقق الماك</string>
+			<key>many</key>
+			<string>%d مصروفًا بانتظار تحقق الماك</string>
+			<key>other</key>
+			<string>%d مصروف بانتظار تحقق الماك</string>
+		</dict>
+	</dict>
 	<key>sync.pending</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

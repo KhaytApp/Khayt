@@ -203,6 +203,17 @@ struct LanSlicerUploadTests {
         #expect(try await Self.send(b.port, "/api/version", key: Self.key).status == 200)
     }
 
+    @Test("a right key does not reset the count: a genuine slicer on the same prefix cannot keep a guesser going")
+    func rightKeyDoesNotReset() async throws {
+        let b = try await Self.bench()
+        defer { b.server.stop() }
+        for _ in 0..<6 { _ = try await Self.send(b.port, "/api/version", key: "WRONG") }
+        #expect(try await Self.send(b.port, "/api/version", key: Self.key).status == 200)
+        for _ in 0..<4 { _ = try await Self.send(b.port, "/api/version", key: "WRONG") }
+        #expect(try await Self.send(b.port, "/api/version", key: "WRONG").status == 429,
+                "the six before the right key still count")
+    }
+
     @Test("an upload lands in the inbox with the slicer's grams and time read off it")
     func uploadLandsWithFigures() async throws {
         let b = try await Self.bench()

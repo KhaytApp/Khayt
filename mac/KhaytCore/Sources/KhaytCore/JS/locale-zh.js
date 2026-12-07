@@ -4710,6 +4710,7 @@
   "gcExpired": "已过期",
   "vatReturn": "增值税申报",
   "exportVatReturn": "导出增值税申报",
+  "vatr.tax_default": "VAT",
   "vatr.box": "栏",
   "vatr.box_n": "第 {n} 栏",
   "vatr.description": "说明",
