@@ -660,7 +660,7 @@
   "pp.address_label": "This computer’s address",
   "pp.copy": "Copy",
   "pp.copied": "Copied",
-  "pp.older_note": "A phone that asks shows a 6-digit number. The same number appears here, and you approve it. An older phone can still pair with the owner PIN.",
+  "pp.older_note": "A phone that asks shows a 6-digit number. The same number appears here, and you approve it. Phones already paired keep working. A phone that still uses the owner PIN has 7 days from this computer’s first LAN start after the update, then pairs by number. New phones pair by number only.",
   "pp.stop": "Stop",
   "pp.asks": "{name} wants to pair",
   "pp.check_same": "Check that the phone shows the same number.",

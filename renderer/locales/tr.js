@@ -660,7 +660,7 @@
   "pp.address_label": "Bu bilgisayarın adresi",
   "pp.copy": "Kopyala",
   "pp.copied": "Kopyalandı",
-  "pp.older_note": "Eşleştirme isteyen telefon 6 haneli bir sayı gösterir. Aynı sayı burada da görünür ve onu siz onaylarsınız. Eski bir telefon yine de sahip PIN’i ile eşleşebilir.",
+  "pp.older_note": "Eşleştirme isteyen telefon 6 haneli bir sayı gösterir. Aynı sayı burada da görünür ve onu siz onaylarsınız. Önceden eşleşmiş telefonlar çalışmaya devam eder. Hâlâ sahip PIN’ini kullanan bir telefonun, güncellemeden sonra bu bilgisayarda yerel ağın ilk başlatılmasından itibaren 7 günü vardır; ardından numarayla eşleşir. Yeni telefonlar yalnızca numarayla eşleşir.",
   "pp.stop": "Durdur",
   "pp.asks": "{name} eşleşmek istiyor",
   "pp.check_same": "Telefonun aynı sayıyı gösterdiğinden emin olun.",

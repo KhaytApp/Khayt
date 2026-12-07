@@ -661,7 +661,7 @@
   "pp.address_label": "Endereço deste computador",
   "pp.copy": "Copiar",
   "pp.copied": "Copiado",
-  "pp.older_note": "Um celular que pede o pareamento mostra um número de 6 dígitos. O mesmo número aparece aqui e você o aprova. Um celular mais antigo ainda pode parear com o PIN do proprietário.",
+  "pp.older_note": "Um celular que pede o pareamento mostra um número de 6 dígitos. O mesmo número aparece aqui e você o aprova. Celulares já pareados continuam funcionando. Um celular que ainda usa o PIN do proprietário tem 7 dias a partir do primeiro início da rede local neste computador após a atualização; depois, pareia por número. Celulares novos pareiam só por número.",
   "pp.stop": "Parar",
   "pp.asks": "{name} quer parear",
   "pp.check_same": "Confira se o celular mostra o mesmo número.",

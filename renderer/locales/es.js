@@ -660,7 +660,7 @@
   "pp.address_label": "Dirección de este ordenador",
   "pp.copy": "Copiar",
   "pp.copied": "Copiado",
-  "pp.older_note": "Un teléfono que lo solicita muestra un número de 6 dígitos. El mismo número aparece aquí y tú lo apruebas. Un teléfono más antiguo aún puede vincularse con el PIN del propietario.",
+  "pp.older_note": "Un teléfono que lo solicita muestra un número de 6 dígitos. El mismo número aparece aquí y tú lo apruebas. Los teléfonos ya vinculados siguen funcionando. Un teléfono que aún usa el PIN del propietario tiene 7 días desde el primer arranque de la red local en este equipo tras la actualización; después se vincula por número. Los teléfonos nuevos solo se vinculan por número.",
   "pp.stop": "Detener",
   "pp.asks": "{name} quiere vincularse",
   "pp.check_same": "Comprueba que el teléfono muestre el mismo número.",

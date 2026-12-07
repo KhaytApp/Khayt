@@ -660,7 +660,7 @@
   "pp.address_label": "Adresse dieses Computers",
   "pp.copy": "Kopieren",
   "pp.copied": "Kopiert",
-  "pp.older_note": "Ein Telefon, das anfragt, zeigt eine 6-stellige Zahl. Dieselbe Zahl erscheint hier und du bestätigst sie. Ein älteres Telefon kann sich weiterhin mit der Inhaber-PIN koppeln.",
+  "pp.older_note": "Ein Telefon, das anfragt, zeigt eine 6-stellige Zahl. Dieselbe Zahl erscheint hier und du bestätigst sie. Bereits gekoppelte Telefone funktionieren weiter. Ein Telefon, das noch die Inhaber-PIN verwendet, hat ab dem ersten LAN-Start dieses Computers nach dem Update 7 Tage Zeit und koppelt sich danach per Nummer. Neue Telefone koppeln sich nur per Nummer.",
   "pp.stop": "Stopp",
   "pp.asks": "{name} möchte sich koppeln",
   "pp.check_same": "Prüfe, ob das Telefon dieselbe Zahl anzeigt.",

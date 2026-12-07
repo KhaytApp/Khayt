@@ -660,7 +660,7 @@
   "pp.address_label": "Adresse de cet ordinateur",
   "pp.copy": "Copier",
   "pp.copied": "Copié",
-  "pp.older_note": "Un téléphone qui en fait la demande affiche un nombre à 6 chiffres. Le même nombre apparaît ici et vous l’approuvez. Un téléphone plus ancien peut toujours s’associer avec le code PIN du propriétaire.",
+  "pp.older_note": "Un téléphone qui en fait la demande affiche un nombre à 6 chiffres. Le même nombre apparaît ici et vous l’approuvez. Les téléphones déjà associés continuent de fonctionner. Un téléphone qui utilise encore le code PIN du propriétaire a 7 jours à partir du premier démarrage du réseau local sur cet ordinateur après la mise à jour, puis s’associe par numéro. Les nouveaux téléphones s’associent uniquement par numéro.",
   "pp.stop": "Arrêter",
   "pp.asks": "{name} veut s’associer",
   "pp.check_same": "Vérifiez que le téléphone affiche le même nombre.",
