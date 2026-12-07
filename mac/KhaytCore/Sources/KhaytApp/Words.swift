@@ -6916,6 +6916,18 @@ final class Words {
                                     + "with a webhook secret moves the parcel along by itself.",
                               "ar": "اكتب رقم التتبّع من إيصال شركة الشحن. شركة الشحن المُعدّة "
                                     + "بسرّ ويب هوك تُحدّث حالة الشحنة تلقائيًا."],
+        "mac.ph_title": ["en": "Printer webhook", "ar": "إشعار الطابعة"],
+        "mac.ph_token": ["en": "Webhook token", "ar": "رمز إشعار الطابعة"],
+        "mac.ph_lead": ["en": "A printer or its plugin sends this token (x-khayt-webhook-token) to say a print started, finished or was cancelled. The desktop and this Mac use the same token.", "ar": "ترسل الطابعة أو إضافتها هذا الرمز (x-khayt-webhook-token) لتقول إن الطباعة بدأت أو انتهت أو أُلغيت. يستخدم سطح المكتب وهذا الماك الرمز نفسه."],
+        "mac.ph_hint": ["en": "16 characters or more. Generate makes a random one of 32 characters.", "ar": "16 حرفًا أو أكثر. «إنشاء» يصنع رمزًا عشوائيًا من 32 حرفًا."],
+        "mac.ph_none": ["en": "No token: printer webhooks are off", "ar": "لا رمز: إشعارات الطابعة متوقفة"],
+        "mac.ph_short": ["en": "This token is shorter than 16 characters ({n}). A short token can be guessed, so a printer using it is refused while a guesser is locked out. Generate a new one and give it to your printers.", "ar": "هذا الرمز أقصر من 16 حرفًا ({n}). الرمز القصير يمكن تخمينه، فتُرفض الطابعة التي تستخدمه أثناء حظر من يخمّن. أنشئ رمزًا جديدًا وأعطه لطابعاتك."],
+        "mac.ph_too_short": ["en": "Use 16 characters or more.", "ar": "استخدم 16 حرفًا أو أكثر."],
+        "mac.ph_generate": ["en": "Generate", "ar": "إنشاء"],
+        "mac.ph_show": ["en": "Show", "ar": "إظهار"],
+        "mac.ph_hide": ["en": "Hide", "ar": "إخفاء"],
+        "mac.ph_copy": ["en": "Copy", "ar": "نسخ"],
+        "mac.ph_copied": ["en": "Copied. It leaves the clipboard in a minute.", "ar": "نُسخ. يُمحى من الحافظة بعد دقيقة."],
         "mac.storefront_hooks_title": ["en": "Orders from a storefront",
                                        "ar": "طلبات المتجر الإلكتروني"],
         "mac.storefront_hooks_hint": ["en": "Paste the secret from the storefront's dashboard, and give it "
