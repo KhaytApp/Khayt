@@ -209,4 +209,104 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         XCTAssertNotNil(try job("J-2")["invoiceTax"])
         XCTAssertNil(try job("J-2")["invoiceTaxHeld"], "the hold goes once stamped")
     }
+    // MARK: - Fable's #3137 review
+
+    /// An invoice STAMPED at 15% on top, credited while today's settings are
+    /// lost: the note is in the invoice's own tax (40 → 40 + 6), with the
+    /// VAT number it was issued with, as the journal and what is owed book it.
+    func testAStampedInvoiceIsCreditedInItsOwnTaxWhileTheSettingsAreLost() async throws {
+        var onTop = Self.then
+        onTop["tax"] = .object(["name": .string("VAT"), "mode": .string("exclusive"), "registration": .string("VAT No."),
+                                "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(15)])])])
+        let job: [String: JSONValue] = ["id": .string("T-1"), "status": .string("completed"), "project": .string("Box"),
+                                        "date": .string("2026-11-28"), "price": .number(100), "currency": .string("SAR"),
+                                        "invoiceNumber": .string("INV-2026-0009"), "rev": .number(1)]
+        let stamped = try await engine.stampInvoiceTax(.object(job), settings: onTop)
+        try book.update { root in
+            root["settings"] = .object(["settingsLostAt": .string("2026-12-07T09:00:00.000Z"),
+                                        "invNumNext": .number(10), "invNumYear": .number(2026)])
+            guard case .array(var rows)? = root["printLog"] else { return }
+            rows.append(stamped)
+            root["printLog"] = .array(rows)
+        }
+        let n = try await issue("T-1", 40)
+        guard case .object(let vat)? = n["vat"] else { return XCTFail("not stamped in the invoice's tax") }
+        XCTAssertEqual(vat["net"], .number(40)); XCTAssertEqual(vat["vat"], .number(6)); XCTAssertEqual(vat["total"], .number(46))
+        guard case .object(let kept)? = n["issued"] else { return XCTFail("no snapshot") }
+        XCTAssertEqual(kept["vatNumber"], .string("300000000000003"))
+        guard case .string(let id)? = n["id"],
+              case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "T-1", noteId: id, language: "en") else {
+            return XCTFail("no paper")
+        }
+        XCTAssertTrue(doc.html.contains("−6.00"))
+        XCTAssertTrue(doc.html.contains("−46.00"))
+        XCTAssertFalse(doc.html.contains("VAT (0%)"))
+    }
+
+    /// A note issued without a tax keeps no VAT number or address: the
+    /// total alone, now and on every reprint.
+    func testANoteWithoutATaxKeepsNoSeller() async throws {
+        try book.update { root in root["settings"] = .object(["cnNumNext": .number(3), "cnNumYear": .number(2026)]) }
+        let n = try await issue("J-2", 60)
+        guard case .object(let kept)? = n["issued"] else { return XCTFail("no snapshot") }
+        XCTAssertNil(kept["vatNumber"]); XCTAssertNil(kept["shopAddress"])
+    }
+
+    /// A synced `vat` lib refuses (it does not add up) is no stamp on the
+    /// phone either: no VAT block, no QR.
+    func testAStampLibRefusesIsReadAsNone() async throws {
+        try book.update { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[0] else { return }
+            o["creditNotes"] = .array([.object(["id": .string("CN-bad"), "amount": .number(50),
+                                                "issuedAt": .string("2026-12-01T10:00:00.000Z"),
+                                                "vat": .object(["net": .number(10), "vat": .number(1), "total": .number(50),
+                                                                "percent": .number(15), "mode": .string("inclusive")])])])
+            rows[0] = .object(o)
+            root["printLog"] = .array(rows)
+        }
+        guard case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: "CN-bad", language: "en") else {
+            return XCTFail("refused")
+        }
+        let words = try await engine.translations(language: "en")
+        XCTAssertFalse(doc.html.contains(words["cn.net_amount"] ?? "cn.net_amount"))
+        XCTAssertFalse(doc.html.contains("alt=\"ZATCA\""))
+    }
+
+    /// A reprint follows the paper given, not today's ZATCA switch.
+    func testTheReprintsQrFollowsThePaperGiven() async throws {
+        let withQr = try await issue("J-1", 20)
+        guard case .object(let k)? = withQr["issued"] else { return XCTFail("no snapshot") }
+        XCTAssertEqual(k["zatcaQr"], .string("1"))
+        var off = Self.now
+        off["enableZatca"] = .bool(false)
+        try book.update { root in root["settings"] = .object(off) }
+        let without = try await issue("J-1", 20)
+        guard case .object(let k2)? = without["issued"] else { return XCTFail("no snapshot") }
+        XCTAssertEqual(k2["zatcaQr"], .string("0"))
+        try book.update { root in root["settings"] = .object(Self.now) }   // ZATCA back on
+        guard case .string(let a)? = withQr["id"], case .string(let b)? = without["id"],
+              case .paper(let first, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: a, language: "en"),
+              case .paper(let second, _) = try await reader.creditNotePaper(orderId: "J-1", noteId: b, language: "en") else {
+            return XCTFail("no paper")
+        }
+        XCTAssertTrue(first.html.contains("alt=\"ZATCA\""), "issued with its QR: reprinted with it")
+        XCTAssertFalse(second.html.contains("alt=\"ZATCA\""), "issued without: reprinted without")
+    }
+
+    /// A note the phone issued before snapshots, on an unlinked job, reprints
+    /// the customer it printed then (the job's `client` text), not the project.
+    func testANoteWithoutASnapshotReprintsItsOldCustomer() async throws {
+        try book.update { root in
+            guard case .array(var rows)? = root["printLog"], case .object(var o) = rows[1] else { return }
+            o["client"] = .string("Ahmed")
+            o["creditNotes"] = .array([.object(["id": .string("CN-pre"), "amount": .number(10),
+                                                "issuedAt": .string("2026-12-01T10:00:00.000Z")])])
+            rows[1] = .object(o)
+            root["printLog"] = .array(rows)
+        }
+        guard case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "J-2", noteId: "CN-pre", language: "en") else {
+            return XCTFail("refused")
+        }
+        XCTAssertTrue(doc.html.contains("Ahmed"))
+    }
 }

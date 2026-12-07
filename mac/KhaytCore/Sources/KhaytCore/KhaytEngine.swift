@@ -9994,6 +9994,14 @@ public actor KhaytEngine {
                           as: CreditNoteFigures.self)
     }
 
+    /// The note's own VAT stamp when lib would use it (`stampedFigures`: four
+    /// figures that add up, none a debit, this note's), else nil — a note
+    /// read as unstamped, whatever its `vat` holds.
+    public func stampedFigures(note: JSONValue) throws -> CreditNoteFigures? {
+        try runtime.call2("KhaytInvoiceReversal.stampedFigures(ARG0 && ARG0.vat, ARG0 && ARG0.amount)",
+                          [note], as: CreditNoteFigures?.self)
+    }
+
     /// The ZATCA Phase 1 QR a credit note carries (#3119) —
     /// `lib/invoice-reversal.js creditNoteQr`: `settings` are the invoice's AS
     /// ISSUED, the seller and VAT number the note's.

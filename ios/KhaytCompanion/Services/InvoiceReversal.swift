@@ -166,21 +166,42 @@ extension BookWriter {
             // from the numbering counters alone, a note would be stamped at
             // 0% for good. Such a note is issued unstamped, as before. A
             // bridge failure refuses the note rather than leave it unstamped.
+            // An invoice STAMPED at issue carries its own tax: that is used
+            // whatever today's settings are (lost ones included). Only an
+            // unstamped invoice reads today's, and only real ones.
             var tax: TaxProfile?
-            if let context, BookReader.settingsLoaded(live) {
+            if let context, context.fromStamp || BookReader.settingsLoaded(live) {
                 tax = try await engine.taxProfile(settings: context.settings)
             }
+            // A note issued without a tax keeps no seller VAT number or
+            // address: its paper is the total alone, and stays so.
+            let snapshot = context?.snapshot(withSeller: tax != nil)
+            let zatca = live["enableZatca"] == .bool(true)
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
-                                                  id: Self.creditNoteId(now), issued: context?.snapshot,
+                                                  id: Self.creditNoteId(now), issued: snapshot,
                                                   settings: live, language: language, counter: counter,
                                                   year: Self.bookYear(now), book: orders, tax: tax)
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
-            issued = out.note
+            // Whether the paper was issued with its ZATCA QR, kept on the
+            // snapshot, so a reprint follows the paper given and not today's
+            // switch (`zatcaQr`, "1" or "0").
+            var written = out.order
+            var note = out.note
+            if snapshot != nil, case .object(var job) = out.order, case .array(var list)? = job["creditNotes"],
+               case .object(var made)? = list.last, case .object(var kept)? = made["issued"] {
+                kept["zatcaQr"] = .string(zatca && tax != nil ? "1" : "0")
+                made["issued"] = .object(kept)
+                list[list.count - 1] = .object(made)
+                job["creditNotes"] = .array(list)
+                written = .object(job)
+                note = .object(made)
+            }
+            issued = note
             // An invoice issued before stamps is stamped with the tax this
             // note was worked out in, once the note is issued, so every later
             // note and what is owed read one tax (`stampInvoiceTax`: a stamped
             // job is left as it is).
-            let stamped = try await engine.stampInvoiceTax(out.order, settings: live)
+            let stamped = try await engine.stampInvoiceTax(written, settings: live)
             return (stamped, nil)
         }
         return (issued, written)
@@ -306,11 +327,11 @@ extension BookReader {
         }
         // The seller the note KEPT at issue, else the invoice's as issued.
         var kept: [String: JSONValue] = [:]
-        var stamped = false
-        if case .object(let n) = note {
-            if case .object(let k)? = n["issued"] { kept = k }
-            if case .object? = n["vat"] { stamped = true }
-        }
+        var hasSnapshot = false
+        if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
+        // Stamped as lib reads a stamp (`stampedFigures`): a synced `vat` lib
+        // refuses is read as no stamp, here as on every other app.
+        let stamped = ((try? await engine.stampedFigures(note: note)) ?? nil) != nil
         // A note issued WITHOUT its VAT stamp (before #3119, or on a Mac that
         // does not stamp yet) printed as a total alone, and a reprint never
         // changes a paper already given (`creditNoteFigures`, #3132 review
@@ -324,10 +345,15 @@ extension BookReader {
         var qrSvg = ""
         var qrProblem: String?
         let words = (try? await engine.translations(language: language)) ?? [:]
+        // Issued WITH its QR: reprinted with it, whatever today's switch.
+        var qrSettings = c.settings
+        if kept["zatcaQr"] == .string("1") { qrSettings["enableZatca"] = .bool(true) }
         if !stamped {
             // as it was printed
+        } else if kept["zatcaQr"] == .string("0") {
+            // issued without its QR: reprinted without it
         } else if let figures = try? await engine.creditNoteFigures(order: row, note: note, tax: tax),
-           let made = try? await engine.creditNoteQr(order: row, note: note, settings: c.settings,
+           let made = try? await engine.creditNoteQr(order: row, note: note, settings: qrSettings,
                                                      sellerName: seller, vatNumber: vatNumber, figures: figures),
            made.show {
             qr = made
@@ -341,7 +367,7 @@ extension BookReader {
             } else {
                 qrProblem = (made.missing ?? []).map { words[$0] ?? $0 }.joined(separator: " · ")
             }
-        } else if c.settings["enableZatca"] == .bool(true) {
+        } else if qrSettings["enableZatca"] == .bool(true) {
             // The rule could not be asked: a ZATCA shop's note says so where
             // its QR goes, as the invoice does, never prints without the box.
             qr = CreditNoteQr(show: true, ok: false, missing: ["inv.qr_failed"], fields: nil)
@@ -350,7 +376,7 @@ extension BookReader {
         guard let doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: c.settings, language: language,
             shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
-            clientName: c.clientName, clientSub: c.clientSub, today: Self.noteDay(note),
+            clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
             tax: tax, qr: qr, qrSvg: qrSvg, qrProblem: qrProblem,
             vatNumber: stamped ? c.vatNumber : "", shopAddress: stamped ? c.shopAddress : "") else {
             return .refused(.failed)
@@ -375,15 +401,22 @@ extension BookReader {
         /// The settings the invoice is drawn with (`issuedSettings`), and its tax.
         var settings: [String: JSONValue]
         var tax: TaxProfile?
+        /// The invoice carries a usable stamp of its own (`invoiceTax`).
+        var fromStamp: Bool
+        /// The customer as the phone printed a note with no snapshot before
+        /// #3137 (the job's `client` text, else the linked client's `name`,
+        /// else walk-in), so such a note reprints as it was given.
+        var legacyClientName: String
 
         /// `note.issued` as the desktop writes it, less what the shared rule
         /// adds itself (title, second language, invoice date). Plain text:
-        /// the rule escapes a snapshot's when it prints it.
-        var snapshot: [String: String] {
-            ["clientName": clientName, "clientSub": clientSub, "invoiceNumber": invoiceNumber,
-             "jobRef": jobRef, "currencySymbol": symbol, "project": project, "shopName": shopName,
-             "vatNumber": vatNumber, "shopAddress": shopAddress]
-                .filter { !$0.value.isEmpty }
+        /// the rule escapes a snapshot's when it prints it. `withSeller`:
+        /// the VAT number and address too, for a note issued in a tax.
+        func snapshot(withSeller: Bool) -> [String: String] {
+            var s = ["clientName": clientName, "clientSub": clientSub, "invoiceNumber": invoiceNumber,
+                     "jobRef": jobRef, "currencySymbol": symbol, "project": project, "shopName": shopName]
+            if withSeller { s["vatNumber"] = vatNumber; s["shopAddress"] = shopAddress }
+            return s.filter { !$0.value.isEmpty }
         }
     }
 
@@ -392,7 +425,8 @@ extension BookReader {
         guard case .object(let order) = row else { return nil }
         var live: [String: JSONValue] = [:]
         if case .object(let st)? = store["settings"] { live = st }
-        let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: live) ?? live
+        let stamp = InvoiceTaxStamp.issuedSettings(order: row, settings: live)
+        let issued = stamp ?? live
         let orderId = text(order["id"]) ?? ""
         let jobRef = text(order["jobNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? orderId
         var invoiceNumber = jobRef
@@ -408,19 +442,21 @@ extension BookReader {
         // It syncs on the note, so every app reprints this one.
         var linked = ""
         var sub = ""
+        var legacy = text(order["client"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let cid = text(order["clientId"]), case .array(let clients)? = store["clients"],
            case .object(let client)? = clients.first(where: { if case .object(let c) = $0, c["id"] == .string(cid) { return true }; return false }) {
             let en = (text(client["nameEn"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(client["name"]) ?? "").trimmingCharacters(in: .whitespaces)
             let ar = (text(client["nameAr"]) ?? "").trimmingCharacters(in: .whitespaces)
             linked = language == "ar" ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en)
+            if legacy.isEmpty { legacy = text(client["name"]) ?? "" }
             sub = [text(client["phone"]), text(client["email"])].compactMap { $0 }.filter { !$0.isEmpty }
                 .joined(separator: " · ")
         }
         let project = (text(order["project"]) ?? "").trimmingCharacters(in: .whitespaces)
         var name = linked.isEmpty ? project : linked
-        if name.isEmpty {
-            name = (try? await engine.translations(language: language))?["inv.walk_in"] ?? L10n.tr("reversal.walk_in")
-        }
+        let walkIn = (try? await engine.translations(language: language))?["inv.walk_in"] ?? L10n.tr("reversal.walk_in")
+        if name.isEmpty { name = walkIn }
+        if legacy.isEmpty { legacy = walkIn }
         let read = (try? await engine.shopText("addr", settings: issued, language: language)) ?? ""
         let address = read.isEmpty ? ShopFields.value("addr", issued) : read
         return CreditNoteContext(
@@ -429,7 +465,8 @@ extension BookReader {
             shopName: await shopName(issued, engine: engine, language: language),
             vatNumber: (text(issued["vat"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
             shopAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
-            settings: issued, tax: try? await engine.taxProfile(settings: issued))
+            settings: issued, tax: try? await engine.taxProfile(settings: issued),
+            fromStamp: stamp != nil, legacyClientName: legacy)
     }
 
     /// Settings that are the shop's (`lib/invoice-document.js invoiceTaxOf`'s
