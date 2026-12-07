@@ -456,5 +456,27 @@
     ]
    }
   }
+ ],
+ "removal": [
+  {
+   "name": "never asked for: the usual question",
+   "milestone": {"id": "MS-a", "label": "Deposit", "percentage": 30, "amount": 300},
+   "expect": "allowed"
+  },
+  {
+   "name": "its proforma went out: warn, naming the day",
+   "milestone": {"id": "MS-b", "label": "Fabrication", "percentage": 40, "amount": 400, "issuedAt": "2026-11-01"},
+   "expect": {"warn": "2026-11-01"}
+  },
+  {
+   "name": "an empty issuedAt is not asked for",
+   "milestone": {"id": "MS-c", "label": "Installation", "percentage": 30, "amount": 300, "issuedAt": ""},
+   "expect": "allowed"
+  },
+  {
+   "name": "a due date alone does not warn",
+   "milestone": {"id": "MS-d", "label": "Balance", "percentage": 30, "amount": 300, "dueDate": "2026-12-15"},
+   "expect": "allowed"
+  }
  ]
 }

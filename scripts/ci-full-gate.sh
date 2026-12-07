@@ -8,8 +8,10 @@
 #
 #   - the PR carries the label `full-ci` (FULL_LABEL=true), or
 #   - it touches what most often breaks the Mac or the phone and is cheapest to
-#     catch early: KhaytCore's own sources (the phone links them), ios/, the
-#     workflows, or the Swift package manifest, or
+#     catch early: KhaytCore's own sources (the phone links them), INCLUDING the
+#     synced lib/ copies under KhaytCore/JS/ (Dec 7, #3097: a changed shared rule
+#     reaches the Mac only through them), ios/, the workflows, or the Swift
+#     package manifest, or
 #   - it changed a lib/*.js the Mac bundles WITHOUT the synced copy
 #     (DRIFT=true, worked out by the caller with mac/sync-js.sh): the
 #     "bundled logic is not a fork" check fails on it, in seconds.
@@ -24,10 +26,12 @@ files=$(cat)
 full=false
 reason="no risky path, no full-ci label"
 risky='^(mac/KhaytCore/Sources/KhaytCore/|ios/|\.github/workflows/|mac/KhaytCore/Package\.(swift|resolved)$)'
-# The synced copies of lib/ are NOT risky by themselves (Dev Hub, Dec 1): they
-# change with almost every lib PR, and an unsynced one is DRIFT above; the
-# queue guards the rest.
-considered=$(grep -v '^mac/KhaytCore/Sources/KhaytCore/JS/' <<< "$files" || true)
+# The synced copies of lib/ ARE risky now (Dev Hub, Dec 7, the #3097 money review):
+# a lib rule change reaches the Mac only through its JS/ copy, and Mac tests that
+# were skipped on such a PR let a Swift caller of a changed rule (clearPayment
+# without the book) reach review untested. The Dec 1 exemption is withdrawn; the
+# queue still runs them on every entry either way.
+considered="$files"
 
 if [ "${FULL_LABEL:-false}" = "true" ]; then
   full=true; reason="label full-ci"

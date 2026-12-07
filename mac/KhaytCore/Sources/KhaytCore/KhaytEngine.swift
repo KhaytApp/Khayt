@@ -17436,11 +17436,18 @@ public actor KhaytEngine {
 
     /// Undo a payment: the money was never received, or was recorded against
     /// the wrong job.
-    public func clearPayment(order: JSONValue) throws -> PaymentRecorded {
-        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.clearPayment(o);"
+    ///
+    /// `orders` is the book (#3097 money review). A job that kept money above its
+    /// bill as owed back can have CARRIED it to another job; only the book shows
+    /// that, so without it (`nil`, never an empty array, which would read as "no
+    /// carries") the shared rule refuses (`owed_back_moved`) rather than delete
+    /// money another job is paid with.
+    public func clearPayment(order: JSONValue, orders: [JSONValue]? = nil) throws -> PaymentRecorded {
+        try runtime.call2("(function(){var o = ARG0; var r = KhaytOrderPayment.clearPayment(o,"
+                        + " Array.isArray(ARG1) ? { orders: ARG1 } : {});"
                         + " return { order: o, effects: r.effects.map(function(e){ return e.type; }),"
                         + " webhookEffects: [], refused: r.refused || null };})()",
-                          [order], as: PaymentRecorded.self)
+                          [order, orders.map { JSONValue.array($0) } ?? JSONValue.null], as: PaymentRecorded.self)
     }
 
     // MARK: - Money paid after a void (#2960, Figma 220:151)

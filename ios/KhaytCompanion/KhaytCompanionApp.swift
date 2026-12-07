@@ -149,6 +149,34 @@ struct KhaytCompanionApp: App {
             default: api.heldForOwnerCount = 4
             }
         }
+        // `-KhaytPinOffer YES` (with the sample shop): a phone still on the
+        // PIN, its Mac pairing by number now: the offer strip (item 48 B).
+        if defaults.bool(forKey: "KhaytPinOffer") {
+            settings.isSampleShop = false
+            settings.host = "192.168.1.42"
+            settings.pin = "00000000"   // a made-up PIN: the strip is for phones still on one
+            settings.device = nil
+            settings.markPairsByNumberOnly()
+            settings.offerPairingByNumberOnce()
+            // `-KhaytPinGrace before|after` too (item 67): the Mac's date three
+            // days ahead (the strip says by when), or passed (refused until paired).
+            switch defaults.string(forKey: "KhaytPinGrace") {
+            case "before": settings.learnPairBy(Date().addingTimeInterval(3 * 86_400))
+            case "after":
+                settings.learnPairBy(Date().addingTimeInterval(-86_400))
+                ConnectionHealth.debugHeld = .pairByNumber
+            default: break
+            }
+        }
+        // `-KhaytAwayShot N` (with the sample shop): the phone working from
+        // its book, the Mac out of reach, N changes waiting (help: iphone-away).
+        let away = defaults.integer(forKey: "KhaytAwayShot")
+        if away > 0 {
+            settings.isSampleShop = false
+            settings.host = "192.0.2.1"
+            KhaytAPIClient.debugPendingShot = away
+            Task { await api.refreshPendingCount() }
+        }
         // `-KhaytRole operator|viewer` (with the sample shop): the floor
         // screens of a phone paired by number with that role (frames 255:*).
         if let role = defaults.string(forKey: "KhaytRole"), DeviceRole.ladder.contains(role) {

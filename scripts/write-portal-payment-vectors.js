@@ -20,6 +20,9 @@ process.env.TZ = 'UTC';
 const fs = require('fs');
 const path = require('path');
 require('../lib/tax.js');
+// The job currency's minor digits (KhaytCurrencies.minorDigits): without it every amount fell back to 2
+// digits, so a KWD case could not be written as the app computes it (Mac lane, #3099 review).
+require('../lib/currencies.js');
 require('../lib/order-money.js');
 require('../lib/order-payment.js');
 const P = require('../lib/portal-owner.js');
@@ -114,12 +117,24 @@ const SAME_CASES = [
     order: quote({ paidAmount: 0 }), payment: paid({ ref: '' }), key: 'at:tokOTHER:' + AT, steps: [{ step: 'same', for: 'bad_key' }] },
   { name: 'same twice: the second is refused already',
     order: quote({ paidAmount: 0 }), payment: paid(), steps: [{ step: 'same', for: 'matched' }, { step: 'same', for: 'already' }] },
+  // The amount is the JOB's currency to its minor unit (Mac lane, #3099 review: the Mac's native noteSame
+  // has a digits table and an order-currency rule no vector held). `amount` states what it must be.
+  { name: 'same on a KWD job: the amount to the fils (12.3456 → 12.346)',
+    order: quote({ currency: 'KWD', price: 20, cloudDeposit: 0 }), payment: paid({ amount: '12.3456' }),
+    steps: [{ step: 'same', for: 'matched', amount: 12.346 }] },
+  { name: 'same on a JPY job: no minor unit (1500.6 → 1501)',
+    order: quote({ currency: 'JPY', price: 3000, cloudDeposit: 0 }), payment: paid({ amount: '1500.6' }),
+    steps: [{ step: 'same', for: 'matched', amount: 1501 }] },
+  { name: 'same on a job with NO currency of its own whose customer is in KWD: the customer\'s currency (12.3456 → 12.346)',
+    order: quote({ clientId: 'C-KW', price: 20, cloudDeposit: 0 }), payment: paid({ amount: '12.3456' }),
+    clients: [{ id: 'C-KW', name: 'Kuwait customer', currency: 'KWD' }],
+    steps: [{ step: 'same', for: 'matched', amount: 12.346 }] },
 ];
 
 function buildSame() {
   return SAME_CASES.map((c) => {
     const order = clone(c.order);
-    const ctx = { settings: SETTINGS, clients: [], today: TODAY, now: '2026-11-04T09:00:00.000Z' };
+    const ctx = { settings: SETTINGS, clients: clone(c.clients || []), today: TODAY, now: '2026-11-04T09:00:00.000Z' };
     const items = [{ token: 'tok1', kind: 'quote', action: null, payment: c.payment }];
     const steps = c.steps.map((st) => {
       let r; let got;
@@ -129,6 +144,7 @@ function buildSame() {
       else if (st.step === 'record') { r = P.recordPortalPayment(clone(items), 'tok1', order, ctx); got = r.outcome; }
       else throw new Error('step ' + st.step);
       if (got !== st.for) throw new Error(`${c.name}: ${st.step} answered ${got}, the case is for ${st.for}`);
+      if (st.amount !== undefined && r.amount !== st.amount) throw new Error(`${c.name}: amount ${r.amount}, the case is for ${st.amount}`);
       return { step: st.step, outcome: got, amount: r.amount === undefined ? null : r.amount,
         after: pick(order, ['paidAmount', 'paymentStatus']), notes: clone(order.portalPayments || []) };
     });
@@ -136,7 +152,9 @@ function buildSame() {
       && !c.steps.some((s) => s.step === 'record' && s.for === 'recorded')) {
       throw new Error(`${c.name}: "same" moved money`);
     }
-    return { name: c.name, key: c.key || KEY, settings: SETTINGS, order: c.order, payment: c.payment, steps };
+    // `clients` only where a case has some, so the cases before it are byte for byte as they were.
+    return Object.assign({ name: c.name, key: c.key || KEY, settings: SETTINGS, order: c.order, payment: c.payment },
+      c.clients ? { clients: c.clients } : {}, { steps });
   });
 }
 

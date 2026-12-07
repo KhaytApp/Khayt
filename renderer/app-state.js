@@ -889,6 +889,8 @@ function _doSave(snapshot) {
       // error, an oversized store or an unrecoverable shape — it does not reject. Only
       // inspecting rejection meant every one of those failed silently: the UI showed the
       // order saved and the shop lost the work at next launch.
+      // Refused after the quit flush (nothing written, nothing wrong): not landed, and not said.
+      if (res && res.ok === false && res.skipped) return false;
       if (res && res.ok === false) throw new Error(res.error || 'save failed');
       _saveRefusedBanner(false);   // a save landed: the book is being written again
       if (res && res.diskLow) warnDiskLowOnce(res.freeBytes);

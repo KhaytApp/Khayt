@@ -107,6 +107,7 @@ final class DeviceKeyTests: XCTestCase {
         let s = ConnectionSettings()
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.macIdentityKey, s.device)
         StubMac.reset()
+        ConnectionSettings.resetPinPairingRetired()
     }
 
     override func tearDown() {
@@ -115,6 +116,7 @@ final class DeviceKeyTests: XCTestCase {
         s.host = saved.host; s.port = saved.port; s.pin = saved.pin; s.isPaired = saved.paired; s.isSampleShop = saved.sample
         s.macIdentityKey = saved.identity; s.device = saved.device; s.signedOutByMac = false; s.needsPairAgain = false
         StubMac.reset()
+        ConnectionSettings.resetPinPairingRetired()
     }
 
     private func pairedSettings() -> ConnectionSettings {
@@ -174,6 +176,126 @@ final class DeviceKeyTests: XCTestCase {
         // Any PIN-checked route says so in this app's words.
         do { _ = try await api.fetchQueue(); XCTFail("a locked phone was let in") }
         catch { XCTAssertEqual(error.localizedDescription, L10n.tr("pair.window_locked")) }
+    }
+
+    /// Item 48 option B: the Mac pairs phones by number only. The PIN is
+    /// never tried again in this pairing, and a paired phone still on the PIN
+    /// is offered, once, to pair again by number.
+    func testAMacThatRetiredPinPairingIsNeverSentThePinToEnrolAgain() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        StubMac.pinRetired = true
+        XCTAssertFalse(s.pairsByNumberOnly)
+        let now = Date()
+        let result = await api.enrolDevice(name: "Test iPhone", now: now, background: true)
+        XCTAssertEqual(result, .retired)
+        XCTAssertNil(s.device, "nothing enrolled")
+        XCTAssertTrue(s.pairsByNumberOnly, "this pairing's Mac pairs by number")
+        XCTAssertFalse(api.wantsEnrolment(now: now.addingTimeInterval(400 * 86_400)), "never the PIN again")
+        XCTAssertTrue(s.offerPairByNumber, "a paired phone on the PIN is offered to pair by number")
+        XCTAssertEqual(s.pin, "12345678", "offered, not forced: its PIN still works until the shop changes it")
+        s.dismissPairByNumberOffer()
+        XCTAssertFalse(s.offerPairByNumber)
+        s.offerPairingByNumberOnce()
+        XCTAssertFalse(s.offerPairByNumber, "once: Not now is for good")
+        // Every PIN pairing path now refuses before anything is sent.
+        let before = StubMac.seen.count
+        let typed = await api.enrolWithTypedPin(name: "Test iPhone")
+        XCTAssertEqual(typed, .retired)
+        let secured = await api.secureThisPhone(name: "Test iPhone")
+        XCTAssertEqual(secured, .retired)
+        let again = try await api.pairAgain(pin: "12345678", name: "Test iPhone")
+        XCTAssertEqual(again, .retired)
+        XCTAssertEqual(StubMac.seen.count, before, "nothing went to the Mac")
+    }
+
+    /// A fresh pairing that meets the 410 (typed PIN) leaves no offer behind
+    /// (review of #3104, item 3).
+    func testATypedPinMeetingTheRetirementLeavesNoOffer() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        StubMac.pinRetired = true
+        let result = await api.enrolDevice(name: "Test iPhone")
+        XCTAssertEqual(result, .retired)
+        XCTAssertTrue(s.pairsByNumberOnly)
+        XCTAssertFalse(s.offerPairByNumber)
+    }
+
+    /// The flag belongs to the pairing, not to an address (review item 1): a
+    /// move nobody proved, to an address that may be spoofed, gets no PIN.
+    func testAMoveKeepsThePairingByNumberAndNoPinGoesToTheNewAddress() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        let health = ConnectionHealth(api: api, settings: s)
+        s.markPairsByNumberOnly()
+        health.offerMove(to: MacAddress(host: "khayt-stub.invalid", port: 3300))
+        await health.acceptMove()
+        XCTAssertEqual(s.port, 3300)
+        XCTAssertTrue(s.needsPairAgain)
+        XCTAssertTrue(s.pairsByNumberOnly, "carried through the move")
+        XCTAssertEqual(s.macIdentityKey, StubMac.identity.publicKey.rawRepresentation.base64EncodedString(),
+                       "the key kept: only the same Mac can pair again there (review B)")
+        StubMac.seen = []
+        let again = try await api.pairAgain(pin: "12345678", name: "Test iPhone")
+        XCTAssertEqual(again, .retired)
+        _ = await api.enrolWithTypedPin(name: "Test iPhone")
+        _ = await api.secureThisPhone(name: "Test iPhone")
+        XCTAssertFalse(api.wantsEnrolment())
+        XCTAssertEqual(StubMac.seen.filter { $0.pin != nil }.count, 0, "no request carries x-khayt-pin")
+        // Unpairing ends the pairing, and what its Mac said with it.
+        s.unpair()
+        XCTAssertFalse(s.pairsByNumberOnly)
+    }
+
+    /// Review D: the Mac's signed word ends the pairing. A cloud phone kept
+    /// paired (`keepShop`) is not held to that Mac when it pairs another.
+    func testASignedOutPhoneIsNotHeldToItsOldMac() {
+        let s = pairedSettings()
+        s.markPairsByNumberOnly()
+        s.forgetMac(keepShop: true)
+        XCTAssertTrue(s.isPaired, "the cloud keeps the shop")
+        XCTAssertFalse(s.pairsByNumberOnly)
+    }
+
+    func testChoosingAnotherMacBeforePairingStartsAfresh() {
+        let s = pairedSettings()
+        s.markPairsByNumberOnly()
+        s.newPairingTarget()
+        XCTAssertTrue(s.pairsByNumberOnly, "a paired phone keeps it: only unpair clears it")
+        s.isPaired = false
+        s.newPairingTarget()
+        XCTAssertFalse(s.pairsByNumberOnly, "another Mac on the pairing screen: what the last one said does not carry")
+        XCTAssertTrue(ConnectionSettings().pairsByNumberOnly == false)
+    }
+
+    /// #3103: a signed request with a body carries its hash in the head, so
+    /// the Mac can check the MAC before reading the body and refuse a forged
+    /// one unread. The signed string is unchanged (khayt-req-v1).
+    func testASignedBodyCarriesItsHashInTheHead() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        XCTAssertNotNil(s.device)
+        let body = Data(#"{"part":"Bracket","grams":42}"#.utf8)
+        _ = try await api.request(path: "/api/queue", method: "POST", body: body, requiresPin: true)
+        let post = try XCTUnwrap(StubMac.seen.last)
+        XCTAssertEqual(post.method, "POST")
+        XCTAssertEqual(post.contentHash, DeviceKey.sha256Hex(body), "lowercase hex SHA-256 of the exact bytes")
+        XCTAssertTrue(post.signedOK, "the MAC checks out over the hash in the head")
+        _ = try await api.request(path: "/api/queue", method: "GET", body: nil, requiresPin: true)
+        XCTAssertNil(StubMac.seen.last?.contentHash, "nothing to protect on a GET")
+        XCTAssertEqual(StubMac.seen.last?.signedOK, true)
+    }
+
+    func testTheContentHashIsTheSignedStringsLastLine() {
+        XCTAssertNil(DeviceKey.contentHash(nil))
+        XCTAssertNil(DeviceKey.contentHash(Data()), "an empty body sends no header")
+        // SHA-256("abc"), the FIPS 180-2 vector.
+        XCTAssertEqual(DeviceKey.contentHash(Data("abc".utf8)),
+                       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        let canonical = DeviceKey.canonical(method: "post", target: "/api/expense", time: 1, nonce: "n", body: Data("abc".utf8))
+        XCTAssertEqual(canonical.split(separator: "\n").last.map(String.init), DeviceKey.contentHash(Data("abc".utf8)))
+        XCTAssertTrue(canonical.hasPrefix("khayt-req-v1\n"), "the signed string's version is unchanged")
     }
 
     func testThePinIsGoneOnceThePhoneEnrols() async throws {
@@ -513,7 +635,7 @@ final class DeviceKeyTests: XCTestCase {
 
 /// A Mac that speaks `/api/devices` and checks signatures, per `docs/LAN_API.md`.
 final class StubMac: URLProtocol, @unchecked Sendable {
-    struct Seen { let path: String; let pin: String?; let signedOK: Bool }
+    struct Seen { let path: String; let pin: String?; let signedOK: Bool; var contentHash: String? = nil; var method = "GET" }
 
     nonisolated(unsafe) static var seen: [Seen] = []
     nonisolated(unsafe) static var hasRoute = true
@@ -523,6 +645,11 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var pairingClosed = false
     /// This phone shut out of the open window after too many wrong PINs.
     nonisolated(unsafe) static var pairingLocked = false
+    /// `POST /api/devices` answers test/fixtures/pin-pairing-retired-vectors.json's 410.
+    nonisolated(unsafe) static var pinRetired = false
+    /// Item 67: test/fixtures/pin-phone-grace-vectors.json's date on every
+    /// answer to a PIN request, and after it its 401 (before the PIN is read).
+    nonisolated(unsafe) static var pinGrace: (until: String, after: Bool, afterBody: [String: Any])?
     nonisolated(unsafe) static var clockAhead: TimeInterval = 0
     /// What answers `/api/proof`: the pinned Mac, an impostor, or nothing.
     enum Proof { case genuine, forged, missing }
@@ -547,7 +674,7 @@ final class StubMac: URLProtocol, @unchecked Sendable {
     static let deviceId = "dev_stubPhone0001"
 
     static func reset() {
-        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; key = nil; pairingClosed = false; pairingLocked = false; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
+        seen = []; hasRoute = true; knowsDevice = true; revoked = false; clockAhead = 0; key = nil; pairingClosed = false; pairingLocked = false; pinRetired = false; pinGrace = nil; proof = .genuine; enrolledName = nil; revokeSignature = .none; signedRevokePaths = []; hasSelfRoute = true; revokedPaths = []
     }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "khayt-stub.invalid" }
@@ -568,6 +695,15 @@ final class StubMac: URLProtocol, @unchecked Sendable {
             let response = HTTPURLResponse(url: url, statusCode: 429, httpVersion: "HTTP/1.1", headerFields: nil)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        if Self.pinRetired, url.path() == "/api/devices", request.httpMethod == "POST" {
+            Self.seen.append(Seen(path: url.path(), pin: pin, signedOK: false))
+            let fixture = try! PinPairingRetiredTests.fixture()
+            let response = HTTPURLResponse(url: url, statusCode: fixture.status, httpVersion: "HTTP/1.1", headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: fixture.body)
             client?.urlProtocolDidFinishLoading(self)
             return
         }
@@ -592,6 +728,20 @@ final class StubMac: URLProtocol, @unchecked Sendable {
                 answer = (401, ["reason": "device-unknown"])
             } else if abs(now - TimeInterval(time)) > 120 {
                 answer = (401, ["reason": "device-clock", "now": Int(now)])
+            } else if let claimed = request.value(forHTTPHeaderField: DeviceKey.contentHashHeader) {
+                // As the Mac checks a large upload at the head (#3103): the MAC
+                // over the CLAIMED hash, then the body against the claim.
+                let head = ["khayt-req-v1", (request.httpMethod ?? "GET").uppercased(), DeviceKey.requestTarget(url),
+                            String(time), nonce, claimed].joined(separator: "\n")
+                let expected = Data(HMAC<SHA256>.authenticationCode(for: Data(head.utf8), using: Self.key!)).base64EncodedString()
+                if expected != mac {
+                    answer = (401, ["reason": "device-auth"])
+                } else if DeviceKey.sha256Hex(body ?? Data()) != claimed {
+                    answer = (400, ["reason": "body-hash-mismatch"])
+                } else {
+                    signedOK = true
+                    answer = self.route(url.path(), body: body)
+                }
             } else {
                 let canonical = DeviceKey.canonical(method: request.httpMethod ?? "GET", target: DeviceKey.requestTarget(url),
                                                     time: time, nonce: nonce, body: body)
@@ -599,15 +749,22 @@ final class StubMac: URLProtocol, @unchecked Sendable {
                 signedOK = expected == mac
                 answer = signedOK ? self.route(url.path(), body: body) : (401, ["reason": "device-auth"])
             }
+        } else if let grace = Self.pinGrace, grace.after, pin != nil {
+            answer = (401, grace.afterBody)
         } else if pin == "12345678" {
             answer = route(url.path(), body: body)
         } else {
             answer = (401, ["error": "unauthorized"])
         }
-        Self.seen.append(Seen(path: url.path(), pin: pin, signedOK: signedOK))
+        Self.seen.append(Seen(path: url.path(), pin: pin, signedOK: signedOK,
+                              contentHash: request.value(forHTTPHeaderField: DeviceKey.contentHashHeader),
+                              method: request.httpMethod ?? "GET"))
 
         let data = try! JSONSerialization.data(withJSONObject: answer.1)
         var headers = ["Content-Type": "application/json"]
+        if let grace = Self.pinGrace, pin != nil, request.value(forHTTPHeaderField: "x-khayt-device") == nil {
+            headers[PinPhoneGrace.header] = grace.until
+        }
         if let revokedNonce, Self.revokeSignature != .none,
            Self.signedRevokePaths.isEmpty || Self.signedRevokePaths.contains(url.path()) {
             // As LanServer signs it (#2643): HMAC of replyText(nonce, 401, body)

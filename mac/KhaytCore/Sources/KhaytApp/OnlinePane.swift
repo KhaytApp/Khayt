@@ -25,6 +25,13 @@ struct OnlinePane: View {
         /// one, as for the PIN — and whether each is stored at all.
         var sallaSecret = "", zidSecret = ""
         var sallaStored = false, zidStored = false
+        /// The printer webhook token as typed (#104). Blank keeps the stored one.
+        var webhookToken = ""
+        /// A NEW webhook token shorter than the minimum: Save stays off.
+        var webhookTokenTooShort: Bool {
+            let t = webhookToken.trimmingCharacters(in: .whitespaces)
+            return !t.isEmpty && t.count < LanServer.webhookTokenMinimum
+        }
 
         @MainActor static func read(_ settings: [String: JSONValue], shop: Shop) -> Draft {
             let lan = SettingsReader(settings: SettingsReader(settings: settings).object("lanApi"))
@@ -111,6 +118,8 @@ struct OnlinePane: View {
 
     @State private var draft = Draft()
     @State private var original = Draft()
+    /// The printer webhook token in the book, opened (Show, Copy, its length).
+    @State private var storedWebhookToken: String?
     @State private var showQuote = false
     @State private var newPresetName = ""
     @State private var presetRates: [String: String] = [:]
@@ -216,6 +225,9 @@ struct OnlinePane: View {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // The printer webhook's token, as the desktop's LAN section has it.
+                PrinterWebhookSection(shop: shop, typed: $draft.webhookToken, stored: storedWebhookToken)
+                    .task(id: shop.settingsValue) { storedWebhookToken = await shop.openPrinterWebhookToken() }
                 // Khayt as a printer in the slicer — rides on the server above.
                 SlicerUploadSection(shop: shop)
                 // The plaintext copy of the shop's customers for its own
@@ -422,13 +434,14 @@ struct OnlinePane: View {
                 }
             }
             .formStyle(.grouped)
-            SaveBar(shop: shop, dirty: draft != original && !draft.pinTooShort,
+            SaveBar(shop: shop, dirty: draft != original && !draft.pinTooShort && !draft.webhookTokenTooShort,
                     save: { Task {
                         await shop.saveLanSettings(enabled: draft.enabled, port: draft.portNumber,
                                                    pin: draft.pin, bindLan: draft.bindLan,
                                                    intakeQuote: draft.quoteForm(),
                                                    storefrontSecrets: ["salla": draft.sallaSecret,
                                                                        "zid": draft.zidSecret],
+                                                   printerWebhookToken: draft.webhookToken,
                                                    opened: Shop.lanForm(
                                                     enabled: original.enabled, port: original.portNumber,
                                                     bindLan: original.bindLan,

@@ -1,0 +1,1 @@
+- iPhone: a credit note counts as sent only once you actually share, save or print it, not as soon as you open it. A note numbered on the phone while it was offline can still be given a new number if another device used the same one.

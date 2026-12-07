@@ -64,11 +64,13 @@ struct ConnectionBanner: View {
             moveStrip(moved)
         } else if settings.needsPairAgain {
             pairAgainStrip
-                .sheet(isPresented: $pairingAgain) { PairAgainSheet() }
         } else if !api.canWrite {
             // A viewer's cloud sign-in, no Mac: every screen says it reads only.
             ReadOnlyNote()
                 .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+        } else if health.state == .pairByNumber {
+            // Item 67: past the Mac's date. Not a wrong PIN, and no "Not now".
+            pairByNumberStrip(required: true)
         } else if health.state == .pinTooShort {
             strip(tint: KhaytDesign.attention, loud: true,
                   title: L10n.tr("connection.pin_too_short"), line: L10n.tr("pair.pin.too_short"),
@@ -110,6 +112,9 @@ struct ConnectionBanner: View {
                           line: L10n.tr(api.heldWaitsForTheMac ? "import.waiting.unconfirmed" : "import.waiting.line"),
                           action: false)
                 }
+                // Item 48 option B: a phone still on the PIN, its Mac pairing by
+                // number now. Offered once, never forced.
+                if settings.offerPairByNumber { pairByNumberStrip(required: false) }
                 if api.waitingForTheMac > 0 {
                     strip(tint: KhaytDesign.note, loud: false,
                           title: L10n.count("cloud.waiting_for_mac", api.waitingForTheMac),
@@ -123,7 +128,60 @@ struct ConnectionBanner: View {
         }
     }
 
-    @State private var pairingAgain = false
+
+    /// "Pair this phone again by number" (frame: iPhone file, Pair by number
+    /// offer): this phone signs in with the owner PIN, sent on every request,
+    /// and its Mac now pairs by number. Pairing by number gives it a key of
+    /// its own; Not now hides this for good.
+    ///
+    /// Item 67: with the Mac's date ahead, the line says by when; `required`
+    /// (the date has passed and the Mac refuses this phone until it pairs by
+    /// number) says so, without Not now, and never as a wrong PIN.
+    private func pairByNumberStrip(required: Bool) -> some View {
+        HStack(spacing: 10) {
+            Circle().fill(KhaytDesign.brand).frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L10n.tr("pair.by_number.title"))
+                    .font(.khayt(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(KhaytDesign.ink)
+                Text(pairByNumberLine(required: required))
+                    .font(.khayt(11, relativeTo: .caption2))
+                    .foregroundStyle(KhaytDesign.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 2) {
+                // Presented by the tab view, not here: this strip goes as soon
+                // as the phone has its key, mid-pairing, and a sheet hung on it
+                // would go with it before Approved and the copy (review item 5).
+                Button(L10n.tr("pair.by_number.button")) { health.pairingByNumber = true }
+                    .font(.khayt(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(KhaytDesign.onBrand)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(KhaytDesign.brand, in: RoundedRectangle(cornerRadius: 8))
+                    .tapTarget()
+                if !required {
+                    Button(L10n.tr("pair.by_number.later")) { settings.dismissPairByNumberOffer() }
+                        .font(.khayt(11.5, .medium, relativeTo: .caption))
+                        .foregroundStyle(KhaytDesign.textDim)
+                        .tapTarget()
+                }
+            }
+        }
+        .padding(.horizontal, KhaytDesign.pad)
+        .padding(.vertical, 7)
+        .background(KhaytDesign.brand.opacity(0.08))
+        .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
+    }
+
+    private func pairByNumberLine(required: Bool) -> String {
+        if required { return L10n.tr("pair.by_number.required") }
+        guard let date = settings.pairByDate, date > Date() else { return L10n.tr("pair.by_number.line") }
+        let when = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, calendar: OwnerViews.bookCalendar).locale(L10n.locale))
+        return L10n.format("pair.by_number.by_date", when)
+    }
 
     /// The Mac proved it no longer knows this phone, or it moved to an
     /// address that could not prove itself. No PIN is sent by itself: the
@@ -140,7 +198,9 @@ struct ConnectionBanner: View {
                     .foregroundStyle(KhaytDesign.textDim)
             }
             Spacer(minLength: 0)
-            Button(L10n.tr("pair.again.button")) { pairingAgain = true }
+            // Presented by the tab view: pairing again by number clears
+            // `needsPairAgain` before Approved, and this strip with it.
+            Button(L10n.tr("pair.again.button")) { health.pairingAgain = true }
                 .font(.khayt(12, .semibold, relativeTo: .caption))
                 // onBrand: white on the light fill, dark ink on the dark one,
                 // where white on #E0A73C read at about 2:1 (F9).
@@ -184,7 +244,7 @@ struct ConnectionBanner: View {
         .overlay(alignment: .bottom) { Rectangle().fill(KhaytDesign.hairline).frame(height: 1) }
     }
 
-    private var pending: String { L10n.format("sync.pending", api.pendingCount) }
+    private var pending: String { L10n.count("sync.pending", api.pendingCount) }
 
     /// Edits held for a Mac this phone is no longer paired with (frame 339:40):
     /// offered to this one's owner, never sent there unasked.

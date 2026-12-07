@@ -144,3 +144,35 @@ test('a correctly signed webhook is still accepted once the window passes', asyn
   });
   assert.notEqual(res.status, 429, 'a different channel must not inherit salla\'s lockout');
 });
+
+// ── AN UNSET SECRET ANSWERS AS A WRONG ONE (Mac LAN audit 6a) ─────────────
+// This book sets no Zid and no carrier secret. The answer used to be 403 "secret not configured",
+// told to anyone before any check. Now it is the wrong-signature answer: counted, 401 then 429.
+test('a webhook with no secret set answers exactly as a wrong signature, never "not configured"', async () => {
+  for (const p of ['/api/webhook/zid', '/api/webhook/smsa']) {
+    const res = await fetch(`${BASE}${p}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-zid-signature': 'sha256=' + '0'.repeat(64) },
+      body: JSON.stringify({ event: 'x' }),
+    });
+    const text = await res.text();
+    assert.equal(res.status, 401, `${p}: ${res.status} ${text}`);
+    assert.deepEqual(JSON.parse(text), { error: 'Invalid signature' }, p);
+    assert.doesNotMatch(text, /configured/i, p);
+  }
+});
+
+test('the API token, the slicer key and the printer token are checked BEFORE the lockout; token guesses count per /64', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib/lan-server.js'), 'utf8');
+  assert.match(src, /const apiTokKey = rateKey \+ ':apitok';/, 'per /64 like every other counter');
+  assert.match(src, /apiTokenRec = ApiTokens\.verifyToken\(bearer, tokens\);\s*if \(!apiTokenRec && isApiTokenLocked\(\)\)/);
+  assert.match(src, /const strongOk = tokenOk && String\(expectedToken\)\.length >= LanAuth\.MIN_WEBHOOK_TOKEN;\s*if \(!strongOk && isWebhookAuthLocked\('printer'\)\)/);
+  assert.match(src, /const UNSET_WEBHOOK_KEY = crypto\.randomBytes\(32\)/);
+  assert.doesNotMatch(src, /secret not configured/i, 'no route says whether a secret is set');
+  // The printer's own error text stays in the log; the answer is one fixed sentence (Mac LAN audit 6b).
+  assert.doesNotMatch(src, /Could not read the printer's history: \$\{/);
+  assert.equal((src.match(/error: "Could not read the printer's history\.", code: 'printer-unreadable'/g) || []).length, 2);
+  const up = fs.readFileSync(path.join(ROOT, 'lib/main/slicer-upload.js'), 'utf8');
+  assert.match(up, /if \(!right && LanAuth\.isLockedOut\(failures\.get\(visitor\), t\)\)/);
+  assert.doesNotMatch(up, /failures\.delete\(visitor\)/, 'a right key does not reset another device\'s count');
+  assert.equal(require(path.join(ROOT, 'lib/lan-auth.js')).MIN_WEBHOOK_TOKEN, 16);
+});

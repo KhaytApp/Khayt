@@ -1,0 +1,5 @@
+- iPhone: a Vault share link you copy stays on this phone (it doesn't go to your other devices) and clears from the clipboard after five minutes. "Send on WhatsApp" opens the WhatsApp app directly, never a web page that would carry the link. Without WhatsApp, the link is copied instead.
+- iPhone: a Vault file or MakerRun download saved for sharing is deleted from the phone when you leave its page, and Sign out clears any that are left.
+- iPhone: a phone on the owner PIN that is asked to pair by number can still be secured by PIN on an older computer. A refusal that anything on the Wi-Fi could fake no longer turns PIN pairing off for good.
+- iPhone: the date by which to pair a phone again by number is shown in the shop's calendar on a Saudi phone.
+- iPhone (Arabic): six more strings call a job «الطلب».

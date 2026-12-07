@@ -434,5 +434,21 @@
 			<string>%d modifications de cet iPhone n’ont pas été livrées. Remplacer l’atelier les supprime.</string>
 		</dict>
 	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d modification sur cet iPhone en attente du Mac.</string>
+			<key>other</key>
+			<string>%d modifications sur cet iPhone en attente du Mac.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

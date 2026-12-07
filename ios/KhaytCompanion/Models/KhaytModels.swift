@@ -847,6 +847,10 @@ enum KhaytAPIError: Error, Sendable {
     /// native Mac's minimum of 8 characters. The PIN is right; the Mac wants
     /// a longer one set before it opens anything.
     case pinTooShort
+    /// Item 67: after its grace date the Mac lets a phone on the PIN in only
+    /// once it is paired by number (`401 pair-by-number-required`). Answered
+    /// before the PIN is read: it never means the PIN was wrong.
+    case pairByNumberRequired
     case server(String)
     case transport(Error)
 }
