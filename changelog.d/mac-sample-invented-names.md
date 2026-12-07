@@ -1,0 +1,1 @@
+- Mac: the sample shop no longer names real organisations among its made-up customers. "KAUST Prototyping Lab" is now "Dune Prototyping Lab" (مختبر الكثبان للنماذج), and "Red Sea Global" is now "Coastal Resorts Co." (شركة منتجعات الساحل).

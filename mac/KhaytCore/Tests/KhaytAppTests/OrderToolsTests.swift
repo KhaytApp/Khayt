@@ -195,7 +195,7 @@ struct OrderToolsTests {
     }
 
     /// The path the shop takes, not only the rule: the sample's ORD-01000 is
-    /// "Turbine bracket" for KAUST Prototyping Lab.
+    /// "Turbine bracket" for Dune Prototyping Lab.
     @MainActor @Test("Credit Note on a sample job puts its customer on the paper")
     func creditNoteOnTheShop() async throws {
         let shop = Shop()
@@ -204,7 +204,7 @@ struct OrderToolsTests {
                                        "at": .string("2026-11-05T10:00:00.000Z")])
         await shop.showCreditNote("ORD-01000", note: note)
         let html = try #require(shop.creditPaper?.document.html)
-        #expect(html.contains(#"<div class="name"><bdi>KAUST Prototyping Lab</bdi></div>"#))
+        #expect(html.contains(#"<div class="name"><bdi>Dune Prototyping Lab</bdi></div>"#))
         #expect(!html.contains(#"<div class="name"><bdi>Turbine bracket</bdi></div>"#), "the job is not the customer")
     }
 
