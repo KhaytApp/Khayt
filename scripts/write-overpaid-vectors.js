@@ -346,6 +346,10 @@ function build() {
     if (c.waits !== undefined && unresolved.length !== c.waits) throw new Error(`${c.name}: ${unresolved.length} mismatch(es) still wait, the case is for ${c.waits}`);
     if (JSON.stringify(end) !== JSON.stringify(c.for)) throw new Error(`${c.name}: ended ${JSON.stringify(end)}, the case is for ${JSON.stringify(c.for)}`);
     const v = { name: c.name, book: c.book, steps: c.steps, results, after };
+    // `needs`: what a host must have ported to replay the story. "keepExcess" is #3097's typed-excess rule
+    // (keepExcessAsOwedBack and the sheet's total-paid box, stories 30–49): the Mac skips these, loudly,
+    // until it ports it (OverpaidVectorTests).
+    if (/^(3\d|4\d)[a-z]?\. /.test(c.name)) v.needs = ['keepExcess'];
     if (c.journal) {
       // The whole BOOK: a carry's rows sit on the job it went ONTO, so the check is book-wide:
       // Customer Credit over every job = what every job owes back.
