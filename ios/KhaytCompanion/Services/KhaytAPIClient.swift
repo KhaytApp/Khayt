@@ -3992,6 +3992,12 @@ final class KhaytAPIClient: ObservableObject {
         do {
             let answer = try await session.data(for: req)
             SyncDiagnostics.macAnswered()
+            // Item 67: the Mac's date for phones still on the PIN, from any
+            // answer to a request that carried it (success or refusal).
+            if case .pin = auth, !settings.pin.isEmpty, let http = answer.1 as? HTTPURLResponse,
+               let date = PinPhoneGrace.pairBy(http, body: answer.0) {
+                settings.learnPairBy(date)
+            }
             return answer
         } catch {
             SyncDiagnostics.macFailed()
@@ -4230,6 +4236,7 @@ extension KhaytAPIClient {
     /// that does not send one.
     nonisolated static func unauthorizedKind(_ body: Data) -> KhaytAPIError {
         if case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body) {
+            if case .string(let reason)? = o["reason"], reason == PinPhoneGrace.reason { return .pairByNumberRequired }
             if case .string(let reason)? = o["reason"], reason == "pin-too-short" { return .pinTooShort }
             if case .string(let error)? = o["error"], error.lowercased().contains("too short") { return .pinTooShort }
         }

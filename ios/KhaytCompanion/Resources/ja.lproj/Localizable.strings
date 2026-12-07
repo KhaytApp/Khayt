@@ -1987,5 +1987,7 @@
 "pair.by_number.line" = "このiPhoneはまだオーナーPINでMacにサインインしています。番号でペアリングすると、専用の鍵を持てます。";
 "pair.by_number.button" = "番号でペアリング";
 "pair.by_number.later" = "今はしない";
+"pair.by_number.by_date" = "期限は%@です。その後は、オーナーPINだけではMacに入れません。";
+"pair.by_number.required" = "Macは番号でペアリングしたiPhoneだけを受け入れるようになりました。PINは正しいままです。";
 "pair.not.other_mac.title" = "このiPhoneが知っているMacではありません";
 "pair.not.other_mac.body" = "このMacは設定し直された可能性があります。このiPhoneとペアリングするには、先に設定でサインアウトしてください。サインアウトすると、このiPhoneにある帳簿のコピーと、まだ送信していない変更が削除されます。";

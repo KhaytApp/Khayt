@@ -1,4 +1,5 @@
 import Foundation
+import KhaytCore
 
 /// Phones pair by number only (Turki, item 48 option B, Dec 7 2026). The owner PIN crossed the
 /// Wi-Fi in the clear to pair, so a Mac or desktop that pairs by number now answers the PIN
@@ -81,13 +82,70 @@ extension ConnectionSettings {
     /// `unpair()`: the pairing is over, and so is what its Mac said. The way out
     /// for a phone that met a newer Mac and is now pairing an older one.
     func forgetPinPairingRetired() {
-        for k in [Self.byNumberOnlyKey, Self.offerKey, Self.offeredKey] { UserDefaults.standard.removeObject(forKey: k) }
+        for k in [Self.byNumberOnlyKey, Self.offerKey, Self.offeredKey, Self.pairByKey] {
+            UserDefaults.standard.removeObject(forKey: k)
+        }
+    }
+
+    // MARK: Item 67: the date phones on the PIN have until
+
+    private static let pairByKey = "khayt.pair.pairByDate"
+
+    /// The Mac's date (`x-khayt-pair-by`) after which it lets this phone in
+    /// only paired by number. Nil when no Mac has said one.
+    var pairByDate: Date? {
+        let t = UserDefaults.standard.double(forKey: Self.pairByKey)
+        return t > 0 ? Date(timeIntervalSince1970: t) : nil
+    }
+
+    /// A Mac that gives phones on the PIN a date pairs by number: the PIN is
+    /// never offered to pair with it again, and the strip is offered once
+    /// more, with the date, when the date is new (a strip dismissed before the
+    /// Mac had a date did not know there was one). Only a phone still on the
+    /// PIN learns it; the PIN itself is kept, whatever the date.
+    func learnPairBy(_ date: Date) {
+        guard !isSampleShop, device == nil, !pin.isEmpty else { return }
+        let d = UserDefaults.standard
+        if pairByDate != date {
+            objectWillChange.send()
+            d.set(date.timeIntervalSince1970, forKey: Self.pairByKey)
+            d.removeObject(forKey: Self.offeredKey)
+        }
+        markPairsByNumberOnly()
+        offerPairingByNumberOnce()
     }
 
     #if DEBUG
-    /// Tests: forget the flag and the offer.
+    /// Tests: forget the flag, the offer and the date.
     static func resetPinPairingRetired() {
-        for k in [byNumberOnlyKey, offerKey, offeredKey] { UserDefaults.standard.removeObject(forKey: k) }
+        for k in [byNumberOnlyKey, offerKey, offeredKey, pairByKey] { UserDefaults.standard.removeObject(forKey: k) }
     }
     #endif
+}
+
+/// Seven days' grace for phones that send the PIN on every request (item 67,
+/// Dec 7 2026). A Mac with pairing by number on stamps a date once. Until then
+/// every answer to this phone's PIN requests carries `x-khayt-pair-by: <date>`;
+/// from then on it answers them, before reading the PIN, with
+/// `401 {"reason":"pair-by-number-required","pairBy":<date>}`. The Mac knows
+/// this app by its User-Agent prefix "KhaytCompanion/" (URLSession's default).
+/// test/fixtures/pin-phone-grace-vectors.json pins both answers; the Mac and
+/// the desktop hold to it too.
+enum PinPhoneGrace {
+    static let header = "x-khayt-pair-by"
+    static let reason = "pair-by-number-required"
+
+    /// The date an answer gives: the header, or the 401's `pairBy`.
+    nonisolated static func pairBy(_ http: HTTPURLResponse, body: Data) -> Date? {
+        if let raw = http.value(forHTTPHeaderField: header), let date = parse(raw) { return date }
+        guard http.statusCode == 401, KhaytAPIClient.pairingReason(body) == reason,
+              case .object(let o)? = try? JSONDecoder().decode(JSONValue.self, from: body),
+              case .string(let raw)? = o["pairBy"] else { return nil }
+        return parse(raw)
+    }
+
+    nonisolated static func parse(_ raw: String) -> Date? {
+        let s = raw.trimmingCharacters(in: .whitespaces)
+        return ISO8601DateFormatter.withFractions.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
 }

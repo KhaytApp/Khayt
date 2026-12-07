@@ -1,0 +1,1 @@
+- iPhone: a phone that still signs in with the owner PIN now shows the date by which to pair it again by number. After that date the Mac asks it to pair by number; the phone says so instead of reporting a wrong PIN, and keeps its PIN.

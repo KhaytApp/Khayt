@@ -8,6 +8,8 @@ enum ConnectionHealthState: String, Sendable {
     case unauthorized
     /// The Mac wants a longer owner PIN before it opens anything.
     case pinTooShort
+    /// Item 67: past its grace date, the Mac wants this phone paired by number.
+    case pairByNumber
 
     var label: String {
         switch self {
@@ -16,6 +18,7 @@ enum ConnectionHealthState: String, Sendable {
         case .unreachable: return L10n.tr("connection.unreachable")
         case .unauthorized: return L10n.tr("connection.unauthorized")
         case .pinTooShort: return L10n.tr("connection.pin_too_short")
+        case .pairByNumber: return L10n.tr("pair.by_number.title")
         }
     }
 
@@ -24,7 +27,7 @@ enum ConnectionHealthState: String, Sendable {
         case .unknown: return "wifi.exclamationmark"
         case .connected: return "wifi"
         case .unreachable: return "wifi.slash"
-        case .unauthorized, .pinTooShort: return "lock.slash"
+        case .unauthorized, .pinTooShort, .pairByNumber: return "lock.slash"
         }
     }
 }
@@ -38,6 +41,12 @@ struct MacAddress: Equatable, Sendable {
 final class ConnectionHealth: ObservableObject {
     @Published private(set) var state: ConnectionHealthState = .unknown
     @Published private(set) var lastChecked: Date?
+
+    #if DEBUG
+    /// Screenshots: a state no Mac is there to answer with, held through the
+    /// checks that would find no Mac at the made-up address.
+    static var debugHeld: ConnectionHealthState?
+    #endif
     @Published private(set) var lastStatus: ShopStatus?
     /// Whether the Mac ITSELF answered the last check. Not the same as `state`:
     /// with a book on the phone, the screens read the book and `state` reads
@@ -105,6 +114,9 @@ final class ConnectionHealth: ObservableObject {
     }
 
     private func refreshTagged() async {
+        #if DEBUG
+        if let held = Self.debugHeld { state = held; lastChecked = Date(); return }
+        #endif
         macInReach = await api.macAnswers()
         if !macInReach, await followTheMac() {
             macInReach = await api.macAnswers()
@@ -137,6 +149,8 @@ final class ConnectionHealth: ObservableObject {
                 lastStatus = nil
                 if case .pinTooShort = err {
                     state = .pinTooShort
+                } else if case .pairByNumberRequired = err {
+                    state = .pairByNumber
                 } else if case .unauthorized = err {
                     state = .unauthorized
                 } else {
@@ -150,6 +164,7 @@ final class ConnectionHealth: ObservableObject {
             lastStatus = nil
             if case .unauthorized = err { state = .unauthorized }
             else if case .pinTooShort = err { state = .pinTooShort }
+            else if case .pairByNumberRequired = err { state = .pairByNumber }
             else { state = .unreachable }
             lastChecked = Date()
             notifyConnectionChange()
