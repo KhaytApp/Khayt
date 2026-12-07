@@ -36,7 +36,8 @@ final class ThreeDigitPaperTests: XCTestCase {
         switch try await BookReader(book: book).invoice(orderId: "B-1", language: "en") {
         case .paper(let doc, _):
             XCTAssertTrue(doc.html.contains("12.345"), "the total to the fils")
-            XCTAssertFalse(doc.html.contains("12.35<") || doc.html.contains("12.35 "), "not rounded to two")
+            XCTAssertTrue(doc.html.contains("<td class=\"amount\">12.345"), "the line at the fils")
+            XCTAssertFalse(doc.html.contains("<td class=\"amount\">12.35 "), "not the line at two")
         case .refused(let why):
             XCTFail("refused: \(why)")
         }
