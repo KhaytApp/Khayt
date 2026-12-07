@@ -4609,5 +4609,6 @@
  "mac.cloud_err_answered": "O Khayt Cloud respondeu {code}{body}",
  "mac.sync_sign_in": "Entre novamente",
  "portalq.same_live": "O mesmo: já está nos {paid}",
- "portalq.dismiss": "Dispensar: vou resolver no {provider}"
+ "portalq.dismiss": "Dispensar: vou resolver no {provider}",
+ "mac.terms_net_one": "Net {n}"
 }

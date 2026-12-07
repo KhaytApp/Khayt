@@ -382,7 +382,8 @@ extension Shop {
         do {
             peek = try await engine.portalRecordPayment(
                 items: items, pubToken: token, order: .object(raw), today: Self.localDay(),
-                settings: settingsDict, clients: clientRows, another: another)
+                settings: settingsDict, clients: clientRows, another: another,
+                orders: orderRows, overpaidWrites: Self.overpaidWrites)
         } catch {
             if !quiet { moveProblem = self.said(error) }
             return PortalDepositDone(outcome: nil)
@@ -410,7 +411,8 @@ extension Shop {
             let clients = Self.rows(root, "clients")
             let done = try await engine.portalRecordPayment(
                 items: items, pubToken: token, order: order, today: Self.localDay(),
-                settings: settings, clients: clients, another: another)
+                settings: settings, clients: clients, another: another,
+                orders: Self.rows(root, "printLog"), overpaidWrites: Self.overpaidWrites)
             result = done
             // Decided again INSIDE the write, on the book as it is on disk: a
             // payment typed in a moment ago makes the timer's look `matched`,
@@ -556,7 +558,9 @@ extension Shop {
         var back: KhaytEngine.PortalUndo?
         let wrote = await writeToOneOrder(id, named: words.callIt("mac.undo_portal_deposit"),
                                           as: .person("invoicing", "edit")) { order, engine, root in
-            let out = try await engine.portalUndoPayment(order: order, key: key, settings: Self.settings(root))
+            let out = try await engine.portalUndoPayment(order: order, key: key, settings: Self.settings(root),
+                                                         orders: Self.rows(root, "printLog"),
+                                                         clients: Self.rows(root, "clients"))
             guard out.ok else { throw MoveRefused(sentence: self.words.callIt("mac.move_gone")) }
             back = out
             return OneOrderEdit(order: out.order,

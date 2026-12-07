@@ -1980,3 +1980,4 @@
 "sameshop.counts" = "Wartend: %1$d zum Senden, %2$d beim Inhaber. Sie gehen nur an diesen Mac, wenn er denselben Shop führt.";
 "sameshop.other" = "Wenn es ein anderer Shop ist, tippe auf „Abbrechen“ und kopple den Mac dieses Shops oder melde dich ab.";
 "sameshop.confirm" = "Das ist derselbe Shop";
+"sync.notes_recovered" = "Dieses iPhone konnte seine Sync-Notizen nicht lesen. Deine nicht gesendeten Änderungen (%d) warten deshalb darauf, dass der Inhaber sie am Mac prüft. Es geht nichts verloren.";

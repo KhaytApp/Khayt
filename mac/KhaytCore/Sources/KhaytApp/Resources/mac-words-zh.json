@@ -4609,5 +4609,6 @@
  "mac.cloud_err_answered": "Khayt Cloud 返回 {code}{body}",
  "mac.sync_sign_in": "请重新登录",
  "portalq.same_live": "同一笔：已包含在 {paid} 中",
- "portalq.dismiss": "忽略：我会在 {provider} 中处理"
+ "portalq.dismiss": "忽略：我会在 {provider} 中处理",
+ "mac.terms_net_one": "净 {n} 天"
 }

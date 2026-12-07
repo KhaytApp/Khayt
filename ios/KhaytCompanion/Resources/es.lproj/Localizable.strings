@@ -1980,3 +1980,4 @@
 "sameshop.counts" = "En espera: %1$d por enviar, %2$d con el propietario. Solo van a este Mac si lleva el mismo taller.";
 "sameshop.other" = "Si es otro taller, cancela y vincula el Mac de ese taller o cierra sesión.";
 "sameshop.confirm" = "Es el mismo taller";
+"sync.notes_recovered" = "Este iPhone no pudo leer sus notas de sincronización, así que tus cambios sin enviar (%d) esperan a que el propietario los revise en el Mac. No se pierde nada.";

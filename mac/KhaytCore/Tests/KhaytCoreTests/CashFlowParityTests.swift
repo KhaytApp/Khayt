@@ -221,6 +221,28 @@ struct CashFlowParityTests {
                   endMonth: "2026-09", "refunds after a void", js)
     }
 
+    @Test("money received above the bill: each receipt in its month, one per key; refunds out; undated apart (#3055)")
+    func overpaid() throws {
+        let js = try js()
+        guard case .object(var o) = order(price: 1000, paid: 1000, paidAt: .string("2026-07-10")) else { return }
+        o["overpaid"] = .object([
+            "receipts": .array([
+                .object(["key": .string("moyasar:p1"), "at": .string("2026-08-03"), "amount": .number(300)]),
+                // The same payment written by a second device: counted once.
+                .object(["key": .string("moyasar:p1"), "at": .string("2026-08-04"), "amount": .number(300)]),
+                .object(["key": .string("moyasar:p2"), "at": .string("2026-09-14"), "amount": .number(120)]),
+                .object(["key": .null, "amount": .number(40)]),
+                .object(["key": .string("zero"), "at": .string("2026-09-01"), "amount": .number(0)]),
+            ]),
+            "refunds": .array([
+                .object(["amount": .number(100), "at": .string("2026-09-20")]),
+                .object(["amount": .number(15)]),
+            ]),
+        ])
+        try check([.object(o)], [], endMonth: "2026-09", "overpaid receipts and refunds", js)
+        #expect(CashFlow.overpaidReceipts(o).count == 3, "one per key, a keyless one counts, a zero never")
+    }
+
     @Test("two receipts after a void, each in its own month; a carried entry is neither in nor out (#2960)")
     func receiptsAcrossMonths() throws {
         let js = try js()

@@ -4609,5 +4609,6 @@
  "mac.cloud_err_answered": "Khayt Cloud {code} yanıtını verdi{body}",
  "mac.sync_sign_in": "Yeniden oturum açın",
  "portalq.same_live": "Aynı: zaten {paid} içinde",
- "portalq.dismiss": "Kapat: {provider} üzerinden halledeceğim"
+ "portalq.dismiss": "Kapat: {provider} üzerinden halledeceğim",
+ "mac.terms_net_one": "Net {n}"
 }

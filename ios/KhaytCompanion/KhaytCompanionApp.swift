@@ -245,6 +245,10 @@ struct KhaytCompanionApp: App {
                 .onReceive(CompanionNotifications.shared.$isAuthorized.removeDuplicates().dropFirst()) { _ in
                     Task { await api.refreshPushRegistration(force: true) }
                 }
+                // A Notifications switch changed: the cloud is told at once.
+                .onReceive(NotificationCenter.default.publisher(for: .khaytNotifySwitchesChanged)) { _ in
+                    Task { await api.refreshPushRegistration(force: true) }
+                }
                 .task { channel.setActive(true) }
                 .task { await activeCount.tick() }
         }

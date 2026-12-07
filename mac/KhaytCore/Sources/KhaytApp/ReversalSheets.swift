@@ -249,6 +249,8 @@ struct CreditPaperSheet: View {
             do {
                 try await paper.pdf().write(to: url, options: .atomic)
                 saved = shop.words.callIt("mac.saved_to") + " " + url.lastPathComponent
+                // The paper has left the shop: its number is never renumbered (#3075).
+                await shop.markCreditNoteOut(request.jobId, noteId: request.noteId)
             } catch {
                 saved = error.localizedDescription
             }

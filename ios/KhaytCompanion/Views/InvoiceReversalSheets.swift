@@ -214,7 +214,8 @@ struct CreditNotePage: View {
     let noteId: String
 
     var body: some View {
-        PaperPage(title: L10n.tr("reversal.credit.paper"), failure: InvoiceRefusal.failed.message) {
+        PaperPage(title: L10n.tr("reversal.credit.paper"), failure: InvoiceRefusal.failed.message,
+                  onShare: { api.markCreditNoteSent(orderId: orderId, noteId: noteId) }) {
             switch await api.creditNotePaper(orderId: orderId, noteId: noteId) {
             case .refused(let why): return .refused(why.message)
             case .paper(let doc, let filename): return .paper(doc, filename: filename, wholePage: false, warning: nil)

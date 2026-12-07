@@ -4609,5 +4609,6 @@
  "mac.cloud_err_answered": "Khayt Cloud の応答: {code}{body}",
  "mac.sync_sign_in": "再サインインが必要",
  "portalq.same_live": "同じ支払い：すでに {paid} に含まれています",
- "portalq.dismiss": "閉じる：{provider} で対応します"
+ "portalq.dismiss": "閉じる：{provider} で対応します",
+ "mac.terms_net_one": "ネット {n}"
 }

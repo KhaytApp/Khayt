@@ -102,6 +102,8 @@ struct CompanionBook {
         /// The baseline is there but cannot be read — a phone still locked
         /// since it started, typically. The pull waits for the next try.
         case baselineUnreadable
+        /// The base-rev notes are there but cannot be read (sync audit P2-3).
+        case baseRevsUnreadable
 
         var description: String {
             switch self {
@@ -114,6 +116,9 @@ struct CompanionBook {
             case .busy:
                 return "The book was being changed on this phone while changes arrived. "
                      + "They will be folded in on the next sync."
+            case .baseRevsUnreadable:
+                return "This phone cannot read its notes of what each unsent change was made from, "
+                     + "so nothing is sent or folded until it can. Your changes are still here."
             case .baselineUnreadable:
                 return "This phone cannot read its record of what was last synced right now. "
                      + "Unlock it; the sync will try again."
@@ -228,7 +233,7 @@ struct CompanionBook {
     /// `inSharedContainer`. Spelled out on every write, not left to the
     /// folder, because a baseline that is unreadable when the book is not is
     /// exactly the bug `readBaseline` describes.
-    private static let baselineProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
+    static let baselineProtection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
 
     // MARK: - The rev each unsent edit started from
 
@@ -250,18 +255,47 @@ struct CompanionBook {
     /// Keyed "collection/id". Beside the book, never in it (see `scopeURL`).
     var baseRevsURL: URL { directory.appending(path: "book-base-revs.json") }
 
-    func baseRevs() -> [String: Double] {
-        guard let data = try? Data(contentsOf: baseRevsURL),
-              let held = try? JSONDecoder().decode([String: Double].self, from: data) else { return [:] }
-        return held
+    /// Fail-closed (sync audit P2-3): no file is "nothing noted", but a file
+    /// that is there and cannot be read is NOT. Read as empty, every edit's
+    /// base would be taken from the baseline's newer rev, and a stale edit
+    /// would pass the Mac's check and replace what the Mac changed. So it
+    /// throws, and the send, pull or fold that asked stops instead, until
+    /// `BookReader.healSyncNotes` puts a corrupt file right (a locked phone's
+    /// file is left alone: it reads again once unlocked).
+    func baseRevs() throws -> [String: Double] {
+        switch baseRevsState {
+        case .absent: return [:]
+        case .held(let held): return held
+        case .locked, .corrupt: throw Failure.baseRevsUnreadable
+        }
     }
 
-    func writeBaseRevs(_ revs: [String: Double]) {
-        guard revs != baseRevs() else { return }
-        if revs.isEmpty { try? FileManager.default.removeItem(at: baseRevsURL); return }
-        if let data = try? JSONEncoder().encode(revs) {
-            _ = try? ShopGate.write(requiring: url) { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
+    enum BaseRevsState: Equatable {
+        case absent, held([String: Double])
+        /// There, but not readable now: a phone still locked since it started.
+        case locked
+        /// Read, but not notes: corrupt, and never readable again as it is.
+        case corrupt
+    }
+
+    var baseRevsState: BaseRevsState {
+        guard FileManager.default.fileExists(atPath: baseRevsURL.path) else { return .absent }
+        guard let data = try? Data(contentsOf: baseRevsURL) else { return .locked }
+        guard let held = try? JSONDecoder().decode([String: Double].self, from: data) else { return .corrupt }
+        return .held(held)
+    }
+
+    /// Written or it throws: a note silently not written is a base lost.
+    func writeBaseRevs(_ revs: [String: Double]) throws {
+        if FileManager.default.fileExists(atPath: baseRevsURL.path), (try? baseRevs()) == revs { return }
+        if revs.isEmpty {
+            try ShopGate.write(requiring: url) {
+                if FileManager.default.fileExists(atPath: baseRevsURL.path) { try FileManager.default.removeItem(at: baseRevsURL) }
+            }
+            return
         }
+        let data = try JSONEncoder().encode(revs)
+        try ShopGate.write(requiring: url) { try data.write(to: baseRevsURL, options: [.atomic, Self.baselineProtection]) }
     }
 
     /// Where the description of what this phone holds lives.
@@ -369,7 +403,7 @@ struct CompanionBook {
         // pull is the safe direction: a phone with no book asks for one again.
         try ShopGate.write(requiring: url) { try next.write(to: baselineURL, options: [.atomic, Self.baselineProtection]) }
         // A book taken whole has no edits of this phone's in it.
-        writeBaseRevs([:])
+        try writeBaseRevs([:])
         writeAlertIndex(store)
     }
 
@@ -620,7 +654,7 @@ struct CompanionBook {
         // not sent: its note stays.
         // Released requests' edits went up in this send.
         let frozen = ImportHold.frozen(try read(), held: held)
-        writeBaseRevs(baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
+        try writeBaseRevs(try baseRevs().filter { frozen.contains($0.key) || kept.contains($0.key) })
         if held.contains(where: \.isReleased) { try ImportHold.write(held.filter { !$0.isReleased }, to: self) }
     }
 
@@ -638,6 +672,12 @@ struct CompanionBook {
             try? FileManager.default.removeItem(at: scopeURL)
             try? FileManager.default.removeItem(at: macHoursURL)
             try? FileManager.default.removeItem(at: baseRevsURL)
+            try? FileManager.default.removeItem(at: syncNotesRecoveredURL)
+            try? FileManager.default.removeItem(at: adoptMarkerURL)
+            for aside in (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+            where aside.lastPathComponent.hasPrefix("book-base-revs.unreadable-") {
+                try? FileManager.default.removeItem(at: aside)
+            }
             // Edits handed to the owner (item 12): Sign out and Unpair are
             // confirmed with them counted (`SettingsView`), so they go too.
             try? FileManager.default.removeItem(at: ImportHold.url(self))
