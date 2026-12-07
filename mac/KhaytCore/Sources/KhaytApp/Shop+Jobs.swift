@@ -2838,9 +2838,10 @@ extension Shop {
                 // with (lib/invoice-document.js stampInvoiceTax, #3120): an undo
                 // that dropped it would leave a numbered job with no stamp, and
                 // what it owes would follow the live rate from then on.
+                // And `invoiceTaxHeld` (#3135 holds a stamp when the settings were lost; an undo must not drop the hold).
                 if let at = ordersAsFound.firstIndex(where: { recordId($0) == id }),
                    case .object(var before) = ordersAsFound[at] {
-                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax"] where o[key] != nil {
+                    for key in ["invoiceNum", "invoiceNumber", "invoiceBuyer", "invoiceType", "invoiceTax", "invoiceTaxHeld"] where o[key] != nil {
                         before[key] = o[key]
                     }
                     ordersAsFound[at] = .object(before)

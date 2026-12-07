@@ -41,11 +41,6 @@ public struct TaxProfile: Codable, Sendable, Equatable {
 public struct TaxSplit: Codable, Sendable, Equatable {
     public let subtotal: Double
     public let taxTotal: Double
-
-    public init(subtotal: Double, taxTotal: Double) {
-        self.subtotal = subtotal
-        self.taxTotal = taxTotal
-    }
 }
 
 /// One dated instalment.

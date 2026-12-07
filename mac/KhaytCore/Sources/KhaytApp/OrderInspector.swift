@@ -11,7 +11,7 @@ import KhaytCore
 /// implementation would be a second chance to get that backwards.
 struct OrderInspector: View {
     let shop: Shop
-    @State private var split: TaxSplit?
+    @State private var split: Invoice.CardMoney?
 
     var body: some View {
         Group {
@@ -30,7 +30,7 @@ struct OrderInspector: View {
 struct JobDetail: View {
     let job: Order
     let shop: Shop
-    let split: TaxSplit?
+    let split: Invoice.CardMoney?
     /// Inside the job page: no header and no scroll view of its own.
     var embedded = false
     @State private var zatca: KhaytEngine.ZatcaReporting.Invoice?
@@ -372,18 +372,20 @@ struct JobDetail: View {
             // not billed: a job paid in full before tax on top was owed was
             // settled at its price, and read "Total 115, Paid 100, Owed 0".
             DetailLine(shop.words.callIt("common.total"), Money.text(job.figures?.due ?? job.price, job.currency))
-            if let split {
+            if let card = split {
                 // Only shown for a registered shop: an unregistered one has no
                 // split, and inventing a zero-rate line would imply otherwise.
-                DetailLine(shop.words.callIt("mac.shop_keeps"), Money.text(split.subtotal, job.currency), dim: true)
+                // An issued job's split, name and rule are its invoice's
+                // (`Invoice.cardSplit`, #3120); the shop's own otherwise.
+                DetailLine(shop.words.callIt("mac.shop_keeps"), Money.text(card.split.subtotal, job.currency), dim: true)
                 // The tax's name in the app's language (`Shop.nameTax`). This
                 // cut `taxSummary` at its first digit, which left the English
                 // "VAT" on an Arabic screen, and fell back to a literal "Tax".
-                DetailLine(shop.taxName ?? shop.words.callIt("mac.pnl_col_vat"),
-                     Money.text(split.taxTotal, job.currency), dim: true)
+                DetailLine(card.taxName ?? shop.taxName ?? shop.words.callIt("mac.pnl_col_vat"),
+                     Money.text(card.split.taxTotal, job.currency), dim: true)
                     // The whole rule — rate and whether it is in the price —
                     // on hover, in the app's words.
-                    .help(shop.taxSummary ?? "")
+                    .help(card.taxSummary ?? shop.taxSummary ?? "")
             }
             // A QUOTE OWES NOTHING YET (`order-money` owesAtAll, and the
             // next-step rule): "Paid 0.00, Owed 0.00" and a Record payment

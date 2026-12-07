@@ -1361,9 +1361,12 @@ extension Shop {
     }
 
     /// A price split into what the shop keeps and what it is only holding for
-    /// the tax authority. Computed by `lib/tax.js`, not here.
-    func taxSplit(_ amount: Double) async -> TaxSplit? {
-        guard let engine, case .object(let dict) = settingsValue else { return nil }
+    /// the tax authority. Computed by `lib/tax.js`, not here. `settings`: the
+    /// ones to split by instead of the shop's — an issued invoice's
+    /// (`InvoiceTaxStamp.issuedSettings`, #3120); only the tax keys cross.
+    func taxSplit(_ amount: Double, settings: [String: JSONValue]? = nil) async -> TaxSplit? {
+        guard let engine, let dict = settings ?? { if case .object(let d) = settingsValue { return d } else { return nil } }()
+        else { return nil }
         guard let profile = try? await engine.taxProfile(settings: dict), profile.isRegistered else { return nil }
         return try? await engine.computeTax(amount, profile: profile)
     }

@@ -116,7 +116,7 @@ struct JobPills: View {
 struct JobPage: View {
     let job: Order
     let shop: Shop
-    @State private var split: TaxSplit?
+    @State private var split: Invoice.CardMoney?
     @State private var timeline: OrderTimeline?
 
     var body: some View {
