@@ -270,9 +270,15 @@ async function signed(dev, method, target, body) {
   return r;
 }
 const macOk = (dev, r) => r.mac === Devices.replyMac(dev.key, r.nonce, r.status, Buffer.from(r.text));
+// A phone paired on the PIN BEFORE pairing by code was switched on (item 48, Option B): enrolled with
+// code pairing off, as such a phone was. It keeps signing afterwards; only NEW PIN pairing is retired.
 async function enrolWithPin() {
   const pair = crypto.generateKeyPairSync('x25519');
-  const r = await call('POST', '/api/devices', { headers: { 'x-khayt-pin': PIN }, body: { publicKey: rawPub(pair.privateKey), name: 'PIN phone' } });
+  const was = pairOn;
+  pairOn = false;
+  let r;
+  try { r = await call('POST', '/api/devices', { headers: { 'x-khayt-pin': PIN }, body: { publicKey: rawPub(pair.privateKey), name: 'PIN phone' } }); }
+  finally { pairOn = was; }
   assert.equal(r.status, 200, r.text);
   const shared = crypto.diffieHellman({ privateKey: pair.privateKey, publicKey: x25519Public(b64(r.json.publicKey)) });
   return { out: r.json, key: Devices.deriveDeviceKey(shared, r.json.deviceId) };
@@ -439,7 +445,10 @@ test('roles on every signed request: refused 403 role-scope, signed, before the 
   // The book, and enrolling another device, are beyond a manager.
   const book = await signed(manager, 'POST', '/api/store/deltas', { ops: [] });
   assert.deepEqual([book.status, book.json], [403, { reason: 'role-scope', required: 'book:write' }]);
-  const enrol = await signed(manager, 'POST', '/api/devices', { publicKey: phoneHalf().publicKey, name: 'x' });
+  // With code pairing off, so the role table (not the retired-PIN-pairing 410) is what answers.
+  pairOn = false;
+  let enrol;
+  try { enrol = await signed(manager, 'POST', '/api/devices', { publicKey: phoneHalf().publicKey, name: 'x' }); } finally { pairOn = true; }
   assert.deepEqual([enrol.status, enrol.json], [403, { reason: 'role-scope', required: 'owner' }], 'a route the table does not name is the owner\'s');
   assert.ok(macOk(manager, enrol));
   // The queue page, outside /api, is the owner's too.
@@ -753,4 +762,34 @@ test('POST /api/orders/{id}/printed-outside: one write (printer, time-lapse when
 test('the two routes are mapped for a phone\'s role: reading a printer\'s history, and writing a job', () => {
   assert.equal(Roles.requiredScope('/api/machines/mu1/history', 'GET'), 'machines:read');
   assert.equal(Roles.requiredScope('/api/orders/o1/printed-outside', 'POST'), 'orders:write');
+});
+
+// ── PIN PAIRING FOR PHONES IS RETIRED (item 48, Option B; test/fixtures/pin-pairing-retired-vectors.json) ──
+// LAST in this file: its locked-out case trips the PIN lockout for this address.
+test('while pairing by code is on, enrolling on the PIN is 410 for every shape, enrols nothing, and counts no PIN failure', async () => {
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/fixtures/pin-pairing-retired-vectors.json'), 'utf8'));
+  assert.ok(V.cases.length >= 5);
+  pairOn = true;
+  const pinFor = (c) => (c.pin === 'right' ? PIN : c.pin === 'wrong' ? '00000000' : null);
+  const send = (c) => call('POST', '/api/devices', {
+    headers: pinFor(c) ? { 'x-khayt-pin': pinFor(c) } : {},
+    body: c.body ? Object.assign({}, c.body, { publicKey: rawPub(crypto.generateKeyPairSync('x25519').privateKey) }) : undefined,
+  });
+  const before = lanDevices.list().length;
+  for (const c of V.cases.filter((x) => !x.lockedOut)) {
+    const r = await send(c);
+    assert.equal(r.status, V.expect.status, `${c.name}: ${r.status} ${r.text}`);
+    assert.deepEqual(r.json, V.expect.body, c.name);
+  }
+  // Not counted as PIN failures: fifteen wrong ones, and the PIN still opens a PIN route.
+  for (let i = 0; i < 15; i++) assert.equal((await send({ pin: 'wrong', body: {} })).status, 410);
+  assert.equal((await call('GET', '/api/queue', { headers: { 'x-khayt-pin': PIN } })).status, 200, 'the 410s were not counted against the PIN');
+  // Locked out by wrong PINs elsewhere: still the same 410, not a 429 that would say the PIN path is live.
+  for (let i = 0; i < 12; i++) await call('GET', '/api/queue', { headers: { 'x-khayt-pin': 'wrong' + i } });
+  for (const c of V.cases.filter((x) => x.lockedOut)) {
+    const r = await send(c);
+    assert.equal(r.status, V.expect.status, `${c.name}: ${r.status}`);
+    assert.deepEqual(r.json, V.expect.body, c.name);
+  }
+  assert.equal(lanDevices.list().length, before, 'nothing enrolled');
 });

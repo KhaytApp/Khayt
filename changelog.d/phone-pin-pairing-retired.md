@@ -1,0 +1,1 @@
+- Phones: phones now pair with this computer by number only. Pairing on the owner PIN is retired for phones; phones already paired keep working, and the PIN still works for the browser pages, API tokens and slicer plugins.

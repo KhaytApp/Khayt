@@ -6088,10 +6088,11 @@ registerLanServer({
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
   // A phone's "Printed outside Khayt" (page 29, frame 6): the same two reads as the window's sheet.
   printedOutsideReads: (machine) => printedOutsideReads(machine),
-  // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). OFF
-  // until the phone ships it, as on the Mac: on only for a developer who
-  // starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=1. Read here, in main, so
-  // nothing the window sends can switch it on.
+  // Pairing a phone by a code, with a role (lib/main/phone-pairing.js). ON
+  // (item 48, Option B: phones pair by code and PIN pairing for phones is
+  // retired), unless a developer starts Khayt with KHAYT_PHONE_PAIRING_BY_CODE=0,
+  // which also brings PIN pairing back. Read here, in main, so nothing the
+  // window sends can switch it.
   // POST /api/network/switch: an owner's phone flipping "Make no internet
   // calls" (the Mac's route; lib/main/phone-network-switch.js). The same write,
   // stamp and "tell my other computers" as the window's own change. The
@@ -6109,7 +6110,7 @@ registerLanServer({
     notify: (network) => BrowserWindow.getAllWindows().forEach((w) => { try { w.webContents.send('hub:network-applied', network); } catch (_) { /* gone */ } }),
   }),
   phonePairing: require('./lib/main/phone-pairing').createPhonePairing({
-    enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE === '1',
+    enabled: () => process.env.KHAYT_PHONE_PAIRING_BY_CODE !== '0',
   }),
   // Pairing a slicer plugin (Khayt for OrcaSlicer) and its /api/connectors/*
   // routes (lib/main/connector-pairing.js, connector-routes.js). ON since the

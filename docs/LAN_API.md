@@ -145,6 +145,16 @@ on the same Wi-Fi. A phone that has paired with the PIN enrols once and then
 **signs** each request with a key of its own instead. Nothing it sends after
 that can be replayed or turned back into the PIN.
 
+**Retired for phones while pairing by code is on** (item 48, Option B; **both apps**, release-gated
+until the iPhone build that understands it ships): `POST /api/devices` answers
+**410** `{"reason":"pin-pairing-retired","error":"This computer pairs phones by number only."}` and enrols
+nothing. It is answered before the PIN is read, checked or counted, so a right PIN, a wrong one, none,
+or one sent while locked out all get the same 410 (shared vectors:
+[`test/fixtures/pin-pairing-retired-vectors.json`](../test/fixtures/pin-pairing-retired-vectors.json)).
+Phones already paired on the PIN keep signing; a PIN change still signs them out, and they come back by
+code. The PIN for the browser pages, API tokens and connectors is unchanged. With pairing by code switched
+off (a developer only), PIN enrolment works as below.
+
 **Enrolment** — `POST /api/devices` (owner PIN, the last time it is sent):
 
 ```json
@@ -263,11 +273,11 @@ A paired phone carries a **role**: owner, manager, operator or viewer. The role 
 
 Signed by a paired device. Answers `{"deviceId":"dev_…","role":"operator","scopes":["queue:read", …]}`, signed. A request with the owner PIN and no device signature is 403 `{"reason":"device-auth"}`.
 
-#### `POST /api/devices/pair` (pairing by code; **off** until the phone ships it)
+#### `POST /api/devices/pair` (pairing by code; **on**, and PIN pairing for phones retired)
 
 The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`, below) with the phone's own prefixes: `khayt-phone-commit-v1`, `khayt-enrol-phone-v1` and `khayt-phone-check-v1`. No PIN is sent. Shared vectors: [`phone-pair.vectors.json`](phone-pair.vectors.json).
 
-- **404** `{"error":"not_found"}` while pairing by code is off. On the Mac it is the `phonePairingByCode` defaults switch; on Windows/Linux, main reads `KHAYT_PHONE_PAIRING_BY_CODE=1` from the environment at launch (nothing the window sends can switch it on).
+- **404** `{"error":"not_found"}` while pairing by code is off, which only a developer does: on the Mac the `phonePairingByCode` defaults switch set to NO; on Windows/Linux, `KHAYT_PHONE_PAIRING_BY_CODE=0` in the environment at launch (nothing the window sends can switch it). Off, PIN enrolment (`POST /api/devices`) works again.
 - **421** `{"error":"host-not-local"}` for a `Host` that is not this computer. On the desktop a request through the tunnel is refused too.
 - `POST /api/devices/pair` with `{v:2, commit, name, app, version}` → **200** `{pairId, pollSecret, deviceId, publicKey, sig, identity}`. Only while a person has opened the window (120 s on a monotonic clock, at most 3 offers): **403** `{"reason":"pairing-closed",…}` outside it, **409** `{"reason":"pairing-busy",…}` while another request waits, **400** `{"error":"commit"}` for a body without `"v":2` and a 32-byte `commit` (spends no offer).
 - `POST /api/devices/pair/<pairId>/reveal` with `{publicKey, nonce}` and `x-khayt-poll` → **200** `{"state":"waiting"}`. A mismatch (constant time), a nonce under 16 bytes, an unusable or all-zero key, or a reveal later than 30 s → **403** `{"state":"expired","reason":"bad-reveal"}`; no number is ever worked out for it. A second reveal **409** `{"reason":"already-revealed"}`; the wrong secret **404** `{"state":"unknown"}` and spends nothing.
@@ -1220,7 +1230,7 @@ When the shop signs a phone out, that phone's next signed request is answered `4
 - **A large upload is refused from its headers alone, before its body is read, and that refusal is unsigned** (a receipt or job photo over 1 MB, a large estimate file): the phone's MAC covers the body, so the Mac cannot yet tell that the request is the phone's own. A phone that gets an unsigned `device-revoked` there should ask something small and signed, such as `GET /api/devices/self`, and act on that answer.
 - **When no signed one ever comes** (signed out by an older Mac, or longer ago than the Mac remembers) every request keeps answering an unsigned 401. The phone should not wipe on that; it should stop showing the book as live and ask the person to pair again. What it does with the copy it holds is the phone's decision (iPhone #2641).
 
-#### `POST /api/devices/pair` (pairing by code; **off** until the phone ships it)
+#### `POST /api/devices/pair` (pairing by code; **on**, and PIN pairing for phones retired)
 
 The slicer plugin's commit-then-reveal flow (`POST /api/connectors/pair`) with the phone's own prefixes: `khayt-phone-commit-v1` (the commitment), `khayt-enrol-phone-v1` (what the Mac's identity signs in its offer) and `khayt-phone-check-v1` (the 6-digit check number). A commitment, an offer or a number made for one kind can never stand for the other. No PIN is sent.
 

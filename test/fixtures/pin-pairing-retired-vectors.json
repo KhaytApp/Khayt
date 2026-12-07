@@ -1,0 +1,52 @@
+{
+  "about": "POST /api/devices once phones pair by code only (item 48, Option B; ~/Khayt-proposals/phone-pair-by-code-switch-on-plan.md). Every shape gets the same 410 and nothing is enrolled; the PIN is never read, checked or counted, so the answer cannot tell a right PIN from a wrong one. Read by the desktop's node test (test/lan-phone-pairing.test.js) and the Mac's.",
+  "expect": {
+    "status": 410,
+    "body": {
+      "reason": "pin-pairing-retired",
+      "error": "This computer pairs phones by number only."
+    },
+    "enrolled": false,
+    "countsAsPinFailure": false
+  },
+  "cases": [
+    {
+      "name": "the right PIN",
+      "pin": "right",
+      "body": {
+        "publicKey": "<the phone's public key, as each app enrols it>",
+        "name": "Test phone"
+      }
+    },
+    {
+      "name": "a wrong PIN",
+      "pin": "wrong",
+      "body": {
+        "publicKey": "<the phone's public key, as each app enrols it>",
+        "name": "Test phone"
+      }
+    },
+    {
+      "name": "no PIN",
+      "pin": null,
+      "body": {
+        "publicKey": "<the phone's public key, as each app enrols it>",
+        "name": "Test phone"
+      }
+    },
+    {
+      "name": "the right PIN while this address is locked out",
+      "pin": "right",
+      "lockedOut": true,
+      "body": {
+        "publicKey": "<the phone's public key, as each app enrols it>",
+        "name": "Test phone"
+      }
+    },
+    {
+      "name": "no body at all",
+      "pin": "right",
+      "body": null
+    }
+  ]
+}
