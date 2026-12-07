@@ -233,6 +233,8 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertEqual(s.port, 3300)
         XCTAssertTrue(s.needsPairAgain)
         XCTAssertTrue(s.pairsByNumberOnly, "carried through the move")
+        XCTAssertEqual(s.macIdentityKey, StubMac.identity.publicKey.rawRepresentation.base64EncodedString(),
+                       "the key kept: only the same Mac can pair again there (review B)")
         StubMac.seen = []
         let again = try await api.pairAgain(pin: "12345678", name: "Test iPhone")
         XCTAssertEqual(again, .retired)
@@ -242,6 +244,16 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertEqual(StubMac.seen.filter { $0.pin != nil }.count, 0, "no request carries x-khayt-pin")
         // Unpairing ends the pairing, and what its Mac said with it.
         s.unpair()
+        XCTAssertFalse(s.pairsByNumberOnly)
+    }
+
+    /// Review D: the Mac's signed word ends the pairing. A cloud phone kept
+    /// paired (`keepShop`) is not held to that Mac when it pairs another.
+    func testASignedOutPhoneIsNotHeldToItsOldMac() {
+        let s = pairedSettings()
+        s.markPairsByNumberOnly()
+        s.forgetMac(keepShop: true)
+        XCTAssertTrue(s.isPaired, "the cloud keeps the shop")
         XCTAssertFalse(s.pairsByNumberOnly)
     }
 

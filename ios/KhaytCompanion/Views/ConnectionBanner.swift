@@ -64,7 +64,6 @@ struct ConnectionBanner: View {
             moveStrip(moved)
         } else if settings.needsPairAgain {
             pairAgainStrip
-                .sheet(isPresented: $pairingAgain) { PairAgainSheet() }
         } else if !api.canWrite {
             // A viewer's cloud sign-in, no Mac: every screen says it reads only.
             ReadOnlyNote()
@@ -126,7 +125,6 @@ struct ConnectionBanner: View {
         }
     }
 
-    @State private var pairingAgain = false
 
     /// "Pair this phone again by number" (frame: iPhone file, Pair by number
     /// offer): this phone signs in with the owner PIN, sent on every request,
@@ -184,7 +182,9 @@ struct ConnectionBanner: View {
                     .foregroundStyle(KhaytDesign.textDim)
             }
             Spacer(minLength: 0)
-            Button(L10n.tr("pair.again.button")) { pairingAgain = true }
+            // Presented by the tab view: pairing again by number clears
+            // `needsPairAgain` before Approved, and this strip with it.
+            Button(L10n.tr("pair.again.button")) { health.pairingAgain = true }
                 .font(.khayt(12, .semibold, relativeTo: .caption))
                 // onBrand: white on the light fill, dark ink on the dark one,
                 // where white on #E0A73C read at about 2:1 (F9).

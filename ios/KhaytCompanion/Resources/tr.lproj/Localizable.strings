@@ -1988,3 +1988,5 @@
 "pair.by_number.line" = "Bu telefon Mac’e hâlâ sahip PIN’iyle giriyor. Sayıyla eşleşince kendine ait bir anahtarı olur.";
 "pair.by_number.button" = "Sayıyla eşleştir";
 "pair.by_number.later" = "Şimdi değil";
+"pair.not.other_mac.title" = "Bu telefonun tanıdığı Mac değil";
+"pair.not.other_mac.body" = "Bu Mac yeniden kurulmuş olabilir. Bu telefonu onunla eşleştirmek için önce Ayarlar’dan çıkış yapın. Çıkış yapmak, bu telefondaki defter kopyasını ve henüz gönderilmemiş değişiklikleri siler.";

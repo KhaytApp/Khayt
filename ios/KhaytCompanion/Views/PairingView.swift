@@ -16,7 +16,7 @@ struct PairingView: View {
 
     enum Step { case find, manual, code, approved, notPaired, pin, pull }
     /// Why pairing by number stopped (frame "Pair 3 · Denied or ran out").
-    enum NotPaired: Equatable { case denied, expired, busy, refused, unreachable }
+    enum NotPaired: Equatable { case denied, expired, busy, refused, unreachable, otherMac }
 
     @State private var step: Step = .find
     /// Pairing again by number from the strip ("Pair this phone again by
@@ -322,6 +322,7 @@ struct PairingView: View {
         case .closed: stop(.expired)
         case .busy: stop(.busy)
         case .refused: stop(.refused)
+        case .otherMac: stop(.otherMac)
         case .unreachable: stop(.unreachable)
         }
     }
@@ -546,7 +547,8 @@ struct PairingView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.tr("pair.not.\(Self.key(notPaired)).title"))
                     .font(.khayt(15, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(notPaired == .denied || notPaired == .refused ? KhaytDesign.late : KhaytDesign.ink)
+                    .foregroundStyle(notPaired == .denied || notPaired == .refused || notPaired == .otherMac
+                                     ? KhaytDesign.late : KhaytDesign.ink)
                 Text(L10n.tr("pair.not.\(Self.key(notPaired)).body"))
                     .font(.khayt(13.5, relativeTo: .footnote))
                     .foregroundStyle(KhaytDesign.ink)
@@ -572,6 +574,7 @@ struct PairingView: View {
         case .busy: return "busy"
         case .refused: return "refused"
         case .unreachable: return "unreachable"
+        case .otherMac: return "other_mac"
         }
     }
 

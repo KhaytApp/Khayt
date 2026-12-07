@@ -151,6 +151,7 @@ struct MainTabView: View {
             }
         }
         .sheet(isPresented: $alertIntake) { IntakeView() }
+        .sheet(isPresented: $health.pairingAgain) { PairAgainSheet() }
         .sheet(isPresented: $health.pairingByNumber) {
             PairingView(onDone: { health.pairingByNumber = false })
         }

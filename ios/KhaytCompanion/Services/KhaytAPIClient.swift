@@ -4277,6 +4277,9 @@ extension KhaytAPIClient {
         /// The Mac's answer did not check out (signature, key, ids), or the
         /// reveal was refused. Nothing is shown; start again.
         case refused
+        /// A Mac signed the offer, but not the one this phone knows: set up
+        /// again, most likely. Pairing with it means signing out first.
+        case otherMac
         case unreachable
     }
 
@@ -4315,7 +4318,7 @@ extension KhaytAPIClient {
               case .success(let check) = pairing.accept(offer) else { return .refused }
         // Pairing again over a phone that knows its Mac's key (review item 4):
         // only that Mac. Another key is something else answering.
-        guard settings.macIdentityKey.isEmpty || offer.identity == settings.macIdentityKey else { return .refused }
+        guard settings.macIdentityKey.isEmpty || offer.identity == settings.macIdentityKey else { return .otherMac }
         settings.markPairsByNumberOnly()
         guard let revealURL = try? makeURL(path: "/api/devices/pair/\(offer.pairId)/reveal"),
               let reveal = try? JSONEncoder().encode(pairing.revealBody),

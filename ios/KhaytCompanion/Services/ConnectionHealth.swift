@@ -47,6 +47,9 @@ final class ConnectionHealth: ObservableObject {
     /// number flow over the paired phone, presented by the tab view, which
     /// stays while the strip goes the moment the phone has its key.
     @Published var pairingByNumber = false
+    /// "Pair again" from its strip, presented by the tab view for the same
+    /// reason: the strip goes before the number pairing has finished.
+    @Published var pairingAgain = false
     /// Where the paired Mac's name answers now, when that is not where the
     /// phone has it — waiting for the person to say it is their Mac.
     @Published private(set) var macMoved: MacAddress?
@@ -243,12 +246,17 @@ final class ConnectionHealth: ObservableObject {
         settings.port = address.port
         if settings.serviceName.isEmpty, let name = settings.bonjourName { settings.serviceName = name }
         // The person vouched for this address, not for its key: pin again
-        // from here rather than keep a key it could not prove.
+        // from here rather than keep a key it could not prove. Except in a
+        // pairing by number: the key is kept, so only the same Mac can pair
+        // again there (review of #3104, B); the PIN is never sent anyway.
+        let kept = settings.pairsByNumberOnly ? settings.macIdentityKey : ""
         settings.macIdentityKey = ""
         // And no stored PIN goes there on trust: the address could not prove
         // it is the Mac, so the person types the PIN ("Pair again") or nothing
         // is sent. A phone that enrolled keeps no PIN anyway.
         settings.pin = ""
+        // After the PIN: letting a PIN go lets the pinned key go too (its didSet).
+        if !kept.isEmpty { settings.macIdentityKey = kept }
         settings.needsPairAgain = true
         lastIdentityTry = nil
         macMoved = nil

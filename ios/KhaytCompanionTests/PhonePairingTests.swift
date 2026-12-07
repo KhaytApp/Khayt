@@ -454,9 +454,25 @@ final class PhonePairingTests: XCTestCase {
         let api = KhaytAPIClient(settings: s, protocols: [StubPairMac.self], withBook: false)
         StubPairMac.otherIdentity = true
         let other = await api.startCodePairing(name: "x", version: "1")
-        XCTAssertEqual(other, .refused)
+        XCTAssertEqual(other, .otherMac, "said as another Mac, with the way out (Sign out)")
         XCTAssertFalse(s.pairsByNumberOnly, "something else answering marks nothing")
         XCTAssertEqual(s.macIdentityKey, StubPairMac.identity.publicKey.rawRepresentation.base64EncodedString())
+    }
+
+    /// The finish checks the key again, whatever the offer said (review B):
+    /// an approval from a Mac whose key is not the pinned one changes nothing.
+    func testTheFinishRefusesAnApprovalFromAnotherMacsKey() async {
+        let s = freshSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubPairMac.self], withBook: false)
+        guard case .number(let ticket) = await api.startCodePairing(name: "x", version: "1") else { return XCTFail("a number") }
+        let other = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
+        s.macIdentityKey = other                    // pinned meanwhile, to another Mac
+        StubPairMac.approved = true
+        let done = await api.finishCodePairing(ticket, markPaired: false)
+        XCTAssertFalse(done)
+        XCTAssertNil(s.device, "no key taken")
+        XCTAssertEqual(s.macIdentityKey, other, "the pinned key stands")
+        XCTAssertFalse(StubPairMac.selfSigned, "nothing was asked of the Mac with the new key")
     }
 
     /// Review item 5, below the view: a paired phone still on the PIN pairs

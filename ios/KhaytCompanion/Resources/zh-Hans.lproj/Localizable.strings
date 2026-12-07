@@ -1988,3 +1988,5 @@
 "pair.by_number.line" = "此 iPhone 仍用店主 PIN 登录 Mac。用数字配对后，它会有自己的密钥。";
 "pair.by_number.button" = "用数字配对";
 "pair.by_number.later" = "以后再说";
+"pair.not.other_mac.title" = "不是此 iPhone 认识的那台 Mac";
+"pair.not.other_mac.body" = "这台 Mac 可能已重新设置。要将此 iPhone 与它配对，请先在设置中退出登录。退出登录会删除此 iPhone 上的账簿副本以及尚未发送的更改。";
