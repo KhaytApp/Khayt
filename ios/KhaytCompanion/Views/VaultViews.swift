@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import KhaytCore
 
 /// Khayt Vault (signed frame 290:117): the shop's sealed files, from
@@ -197,7 +198,8 @@ struct VaultFilePage: View {
         .navigationTitle(file.name)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $linking) { VaultLinkSheet(file: file).presentationDetents([.medium, .large]) }
-        .onChange(of: chosen) { _, _ in saved = nil }
+        .onChange(of: chosen) { _, _ in ShopTraces.removeDownloadFolder(holding: saved); saved = nil }
+        .onDisappear { ShopTraces.removeDownloadFolder(holding: saved); saved = nil }
         #if DEBUG
         .task {
             // `-KhaytVaultOpen link`: the link sheet, for screenshots.
@@ -295,10 +297,16 @@ struct VaultLinkSheet: View {
     @ViewBuilder private var ready: some View {
         V2Note(text: L10n.tr("vault.link.ready.note"))
         V2PrimaryButton(title: L10n.tr(copied ? "vault.link.copied" : "vault.link.copy")) {
-            if let made { UIPasteboard.general.string = made.url; copied = true; CompanionHaptics.success() }
+            if let made { VaultLinksPage.copySecret(made.url); copied = true; CompanionHaptics.success() }
         }
         Button {
-            if let made, let url = VaultLinksPage.whatsApp(made) { openURL(url) }
+            if let made, let url = VaultLinksPage.whatsApp(made) {
+                // No WhatsApp on this phone: the link is copied instead, never
+                // opened as a web page (that would send its secret to a server).
+                openURL(url) { opened in
+                    if !opened { VaultLinksPage.copySecret(made.url); copied = true }
+                }
+            }
         } label: {
             Text(L10n.tr("vault.link.whatsapp")).font(.khayt(15, .semibold, relativeTo: .body)).frame(maxWidth: .infinity, minHeight: 46)
         }
@@ -421,7 +429,7 @@ struct VaultLinksPage: View {
 
     private func copy(_ link: PhoneVaultLink) async {
         guard let made = await api.vaultLink(link.grantId) else { problem = L10n.tr("vault.err.other_device"); return }
-        UIPasteboard.general.string = made.url
+        Self.copySecret(made.url)
         copiedId = link.grantId
         CompanionHaptics.success()
     }
@@ -431,9 +439,22 @@ struct VaultLinksPage: View {
     }
 
     /// WhatsApp with the link as the message; the link is spelt out only here.
+    /// THE APP'S OWN SCHEME, NEVER `wa.me`, as on the Mac: a
+    /// `https://wa.me/?text=…` link is a web request, so the secret would sit in
+    /// a URL sent to a web server whenever the app does not take the link.
     static func whatsApp(_ link: VaultLink) -> URL? {
-        var c = URLComponents(string: "https://wa.me/")
-        c?.queryItems = [URLQueryItem(name: "text", value: link.url)]
-        return c?.url
+        var unreserved = CharacterSet.alphanumerics
+        unreserved.insert(charactersIn: "-._~")
+        guard let text = link.url.addingPercentEncoding(withAllowedCharacters: unreserved) else { return nil }
+        return URL(string: "whatsapp://send?text=" + text)
+    }
+
+    /// A link is a key to the files: copied for this phone only (never to the
+    /// owner's other devices through Universal Clipboard), and gone from the
+    /// pasteboard after five minutes, as the Mac marks its copy concealed and
+    /// transient.
+    static func copySecret(_ url: String, now: Date = Date()) {
+        UIPasteboard.general.setItems([[UTType.plainText.identifier: url]],
+                                      options: [.localOnly: true, .expirationDate: now.addingTimeInterval(300)])
     }
 }

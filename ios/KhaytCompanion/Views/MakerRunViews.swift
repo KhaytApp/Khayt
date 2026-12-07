@@ -204,6 +204,7 @@ struct MakerRunDesignPage: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $connecting) { MakerRunConnectSheet(terms: terms) }
+        .onDisappear { ShopTraces.removeDownloadFolder(holding: saved.first); saved = [] }
         .task {
             do { detail = try await PhoneMakerRun.client.design(slug) } catch { problem = PhoneMakerRun.words(error, terms: terms) }
         }
