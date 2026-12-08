@@ -143,3 +143,32 @@ test('#3141 re-check: a link with no currency is worked to the job\'s currency, 
   B.recordPaid(job, job.bnplLinks[0], '2026-12-08', { settings: { currency: 'KWD' }, orders: [job], overpaidWrites: true });
   assert.equal(P.owedBackOf(job, [job], { settings: { currency: 'KWD' } }), 0.345);
 });
+
+test('#3141 re-check: confirming or applying a Tabby/Tamara payment never lowers what the job holds, and loses nothing', () => {
+  const B = require('../lib/bnpl-confirm.js');
+  let seed = 3141;
+  const r = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let i = 0; i < 3000; i++) {
+    const price = Math.round(r() * 200000) / 100 + 1;
+    const paid = r() < 0.3 ? price + Math.round(r() * 30000) / 100 : Math.round(r() * price * 100) / 100;
+    const linkAmount = Math.round(r() * price * 120) / 100 + 0.01;
+    const job = { id: 'J', price, paidAmount: paid, paidGross: true, status: 'completed', date: '2026-12-01', paymentMethod: 'cash', paidAt: '2026-12-01',
+      bnplLinks: [{ provider: 'tabby', id: 'p' + i, amount: linkAmount, currency: 'SAR', state: 'open' }] };
+    const ctx = { settings: { currency: 'SAR' }, orders: [job], overpaidWrites: true };
+    const owedBackBefore = P.owedBackOf(job, [job], ctx);
+    const out = B.recordPaid(job, job.bnplLinks[0], '2026-12-08', ctx);
+    if (out.unapplied) {
+      if (r() < 0.5) job.price = Math.round(job.price * (0.8 + r() * 0.5) * 100) / 100;   // a price change before Apply
+      const before = +job.paidAmount;
+      B.applyUnapplied(job, job.bnplLinks[0].id, '2026-12-09', ctx);
+      assert.ok(+job.paidAmount >= before - 1e-9, `apply lowered paid: ${before} → ${job.paidAmount}`);
+    }
+    assert.ok(+job.paidAmount >= paid - 1e-9, `price ${price}, paid ${paid}, link ${linkAmount}: paid lowered to ${job.paidAmount}`);
+    // Conservation: every riyal of the link is on the job or owed back (when it was applied at all).
+    if (!B.unappliedLinks(job).length) {
+      const owedBack = P.owedBackOf(job, [job], ctx) - owedBackBefore;
+      const added = +job.paidAmount - paid;
+      assert.ok(Math.abs(added + owedBack - linkAmount) < 0.011, `price ${price}, paid ${paid}, link ${linkAmount}: ${added} on the job + ${owedBack} owed back`);
+    }
+  }
+});

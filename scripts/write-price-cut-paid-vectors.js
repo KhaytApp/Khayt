@@ -61,6 +61,10 @@ const CASES = [
     job: { price: 1000, paidAmount: 1000 }, typed: 1000, via: 'bnpl', after: { price: 1300 }, action: 'apply', paid: 1300, owedBack: 700 },
   { name: 'held, and the job is still paid in full: Apply makes it the double payment it is, all 1000 owed back to the customer',
     job: { price: 1000, paidAmount: 1000 }, typed: 1000, via: 'bnpl', action: 'apply', paid: 1000, owedBack: 1000 },
+  { name: 'held (paid 1000 by hand, a 300 link), then the price cut to 900: Apply keeps all 300 owed back and leaves the 1000 paid untouched (#3141 re-check: it cut 100)',
+    job: { price: 1000, paidAmount: 1000, paymentMethod: 'cash', paidAt: '2026-12-01' }, typed: 300, via: 'bnpl', after: { price: 900 }, action: 'apply', paid: 1000, owedBack: 300, keepsRecord: true },
+  { name: 'a job paid 1150 on a 1000 bill, a 100 link held, Apply: the 100 is owed back and the 1150 paid is untouched (#3141 re-check: it cut 150)',
+    job: { price: 1000, paidAmount: 1150, paymentMethod: 'cash', paidAt: '2026-12-01' }, typed: 100, via: 'bnpl', action: 'apply', paid: 1150, owedBack: 100, keepsRecord: true },
   { name: 'held, then "It was the same payment": dismissed, no money moves',
     job: { price: 1000, paidAmount: 1000 }, typed: 1000, via: 'bnpl', action: 'dismiss', paid: 1000, owedBack: 0 },
   { name: 'held, the hand payment cleared, Apply pressed twice: the second changes nothing',
@@ -126,7 +130,12 @@ function run(c) {
     const act = () => (c.action === 'apply'
       ? B.applyUnapplied(job, link.id, '2026-12-09', { settings, orders: book, overpaidWrites: true })
       : B.dismissUnapplied(job, link.id, '2026-12-09T10:00:00Z'));
+    const recordBefore = { paidAt: job.paidAt, paymentMethod: job.paymentMethod };
     acted = act();
+    // Nothing went onto the job: its own payment record (method, date) is untouched (#3141 re-check).
+    if (c.keepsRecord && (job.paidAt !== recordBefore.paidAt || job.paymentMethod !== recordBefore.paymentMethod)) {
+      throw new Error(`${c.name}: the job's payment record was rewritten`);
+    }
     if (B.unappliedLinks(job).length) throw new Error(`${c.name}: still held after ${c.action}`);
     if (c.actionTwice) {
       const before3 = JSON.stringify(job);
@@ -164,7 +173,7 @@ function build() {
     about: 'lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` "paid_above_bill" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan\'s recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` "bnpl" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time, which must change nothing: the link is recorded once); it is never refused, and what is above what the job owes is `owedBack`. `unapplied`: the job owed nothing, so no money moved; the link stays a review item (lib/bnpl-confirm.js unappliedLinks) until the shop acts. `after` then changes the job, and `action` is the shop\'s answer: "apply" (applyUnapplied: what the job owes now onto it, the rest owed back) or "dismiss" (dismissUnapplied: it was the same payment, no money moves); `actionTwice` presses it again, which must change nothing. A case with `knownBug` pins today\'s wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.',
     vectors: CASES.map((c) => Object.assign({ name: c.name, job: c.job, tax: c.tax || null, currency: c.currency || 'SAR', carry: c.carry || 0, cutTo: c.cutTo == null ? null : c.cutTo,
       knownBug: c.knownBug || null, via: c.via || 'sheet', twice: c.twice === true,
-      after: c.after || null, action: c.action || null, actionTwice: c.actionTwice === true, typed: c.typed,
+      after: c.after || null, action: c.action || null, actionTwice: c.actionTwice === true, keepsRecord: c.keepsRecord === true, typed: c.typed,
       keepExcess: c.keepExcess === true, overpaidWrites: c.overpaidWrites !== false, received: c.received === true }, run(c))),
   };
 }
