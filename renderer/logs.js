@@ -33,7 +33,10 @@ function orderNetRevenue(o) {
   //
   // computeTax().subtotal is correct in both modes without a branch: exclusive
   // returns the amount untouched, inclusive divides the tax out.
-  return KhaytTax.computeTax(gross, KhaytTax.profileFromSettings(settings)).subtotal;
+  // In THIS job's own tax (#3123 follow-up): an issued invoice keeps the tax it was issued with
+  // (lib/tax.js profileForOrder), so a rate change never re-nets the jobs before it.
+  const profile = typeof KhaytTax.profileForOrder === 'function' ? KhaytTax.profileForOrder(o, settings) : KhaytTax.profileFromSettings(settings);
+  return KhaytTax.computeTax(gross, profile).subtotal;
 }
 
 function getFilteredLogs() {
