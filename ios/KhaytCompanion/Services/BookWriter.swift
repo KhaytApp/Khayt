@@ -1039,27 +1039,51 @@ struct BookWriter {
         let billed: Double
         let cashDue: Double
         let paid: Double
-        /// The job's currency's minor digits (a dinar's fils are 3).
+        /// The job's currency's minor digits (a dinar's fils are 3, a yen has none).
         var places: Int = 2
-        /// `manualCap(order).cap` (#3055): the most a typed total may be, in
-        /// fils for a dinar job. Nil from a bridge that did not say.
+        /// `manualCap(order).cap` (#3055): the most a typed total may be,
+        /// held in thousandths whatever the currency. Nil from a bridge that
+        /// did not say.
         var cap: Double? = nil
-        private var scale: Double { pow(10.0, Double(places)) }
-        var owed: Double { max(0, ((cashDue - paid) * scale).rounded() / scale) }
-        var status: String { paid >= cashDue - 0.5 / scale ? "paid" : paid > 0 ? "partial" : "unpaid" }
-        /// "Paid in full", the sheet's opening figure: the cash due at the
-        /// currency's own digits and never above the cap a typed total is
-        /// refused above (the Mac's `PaymentSheet.paidInFull`). `cashDue`
-        /// comes rounded to cents, so a dinar job owing 10.345 opened on
-        /// 10.35 and its Save was refused (#3142 review).
-        var paidInFull: Double {
-            var full = (max(0, cashDue) * scale).rounded() / scale
-            if let cap, cap.isFinite { full = min(full, cap) }
-            return full
+
+        private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
+
+        /// What is owed now beyond what is paid: `manualCap`'s `owedNow`, the
+        /// figure the rule refuses above. `cashDue` is rounded to cents, so a
+        /// dinar job read 0.005 owed after a full payment (#3142 Fable).
+        var owed: Double {
+            if let cap, cap.isFinite { return max(0, Self.milli(cap - paid)) }
+            return max(0, ((cashDue - paid) * 100).rounded() / 100)
         }
-        /// A figure as the sheet's box takes it: Western digits, at `places`.
+        /// lib's paid / partial / unpaid, read from `owed`.
+        var status: String { owed <= 0.0005 ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        /// What the job is due in all, as the sheet bills it: the cap, which is
+        /// what was paid plus what is owed now, else the cent figure.
+        var due: Double { cap.map { $0.isFinite ? $0 : cashDue } ?? cashDue }
+        /// "Paid in full", the sheet's opening figure: EXACTLY the cap, the
+        /// Mac's `PaymentSheet.paidInFull` keeping the exact Double. Never
+        /// rounded to the currency's digits: a yen job owing 211.6 opened on
+        /// 212 and a SAR job owing 149.935 on 149.94, both above the cap and
+        /// refused (#3142 Fable).
+        var paidInFull: Double { max(0, due) }
+        /// A figure as the sheet's box takes it: Western digits, at least the
+        /// currency's own places and as many more (up to the thousandths the
+        /// cap is held in) as it takes to write it exactly, so the box never
+        /// says more than the figure.
         func typed(_ n: Double) -> String {
-            String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), n.isFinite ? n : 0)
+            String(format: "%.\(shownPlaces(n))f", locale: Locale(identifier: "en_US_POSIX"), n.isFinite ? n : 0)
+        }
+        /// The places that write `n` exactly to the thousandth, never fewer
+        /// than the currency's own: 10.345 KWD, 211.6 JPY, 100.00 SAR.
+        func shownPlaces(_ n: Double) -> Int {
+            let exact = Self.milli(n.isFinite ? n : 0)
+            var p = max(0, min(places, 3))
+            while p < 3, abs((exact * pow(10.0, Double(p))).rounded() / pow(10.0, Double(p)) - exact) > 1e-9 { p += 1 }
+            return p
+        }
+        /// A figure on screen, written as exactly as the box writes it.
+        func shown(_ n: Double, _ currency: String?) -> String {
+            Money.text(n, currency, places: shownPlaces(n))
         }
     }
 
@@ -1129,7 +1153,11 @@ struct BookWriter {
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read
         // from the shared catalogue in the app's language.
         if let code = done.refused {
-            let key = done.refusedKey ?? "pay.\(code)"
+            var key = done.refusedKey ?? "pay.\(code)"
+            // The full over_owed sentence tells the shop to "keep the rest as
+            // owed back", which this phone cannot do: its first sentence only,
+            // the cap named (#3142 Fable).
+            if key == "pay.over_owed" { key = "pay.over_owed_head" }
             let words = try? await engine.translations(language: L10n.engineLanguage)
             let english = words?[key] == nil ? try? await engine.translations(language: "en") : nil
             let sentence = words?[key] ?? english?[key] ?? key
@@ -1159,7 +1187,10 @@ struct BookWriter {
         for (name, value) in [("cap", done.cap), ("amount", done.floor), ("paid", done.paid),
                               ("bill", done.bill), ("excess", done.excess)] {
             guard let value else { continue }
-            out = out.replacingOccurrences(of: "{\(name)}", with: Money.text(value, currency, places: places))
+            // Written exactly (never rounded up to the currency's places): a
+            // yen cap of 211.6 named as 212 is a figure Save refuses again.
+            let exact = PaymentState(billed: 0, cashDue: 0, paid: 0, places: places).shown(value, currency)
+            out = out.replacingOccurrences(of: "{\(name)}", with: exact)
         }
         return out
     }

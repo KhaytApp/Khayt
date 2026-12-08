@@ -49,7 +49,7 @@ struct RecordPaymentSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     V2FieldCard {
                         V2Field(label: L10n.tr("pay.billed")) {
-                            Text(Money.text(state.cashDue, currency, places: state.places))
+                            Text(state.shown(state.due, currency))
                                 .font(.khayt(17, .semibold, relativeTo: .headline).monospacedDigit())
                                 .foregroundStyle(KhaytDesign.ink)
                         }
@@ -210,7 +210,7 @@ struct PaymentCard: View {
                     .foregroundStyle(tone)
                     .background(tone.opacity(0.14), in: Capsule())
                 if state.owed > 0 {
-                    Text(L10n.format("pay.owed", Money.text(state.owed, currency, places: state.places)))
+                    Text(L10n.format("pay.owed", state.shown(state.owed, currency)))
                         .font(.khayt(14.5, .medium, relativeTo: .subheadline).monospacedDigit())
                         .foregroundStyle(KhaytDesign.ink)
                 }

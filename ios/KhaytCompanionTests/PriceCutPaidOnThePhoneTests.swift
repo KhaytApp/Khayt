@@ -118,7 +118,9 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
         let engine = try Self.sharedEngine.get()
         XCTAssertGreaterThanOrEqual(try Self.allVectors().count, 20)
         let all = try Self.vectors()
-        XCTAssertFalse(all.isEmpty, "the sheet's stories")
+        // A floor on the stories REPLAYED (bnpl skipped): #3138 wrote 20 and
+        // #3141 re-cuts them to 19 hand-typed ones beside its bnpl stories.
+        XCTAssertGreaterThanOrEqual(all.count, 19, "the sheet's stories")
         for v in all {
             let (job, book, settings) = try await Self.build(v, engine: engine)
             let before: JSONValue = .object(job)
