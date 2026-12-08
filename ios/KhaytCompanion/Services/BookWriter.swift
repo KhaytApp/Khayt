@@ -1045,10 +1045,8 @@ struct BookWriter {
         /// held in thousandths whatever the currency. Nil from a bridge that
         /// did not say.
         var cap: Double? = nil
-        /// lib's own `statusOf` (`CashDue.status`), which judges the unrounded
-        /// sums: the cap is held in thousandths, so SAR 100.0046 paid 100 read
-        /// 0.005 short here and partial where lib (and the book) said paid
-        /// (#3145 review). Nil from a bridge that did not say.
+        /// lib's own `statusOf` (`CashDue.status`), the answer the book keeps.
+        /// Nil from a bridge that did not say.
         var libStatus: String? = nil
 
         private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
@@ -1070,7 +1068,17 @@ struct BookWriter {
         /// figures held here.
         private var isPaid: Bool {
             if let libStatus { return libStatus == "paid" }
-            return shortBy < 0.5 / pow(10.0, Double(max(0, min(places, 3)))) - 1e-9
+            let short = max(0, (cap.flatMap { $0.isFinite ? $0 : nil } ?? cashDue) - paid)
+            return Self.underHalfUnit(short, places: places)
+        }
+        /// lib `KhaytOrderMoney.underHalfUnit` (#3156): what is short, rounded
+        /// to a grid finer than the currency (thousandths for SAR and JPY,
+        /// ten-thousandths for KWD), against half a unit. 0.0046 riyal rounds
+        /// to exactly half and is owed; 0.49 yen is not.
+        static func underHalfUnit(_ amount: Double, places: Int) -> Bool {
+            let d = max(0, places)
+            let grid = pow(10.0, Double(max(3, d + 1)))
+            return ((amount.isFinite ? amount : 0) * grid).rounded() < 0.5 * grid / pow(10.0, Double(d))
         }
         /// lib's paid / partial / unpaid.
         var status: String { isPaid ? "paid" : libStatus ?? (paid > 0 ? "partial" : "unpaid") }
@@ -1106,11 +1114,29 @@ struct BookWriter {
 
     /// The job's currency (else the shop's) minor digits, as
     /// `lib/order-payment.js minorDigitsOf` reads them.
-    static func moneyPlaces(order: [String: JSONValue], settings: [String: JSONValue]) -> Int {
-        var currency = ""
-        if case .string(let c)? = order["currency"], !c.isEmpty { currency = c }
-        else if case .string(let c)? = settings["currency"] { currency = c }
-        return CurrencyDigits.minor(currency)
+    static func moneyPlaces(order: [String: JSONValue], settings: [String: JSONValue],
+                            clients: [JSONValue] = []) -> Int {
+        CurrencyDigits.minor(jobCurrency(order: order, settings: settings, clients: clients) ?? "")
+    }
+
+    /// The job's currency as lib `orderCurrency` picks it: the job's own,
+    /// then its customer's (matched by id, a number or a string, as lib's
+    /// `===` on the book's own values), then the shop's. Only an empty code
+    /// is none: lib takes any other (" " included) as the code, at 2 places.
+    nonisolated static func jobCurrency(order: [String: JSONValue], settings: [String: JSONValue],
+                                        clients: [JSONValue]) -> String? {
+        func text(_ v: JSONValue?) -> String? {
+            if case .string(let s)? = v, !s.isEmpty { return s }
+            return nil
+        }
+        if let c = text(order["currency"]) { return c }
+        if let id = order["clientId"], id != .null,
+           case .object(let client)? = clients.first(where: {
+               if case .object(let x) = $0, x["id"] == id { return true }
+               return false
+           }),
+           let c = text(client["currency"]) { return c }
+        return text(settings["currency"])
     }
 
     /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
@@ -1164,7 +1190,10 @@ struct BookWriter {
                                                   // Typed by hand on the sheet, as on the Mac's: above
                                                   // what is owed is refused (#3055), and a price cut
                                                   // below what was paid never drops money (#3138).
-                                                  refuseOverCap: true)
+                                                  refuseOverCap: true,
+                                                  // The customer's currency decides the job's
+                                                  // digits, so the status saved is the card's.
+                                                  clients: clients)
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read
@@ -1178,7 +1207,7 @@ struct BookWriter {
             let words = try? await engine.translations(language: L10n.engineLanguage)
             let english = words?[key] == nil ? try? await engine.translations(language: "en") : nil
             let sentence = words?[key] ?? english?[key] ?? key
-            throw Refusal.paymentRefused(code, Self.refusalSentence(sentence, done, settings: settings))
+            throw Refusal.paymentRefused(code, Self.refusalSentence(sentence, done, settings: settings, clients: clients))
         }
         guard case .object(let paid) = done.order else { throw Refusal.noSuchOrder }
         try book.updateRecord(collection: "printLog", id: orderId) { record in
@@ -1192,13 +1221,13 @@ struct BookWriter {
     /// `throwIfRefused` fills them: {cap} (`over_owed`), {amount} (a plan's
     /// floor), and {paid}, {bill}, {excess} (`paid_above_bill`, #3138). In the
     /// JOB's currency at its minor digits (`lib/order-payment.js
-    /// minorDigitsOf`: the job's currency, else the shop's), so a dinar job
-    /// reads 0.345, never 0.35.
+    /// minorDigitsOf`: the job's currency, its customer's, else the shop's),
+    /// so a dinar job reads 0.345, never 0.35.
     nonisolated static func refusalSentence(_ sentence: String, _ done: PaymentRecorded,
-                                            settings: [String: JSONValue]) -> String {
-        var currency: String?
-        if case .object(let o) = done.order, case .string(let c)? = o["currency"], !c.isEmpty { currency = c }
-        if currency == nil, case .string(let c)? = settings["currency"], !c.isEmpty { currency = c }
+                                            settings: [String: JSONValue], clients: [JSONValue] = []) -> String {
+        var order: [String: JSONValue] = [:]
+        if case .object(let o) = done.order { order = o }
+        let currency = jobCurrency(order: order, settings: settings, clients: clients)
         let places = CurrencyDigits.minor(currency ?? "")
         var out = sentence
         for (name, value) in [("cap", done.cap), ("amount", done.floor), ("paid", done.paid),
