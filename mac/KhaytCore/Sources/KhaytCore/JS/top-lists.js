@@ -87,9 +87,12 @@
     // — one rate divides everything alike — but the figures beside the names
     // are money, and they have to be the same money the P&L and the dashboard
     // report. `netOfTax` leaves an exclusive-VAT shop's prices alone.
+    // In THIS job's own tax (#3123): an issued invoice keeps the tax it was issued with
+    // (lib/tax.js profileForOrder), so a rate change never re-nets the jobs before it.
     const T = (typeof global !== 'undefined' && global.KhaytTax) || null;
     if (!T || typeof T.netOfTax !== 'function') return charged;
-    return T.netOfTax(charged, T.profileFromSettings(settings));
+    const profile = typeof T.profileForOrder === 'function' ? T.profileForOrder(order, settings) : T.profileFromSettings(settings);
+    return T.netOfTax(charged, profile);
   }
 
   /** Does this order count as trade? Everything counts when the module is absent. */
