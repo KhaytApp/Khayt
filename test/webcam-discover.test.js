@@ -77,6 +77,35 @@ test('an unknown machine is refused; a list too large is not read', async () => 
   } finally { h.restore(); }
 });
 
+test('own host only: a camera list naming another LAN address is not asked and not offered', async () => {
+  const h = harness([u1], (url) => {
+    if (url.includes('/server/webcams/list')) return { body: JSON.stringify({ result: { webcams: [{ name: 'cam', enabled: true, snapshot_url: 'http://192.168.1.77/snap.jpg', stream_url: 'http://192.168.1.77/stream' }] } }), headers: { 'content-type': 'application/json' } };
+    if (url.includes('192.168.1.77')) return { body: JPEG, headers: { 'content-type': 'image/jpeg' } };
+    return null;
+  });
+  try {
+    const r = await h.discover('U1');
+    assert.equal(r.found, null);
+    assert.ok(!h.asked.some((a) => a.url.includes('192.168.1.77')), 'the other address was never asked');
+    assert.ok(r.tried.some((x) => x.error === 'other_host'));
+  } finally { h.restore(); }
+});
+
+test('Turn on through applyEdit: a U1 dead :8080 stream is dropped; a stream on its own address or rtsp is kept', () => {
+  const ME = require('../lib/machine-edit.js');
+  const api = { type: 'moonraker', host: '192.168.1.50', port: 7125 };
+  const still = 'http://192.168.1.50:7125/server/files/camera/monitor.jpg';
+  const run = (webcam) => { const m = { id: 'U1', printerApi: api, webcam }; ME.applyEdit(m, { webcam: { snapshotUrl: still, enabled: true } }, {}); return m.webcam; };
+  const dead = run({ enabled: false, snapshotUrl: 'http://192.168.1.50:8080/?action=snapshot', streamUrl: 'http://192.168.1.50:8080/?action=stream' });
+  assert.equal(dead.streamUrl, '');
+  assert.equal(dead.snapshotUrl, still);
+  assert.equal(dead.enabled, true);
+  const own = run({ enabled: false, snapshotUrl: 'http://192.168.1.50/webcam/?action=snapshot', streamUrl: 'http://192.168.1.50:8080/?action=stream' });
+  assert.equal(own.streamUrl, 'http://192.168.1.50:8080/?action=stream');
+  const rtsp = run({ enabled: false, snapshotUrl: 'http://192.168.1.50:8080/?action=snapshot', streamUrl: 'rtsp://192.168.1.50:8080/live' });
+  assert.equal(rtsp.streamUrl, 'rtsp://192.168.1.50:8080/live');
+});
+
 test('a printer address on this computer (loopback) is refused before anything is fetched', async () => {
   const local = { id: 'L', printerApi: { type: 'moonraker', host: '127.0.0.1', port: 7125 } };
   const h = harness([local], () => ({ body: JPEG, headers: { 'content-type': 'image/jpeg' } }));
@@ -92,7 +121,9 @@ test('the card: asked once per launch, offered only when not the saved camera an
   assert.match(src, /_camLooked\.add\(m\.id\);\n\s+const r = await window\.hubAPI\.webcamDiscover/, 'marked before the await');
   assert.match(src, /if \(!found \|\| r\.kind === 'same'\) continue;/);
   assert.match(src, /camNotNow\(\)\.has\(`\$\{m\.id\}\|\$\{found\.snapshotUrl\}`\)/);
-  assert.match(src, /const next = \{ \.\.\.was, snapshotUrl: found\.snapshotUrl, enabled: true \};/);
+  assert.match(src, /const cam = \{ snapshotUrl: found\.snapshotUrl, enabled: true \};/);
+  assert.match(src, /KhaytMachineEdit\.applyEdit\(next, \{ webcam: cam \}, \{\}\)/);
+  assert.doesNotMatch(src.slice(src.indexOf('function camFoundHtml'), src.indexOf('function drawCamFound')), /--warning/, 'the status line is plain grey');
   assert.match(src, /operatorCan\('inventory', 'edit'\)/);
   const pre = fs.readFileSync(path.join(__dirname, '..', 'preload.js'), 'utf8');
   assert.match(pre, /webcamDiscover: \(o\)\s+=> ipcRenderer\.invoke\('hub:webcam-discover', o\)/);

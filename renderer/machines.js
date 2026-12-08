@@ -840,7 +840,7 @@ function camLookable(m) {
 }
 function camFoundHtml(id) {
   return `<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;">
-    <div style="font-size:12px;color:var(--warning, #b8730a);margin-bottom:6px;">${escapeHtml(t('cam.found_none'))}</div>
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(t('cam.found_none'))}</div>
     <div style="font-weight:600;font-size:13px;">${escapeHtml(t('cam.found_title'))}</div>
     <div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px;">${escapeHtml(t('cam.found_note'))}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -873,11 +873,16 @@ function turnOnFoundCamera(id) {
   const i = machines.findIndex((x) => x && x.id === id);
   if (!found || i < 0 || !mayTurnOnCamera()) return;
   const m = machines[i];
-  const W = typeof KhaytWebcam !== 'undefined' ? KhaytWebcam : null;
-  const was = m.webcam && typeof m.webcam === 'object' ? m.webcam : {};
-  const next = { ...was, snapshotUrl: found.snapshotUrl, enabled: true };
-  if (found.streamUrl) next.streamUrl = found.streamUrl;
-  machines[i] = { ...m, webcam: W && typeof W.sanitizeWebcam === 'function' ? { ...was, ...W.sanitizeWebcam(next, m.printerApi || {}) } : next };
+  // Through lib/machine-edit.js applyEdit, the Mac's own save: sanitizeWebcam against the printer, and
+  // the stale-stream rule (an old stream on the OLD still's origin, a U1's dead :8080 pair, is dropped
+  // when no stream is sent; a stream on its own address, or rtsp, is kept).
+  const cam = { snapshotUrl: found.snapshotUrl, enabled: true };
+  if (found.streamUrl) cam.streamUrl = found.streamUrl;
+  const next = { ...m, webcam: m.webcam && typeof m.webcam === 'object' ? { ...m.webcam } : m.webcam };
+  if (typeof KhaytMachineEdit === 'undefined') return;
+  const out = KhaytMachineEdit.applyEdit(next, { webcam: cam }, {});
+  if (out && out.refused) return;
+  machines[i] = next;
   delete _camFound[id];
   saveAll();
   renderMachines();
