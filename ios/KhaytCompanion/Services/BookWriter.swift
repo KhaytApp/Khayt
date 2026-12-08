@@ -1113,12 +1113,12 @@ struct BookWriter {
 
     /// The job's currency as lib `orderCurrency` picks it: the job's own,
     /// then its customer's (matched by id, a number or a string, as lib's
-    /// `===` on the book's own values), then the shop's. Blank reads as none,
-    /// as `BookReader.orderCurrency` reads it for the label.
+    /// `===` on the book's own values), then the shop's. Only an empty code
+    /// is none: lib takes any other (" " included) as the code, at 2 places.
     nonisolated static func jobCurrency(order: [String: JSONValue], settings: [String: JSONValue],
                                         clients: [JSONValue]) -> String? {
         func text(_ v: JSONValue?) -> String? {
-            if case .string(let s)? = v, !s.trimmingCharacters(in: .whitespaces).isEmpty { return s }
+            if case .string(let s)? = v, !s.isEmpty { return s }
             return nil
         }
         if let c = text(order["currency"]) { return c }
