@@ -179,9 +179,10 @@
     // the paper given and not today's switch (the iPhone's #3170 reads it). Only from the shop's own
     // settings (`opts.settings`, loaded: more than the numbering counters, and not seen LOST): with lost
     // settings the switch is unknown, and the mark is left unset, as the phone does. "1" when ZATCA is on
-    // and the note carries a tax (its profile charges a rate).
+    // and the note carries a tax PROFILE, a 0% one included: a zero-rated note of a registered shop is
+    // still a tax document and carries the QR with VAT 0.00 (the phone's rule, `tax != nil`).
     if (note.issued && settingsAreTheShops(o.settings)) {
-      const taxed = !!(o.tax && typeof o.tax === 'object' && chargedRates(o.tax).length);
+      const taxed = !!(o.tax && typeof o.tax === 'object');
       note.issued.zatcaQr = o.settings.enableZatca === true && taxed ? '1' : '0';
     }
     order.creditNotes.push(note);

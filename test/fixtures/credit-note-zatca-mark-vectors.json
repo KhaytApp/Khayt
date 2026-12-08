@@ -1,5 +1,5 @@
 {
-  "about": "lib/invoice-reversal.js creditNote(order, { amount 115 on a 1150 job, issued {…}, tax, settings }): the note's `issued.zatcaQr` (\"1\" ZATCA on and the note carries a tax; \"0\" otherwise; null = left unset when the settings are not the shop's: lost, counters only, or absent). Written by scripts/write-credit-note-zatca-mark-vectors.js.",
+  "about": "lib/invoice-reversal.js creditNote(order, { amount 115 on a 1150 job, issued {…}, tax, settings }): the note's `issued.zatcaQr` (\"1\" ZATCA on and the note carries a tax profile, 0% included; \"0\" otherwise; null = left unset when the settings are not the shop's: lost, counters only, or absent). Written by scripts/write-credit-note-zatca-mark-vectors.js.",
   "vectors": [
     {
       "name": "ZATCA on, the note carries 15% VAT: \"1\"",
@@ -42,7 +42,7 @@
       "zatcaQr": "0"
     },
     {
-      "name": "ZATCA on, but the note carries no tax (no rate charged): \"0\"",
+      "name": "ZATCA on, a zero-rated note (a tax profile charging no rate): still a tax document, \"1\"",
       "settings": {
         "enableZatca": true,
         "currency": "SAR",
@@ -53,7 +53,7 @@
         "mode": "inclusive",
         "rates": []
       },
-      "zatcaQr": "0"
+      "zatcaQr": "1"
     },
     {
       "name": "ZATCA on, no tax profile given at all: \"0\"",
