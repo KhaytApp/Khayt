@@ -50,13 +50,21 @@ async function checkBnplLinks() {
         if (r.step === 'authorised') live.authorisedAt = live.checkedAt;   // Tamara's 21 days run from here
         // `received`: Tabby or Tamara has the customer's money, so it is recorded even on a voided
         // invoice and the job flagged for a refund (lib/order-payment.js).
-        const out = PaymentRules().recordPayment(order,
-          KhaytBnplConfirm.paymentFor(order, live, localDateStr()),
-          { today: localDateStr(), settings, received: true });
+        // What the job owes now goes onto it; anything above (a link made before a price cut) is kept
+        // as owed back to the customer, never cut (#3139, lib/bnpl-confirm.js recordPaid).
+        const out = KhaytBnplConfirm.recordPaid(order, live, localDateStr(),
+          { settings, orders: printLog, overpaidWrites: true });
         runPaymentEffects(order, out.effects);   // saves, renders, receipt email, webhooks, accounting
+        if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtOrderPrice(out.overpaid, order) }), 'warning', 12000);
+        // The job was already paid in full: nothing was moved; the shop checks for a double payment (#3141).
+        if (out.unapplied) toast(t('bnpl.already_paid', { service: live.provider === 'tamara' ? 'Tamara' : 'Tabby', amount: fmtOrderPrice(+live.amount || 0, order), project: order.project || jobRef(order) }), 'warning', 15000);
         if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
-        const name = link.provider === 'tamara' ? 'Tamara' : 'Tabby';
-        toast(t('bnpl.confirmed', { service: name, project: order.project || jobRef(order) }), 'success', 6000);
+        // Only the right notice (#3141 review): a payment held off an already-paid job says so above, never
+        // "received and recorded" as well.
+        if (!out.unapplied) {
+          const name = link.provider === 'tamara' ? 'Tamara' : 'Tabby';
+          toast(t('bnpl.confirmed', { service: name, project: order.project || jobRef(order) }), 'success', 6000);
+        }
       } else if (r.state === 'closed') {
         KhaytBnplConfirm.settle(live, 'closed', r.remoteStatus);
         saveAll();
