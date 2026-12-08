@@ -2504,6 +2504,11 @@ final class Shop {
     // Stored for "A printer that changed address" (Shop+Printers.swift).
     /// Machines whose address appears to have moved, and where to.
     var relocations: [KhaytEngine.Relocation] = []
+    /// A camera that answers on a printer whose card shows none (Figma p43):
+    /// offered on the card, never switched on by itself. Asked once per launch
+    /// per printer (`cameraLooked`).
+    var cameraFound: [Machine.ID: CameraOffer] = [:]
+    @ObservationIgnored var cameraLooked: Set<Machine.ID> = []
     var relocateProblem: String?
     var relocateNote: String?
     /// True while the network is being asked where a quiet machine went.
