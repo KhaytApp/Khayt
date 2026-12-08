@@ -1,1 +1,0 @@
-- The job log's net revenue and the AI price helper's past margins now take the tax out of each job at the rate its invoice was issued with, like the dashboard since #3148.
