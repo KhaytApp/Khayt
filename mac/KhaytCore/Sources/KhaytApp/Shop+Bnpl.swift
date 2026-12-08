@@ -254,7 +254,7 @@ extension Shop {
             let done = try await engine.recordPayment(
                 order: checked.order, amount: pay.amount, method: pay.method,
                 paidAt: pay.paidAt ?? today, today: today, settings: settings, received: true,
-                orders: Self.rows(root, "printLog"))
+                orders: Self.rows(root, "printLog"), clients: clients)
             afterVoid = done.paidAfterVoid == true
             try Self.throwIfRefused(done, words: self.words, settings: settings)
             if let asked = done.webhookEffects, !asked.isEmpty {

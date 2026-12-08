@@ -223,8 +223,8 @@ struct PavCarryVectorTests {
         let k = try await engine.kpis(orders: [Self.voidedV, carried], clients: [],
                                       settings: ["currency": .string("SAR")], range: "all", language: "en")
         #expect(abs(k.outstanding - 200) < 0.005, "outstanding \(k.outstanding): the carry was not netted")
-        #expect(try await engine.paymentStatus(of: carried, orders: [Self.voidedV, carried]) == "partial")
-        #expect(try await engine.paymentStatus(of: carried) == "unpaid", "with no book a carry counts 0")
+        #expect(try await engine.paymentStatusForTests(of: carried, orders: [Self.voidedV, carried]) == "partial")
+        #expect(try await engine.paymentStatusForTests(of: carried) == "unpaid", "with no book a carry counts 0")
     }
 
     @Test("a job a carry stamped paid does not read as owing")

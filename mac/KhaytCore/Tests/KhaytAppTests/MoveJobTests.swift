@@ -918,7 +918,7 @@ struct PaymentTests {
         #expect(MoveJobTests.string(after["paymentStatus"]) == "paid")
         #expect(MoveJobTests.number(after["paidAmount"]) == 400)
         #expect(MoveJobTests.string(after["paymentMethod"]) == "mada")
-        #expect(try await engine.paymentStatus(of: out.order) == "paid",
+        #expect(try await engine.paymentStatusForTests(of: out.order) == "paid",
                 "written and read must agree, which is the whole point")
     }
 

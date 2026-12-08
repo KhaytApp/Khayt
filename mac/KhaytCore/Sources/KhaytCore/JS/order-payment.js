@@ -776,7 +776,16 @@
     const carried = carriedInOf(order, c);
     const limit = Math.max(0, grossOf(order, c) - carried);
     if (!(intended > limit + half)) return null;
-    const plan = typeof order.instalmentBase === 'number' && Array.isArray(order.instalments) && order.instalments.length > 0;
+    // Only when the plan's FLOOR (its base plus the rows paid by their own recorded payment, the
+    // plan_recorded rule above) is above what the job can take: then lowering to the bill is refused too,
+    // and the message names the plan. A plan with nothing recorded above the bill is not the way out's
+    // obstacle (#3138 review: "has recorded more" said of a plan with no paid rows).
+    const rows = Array.isArray(order.instalments) ? order.instalments : [];
+    const floor = typeof order.instalmentBase === 'number' && rows.length
+      ? order.instalmentBase + rows.filter((x) => x && x.paid && x.recorded === true && x.covered !== true)
+        .reduce((sum, x) => sum + numberOf(x.amount), 0)
+      : -Infinity;
+    const plan = floor > limit + half;
     return { paid: r(paidBefore), bill: r(limit), excess: r(intended - limit), plan };
   }
 

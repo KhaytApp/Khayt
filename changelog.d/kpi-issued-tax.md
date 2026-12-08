@@ -1,0 +1,1 @@
+- Dashboard: revenue in the KPI tiles and the best-customer lists now takes the tax out of each job at the rate its invoice was issued with. After a VAT rate change, older jobs no longer show a different revenue (a 115 job issued at 15% stays 100, not 95.83).
