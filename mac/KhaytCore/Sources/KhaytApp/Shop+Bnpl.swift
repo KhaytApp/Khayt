@@ -273,16 +273,7 @@ extension Shop {
             // refused (#2960) — refusing would drop money already taken.
             afterVoid = done.paidAfterVoid == true
             try Self.throwIfRefused(done, words: self.words, settings: settings)
-            if moved, let asked = done.webhookEffects, !asked.isEmpty {
-                owed = (try? await engine.webhookDeliveries(
-                    order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
-                    shopName: Self.plainString(settings["bizEn"])
-                        ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-                    clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:], in: clients),
-                    currency: Self.shopCurrencyOf(settings),
-                    at: ISO8601DateFormatter().string(from: Date()),
-                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
-            }
+            if moved { owed = await Self.bnplWebhooks(done, settings: settings, clients: clients, engine: engine) }
             if moved {
                 mail = await Self.paymentEmail(
                     after: done, settings: settings, clients: clients, engine: engine,
@@ -342,15 +333,7 @@ extension Shop {
             }
             overpaid = done.overpaid ?? 0
             if let c = done.currency, !c.isEmpty { currencyCode = c }
-            if let asked = done.webhookEffects, !asked.isEmpty {
-                owed = (try? await engine.webhookDeliveries(
-                    order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
-                    shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-                    clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:], in: clients),
-                    currency: Self.shopCurrencyOf(settings),
-                    at: ISO8601DateFormatter().string(from: Date()),
-                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
-            }
+            owed = await Self.bnplWebhooks(done, settings: settings, clients: clients, engine: engine)
             return OneOrderEdit(order: done.order)
         }
         guard wrote else { return }
@@ -375,6 +358,20 @@ extension Shop {
             return OneOrderEdit(order: out, republish: false)
         }
         if wrote { moveNotices = [words.callIt("bnpl.dismissed")] }
+    }
+
+    /// The webhooks a recorded pay-later payment owes (a check that moved
+    /// money, or Apply on a held link): one place, so both answer alike.
+    nonisolated static func bnplWebhooks(_ done: PaymentRecorded, settings: [String: JSONValue],
+                                         clients: [JSONValue], engine: KhaytEngine) async -> [KhaytEngine.WebhookDelivery] {
+        guard let asked = done.webhookEffects, !asked.isEmpty else { return [] }
+        return (try? await engine.webhookDeliveries(
+            order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
+            shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
+            clientName: emailClientName(for: asObject(done.order) ?? [:], in: clients),
+            currency: shopCurrencyOf(settings),
+            at: ISO8601DateFormatter().string(from: Date()),
+            nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
     }
 
     /// The BNPL path keeps money above the bill as owed back (#3141, Dev Hub
