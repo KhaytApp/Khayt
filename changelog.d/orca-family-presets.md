@@ -1,1 +1,0 @@
-- **More printers name their own slicer preset.** Bambu Lab P2S, Creality Hi and the Elegoo Centauri Carbon with CANVAS are new printer profiles, and the Anycubic Kobra S1 and Kobra 3 now name OrcaSlicer's own presets; the Kobra 3's bed is OrcaSlicer's 255 × 255 × 260 mm.

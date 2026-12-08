@@ -1,1 +1,0 @@
-- iPhone: when a connector is removed on the Mac, the iPhone deletes that connector's keys and forgets your agreement to send to it. This happens once the connector has been missing from at least 3 reads of the Mac's settings over at least 7 days, and only for keys saved for that Mac. Before, they stayed until you signed out.

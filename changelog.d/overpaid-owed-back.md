@@ -1,2 +1,0 @@
-- Payments: money a customer pays through the portal above what a job owes is no longer lost. 300 arriving on a job that owed 250 records the 250 and keeps the other 50 as owed back to the customer, in your accounts export and cash flow, ready to refund or carry to another job.
-- Payments: typing a payment above what a job owes is refused with the amount that is owed, instead of quietly being cut to it. If the customer really paid more, record what's owed, then refund or carry the rest.

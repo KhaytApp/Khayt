@@ -1,1 +1,0 @@
-- **Connectors (not switched on yet): when each one last sent, and what it sends.** On the Mac, each connector says when it last sent from this Mac (today, or the day and time, on your own clock), and "What it sends…" opens the same list you agreed to: every address and the fields that go there, with the maker's privacy policy and terms.

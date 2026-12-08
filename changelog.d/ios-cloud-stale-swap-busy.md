@@ -1,1 +1,0 @@
-- iPhone: on a phone signed in to Khayt Cloud with no Mac, an edit replaced by a newer copy is reported lost only once the cloud's copy is really back on the phone. If the phone was busy saving, it tries again at the next sync. Before, the edit could be reported lost and still go up later over the newer copy.

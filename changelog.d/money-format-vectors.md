@@ -1,1 +1,0 @@
-- Money: a negative amount exactly halfway between two cents (or fils), such as a refund of -10.125, now rounds away from zero (-10.13), as positive amounts always have, so every screen shows the same figure that is recorded.

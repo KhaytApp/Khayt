@@ -1,1 +1,0 @@
-- Mac: an expense a paired phone sends that falls inside a VAT return you have already filed — a new one, a change to its amount or date, or a deletion — is no longer taken in silence. An up-to-date phone is told why and undoes it; an older phone's change is kept with the Mac's own copy saved under Sync losses and noted in the activity log.

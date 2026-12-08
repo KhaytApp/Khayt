@@ -1,1 +1,0 @@
-- iPhone: MakerRun, from the Library: browse the public catalogue, see whether the shop may sell prints of a design, and save its files to the phone with the phone's own MakerRun link (Settings › MakerRun).

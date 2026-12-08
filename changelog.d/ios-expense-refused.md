@@ -1,1 +1,0 @@
-- **A refused expense from your phone now says why.** If the computer refuses it because the VAT period is already filed (naming the period) or because its settings need checking, the phone says so in your language, and the expense stays on the phone.

@@ -1,1 +1,0 @@
-- **Two single-nozzle printer profiles.** Bambu Lab A1 without an AMS and Creality Ender-3 V3, each naming its slicer's own preset, so files converted for them open as those printers.

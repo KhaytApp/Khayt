@@ -1,1 +1,0 @@
-- **Fixed (Windows/Linux): a customer update owed by a phone's move is not lost when someone sends the same update by hand at that moment.** The owed update counted as sent while the other send was still going, so if that send failed the customer was never told. It now waits a few seconds and looks again: sent once either way.

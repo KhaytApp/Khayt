@@ -1,1 +1,0 @@
-- LAN API: an API token can no longer mark printer care done or deferred. Machine changes were meant to be off-limits to tokens, but a read-only token could make them; every token is now refused with "insufficient scope".

@@ -1,1 +1,0 @@
-- iPhone: the Notifications switches in Settings now cover Khayt Cloud pushes too. A switched-off kind arrives as a plain "Khayt" with no job or customer details, and the phone tells Khayt Cloud which kinds to stop sending.

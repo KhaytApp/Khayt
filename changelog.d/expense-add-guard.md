@@ -1,1 +1,0 @@
-- Expenses (Windows/Linux): an expense can no longer be added into a VAT return you've already filed: not from the Add form, the quick add, a machine's maintenance log, a purchase order you receive, or a repeating expense's Add. Khayt says which return it is, and nothing is written. Phone captures were already checked.

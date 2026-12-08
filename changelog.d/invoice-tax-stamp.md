@@ -1,1 +1,0 @@
-- Invoices: an issued invoice now keeps the VAT rate, tax mode, VAT number, business name and address it was issued with. Reprinting it after you change any of those in Settings prints what the customer was given, not today's settings. Invoices issued before this update still print with the current settings.

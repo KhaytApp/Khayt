@@ -1,1 +1,0 @@
-- Local network: checks through the tunnel count guesses by the address the tunnel itself saw, and a right PIN no longer resets the count of wrong guesses from the same network; the lockout simply expires.

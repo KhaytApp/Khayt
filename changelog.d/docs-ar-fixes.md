@@ -1,2 +1,0 @@
-- Invoices: the PAID stamp no longer covers any of the invoice. It now sits under the invoice number, date and project instead of over them.
-- Arabic: the VAT summary you export is now in Arabic (and in each app language), right to left; a credit note keeps its minus sign with the amount and says it reverses the invoice («عكس الفاتورة»); the setup wizard's Back points the right way («→ رجوع»).

@@ -1,1 +1,0 @@
-- Payments: a Tabby or Tamara payment that comes in for more than a job now bills (for example after you lowered its price) no longer loses the difference. The job is paid what it owes, and the rest is kept as owed back to the customer, to refund or carry to another job, with a notice saying so.
