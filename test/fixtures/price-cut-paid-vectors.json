@@ -1114,6 +1114,44 @@
       "unchanged": true
     },
     {
+      "name": "a payment plan with nothing recorded (no paid rows), price cut to 1000 with 1150 paid, re-saved: refused with the plain words (the plan is not what blocks lowering to the bill)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150,
+        "instalmentBase": 0,
+        "instalments": [
+          {
+            "amount": 1150,
+            "paid": false
+          }
+        ]
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "via": "sheet",
+      "twice": false,
+      "after": null,
+      "action": null,
+      "actionTwice": false,
+      "keepsRecord": false,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "plan": false,
+      "unapplied": false,
+      "acted": null,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
       "name": "tax included (15%), price cut to 1000 with 1150 paid, re-saved: refused, 150 would be dropped",
       "job": {
         "price": 1000,
