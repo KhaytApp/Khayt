@@ -2846,10 +2846,16 @@ final class KhaytAPIClient: ObservableObject {
               }) else { return nil }
         var settings: [String: JSONValue] = [:]
         if case .object(let st)? = try? book.read()["settings"] { settings = st }
+        // The customer's currency (lib orderCurrency) and a carry from their
+        // voided job both read the book's clients, as the Mac's cashDue does.
+        var clients: [JSONValue] = []
+        if case .array(let c)? = try? book.read()["clients"] { clients = c }
         guard let engine = try? await reader.sharedEngine(),
-              let due = try? await engine.cashDue(order: .object(order), settings: settings, orders: rows) else { return nil }
+              let due = try? await engine.cashDue(order: .object(order), settings: settings,
+                                                  orders: rows, clients: clients) else { return nil }
         return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
-                                       places: BookWriter.moneyPlaces(order: order, settings: settings), status: due.status)
+                                       places: BookWriter.moneyPlaces(order: order, settings: settings, clients: clients),
+                                       status: due.status)
     }
 
     /// The margin a job was priced at (`lib/order-edit.js marginOf`), from

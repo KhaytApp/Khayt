@@ -7,8 +7,9 @@ import KhaytCore
 /// (SAR 0.005, KWD 0.0005, JPY 0.5); exactly half short is still partial. The
 /// phone's `PaymentState` (the job's money card and the Record payment sheet)
 /// must answer as lib's `statusOf` does, show 0 owed once paid, and so hide
-/// Record payment. Reads only the fields #3145 wrote (job, currency, tax,
-/// status); later fields are ignored.
+/// Record payment. A vector's `clients` reach `cashDue` as the phone's book
+/// gives them, and a `carry` is built as lib builds one: a voided job of the
+/// same customer, paid the carry, carried onto this job by `carryAfterVoid`.
 final class PaymentStatusOnThePhoneTests: XCTestCase {
     struct File: Decodable { let vectors: [Vector] }
     struct Vector: Decodable {
@@ -18,11 +19,9 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         let tax: String?
         let status: String
         /// Added after #3145 (Electron's follow-up): a customer's currency
-        /// and a carry from a voided job. Not built here yet.
+        /// and a carry from a voided job.
         let clients: [JSONValue]?
         let carry: Double?
-        /// Built here: no customers, no carry.
-        var plain: Bool { (clients ?? []).isEmpty && (carry ?? 0) <= 0 }
     }
 
     private static let sharedEngine = Result { try KhaytEngine() }
@@ -42,17 +41,37 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
     /// What the phone shows for a job, through the same calls
     /// `KhaytAPIClient.paymentState` makes; and lib's own answer.
     static func phone(_ jobIn: [String: JSONValue], currency: String, tax: String?,
+                      clients: [JSONValue] = [], carry: Double? = nil,
                       engine: KhaytEngine) async throws -> (state: BookWriter.PaymentState?, lib: String) {
         var job: [String: JSONValue] = ["id": .string("J"), "paidGross": .bool(true),
                                         "status": .string("completed"), "date": .string("2026-12-01")]
         job.merge(jobIn) { _, theirs in theirs }
         var settings: [String: JSONValue] = ["currency": .string(currency)]
         if let tax { settings["tax"] = Self.tax(tax) }
-        let due = try await engine.cashDue(order: .object(job), settings: settings, orders: [.object(job)])
-        let state = BookWriter.paymentState(order: job, gross: due.gross, cash: due.cash, cap: due.cap,
-                                            places: BookWriter.moneyPlaces(order: job, settings: settings), status: due.status)
         let enc = { (v: JSONValue) in String(decoding: try JSONEncoder().encode(v), as: UTF8.self) }
-        let lib = try await engine.raw("KhaytOrderPayment.statusOf(\(try enc(.object(job))), {settings: \(try enc(.object(settings)))})",
+        var orders: [JSONValue] = [.object(job)]
+        if let carry, carry > 0 {
+            // The donor: the same customer's job, paid `carry`, then voided.
+            var donor: [String: JSONValue] = ["id": .string("V1"), "paidGross": .bool(true), "status": .string("completed"),
+                                              "date": .string("2026-11-20"), "price": .number(carry),
+                                              "paidAmount": .number(carry), "paidAtVoid": .number(carry),
+                                              "voidedAt": .string("2026-12-01T09:00:00Z")]
+            for k in ["clientId", "currency"] { if let v = job[k] { donor[k] = v } }
+            let ctx = "{orders: B, settings: \(try enc(.object(settings))), clients: \(try enc(.array(clients)))}"
+            let carried = try await engine.raw("""
+                (function () { var B = [\(try enc(.object(donor))), \(try enc(.object(job)))];
+                  var r = KhaytOrderPayment.carryAfterVoid(B[0], B[1], {id: "carry_1", amount: \(carry), at: "2026-12-02"}, \(ctx));
+                  if (!(r.carried > 0)) throw new Error("carry refused: " + r.refused); return B[1]; })()
+                """, as: JSONValue.self)
+            guard case .object(let j) = carried else { throw XCTSkip("carry gave no job") }
+            job = j
+            orders = [.object(donor), .object(job)]
+        }
+        let due = try await engine.cashDue(order: .object(job), settings: settings, orders: orders, clients: clients)
+        let state = BookWriter.paymentState(order: job, gross: due.gross, cash: due.cash, cap: due.cap,
+                                            places: BookWriter.moneyPlaces(order: job, settings: settings, clients: clients),
+                                            status: due.status)
+        let lib = try await engine.raw("KhaytOrderPayment.statusOf(\(try enc(.object(job))), {settings: \(try enc(.object(settings))), orders: \(try enc(.array(orders))), clients: \(try enc(.array(clients)))})",
                                        as: String.self)
         return (state, lib)
     }
@@ -61,13 +80,9 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         let engine = try Self.sharedEngine.get()
         let every = try Self.vectors()
         XCTAssertGreaterThanOrEqual(every.count, 12)
-        let all = every.filter(\.plain)
-        if all.count < every.count {
-            print("PaymentStatusOnThePhoneTests: \(every.count - all.count) vector(s) with clients or a carry skipped until the phone builds them")
-        }
-        XCTAssertGreaterThanOrEqual(all.count, 12)
-        for v in all {
-            let (state, lib) = try await Self.phone(v.job, currency: v.currency, tax: v.tax, engine: engine)
+        for v in every {
+            let (state, lib) = try await Self.phone(v.job, currency: v.currency, tax: v.tax,
+                                                    clients: v.clients ?? [], carry: v.carry, engine: engine)
             XCTAssertEqual(lib, v.status, "\(v.name): the phone's lib copy")
             let s = try XCTUnwrap(state, v.name)
             XCTAssertEqual(s.status, v.status, v.name)
@@ -136,5 +151,58 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
     func testLibsStatusWins() {
         let s = BookWriter.PaymentState(billed: 100.0046, cashDue: 100, paid: 100, places: 2, cap: 100.005, libStatus: "paid")
         XCTAssertEqual(s.status, "paid"); XCTAssertEqual(s.owed, 0)
+    }
+
+    /// A job in no currency of its own, for a customer who pays in dinars,
+    /// in a riyal shop: dinars decide. 0.0006 short is partial (half a fils is
+    /// 0.0005), which it would not be at the shop's halalas. Before the
+    /// phone passed the book's clients, it read this paid.
+    func testTheCustomersCurrencyDecides() async throws {
+        let engine = try Self.sharedEngine.get()
+        let kwd: [JSONValue] = [.object(["id": .string("c1"), "name": .string("C"), "currency": .string("KWD")])]
+        let job: [String: JSONValue] = ["price": .number(10.3416), "paidAmount": .number(10.341), "clientId": .string("c1")]
+        let (state, lib) = try await Self.phone(job, currency: "SAR", tax: nil, clients: kwd, engine: engine)
+        XCTAssertEqual(lib, "partial")
+        let s = try XCTUnwrap(state)
+        XCTAssertEqual(s.status, "partial"); XCTAssertGreaterThan(s.owed, 0)
+        let (noClients, _) = try await Self.phone(job, currency: "SAR", tax: nil, engine: engine)
+        XCTAssertEqual(noClients?.status, "paid", "without the customer the shop's halalas decide")
+        XCTAssertEqual(BookWriter.moneyPlaces(order: job, settings: ["currency": .string("SAR")], clients: kwd), 3)
+    }
+
+    /// A carry from the customer's voided job pays this one down: 60 cash and
+    /// 40 carried on a 100 job is paid, nothing owed.
+    func testACarryFromAVoidedJobCounts() async throws {
+        let engine = try Self.sharedEngine.get()
+        let client: [JSONValue] = [.object(["id": .string("c1"), "name": .string("C")])]
+        let job: [String: JSONValue] = ["price": .number(100), "paidAmount": .number(60), "clientId": .string("c1")]
+        let (state, lib) = try await Self.phone(job, currency: "SAR", tax: nil, clients: client, carry: 40, engine: engine)
+        XCTAssertEqual(lib, "paid")
+        let s = try XCTUnwrap(state)
+        XCTAssertEqual(s.status, "paid"); XCTAssertEqual(s.owed, 0)
+    }
+
+    /// The same, through the money card's own read of the phone's book: the
+    /// book's clients reach the rule.
+    @MainActor
+    func testThePhonesBookHandsTheRuleItsCustomers() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "pay-clients-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: [
+            "settings": .object(["currency": .string("SAR")]),
+            "printLog": .array([.object([
+                "id": .string("K"), "status": .string("completed"), "date": .string("2026-12-01"), "project": .string("K"),
+                "price": .number(10.3416), "paidAmount": .number(10.341), "paidGross": .bool(true),
+                "priority": .bool(false), "clientId": .string("c1"), "client": .string("C"),
+            ])]),
+            "clients": .array([.object(["id": .string("c1"), "name": .string("C"), "currency": .string("KWD")])]),
+        ], scope: nil)
+        let api = KhaytAPIClient(settings: ConnectionSettings(), protocols: [], book: book)
+        let read = await api.paymentState(orderId: "K")
+        let state = try XCTUnwrap(read)
+        XCTAssertEqual(state.status, "partial", "dinars decide, not the shop's halalas")
+        XCTAssertGreaterThan(state.owed, 0)
     }
 }

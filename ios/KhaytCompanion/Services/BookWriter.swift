@@ -1106,9 +1106,18 @@ struct BookWriter {
 
     /// The job's currency (else the shop's) minor digits, as
     /// `lib/order-payment.js minorDigitsOf` reads them.
-    static func moneyPlaces(order: [String: JSONValue], settings: [String: JSONValue]) -> Int {
+    /// The job's currency as lib `orderCurrency` picks it: the job's own,
+    /// then its customer's, then the shop's.
+    static func moneyPlaces(order: [String: JSONValue], settings: [String: JSONValue],
+                            clients: [JSONValue] = []) -> Int {
         var currency = ""
         if case .string(let c)? = order["currency"], !c.isEmpty { currency = c }
+        else if case .string(let id)? = order["clientId"], !id.isEmpty,
+                case .object(let client)? = clients.first(where: {
+                    if case .object(let x) = $0, x["id"] == .string(id) { return true }
+                    return false
+                }),
+                case .string(let c)? = client["currency"], !c.isEmpty { currency = c }
         else if case .string(let c)? = settings["currency"] { currency = c }
         return CurrencyDigits.minor(currency)
     }
