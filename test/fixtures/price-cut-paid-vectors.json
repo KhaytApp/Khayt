@@ -1,5 +1,44 @@
 {
   "about": "lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` \"paid_above_bill\" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan's recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` \"bnpl\" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time, which must change nothing: the link is recorded once); it is never refused, and what is above what the job owes is `owedBack`. `unapplied`: the job owed nothing, so no money moved; the link stays a review item (lib/bnpl-confirm.js unappliedLinks) until the shop acts. `after` then changes the job, and `action` is the shop's answer: \"apply\" (applyUnapplied: what the job owes now onto it, the rest owed back) or \"dismiss\" (dismissUnapplied: it was the same payment, no money moves); `actionTwice` presses it again, which must change nothing. Item 80 B: every sheet case is also run with `ctx.askOverCap` (the desktop's sheet): `asked` is `{ ask: \"paid_above_bill\", excess, bill, unchanged }` where the case is refused `paid_above_bill` (a payment plan's floor stays refused, `askedRefused`), null otherwise; without the flag the answer is the refusal, as before. `choice` (\"keep\" or \"refund\") then answers it with lib/order-payment.js resolvePaidAboveBill on that copy: `answer` is the job after (`paidAfter`, `paidAt`, `owedBack`) and `refund` (exactly the excess, for the host's Record refund sheet), recorded with recordRefund unless `refundCancelled`; `choiceTwice` answers again, which must change nothing. The answer carries the figure asked about (`excess`: `asked.excess`, or `askedExcess`); `cutAgainTo` moves the price after the question, and a different difference is refused `changed` with nothing written (`answer.refused`, `answer.excessNow`). Paid + kept never goes down, except to a figure typed lower on purpose. `paidAt` is the sheet's date. A case with `knownBug` pins today's wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.",
+  "followups": {
+    "noRepeatWebhook": {
+      "job": {
+        "price": 850,
+        "paidAmount": 1000,
+        "paymentStatus": "paid"
+      },
+      "typed": 1000,
+      "choice": "keep",
+      "statusAfter": "paid",
+      "kept": 150,
+      "webhooks": 0
+    },
+    "belowKeptUpFront": {
+      "job": {
+        "price": 900,
+        "paidAmount": 1000,
+        "kept": 150
+      },
+      "typed": 1050,
+      "refused": "below_kept",
+      "cap": 1000,
+      "kept": 150,
+      "asked": false,
+      "unchanged": true
+    },
+    "excessRequired": {
+      "job": {
+        "price": 850,
+        "paidAmount": 1000
+      },
+      "typed": 1000,
+      "choice": "keep",
+      "excessSent": null,
+      "refused": "changed",
+      "excessNow": 150,
+      "unchanged": true
+    }
+  },
   "vectors": [
     {
       "name": "paid 1150, the price cut to 1000, the sheet re-saved at 1150: refused, nothing changed",

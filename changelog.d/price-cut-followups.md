@@ -1,0 +1,1 @@
+- When a job's price is cut below what was paid, the Record payment sheet no longer asks "Refund now or keep as owed back" for a figure it would refuse anyway. It says so straight away. Answering on a job that was already paid no longer sends a second "paid" webhook.
