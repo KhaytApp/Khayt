@@ -25,6 +25,8 @@ struct PriceCutPaidVectorTests {
         let keepExcess: Bool
         let overpaidWrites: Bool
         let received: Bool
+        /// "bnpl": a confirmed Tabby/Tamara payment (#3141), not a sheet save.
+        let via: String?
         let refused: String?
         let excess: Double?
         let bill: Double?
@@ -98,9 +100,17 @@ struct PriceCutPaidVectorTests {
     func everyVector() async throws {
         let engine = try KhaytEngine()
         let all = try Self.vectors()
-        #expect(all.count == 20)
+        // The pay-later stories (#3141, `via: "bnpl"`) are lib/bnpl-confirm.js
+        // recordPaid's, not the Record payment sheet's: they are replayed by the
+        // Mac's BNPL port (follow-up to #3141), not here. Counted, so a fixture
+        // that loses either kind is noticed.
+        let bnpl = all.filter { $0.via == "bnpl" }
+        let sheet = all.filter { $0.via != "bnpl" }
+        #expect(all.count >= 20, "the stories")
+        #expect(sheet.count >= 19, "the sheet stories")
+        if !bnpl.isEmpty { print("PriceCutPaidVectorTests: \(bnpl.count) pay-later stories skipped here; replayed by the Mac BNPL port (follow-up to #3141)") }
         var ran = 0
-        for v in all {
+        for v in sheet {
             let (before, done) = try await Self.replay(v, engine: engine)
             // Skipped: see `needsOverpaidWrites`. Pinned to what the Mac does instead, so the
             // port (#90) is told when it changes.
@@ -123,7 +133,7 @@ struct PriceCutPaidVectorTests {
                 #expect(done.paid != nil)
             }
         }
-        #expect(ran == all.count - Self.needsOverpaidWrites.count)
+        #expect(ran == sheet.count - Self.needsOverpaidWrites.count)
     }
 
     @Test("a paid_above_bill refusal is said with its figures, in the job's digits, in English and Arabic")
