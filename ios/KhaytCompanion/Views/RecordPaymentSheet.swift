@@ -49,7 +49,7 @@ struct RecordPaymentSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     V2FieldCard {
                         V2Field(label: L10n.tr("pay.billed")) {
-                            Text(Money.text(state.cashDue, currency))
+                            Text(Money.text(state.cashDue, currency, places: state.places))
                                 .font(.khayt(17, .semibold, relativeTo: .headline).monospacedDigit())
                                 .foregroundStyle(KhaytDesign.ink)
                         }
@@ -121,14 +121,13 @@ struct RecordPaymentSheet: View {
             .onAppear {
                 if receivedNow, let held = api.pendingPayment(orderId: orderId) {
                     unanswered = held
-                    amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), held.amount ?? 0)
+                    amount = state.typed(held.amount ?? 0)
                     method = held.method ?? method
                     return
                 }
                 // Paid in full, as the opening figure — the commonest case at a counter.
                 // A manager's figure is what is received now: what is still owed.
-                amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"),
-                                receivedNow ? state.owed : state.cashDue)
+                amount = state.typed(receivedNow ? state.owed : state.paidInFull)
             }
         }
     }
@@ -211,7 +210,7 @@ struct PaymentCard: View {
                     .foregroundStyle(tone)
                     .background(tone.opacity(0.14), in: Capsule())
                 if state.owed > 0 {
-                    Text(L10n.format("pay.owed", Money.text(state.owed, currency)))
+                    Text(L10n.format("pay.owed", Money.text(state.owed, currency, places: state.places)))
                         .font(.khayt(14.5, .medium, relativeTo: .subheadline).monospacedDigit())
                         .foregroundStyle(KhaytDesign.ink)
                 }

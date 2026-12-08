@@ -20,6 +20,9 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
         let cutTo: Double?
         let typed: Double
         let received: Bool
+        /// How the money came (#3141): "bnpl" stories are a provider's
+        /// payment, which the phone does not record yet.
+        let via: String?
         let refused: String?
         let excess: Double?
         let bill: Double?
@@ -43,10 +46,24 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
         "the same with the 150 kept from the portal: refused, 100 would be dropped",
     ]
 
-    static func vectors() throws -> [Vector] {
+    /// Every vector in the file. The count grows (#3140, #3141), so the tests
+    /// assert a floor, never an exact number.
+    static func allVectors() throws -> [Vector] {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "test/fixtures/price-cut-paid-vectors.json")
         return try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).vectors
+    }
+
+    /// The vectors the phone replays. A `via: "bnpl"` story is a provider's
+    /// payment (Tabby/Tamara), which the phone does not record yet; it waits
+    /// for the iPhone BNPL follow-up and is skipped here, said once.
+    static func vectors() throws -> [Vector] {
+        let all = try allVectors()
+        let bnpl = all.filter { $0.via == "bnpl" }
+        if !bnpl.isEmpty {
+            print("PriceCutPaidOnThePhoneTests: \(bnpl.count) via:\"bnpl\" vector(s) skipped until the iPhone BNPL follow-up")
+        }
+        return all.filter { $0.via != "bnpl" }
     }
 
     static func num(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n }; return nil }
@@ -99,8 +116,9 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
     /// `refuseOverCap: true`; money received is never refused for it).
     func testEveryVectorThroughThePhonesCall() async throws {
         let engine = try Self.sharedEngine.get()
+        XCTAssertGreaterThanOrEqual(try Self.allVectors().count, 20)
         let all = try Self.vectors()
-        XCTAssertEqual(all.count, 20)
+        XCTAssertFalse(all.isEmpty, "the sheet's stories")
         for v in all {
             let (job, book, settings) = try await Self.build(v, engine: engine)
             let before: JSONValue = .object(job)

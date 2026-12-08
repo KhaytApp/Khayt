@@ -1039,18 +1039,48 @@ struct BookWriter {
         let billed: Double
         let cashDue: Double
         let paid: Double
-        var owed: Double { max(0, ((cashDue - paid) * 100).rounded() / 100) }
-        var status: String { paid >= cashDue - 0.005 ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        /// The job's currency's minor digits (a dinar's fils are 3).
+        var places: Int = 2
+        /// `manualCap(order).cap` (#3055): the most a typed total may be, in
+        /// fils for a dinar job. Nil from a bridge that did not say.
+        var cap: Double? = nil
+        private var scale: Double { pow(10.0, Double(places)) }
+        var owed: Double { max(0, ((cashDue - paid) * scale).rounded() / scale) }
+        var status: String { paid >= cashDue - 0.5 / scale ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        /// "Paid in full", the sheet's opening figure: the cash due at the
+        /// currency's own digits and never above the cap a typed total is
+        /// refused above (the Mac's `PaymentSheet.paidInFull`). `cashDue`
+        /// comes rounded to cents, so a dinar job owing 10.345 opened on
+        /// 10.35 and its Save was refused (#3142 review).
+        var paidInFull: Double {
+            var full = (max(0, cashDue) * scale).rounded() / scale
+            if let cap, cap.isFinite { full = min(full, cap) }
+            return full
+        }
+        /// A figure as the sheet's box takes it: Western digits, at `places`.
+        func typed(_ n: Double) -> String {
+            String(format: "%.\(places)f", locale: Locale(identifier: "en_US_POSIX"), n.isFinite ? n : 0)
+        }
     }
 
-    /// `gross` and `cash` are `KhaytEngine.CashDue`'s figures.
-    static func paymentState(order: [String: JSONValue], gross: Double, cash: Double) -> PaymentState? {
+    /// The job's currency (else the shop's) minor digits, as
+    /// `lib/order-payment.js minorDigitsOf` reads them.
+    static func moneyPlaces(order: [String: JSONValue], settings: [String: JSONValue]) -> Int {
+        var currency = ""
+        if case .string(let c)? = order["currency"], !c.isEmpty { currency = c }
+        else if case .string(let c)? = settings["currency"] { currency = c }
+        return CurrencyDigits.minor(currency)
+    }
+
+    /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
+    static func paymentState(order: [String: JSONValue], gross: Double, cash: Double,
+                             cap: Double? = nil, places: Int = 2) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
         guard gross > 0 else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
-        return PaymentState(billed: gross, cashDue: cash, paid: paid)
+        return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap)
     }
 
     /// Record what a customer has paid, by the shop's own rule

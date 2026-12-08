@@ -71,6 +71,37 @@ final class RecordPaymentTests: XCTestCase {
         XCTAssertEqual(try order()["paidAmount"], .number(0), "nothing written")
     }
 
+    /// A dinar job (#3142 review): the sheet opens on what is owed to the fils,
+    /// never on a cent-rounded figure above the cap, and that one tap saves.
+    func testADinarJobsPaidInFullSavesToTheFils() async throws {
+        for (price, paid) in [(10.345, 0.0), (10.335, 0.0), (10.345, 5.0)] {
+            try open(settings: ["currency": .string("KWD")], paid: paid,
+                     extra: ["price": .number(price), "currency": .string("KWD")])
+            let engine = try await reader.sharedEngine()
+            let o = try order()
+            guard case .array(let rows)? = try book.read()["printLog"] else { return XCTFail("no book") }
+            let due = try await engine.cashDue(order: .object(o), settings: ["currency": .string("KWD")], orders: rows)
+            let state = try XCTUnwrap(BookWriter.paymentState(order: o, gross: due.gross, cash: due.cash, cap: due.cap,
+                                                              places: BookWriter.moneyPlaces(order: o, settings: [:])))
+            XCTAssertEqual(state.places, 3)
+            let box = state.typed(state.paidInFull)
+            XCTAssertEqual(box, String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), price), "\(price)")
+            try await record(try XCTUnwrap(SpoolDraft.price(box)))
+            XCTAssertEqual(try order()["paidAmount"], .number(price), "\(price) paid \(paid)")
+            XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+        }
+    }
+
+    /// The cap wins over the rounded figure: never opened above it.
+    func testPaidInFullNeverOpensAboveTheCap() {
+        let s = BookWriter.PaymentState(billed: 10.35, cashDue: 10.35, paid: 0, places: 3, cap: 10.345)
+        XCTAssertEqual(s.paidInFull, 10.345)
+        XCTAssertEqual(s.typed(s.paidInFull), "10.345")
+        let sar = BookWriter.PaymentState(billed: 100, cashDue: 100, paid: 40)
+        XCTAssertEqual(sar.typed(sar.paidInFull), "100.00")
+        XCTAssertEqual(sar.owed, 60)
+    }
+
     /// A shop that adds 15% on top bills 115 for a 100 job: 100 is a part payment.
     func testTaxOnTopIsBilledAndJudgedGross() async throws {
         let tax: [String: JSONValue] = ["tax": .object(["mode": .string("exclusive"),
