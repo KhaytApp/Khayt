@@ -1332,7 +1332,10 @@ extension Shop {
             // In the job's currency, at its minor digits (#3142 review): the cap
             // is what this job is billed, and a dinar job's 10.345 read 10.35.
             let currency = Self.refusalCurrency(done, settings: settings)
-            params["cap"] = .string(Money.text(cap, currency, digits: CurrencyDigits.minor(currency)))
+            // EXACTLY (#3147 review): a yen cap of 211.6 said as 212 is a
+            // figure Save refuses again.
+            params["cap"] = .string(Money.text(cap, currency,
+                                               digits: CurrencyDigits.exactPlaces(cap, minor: CurrencyDigits.minor(currency))))
         }
         // A price cut below what was paid (`paid_above_bill`, #3138): the
         // sentence names {paid}, {bill} and {excess}. In the JOB's currency, at
@@ -1987,7 +1990,7 @@ extension Shop {
     func cashDue(_ id: Order.ID) async -> KhaytEngine.CashDue? {
         guard let engine,
               let raw = orderRows.first(where: { Self.recordId($0) == id }) else { return nil }
-        return try? await engine.cashDue(order: raw, settings: settingsDict, orders: orderRows)
+        return try? await engine.cashDue(order: raw, settings: settingsDict, orders: orderRows, clients: clientRows)
     }
 
     func owedOn(_ id: Order.ID) async -> Double? {

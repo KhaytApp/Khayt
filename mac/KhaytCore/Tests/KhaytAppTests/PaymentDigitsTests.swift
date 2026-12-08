@@ -80,4 +80,83 @@ struct PaymentDigitsTests {
                                                   settings: ["currency": .string("SAR")], refuseOverCap: true)
         #expect(done.refused == nil)
     }
+
+    @Test("a cap is written exactly: the currency's places, and more only when the figure needs them")
+    func exactPlaces() {
+        #expect(CurrencyDigits.exactPlaces(10.345, minor: 3) == 3)
+        #expect(CurrencyDigits.exactPlaces(211.6, minor: 0) == 1)
+        #expect(CurrencyDigits.exactPlaces(212, minor: 0) == 0)
+        #expect(CurrencyDigits.exactPlaces(149.935, minor: 2) == 3)
+        #expect(CurrencyDigits.exactPlaces(100, minor: 2) == 2)
+        #expect(PaymentSheet.fieldPlaces(cap: 211.6, currency: "JPY") == 1)
+        #expect(PaymentSheet.fieldPlaces(cap: 149.935, currency: "SAR") == 3)
+        #expect(PaymentSheet.fieldPlaces(cap: nil, currency: "SAR") == 2)
+        #expect(PaymentSheet.exactly(211.6, "JPY").contains("211.6"))
+        #expect(PaymentSheet.exactly(149.935, "SAR").contains("149.935"))
+    }
+
+    @Test("one tap on a yen job owing 211.6 fills 211.6, the box holds it, and Save records it")
+    func yenPaidInFull() async throws {
+        let engine = try KhaytEngine()
+        var o: [String: JSONValue] = ["id": .string("J1"), "price": .number(211.6), "paidAmount": .number(0),
+                                      "paidGross": .bool(true), "status": .string("completed"),
+                                      "date": .string("2026-12-01"), "currency": .string("JPY")]
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        let due = try await engine.cashDue(order: .object(o), settings: settings)
+        let cap = try #require(due.cap)
+        let full = try #require(PaymentSheet.paidInFull(due: due, recorded: 0, currency: "JPY"))
+        #expect(full == 211.6)
+        // What the box shows at its places is read back as the same figure.
+        let places = PaymentSheet.fieldPlaces(cap: cap, currency: "JPY")
+        let shown = String(format: "%.\(places)f", full)
+        #expect(shown == "211.6")
+        #expect(!PaymentSheet.isOver(typed: Double(shown)!, cap: cap, voided: false))
+        let done = try await engine.recordPayment(order: .object(o), amount: Double(shown)!, method: "cash",
+                                                  paidAt: "2026-12-08", today: "2026-12-08", settings: settings,
+                                                  refuseOverCap: true)
+        #expect(done.refused == nil)
+        // A refusal above it names 211.6, never 212.
+        o["paidAmount"] = .number(0)
+        let over = try await engine.recordPayment(order: .object(o), amount: 300, method: "cash",
+                                                  paidAt: "2026-12-08", today: "2026-12-08", settings: settings,
+                                                  refuseOverCap: true)
+        let words = Words()
+        await words.load("en", engine: engine)
+        do {
+            try Shop.throwIfRefused(over, words: words, settings: settings)
+            Issue.record("not refused")
+        } catch let refusal as Shop.MoveRefused {
+            #expect(refusal.sentence.contains("211.6"), Comment(rawValue: refusal.sentence))
+            #expect(!refusal.sentence.contains("212"), Comment(rawValue: refusal.sentence))
+        }
+    }
+
+    @Test("the sheet's cap and the rule's agree on a customer's KWD job with a carry onto it")
+    func sheetCapMatchesTheRule() async throws {
+        let engine = try KhaytEngine()
+        let settings: [String: JSONValue] = ["currency": .string("SAR")]
+        let clients: [JSONValue] = [.object(["id": .string("C1"), "name": .string("Sara"), "currency": .string("KWD")])]
+        let donor: JSONValue = .object([
+            "id": .string("V1"), "price": .number(500), "paidAmount": .number(500), "paidGross": .bool(true),
+            "status": .string("completed"), "date": .string("2026-11-20"), "clientId": .string("C1"),
+            "voidedAt": .string("2026-11-25T10:00:00Z"), "paidAtVoid": .number(500)])
+        let job: JSONValue = .object([
+            "id": .string("J1"), "price": .number(1000.345), "paidAmount": .number(0), "paidGross": .bool(true),
+            "status": .string("completed"), "date": .string("2026-12-01"), "clientId": .string("C1")])
+        let k = try await engine.carryAfterVoidForTests(donor: donor, job: job, amount: 200, settings: settings)
+        let book = [k.job, k.donor]
+        let sheet = try await engine.cashDue(order: k.job, settings: settings, orders: book, clients: clients)
+        let rule = try await engine.recordPayment(order: k.job, amount: 5000, method: "cash", paidAt: "2026-12-08",
+                                                  today: "2026-12-08", settings: settings, orders: book,
+                                                  refuseOverCap: true, clients: clients)
+        #expect(rule.refused == "over_owed")
+        let cap = try #require(sheet.cap)
+        #expect(abs(cap - (rule.cap ?? -1)) < 0.0005, "sheet \(cap) vs rule \(String(describing: rule.cap))")
+        // And the sheet's own "paid in full" is one the rule accepts.
+        let full = try #require(PaymentSheet.paidInFull(due: sheet, recorded: 0, currency: "KWD"))
+        let ok = try await engine.recordPayment(order: k.job, amount: full, method: "cash", paidAt: "2026-12-08",
+                                                today: "2026-12-08", settings: settings, orders: book,
+                                                refuseOverCap: true, clients: clients)
+        #expect(ok.refused == nil, "paid in full \(full) refused as \(ok.refused ?? "")")
+    }
 }

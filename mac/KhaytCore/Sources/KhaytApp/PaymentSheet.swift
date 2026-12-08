@@ -82,7 +82,7 @@ struct PaymentSheet: View {
                     HStack(spacing: 4) {
                         // The currency's own digits: a dinar's fils (3), a yen's none.
                         TextField("", value: $amount, format: .number.locale(Money.digits)
-                            .precision(.fractionLength(0...CurrencyDigits.minor(currency))))
+                            .precision(.fractionLength(0...Self.fieldPlaces(cap: cap, currency: currency))))
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .focused($focused)
@@ -145,9 +145,9 @@ struct PaymentSheet: View {
             // rest, and Save is off until it is within.
             if over, let cap {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Money.text(cap, currency, digits: digits))]))
+                    Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Self.exactly(cap, currency))]))
                         .font(.callout.weight(.medium))
-                    Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Money.text(cap, currency, digits: digits))]))
+                    Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Self.exactly(cap, currency))]))
                         .font(.caption)
                 }
                 .foregroundStyle(Khayt.late)
@@ -230,6 +230,21 @@ struct PaymentSheet: View {
     /// refused above (`manualCap`, #3098 review): `cash` comes rounded to
     /// cents, so a dinar job owing 10.125 offered 10.13, over its own cap, and
     /// Save was off after pressing the button.
+    /// The box's places: the currency's own, and as many more as it takes to
+    /// hold the cap exactly (#3147 review). A yen job owing 211.6 showed 212 and
+    /// a SAR job owing 149.935 showed 149.94, and Return re-read the box as that,
+    /// above the cap, so Save was refused.
+    static func fieldPlaces(cap: Double?, currency: String) -> Int {
+        let minor = CurrencyDigits.minor(currency)
+        guard let cap, cap.isFinite else { return minor }
+        return max(minor, CurrencyDigits.exactPlaces(cap, minor: minor))
+    }
+
+    /// A cap named exactly, as the box holds it.
+    static func exactly(_ n: Double, _ currency: String) -> String {
+        Money.text(n, currency, digits: CurrencyDigits.exactPlaces(n, minor: CurrencyDigits.minor(currency)))
+    }
+
     static func paidInFull(due: KhaytEngine.CashDue?, recorded: Double, currency: String = "SAR") -> Double? {
         guard let figure = due?.cash, figure.isFinite else { return nil }
         var full = CurrencyDigits.round(max(0, figure), currency)

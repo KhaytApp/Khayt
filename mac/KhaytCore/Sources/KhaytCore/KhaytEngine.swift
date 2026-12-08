@@ -14298,12 +14298,16 @@ public actor KhaytEngine {
     /// The payment sheet's figures: what is billed, and what is already paid
     /// down without cash — so "owed" previews the way the saved order reads —
     /// and, in the same crossing, the cap a typed payment is refused above.
+    /// `clients`: a job with no currency of its own is in its customer's
+    /// (lib/order-money.js orderCurrency), so a carry onto it converts as the
+    /// rule converts it, and the sheet's cap is the one recordPayment refuses
+    /// above (#3147 review).
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
-                        orders: [JSONValue] = []) throws -> CashDue {
+                        orders: [JSONValue] = [], clients: [JSONValue] = []) throws -> CashDue {
         try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
                         + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; return r; })"
-                        + "(ARG0, {settings: ARG1, orders: ARG2})",
-                          [order, .object(settings), .array(orders)], as: CashDue.self)
+                        + "(ARG0, {settings: ARG1, orders: ARG2, clients: ARG3})",
+                          [order, .object(settings), .array(orders), .array(clients)], as: CashDue.self)
     }
 
     /// What every order still owes, in the shop's base currency, keyed by id.
