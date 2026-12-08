@@ -23,6 +23,10 @@ struct PairingView: View {
     /// number"), over a phone that is already paired: starts on the number,
     /// and Cancel or the end hands back here instead of marking it paired.
     var onDone: (() -> Void)? = nil
+    /// "Pair again" only: this Mac answered that it has no number route (an
+    /// older desktop) and this pairing was never told it pairs by number.
+    /// The sheet then offers the PIN form; nil keeps the refusal.
+    var onNoNumberRoute: (() -> Void)? = nil
     /// The Mac answered the PIN with "pairs by number only" (410): said on
     /// the number step, and the PIN is not offered for this Mac again.
     @State private var pinRetired = false
@@ -315,6 +319,7 @@ struct PairingView: View {
             // pairs by number only (item 48 option B) — nor pairing again
             // from the strip or a sheet, which never turns to the PIN: going
             // to the PIN step would let a paired phone's PIN and key go.
+            if !settings.pairsByNumberOnly, let onNoNumberRoute { return onNoNumberRoute() }
             if settings.pairsByNumberOnly || onDone != nil { return stop(.refused) }
             // FOLLOW-UP, due Jan 4 2027 (two weekly releases after the Mac and
             // desktop switch-on ship): remove this fallback. A Mac never seen

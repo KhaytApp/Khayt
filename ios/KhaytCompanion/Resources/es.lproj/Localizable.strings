@@ -1171,9 +1171,9 @@
 "care.part.resin_tank" = "Tanque de resina";
 "care.part.ipa" = "Alcohol isopropílico (litro)";
 "pair.again.title" = "Vuelve a emparejar este iPhone";
-"pair.again.line" = "Escribe el PIN del propietario para volver a llegar al Mac. El iPhone nunca lo envía por su cuenta.";
+"pair.again.line" = "Vuelve a emparejar por número para llegar al Mac. No se le envía nada hasta entonces.";
 "pair.again.button" = "Emparejar de nuevo";
-"pair.again.body" = "El PIN del propietario de Ajustes → En línea en el Mac. Se envía una vez, a esta dirección, para emparejar, y luego se borra del iPhone.";
+"pair.again.body" = "Este Mac no puede emparejar por número. El PIN del propietario de Ajustes → En línea en el Mac se envía una vez, a esta dirección, para emparejar, y luego se borra del iPhone.";
 "pair.phone_name" = "Nombre de este iPhone";
 "pair.phone_name.foot" = "Así aparece este iPhone en la lista de teléfonos emparejados del Mac, para distinguirlos.";
 "cloud.read_only" = "Sesión de solo lectura";

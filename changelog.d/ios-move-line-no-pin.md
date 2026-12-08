@@ -1,1 +1,1 @@
-- iPhone: when your Mac answers at a new address, the prompt no longer says moving sends your PIN. It never did: moving sends nothing, and the phone asks you to pair again there.
+- iPhone: after your Mac moves to a new address, "Pair again" now pairs by number and sends nothing until you do. It asks for the owner PIN only for an older Mac that can't pair by number, and a phone with its own key keeps it. The move prompt no longer says moving sends your PIN (it never did). In Arabic, pairing now reads «اقترن / الإقران» throughout.

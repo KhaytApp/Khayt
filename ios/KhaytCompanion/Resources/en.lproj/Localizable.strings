@@ -1171,9 +1171,9 @@
 "care.part.resin_tank" = "Resin tank";
 "care.part.ipa" = "Isopropyl alcohol (litre)";
 "pair.again.title" = "Pair this phone again";
-"pair.again.line" = "Type the owner PIN to reach the Mac again. The phone never sends it by itself.";
+"pair.again.line" = "Pair again by number to reach the Mac. Nothing is sent to it until you do.";
 "pair.again.button" = "Pair again";
-"pair.again.body" = "The owner PIN from Settings → Online on the Mac. It is sent once, to this address, to pair — then deleted from the phone.";
+"pair.again.body" = "This Mac can’t pair by number. The owner PIN from Settings → Online on the Mac is sent once, to this address, to pair — then deleted from the phone.";
 "pair.phone_name" = "This phone’s name";
 "pair.phone_name.foot" = "How the Mac lists this phone among its paired phones, so you can tell them apart.";
 "cloud.read_only" = "Read-only sign-in";

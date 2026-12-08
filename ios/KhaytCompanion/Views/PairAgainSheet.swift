@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 
 /// "Pair again": the Mac proved it no longer knows this phone, or the person
-/// moved it to an address that could not prove it is their Mac. The phone
-/// never answers either with a PIN of its own — it asks for one here, sends
-/// it to pair, and lets it go once the phone is enrolled.
+/// moved it to an address that could not prove it is their Mac. It pairs by
+/// number; only an older Mac without the number route is asked for a PIN,
+/// typed here (never one the phone kept), sent to pair, and let go once the
+/// phone is enrolled.
 struct PairAgainSheet: View {
     @EnvironmentObject private var api: KhaytAPIClient
     @EnvironmentObject private var settings: ConnectionSettings
@@ -17,15 +18,33 @@ struct PairAgainSheet: View {
 
     private var ready: Bool { pin.trimmingCharacters(in: .whitespacesAndNewlines).count >= 8 && !busy }
 
+    /// The Mac here answered that it has no number route (an older desktop).
+    @State private var noNumberRoute = false
+
     var body: some View {
-        // A Mac that pairs by number only is never sent the PIN again: the
-        // number takes the PIN's place (item 48 option B).
-        if settings.pairsByNumberOnly {
-            PairingView(onDone: { dismiss() })
-        } else {
+        // The number first, always: it sends nothing secret, so it is safe at
+        // an address that has not proved it is the Mac (a move nobody proved).
+        // The PIN form only for a Mac with no number route, in a pairing never
+        // told it pairs by number (item 48 option B), and never for a phone
+        // with a device key: typing a PIN would let that key go (#3149).
+        if Self.asksForPin(pairsByNumberOnly: settings.pairsByNumberOnly, noNumberRoute: noNumberRoute) {
             pinForm
+        } else {
+            PairingView(onDone: { dismiss() },
+                        onNoNumberRoute: Self.mayFallBackToPin(hasDeviceKey: settings.device != nil)
+                            ? { noNumberRoute = true } : nil)
         }
     }
+
+    /// The PIN form only once the Mac here said it has no number route, and
+    /// never in a pairing that was told it pairs by number.
+    static func asksForPin(pairsByNumberOnly: Bool, noNumberRoute: Bool) -> Bool {
+        !pairsByNumberOnly && noNumberRoute
+    }
+
+    /// A phone with a device key never falls back to the PIN: setting a PIN
+    /// lets the key go (`ConnectionSettings.pin`).
+    static func mayFallBackToPin(hasDeviceKey: Bool) -> Bool { !hasDeviceKey }
 
     private var pinForm: some View {
         NavigationStack {

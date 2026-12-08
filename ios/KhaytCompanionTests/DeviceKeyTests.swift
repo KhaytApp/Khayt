@@ -221,6 +221,32 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertFalse(s.offerPairByNumber)
     }
 
+    /// A keyed phone moved by hand keeps its device key (#3149): the move
+    /// clears no key it cannot prove, and "Pair again" opens on the number,
+    /// never on a PIN form that would let the key go.
+    func testAKeyedPhoneMovedByHandKeepsItsDeviceKeyAndPairsAgainByNumber() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        let device = try XCTUnwrap(s.device)
+        let health = ConnectionHealth(api: api, settings: s)
+        health.offerMove(to: MacAddress(host: "khayt-stub.invalid", port: 3300))
+        await health.acceptMove()
+        XCTAssertTrue(s.needsPairAgain)
+        XCTAssertEqual(s.device, device, "the device key survives the move")
+        XCTAssertFalse(PairAgainSheet.asksForPin(pairsByNumberOnly: false, noNumberRoute: false), "the number first")
+        XCTAssertFalse(PairAgainSheet.mayFallBackToPin(hasDeviceKey: true), "a keyed phone never falls back to the PIN")
+    }
+
+    /// The PIN form: only for a Mac with no number route, in a pairing never
+    /// told it pairs by number, and only for a phone with no device key.
+    func testPairAgainAsksForThePinOnlyForAnOlderMac() {
+        XCTAssertFalse(PairAgainSheet.asksForPin(pairsByNumberOnly: false, noNumberRoute: false))
+        XCTAssertTrue(PairAgainSheet.asksForPin(pairsByNumberOnly: false, noNumberRoute: true))
+        XCTAssertFalse(PairAgainSheet.asksForPin(pairsByNumberOnly: true, noNumberRoute: true))
+        XCTAssertTrue(PairAgainSheet.mayFallBackToPin(hasDeviceKey: false))
+    }
+
     /// The flag belongs to the pairing, not to an address (review item 1): a
     /// move nobody proved, to an address that may be spoofed, gets no PIN.
     func testAMoveKeepsThePairingByNumberAndNoPinGoesToTheNewAddress() async throws {

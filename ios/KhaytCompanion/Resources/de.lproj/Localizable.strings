@@ -1171,9 +1171,9 @@
 "care.part.resin_tank" = "Harztank";
 "care.part.ipa" = "Isopropanol (Liter)";
 "pair.again.title" = "Dieses iPhone erneut koppeln";
-"pair.again.line" = "Gib die Inhaber-PIN ein, um den Mac wieder zu erreichen. Das iPhone sendet sie nie von selbst.";
+"pair.again.line" = "Koppele erneut per Nummer, um den Mac zu erreichen. Bis dahin wird nichts gesendet.";
 "pair.again.button" = "Erneut koppeln";
-"pair.again.body" = "Die Inhaber-PIN aus Einstellungen → Online auf dem Mac. Sie wird einmal an diese Adresse gesendet, um zu koppeln, und dann vom iPhone gelöscht.";
+"pair.again.body" = "Dieser Mac kann nicht per Nummer koppeln. Die Inhaber-PIN aus Einstellungen → Online auf dem Mac wird einmal an diese Adresse gesendet, um zu koppeln – dann vom iPhone gelöscht.";
 "pair.phone_name" = "Name dieses iPhones";
 "pair.phone_name.foot" = "So führt der Mac dieses iPhone unter seinen gekoppelten Telefonen, damit du sie unterscheiden kannst.";
 "cloud.read_only" = "Anmeldung nur zum Lesen";

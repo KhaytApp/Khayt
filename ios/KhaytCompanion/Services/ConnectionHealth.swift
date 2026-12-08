@@ -264,9 +264,12 @@ final class ConnectionHealth: ObservableObject {
         if settings.serviceName.isEmpty, let name = settings.bonjourName { settings.serviceName = name }
         // The person vouched for this address, not for its key: pin again
         // from here rather than keep a key it could not prove. Except in a
-        // pairing by number: the key is kept, so only the same Mac can pair
-        // again there (review of #3104, B); the PIN is never sent anyway.
-        let kept = settings.pairsByNumberOnly ? settings.macIdentityKey : ""
+        // pairing by number, or on a phone with a device key: the key is kept,
+        // so only the same Mac can pair again there (review of #3104, B), and
+        // with it the device key (#3149): the real Mac answers its signed
+        // requests and the phone carries on; anything else gets no PIN.
+        let kept = settings.pairsByNumberOnly || settings.device != nil ? settings.macIdentityKey : ""
+        let keptDevice = settings.device
         settings.macIdentityKey = ""
         // And no stored PIN goes there on trust: the address could not prove
         // it is the Mac, so the person types the PIN ("Pair again") or nothing
@@ -274,6 +277,7 @@ final class ConnectionHealth: ObservableObject {
         settings.pin = ""
         // After the PIN: letting a PIN go lets the pinned key go too (its didSet).
         if !kept.isEmpty { settings.macIdentityKey = kept }
+        if !kept.isEmpty, let keptDevice, keptDevice.identityKey == kept { settings.device = keptDevice }
         settings.needsPairAgain = true
         lastIdentityTry = nil
         macMoved = nil

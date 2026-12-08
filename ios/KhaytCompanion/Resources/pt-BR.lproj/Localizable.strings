@@ -1171,9 +1171,9 @@
 "care.part.resin_tank" = "Tanque de resina";
 "care.part.ipa" = "Álcool isopropílico (litro)";
 "pair.again.title" = "Pareie este iPhone novamente";
-"pair.again.line" = "Digite o PIN do proprietário para alcançar o Mac novamente. O iPhone nunca o envia sozinho.";
+"pair.again.line" = "Pareie novamente por número para chegar ao Mac. Nada é enviado a ele até lá.";
 "pair.again.button" = "Parear novamente";
-"pair.again.body" = "O PIN do proprietário em Ajustes → Online no Mac. É enviado uma vez, para este endereço, para parear — e depois apagado do iPhone.";
+"pair.again.body" = "Este Mac não pareia por número. O PIN do proprietário em Ajustes → Online no Mac é enviado uma vez, a este endereço, para parear — e depois apagado do iPhone.";
 "pair.phone_name" = "Nome deste iPhone";
 "pair.phone_name.foot" = "É assim que o Mac mostra este iPhone na lista de telefones pareados, para diferenciá-los.";
 "cloud.read_only" = "Login somente leitura";

@@ -1171,9 +1171,9 @@
 "care.part.resin_tank" = "树脂槽";
 "care.part.ipa" = "异丙醇（升）";
 "pair.again.title" = "重新配对此 iPhone";
-"pair.again.line" = "输入店主 PIN 以重新连接 Mac。iPhone 从不会自行发送它。";
+"pair.again.line" = "请通过号码重新配对以连接 Mac。在此之前不会向它发送任何内容。";
 "pair.again.button" = "重新配对";
-"pair.again.body" = "Mac 上「设置 → 在线」中的店主 PIN。它只会为配对发送一次到此地址，随后从 iPhone 删除。";
+"pair.again.body" = "这台 Mac 无法通过号码配对。Mac 上「设置 → 在线」中的店主 PIN 会为配对发送一次到此地址，然后从 iPhone 中删除。";
 "pair.phone_name" = "此 iPhone 的名称";
 "pair.phone_name.foot" = "Mac 在已配对手机列表中显示的名称，便于区分各台手机。";
 "cloud.read_only" = "只读登录";

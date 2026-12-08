@@ -1171,9 +1171,9 @@
 "care.part.resin_tank" = "Bac de résine";
 "care.part.ipa" = "Alcool isopropylique (litre)";
 "pair.again.title" = "Associer de nouveau cet iPhone";
-"pair.again.line" = "Saisissez le code PIN du propriétaire pour rejoindre de nouveau le Mac. L’iPhone ne l’envoie jamais de lui-même.";
+"pair.again.line" = "Associez de nouveau par numéro pour joindre le Mac. Rien ne lui est envoyé d’ici là.";
 "pair.again.button" = "Associer de nouveau";
-"pair.again.body" = "Le code PIN du propriétaire, dans Réglages → En ligne sur le Mac. Il est envoyé une fois, à cette adresse, pour l’association, puis effacé de l’iPhone.";
+"pair.again.body" = "Ce Mac ne peut pas associer par numéro. Le code PIN du propriétaire, dans Réglages → En ligne sur le Mac, est envoyé une fois, à cette adresse, pour associer, puis effacé de l’iPhone.";
 "pair.phone_name" = "Nom de cet iPhone";
 "pair.phone_name.foot" = "Le nom sous lequel le Mac affiche cet iPhone parmi les téléphones associés, pour les distinguer.";
 "cloud.read_only" = "Connexion en lecture seule";
