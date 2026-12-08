@@ -26,8 +26,11 @@ require('../lib/business-scope.js');
 const P = require('../lib/pnl-report.js');
 
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'vat-unstamped-snapshot-vectors.json');
-const NOW = '2026-12-08T10:00:00.000Z';
-const FILED_AT = '2026-10-03T10:00:00Z';
+// 09:00 UTC is the same calendar day from UTC-8 to UTC+14 (CI runs the suite in Pacific/Kiritimati,
+// Asia/Riyadh and America/Los_Angeles): every day in these vectors is the shop's local day, so an
+// instant near midnight UTC would move a row's day by the runner's zone, never its figures.
+const NOW = '2026-12-08T09:00:00.000Z';
+const FILED_AT = '2026-10-03T09:00:00Z';
 const AT20 = { tax: { name: 'VAT', mode: 'inclusive', rates: [{ id: 'v', label: 'VAT', percent: 20 }] } };
 const AT15 = { tax: { name: 'VAT', mode: 'inclusive', rates: [{ id: 'v', label: 'VAT', percent: 15 }] } };
 const NONE = { enableVat: false };
@@ -47,10 +50,10 @@ const STORIES = [
   { name: 'deleted from the book after the shop moved to 20%: the filed 15 / 100 reversed outright',
     shopTax: AT20, snap: [15, 100, 115, 'SAR', 0], orders: [], expect: [['filed', 15, 100, 'removed'], ['adjustment', -15, -100, 'removed']] },
   { name: 'price 115 -> 230 after the shop moved to 20%: the adjustment re-split at the filed 15% inclusive (230 = 200 + 30: +15 / +100; main +23.33 / +91.67)',
-    shopTax: AT20, snap: [15, 100, 115, 'SAR', 0], orders: [Object.assign({}, JOB, { price: 230, updatedAt: '2026-11-02T10:00:00.000Z' })],
+    shopTax: AT20, snap: [15, 100, 115, 'SAR', 0], orders: [Object.assign({}, JOB, { price: 230, updatedAt: '2026-11-02T09:00:00.000Z' })],
     expect: [['filed', -23.33, -91.67, 'changed'], ['adjustment', 15, 100, 'changed']] },
   { name: 'filed tax-exclusive (own 100 = sales), price 100 -> 200, shop now 20% inclusive: the adjustment is 200 + 15% (+15 / +100)',
-    shopTax: AT20, snap: [15, 100, 100, 'SAR', 0], orders: [Object.assign({}, JOB, { price: 200, updatedAt: '2026-11-02T10:00:00.000Z' })],
+    shopTax: AT20, snap: [15, 100, 100, 'SAR', 0], orders: [Object.assign({}, JOB, { price: 200, updatedAt: '2026-11-02T09:00:00.000Z' })],
     expect: [['filed', -18.33, -66.67, 'changed'], ['adjustment', 15, 100, 'changed']] },
   { name: 'deregistered shop, job untouched: the period held at what was filed (its entry is 0 today), revalued; no adjustment',
     shopTax: NONE, snap: [15, 100, 115, 'SAR', 0], orders: [JOB], expect: [['filed', 15, 100, 'revalued']] },
@@ -60,7 +63,7 @@ const STORIES = [
   { name: 'deregistered shop, job deleted: the filed 15 / 100 reversed (main: nothing)',
     shopTax: NONE, snap: [15, 100, 115, 'SAR', 0], orders: [], expect: [['filed', 15, 100, 'removed'], ['adjustment', -15, -100, 'removed']] },
   { name: 'no rate change, price 115 -> 230 at 15%: as before (+15 / +100)',
-    shopTax: AT15, snap: [15, 100, 115, 'SAR', 0], orders: [Object.assign({}, JOB, { price: 230, updatedAt: '2026-11-02T10:00:00.000Z' })],
+    shopTax: AT15, snap: [15, 100, 115, 'SAR', 0], orders: [Object.assign({}, JOB, { price: 230, updatedAt: '2026-11-02T09:00:00.000Z' })],
     expect: [['filed', -15, -100, 'changed'], ['adjustment', 15, 100, 'changed']] },
 ];
 

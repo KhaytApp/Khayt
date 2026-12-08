@@ -29,6 +29,6 @@ test('a STAMPED job keeps reading its stamp: snapshot path is only for unstamped
   const job = { id: 'INV-1', price: 115, status: 'completed', date: '2026-08-10' };
   D.stampInvoiceTax(job, { enableVat: true, vatRate: 15, vat: '300000000000003', bizEn: 'X', currency: 'SAR' });
   const settings = { currency: 'SAR', vatFilingFrequency: 'quarterly', tax: { name: 'VAT', mode: 'inclusive', rates: [{ id: 'v', percent: 20 }] },
-    vatFiledPeriods: [{ period: '2026-Q3', orders: { 'INV-1': [15, 100, 115, 'SAR', 0] }, filedAt: '2026-10-03T10:00:00Z' }] };
-  assert.deepEqual(P.vatCorrections([job], { settings, now: new Date('2026-12-08T10:00:00Z') }), []);
+    vatFiledPeriods: [{ period: '2026-Q3', orders: { 'INV-1': [15, 100, 115, 'SAR', 0] }, filedAt: '2026-10-03T09:00:00Z' }] };
+  assert.deepEqual(P.vatCorrections([job], { settings, now: new Date('2026-12-08T09:00:00Z') }), []);
 });
