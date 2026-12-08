@@ -579,7 +579,25 @@
     // What is left between the lines and the Owing figure is SAID, on the job's latest day, never
     // folded into an earlier line: paid or credited beyond the bill ('over', which the Owing rule
     // does not carry: owed is never below 0), or a rounding / tax-rule adjustment ('adjust').
-    const rest = round2(owedNow - sum());
+    let rest = round2(owedNow - sum());
+    // A job the payment rule reads as PAID (owed 0, under half a minor unit short: #3145/#3156), whose
+    // lines miss 0 by at most a cent only because each line was rounded on its own (an invoice of
+    // 1059.406 shows 1059.41, its payment of 1059.4015 shows 1059.40): that cent IS the payment, so it is
+    // carried on the latest payment line, never shown as an 'adjust' line beside a settled job (#3156 review).
+    // How far that can be: under half a minor unit of the JOB's currency (a yen job can be 0.49 short),
+    // in the shop's currency, plus the cent each line's own rounding can add.
+    const Mo = global.KhaytOrderMoney, Cur = global.KhaytCurrencies;
+    const code = Mo && typeof Mo.orderCurrency === 'function' ? Mo.orderCurrency(o, mctx) : '';
+    const jd = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    const halfInBase = Math.abs(ctx.orderToBase(0.5 / Math.pow(10, Number.isInteger(jd) ? jd : 2), o)) || 0.005;
+    if (!reversed && owedNow === 0 && Math.abs(rest) >= 0.005 && Math.abs(rest) <= halfInBase + 0.01 + 1e-9) {
+      const pays = lines.filter((l) => l.kind === 'payment');
+      if (pays.length) {
+        const latest = pays.reduce((m, l) => ((l.date || '') >= (m.date || '') ? l : m), pays[0]);
+        latest.amount = round2(latest.amount + rest);
+        rest = 0;
+      }
+    }
     if (Math.abs(rest) >= 0.005) {
       const last = lines.reduce((m, l) => ((l.date || '') > m ? l.date : m), date || '');
       lines.push({ date: last, kind: rest > 0 && sum() < 0 ? 'over' : 'adjust', order: o, amount: rest });

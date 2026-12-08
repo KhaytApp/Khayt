@@ -289,7 +289,7 @@
   }
 
   function pageHtml(o) {
-    const steps = NS().nextSteps(o, { settings, orders: printLog, today: localDateStr(), canWrite: true });
+    const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
     const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', o.material || ''].filter(Boolean).join(' · ');
     const blocked = [steps.primary, ...(steps.secondary || [])].find((s) => s && s.blocked);
@@ -380,7 +380,7 @@
   function runStep(code) {
     const o = byId(openId);
     if (!o) return;
-    const steps = NS().nextSteps(o, { settings, orders: printLog, today: localDateStr(), canWrite: true });
+    const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const s = [steps.primary, ...(steps.secondary || [])].find((x) => x && x.code === code);
     if (!s || s.blocked) return;
     if (code === 'record_payment') { openPaymentModal(o.id); return; }
