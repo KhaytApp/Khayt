@@ -1267,7 +1267,7 @@ async function generateCreditNote(order, creditAmount, reason) {
   };
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
-    tax: taxProfile, digits,
+    tax: taxProfile, digits, settings,
     // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), only once
     // the note can be issued, so a refused one uses no number.
     number: R.creditRoom(order, digits) >= 1 / Math.pow(10, digits) ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,

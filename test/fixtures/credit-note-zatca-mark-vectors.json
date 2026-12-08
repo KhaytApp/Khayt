@@ -1,0 +1,122 @@
+{
+  "about": "lib/invoice-reversal.js creditNote(order, { amount 115 on a 1150 job, issued {…}, tax, settings }): the note's `issued.zatcaQr` (\"1\" ZATCA on and the note carries a tax; \"0\" otherwise; null = left unset when the settings are not the shop's: lost, counters only, or absent). Written by scripts/write-credit-note-zatca-mark-vectors.js.",
+  "vectors": [
+    {
+      "name": "ZATCA on, the note carries 15% VAT: \"1\"",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR",
+        "bizEn": "Al-Athar",
+        "vat": "300000000000003"
+      },
+      "tax": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "zatcaQr": "1"
+    },
+    {
+      "name": "ZATCA off, 15% VAT: \"0\"",
+      "settings": {
+        "enableZatca": false,
+        "currency": "SAR",
+        "bizEn": "Al-Athar",
+        "vat": "300000000000003"
+      },
+      "tax": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "zatcaQr": "0"
+    },
+    {
+      "name": "ZATCA on, but the note carries no tax (no rate charged): \"0\"",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR",
+        "bizEn": "Al-Athar",
+        "vat": "300000000000003"
+      },
+      "tax": {
+        "mode": "inclusive",
+        "rates": []
+      },
+      "zatcaQr": "0"
+    },
+    {
+      "name": "ZATCA on, no tax profile given at all: \"0\"",
+      "settings": {
+        "enableZatca": true,
+        "currency": "SAR",
+        "bizEn": "Al-Athar",
+        "vat": "300000000000003"
+      },
+      "tax": null,
+      "zatcaQr": "0"
+    },
+    {
+      "name": "settings seen LOST (settingsLostAt): left unset",
+      "settings": {
+        "enableZatca": true,
+        "settingsLostAt": "2026-12-01T00:00:00.000Z",
+        "cnNumNext": 3
+      },
+      "tax": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "zatcaQr": null
+    },
+    {
+      "name": "only the numbering counters (settings not loaded): left unset",
+      "settings": {
+        "cnNumNext": 3,
+        "cnNumYear": 2026
+      },
+      "tax": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "zatcaQr": null
+    },
+    {
+      "name": "no settings passed: left unset",
+      "settings": null,
+      "tax": {
+        "mode": "inclusive",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "zatcaQr": null
+    }
+  ]
+}

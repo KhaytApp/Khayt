@@ -136,6 +136,14 @@
     // #3119: the seller as the invoice it reverses names them (lib/invoice-document.js issuedSettings).
     'vatNumber', 'shopAddress'];
   const LANG_RE = /^(none|[a-z]{2,3}(-[A-Za-z]{2,4})?)$/;
+  // lib/invoice-document.js invoiceTaxOf's rule for "the shop's settings": not absent, not the numbering
+  // counters alone, and not seen LOST (`settingsLostAt`).
+  const COUNTER_KEYS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear', 'cnNumNext', 'cnNumYear'];
+  function settingsAreTheShops(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return false;
+    if (s.settingsLostAt) return false;
+    return Object.keys(s).some((k) => !COUNTER_KEYS.includes(k));
+  }
 
   function creditNote(order, opts) {
     const o = opts || {};
@@ -166,6 +174,15 @@
       const mine = nextNoteFigures(order, order.creditNotes, amount, o.tax);
       note.vat = { net: mine.net, vat: mine.vat, total: mine.total, percent: ratePercent(o.tax),
         mode: o.tax.mode === 'exclusive' ? 'exclusive' : 'inclusive' };
+    }
+    // WITH ITS ZATCA QR OR NOT, kept on the snapshot (`issued.zatcaQr`, "1" or "0"), so a reprint follows
+    // the paper given and not today's switch (the iPhone's #3170 reads it). Only from the shop's own
+    // settings (`opts.settings`, loaded: more than the numbering counters, and not seen LOST): with lost
+    // settings the switch is unknown, and the mark is left unset, as the phone does. "1" when ZATCA is on
+    // and the note carries a tax (its profile charges a rate).
+    if (note.issued && settingsAreTheShops(o.settings)) {
+      const taxed = !!(o.tax && typeof o.tax === 'object' && chargedRates(o.tax).length);
+      note.issued.zatcaQr = o.settings.enableZatca === true && taxed ? '1' : '0';
     }
     order.creditNotes.push(note);
     // Credited in full reads as voided for reporting (order-payment statusOf).
