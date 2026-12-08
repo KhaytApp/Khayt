@@ -185,14 +185,14 @@ enum Invoice {
             } else if case .refused(let why)? = riyals {
                 qrProblem = words.zatcaRefusal(why)
             } else if case .amounts(let total, let vat)? = riyals,
-                let payload = try? await engine.zatcaPayload(
+                let tag = await zatcaQrTag(
+                engine: engine,
                 sellerName: paper.sellerName,
                 vatNumber: Shop.plainString(paper.settings["vat"]) ?? "",
                 timestamp: paper.timestamp,
                 total: Self.amount(total),
-                vatAmount: Self.amount(vat)),
-                let image = qrImage(payload) {
-                qrSvg = "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
+                vatAmount: Self.amount(vat)) {
+                qrSvg = tag
             } else {
                 qrProblem = words.callIt("inv.qr_failed")
             }
@@ -235,6 +235,17 @@ enum Invoice {
     /// Two decimals, the way an invoice states money.
     static func amount(_ n: Double) -> String {
         String(format: "%.2f", n.isFinite ? n : 0)
+    }
+
+    /// The ZATCA Phase 1 QR as the paper's `<img>`: the shared TLV payload
+    /// (`zatcaPayload`) drawn by CoreImage. One place for the invoice and the
+    /// credit note (#3132). Nil when either step fails.
+    static func zatcaQrTag(engine: KhaytEngine, sellerName: String, vatNumber: String, timestamp: String,
+                           total: String, vatAmount: String) async -> String? {
+        guard let payload = try? await engine.zatcaPayload(sellerName: sellerName, vatNumber: vatNumber,
+                                                           timestamp: timestamp, total: total, vatAmount: vatAmount),
+              let image = qrImage(payload) else { return nil }
+        return "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
     }
 
     /// The QR itself, as a data URL.

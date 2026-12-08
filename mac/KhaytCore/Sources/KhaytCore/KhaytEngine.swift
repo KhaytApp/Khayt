@@ -9953,7 +9953,8 @@ public actor KhaytEngine {
                            settings: [String: JSONValue] = [:], language: String = "en",
                            counter: [String: JSONValue] = [:], year: Int? = nil,
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
-                           digits: Int? = nil, stampInvoice: Bool = false) throws -> CreditIssued {
+                           digits: Int? = nil, stampInvoice: Bool = false,
+                           liveTax: Bool = false) throws -> CreditIssued {
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9966,6 +9967,10 @@ public actor KhaytEngine {
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
           + " if (number) opts.number = number;"
           + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
+          // `liveTax` (the Mac, #3132): no stamp, settings that are the
+          // shop's, so the note is worked out in today's tax, read here in
+          // this one crossing rather than in a second one before it.
+          + " if (ARG14 && !ARG11) opts.tax = KhaytTax.profileFromSettings(s);"
           + " var r = R.creditNote(o, opts);"
           // An invoice from before stamps is stamped once its first note is
           // issued (lib/invoice-document.js stampInvoiceTax; held, not
@@ -9980,7 +9985,7 @@ public actor KhaytEngine {
              .object(ruleSettings(settings)), .string(language), kept,
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
              try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
-             .bool(stampInvoice)],
+             .bool(stampInvoice), .bool(liveTax)],
             as: CreditIssued.self)
     }
 

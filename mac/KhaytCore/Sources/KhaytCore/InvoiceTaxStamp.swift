@@ -33,6 +33,31 @@ public enum InvoiceTaxStamp {
 
     /// The stamped tax profile — `{ name, mode, registration, rates }` — or
     /// nil when the stamp is absent or not usable. `KhaytTax.issuedProfile`.
+    /// `lib/invoice-document.js` `COUNTER_KEYS`: what a caller writes into
+    /// settings just before it stamps, so settings holding only these were
+    /// never loaded.
+    static let counterKeys: Set<String> = ["invNumNext", "invNumYear", "quoteNumNext", "quoteNumYear",
+                                           "cnNumNext", "cnNumYear"]
+
+    /// Settings that are the SHOP'S, as `invoiceTaxOf`'s guard reads them:
+    /// a key other than the numbering counters, and not settings the app saw
+    /// LOST (`settingsLostAt` truthy, #3135). A tax worked out from anything
+    /// else would be 0% for good, so a credit note is then issued unstamped
+    /// and its invoice held (`stampInvoiceTax`).
+    public static func settingsAreTheShops(_ settings: [String: JSONValue]) -> Bool {
+        guard settings.keys.contains(where: { !counterKeys.contains($0) }) else { return false }
+        return !JSSemantics.truthy(settings["settingsLostAt"])
+    }
+
+    /// The tax a job's invoice was ISSUED with, as the `TaxProfile` the
+    /// engine's credit-note wrapper takes (#3119/#3122): its stamp's profile,
+    /// digits included, read natively. Nil when the job has no usable stamp.
+    public static func issuedTaxProfile(_ order: JSONValue?) -> TaxProfile? {
+        guard case .object(let o)? = order, let profile = issuedProfile(o["invoiceTax"]),
+              let data = try? JSONEncoder().encode(profile) else { return nil }
+        return try? JSONDecoder().decode(TaxProfile.self, from: data)
+    }
+
     public static func issuedProfile(_ stamp: JSONValue?) -> JSONValue? {
         guard let p = profile(stamp) else { return nil }
         return .object(p)
