@@ -262,4 +262,25 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
             if L10n.engineLanguage == "en" { XCTAssertTrue(sentence.contains("KWD"), sentence) }
         }
     }
+
+    /// The phone's own "under half a unit" (used when the bridge gives no
+    /// status) is lib's `underHalfUnit` (#3156): the same grid, the same edges.
+    func testUnderHalfUnitIsLibs() async throws {
+        let cases: [(Double, Int, Bool)] = [
+            (0.0046, 2, false), (0.0044, 2, true), (0.005, 2, false),
+            (0.49, 0, true), (0.4999999999999, 0, false), (0.5, 0, false),
+            (0.0005, 3, false), (0.00049, 3, false), (0.00044, 3, true), (0, 3, true),
+        ]
+        for (amount, places, under) in cases {
+            XCTAssertEqual(BookWriter.PaymentState.underHalfUnit(amount, places: places), under, "\(amount) at \(places)")
+        }
+        let engine = try Self.sharedEngine.get()
+        guard try await engine.raw("typeof KhaytOrderMoney.underHalfUnit", as: String.self) == "function" else {
+            throw XCTSkip("this lib has no underHalfUnit yet (#3156)")
+        }
+        for (amount, places, under) in cases {
+            let lib = try await engine.raw("KhaytOrderMoney.underHalfUnit(\(amount), \(places))", as: Bool.self)
+            XCTAssertEqual(lib, under, "lib: \(amount) at \(places)")
+        }
+    }
 }

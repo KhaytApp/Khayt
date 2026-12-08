@@ -1045,10 +1045,8 @@ struct BookWriter {
         /// held in thousandths whatever the currency. Nil from a bridge that
         /// did not say.
         var cap: Double? = nil
-        /// lib's own `statusOf` (`CashDue.status`), which judges the unrounded
-        /// sums: the cap is held in thousandths, so SAR 100.0046 paid 100 read
-        /// 0.005 short here and partial where lib (and the book) said paid
-        /// (#3145 review). Nil from a bridge that did not say.
+        /// lib's own `statusOf` (`CashDue.status`), the answer the book keeps.
+        /// Nil from a bridge that did not say.
         var libStatus: String? = nil
 
         private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
@@ -1070,7 +1068,17 @@ struct BookWriter {
         /// figures held here.
         private var isPaid: Bool {
             if let libStatus { return libStatus == "paid" }
-            return shortBy < 0.5 / pow(10.0, Double(max(0, min(places, 3)))) - 1e-9
+            let short = max(0, (cap.flatMap { $0.isFinite ? $0 : nil } ?? cashDue) - paid)
+            return Self.underHalfUnit(short, places: places)
+        }
+        /// lib `KhaytOrderMoney.underHalfUnit` (#3156): what is short, rounded
+        /// to a grid finer than the currency (thousandths for SAR and JPY,
+        /// ten-thousandths for KWD), against half a unit. 0.0046 riyal rounds
+        /// to exactly half and is owed; 0.49 yen is not.
+        static func underHalfUnit(_ amount: Double, places: Int) -> Bool {
+            let d = max(0, places)
+            let grid = pow(10.0, Double(max(3, d + 1)))
+            return ((amount.isFinite ? amount : 0) * grid).rounded() < 0.5 * grid / pow(10.0, Double(d))
         }
         /// lib's paid / partial / unpaid.
         var status: String { isPaid ? "paid" : libStatus ?? (paid > 0 ? "partial" : "unpaid") }
