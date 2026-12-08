@@ -251,6 +251,35 @@ final class CreditNoteVatOnThePhoneTests: XCTestCase {
         XCTAssertFalse(doc.html.contains("VAT (0%)"))
     }
 
+    /// The same note, issued while the settings were lost, is not marked
+    /// "issued without a QR": the switch was unknown, not off. Once the
+    /// shop's settings (ZATCA on) are back, its reprint carries the QR.
+    func testANoteIssuedWhileTheSettingsAreLostIsNotFrozenWithoutItsQr() async throws {
+        var onTop = Self.then
+        onTop["tax"] = .object(["name": .string("VAT"), "mode": .string("exclusive"), "registration": .string("VAT No."),
+                                "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(15)])])])
+        let job: [String: JSONValue] = ["id": .string("T-2"), "status": .string("completed"), "project": .string("Box"),
+                                        "date": .string("2026-11-28"), "price": .number(100), "currency": .string("SAR"),
+                                        "invoiceNumber": .string("INV-2026-0010"), "rev": .number(1)]
+        let stamped = try await Self.stamp(.object(job), onTop, engine)
+        try book.update { root in
+            root["settings"] = .object(["settingsLostAt": .string("2026-12-07T09:00:00.000Z"),
+                                        "invNumNext": .number(11), "invNumYear": .number(2026)])
+            guard case .array(var rows)? = root["printLog"] else { return }
+            rows.append(stamped)
+            root["printLog"] = .array(rows)
+        }
+        let n = try await issue("T-2", 40)
+        guard case .object(let kept)? = n["issued"] else { return XCTFail("no snapshot") }
+        XCTAssertNil(kept["zatcaQr"], "the switch was unknown, not off: no mark")
+        try book.update { root in root["settings"] = .object(Self.now) }   // the shop's settings, ZATCA on, back
+        guard case .string(let id)? = n["id"],
+              case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "T-2", noteId: id, language: "en") else {
+            return XCTFail("no paper")
+        }
+        XCTAssertTrue(doc.html.contains("alt=\"ZATCA\""), "reprinted with the QR the shop's switch says")
+    }
+
     /// A note issued without a tax keeps no VAT number or address: the
     /// total alone, now and on every reprint.
     func testANoteWithoutATaxKeepsNoSeller() async throws {
