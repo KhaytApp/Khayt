@@ -114,6 +114,18 @@ const CASES = [
   { name: 'item 80 B, Kuwaiti dinar: 10.345 paid, price cut to 10.000, Refund now: the refund is exactly 0.345, to the fils',
     job: { price: 10, paidAmount: 10.345, currency: 'KWD' }, currency: 'KWD', typed: 10.345, refused: 'paid_above_bill', excess: 0.345,
     choice: 'refund', choicePaid: 10, choiceOwedBack: 0, choiceRefund: 0.345 },
+  { name: 'item 80 B review 1: 150 already kept owed back on the sheet, price cut to 900 with 1000 paid, re-saved at the prefilled 1150, Keep: paid 900, and BOTH the 150 and the new 100 stay owed back (250). It took the 150 back',
+    job: { price: 900, paidAmount: 1000, paymentMethod: 'cash', paidAt: '2026-12-01', overpaid: { receipts: [{ key: 'manual:old', amount: 150, at: '2026-12-01' }] } },
+    typed: 1150, refused: 'paid_above_bill', excess: 100, choice: 'keep', choicePaid: 900, choiceOwedBack: 250 },
+  { name: 'item 80 B review 2: price cut to 900 with 1000 paid, 1200 typed with "keep the rest" (keep-excess), Keep: paid 900, 100 + 200 owed back (300), nothing dropped. It dead-ended (no_question)',
+    job: { price: 900, paidAmount: 1000, paymentMethod: 'cash', paidAt: '2026-12-01' }, typed: 1200, keepExcess: true, refused: 'paid_above_bill', excess: 100,
+    choice: 'keep', choicePaid: 900, choiceOwedBack: 300 },
+  { name: 'item 80 B review 3: asked about 150, the price then cut again to 800: Keep is refused (changed) with the new 350, nothing written, and the sheet asks again',
+    job: { price: 1000, paidAmount: 1150, paymentMethod: 'cash', paidAt: '2026-12-01' }, typed: 1150, refused: 'paid_above_bill', excess: 150,
+    choice: 'keep', askedExcess: 150, cutAgainTo: 800, choiceRefused: 'changed' },
+  { name: 'item 80 B review 5: a yen job with tax on top (333 + 15% is 382.95), 500 paid, Keep: paid the whole 383 yen, 117 owed back (no fraction of a yen)',
+    job: { price: 333, paidAmount: 500, currency: 'JPY' }, currency: 'JPY', tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] },
+    typed: 500, refused: 'paid_above_bill', excess: 117, choice: 'keep', choicePaid: 383, choiceOwedBack: 117 },
   { name: 'a voided job is not this rule\'s: what was paid is owed back by the void',
     job: { price: 1000, paidAmount: 1150, voidedAt: '2026-12-02T10:00:00Z' }, typed: 1150, notRefused: true },
 ];
@@ -195,11 +207,24 @@ function run(c) {
       throw new Error(`${c.name}: asked, though there is no question`);
     }
     if (c.choice) {
-      const res = P.resolvePaidAboveBill(job2, pay2, c.choice, Object.assign({}, ctx2, { askOverCap: false })) || {};
+      // The answer carries the figure the sheet asked about (`excess`); a price moved since is asked again.
+      if (c.cutAgainTo != null) job2.price = c.cutAgainTo;
+      const answerPay = Object.assign({}, pay2, { excess: c.askedExcess != null ? c.askedExcess : (out.asked && out.asked.excess) });
+      const beforeAnswer = JSON.stringify(job2);
+      const res = P.resolvePaidAboveBill(job2, answerPay, c.choice, Object.assign({}, ctx2, { askOverCap: false })) || {};
+      if (c.choiceRefused) {
+        if (res.refused !== c.choiceRefused || JSON.stringify(job2) !== beforeAnswer) throw new Error(`${c.name}: ${res.refused}, the case is for ${c.choiceRefused} with nothing changed`);
+        out.answer = { choice: c.choice, refused: res.refused, excessNow: res.excess == null ? null : res.excess, unchanged: true };
+        return out;
+      }
       if (res.refused) throw new Error(`${c.name}: the ${c.choice} was refused (${res.refused})`);
+      // Never less paid + kept than before, except to the figure typed lower on purpose.
+      const keptNow = (job2.overpaid && job2.overpaid.receipts || []).reduce((s, x) => s + (+x.amount || 0), 0);
+      const keptWas = (JSON.parse(before2).overpaid && JSON.parse(before2).overpaid.receipts || []).reduce((s, x) => s + (+x.amount || 0), 0);
+      if (job2.paidAmount + keptNow < Math.min(JSON.parse(before2).paidAmount + keptWas, c.typed) - 0.0005) throw new Error(`${c.name}: paid + kept went down`);
       if (c.choiceTwice) {
         const b3 = JSON.stringify(job2);
-        const again = P.resolvePaidAboveBill(job2, pay2, c.choice, ctx2);
+        const again = P.resolvePaidAboveBill(job2, answerPay, c.choice, ctx2);
         if (!again.repeat || JSON.stringify(job2) !== b3) throw new Error(`${c.name}: the second ${c.choice} changed the job`);
       }
       let refunds = 0;
@@ -234,12 +259,13 @@ function run(c) {
 
 function build() {
   return {
-    about: 'lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` "paid_above_bill" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan\'s recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` "bnpl" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time, which must change nothing: the link is recorded once); it is never refused, and what is above what the job owes is `owedBack`. `unapplied`: the job owed nothing, so no money moved; the link stays a review item (lib/bnpl-confirm.js unappliedLinks) until the shop acts. `after` then changes the job, and `action` is the shop\'s answer: "apply" (applyUnapplied: what the job owes now onto it, the rest owed back) or "dismiss" (dismissUnapplied: it was the same payment, no money moves); `actionTwice` presses it again, which must change nothing. Item 80 B: every sheet case is also run with `ctx.askOverCap` (the desktop\'s sheet): `asked` is `{ ask: "paid_above_bill", excess, bill, unchanged }` where the case is refused `paid_above_bill` (a payment plan\'s floor stays refused, `askedRefused`), null otherwise; without the flag the answer is the refusal, as before. `choice` ("keep" or "refund") then answers it with lib/order-payment.js resolvePaidAboveBill on that copy: `answer` is the job after (`paidAfter`, `paidAt`, `owedBack`) and `refund` (exactly the excess, for the host\'s Record refund sheet), recorded with recordRefund unless `refundCancelled`; `choiceTwice` answers again, which must change nothing. `paidAt` is the sheet\'s date. A case with `knownBug` pins today\'s wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.',
+    about: 'lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` "paid_above_bill" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan\'s recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` "bnpl" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time, which must change nothing: the link is recorded once); it is never refused, and what is above what the job owes is `owedBack`. `unapplied`: the job owed nothing, so no money moved; the link stays a review item (lib/bnpl-confirm.js unappliedLinks) until the shop acts. `after` then changes the job, and `action` is the shop\'s answer: "apply" (applyUnapplied: what the job owes now onto it, the rest owed back) or "dismiss" (dismissUnapplied: it was the same payment, no money moves); `actionTwice` presses it again, which must change nothing. Item 80 B: every sheet case is also run with `ctx.askOverCap` (the desktop\'s sheet): `asked` is `{ ask: "paid_above_bill", excess, bill, unchanged }` where the case is refused `paid_above_bill` (a payment plan\'s floor stays refused, `askedRefused`), null otherwise; without the flag the answer is the refusal, as before. `choice` ("keep" or "refund") then answers it with lib/order-payment.js resolvePaidAboveBill on that copy: `answer` is the job after (`paidAfter`, `paidAt`, `owedBack`) and `refund` (exactly the excess, for the host\'s Record refund sheet), recorded with recordRefund unless `refundCancelled`; `choiceTwice` answers again, which must change nothing. The answer carries the figure asked about (`excess`: `asked.excess`, or `askedExcess`); `cutAgainTo` moves the price after the question, and a different difference is refused `changed` with nothing written (`answer.refused`, `answer.excessNow`). Paid + kept never goes down, except to a figure typed lower on purpose. `paidAt` is the sheet\'s date. A case with `knownBug` pins today\'s wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.',
     vectors: CASES.map((c) => Object.assign({ name: c.name, job: c.job, tax: c.tax || null, currency: c.currency || 'SAR', carry: c.carry || 0, cutTo: c.cutTo == null ? null : c.cutTo,
       knownBug: c.knownBug || null, via: c.via || 'sheet', twice: c.twice === true,
       after: c.after || null, action: c.action || null, actionTwice: c.actionTwice === true, keepsRecord: c.keepsRecord === true, typed: c.typed,
       keepExcess: c.keepExcess === true, overpaidWrites: c.overpaidWrites !== false, received: c.received === true,
-      paidAt: c.paidAt || '2026-12-08', choice: c.choice || null, choiceTwice: c.choiceTwice === true, refundCancelled: c.refundCancelled === true }, run(c))),
+      paidAt: c.paidAt || '2026-12-08', choice: c.choice || null, choiceTwice: c.choiceTwice === true, refundCancelled: c.refundCancelled === true,
+      askedExcess: c.askedExcess == null ? null : c.askedExcess, cutAgainTo: c.cutAgainTo == null ? null : c.cutAgainTo }, run(c))),
   };
 }
 

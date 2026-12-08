@@ -940,6 +940,8 @@
   "pay.saved": "Pagamento registrado",
   "pay.price_below_paid_head": "O preço agora está abaixo do que foi pago: {excess} a mais.",
   "pay.price_below_paid_sub": "O que acontece com os {excess}? Nada muda até você escolher.",
+  "pay.price_below_changed": "Os valores mudaram desde a pergunta. A diferença agora é {excess}: confira e escolha de novo.",
+  "pay.price_below_would_lose": "Nada foi alterado: salvar assim perderia dinheiro já guardado para o cliente.",
   "pay.price_below_keep": "Manter {excess} como valor a devolver",
   "pay.price_below_refund": "Reembolsar {excess} agora…",
   "pay.paid_above_bill": "Este trabalho foi pago {paid}, mas com o preço reduzido agora só aceita {bill}. Salvar descartaria {excess} sem registro, então nada foi alterado. Informe {bill} como pago e reembolse {excess}, ou volte o preço.",

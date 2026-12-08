@@ -939,6 +939,8 @@
   "pay.saved": "Zahlung erfasst",
   "pay.price_below_paid_head": "Der Preis liegt jetzt unter dem bereits Gezahlten: {excess} mehr.",
   "pay.price_below_paid_sub": "Was passiert mit den {excess}? Nichts ändert sich, bis Sie wählen.",
+  "pay.price_below_changed": "Die Zahlen haben sich seit der Frage geändert. Der Unterschied beträgt jetzt {excess}: prüfen Sie ihn und wählen Sie erneut.",
+  "pay.price_below_would_lose": "Nichts wurde geändert: So zu speichern hätte Geld verloren, das bereits für den Kunden behalten wird.",
   "pay.price_below_keep": "{excess} als Guthaben des Kunden behalten",
   "pay.price_below_refund": "{excess} jetzt erstatten…",
   "pay.paid_above_bill": "Für diesen Auftrag wurden {paid} bezahlt, nach der Preissenkung kann er aber nur noch {bill} aufnehmen. Beim Speichern würden {excess} ohne Nachweis wegfallen, daher wurde nichts geändert. Tragen Sie {bill} als bezahlt ein und erstatten Sie {excess}, oder setzen Sie den Preis zurück.",

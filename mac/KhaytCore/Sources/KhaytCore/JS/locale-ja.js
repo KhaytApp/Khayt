@@ -939,6 +939,8 @@
   "pay.saved": "支払いを記録しました",
   "pay.price_below_paid_head": "価格が支払済み額を下回りました：{excess} 多く支払われています。",
   "pay.price_below_paid_sub": "{excess} をどうしますか？選ぶまで何も変わりません。",
+  "pay.price_below_changed": "確認後に金額が変わりました。差額は現在 {excess} です。確認して、もう一度選んでください。",
+  "pay.price_below_would_lose": "何も変更していません。この保存では、すでに顧客のために保持している金額が失われます。",
   "pay.price_below_keep": "{excess} を返金待ちとして保持",
   "pay.price_below_refund": "{excess} を今すぐ返金…",
   "pay.paid_above_bill": "このジョブは {paid} 支払われていますが、価格が下げられたため現在受け取れるのは {bill} までです。保存すると {excess} が記録なしに失われるため、何も変更していません。支払額に {bill} を入力して {excess} を返金するか、価格を元に戻してください。",

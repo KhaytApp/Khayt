@@ -939,6 +939,8 @@
   "pay.saved": "Payment recorded",
   "pay.price_below_paid_head": "The price is now below what was paid: {excess} more.",
   "pay.price_below_paid_sub": "What happens to the {excess}? Nothing changes until you choose.",
+  "pay.price_below_changed": "The figures changed since you were asked. The difference is now {excess}: check it and choose again.",
+  "pay.price_below_would_lose": "Nothing was changed: saving this way would have lost money already kept for the customer.",
   "pay.price_below_keep": "Keep {excess} as owed back",
   "pay.price_below_refund": "Refund {excess} now…",
   "pay.paid_above_bill": "This job was paid {paid}, but it can only take {bill} now that its price was lowered. Saving would drop {excess} with no record of it, so nothing was changed. Enter {bill} as paid and refund the {excess}, or put the price back.",

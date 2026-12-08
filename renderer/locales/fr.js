@@ -939,6 +939,8 @@
   "pay.saved": "Paiement enregistré",
   "pay.price_below_paid_head": "Le prix est maintenant inférieur à ce qui a été payé : {excess} de plus.",
   "pay.price_below_paid_sub": "Que faire des {excess} ? Rien ne change tant que vous n'avez pas choisi.",
+  "pay.price_below_changed": "Les montants ont changé depuis la question. La différence est maintenant de {excess} : vérifiez-la et choisissez à nouveau.",
+  "pay.price_below_would_lose": "Rien n'a été modifié : enregistrer ainsi aurait perdu de l'argent déjà gardé pour le client.",
   "pay.price_below_keep": "Garder {excess} comme dû au client",
   "pay.price_below_refund": "Rembourser {excess} maintenant…",
   "pay.paid_above_bill": "Ce travail a été payé {paid}, mais depuis la baisse de son prix il ne peut plus recevoir que {bill}. L'enregistrement ferait disparaître {excess} sans trace, donc rien n'a été modifié. Saisissez {bill} comme payé et remboursez {excess}, ou remettez le prix.",

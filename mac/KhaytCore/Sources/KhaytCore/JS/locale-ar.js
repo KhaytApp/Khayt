@@ -1100,6 +1100,8 @@
   "pay.saved": "تم تسجيل الدفع",
   "pay.price_below_paid_head": "السعر الآن أقل مما دُفع: {excess} زيادة.",
   "pay.price_below_paid_sub": "ماذا يحدث لـ {excess}؟ لا يتغير شيء حتى تختار.",
+  "pay.price_below_changed": "تغيّرت الأرقام منذ السؤال. الفرق الآن {excess}: راجعه واختر مجددًا.",
+  "pay.price_below_would_lose": "لم يتغير شيء: الحفظ بهذه الطريقة كان سيُضيّع مبلغًا محفوظًا للعميل.",
   "pay.price_below_keep": "أبقِ {excess} مستحقًا للعميل",
   "pay.price_below_refund": "أرجِع {excess} الآن…",
   "pay.paid_above_bill": "دُفع لهذه المهمة {paid}، لكنها لا تقبل الآن إلا {bill} بعد خفض سعرها. الحفظ سيُسقط {excess} دون أي سجل، لذلك لم يُغيَّر شيء. أدخل {bill} مبلغًا مدفوعًا وأعد {excess} للعميل، أو أعد السعر كما كان.",

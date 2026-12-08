@@ -939,6 +939,8 @@
   "pay.saved": "Ödeme kaydedildi",
   "pay.price_below_paid_head": "Fiyat artık ödenenin altında: {excess} fazla.",
   "pay.price_below_paid_sub": "{excess} ne olacak? Siz seçene kadar hiçbir şey değişmez.",
+  "pay.price_below_changed": "Sorulduğundan beri rakamlar değişti. Fark artık {excess}: kontrol edip yeniden seçin.",
+  "pay.price_below_would_lose": "Hiçbir şey değiştirilmedi: böyle kaydetmek müşteri için tutulan parayı kaybettirirdi.",
   "pay.price_below_keep": "{excess} tutarını iade borcu olarak tut",
   "pay.price_below_refund": "{excess} tutarını şimdi iade et…",
   "pay.paid_above_bill": "Bu iş için {paid} ödendi, ancak fiyatı düşürüldüğü için artık yalnızca {bill} alabilir. Kaydetmek {excess} tutarını kayıtsız olarak düşürürdü, bu yüzden hiçbir şey değiştirilmedi. Ödenen olarak {bill} girin ve {excess} tutarını iade edin ya da fiyatı geri alın.",

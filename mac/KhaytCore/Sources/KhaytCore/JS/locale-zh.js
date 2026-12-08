@@ -939,6 +939,8 @@
   "pay.saved": "付款已记录",
   "pay.price_below_paid_head": "价格现已低于已付金额：多付了 {excess}。",
   "pay.price_below_paid_sub": "这 {excess} 如何处理？在您选择之前不会有任何变化。",
+  "pay.price_below_changed": "提问后金额已变化。差额现为 {excess}：请核对后重新选择。",
+  "pay.price_below_would_lose": "未作任何更改：这样保存会丢失已为客户保留的金额。",
   "pay.price_below_keep": "将 {excess} 记为应退款",
   "pay.price_below_refund": "立即退还 {excess}…",
   "pay.paid_above_bill": "此工单已付 {paid}，但价格下调后现在最多只能收 {bill}。保存会在没有任何记录的情况下丢掉 {excess}，因此未做任何更改。请将已付金额填为 {bill} 并退还 {excess}，或者把价格改回去。",

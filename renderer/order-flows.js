@@ -1464,6 +1464,7 @@ function openPaymentModal(orderId) {
       const pick = (choice) => (e) => {
         modal.querySelectorAll('#_payKeepOwed, #_payRefundNow').forEach((b) => { b.disabled = true; });
         draft.priceCutChoice = choice;
+        draft.priceCutExcess = cut.excess;   // the figure asked about: a different one is asked again
         if (save) { save.disabled = false; save.click(); }
       };
       box.querySelector('#_payKeepOwed')?.addEventListener('click', pick('keep'));
@@ -1575,10 +1576,19 @@ function openPaymentModal(orderId) {
         if (choice !== 'keep' && choice !== 'refund') { showOver(modal); return false; }
         const res = PaymentRules().resolvePaidAboveBill(order, {
           amount: draft.paidAmount, method: draft.paymentMethod, paidAt: draft.paidAt, key: `${sheetKey}:${draft.paidAmount}`,
-        }, choice, { today: localDateStr(), settings, orders: printLog, overpaidWrites: true });
+          excess: draft.priceCutExcess,
+        }, choice, { today: localDateStr(), settings, clients, orders: printLog, overpaidWrites: true,
+          keepExcessAsOwedBack: draft.keepExcess === true });
         if (res.refused) {
           draft.priceCutChoice = null;
-          toast(t('pay.paid_above_bill_plan', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }), 'error', 15000);
+          // Each reason in its own words (#3150 review 4); the sheet stays open, asking again where it can.
+          const words = {
+            paid_above_bill: t('pay.paid_above_bill_plan', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }),
+            changed: t('pay.price_below_changed', { excess: fmtPay(res.excess) }),
+            below_kept: t('pay.below_kept_head', { kept: fmtPay(res.kept) }),
+            would_lose: t('pay.price_below_would_lose'),
+          };
+          toast(words[res.refused] || t('pay.price_below_changed', { excess: fmtPay(out.excess) }), 'error', 15000);
           showOver(modal);
           return false;
         }
