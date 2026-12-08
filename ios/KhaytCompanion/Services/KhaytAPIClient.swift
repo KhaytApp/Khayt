@@ -2839,17 +2839,20 @@ final class KhaytAPIClient: ObservableObject {
     /// without a book, for a voided or free job, or one this phone lacks.
     func paymentState(orderId: String) async -> BookWriter.PaymentState? {
         guard let book, book.exists, let reader,
-              case .array(let rows)? = try? book.read()["printLog"],
+              let store = try? book.read(),
+              case .array(let rows)? = store["printLog"],
               case .object(let order)? = rows.first(where: {
                   if case .object(let o) = $0, o["id"] == .string(orderId) { return true }
                   return false
               }) else { return nil }
+        // One read: the job, the shop's settings and its customers from the
+        // same copy of the book.
         var settings: [String: JSONValue] = [:]
-        if case .object(let st)? = try? book.read()["settings"] { settings = st }
-        // The customer's currency (lib orderCurrency) and a carry from their
-        // voided job both read the book's clients, as the Mac's cashDue does.
+        if case .object(let st)? = store["settings"] { settings = st }
+        // The customer's currency (lib orderCurrency) decides the job's
+        // digits, as the Mac's cashDue passes them.
         var clients: [JSONValue] = []
-        if case .array(let c)? = try? book.read()["clients"] { clients = c }
+        if case .array(let c)? = store["clients"] { clients = c }
         guard let engine = try? await reader.sharedEngine(),
               let due = try? await engine.cashDue(order: .object(order), settings: settings,
                                                   orders: rows, clients: clients) else { return nil }

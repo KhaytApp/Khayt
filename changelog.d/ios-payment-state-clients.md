@@ -1,1 +1,1 @@
-- iPhone: a job's money card and Record payment sheet read the customer's currency from the book, as the Mac does. A job for a customer who pays in dinars, in a riyal shop, is held to the fils: 0.0006 dinars short is part-paid, not paid.
+- iPhone: a job's money card, Record payment's Save and its refusal messages use the customer's currency from the book, as the Mac does. For a customer who pays in dinars, in a riyal shop, a job 0.0006 dinars short is saved and shown as part-paid, not paid, and a refusal names the figure in dinars.

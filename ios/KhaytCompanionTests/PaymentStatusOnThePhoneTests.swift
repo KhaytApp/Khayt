@@ -21,7 +21,20 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         /// Added after #3145 (Electron's follow-up): a customer's currency
         /// and a carry from a voided job.
         let clients: [JSONValue]?
-        let carry: Double?
+        /// A figure, or `{amount, currency}` when the carry's currency is
+        /// stated: the donor job is then in that currency.
+        let carry: JSONValue?
+        var carryAmount: Double? {
+            switch carry {
+            case .number(let n)?: return n
+            case .object(let o)?: if case .number(let n)? = o["amount"] { return n }; return nil
+            default: return nil
+            }
+        }
+        var carryCurrency: String? {
+            if case .object(let o)? = carry, case .string(let c)? = o["currency"] { return c }
+            return nil
+        }
     }
 
     private static let sharedEngine = Result { try KhaytEngine() }
@@ -41,7 +54,7 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
     /// What the phone shows for a job, through the same calls
     /// `KhaytAPIClient.paymentState` makes; and lib's own answer.
     static func phone(_ jobIn: [String: JSONValue], currency: String, tax: String?,
-                      clients: [JSONValue] = [], carry: Double? = nil,
+                      clients: [JSONValue] = [], carry: Double? = nil, carryCurrency: String? = nil,
                       engine: KhaytEngine) async throws -> (state: BookWriter.PaymentState?, lib: String) {
         var job: [String: JSONValue] = ["id": .string("J"), "paidGross": .bool(true),
                                         "status": .string("completed"), "date": .string("2026-12-01")]
@@ -57,13 +70,14 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
                                               "paidAmount": .number(carry), "paidAtVoid": .number(carry),
                                               "voidedAt": .string("2026-12-01T09:00:00Z")]
             for k in ["clientId", "currency"] { if let v = job[k] { donor[k] = v } }
+            if let carryCurrency { donor["currency"] = .string(carryCurrency) }
             let ctx = "{orders: B, settings: \(try enc(.object(settings))), clients: \(try enc(.array(clients)))}"
             let carried = try await engine.raw("""
                 (function () { var B = [\(try enc(.object(donor))), \(try enc(.object(job)))];
                   var r = KhaytOrderPayment.carryAfterVoid(B[0], B[1], {id: "carry_1", amount: \(carry), at: "2026-12-02"}, \(ctx));
                   if (!(r.carried > 0)) throw new Error("carry refused: " + r.refused); return B[1]; })()
                 """, as: JSONValue.self)
-            guard case .object(let j) = carried else { throw XCTSkip("carry gave no job") }
+            guard case .object(let j) = carried else { XCTFail("carry gave no job"); return (nil, "") }
             job = j
             orders = [.object(donor), .object(job)]
         }
@@ -82,7 +96,8 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(every.count, 12)
         for v in every {
             let (state, lib) = try await Self.phone(v.job, currency: v.currency, tax: v.tax,
-                                                    clients: v.clients ?? [], carry: v.carry, engine: engine)
+                                                    clients: v.clients ?? [], carry: v.carryAmount,
+                                                    carryCurrency: v.carryCurrency, engine: engine)
             XCTAssertEqual(lib, v.status, "\(v.name): the phone's lib copy")
             let s = try XCTUnwrap(state, v.name)
             XCTAssertEqual(s.status, v.status, v.name)
@@ -204,5 +219,26 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         let state = try XCTUnwrap(read)
         XCTAssertEqual(state.status, "partial", "dinars decide, not the shop's halalas")
         XCTAssertGreaterThan(state.owed, 0)
+        XCTAssertEqual(state.places, 3)
+
+        // Save stamps the same status the card shows (review: it stamped
+        // "paid" by halalas).
+        let engine = try await BookReader(book: book).sharedEngine()
+        try await BookWriter(book: book).recordPayment(orderId: "K", totalPaid: 10.341, method: "cash", engine: engine,
+                                                       now: ISO8601DateFormatter().date(from: "2026-12-08T12:00:00Z")!)
+        guard case .array(let rows)? = try book.read()["printLog"], case .object(let saved)? = rows.first else {
+            return XCTFail("no job")
+        }
+        XCTAssertEqual(saved["paymentStatus"], .string("partial"))
+
+        // A refusal names the figure in the customer's dinars.
+        do {
+            try await BookWriter(book: book).recordPayment(orderId: "K", totalPaid: 50, method: "cash", engine: engine)
+            XCTFail("50 dinars on a 10.3416 job is refused")
+        } catch BookWriter.Refusal.paymentRefused(let code, let sentence) {
+            XCTAssertEqual(code, "over_owed")
+            XCTAssertFalse(sentence.contains("SAR"), sentence)
+            if L10n.engineLanguage == "en" { XCTAssertTrue(sentence.contains("KWD"), sentence) }
+        }
     }
 }
