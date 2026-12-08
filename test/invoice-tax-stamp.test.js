@@ -149,13 +149,18 @@ test('#3120 re-review N4: no stamp is written that every reader would ignore', (
   }
 });
 
-test('#3120 re-review N2: deregistering reverses nothing; a STAMPED job is still corrected like any filed invoice', () => {
+test('#3120 re-review N2 + #3124: deregistering changes no adjustment; a filed job undone still reverses, stamped or not', () => {
   require('../lib/order-money.js'); require('../lib/business-scope.js');
   const P = require('../lib/pnl-report.js');
   const job = { id: 'INV-1', price: 115, status: 'completed', date: '2026-08-10' };
   const none = { currency: 'SAR', enableVat: false, vatFiledPeriods: [{ period: '2026-Q3', orders: { 'INV-1': [15, 100] }, filedAt: '2026-10-03T10:00:00Z' }] };
-  assert.deepEqual(P.vatCorrections([{ ...job, updatedAt: '2026-11-01T00:00:00Z' }], { settings: none }), [], 'an unstamped job edited after deregistering keeps what was filed');
-  assert.deepEqual(P.vatCorrections([], { settings: none }), [], 'and so does one gone from the book');
+  // #3124: an unstamped filed job is read from its snapshot. Its entry today is 0 (the shop charges
+  // nothing), so the filed period is HELD at what was filed by a filed row, and no adjustment is made.
+  const kept = P.vatCorrections([{ ...job, updatedAt: '2026-11-01T00:00:00Z' }], { settings: none });
+  assert.deepEqual(kept.map((r) => [r.kind, r.vat, r.sales]), [['filed', 15, 100]], 'an unstamped job edited after deregistering: held, no adjustment');
+  // One gone from the book is reversed outright, at what was filed (#3124: main reversed nothing).
+  const gone = P.vatCorrections([], { settings: none });
+  assert.deepEqual(gone.map((r) => [r.kind, r.vat, r.sales]), [['filed', 15, 100], ['adjustment', -15, -100]]);
   const stamped = { ...job }; D.stampInvoiceTax(stamped, SA);
   assert.deepEqual(P.vatCorrections([stamped], { settings: none }), [], 'a stamped job untouched: nothing');
   const out = P.vatCorrections([{ ...stamped, status: 'cancelled', cancelledAt: '2026-11-01' }], { settings: none });

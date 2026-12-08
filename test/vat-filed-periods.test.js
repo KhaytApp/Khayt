@@ -277,9 +277,11 @@ test('a mark with no snapshot corrects nothing, but other adjustments land past 
   assert.equal(cors.find((c) => c.kind === 'adjustment').day, '2026-10-01');
 });
 
-test('an unregistered shop has no return and no corrections', () => {
+test('a shop that charges no tax now still reverses a filed job it cancels, from the snapshot (#3124)', () => {
   const none = { currency: 'SAR', enableVat: false, vatFiledPeriods: [{ period: '2026-Q3', orders: { 'INV-1': [15, 100] } }] };
-  assert.deepEqual(vatCorrections([invoice({ status: 'cancelled' })], { settings: none }), []);
+  const rows = vatCorrections([invoice({ status: 'cancelled' })], { settings: none });
+  assert.deepEqual(rows.map((r) => [r.kind, r.vat, r.sales]), [['filed', 15, 100], ['adjustment', -15, -100]]);
+  assert.deepEqual(vatCorrections([invoice({ status: 'cancelled' })], { settings: { currency: 'SAR', enableVat: false } }), [], 'nothing filed: no corrections');
 });
 
 test('the span: an adjustment counts where it LANDED, not where the invoice is dated', () => {
@@ -464,7 +466,15 @@ test('an old snapshot entry without its currency falls back to the stamps', () =
     .filter((c) => c.kind === 'adjustment'), [], 'no stamp after filing: untouched');
   const touched = { ...job, updatedAt: instant(2026, 10, 20) };
   const ex = { ...s, tax: { country: 'SA', name: 'VAT', mode: 'exclusive', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } };
-  assert.equal(vatCorrections([touched], { settings: ex }).filter((c) => c.kind === 'adjustment').length, 1);
+  // A stamp after filing: NOT untouched, so the hold row is a change, not a re-valuation. Its own figure
+  // is what was filed and the snapshot says inclusive at 15%, so (#3124) no adjustment: a mode change
+  // is not a change to the invoice. The untouched one above is said as re-valued.
+  const rows = vatCorrections([touched], { settings: ex });
+  assert.deepEqual(rows.map((c) => [c.kind, c.reason]), [['filed', 'changed']]);
+  assert.deepEqual(vatCorrections([job], { settings: ex }).map((c) => [c.kind, c.reason]), [['filed', 'revalued']]);
+  // A real change after filing is carried, at the filed rate and mode: 230 inclusive at 15% = 200 + 30.
+  const repriced = { ...touched, price: 230 };
+  assert.deepEqual(vatCorrections([repriced], { settings: ex }).filter((c) => c.kind === 'adjustment').map((c) => [c.vat, c.sales]), [[15, 100]]);
 });
 
 test('filing again FRESH records the book as it is now (an amended return)', () => {

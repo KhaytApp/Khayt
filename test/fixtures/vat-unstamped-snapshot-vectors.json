@@ -1,0 +1,556 @@
+{
+  "about": "lib/pnl-report.js vatCorrections(orders, { settings, now }) for an UNSTAMPED job held by a filed VAT period (#3124): corrected from the filed snapshot, never from today's tax. Each story gives the book (settings with vatFiledPeriods[].orders snapshot, orders) and the rows it must return in order. Written by scripts/write-vat-unstamped-snapshot-vectors.js.",
+  "stories": [
+    {
+      "name": "115 tax-inclusive filed at 15% [15, 100], untouched; the shop now charges 20%: the period held, said revalued; NO adjustment",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 115,
+          "status": "completed",
+          "date": "2026-08-10"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": -4.17,
+          "sales": 4.17,
+          "kind": "filed",
+          "reason": "revalued",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "the same with a full snapshot [15, 100, 115, SAR, 0]: held, revalued, no adjustment",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 115,
+          "status": "completed",
+          "date": "2026-08-10"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": -4.17,
+          "sales": 4.17,
+          "kind": "filed",
+          "reason": "revalued",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "cancelled after the shop moved to 20%: the filed 15 / 100 reversed outright",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 115,
+          "status": "cancelled",
+          "date": "2026-08-10",
+          "cancelledAt": "2026-11-01"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": 15,
+          "sales": 100,
+          "kind": "filed",
+          "reason": "cancelled",
+          "period": "2026-Q3"
+        },
+        {
+          "orderId": "INV-1",
+          "day": "2026-11-01",
+          "vat": -15,
+          "sales": -100,
+          "kind": "adjustment",
+          "reason": "cancelled",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "deleted from the book after the shop moved to 20%: the filed 15 / 100 reversed outright",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "orders": [],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-07-01",
+          "vat": 15,
+          "sales": 100,
+          "kind": "filed",
+          "reason": "removed",
+          "period": "2026-Q3"
+        },
+        {
+          "orderId": "INV-1",
+          "day": "2026-12-08",
+          "vat": -15,
+          "sales": -100,
+          "kind": "adjustment",
+          "reason": "removed",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "price 115 -> 230 after the shop moved to 20%: the adjustment re-split at the filed 15% inclusive (230 = 200 + 30: +15 / +100; main +23.33 / +91.67)",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 230,
+          "status": "completed",
+          "date": "2026-08-10",
+          "updatedAt": "2026-11-02T10:00:00.000Z"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": -23.33,
+          "sales": -91.67,
+          "kind": "filed",
+          "reason": "changed",
+          "period": "2026-Q3"
+        },
+        {
+          "orderId": "INV-1",
+          "day": "2026-11-02",
+          "vat": 15,
+          "sales": 100,
+          "kind": "adjustment",
+          "reason": "changed",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "filed tax-exclusive (own 100 = sales), price 100 -> 200, shop now 20% inclusive: the adjustment is 200 + 15% (+15 / +100)",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                100,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 200,
+          "status": "completed",
+          "date": "2026-08-10",
+          "updatedAt": "2026-11-02T10:00:00.000Z"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": -18.33,
+          "sales": -66.67,
+          "kind": "filed",
+          "reason": "changed",
+          "period": "2026-Q3"
+        },
+        {
+          "orderId": "INV-1",
+          "day": "2026-11-02",
+          "vat": 15,
+          "sales": 100,
+          "kind": "adjustment",
+          "reason": "changed",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "deregistered shop, job untouched: the period held at what was filed (its entry is 0 today), revalued; no adjustment",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "enableVat": false
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 115,
+          "status": "completed",
+          "date": "2026-08-10"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": 15,
+          "sales": 100,
+          "kind": "filed",
+          "reason": "revalued",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "deregistered shop, job cancelled: the filed 15 / 100 reversed (main: nothing)",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "enableVat": false
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 115,
+          "status": "cancelled",
+          "date": "2026-08-10",
+          "cancelledAt": "2026-11-01"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": 15,
+          "sales": 100,
+          "kind": "filed",
+          "reason": "cancelled",
+          "period": "2026-Q3"
+        },
+        {
+          "orderId": "INV-1",
+          "day": "2026-11-01",
+          "vat": -15,
+          "sales": -100,
+          "kind": "adjustment",
+          "reason": "cancelled",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "deregistered shop, job deleted: the filed 15 / 100 reversed (main: nothing)",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "enableVat": false
+      },
+      "orders": [],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-07-01",
+          "vat": 15,
+          "sales": 100,
+          "kind": "filed",
+          "reason": "removed",
+          "period": "2026-Q3"
+        },
+        {
+          "orderId": "INV-1",
+          "day": "2026-12-08",
+          "vat": -15,
+          "sales": -100,
+          "kind": "adjustment",
+          "reason": "removed",
+          "period": "2026-Q3"
+        }
+      ]
+    },
+    {
+      "name": "no rate change, price 115 -> 230 at 15%: as before (+15 / +100)",
+      "settings": {
+        "currency": "SAR",
+        "vatFilingFrequency": "quarterly",
+        "vatFiledPeriods": [
+          {
+            "period": "2026-Q3",
+            "orders": {
+              "INV-1": [
+                15,
+                100,
+                115,
+                "SAR",
+                0
+              ]
+            },
+            "filedAt": "2026-10-03T10:00:00Z"
+          }
+        ],
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "rates": [
+            {
+              "id": "v",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "orders": [
+        {
+          "id": "INV-1",
+          "price": 230,
+          "status": "completed",
+          "date": "2026-08-10",
+          "updatedAt": "2026-11-02T10:00:00.000Z"
+        }
+      ],
+      "now": "2026-12-08T10:00:00.000Z",
+      "rows": [
+        {
+          "orderId": "INV-1",
+          "day": "2026-08-10",
+          "vat": -15,
+          "sales": -100,
+          "kind": "filed",
+          "reason": "changed",
+          "period": "2026-Q3"
+        },
+        {
+          "orderId": "INV-1",
+          "day": "2026-11-02",
+          "vat": 15,
+          "sales": 100,
+          "kind": "adjustment",
+          "reason": "changed",
+          "period": "2026-Q3"
+        }
+      ]
+    }
+  ]
+}
