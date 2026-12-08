@@ -542,6 +542,7 @@
 "settings.holds" = "此 iPhone 保存的内容";
 "settings.mac_in_reach" = "Mac 在附近";
 "settings.mac_away" = "Mac 不在附近";
+"settings.mac_unproven" = "此地址有一台 Mac 在应答，但它尚未证明是你的 Mac。";
 "settings.mac_away_since" = "Mac 不在附近 · 账本截至 %@";
 "settings.from_book" = "使用账本中的数据";
 "settings.not_sent" = "未发送：%@。";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "最近同步";
 "state.paired" = "已配对";
 "state.away" = "不在附近";
+"state.unproven" = "未验证";
 "state.not_paired" = "未配对";
 "state.signed_in" = "已登录";
 "state.needs_sign_in" = "需要登录";

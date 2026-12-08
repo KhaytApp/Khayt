@@ -542,6 +542,7 @@
 "settings.holds" = "Ce que contient cet iPhone";
 "settings.mac_in_reach" = "Mac à portée";
 "settings.mac_away" = "Mac absent";
+"settings.mac_unproven" = "Un Mac répond à cette adresse, mais il n’a pas encore prouvé qu’il est le vôtre.";
 "settings.mac_away_since" = "Mac absent · le registre date du %@";
 "settings.from_book" = "Données du registre";
 "settings.not_sent" = "Non envoyé : %@.";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Dernières synchros";
 "state.paired" = "Associé";
 "state.away" = "Hors de portée";
+"state.unproven" = "Non prouvé";
 "state.not_paired" = "Non associé";
 "state.signed_in" = "Connecté";
 "state.needs_sign_in" = "Connexion requise";

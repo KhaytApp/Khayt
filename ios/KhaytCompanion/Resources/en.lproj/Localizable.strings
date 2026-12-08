@@ -542,6 +542,7 @@
 "settings.holds" = "What this phone holds";
 "settings.mac_in_reach" = "Mac in reach";
 "settings.mac_away" = "Mac away";
+"settings.mac_unproven" = "A Mac answers at this address, but it hasn’t proved it’s yours yet.";
 "settings.mac_away_since" = "Mac away · the book is as of %@";
 "settings.from_book" = "Working from the book";
 "settings.not_sent" = "Not sent: %@.";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Last syncs";
 "state.paired" = "Paired";
 "state.away" = "Away";
+"state.unproven" = "Not proved";
 "state.not_paired" = "Not paired";
 "state.signed_in" = "Signed in";
 "state.needs_sign_in" = "Needs sign-in";

@@ -119,7 +119,10 @@ final class ConnectionSettings: ObservableObject {
             // A new PIN may be a new Mac: pin its key again from there. Not
             // when the PIN is let go BECAUSE the phone enrolled — see
             // `dropPinAfterEnrolment`.
-            if pin != oldValue, !droppingPin { macIdentityKey = ""; device = nil }
+            // Never while a move waits on its proof (#3149 Fable, 1): letting
+            // the key and device go would clear `moveUnproven` and let the
+            // next poll pin an impostor's key and send it this PIN.
+            if pin != oldValue, !droppingPin, !moveUnproven { macIdentityKey = ""; device = nil }
             if !pin.isEmpty { signedOutByMac = false; needsPairAgain = false }
         }
     }

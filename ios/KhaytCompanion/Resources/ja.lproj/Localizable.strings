@@ -542,6 +542,7 @@
 "settings.holds" = "このiPhoneに保存されている内容";
 "settings.mac_in_reach" = "Macに接続可能";
 "settings.mac_away" = "Macに接続できません";
+"settings.mac_unproven" = "このアドレスでMacが応答していますが、お店のMacであることはまだ確認されていません。";
 "settings.mac_away_since" = "Macに接続できません · 帳簿は%@時点のものです";
 "settings.from_book" = "帳簿で作業中";
 "settings.not_sent" = "未送信: %@。";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "最近の同期";
 "state.paired" = "ペアリング済み";
 "state.away" = "圏外";
+"state.unproven" = "未確認";
 "state.not_paired" = "未ペアリング";
 "state.signed_in" = "サインイン済み";
 "state.needs_sign_in" = "サインインが必要";

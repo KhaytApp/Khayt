@@ -542,6 +542,7 @@
 "settings.holds" = "Lo que guarda este iPhone";
 "settings.mac_in_reach" = "Mac al alcance";
 "settings.mac_away" = "Mac ausente";
+"settings.mac_unproven" = "Un Mac responde en esta dirección, pero aún no ha demostrado que sea el tuyo.";
 "settings.mac_away_since" = "Mac ausente · el libro está a fecha de %@";
 "settings.from_book" = "Trabajando desde el libro";
 "settings.not_sent" = "No enviado: %@.";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Últimas sincronizaciones";
 "state.paired" = "Emparejado";
 "state.away" = "Fuera de alcance";
+"state.unproven" = "Sin comprobar";
 "state.not_paired" = "Sin emparejar";
 "state.signed_in" = "Sesión iniciada";
 "state.needs_sign_in" = "Hay que iniciar sesión";

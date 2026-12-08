@@ -264,6 +264,45 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertEqual(StubMac.seen.first?.signedOK, true, "signed again once proved")
     }
 
+    /// A PIN typed in Settings while a move waits on its proof (#3149 Fable
+    /// re-check, 1): it lets go of nothing, clears no flag, and goes nowhere.
+    /// And the Settings field is not shown then at all.
+    func testAPinTypedDuringAnUnprovenMoveChangesNothingAndIsNotSent() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        let device = try XCTUnwrap(s.device)
+        let key = s.macIdentityKey
+        let health = ConnectionHealth(api: api, settings: s)
+        StubMac.proof = .forged
+        health.offerMove(to: MacAddress(host: "khayt-stub.invalid", port: 3300))
+        await health.acceptMove()
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: !s.macIdentityKey.isEmpty,
+                                                    moveUnproven: s.moveUnproven, needsPairAgain: s.needsPairAgain))
+        StubMac.seen = []
+        s.pin = "87654321"
+        XCTAssertEqual(s.macIdentityKey, key, "the pinned key stays")
+        XCTAssertEqual(s.device, device, "the device stays")
+        XCTAssertTrue(s.moveUnproven, "the move still waits on its proof")
+        _ = try? await api.lanRequest(path: "/api/queue", method: "GET")
+        await health.refresh()
+        XCTAssertTrue(StubMac.seen.allSatisfy { $0.pin == nil && !$0.signedOK },
+                      "no PIN and nothing signed: \(StubMac.seen.map(\.path))")
+        XCTAssertEqual(s.macIdentityKey, key, "no impostor key pinned")
+        s.pin = ""
+    }
+
+    /// The Settings PIN field: only before any Mac key is pinned, and never
+    /// while a move or "Pair again" waits.
+    func testTheSettingsPinFieldOnlyBeforeAKeyIsPinned() {
+        XCTAssertTrue(SettingsMacPage.showsPinField(keyPinned: false, moveUnproven: false, needsPairAgain: false))
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: true, moveUnproven: false, needsPairAgain: false))
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: false, moveUnproven: true, needsPairAgain: false))
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: false, moveUnproven: false, needsPairAgain: true))
+        XCTAssertEqual(SettingsState.mac(paired: true, inReach: true, unproven: true), .unproven)
+        XCTAssertEqual(SettingsState.unproven.tone, .waiting)
+    }
+
     /// The PIN form: only for a Mac with no number route, in a pairing never
     /// told it pairs by number, and only for a phone with no device key.
     func testPairAgainAsksForThePinOnlyForAnOlderMac() {

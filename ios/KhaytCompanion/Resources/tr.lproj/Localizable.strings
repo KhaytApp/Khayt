@@ -542,6 +542,7 @@
 "settings.holds" = "Bu telefonda olanlar";
 "settings.mac_in_reach" = "Mac erişilebilir";
 "settings.mac_away" = "Mac uzakta";
+"settings.mac_unproven" = "Bu adreste bir Mac yanıt veriyor, ancak sizin Mac’iniz olduğunu henüz kanıtlamadı.";
 "settings.mac_away_since" = "Mac uzakta · defter %@ itibarıyla";
 "settings.from_book" = "Defterden çalışılıyor";
 "settings.not_sent" = "Gönderilmedi: %@.";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Son eşitlemeler";
 "state.paired" = "Eşleşti";
 "state.away" = "Erişilemiyor";
+"state.unproven" = "Doğrulanmadı";
 "state.not_paired" = "Eşleşmedi";
 "state.signed_in" = "Oturum açık";
 "state.needs_sign_in" = "Oturum açılmalı";

@@ -542,6 +542,7 @@
 "settings.holds" = "ما يحتفظ به هذا الهاتف";
 "settings.mac_in_reach" = "الماك متاح";
 "settings.mac_away" = "الماك غير متاح";
+"settings.mac_unproven" = "يجيب ماك على هذا العنوان، لكنه لم يُثبت بعد أنه ماك ورشتك.";
 "settings.mac_away_since" = "الماك غير متاح · الدفتر كما في %@";
 "settings.from_book" = "يعمل من الدفتر";
 "settings.not_sent" = "لم تُرسل: %@.";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "آخر المزامنات";
 "state.paired" = "مقترن";
 "state.away" = "بعيد";
+"state.unproven" = "لم يُثبت";
 "state.not_paired" = "غير مقترن";
 "state.signed_in" = "مسجّل الدخول";
 "state.needs_sign_in" = "يلزم تسجيل الدخول";

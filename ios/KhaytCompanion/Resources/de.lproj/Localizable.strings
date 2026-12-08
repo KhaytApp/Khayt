@@ -542,6 +542,7 @@
 "settings.holds" = "Was dieses iPhone enthält";
 "settings.mac_in_reach" = "Mac in Reichweite";
 "settings.mac_away" = "Mac nicht erreichbar";
+"settings.mac_unproven" = "Ein Mac antwortet unter dieser Adresse, hat aber noch nicht bewiesen, dass es deiner ist.";
 "settings.mac_away_since" = "Mac nicht erreichbar · Buch ist Stand %@";
 "settings.from_book" = "Arbeit aus dem Buch";
 "settings.not_sent" = "Nicht gesendet: %@.";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Letzte Abgleiche";
 "state.paired" = "Gekoppelt";
 "state.away" = "Nicht erreichbar";
+"state.unproven" = "Nicht bestätigt";
 "state.not_paired" = "Nicht gekoppelt";
 "state.signed_in" = "Angemeldet";
 "state.needs_sign_in" = "Anmeldung nötig";
