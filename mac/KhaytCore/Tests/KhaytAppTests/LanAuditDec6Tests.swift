@@ -13,7 +13,10 @@ struct LanAuditDec6Tests {
 
     // MARK: - 2 · a token never borrows a phone's name
 
-    @Test("a token's payment is recorded as the token, whatever device header it sends")
+    /// Since the beta.45 review a token records no payment at all: the manager
+    /// phone's job actions ask for `orders:manage`, which no token holds, so a
+    /// token cannot borrow a phone's name there because it is refused first.
+    @Test("a token's payment is refused, whatever device header it sends, and nothing is written")
     func tokenCannotForgeTheActor() async throws {
         let bench = try await LanManagerRoutesTests.bench()
         defer { bench.stop() }
@@ -22,21 +25,13 @@ struct LanAuditDec6Tests {
         var headers = LanRestTests.bearer(token)
         headers["x-khayt-device"] = owner.id            // sniffed, unsigned
         headers["Content-Type"] = "application/json"
+        let before = try #require(LanManagerRoutesTests.row(bench, "printLog", "PAY1"))
         let r = try await bench.send("POST", "/api/orders/PAY1/payment",
                                      body: Data(#"{"amount":10,"method":"cash"}"#.utf8), headers: headers)
+        #expect(r.status == 403, Comment(rawValue: "\(r.status) \(r.text)"))
+        #expect(r.text.contains("orders:manage"), Comment(rawValue: r.text))
         let job = try #require(LanManagerRoutesTests.row(bench, "printLog", "PAY1"))
-        guard r.status == 200 else {
-            Issue.record("expected the token payment to land: \(r.status) \(r.text)")
-            #expect(job["paymentAudit"] == nil, Comment(rawValue: r.text))
-            return
-        }
-        guard case .array(let audit)? = job["paymentAudit"], case .object(let line)? = audit.last else {
-            Issue.record("no audit line"); return
-        }
-        #expect(line["device"] != .string(owner.id), "the header named the owner's phone")
-        #expect(line["role"] == .string("token"))
-        guard case .string(let who)? = line["device"] else { Issue.record("no device"); return }
-        #expect(who.hasPrefix("api-token:tok_") && who.contains("(Test)"), Comment(rawValue: who))
+        #expect(job == before, "no money, no audit line")
     }
 
     // MARK: - 4 · guesses counted per /64, everywhere

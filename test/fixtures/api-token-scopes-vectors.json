@@ -221,6 +221,72 @@
       }
     },
     {
+      "path": "/v1/orders/ord-1/payment",
+      "method": "POST",
+      "required": "orders:manage",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/orders/ord-1/shared",
+      "method": "POST",
+      "required": "orders:manage",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/orders/ord-1/ship",
+      "method": "POST",
+      "required": "orders:manage",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/orders/ord-1/shipped",
+      "method": "POST",
+      "required": "orders:manage",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/api/orders/ord-1/payment",
+      "method": "POST",
+      "required": "orders:manage",
+      "allowed": {
+        "readAll": false,
+        "writeAll": false,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
+      "path": "/v1/orders/ord-1/payment",
+      "method": "GET",
+      "required": "orders:read",
+      "allowed": {
+        "readAll": true,
+        "writeAll": true,
+        "machinesRead": false,
+        "ordersWrite": false
+      }
+    },
+    {
       "path": "/v1/expense",
       "method": "POST",
       "required": null,
