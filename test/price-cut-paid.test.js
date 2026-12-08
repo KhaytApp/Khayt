@@ -33,7 +33,7 @@ test('the sheet says so in every language, and changes nothing', () => {
   const s = read('renderer/order-flows.js');
   assert.match(s, /if \(out\.refused === 'paid_above_bill'\) \{\s*toast\(t\(out\.plan \? 'pay\.paid_above_bill_plan' : 'pay\.paid_above_bill', \{ paid: fmtPay\(out\.paid\), bill: fmtPay\(out\.bill\), excess: fmtPay\(out\.excess\) \}\), 'error', 15000\);\s*return false;/);
   // Said BEFORE Save too, by the same rule, and Save is off.
-  assert.match(s, /const cut = live && P\.paidAboveBill \? P\.paidAboveBill\(order, draft\.paidAmount, \{ settings, orders: printLog,\s*refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft\.keepExcess === true \}\) : null;/);
+  assert.match(s, /const cut = live && P\.paidAboveBill \? P\.paidAboveBill\(order, draft\.paidAmount, \{ settings, clients, orders: printLog,\s*refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft\.keepExcess === true \}\) : null;/);
   assert.match(s, /if \(save\) save\.disabled = over \|\| between \|\| !!cut;/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
@@ -69,7 +69,7 @@ test('review 7: a payment plan\'s floor is at the currency\'s digits', () => {
 
 test('#3139: the BNPL watch records through recordPaid, keeping what is above the bill as owed back', () => {
   const w = read('renderer/bnpl-watch.js');
-  assert.match(w, /const out = KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, orders: printLog, overpaidWrites: true \}\);/);
+  assert.match(w, /const out = KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, clients: typeof clients !== 'undefined' \? clients : \[\], orders: printLog, overpaidWrites: true \}\);/);
   assert.match(w, /if \(out\.overpaid > 0\) toast\(t\('pay\.overpaid'/);
   assert.doesNotMatch(w, /recordPayment\(order,\s*KhaytBnplConfirm\.paymentFor/, 'the old path that cut the excess is gone');
   const B = require('../lib/bnpl-confirm.js');
@@ -117,7 +117,7 @@ test('#3141 re-check: a held payment is a lasting review item: the job page, the
   assert.match(jp, /data-jp="bnpl-apply" data-link=/);
   assert.match(jp, /data-jp="bnpl-same" data-link=/);
   assert.match(jp, /settleUnapplied\(openId, b\.dataset\.link, b\.dataset\.jp === 'bnpl-apply'\)/);
-  assert.match(jp, /BC\.applyUnapplied\(o, linkId, today, \{ settings: global\.settings, orders: global\.printLog \|\| \[\], overpaidWrites: true \}\)/);
+  assert.match(jp, /BC\.applyUnapplied\(o, linkId, today, \{ settings: global\.settings, clients: global\.clients, orders: global\.printLog \|\| \[\], overpaidWrites: true \}\)/);
   const A = require('../lib/attention.js');
   const job = { id: 'J', project: 'P', status: 'completed', price: 1000, paidAmount: 1000 };
   const { items } = A.selectAttention({ machines: [], orders: [], statusCache: {}, now: Date.now(), bnplUnapplied: [{ order: job, provider: 'tabby', amount: 1000 }] });

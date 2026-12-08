@@ -123,8 +123,8 @@
     const OP = global.KhaytOrderPayment;
     const book = global.printLog || [];
     // What is still owed back NETS the carries live jobs point at (#2981: owedBackOf needs the book).
-    const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book) : 0;
-    const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book) : 0;
+    const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book, { settings: global.settings, clients: global.clients }) : 0;
+    const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book, { settings: global.settings, clients: global.clients }) : 0;
     // ONE card for everything owed back (Figma 223:151): after a void or credit note its line; money
     // that came in ABOVE the bill (overpaid) its own line, on a live job (frame A) or beside the void's.
     const reversed = !!(o.voidedAt || o.creditedAt);
@@ -413,7 +413,7 @@
     const today = typeof global.localDateStr === 'function' ? global.localDateStr()
       : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     if (apply) {
-      const out = BC.applyUnapplied(o, linkId, today, { settings: global.settings, orders: global.printLog || [], overpaidWrites: true });
+      const out = BC.applyUnapplied(o, linkId, today, { settings: global.settings, clients: global.clients, orders: global.printLog || [], overpaidWrites: true });
       if (out.repeat || out.refused) return;
       if (typeof global.runPaymentEffects === 'function') global.runPaymentEffects(o, out.effects);
       else if (typeof global.saveAll === 'function') global.saveAll();
@@ -438,7 +438,7 @@
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
     if (!mayEditInvoicing()) return;
-    const owed = OP.owedBackOf(o, global.printLog || []);
+    const owed = OP.owedBackOf(o, global.printLog || [], { settings: global.settings, clients: global.clients });
     if (!(owed > 0)) return;
     // The shop's own day, never UTC's (toISOString is yesterday before 3 am in Riyadh).
     const now = new Date();
@@ -455,7 +455,7 @@
       onSave(modal) {
         const v = (s) => modal.querySelector(s) && modal.querySelector(s).value;
         // recordRefund: a voided job's refund where it always went (paidAfterVoid), a live job's off its overpaid money.
-        const out = OP.recordRefund(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings, orders: global.printLog || [] });
+        const out = OP.recordRefund(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings, clients: global.clients, orders: global.printLog || [] });
         if (out.refused) { global.toast(t(out.refused === 'bad_amount' ? 'pav.bad_amount' : 'pav.nothing_owed', { amount: money(o, owed) }), 'error'); return false; }
         if (typeof global.saveAll === 'function') global.saveAll();
         global.toast(t('pav.refund_saved'), 'success');
@@ -496,7 +496,7 @@
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
     if (!mayEditInvoicing()) return;
-    const owed = OP.owedBackOf(o, book);
+    const owed = OP.owedBackOf(o, book, { settings: global.settings, clients: global.clients });
     if (!(owed > 0)) return;
     const cur = (j) => (global.KhaytOrderMoney && global.KhaytOrderMoney.orderCurrency ? global.KhaytOrderMoney.orderCurrency(j, { settings: global.settings, clients: global.clients }) : j.currency) || '';
     const mine = cur(o);
@@ -534,7 +534,7 @@
   /** Take a carry off the job it was carried onto: the money is owed back again. With an undo. */
   function uncarry(job, msgKey) {
     const OP = global.KhaytOrderPayment;
-    const out = OP.removeCarry(job, { settings: global.settings, orders: global.printLog, now: new Date().toISOString() });
+    const out = OP.removeCarry(job, { settings: global.settings, clients: global.clients, orders: global.printLog, now: new Date().toISOString() });
     if (!out.removed) return;
     // Its effects (save, render, and republish: the job owes more again, and its portal page must say so).
     if (typeof global.runPaymentEffects === 'function') global.runPaymentEffects(job, out.effects);
@@ -542,7 +542,7 @@
     const removed = out.removed;
     global.toast(t(msgKey || 'pav.carry_removed'), 'success', 8000, {
       // Undone at once, so it never happened: the dated removal it wrote goes too.
-      undo: () => { const log = job.carriesRemoved; if (Array.isArray(log) && log.length && log[log.length - 1].id === removed.id) { log.pop(); if (!log.length) delete job.carriesRemoved; } job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings, orders: global.printLog }); if (typeof global.saveAll === 'function') global.saveAll(); if (typeof global.republishPortalIfPublished === 'function') global.republishPortalIfPublished(job.id); render(); },
+      undo: () => { const log = job.carriesRemoved; if (Array.isArray(log) && log.length && log[log.length - 1].id === removed.id) { log.pop(); if (!log.length) delete job.carriesRemoved; } job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings, clients: global.clients, orders: global.printLog }); if (typeof global.saveAll === 'function') global.saveAll(); if (typeof global.republishPortalIfPublished === 'function') global.republishPortalIfPublished(job.id); render(); },
     });
     render();
   }
@@ -569,7 +569,7 @@
     const o = book.find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || !mayEditInvoicing()) return;
-    for (const job of OP.carriesToUndo(o, book)) uncarry(job, 'pav.carry_fixed');
+    for (const job of OP.carriesToUndo(o, book, { settings: global.settings, clients: global.clients })) uncarry(job, 'pav.carry_fixed');
   }
 
   document.addEventListener('click', (e) => {

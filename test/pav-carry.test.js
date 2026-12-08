@@ -189,7 +189,7 @@ test('the desktop: an explicit pick, gated by invoicing.edit; the hour-and-custo
   const jp = read('renderer/job-page.js');
   assert.match(jp, /function openCarryPicker\(id\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;[\s\S]*OP\.carryOwedBack\(o, to, /);
   assert.match(jp, /function openRefundAfterVoid\(id\)[\s\S]*if \(!mayEditInvoicing\(\)\) return;/);
-  assert.match(jp, /function fixCarryExcess\(id\)[\s\S]*OP\.carriesToUndo\(o, book\)/);
+  assert.match(jp, /function fixCarryExcess\(id\)[\s\S]*OP\.carriesToUndo\(o, book, \{ settings: global\.settings, clients: global\.clients \}\)/);
   assert.match(jp, /global\.operatorCan\('invoicing', 'edit'\)/);
   const of = read('renderer/order-flows.js');
   assert.doesNotMatch(of, /pendingCarry|applyCarry|CARRY_WINDOW/);
@@ -258,8 +258,8 @@ test('without the book a carry counts 0 everywhere it is read (over-asks, never 
 
 test('the desktop: payment dialog, journal transfer, reminders and the job page read the effective carry with the book', () => {
   const of = read('renderer/order-flows.js');
-  assert.match(of, /KhaytOrderPayment\.manualCap\(order, \{ settings, orders: printLog \}\)/);
-  assert.match(of, /\}, \{ today: localDateStr\(\), settings, orders: printLog, refuseOverCap: true,\s*keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true \}\);/);
+  assert.match(of, /KhaytOrderPayment\.manualCap\(order, \{ settings, clients, orders: printLog \}\)/);
+  assert.match(of, /\}, \{ today: localDateStr\(\), settings, clients, orders: printLog, refuseOverCap: true,\s*keepExcessAsOwedBack: draft\.keepExcess === true, overpaidWrites: true \}\);/);
   // The journal: lib/journal-rows.js, fed the book by the export (test/journal-rows.test.js balances it).
   assert.match(read('renderer/integrations.js'), /KhaytJournalRows\.journalRowsFor\(o, \{[^}]*orders: printLog/);
   const jr = read('lib/journal-rows.js');

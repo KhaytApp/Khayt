@@ -53,7 +53,7 @@ async function checkBnplLinks() {
         // What the job owes now goes onto it; anything above (a link made before a price cut) is kept
         // as owed back to the customer, never cut (#3139, lib/bnpl-confirm.js recordPaid).
         const out = KhaytBnplConfirm.recordPaid(order, live, localDateStr(),
-          { settings, orders: printLog, overpaidWrites: true });
+          { settings, clients: typeof clients !== 'undefined' ? clients : [], orders: printLog, overpaidWrites: true });
         runPaymentEffects(order, out.effects);   // saves, renders, receipt email, webhooks, accounting
         if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtOrderPrice(out.overpaid, order) }), 'warning', 12000);
         // The job was already paid in full: nothing was moved; the shop checks for a double payment (#3141).
