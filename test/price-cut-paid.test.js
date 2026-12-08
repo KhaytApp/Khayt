@@ -172,3 +172,110 @@ test('#3141 re-check: confirming or applying a Tabby/Tamara payment never lowers
     }
   }
 });
+
+test('item 80 B: with askOverCap the price-cut save is ASKED (nothing changed); without it, refused as before; a plan stays refused', () => {
+  const V = require('./fixtures/price-cut-paid-vectors.json').vectors.filter((v) => v.via === 'sheet' && !v.received);
+  let asked = 0;
+  for (const v of V) {
+    if (v.refused === 'paid_above_bill' && !v.plan) {
+      assert.ok(v.asked && v.asked.ask === 'paid_above_bill' && v.asked.unchanged === true && v.asked.excess === v.excess, v.name);
+      asked++;
+    } else {
+      assert.equal(v.asked, null, v.name);
+    }
+  }
+  assert.ok(asked >= 8, 'the asked cases are in the file');
+  assert.ok(V.some((v) => v.plan && v.refused === 'paid_above_bill' && v.asked === null && v.askedRefused === 'paid_above_bill'), 'a plan stays refused with the flag');
+});
+
+test('item 80 B: Keep as owed back / Refund now replay (resolvePaidAboveBill), the refund exactly the difference, once per key', () => {
+  const V = require('./fixtures/price-cut-paid-vectors.json').vectors.filter((v) => v.choice);
+  assert.ok(V.length >= 10);
+  for (const v of V) {
+    const job = Object.assign({ id: 'J1', paidGross: true, status: 'completed', date: '2026-12-01' }, JSON.parse(JSON.stringify(v.job)));
+    const settings = Object.assign({ currency: v.currency }, v.tax ? { tax: v.tax } : {});
+    const ctx = { settings, orders: [job], today: '2026-12-08', refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: v.keepExcess };
+    const pay = { amount: v.typed, method: 'cash', paidAt: v.paidAt, key: 'manual:sheet:' + v.typed };
+    const asked = P.recordPayment(JSON.parse(JSON.stringify(job)), pay, Object.assign({}, ctx, { askOverCap: true }));
+    assert.equal(asked.ask, 'paid_above_bill', v.name);
+    if (v.cutAgainTo != null) job.price = v.cutAgainTo;
+    const answer = Object.assign({}, pay, { excess: v.askedExcess != null ? v.askedExcess : asked.excess });
+    const res = P.resolvePaidAboveBill(job, answer, v.choice, ctx);
+    if (v.answer.refused) { assert.equal(res.refused, v.answer.refused, v.name); assert.equal(job.paidAmount, v.job.paidAmount); continue; }
+    assert.ok(!res.refused, `${v.name}: ${res.refused}`);
+    if (v.choice === 'refund') {
+      assert.equal(res.refund, v.answer.refund, v.name);
+      if (!v.refundCancelled) assert.ok(!P.recordRefund(job, { amount: res.refund, at: '2026-12-08', method: 'cash' }, [job], ctx).refused);
+    } else {
+      assert.equal(res.refund, undefined);
+    }
+    if (v.choiceTwice) assert.equal(P.resolvePaidAboveBill(job, answer, v.choice, ctx).repeat, true);
+    assert.equal(job.paidAmount, v.answer.paidAfter, v.name);
+    assert.equal(job.paidAt, v.answer.paidAt, v.name);
+    assert.equal(P.owedBackOf(job, [job], ctx), v.answer.owedBack, v.name);
+  }
+  // No question, no answer: a save the rule would not cut is refused here (the sheet records it as usual).
+  const plain = { id: 'J2', price: 1000, paidAmount: 500, paidGross: true, status: 'completed' };
+  assert.equal(P.resolvePaidAboveBill(plain, { amount: 800, key: 'k' }, 'keep', { settings: { currency: 'SAR' }, orders: [plain] }).refused, 'no_question');
+  assert.equal(plain.paidAmount, 500);
+  assert.equal(P.resolvePaidAboveBill(plain, { amount: 800, key: 'k' }, 'maybe', {}).refused, 'bad_choice');
+});
+
+test('item 80 B review: on 4,000 random price-cut jobs, Keep never lowers what was paid plus what is kept (except to a figure typed lower)', () => {
+  let seed = 3150;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let answered = 0;
+  for (let i = 0; i < 4000; i++) {
+    const cur = ['SAR', 'KWD', 'JPY'][i % 3];
+    const d = cur === 'KWD' ? 3 : cur === 'JPY' ? 0 : 2;
+    const at = (x) => Math.round(x * 10 ** d) / 10 ** d;
+    const paid = at(200 + rnd() * 2000);
+    const job = { id: 'J', price: at(paid * (0.4 + rnd() * 0.55)), paidAmount: paid, paidGross: true, status: 'completed', currency: cur,
+      paymentMethod: 'cash', paidAt: '2026-12-01' };
+    if (rnd() < 0.4) job.overpaid = { receipts: [{ key: 'manual:old', amount: at(rnd() * 300), at: '2026-12-01' }], refunds: [] };
+    const settings = Object.assign({ currency: cur }, rnd() < 0.3 ? { tax: { name: 'VAT', mode: 'exclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] } } : {});
+    const keptWas = (job.overpaid ? job.overpaid.receipts : []).reduce((s, x) => s + x.amount, 0);
+    const keepExcess = rnd() < 0.3;
+    const typed = at(paid + keptWas + (keepExcess ? rnd() * 200 : (rnd() < 0.3 ? -rnd() * 100 : 0)));
+    const ctx = { settings, orders: [job], today: '2026-12-08', refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: keepExcess };
+    const pay = { amount: typed, method: 'cash', paidAt: '2026-12-03', key: 'manual:s' + i };
+    const asked = P.recordPayment(JSON.parse(JSON.stringify(job)), pay, Object.assign({}, ctx, { askOverCap: true }));
+    if (asked.ask !== 'paid_above_bill') continue;
+    const res = P.resolvePaidAboveBill(job, Object.assign({}, pay, { excess: asked.excess }), rnd() < 0.5 ? 'keep' : 'refund', ctx);
+    if (res.refused) { assert.equal(job.paidAmount, paid, `refused ${res.refused} changed the job`); continue; }
+    answered++;
+    const keptNow = job.overpaid.receipts.reduce((s, x) => s + x.amount, 0);
+    assert.ok(job.paidAmount + keptNow >= Math.min(paid + keptWas, typed) - 0.5 / 10 ** d,
+      `${cur} price ${job.price} paid ${paid} kept ${keptWas} typed ${typed}: ${job.paidAmount} + ${keptNow}`);
+    assert.equal(Math.round(job.paidAmount * 10 ** d) / 10 ** d, job.paidAmount, 'paid at the job\'s digits');
+  }
+  assert.ok(answered > 500, `answered ${answered}`);
+});
+
+test('item 80 B: the desktop sheet asks with two buttons (Figma 257:151) and Refund now opens the refund sheet with exactly the difference', () => {
+  const of = read('renderer/order-flows.js');
+  assert.match(of, /refuseOverCap: true, askOverCap: true,/);
+  assert.match(of, /id="_payKeepOwed"/);
+  assert.match(of, /id="_payRefundNow"/);
+  assert.match(of, /if \(out\.ask === 'paid_above_bill'\) \{/);
+  assert.match(of, /PaymentRules\(\)\.resolvePaidAboveBill\(order, \{/);
+  assert.match(of, /openRecordRefund\(order\.id, res\.refund\)/);
+  assert.match(of, /draft\.priceCutChoice = null;/, 'a new figure is asked again');
+  assert.match(of, /draft\.priceCutExcess = cut\.excess;/, 'the figure asked about goes with the answer');
+  assert.match(of, /excess: draft\.priceCutExcess,/);
+  assert.match(of, /keepExcessAsOwedBack: draft\.keepExcess === true \}\);\n\s+if \(res\.refused\)/, 'the sheet\'s ctx goes through');
+  for (const k of ['changed', 'below_kept', 'would_lose']) assert.ok(of.includes(`${k}: t(`), k);
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /function openRefundAfterVoid\(id, amount\)/);
+  assert.match(jp, /const prefill = typeof amount === 'number' && amount > 0 \? Math\.min\(amount, owed\) : owed;/);
+  assert.match(jp, /openRecordRefund: openRefundAfterVoid/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
+    const L = g.KhaytLocales[l];
+    for (const k of ['pay.price_below_changed']) assert.ok(L[k] && L[k].includes('{excess}'), `${l} ${k}`);
+    assert.ok(L['pay.price_below_would_lose'], `${l} would_lose`);
+    for (const k of ['pay.price_below_paid_head', 'pay.price_below_paid_sub', 'pay.price_below_keep', 'pay.price_below_refund']) {
+      assert.ok(L[k] && L[k].includes('{excess}'), `${l} ${k}`);
+    }
+  }
+});

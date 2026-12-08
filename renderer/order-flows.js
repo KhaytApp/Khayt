@@ -1453,8 +1453,25 @@ function openPaymentModal(orderId) {
     const cut = live && P.paidAboveBill ? P.paidAboveBill(order, draft.paidAmount, { settings, clients, orders: printLog,
       refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft.keepExcess === true }) : null;
     box.hidden = !(over || between || cut);
-    if (cut) {
-      box.innerHTML = `<b>${escapeHtml(t(cut.plan ? 'pay.paid_above_bill_plan' : 'pay.paid_above_bill',
+    if (cut && !cut.plan) {
+      // The price is now below what was paid (item 80, Turki's decision B; Figma 257:151): ASKED, not
+      // refused. Nothing changes until the shop picks. Both buttons go through the sheet's own Save.
+      box.innerHTML = `<b>${escapeHtml(t('pay.price_below_paid_head', { excess: fmtPay(cut.excess) }))}</b>`
+        + `<span>${escapeHtml(t('pay.price_below_paid_sub', { excess: fmtPay(cut.excess) }))}</span>`
+        + `<span style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">`
+        + `<button type="button" class="btn small" id="_payKeepOwed">${escapeHtml(t('pay.price_below_keep', { excess: fmtPay(cut.excess) }))}</button>`
+        + `<button type="button" class="btn small primary" id="_payRefundNow">${escapeHtml(t('pay.price_below_refund', { excess: fmtPay(cut.excess) }))}</button></span>`;
+      const pick = (choice) => (e) => {
+        modal.querySelectorAll('#_payKeepOwed, #_payRefundNow').forEach((b) => { b.disabled = true; });
+        draft.priceCutChoice = choice;
+        draft.priceCutExcess = cut.excess;   // the figure asked about: a different one is asked again
+        if (save) { save.disabled = false; save.click(); }
+      };
+      box.querySelector('#_payKeepOwed')?.addEventListener('click', pick('keep'));
+      box.querySelector('#_payRefundNow')?.addEventListener('click', pick('refund'));
+    } else if (cut) {
+      // A payment plan's recorded rows stay a plain refusal: they are records of their own.
+      box.innerHTML = `<b>${escapeHtml(t('pay.paid_above_bill_plan',
         { paid: fmtPay(cut.paid), bill: fmtPay(cut.bill), excess: fmtPay(cut.excess) }))}</b>`;
     } else if (over) {
       box.innerHTML = `<b>${escapeHtml(t('pay.over_owed_head', { cap: fmtPay(m.cap) }))}</b>`
@@ -1494,6 +1511,7 @@ function openPaymentModal(orderId) {
             // the box keeps what was typed, says the figure owed, and Save waits until it is within.
             draft.paidAmount = Math.max(0, rawVal);
             draft.keepExcess = false;   // a new figure is asked about again
+            draft.priceCutChoice = null;
             showOver(modal);
           } else {
             draft[input.dataset.f] = rawVal;
@@ -1538,7 +1556,7 @@ function openPaymentModal(orderId) {
         // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
         // less what a carry covers. The sheet's second button asks to keep the rest as owed back
         // (keepExcessAsOwedBack, Dec 7); this app keeps overpaid money (overpaidWrites).
-      }, { today: localDateStr(), settings, clients, orders: printLog, refuseOverCap: true,
+      }, { today: localDateStr(), settings, clients, orders: printLog, refuseOverCap: true, askOverCap: true,
         keepExcessAsOwedBack: draft.keepExcess === true, overpaidWrites: true });
       if (out.refused === 'below_kept') {
         toast(t('pay.below_kept_head', { kept: fmtPay(out.kept) }), 'error', 12000);
@@ -1550,8 +1568,37 @@ function openPaymentModal(orderId) {
         showOver(modal);
         return false;
       }
-      // Paid more than the job now bills (a price cut, #3109): refused, nothing changed. Saving would have
-      // dropped what the customer paid above the bill, with no refund and nothing owed back.
+      // The price is now below what was paid (item 80 B): asked, nothing changed. The shop's pick answers
+      // it: Keep as owed back, or Refund now (the refund sheet opens with exactly the difference; cancelling
+      // it leaves the money owed back).
+      if (out.ask === 'paid_above_bill') {
+        const choice = draft.priceCutChoice;
+        if (choice !== 'keep' && choice !== 'refund') { showOver(modal); return false; }
+        const res = PaymentRules().resolvePaidAboveBill(order, {
+          amount: draft.paidAmount, method: draft.paymentMethod, paidAt: draft.paidAt, key: `${sheetKey}:${draft.paidAmount}`,
+          excess: draft.priceCutExcess,
+        }, choice, { today: localDateStr(), settings, clients, orders: printLog, overpaidWrites: true,
+          keepExcessAsOwedBack: draft.keepExcess === true });
+        if (res.refused) {
+          draft.priceCutChoice = null;
+          // Each reason in its own words (#3150 review 4); the sheet stays open, asking again where it can.
+          const words = {
+            paid_above_bill: t('pay.paid_above_bill_plan', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }),
+            changed: t('pay.price_below_changed', { excess: fmtPay(res.excess) }),
+            below_kept: t('pay.below_kept_head', { kept: fmtPay(res.kept) }),
+            would_lose: t('pay.price_below_would_lose'),
+          };
+          toast(words[res.refused] || t('pay.price_below_changed', { excess: fmtPay(out.excess) }), 'error', 15000);
+          showOver(modal);
+          return false;
+        }
+        if (res.repeat) return true;
+        runPaymentEffects(order, res.effects);
+        toast(t('pay.kept_owed_back', { amount: fmtPay(res.kept) }), 'success', 10000);
+        if (res.refund > 0 && typeof openRecordRefund === 'function') setTimeout(() => openRecordRefund(order.id, res.refund), 0);
+        return true;
+      }
+      // Paid more than the job now bills (a price cut, #3109) on a payment plan: refused, nothing changed.
       if (out.refused === 'paid_above_bill') {
         toast(t(out.plan ? 'pay.paid_above_bill_plan' : 'pay.paid_above_bill', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }), 'error', 15000);
         return false;
