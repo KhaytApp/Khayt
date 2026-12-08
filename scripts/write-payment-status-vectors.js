@@ -48,6 +48,10 @@ const CASES = [
   { name: 'a SAR shop, a KWD customer, a job with no currency of its own (so in KWD, the customer\'s): 1000.345 with 200 carried in KWD from a voided job and 800.345 paid: paid, nothing owed. Worked in the shop\'s SAR instead (no clients passed) the carry is ignored and 200 is owed (#3147 review)',
     job: { price: 1000.345, paidAmount: 800.345, clientId: 'C1' }, shop: 'SAR', clients: [{ id: 'C1', name: 'Kuwait buyer', currency: 'KWD' }], carry: 200,
     status: 'paid', strictWas: 'paid' },
+  { name: '#3156 review: JPY 1366.1 with a 136.6 gift card, paid 1229: exactly half a yen short (float sums 0.4999999999999), partial, and owed 0.5 everywhere (it read partial with nothing owed, out of Owing with no pay link)',
+    job: { price: 1366.1, paidAmount: 1229, giftCardDiscount: 136.6, currency: 'JPY' }, status: 'partial', strictWas: 'partial' },
+  { name: '#3156 review: SAR 100, paid 99.9954: 0.0046 short rounds to half a halala, partial, and owed 0.005 everywhere (it read paid with owed 0 but 0.005 owed now)',
+    job: { price: 100, paidAmount: 99.9954 }, status: 'partial', strictWas: 'partial' },
   { name: 'JPY 1000, paid 999: one yen still owed, partial',
     job: { price: 1000, paidAmount: 999, currency: 'JPY' }, status: 'partial', strictWas: 'partial' },
 ];
@@ -77,6 +81,8 @@ function run(c) {
   const m3 = (n) => Math.round(n * 1000) / 1000;
   const out = { status, owed: m3(M.orderOwedRaw(job, ctx)), owedNow: P.manualCap(job, ctx).owedNow };
   if (status === 'paid' && (out.owed !== 0 || out.owedNow !== 0)) throw new Error(`${c.name}: paid, yet ${out.owed} owed / ${out.owedNow} owed now`);
+  if (status === 'partial' && !(out.owed > 0 && out.owedNow > 0)) throw new Error(`${c.name}: partial, yet ${out.owed} owed / ${out.owedNow} owed now`);
+  if (Math.abs(out.owed - out.owedNow) > 1e-9) throw new Error(`${c.name}: owed ${out.owed} and owed now ${out.owedNow} disagree`);
   if (c.clients) {
     // Without the customers (the desktop before #3147's review): the job is read in the shop's currency.
     const bare = { settings, orders: book };

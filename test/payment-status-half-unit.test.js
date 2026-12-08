@@ -100,3 +100,34 @@ test('exactly half a unit short is still partial (2150.5 yen due shows as 2151)'
   assert.equal(P.cashDueRaw(job, ctx).gross, 2150.5);
   assert.equal(P.statusOf(job, ctx), 'partial');
 });
+
+test('#3156 review: on 30,000 random jobs, status, owed and owed-now never disagree at the half-unit edge', () => {
+  const M = require('../lib/order-money.js');
+  let seed = 3156;
+  const r = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let edges = 0;
+  for (let i = 0; i < 30000; i++) {
+    const [cur, d] = [['SAR', 2], ['KWD', 3], ['JPY', 0]][i % 3];
+    const at = (x, k) => Math.round(x * 10 ** k) / 10 ** k;
+    const price = at(r() * 3000 + 1, d + 1);
+    const job = { id: 'J', price, paidGross: true, status: 'completed', currency: cur };
+    if (r() < 0.3) job.giftCardDiscount = at(r() * price * 0.3, d);
+    const mode = [null, 'exclusive'][Math.floor(r() * 2)];
+    const ctx = { settings: { currency: cur, tax: mode ? tax(mode) : undefined }, orders: [job] };
+    const cash = P.cashDueRaw(job, ctx).cash;
+    // Around the edge: exactly half a unit, just under, just over, or a whole unit off.
+    const nudge = [0, 0.5, 0.49, 0.51, 1, 0.46][Math.floor(r() * 6)] / 10 ** d;
+    job.paidAmount = Math.max(0, at(cash - nudge, d + 4));
+    const status = P.statusOf(job, ctx);
+    const owed = M.orderOwedRaw(job, ctx);
+    const owedNow = P.manualCap(job, ctx).owedNow;
+    if (status === 'paid') {
+      assert.equal(owed, 0, `${cur} ${price} paid ${job.paidAmount}: paid, owed ${owed}`);
+      assert.equal(owedNow, 0, `${cur} ${price} paid ${job.paidAmount}: paid, owed now ${owedNow}`);
+    } else if (status === 'partial') {
+      edges += nudge > 0 && nudge <= 0.51 / 10 ** d ? 1 : 0;
+      assert.ok(owed > 0 && owedNow > 0, `${cur} ${price} paid ${job.paidAmount}: partial, owed ${owed}, owed now ${owedNow}`);
+    }
+  }
+  assert.ok(edges > 1000, `edge cases reached: ${edges}`);
+});

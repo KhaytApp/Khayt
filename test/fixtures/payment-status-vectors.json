@@ -234,6 +234,40 @@
       }
     },
     {
+      "name": "#3156 review: JPY 1366.1 with a 136.6 gift card, paid 1229: exactly half a yen short (float sums 0.4999999999999), partial, and owed 0.5 everywhere (it read partial with nothing owed, out of Owing with no pay link)",
+      "job": {
+        "price": 1366.1,
+        "paidAmount": 1229,
+        "giftCardDiscount": 136.6,
+        "currency": "JPY"
+      },
+      "currency": "JPY",
+      "shop": "JPY",
+      "clients": [],
+      "carry": 0,
+      "tax": null,
+      "strictWas": "partial",
+      "status": "partial",
+      "owed": 0.5,
+      "owedNow": 0.5
+    },
+    {
+      "name": "#3156 review: SAR 100, paid 99.9954: 0.0046 short rounds to half a halala, partial, and owed 0.005 everywhere (it read paid with owed 0 but 0.005 owed now)",
+      "job": {
+        "price": 100,
+        "paidAmount": 99.9954
+      },
+      "currency": "SAR",
+      "shop": "SAR",
+      "clients": [],
+      "carry": 0,
+      "tax": null,
+      "strictWas": "partial",
+      "status": "partial",
+      "owed": 0.005,
+      "owedNow": 0.005
+    },
+    {
       "name": "JPY 1000, paid 999: one yen still owed, partial",
       "job": {
         "price": 1000,

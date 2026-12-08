@@ -40,6 +40,34 @@
     return Array.isArray(c) ? c : [];
   };
 
+  /**
+   * Under HALF a minor unit of the job's own currency is nothing owed (#3145): the sums are floats, and
+   * an unrounded tax leaves fractions of a yen nobody can pay, so a job lib/order-payment.js statusOf
+   * calls paid shows no balance, offers no pay link and asks for nothing on a statement. Exactly half
+   * is still owed (it shows as a whole unit).
+   */
+  /**
+   * THE ONE TEST for "under half a minor unit" (#3156 review): statusOf, manualCap.owedNow and what is
+   * owed all ask it, so they can never disagree at the edge. The amount is first rounded to thousandths
+   * (milli, as manualCap always did), or one place finer than the minor unit where that is finer (KWD to
+   * 0.0001), so half a unit is always exactly on the grid and float noise lands on the same side
+   * whichever order the sums ran in: 0.4999999999999 yen is 0.5 (owed, partial) everywhere, 0.49 yen is
+   * under; 0.0046 riyal is 0.005 (owed) everywhere.
+   */
+  function underHalfUnit(amount, digits) {
+    const d = Number.isInteger(digits) && digits >= 0 ? digits : 2;
+    const grid = Math.pow(10, Math.max(3, d + 1));
+    return Math.round((+amount || 0) * grid) < 0.5 * grid / Math.pow(10, d);
+  }
+
+  function subUnitIsNothing(o, ctx, owed) {
+    const Cur = global.KhaytCurrencies;
+    const code = orderCurrency(o, ctx);
+    let d = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    if (!Number.isInteger(d) || d < 0) d = 2;
+    return underHalfUnit(owed, d) ? 0 : owed;
+  }
+
   const scope = () => (typeof globalThis !== 'undefined' ? globalThis.KhaytBusinessScope : undefined);
 
   /** Does this order count towards the shop's money at all? A voided
@@ -182,20 +210,6 @@
    * up the same way (`orderCreditedDueRaw`). Without them the price is what is
    * due, as it always was.
    */
-  /**
-   * Under HALF a minor unit of the job's own currency is nothing owed (#3145): the sums are floats, and
-   * an unrounded tax leaves fractions of a yen nobody can pay, so a job lib/order-payment.js statusOf
-   * calls paid shows no balance, offers no pay link and asks for nothing on a statement. Exactly half
-   * is still owed (it shows as a whole unit).
-   */
-  function subUnitIsNothing(o, ctx, owed) {
-    const Cur = global.KhaytCurrencies;
-    const code = orderCurrency(o, ctx);
-    let d = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
-    if (!Number.isInteger(d) || d < 0) d = 2;
-    return owed < 0.5 / Math.pow(10, d) ? 0 : owed;
-  }
-
   function orderOwedRaw(o, ctx) {
     if (!earns(o)) return 0;
     if (!owesAtAll(o)) return 0;
@@ -501,7 +515,7 @@
     jobCost, jobFixedCost,
     convertToBase, clientCurrency, orderCurrency, pinCurrenciesOf,
     orderRevenueBase, orderCreditedRaw, orderCreditedBase,
-    orderNetRevenueBase, orderOwedRaw, orderOwedBase,
+    orderNetRevenueBase, orderOwedRaw, orderOwedBase, underHalfUnit,
     orderGrossRaw, orderDueRaw, settledBeforeTaxOnTop, orderEarnedBase,
     owesAtAll, orderCreditedDueRaw, orderToBase, earnedTotalBase,
   };
