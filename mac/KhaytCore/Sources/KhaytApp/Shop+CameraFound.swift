@@ -20,8 +20,10 @@ extension Shop {
     /// Whether a printer's card should ask at all: in service, no camera on,
     /// a printer connection to ask through, not asked yet this launch.
     func wantsCameraLook(_ machine: Machine) -> Bool {
+        // The PURE checks: `permittedPrinter` would put a "sign in / not
+        // allowed" banner up from every camera-less card at launch (#3161 review).
         Self.shouldLookForCamera(machine, looked: cameraLooked.contains(machine.id))
-            && source.build != nil && permittedPrinter("connection")
+            && source.build != nil && mayTurnOnCamera
     }
 
     /// The machine's half of `wantsCameraLook`, pure for tests.
@@ -44,8 +46,11 @@ extension Shop {
     /// Ask once, quietly. `discover` is a seam for tests.
     func lookForCamera(_ machine: Machine,
                        discover: ((JSONValue, JSONValue, String, String) async -> CameraOffer?)? = nil) async {
-        guard wantsCameraLook(machine), let engine, let row = await printerApiRow(machine) else { return }
+        guard wantsCameraLook(machine), let engine else { return }
+        // Marked BEFORE the first await: the card is drawn on two screens, and
+        // both would otherwise start a look.
         cameraLooked.insert(machine.id)
+        guard let row = await printerApiRow(machine) else { return }
         var saved: [String: JSONValue] = ["enabled": .bool(false)]
         if let url = machine.webcam?.snapshotUrl, !url.isEmpty { saved["snapshotUrl"] = .string(url) }
         let key = Self.plainString(Self.asObject(row)?["apiKey"]) ?? ""
@@ -53,10 +58,16 @@ extension Shop {
         let found: CameraOffer?
         if let discover { found = await discover(row, .object(saved), key, type) }
         else { found = await MachineSheet.discoverCamera(printerApi: row, saved: .object(saved), key: key,
-                                                         type: type, engine: engine) }
+                                                         type: type, engine: engine, ownHostOnly: true) }
+        // A look the card cancelled (scrolled away) did not look: asked again.
+        if Task.isCancelled { cameraLooked.remove(machine.id); return }
         guard let offer = Self.offerable(found, machineId: machine.id, notNow: Self.cameraNotNow) else { return }
         cameraFound[machine.id] = offer
     }
+
+    /// What Turn on's save needs: the machine edit (inventory) and the
+    /// connection (`connectionChanged` in `saveMachine`). Pure — no banner.
+    var mayTurnOnCamera: Bool { lockAllows("inventory", "edit") && printerAllows("connection") }
 
     /// Turn on: the camera found is saved through the machine sheet's own
     /// input, exactly as taking "Found a camera" and pressing Save would.

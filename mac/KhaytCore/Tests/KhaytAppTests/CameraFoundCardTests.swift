@@ -73,6 +73,49 @@ struct CameraFoundCardTests {
         #expect(asked.allSatisfy { $0.contains("192.168.68.56") }, "nothing asked off the printer: \(asked)")
     }
 
+    @Test("unattended: a still on another device is never fetched, even when the printer's list names it")
+    func ownHostOnly() async throws {
+        let engine = try KhaytEngine()
+        let row = JSONValue.object(["type": .string("moonraker"), "host": .string("192.168.68.56"), "port": .number(7125)])
+        actor Log { var urls: [String] = []; func add(_ u: String) { urls.append(u) } }
+        let log = Log()
+        // The printer's webcam list points at ANOTHER device on the network.
+        let list: @Sendable (URL) async -> [String: JSONValue]? = { url in
+            if url.absoluteString.contains("webcams/list") {
+                return ["result": .object(["webcams": .array([.object([
+                    "name": .string("cam"), "enabled": .bool(true),
+                    "snapshot_url": .string("http://192.168.68.99/snapshot.jpg"),
+                    "stream_url": .string("http://192.168.68.99/stream")])])])]
+            }
+            return ["result": .array([])]
+        }
+        let probe: @Sendable (String) async -> CameraOffer.Answer? = { url in await log.add(url); return .live }
+        let unattended = await MachineSheet.discoverCamera(
+            printerApi: row, saved: .object(["enabled": .bool(false)]), key: "", type: "moonraker", engine: engine,
+            ownHostOnly: true, list: list, probe: probe)
+        let probed = await log.urls
+        #expect(!probed.contains { $0.contains("192.168.68.99") }, "fetched another device: \(probed)")
+        #expect(unattended == nil || unattended!.url.contains("192.168.68.56"))
+        // The sheet's Find, which the owner asked for, still sees it.
+        let asked = await MachineSheet.discoverCamera(
+            printerApi: row, saved: .object(["enabled": .bool(false)]), key: "", type: "moonraker", engine: engine,
+            list: list, probe: { _ in .live })
+        #expect(asked?.url.contains("192.168.68.99") == true)
+    }
+
+    @Test("the look puts up no banner, and Turn on is gated on what its save needs")
+    func gates() throws {
+        let src = MenuCoverageTests.source("Shop+CameraFound.swift")
+        #expect(!src.contains("permittedPrinter("), "a banner-raising check in an unattended look")
+        #expect(src.contains("lockAllows(\"inventory\", \"edit\") && printerAllows(\"connection\")"))
+        let looked = try #require(src.range(of: "cameraLooked.insert(machine.id)"))
+        let firstAwait = try #require(src.range(of: "await printerApiRow(machine)"))
+        #expect(looked.lowerBound < firstAwait.lowerBound, "marked before the first await")
+        #expect(src.contains("if Task.isCancelled { cameraLooked.remove(machine.id); return }"))
+        #expect(src.contains("ownHostOnly: true"))
+        #expect(MenuCoverageTests.source("ShopFloor.swift").contains(".disabled(!shop.mayTurnOnCamera)"))
+    }
+
     @Test("the row: grey status, the desktop's words, Turn on through the sheet's own save")
     func wiring() throws {
         let card = MenuCoverageTests.source("ShopFloor.swift")

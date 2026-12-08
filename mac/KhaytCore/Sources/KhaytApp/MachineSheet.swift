@@ -1243,8 +1243,14 @@ struct MachineSheet: View {
     /// is fetched on the printer's own pinned host and each still once; the
     /// sheet's Find and the card's "Camera found" both ask through here.
     /// `list` and `probe` are seams for tests.
+    ///
+    /// `ownHostOnly`: for the card's look nobody asked for, a candidate on any
+    /// host but the printer's own is dropped BEFORE it is fetched — a printer's
+    /// webcam list could otherwise point a background GET at another device
+    /// on the network (#3161 review). The sheet's Find, which the owner asked
+    /// for, keeps the shared rule's wider host allowance.
     static func discoverCamera(printerApi row: JSONValue, saved: JSONValue, key: String, type: String,
-                               engine: KhaytEngine,
+                               engine: KhaytEngine, ownHostOnly: Bool = false,
                                list: (@Sendable (URL) async -> [String: JSONValue]?)? = nil,
                                probe: (@Sendable (String) async -> CameraOffer.Answer?)? = nil) async -> CameraOffer? {
         guard let steps = try? await engine.cameraDiscoverySteps(printerApi: row, webcam: saved),
@@ -1269,6 +1275,9 @@ struct MachineSheet: View {
                 candidate = try? await engine.cameraCandidate(step: step, body: .null, printerApi: row)
             }
             guard let candidate else { continue }
+            if ownHostOnly {
+                guard let u = URL(string: candidate.snapshotUrl), Camera.samePrinterHost(u, printerApi: row) else { continue }
+            }
             let answer: CameraOffer.Answer?
             if let probe { answer = await probe(candidate.snapshotUrl) }
             else { answer = await Self.probeStill(candidate.snapshotUrl, printerApi: row, engine: engine) }

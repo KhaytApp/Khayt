@@ -295,7 +295,7 @@ struct MachineCard: View {
                     Task { await shop.turnOnFoundCamera(machine) }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!shop.canMoveJobs)
+                .disabled(!shop.mayTurnOnCamera)
                 Button(shop.words.callIt("mac.moved_not_now")) { shop.declineFoundCamera(machine) }
             }
             .controlSize(.small)
