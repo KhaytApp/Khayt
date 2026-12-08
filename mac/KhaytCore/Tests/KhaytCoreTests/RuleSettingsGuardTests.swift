@@ -51,7 +51,7 @@ struct RuleSettingsGuardTests {
     ///   previewNewOrder      currency, exchangeRates, rushFeePct (lib/order-new.js
     ///                        previewTotal reads; it returns no settings)
     static let trimmed: Set<String> = [
-        "aiFeatures", "applyJobEdit", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
+        "aiFeatures", "applyJobEdit", "bnpl", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
         "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
         "lowStockWarning", "needsOrdering", "nozzleWear", "orderFigures", "orderNextSteps", "overhead",
