@@ -168,7 +168,8 @@ extension Shop {
     /// The most a new credit note on this job can be for.
     func creditRoom(_ id: Order.ID) async -> Double {
         guard let engine, let row = orderRow(id) else { return 0 }
-        return (try? await engine.creditRoom(row)) ?? 0
+        // At the job's digits (#3136): a fils job's room is not cut to the halala.
+        return (try? await engine.creditRoom(row, digits: InvoiceTaxStamp.orderDigits(row))) ?? 0
     }
 
     /// Issue a credit note, then show it to save or print.
@@ -238,7 +239,12 @@ extension Shop {
         let shopYear = year ?? Calendar.book.component(.year, from: now)
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
                                               issued: issued, settings: settings(root), language: language,
-                                              counter: creditCounter(root), year: shopYear, book: orders)
+                                              counter: creditCounter(root), year: shopYear, book: orders,
+                                              // The note is split in the tax its invoice was ISSUED
+                                              // with, at the job's digits (#3119/#3136): a BHD 12.345
+                                              // credited in full is a 12.345 note, not 12.35.
+                                              tax: InvoiceTaxStamp.issuedTaxProfile(target),
+                                              digits: InvoiceTaxStamp.orderDigits(target))
         guard out.ok else { throw MoveRefused(sentence: nothing) }
         if out.republish == true { republish?.on = true }
         var undo: [ChangedRecord] = []

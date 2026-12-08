@@ -137,7 +137,8 @@ extension Shop {
     /// What is left to credit on a job (`lib/invoice-reversal.js creditRoom`).
     func creditRoom(of id: Order.ID) async -> Double? {
         guard let engine, let row = orderRow(id) else { return nil }
-        return try? await engine.creditRoom(row)
+        // At the job's digits (#3136): a fils job's room is not cut to the halala.
+        return try? await engine.creditRoom(row, digits: InvoiceTaxStamp.orderDigits(row))
     }
 
     /// The customer's email address, when the job has a customer with one.

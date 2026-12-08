@@ -44,6 +44,15 @@ public enum InvoiceTaxStamp {
         return o["moneyDigits"] == .number(3) ? 3 : 2
     }
 
+    /// The tax a job's invoice was ISSUED with, as the `TaxProfile` the
+    /// engine's credit-note wrapper takes (#3119/#3122): its stamp's profile,
+    /// digits included, read natively. Nil when the job has no usable stamp.
+    public static func issuedTaxProfile(_ order: JSONValue?) -> TaxProfile? {
+        guard case .object(let o)? = order, let profile = issuedProfile(o["invoiceTax"]),
+              let data = try? JSONEncoder().encode(profile) else { return nil }
+        return try? JSONDecoder().decode(TaxProfile.self, from: data)
+    }
+
     public static func issuedProfile(_ stamp: JSONValue?) -> JSONValue? {
         guard let p = profile(stamp) else { return nil }
         return .object(p)
