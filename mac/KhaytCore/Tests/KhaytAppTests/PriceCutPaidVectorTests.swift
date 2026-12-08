@@ -54,6 +54,9 @@ struct PriceCutPaidVectorTests {
     static let needsOverpaidWrites: Set<String> = [
         "owed-back money kept on the sheet (150, manual), price cut to 900 with 1000 paid, re-saved at the prefilled 1150 with a new date: refused, 100 would be dropped and the 150 stays owed back",
         "the same with the 150 kept from the portal: refused, 100 would be dropped",
+        // Item 80 B (#3150): kept money on the sheet, and keep-excess, both need overpaid money.
+        "item 80 B review 1: 150 already kept owed back on the sheet, price cut to 900 with 1000 paid, re-saved at the prefilled 1150, Keep: paid 900, and BOTH the 150 and the new 100 stay owed back (250). It took the 150 back",
+        "item 80 B review 2: price cut to 900 with 1000 paid, 1200 typed with \"keep the rest\" (keep-excess), Keep: paid 900, 100 + 200 owed back (300), nothing dropped. It dead-ended (no_question)",
     ]
 
     static func num(_ v: JSONValue?) -> Double? { if case .number(let n)? = v { return n }; return nil }
@@ -146,7 +149,7 @@ struct PriceCutPaidVectorTests {
             for v in try Self.vectors() where v.refused == "paid_above_bill" && !Self.needsOverpaidWrites.contains(v.name) {
                 let (_, done) = try await Self.replay(v, engine: engine)
                 let paid = try #require(done.paid), bill = try #require(done.bill), excess = try #require(done.excess)
-                let digits = v.currency == "KWD" ? 3 : 2
+                let digits = v.currency == "KWD" ? 3 : (v.currency == "JPY" ? 0 : 2)   // yen has no minor unit (#3150)
                 do {
                     try Shop.throwIfRefused(done, words: words, settings: ["currency": .string(v.currency)])
                     Issue.record("\(v.name): a refused payment went through")
