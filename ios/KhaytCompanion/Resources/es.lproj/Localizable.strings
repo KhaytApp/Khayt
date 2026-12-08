@@ -2032,3 +2032,20 @@
 "pair.by_number.required" = "El Mac solo deja entrar a este iPhone si está vinculado por número. Tu PIN sigue siendo correcto.";
 "pair.not.other_mac.title" = "No es el Mac que conoce este iPhone";
 "pair.not.other_mac.body" = "Puede que este Mac se haya configurado de nuevo. Para vincular este iPhone con él, primero cierra sesión en Ajustes. Al cerrar sesión se borran la copia del libro en este iPhone y los cambios que aún no ha enviado.";
+
+/* Item 80 B: a price cut below what was paid (Figma 403:3) */
+"pay.price_now" = "Precio ahora";
+"pay.already_paid" = "Ya pagado";
+"pay.price_below_gone" = "El trabajo cambió desde que se te preguntó. Revisa las cifras y guarda de nuevo.";
+"pay.refund_exactly" = "Exactamente la diferencia. Sigue como saldo a devolver hasta que esto se registre.";
+"pay.refund_not_now" = "Ahora no: mantener como saldo a devolver";
+"pay.above_price" = "Pagado por encima del precio";
+"pay.above_price_sub" = "El precio se rebajó después del pago. Aún no hay nada a devolver.";
+"pay.owed_back" = "A devolver";
+"pay.owed_back_sub" = "Guardado para el cliente, para reembolsar o pasar a otro trabajo.";
+"pay.record_refund" = "Registrar reembolso…";
+"pay.refund_refused" = "No se puede registrar ese reembolso: es más de lo que este trabajo tiene a devolver.";
+"pav.refund_amount" = "Importe reembolsado";
+"pav.refund_date" = "Reembolsado el";
+"pav.refund_method" = "Reembolsado por";
+"pav.refund_save" = "Registrar reembolso";

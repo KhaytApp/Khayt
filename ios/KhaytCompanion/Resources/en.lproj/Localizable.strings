@@ -2032,3 +2032,20 @@
 "pair.by_number.required" = "The Mac now lets this phone in only once it is paired by number. Your PIN is still right.";
 "pair.not.other_mac.title" = "Not the Mac this phone knows";
 "pair.not.other_mac.body" = "This Mac may have been set up again. To pair this phone with it, sign out first in Settings. Signing out removes this phone’s copy of the book and any changes it hasn’t sent yet.";
+
+/* Item 80 B: a price cut below what was paid (Figma 403:3) */
+"pay.price_now" = "Price now";
+"pay.already_paid" = "Already paid";
+"pay.price_below_gone" = "This job changed since you were asked. Check the figures and save again.";
+"pay.refund_exactly" = "Exactly the difference. It stays owed back until this is recorded.";
+"pay.refund_not_now" = "Not now: keep it owed back";
+"pay.above_price" = "Paid above the price";
+"pay.above_price_sub" = "The price was cut after it was paid. Nothing is owed back yet.";
+"pay.owed_back" = "Owed back";
+"pay.owed_back_sub" = "Kept for the customer, to refund or carry to another job.";
+"pay.record_refund" = "Record refund…";
+"pay.refund_refused" = "That refund can’t be recorded: it’s more than this job keeps owed back.";
+"pav.refund_amount" = "Amount refunded";
+"pav.refund_date" = "Refunded on";
+"pav.refund_method" = "Refunded by";
+"pav.refund_save" = "Record refund";

@@ -14302,6 +14302,10 @@ public actor KhaytEngine {
         /// what is left is under half a minor unit, judged on the UNROUNDED
         /// sums. Nil from a bridge that did not say.
         public var status: String? = nil
+        /// Paid above the job's price now (a price cut after it was paid,
+        /// lib `paidAboveBill`'s excess, at the job's digits): what the
+        /// sheet's Save asks about (item 80 B). 0 on a payment plan's floor.
+        public var aboveBill: Double? = nil
     }
 
     /// The payment sheet's figures: what is billed, and what is already paid
@@ -14314,7 +14318,12 @@ public actor KhaytEngine {
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
                         orders: [JSONValue] = [], clients: [JSONValue] = []) throws -> CashDue {
         try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
-                        + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx); return r; })"
+                        + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx);"
+                        // Item 80 B: what was paid above the job's price now (a price cut after
+                        // it was paid), as the sheet's Save would ask about it; 0 on a plan's floor.
+                        + " if (P.paidAboveBill) { var cut = P.paidAboveBill(o, o.paidAmount,"
+                        + " Object.assign({}, ctx, {refuseOverCap: true})); r.aboveBill = cut && !cut.plan ? cut.excess : 0; }"
+                        + " return r; })"
                         + "(ARG0, {settings: ARG1, orders: ARG2, clients: ARG3})",
                           [order, .object(settings), .array(orders), .array(clients)], as: CashDue.self)
     }
