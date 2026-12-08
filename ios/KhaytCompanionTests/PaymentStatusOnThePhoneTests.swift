@@ -20,6 +20,13 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         let status: String
         /// Added after #3145 (Electron's follow-up): a customer's currency
         /// and a carry from a voided job.
+        /// The shop's currency (#3156); older files gave only the job's.
+        let shop: String?
+        /// lib manualCap's owedNow: what the Record payment sheet asks.
+        let owedNow: Double?
+        /// lib's answer when the customers are not passed to the rule.
+        let withoutClients: Without?
+        struct Without: Decodable { let status: String }
         let clients: [JSONValue]?
         /// A figure, or `{amount, currency}` when the carry's currency is
         /// stated: the donor job is then in that currency.
@@ -55,7 +62,7 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
     /// `KhaytAPIClient.paymentState` makes; and lib's own answer.
     static func phone(_ jobIn: [String: JSONValue], currency: String, tax: String?,
                       clients: [JSONValue] = [], carry: Double? = nil, carryCurrency: String? = nil,
-                      engine: KhaytEngine) async throws -> (state: BookWriter.PaymentState?, lib: String) {
+                      ruleClients: [JSONValue]? = nil, engine: KhaytEngine) async throws -> (state: BookWriter.PaymentState?, lib: String) {
         var job: [String: JSONValue] = ["id": .string("J"), "paidGross": .bool(true),
                                         "status": .string("completed"), "date": .string("2026-12-01")]
         job.merge(jobIn) { _, theirs in theirs }
@@ -81,6 +88,9 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
             job = j
             orders = [.object(donor), .object(job)]
         }
+        // The carry is made with the customers; the rule may then be asked
+        // without them (a vector's `withoutClients`).
+        let clients = ruleClients ?? clients
         let due = try await engine.cashDue(order: .object(job), settings: settings, orders: orders, clients: clients)
         let state = BookWriter.paymentState(order: job, gross: due.gross, cash: due.cash, cap: due.cap,
                                             places: BookWriter.moneyPlaces(order: job, settings: settings, clients: clients),
@@ -95,9 +105,20 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         let every = try Self.vectors()
         XCTAssertGreaterThanOrEqual(every.count, 12)
         for v in every {
-            let (state, lib) = try await Self.phone(v.job, currency: v.currency, tax: v.tax,
+            let shop = v.shop ?? v.currency
+            let (state, lib) = try await Self.phone(v.job, currency: shop, tax: v.tax,
                                                     clients: v.clients ?? [], carry: v.carryAmount,
                                                     carryCurrency: v.carryCurrency, engine: engine)
+            if let without = v.withoutClients {
+                let (bare, bareLib) = try await Self.phone(v.job, currency: shop, tax: v.tax,
+                                                           clients: v.clients ?? [], carry: v.carryAmount,
+                                                           carryCurrency: v.carryCurrency, ruleClients: [], engine: engine)
+                XCTAssertEqual(bareLib, without.status, "\(v.name): lib without customers")
+                XCTAssertEqual(bare?.status, without.status, "\(v.name): the phone without customers")
+            }
+            if let owedNow = v.owedNow, let s = state {
+                XCTAssertEqual(s.owed, owedNow, accuracy: 0.0005, "\(v.name): the sheet's owed is lib's owedNow")
+            }
             XCTAssertEqual(lib, v.status, "\(v.name): the phone's lib copy")
             let s = try XCTUnwrap(state, v.name)
             XCTAssertEqual(s.status, v.status, v.name)
