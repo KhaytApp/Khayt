@@ -654,6 +654,7 @@
   "cal.prev_month": "الشهر السابق",
   "cal.next_month": "الشهر التالي",
   "common.copy_failed": "فشل النسخ",
+  "num.alloc_failed": "تعذّر الحصول على رقم الفاتورة التالي. لم يُحفظ شيء؛ حاول مرة أخرى.",
   "common.error": "خطأ",
   "common.more": "إجراءات أخرى",
   "dash.all_clear": "كل شيء على ما يرام",

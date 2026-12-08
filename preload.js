@@ -507,6 +507,8 @@ const hubAPI = {
   // What LAN moves still owe (lib/lan-owed.js): the window drains them.
   lanOwedList: () => ipcRenderer.invoke('hub:lan-owed-list'),
   lanOwedDone: (ids) => ipcRenderer.invoke('hub:lan-owed-done', { ids }),
+  // Every invoice and quote number is given by main, in its write chain (lib/main/invoice-numbers.js).
+  numbers: (req) => ipcRenderer.invoke('hub:numbers', req),
   lanOwedClaim: (id) => ipcRenderer.invoke('hub:lan-owed-claim', { id }),
   lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
   lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),

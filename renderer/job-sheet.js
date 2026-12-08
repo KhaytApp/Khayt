@@ -335,7 +335,7 @@
       };
     }
     /** The job itself: newOrder allocates its number from the shop's counters. */
-    function newJob(asQuote) {
+    function newJob(asQuote, allocated) {
       const N = NEW();
       return N.newOrder(inputOf(asQuote), {
         settings,
@@ -343,6 +343,8 @@
         clients: list('clients'),
         now: new Date(),
         tokens: { tracking: bytes(N.TOKEN_BYTES), quoteApproval: bytes(N.TOKEN_BYTES), id: bytes(4) },
+        // The numbers main's one allocator gave (#3166 review); null: newOrder allocates as before.
+        allocated: allocated || null,
       });
     }
     const ctxOf = (extra) => Object.assign({
@@ -595,9 +597,13 @@
     }
 
     /** Take the job (or save it as a quote): newOrder, then the desktop's one way of recording a new job. */
-    function create(asQuote) {
+    async function create(asQuote) {
       if (!NEW().canTake(inputOf(asQuote)).ok) { refresh(); return false; }
-      const entry = newJob(asQuote);
+      let allocated = null;
+      try { allocated = typeof allocateForNewJob === 'function' ? await allocateForNewJob(asQuote) : null; } catch (e) {
+        console.warn('[numbers]', e && e.message); toast(t('num.alloc_failed'), 'error', 9000); refresh(); return false;
+      }
+      const entry = newJob(asQuote, allocated);
       // The Details and Not business, written by the shared rule (applyDetails)
       // on the new job before it is recorded: nothing written by the sheet.
       const details = detailsOf({});
@@ -625,7 +631,7 @@
           asQuote.textContent = t('js.save_quote');
           modal.querySelector('[data-act="save"]').before(asQuote);
           asQuote.addEventListener('click', () => {
-            if (create(true)) modal.querySelector('.modal-footer [data-act="cancel"]').click();
+            create(true).then((ok) => { if (ok) modal.querySelector('.modal-footer [data-act="cancel"]').click(); });
           });
         }
         drawParts();

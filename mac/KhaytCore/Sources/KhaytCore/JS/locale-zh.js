@@ -502,6 +502,7 @@
   "cal.prev_month": "上个月",
   "cal.next_month": "下个月",
   "common.copy_failed": "复制失败",
+  "num.alloc_failed": "无法获取下一个发票编号。未保存任何内容；请重试。",
   "common.error": "错误",
   "common.more": "更多操作",
   "dash.all_clear": "一切就绪",

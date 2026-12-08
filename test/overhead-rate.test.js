@@ -349,7 +349,7 @@ test('the Electron calculator charges no overhead on a job taken from a catalogu
   assert.doesNotMatch(fromProduct.els.costBreakdown.innerHTML, /calc\.bd\.overhead/);
 });
 
-test('the Electron calculator\'s real logPrint hands the job the rate the screen showed', () => {
+test('the Electron calculator\'s real logPrint hands the job the rate the screen showed', async () => {
   const STOP = new Error('captured');
   let captured = null;
   const { ctx } = calculatorContext(SHOP({ mode: 'professional' }), FORM);
@@ -358,12 +358,14 @@ test('the Electron calculator\'s real logPrint hands the job the rate the screen
     addPart() {}, crypto: { getRandomValues: (b) => b },
     NewOrderRules: () => ({ TOKEN_BYTES: 16, newOrder: (input) => { captured = input; throw STOP; } }),
   });
-  vm.runInContext(fnSource('renderer/order-flows.js', 'logPrint'), ctx);
-  assert.throws(() => ctx.logPrint(false), (e) => e === STOP);
+  // logPrint takes its numbers from main first (#3166 review), so it is async.
+  const src = fnSource('renderer/order-flows.js', 'logPrint');
+  vm.runInContext(src.startsWith('async ') ? src : 'async ' + src, ctx);
+  await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
   assert.equal(captured.overheadPerHour, 4.2);
   // And 0 for a shop that has not turned it on.
   ctx.settings = { fixedCosts: COSTS, mode: 'professional' };
-  assert.throws(() => ctx.logPrint(false), (e) => e === STOP);
+  await assert.rejects(() => ctx.logPrint(false), (e) => e === STOP);
   assert.equal(captured.overheadPerHour, 0);
 });
 

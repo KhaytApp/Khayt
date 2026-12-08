@@ -2908,7 +2908,7 @@ function trackShipment(trackingNumber, carrier) {
     // again. The request only gets the delete it is still owed.
     if (wasImportedHere(it)) return { ok: true, already: true, jobId: null, drained: await dismissIntake(it.id, c, true, several ? 4 : 3) };
     const now = new Date();
-    const seq = (typeof nextQuoteSeq === 'function') ? nextQuoteSeq() : String(now.getTime()).slice(-4);
+    const seq = (typeof nextQuoteSeq === 'function') ? await nextQuoteSeq() : String(now.getTime()).slice(-4);
     const prefix = (settings.quotePrefix || 'QUO');
     // A readable number plus a random tag (lib/order-new.js `mintOrderId`), so a
     // quote taken in here cannot share an id with one another computer made.

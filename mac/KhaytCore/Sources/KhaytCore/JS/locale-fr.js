@@ -502,6 +502,7 @@
   "cal.prev_month": "Mois précédent",
   "cal.next_month": "Mois suivant",
   "common.copy_failed": "Échec de la copie",
+  "num.alloc_failed": "Impossible d'obtenir le prochain numéro de facture. Rien n'a été enregistré ; réessayez.",
   "common.error": "Erreur",
   "common.more": "Plus d'actions",
   "dash.all_clear": "Tout est en ordre",

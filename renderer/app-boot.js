@@ -800,12 +800,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (payload.quoteApproved && payload.owed && typeof drainLanOwed === 'function') {
             drainLanOwed();
           } else if (payload.quoteApproved) {
-            if (!order.invoiceNum) {
-              order.invoiceNum = nextInvoiceNumber();
-              order.invoiceNumber = order.invoiceNum;
-              if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(order);
-              saveAll();
-            }
+            // NEVER numbered on this window's copy (#3166 review): main numbers the job on the book on
+            // disk, once. A re-read that failed above left this copy without the number main already
+            // gave; asking again returns THAT number, never a second, different one.
+            if (!order.invoiceNum && typeof ensureNumberOnDisk === 'function') await ensureNumberOnDisk(id);
             fireWebhook('quote_approved', { orderId: id, project: order.project, client: order.client });
           }
           renderLogs();

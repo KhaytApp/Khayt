@@ -2207,23 +2207,46 @@ function openDuplicateNumbers() {
     });
     if (KhaytInvoiceDocument.duplicateNumbers(printLog, settings).length) openDuplicateNumbers();
   }));
-  overlay.querySelectorAll('.dupRenumber').forEach((btn) => btn.addEventListener('click', () => {
+  overlay.querySelectorAll('.dupRenumber').forEach((btn) => btn.addEventListener('click', async () => {
     const order = printLog.find((o) => o && o.id === btn.dataset.id);
     if (!order) return;
     // The pair's OWN year: a 2025 pair gets a free 2025 number, and this
     // year's counter is left alone (lib/order-new.js `renumber`).
     const year = parseInt(btn.dataset.year, 10) || new Date().getFullYear();
-    const before = KhaytOrderNew.renumberSnapshot(order, settings);
-    const given = KhaytOrderNew.renumber(order, settings, printLog, year);
+    // Through main's one allocator (#3166 review): the new number is drawn inside its write chain,
+    // against the book on disk, never from this window's copy of the counter.
+    const viaMain = typeof hasMainNumbers === 'function' && hasMainNumbers();
+    let before, given, after;
+    if (viaMain) {
+      if (typeof flushSave === 'function') await flushSave();
+      let r;
+      try { r = await numbersFromMain({ op: 'renumber', order: JSON.parse(JSON.stringify(order)), year }); } catch (e) {
+        toast(t('num.alloc_failed'), 'error', 9000); return;
+      }
+      given = r.given; before = r.before; after = r.after;
+      Object.assign(order, r.fields);
+    } else {
+      before = KhaytOrderNew.renumberSnapshot(order, settings);
+      given = KhaytOrderNew.renumber(order, settings, printLog, year);
+      if (!given) return;
+      after = KhaytOrderNew.renumberSnapshot(order, settings);
+    }
     if (!given) return;
-    const after = KhaytOrderNew.renumberSnapshot(order, settings);
     saveAll();
     overlay.remove();
     // A misclick is one Undo away — the old number may be the one already on
     // a customer's paper.
     toast(t('dupnum.renumbered').replace(/\{old\}/g, btn.dataset.number).replace('{new}', given), 'success', 12000, {
-      undo: () => {
-        KhaytOrderNew.undoRenumber(order, settings, before, after);
+      undo: async () => {
+        if (viaMain) {
+          try {
+            const r = await numbersFromMain({ op: 'undoRenumber', order: JSON.parse(JSON.stringify(order)), before, after });
+            for (const k of Object.keys(r.fields || {})) order[k] = r.fields[k];
+            for (const k of ['renumberedFrom']) if (!(k in (r.fields || {}))) delete order[k];
+          } catch (e) { toast(t('num.alloc_failed'), 'error', 9000); return; }
+        } else {
+          KhaytOrderNew.undoRenumber(order, settings, before, after);
+        }
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
