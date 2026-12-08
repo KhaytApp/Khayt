@@ -49,5 +49,5 @@ jobs:
         with:
           name: help-screenshots-desktop
           path: ${{ runner.temp }}/help-screenshots
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: error
