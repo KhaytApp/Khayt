@@ -185,10 +185,14 @@ extension BookWriter {
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
             // Whether the paper was issued with its ZATCA QR, kept on the
             // snapshot, so a reprint follows the paper given and not today's
-            // switch (`zatcaQr`, "1" or "0").
+            // switch (`zatcaQr`, "1" or "0"). Only from the shop's own
+            // settings: with them lost, the switch is unknown, and a "0" would
+            // keep the QR off this note for good (#3137 review). Unmarked, its
+            // reprint follows the shop's switch, as a note from before the mark.
             var written = out.order
             var note = out.note
-            if snapshot != nil, case .object(var job) = out.order, case .array(var list)? = job["creditNotes"],
+            if snapshot != nil, BookReader.settingsLoaded(live),
+               case .object(var job) = out.order, case .array(var list)? = job["creditNotes"],
                case .object(var made)? = list.last, case .object(var kept)? = made["issued"] {
                 kept["zatcaQr"] = .string(zatca && tax != nil ? "1" : "0")
                 made["issued"] = .object(kept)
