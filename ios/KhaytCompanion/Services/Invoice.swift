@@ -112,7 +112,17 @@ extension BookReader {
         }
 
         let price = Self.number(order["price"])
-        let profile = try? await engine.taxProfile(settings: settings)
+        // THE JOB'S DIGITS (#3122, lib/tax.js profileForOrder): three for a
+        // job worked to the fils (its stamp's, else `moneyDigits: 3`), else
+        // two. The split and every figure printed are at them.
+        // A proforma is not issued: its digits are the job's own
+        // (`moneyDigits`), never a stamp's (`InvoiceTaxStamp.liveDigits`, lib
+        // liveProfileForOrder), as the desktop and the Mac draw one.
+        let digits = proforma ? InvoiceTaxStamp.liveDigits(row) : Self.orderDigits(order)
+        let profile = (try? await engine.taxProfile(settings: settings)).map {
+            TaxProfile(name: $0.name, mode: $0.mode, registration: $0.registration, rates: $0.rates,
+                       digits: $0.digits ?? (digits == 3 ? 3 : nil))
+        }
         let registered = profile?.isRegistered == true
         let split: TaxSplit? = registered ? try? await engine.computeTax(price, profile: profile!) : nil
 
@@ -167,10 +177,10 @@ extension BookReader {
             "qrSvg": .string(qrSvg),
             "qrProblem": qrProblem.map(JSONValue.string) ?? .null,
             "payQrSvg": .string(""),
-            "total": .string(Self.amount(subtotal + taxTotal)),
-            "vatAmount": .string(Self.amount(taxTotal)),
-            "subtotal": .string(Self.amount(subtotal)),
-            "subtotalShown": .string(Self.amount(summary?.itemsSubtotal ?? price)),
+            "total": .string(Self.amount(subtotal + taxTotal, digits: digits)),
+            "vatAmount": .string(Self.amount(taxTotal, digits: digits)),
+            "subtotal": .string(Self.amount(subtotal, digits: digits)),
+            "subtotalShown": .string(Self.amount(summary?.itemsSubtotal ?? price, digits: digits)),
             "vatRate": .number(registered ? profile!.totalPercent : 0),
             "shipping": .number(0),
             "proforma": .bool(proforma),
@@ -258,9 +268,20 @@ extension BookReader {
             .joined(separator: " · ")
     }
 
-    /// Two decimals, the way an invoice states money.
-    nonisolated static func amount(_ n: Double) -> String {
-        String(format: "%.2f", n.isFinite ? n : 0)
+    /// Money as an invoice states it: two decimals, or three for a job worked
+    /// to the fils (#3122). The ZATCA QR's riyals stay at two.
+    nonisolated static func amount(_ n: Double, digits: Int = 2) -> String {
+        String(format: digits == 3 ? "%.3f" : "%.2f", n.isFinite ? n : 0)
+    }
+
+    /// The job's money digits (#3122, lib/tax.js profileForOrder, the Mac's
+    /// `orderDigits`): the issued stamp's when it says 3, else 3 for a job
+    /// frozen at `moneyDigits: 3`, else two.
+    /// A usable stamp decides alone: one issued before #3122 (no `digits`)
+    /// stays at two even on a `moneyDigits: 3` job, as the desktop and the
+    /// Mac read it (`InvoiceTaxStamp.orderDigits`, natively).
+    nonisolated static func orderDigits(_ order: [String: JSONValue]) -> Int {
+        InvoiceTaxStamp.orderDigits(.object(order))
     }
 
     nonisolated static func number(_ v: JSONValue?) -> Double {

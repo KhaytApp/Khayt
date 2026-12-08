@@ -1,0 +1,1 @@
+- Invoices: in a shop whose currency has three decimals (Bahraini, Kuwaiti, Omani and Jordanian dinar, and others), a new job's VAT, total, credit notes and balance owed are now worked to the fils instead of rounded to two places. Jobs you created before this update keep the figures they already have, so nothing you have invoiced, been paid for or filed changes.

@@ -24,11 +24,29 @@ public struct TaxProfile: Codable, Sendable, Equatable {
     public let mode: Mode
     public let registration: String
     public let rates: [Rate]
+    /// The money's minor digits (#3122): 3 for a profile that says so (an
+    /// invoice issued in a three-digit currency, `stamp.digits`), else nil for
+    /// two. Carried because the profile crosses Swift between `taxProfile` and
+    /// `computeTax`: without it a BHD reprint would split at two digits. Lib
+    /// only ever emits 3, never 2, and an absent key reads as two; an optional
+    /// is left out of the encoding when nil, so that holds here too.
+    public let digits: Int?
 
     /// Memberwise, so a screen can build the profile a draft describes and ask
     /// what a price of 100 would be invoiced as before anything is saved.
-    public init(name: String, mode: Mode, registration: String, rates: [Rate]) {
+    public init(name: String, mode: Mode, registration: String, rates: [Rate], digits: Int? = nil) {
         self.name = name; self.mode = mode; self.registration = registration; self.rates = rates
+        self.digits = digits == 3 ? 3 : nil
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        mode = try c.decode(Mode.self, forKey: .mode)
+        registration = try c.decode(String.self, forKey: .registration)
+        rates = try c.decode([Rate].self, forKey: .rates)
+        // Exactly 3, as lib reads it (`profile.digits === 3`); anything else is two.
+        digits = (try? c.decodeIfPresent(Double.self, forKey: .digits)) == 3 ? 3 : nil
     }
 
     /// The combined percentage across every rate.

@@ -168,7 +168,8 @@ extension Shop {
     /// The most a new credit note on this job can be for.
     func creditRoom(_ id: Order.ID) async -> Double {
         guard let engine, let row = orderRow(id) else { return 0 }
-        return (try? await engine.creditRoom(row)) ?? 0
+        // At the job's digits (#3136): a fils job's room is not cut to the halala.
+        return (try? await engine.creditRoom(row, digits: InvoiceTaxStamp.orderDigits(row))) ?? 0
     }
 
     /// Issue a credit note, then show it to save or print.
@@ -238,7 +239,12 @@ extension Shop {
         let shopYear = year ?? Calendar.book.component(.year, from: now)
         let out = try await engine.creditNote(target, amount: amount, reason: reason, now: now, id: noteId,
                                               issued: issued, settings: settings(root), language: language,
-                                              counter: creditCounter(root), year: shopYear, book: orders)
+                                              counter: creditCounter(root), year: shopYear, book: orders,
+                                              // The note is split in the tax its invoice was ISSUED
+                                              // with, at the job's digits (#3119/#3136): a BHD 12.345
+                                              // credited in full is a 12.345 note, not 12.35.
+                                              tax: InvoiceTaxStamp.issuedTaxProfile(target),
+                                              digits: InvoiceTaxStamp.orderDigits(target))
         guard out.ok else { throw MoveRefused(sentence: nothing) }
         if out.republish == true { republish?.on = true }
         var undo: [ChangedRecord] = []
@@ -332,7 +338,10 @@ extension Shop {
             order: row, note: note, settings: settingsDict, language: words.language,
             shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber,
             jobRef: c.jobRef, clientName: c.clientName,
-            clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint) else {
+            clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint,
+            // At the job's digits (#3136 re-review): an unstamped 12.345 note on
+            // a fils job reprints 12.345, never 12.350.
+            digits: InvoiceTaxStamp.orderDigits(row)) else {
             moveProblem = words.callIt("mac.no_document"); return
         }
         creditPaper = CreditPaperRequest(document: doc, number: CreditNotes.number(jobId: job.id, note: note),

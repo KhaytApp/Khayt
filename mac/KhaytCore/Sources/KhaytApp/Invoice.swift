@@ -55,7 +55,13 @@ enum Invoice {
         // The tax split, by the rule the invoice is drawn with. A shop with no
         // tax registration has nothing to split: the whole price is what it
         // keeps, and the document prints no tax line.
-        let money = await shop.taxSplit(job.price, settings: drawn)
+        // At the JOB's digits (#3122, `orderDigits`): a three-digit job (BHD,
+        // KWD, …) is split and printed to the fils — its stamp's digits, or for
+        // a quote or proforma its own frozen `moneyDigits` — never at two.
+        // A proforma is not issued: the job's own moneyDigits only, as the
+        // desktop reads it (#3136 re-review), never a stamp it may also carry.
+        let digits = proforma ? InvoiceTaxStamp.liveDigits(row) : InvoiceTaxStamp.orderDigits(row)
+        let money = await shop.taxSplit(job.price, settings: drawn, digits: digits)
         // THE MOMENT, not the day. ZATCA's tag 3 is the invoice's date AND
         // time; this passed `job.date`, "2026-07-02", where Khayt passes the
         // order's `timestamp`. The order's own stamp when it has one, its day
@@ -88,7 +94,8 @@ enum Invoice {
             vatRate: await shop.taxPercent(settings: drawn),
             timestamp: stamp,
             proforma: proforma,
-            milestone: proforma ? milestone : nil)
+            milestone: proforma ? milestone : nil,
+            digits: digits)
     }
 
     /// What the document is built from.
@@ -126,6 +133,9 @@ enum Invoice {
         /// With `proforma`: ONE part of the job, printed as a single line at its
         /// own amount (`milestone` in `lib/invoice-document.js`).
         var milestone: Milestone? = nil
+        /// The minor digits the job's money is printed at (#3122): 3 for a
+        /// three-digit job, else 2 (`InvoiceTaxStamp.orderDigits`).
+        var digits = 2
     }
 
     /// The job card's "Shop keeps" and tax lines (OrderInspector, JobPage).
@@ -148,11 +158,14 @@ enum Invoice {
     /// The stamp is read natively; only the trimmed tax settings cross
     /// (`taxProfile`'s `ruleSettings`), never the logo.
     static func cardSplit(for job: Order, shop: Shop) async -> CardMoney? {
+        // At the job's digits (#3122): a three-digit job's card agrees with
+        // its paper and with what is owed, to the fils.
+        let digits = InvoiceTaxStamp.orderDigits(shop.orderRow(job.id))
         guard let row = shop.orderRow(job.id),
               let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: shop.settingsDict) else {
-            return await shop.taxSplit(job.price).map { CardMoney(split: $0) }
+            return await shop.taxSplit(job.price, digits: digits).map { CardMoney(split: $0) }
         }
-        guard let split = await shop.taxSplit(job.price, settings: issued) else { return nil }
+        guard let split = await shop.taxSplit(job.price, settings: issued, digits: digits) else { return nil }
         return CardMoney(split: split,
                          taxName: await shop.nameTax(.object(issued)),
                          taxSummary: await shop.describeTax(.object(issued)))
@@ -207,12 +220,14 @@ enum Invoice {
             "qrSvg": .string(qrSvg),
             "qrProblem": qrProblem.map(JSONValue.string) ?? .null,
             "payQrSvg": .string(""),
-            "total": .string(Self.amount(paper.subtotal + paper.taxTotal)),
-            "vatAmount": .string(Self.amount(paper.taxTotal)),
-            "subtotal": .string(Self.amount(paper.subtotal)),
+            // At the job's digits (#3122): a BHD 12.962 printed as 12.96 is a
+            // total the customer then pays short.
+            "total": .string(Self.amount(paper.subtotal + paper.taxTotal, digits: paper.digits)),
+            "vatAmount": .string(Self.amount(paper.taxTotal, digits: paper.digits)),
+            "subtotal": .string(Self.amount(paper.subtotal, digits: paper.digits)),
             // What the items came to before rush, shipping and the discount —
             // the figure the document reconciles its own table against.
-            "subtotalShown": .string(Self.amount(summary?.itemsSubtotal ?? paper.price)),
+            "subtotalShown": .string(Self.amount(summary?.itemsSubtotal ?? paper.price, digits: paper.digits)),
             "vatRate": .number(paper.vatRate),
             "shipping": .number(0),
             "proforma": .bool(paper.proforma),
@@ -232,9 +247,18 @@ enum Invoice {
         return table
     }
 
-    /// Two decimals, the way an invoice states money.
-    static func amount(_ n: Double) -> String {
-        String(format: "%.2f", n.isFinite ? n : 0)
+    /// Money as an invoice states it: two decimals, or three for a job in a
+    /// three-digit currency (#3122). The figures arrive already worked to
+    /// those digits (`computeTax` at the profile's digits), so this pads and
+    /// never re-rounds a fils away. The ZATCA QR's riyal amounts stay at two.
+    static func amount(_ n: Double, digits: Int = 2) -> String {
+        // lib/tax.js formatAt, exactly: Math.round(n·10^d)/10^d, then toFixed(d)
+        // (Math.round is floor(x + 0.5): a half goes up, as fmtMoney rounds).
+        let d = digits == 3 ? 3 : 2
+        let m = d == 3 ? 1000.0 : 100.0
+        let v = n.isFinite ? n : 0
+        let rounded = (v * m + 0.5).rounded(.down) / m
+        return String(format: d == 3 ? "%.3f" : "%.2f", rounded)
     }
 
     /// The QR itself, as a data URL.

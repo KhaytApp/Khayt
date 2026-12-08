@@ -149,22 +149,27 @@ struct CreditNoteSheet: View {
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
     private var code: String { (job?.currency.isEmpty ?? true) ? shop.currency : (job?.currency ?? shop.currency) }
+    /// The job's minor digits (#3136): a dinar job is credited to the fils, so
+    /// a room of 0.003 is still a note to issue, shown and typed at three.
+    private var digits: Int { InvoiceTaxStamp.orderDigits(shop.orderRow(subject.id)) }
+    /// One minor unit: the least a note can be for, and below it nothing is left.
+    private var unit: Double { digits == 3 ? 0.001 : 0.01 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(shop.words.callIt("cn.title")).font(.headline)
             if let job {
-                Text(shop.words.callIt("cn.ref_order") + ": " + job.reference + " · " + Money.text(job.price, code))
+                Text(shop.words.callIt("cn.ref_order") + ": " + job.reference + " · " + Money.text(job.price, code, digits: digits))
                     .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
-            if loaded && room < 0.01 {
+            if loaded && room < unit {
                 Text(shop.words.callIt("cn.nothing_left")).foregroundStyle(.secondary)
             } else {
                 LabeledContent(shop.words.callIt("cn.credit_amount") + " (\(code))") {
-                    TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...2)))
+                    TextField("", value: $amount, format: .number.locale(Money.digits).precision(.fractionLength(0...digits)))
                         .textFieldStyle(.roundedBorder).frame(width: 110).monospacedDigit()
                 }
-                Text(shop.words.callIt("mac.credit_room", ["amount": .string(Money.text(room, code))]))
+                Text(shop.words.callIt("mac.credit_room", ["amount": .string(Money.text(room, code, digits: digits))]))
                     .font(.caption).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(shop.words.callIt("cn.reason")).foregroundStyle(.secondary)
@@ -178,7 +183,7 @@ struct CreditNoteSheet: View {
                     .keyboardShortcut(.cancelAction)
                 Button(shop.words.callIt("cn.generate"), action: commit)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(!loaded || room < 0.01 || amount <= 0)
+                    .disabled(!loaded || room < unit || amount <= 0)
             }
         }
         .padding(18)
@@ -192,7 +197,7 @@ struct CreditNoteSheet: View {
 
     private func commit() {
         let id = subject.id
-        let typed = min(max(0.01, amount), room)
+        let typed = min(max(unit, amount), room)
         let why = reason
         shop.clearQuestion()
         Task { await shop.issueCreditNote(id, amount: typed, reason: why) }

@@ -1375,10 +1375,18 @@ extension Shop {
     /// the tax authority. Computed by `lib/tax.js`, not here. `settings`: the
     /// ones to split by instead of the shop's — an issued invoice's
     /// (`InvoiceTaxStamp.issuedSettings`, #3120); only the tax keys cross.
-    func taxSplit(_ amount: Double, settings: [String: JSONValue]? = nil) async -> TaxSplit? {
+    /// `digits`: the JOB's (`InvoiceTaxStamp.orderDigits`, #3122) — a
+    /// three-digit job is split to the fils even under today's settings,
+    /// which never carry digits of their own (`profileForOrder`). Nil: the
+    /// profile's own, as before.
+    func taxSplit(_ amount: Double, settings: [String: JSONValue]? = nil, digits: Int? = nil) async -> TaxSplit? {
         guard let engine, let dict = settings ?? { if case .object(let d) = settingsValue { return d } else { return nil } }()
         else { return nil }
-        guard let profile = try? await engine.taxProfile(settings: dict), profile.isRegistered else { return nil }
+        guard var profile = try? await engine.taxProfile(settings: dict), profile.isRegistered else { return nil }
+        if let digits, (digits == 3) != (profile.digits == 3) {
+            profile = TaxProfile(name: profile.name, mode: profile.mode, registration: profile.registration,
+                                 rates: profile.rates, digits: digits == 3 ? 3 : nil)
+        }
         return try? await engine.computeTax(amount, profile: profile)
     }
 }

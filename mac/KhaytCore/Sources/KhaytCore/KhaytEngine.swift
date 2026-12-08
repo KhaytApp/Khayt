@@ -9929,8 +9929,12 @@ public actor KhaytEngine {
     }
 
     /// The most a new credit note can be for — the price less earlier credit.
-    public func creditRoom(_ order: JSONValue) throws -> Double {
-        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0)", [order], as: Double.self)
+    ///
+    /// At the job's digits (#3122): three for a job worked to the fils
+    /// (`orderDigits`), else two, the default when none is given.
+    public func creditRoom(_ order: JSONValue, digits: Int? = nil) throws -> Double {
+        try runtime.call2("KhaytInvoiceReversal.creditRoom(ARG0, ARG1 == null ? undefined : ARG1)",
+                          [order, digits.map { .number(Double($0)) } ?? .null], as: Double.self)
     }
 
     /// Issue a credit note — `lib/invoice-reversal.js creditNote` — with the
@@ -9954,6 +9958,10 @@ public actor KhaytEngine {
                            counter: [String: JSONValue] = [:], year: Int? = nil,
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
                            digits: Int? = nil, stampInvoice: Bool = false) throws -> CreditIssued {
+        // #3119/#3122: `tax` is the tax the INVOICE was issued with (its
+        // issued settings' profile, whose `digits` are the job's); the note's
+        // VAT is split in it and stamped (`note.vat`). `digits` is the job's,
+        // for a note issued without a tax. Neither given: as before, at two.
         let kept: JSONValue = issued.map { .object($0.mapValues { .string($0) }) } ?? .null
         return try runtime.call2(
             "(function (o, s, lang, kept, c, year, book) { var R = KhaytInvoiceReversal, issued = null, number = null;"
@@ -9962,10 +9970,11 @@ public actor KhaytEngine {
           + "   issued.titleKey = R.creditNoteTitleKey(o, s);"
           + "   issued.secondLang = R.creditNoteSecondLanguage(s, lang);"
           + "   if (typeof o.date === 'string' && o.date) issued.invoiceDate = o.date; }"
-          + " if (year && Number(R.creditRoom(o)) >= 0.01) number = R.allocateCreditNoteNumber(c, year, book);"
+          + " var tax = ARG11 || null, d = tax ? (tax.digits === 3 ? 3 : 2) : (ARG12 === 3 ? 3 : 2);"
+          + " if (year && Number(R.creditRoom(o, d)) >= 1 / Math.pow(10, d)) number = R.allocateCreditNoteNumber(c, year, book);"
           + " var opts = { amount: ARG1, reason: ARG2, now: ARG3, id: ARG4, issued: issued };"
           + " if (number) opts.number = number;"
-          + " if (ARG11) opts.tax = ARG11; if (ARG12 != null) opts.digits = ARG12;"
+          + " if (tax) opts.tax = tax; if (ARG12 != null) opts.digits = ARG12;"
           + " var r = R.creditNote(o, opts);"
           // An invoice from before stamps is stamped once its first note is
           // issued (lib/invoice-document.js stampInvoiceTax; held, not
@@ -9985,7 +9994,7 @@ public actor KhaytEngine {
     }
 
     /// A Codable value as the bridge's JSON.
-    private static func json<T: Encodable>(_ value: T) throws -> JSONValue {
+    static func json<T: Encodable>(_ value: T) throws -> JSONValue {
         try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
     }
 
@@ -18104,8 +18113,20 @@ private let INVOICE_SCRIPT = """
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  // At the JOB's digits (#3136 review): lib/tax.js formatAt at orderDigits —
+  // three for a fils job (its stamp's, else its frozen moneyDigits), two
+  // otherwise — as the desktop's invoiceHtml prints every figure.
+  var T = globalThis.KhaytTax;
+  // A proforma is not issued: the job's own digits (liveProfileForOrder), as
+  // its milestone split is worked and as the desktop prints it (#3136
+  // re-review); an issued invoice its stamp's (orderDigits).
+  var jobDigits = !T ? 2
+    : (money && money.proforma && typeof T.liveProfileForOrder === 'function')
+      ? T.taxDigits(T.liveProfileForOrder(order, settings))
+      : (typeof T.orderDigits === 'function' ? T.orderDigits(order, settings) : 2);
   function money2(n) {
     var v = +n;
+    if (T && typeof T.formatAt === 'function') return T.formatAt(isFinite(v) ? v : 0, jobDigits);
     return (isFinite(v) ? v : 0).toFixed(2);
   }
 
@@ -18211,7 +18232,12 @@ private let SHOP_PAPER_SCRIPT = """
   // mark, on the side its currency writes it, joined by a narrow space.
   function fmtPrice(n) {
     var cur = currencies[settings.currency] || currencies.SAR || { symbol: settings.currency || '', pos: 'after' };
-    var num = (Math.round((+n || 0) * 100) / 100).toFixed(2);
+    // At the shop currency's digits (#3136 review): three for a dinar shop,
+    // as the desktop's statement prints its balance (lib/tax.js formatAt).
+    var Tx = globalThis.KhaytTax;
+    var num = Tx && typeof Tx.formatAt === 'function'
+      ? Tx.formatAt(+n || 0, Tx.currencyDigits(settings.currency))
+      : (Math.round((+n || 0) * 100) / 100).toFixed(2);
     return cur.pos === 'before' ? cur.symbol + '\\u202f' + num : num + '\\u202f' + cur.symbol;
   }
   var ctx = {
@@ -18301,13 +18327,17 @@ private let CREDIT_NOTE_SCRIPT = """
     t: function (k, v) { return say(language, k, v); },
     i18n: { current: language, tIn: function (l, k, v) { return say(l, k, v); } },
     escapeHtml: esc,
-    // At the digits the figures were worked out at when the host says (#3122
-    // brings a currency's own); two, as every paper is today, otherwise.
+    // At the digits the figures were worked out at when the host says
+    // (#3122); else the job's (#3136 review: lib/tax.js formatAt at
+    // orderDigits, as the invoice it reverses prints); two when neither.
     fmtMoney: function (n) {
-      var v = +n;
+      var v = +n, T = globalThis.KhaytTax;
       v = isFinite(v) ? v : 0;
       if (typeof x.digits === 'number' && x.digits >= 0 && x.digits <= 4) {
         return KhaytInvoiceReversal.roundAt(v, x.digits).toFixed(x.digits);
+      }
+      if (T && typeof T.formatAt === 'function' && typeof T.orderDigits === 'function') {
+        return T.formatAt(v, T.orderDigits(order, settings));
       }
       return v.toFixed(2);
     },

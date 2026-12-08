@@ -90,6 +90,7 @@ test('D: the presets; Statement asks for the range first and prints with it', ()
   const inv = read('renderer/invoicing.js');
   const fn = inv.slice(inv.indexOf('function generateClientStatement'), inv.indexOf('function openStatementRange'));
   assert.match(fn, /if \(!range\) \{ openStatementRange\(c\); return; \}/);
-  assert.match(fn, /clientStatementHtml\(c, printLog, Object\.assign\(shopDocumentContext\(null\), \{ range \}\)\)/);
+  // With the range (and, #3136, the shop currency's digits).
+  assert.match(fn, /clientStatementHtml\(c, printLog, Object\.assign\(shopDocumentContext\(null\), \{ range, fmtPrice: stPrice \}\)\)/);
   assert.match(inv, /if \(from && to && from > to\) \{ toast\(t\('cl\.stmt_bad_range'\), 'warning'\); return false; \}/);
 });

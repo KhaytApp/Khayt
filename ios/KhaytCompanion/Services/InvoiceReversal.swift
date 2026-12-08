@@ -137,7 +137,7 @@ extension BookWriter {
                 guard InvoiceReversalState.hasInvoice(o) else { throw CreditChanged.noInvoice }
             }
             if let seenRoom {
-                let room = try await engine.creditRoom(order)
+                let room = try await engine.creditRoom(order, digits: Self.digits(order))
                 if abs(room - seenRoom) > 0.005 { throw CreditChanged.room(room) }
             }
             // Numbered as the desktop and the Mac number it (#3075, #3086):
@@ -171,7 +171,11 @@ extension BookWriter {
             // unstamped invoice reads today's, and only real ones.
             var tax: TaxProfile?
             if let context, context.fromStamp || BookReader.settingsLoaded(live) {
-                tax = try await engine.taxProfile(settings: context.settings)
+                let t = try await engine.taxProfile(settings: context.settings)
+                // At the job's digits (#3122), as its invoice is drawn: a
+                // dinar job's note is split and stamped to the fils.
+                tax = TaxProfile(name: t.name, mode: t.mode, registration: t.registration, rates: t.rates,
+                                 digits: t.digits ?? (Self.digits(order) == 3 ? 3 : nil))
             }
             // A note issued without a tax keeps no seller VAT number or
             // address: its paper is the total alone, and stays so.
@@ -181,6 +185,7 @@ extension BookWriter {
                                                   id: Self.creditNoteId(now), issued: snapshot,
                                                   settings: live, language: language, counter: counter,
                                                   year: Self.bookYear(now), book: orders, tax: tax,
+                                                  digits: Self.digits(order),
                                                   stampInvoice: true)
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
             // Whether the paper was issued with its ZATCA QR, kept on the
@@ -243,6 +248,12 @@ extension BookWriter {
     }
 
 
+    /// The job's money digits (#3122): three for a job worked to the fils.
+    nonisolated static func digits(_ order: JSONValue) -> Int {
+        if case .object(let o) = order { return BookReader.orderDigits(o) }
+        return 2
+    }
+
     /// The book's year for a note issued now: the shop's day, as every
     /// other date the phone writes.
     nonisolated static func bookYear(_ now: Date = Date()) -> Int { Int(BookWriter.localDay(now).prefix(4)) ?? 1970 }
@@ -301,7 +312,7 @@ extension BookReader {
     /// rule's room for another credit note. Nil when the job is not in the book.
     func reversalState(orderId: String) async throws -> InvoiceReversalState? {
         guard let row = Self.orderRow(try wholeBook(), orderId), case .object(let order) = row else { return nil }
-        let room = (try? await sharedEngine().creditRoom(row)) ?? 0
+        let room = (try? await sharedEngine().creditRoom(row, digits: BookWriter.digits(row))) ?? 0
         return InvoiceReversalState.read(order, room: room)
     }
 
@@ -346,7 +357,7 @@ extension BookReader {
             order: row, note: note, settings: c.settings, language: language,
             shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
             clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
-            tax: c.tax, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
+            tax: c.tax, digits: BookWriter.digits(row), vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
             return .refused(.failed)
         }
         if doc.html.contains(CreditNotePrint.qrMarker) {

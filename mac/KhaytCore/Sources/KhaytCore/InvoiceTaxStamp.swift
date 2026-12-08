@@ -33,6 +33,35 @@ public enum InvoiceTaxStamp {
 
     /// The stamped tax profile — `{ name, mode, registration, rates }` — or
     /// nil when the stamp is absent or not usable. `KhaytTax.issuedProfile`.
+    /// The digits ONE job's money is worked to (#3122) — `lib/tax.js`
+    /// `orderDigits`: its invoice stamp's when the stamp is usable (3 when it
+    /// says so, else 2 — a stamp issued before #3122 stays at two), otherwise
+    /// the job's own frozen `moneyDigits` (exactly 3, else 2). Never today's
+    /// currency: what was priced, issued or paid never moves.
+    public static func orderDigits(_ order: JSONValue?) -> Int {
+        guard case .object(let o)? = order else { return 2 }
+        if case .object(let p)? = issuedProfile(o["invoiceTax"]) { return p["digits"] == .number(3) ? 3 : 2 }
+        return o["moneyDigits"] == .number(3) ? 3 : 2
+    }
+
+    /// A job's digits read as NOT issued — `lib/tax.js liveProfileForOrder`:
+    /// its own frozen `moneyDigits` (exactly 3, else 2), never its stamp. For a
+    /// proforma, which is not an issued invoice, so the Mac and the desktop
+    /// agree even on a job that also carries a stamp.
+    public static func liveDigits(_ order: JSONValue?) -> Int {
+        guard case .object(let o)? = order else { return 2 }
+        return o["moneyDigits"] == .number(3) ? 3 : 2
+    }
+
+    /// The tax a job's invoice was ISSUED with, as the `TaxProfile` the
+    /// engine's credit-note wrapper takes (#3119/#3122): its stamp's profile,
+    /// digits included, read natively. Nil when the job has no usable stamp.
+    public static func issuedTaxProfile(_ order: JSONValue?) -> TaxProfile? {
+        guard case .object(let o)? = order, let profile = issuedProfile(o["invoiceTax"]),
+              let data = try? JSONEncoder().encode(profile) else { return nil }
+        return try? JSONDecoder().decode(TaxProfile.self, from: data)
+    }
+
     public static func issuedProfile(_ stamp: JSONValue?) -> JSONValue? {
         guard let p = profile(stamp) else { return nil }
         return .object(p)
@@ -90,12 +119,17 @@ public enum InvoiceTaxStamp {
         }
         if sum > 100 { return nil }
         let name = cut(st["name"].flatMap { $0 == .null ? nil : JSSemantics.text($0) } ?? "Tax", 60)
-        return [
+        var profile: [String: JSONValue] = [
             "name": .string(name.isEmpty ? "Tax" : name),
             "mode": .string(mode),
             "registration": .string(cut(nullable(st["registration"]), 60)),
             "rates": .array(normalizeRates(rates).map(JSONValue.object)),
         ]
+        // THE STAMP'S DIGITS (#3122): kept only when exactly the number 3 —
+        // `stamp.digits === 3` in lib/tax.js issuedProfile. Anything else, or
+        // no key, was issued at two, and the profile then has no `digits`.
+        if case .number(let digits)? = st["digits"], digits == 3 { profile["digits"] = .number(3) }
+        return profile
     }
 
     /// `String(x == null ? '' : x)`.

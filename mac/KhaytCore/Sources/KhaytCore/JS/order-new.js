@@ -760,6 +760,15 @@
     // (lib/part-ids.js says why that broke editing it).
     const PI = sibling('KhaytPartIds', './part-ids.js');
     if (PI && typeof PI.assignOrder === 'function') PI.assignOrder({ id, parts });
+    // The digits this job's money is worked to, FROZEN now from its own currency — the shop's when the
+    // job is in it (`currency` is then left unset) — (#3122, lib/tax.js
+    // liveProfileForOrder): three for a three-digit currency, carried on the job so every computer reads
+    // the same and a later settings change cannot flip a job already quoted, paid or sent.
+    const TX = sibling('KhaytTax', './tax.js');
+    // Both the job's currency AND the shop's: the VAT return and the P&L work the job in the shop's
+    // currency, so a Kuwaiti dinar job on a riyal shop stays at two, as everything it reaches does.
+    const threeDigits = !!(TX && typeof TX.currencyDigits === 'function'
+      && TX.currencyDigits(cur.currency || settings.currency) === 3 && TX.currencyDigits(settings.currency) === 3);
 
     const created = {
       id,
@@ -772,6 +781,7 @@
       clientId: i.clientId || null,
       productId: i.productId || null,
       currency: cur.currency,
+      ...(threeDigits ? { moneyDigits: 3 } : {}),
       // The rate the price was converted at (shop currency per one unit of
       // `currency`), kept so a document that must state the amount in the
       // shop's currency — the ZATCA QR's total and VAT are riyals

@@ -325,6 +325,9 @@ function stampInvoiceTax(order, settings) {
     return order;
   }
   const st = invoiceTaxOf(settings);
+  // The job's own digits, as frozen on it (#3122: `moneyDigits`, lib/tax.js liveProfileForOrder), so
+  // the issued invoice is billed, owed, reported and reprinted at them on every computer.
+  if (st && order.moneyDigits === 3) st.digits = 3;
   if (st) {
     order.invoiceTax = st;
     if (order.invoiceTaxHeld) delete order.invoiceTaxHeld;
@@ -447,6 +450,8 @@ function issuedSettings(order, settings) {
   Object.assign(out, st.seller);
   out.vat = st.vatNumber;
   out.tax = { name: st.name, mode: st.mode, registration: st.registration, rates: st.rates };
+  // Its digits (#3122), read by lib/tax.js profileFromSettings: a three-digit invoice reprints at three.
+  if (st.digits === 3) out.tax.digits = 3;
   return out;
 }
 
@@ -602,10 +607,13 @@ function hoursForPrint(hours) {
  */
 function invoiceSummary(order, profile) {
   const o = order || {};
-  const r2 = (n) => Math.round(((+n || 0) + Number.EPSILON) * 100) / 100;
+  const p = profile || {};
+  // At the profile's digits (#3136, the iPhone lane's find): a fils job's Subtotal row is 12.345, not
+  // 12.350; two, exactly as before, for every other.
+  const unit = p.digits === 3 ? 1000 : 100;
+  const r2 = (n) => Math.round(((+n || 0) + Number.EPSILON) * unit) / unit;
   const price = +o.price || 0;
   const T = (typeof globalThis !== 'undefined') ? globalThis.KhaytTax : undefined;
-  const p = profile || {};
   const tax = (T && typeof T.computeTax === 'function')
     ? T.computeTax(price, p)
     : { subtotal: r2(price), taxTotal: 0, total: r2(price) };
@@ -889,7 +897,11 @@ function invoiceHtml(order, ctx) {
     // which is in the job's tax mode, inclusive or exclusive, like its price.
     const T = global.KhaytTax;
     if (T && typeof T.computeTax === 'function' && typeof T.profileFromSettings === 'function') {
-      return T.computeTax(msAmount, T.profileFromSettings(settings || {}));
+      // At the job's own digits (#3136 re-review: a fils job's milestone was split to the cent while the
+      // page printed at three, so its rows did not add up to its total). A milestone is a proforma: the
+      // job's live tax at its frozen digits (lib/tax.js liveProfileForOrder), as the desktop's pay QR.
+      const prof = typeof T.liveProfileForOrder === 'function' ? T.liveProfileForOrder(order, settings || {}) : T.profileFromSettings(settings || {});
+      return T.computeTax(msAmount, prof);
     }
     return { subtotal: msAmount, taxTotal: 0, total: msAmount };
   })();

@@ -71,7 +71,14 @@ function generateClientStatement(clientId, range) {
   // dated ledger in the shop's BASE currency opening on the balance brought forward.
   if (!range) { openStatementRange(c); return; }
   const area = $('#invoice-print-area');
-  area.innerHTML = KhaytShopDocuments.clientStatementHtml(c, printLog, Object.assign(shopDocumentContext(null), { range }));
+  // Printed at the shop currency's digits (#3136 review): a dinar shop's statement to the fils.
+  const stDigits = KhaytTax.currencyDigits(settings.currency);
+  const stPrice = stDigits === 3 ? (n) => {
+    const cur = CURRENCIES[settings.currency] || CURRENCIES.SAR;
+    const amt = KhaytTax.formatAt(n, 3);
+    return cur.pos === 'before' ? `${cur.symbol}\u202f${amt}` : `${amt}\u202f${cur.symbol}`;
+  } : fmtPrice;
+  area.innerHTML = KhaytShopDocuments.clientStatementHtml(c, printLog, Object.assign(shopDocumentContext(null), { range, fmtPrice: stPrice }));
   setTimeout(() => window.print(), 80);
 }
 
@@ -763,6 +770,9 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // includes the tax or the tax is added to it is now the shop's setting rather
   // than an assumption baked into this line.
   const _taxProfile = KhaytTax.profileFromSettings(S);
+  // At the JOB's digits (#3122, lib/tax.js orderDigits): its stamp's, or the ones frozen on it when it
+  // was created; two for every job from before. A proforma is the job's live tax at the same digits.
+  if ((proforma ? (order.moneyDigits === 3 ? 3 : 2) : KhaytTax.orderDigits(order, S)) === 3) _taxProfile.digits = 3;
   const _tax      = KhaytTax.computeTax(price, _taxProfile);
   const rate      = _taxProfile.rates.reduce((sum, r) => sum + r.percent, 0);
   const vatAmt    = _tax.taxTotal;
@@ -771,9 +781,11 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // this changes nothing. Under EXCLUSIVE pricing they are not: order.price is
   // the pre-tax figure and the customer owes tax on top of it, so printing
   // price here would invoice a US shop for less than it is charging.
-  const total     = fmtMoney(_tax.total);
-  const vatAmount = fmtMoney(vatAmt);
-  const subtotal  = fmtMoney(exVat);
+  // At the job's digits (#3136 review): the paper says what is owed, to the fils on a job worked to them.
+  const fmtJob    = jobMoneyFmt(order, S, proforma);
+  const total     = fmtJob(_tax.total);
+  const vatAmount = fmtJob(vatAmt);
+  const subtotal  = fmtJob(exVat);
   // Reconciling summary (VAT-inclusive, matching the line-items table which is
   // also VAT-inclusive): Subtotal(items) + Rush + Shipping == Total, with VAT
   // shown as "included". order.price already bundles shipping+rush+extras
@@ -782,7 +794,7 @@ async function renderInvoiceForOrder(order, opts = {}) {
   // The items row: price less rush and shipping, before any discount. The rule
   // is lib/invoice-document.js invoiceSummary, so the Mac's invoice prints the
   // same Subtotal (it printed the whole price there).
-  const subtotalShown = fmtMoney(KhaytInvoiceDocument.invoiceSummary(order, _taxProfile).itemsSubtotal);
+  const subtotalShown = fmtJob(KhaytInvoiceDocument.invoiceSummary(order, _taxProfile).itemsSubtotal);
   let qrSvg = '';
   // Why there is no QR, when there is none. An empty box on a tax invoice needs
   // to say what is missing, and the shop needs telling before it hands the
@@ -854,9 +866,9 @@ async function renderInvoiceForOrder(order, opts = {}) {
     const beneName = sellerName() || '';
     // A milestone asks for its own part, tax worked out on it the way the
     // document prints it — not the whole job's price.
-    const payAmt = (milestone
+    const payAmt = fmtJob(milestone
       ? KhaytTax.computeTax(+milestone.amount || 0, _taxProfile).total
-      : price).toFixed(2);
+      : price);
     const payRef = proforma ? String(order.id) : invoiceDocNumber(order);
     // Structured format: BeneficiaryName\nIBAN\nAmount\nRef
     const payText = `${beneName}\n${iban}\n${payAmt}\n${payRef}`;
@@ -1215,12 +1227,12 @@ function openCreditNoteModal(orderId) {
 }
 
 /**
- * The digits a credit note's amounts are kept and printed at: two, as the invoice, what is owed, the
- * VAT return and the journal all are today (#3132 review). A currency's own third digit comes with them
- * all at once (#3122), never on the note alone, or the note disagrees with its own invoice.
+ * The digits a credit note's amounts are kept and printed at: the JOB's (#3122, lib/tax.js
+ * orderDigits), the same as its invoice, what is owed, the VAT return and the journal: three for a job
+ * frozen at three, two for every other and every job from before.
  */
-function creditNoteDigits() {
-  return 2;
+function creditNoteDigits(order) {
+  return KhaytTax.orderDigits(order, settings);
 }
 
 async function generateCreditNote(order, creditAmount, reason) {
@@ -1242,6 +1254,7 @@ async function generateCreditNote(order, creditAmount, reason) {
   const S = InvoiceDocument().issuedSettings(order, settings);
   const taxProfile = KhaytTax.profileFromSettings(S);
   const digits = creditNoteDigits(order);
+  if (digits === 3) taxProfile.digits = 3;
   const sellerField = (base) => (typeof KhaytContentLanguages !== 'undefined'
     ? KhaytContentLanguages.read(S, base, i18n.current, S) : (S[base + 'En'] || S[base + 'Ar'] || ''));
   // AS ISSUED (lib/invoice-reversal.js `issued`): what this paper says about whom and what is kept
@@ -1356,6 +1369,16 @@ async function generateMilestoneInvoice(orderId, milestone) {
  * What stays is the element, and the one thing a string cannot do: rewriting
  * the digits of laid-out elements when a shop reads Arabic-Indic numerals.
  */
+/**
+ * How a paper for THIS job writes money (#3136 review): at the job's digits (lib/tax.js orderDigits:
+ * its stamp's, else its frozen `moneyDigits`), three for a job worked to the fils, else this window's
+ * fmtMoney exactly. A proforma is the job's live tax: its frozen digits.
+ */
+function jobMoneyFmt(order, s, proforma) {
+  const d = proforma ? (order && order.moneyDigits === 3 ? 3 : 2) : KhaytTax.orderDigits(order, s || settings);
+  return d === 3 ? (n) => KhaytTax.formatAt(n, 3) : fmtMoney;
+}
+
 function renderInvoice(order, money) {
   const area = $('#invoice-print-area');
   if (!area) return;
@@ -1365,7 +1388,8 @@ function renderInvoice(order, money) {
   const docSettings = (money && money.settings) || settings;
   const docShopField = (money && typeof money.shopField === 'function') ? money.shopField : shopField;
   const out = D.invoiceHtml(order, Object.assign({}, money, {
-    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney,
+    // Every figure on the paper at the job's digits (#3136 review).
+    settings: docSettings, clients, CURRENCIES, i18n, t, escapeHtml, fmtMoney: jobMoneyFmt(order, docSettings, !!(money && money.proforma)),
     // Neither the printed date nor the contact line under the bill-to name is
     // passed in: both are the document's own rules now, so this window and the
     // Mac app print the same invoice. `formatPrintDate` below is still the way
