@@ -4429,6 +4429,14 @@ final class KhaytAPIClient: ObservableObject {
         // Not even to check it: after a move nobody proved, the address may
         // not be the Mac at all (security review of #3104, item 1).
         if settings.pairsByNumberOnly { return .retired }
+        // Proved again right before the PIN goes (#3149 Fable, follow-up):
+        // the sheet's proof came before the owner typed, and the address may
+        // have changed hands since. A pinned key that is not proved here gets
+        // no PIN.
+        let pinned = settings.macIdentityKey
+        if !pinned.isEmpty, !(await proves(host: settings.host, port: settings.port, key: pinned)) {
+            throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
+        }
         // A new PIN lets the old enrolment and pinned key go (see
         // `ConnectionSettings.pin`), so this asks with the PIN itself — and
         // asks the Mac, not the book, which would say yes to any PIN.

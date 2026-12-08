@@ -1,0 +1,1 @@
+- iPhone: "Pair again" with the owner PIN checks once more, right before sending it, that the address is still your Mac. If it can't prove that, the PIN isn't sent.

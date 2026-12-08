@@ -312,6 +312,30 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertNotNil(key, "and the phone still talks to its Mac, signed")
     }
 
+    /// "Pair again" with a typed PIN proves the pinned key again right
+    /// before the PIN goes (#3149 Fable follow-up): an address that cannot
+    /// prove it gets no PIN, and the pinned key stays.
+    func testPairAgainProvesThePinnedKeyRightBeforeSendingThePin() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        s.macIdentityKey = StubMac.identity.publicKey.rawRepresentation.base64EncodedString()
+        let key = s.macIdentityKey
+        s.pin = ""
+        s.macIdentityKey = key
+        StubMac.proof = .forged
+        StubMac.seen = []
+        do { _ = try await api.pairAgain(pin: "12345678", name: "Test iPhone"); XCTFail("paired with an unproved address") }
+        catch {}
+        XCTAssertEqual(StubMac.seen.map(\.path), ["/api/proof"], "only the proof was asked")
+        XCTAssertTrue(StubMac.seen.allSatisfy { $0.pin == nil }, "no PIN went out")
+        XCTAssertEqual(s.macIdentityKey, key, "the pinned key stays")
+        XCTAssertEqual(s.pin, "", "the typed PIN was not kept")
+
+        StubMac.proof = .genuine
+        let again = try await api.pairAgain(pin: "12345678", name: "Test iPhone")
+        XCTAssertEqual(again, .enrolled, "the proved Mac pairs")
+    }
+
     func testAProvenMacThatForgotThePhoneAsksThePersonNeverSendsThePin() async throws {
         let s = pairedSettings()
         let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
