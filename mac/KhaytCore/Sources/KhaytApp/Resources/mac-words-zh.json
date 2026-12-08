@@ -1693,6 +1693,7 @@
  "mac.move_folder": "移到…",
  "mac.move_gone": "该订单已不在账本中。",
  "mac.bnpl_settled": "这笔付款已在本机或另一台电脑上处理过。未做任何更改。",
+ "mac.bnpl_apply_over_owed": "未应用：金额超过此订单的欠款。未做任何更改。",
  "mac.bnpl_apply_refused": "未应用：这会减少此订单显示的已付金额。未做任何更改。",
  "mac.move_group_into_itself": "无法将“{name}”移到其自身内部。",
  "mac.move_groups_already": "{name} 已在那里。",

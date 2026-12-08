@@ -294,7 +294,7 @@ final class Shop {
                 var item = DashboardFacts.Item(severity: "warn", kind: "bnpl_unapplied", id: job.id, name: job.project)
                 item.variant = words.callIt("dash.attn_bnpl", [
                     "name": .string(job.project.isEmpty ? job.reference : job.project), "service": .string(l.service),
-                    "amount": .string(Money.text(l.amount, job.currency))])
+                    "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency)))])
                 return item
             }
         }

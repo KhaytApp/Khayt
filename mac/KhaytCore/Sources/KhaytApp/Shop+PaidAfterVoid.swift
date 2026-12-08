@@ -195,6 +195,13 @@ extension Shop {
     /// 22, 23, 28 pin that).
     nonisolated static let overpaidWrites = false
 
+    /// The part of `overpaidWrites` that is on now (#3160 review, Dev Hub
+    /// option A): a portal payment ABOVE the bill in the job's own currency
+    /// (or naming none) keeps the excess as owed back instead of capping it at
+    /// the bill, as a Tabby/Tamara payment does. A payment in another currency
+    /// is decided as before; it waits for the whole flag (#90).
+    nonisolated static let portalOverpaidSameCurrency = true
+
     /// "Dismiss: I'll handle it in Moyasar" (#3055, Figma p38 B2): the owner
     /// takes a portal payment in another currency out of Khayt's hands. Its
     /// note is stamped `dismissedAt` (native `PortalMismatches.dismiss`);

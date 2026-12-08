@@ -383,7 +383,8 @@ extension Shop {
             peek = try await engine.portalRecordPayment(
                 items: items, pubToken: token, order: .object(raw), today: Self.localDay(),
                 settings: settingsDict, clients: clientRows, another: another,
-                orders: orderRows, overpaidWrites: Self.overpaidWrites)
+                orders: orderRows, overpaidWrites: Self.overpaidWrites,
+                overpaidSameCurrency: Self.portalOverpaidSameCurrency)
         } catch {
             if !quiet { moveProblem = self.said(error) }
             return PortalDepositDone(outcome: nil)
@@ -412,7 +413,8 @@ extension Shop {
             let done = try await engine.portalRecordPayment(
                 items: items, pubToken: token, order: order, today: Self.localDay(),
                 settings: settings, clients: clients, another: another,
-                orders: Self.rows(root, "printLog"), overpaidWrites: Self.overpaidWrites)
+                orders: Self.rows(root, "printLog"), overpaidWrites: Self.overpaidWrites,
+                overpaidSameCurrency: Self.portalOverpaidSameCurrency)
             result = done
             // Decided again INSIDE the write, on the book as it is on disk: a
             // payment typed in a moment ago makes the timer's look `matched`,

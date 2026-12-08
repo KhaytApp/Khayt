@@ -1693,6 +1693,7 @@
  "mac.move_folder": "移動先…",
  "mac.move_gone": "そのジョブは、もう帳簿にありません。",
  "mac.bnpl_settled": "この支払いは、このMacまたは別のコンピュータで処理済みです。変更はありません。",
+ "mac.bnpl_apply_over_owed": "適用されませんでした：このジョブの未払い額を超えています。変更はありません。",
  "mac.bnpl_apply_refused": "適用されませんでした：このジョブの支払済み額が減ってしまいます。変更はありません。",
  "mac.move_group_into_itself": "「{name}」を自分自身の中へ移動することはできません。",
  "mac.move_groups_already": "{name} はすでにそこにあります。",

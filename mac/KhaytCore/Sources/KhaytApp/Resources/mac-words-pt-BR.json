@@ -1693,6 +1693,7 @@
  "mac.move_folder": "Mover para…",
  "mac.move_gone": "Esse trabalho não está mais no livro.",
  "mac.bnpl_settled": "Este pagamento já foi resolvido, aqui ou em outro computador. Nada mudou.",
+ "mac.bnpl_apply_over_owed": "Não aplicado: é mais do que este trabalho deve. Nada mudou.",
  "mac.bnpl_apply_refused": "Não aplicado: reduziria o valor pago deste trabalho. Nada mudou.",
  "mac.move_group_into_itself": "“{name}” não pode ser movido para dentro de si mesmo.",
  "mac.move_groups_already": "{name} já está lá.",
