@@ -1,0 +1,1 @@
+- iPhone: a manager recording money received on a three-digit-currency job (for example a dinar job) now sends it to the fils, so a payment of 10.342 no longer arrives as 10.34 and leaves 0.002 owing that can't be paid.

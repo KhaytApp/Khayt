@@ -2947,13 +2947,30 @@ final class KhaytAPIClient: ObservableObject {
         await deliverPending()
     }
 
+    /// A received amount at the job's money digits (2, or 3 for a job frozen
+    /// at a three-digit currency).
+    nonisolated static func receivedAmount(_ amount: Double, digits: Int) -> Double {
+        let unit = pow(10.0, Double(digits == 3 ? 3 : 2))
+        return (amount * unit).rounded() / unit
+    }
+
+    /// The job's row in this phone's book, if it has one.
+    private func jobRow(_ orderId: String) -> JSONValue? {
+        guard case .array(let rows)? = try? book?.read()["printLog"] else { return nil }
+        return rows.first { if case .object(let o) = $0, o["id"] == .string(orderId) { return true }; return false }
+    }
+
     /// A manager's payment: `POST /api/orders/:id/payment {amount, method}`,
     /// the money received NOW, added on the Mac to what its live book holds
     /// (#2941 D2). Never a total worked out from this phone's copy: two
     /// phones holding stale copies would each overwrite the other's.
     func recordPaymentReceived(orderId: String, amount: Double, method: String,
                                currency: String? = nil) async throws {
-        let cents = (amount * 100).rounded() / 100
+        // At the JOB's digits, as the Mac's route rounds it (lib/lan-rest.js,
+        // order-money.js moneyDigitsOf): a dinar job owed 10.342 is sent
+        // 10.342, never 10.34 with a fils left owing that no payment can
+        // then add (it rounds to nothing and is refused positive_only).
+        let cents = Self.receivedAmount(amount, digits: InvoiceTaxStamp.liveDigits(jobRow(orderId)))
         guard cents > 0 else { throw KhaytAPIError.server(L10n.tr("pay.positive_only")) }
         // What this phone saw paid before it sent: "Check" reads a landing by it.
         let paidBefore = await paymentState(orderId: orderId)?.paid ?? 0

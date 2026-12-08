@@ -16,6 +16,16 @@ final class ThreeDigitPaperTests: XCTestCase {
         return o
     }
 
+    /// A manager's received amount is sent at the job's digits (#3136 review),
+    /// as the Mac's route rounds it: a dinar job's 10.342 is never 10.34.
+    func testAManagersPaymentIsSentAtTheJobsDigits() {
+        XCTAssertEqual(InvoiceTaxStamp.liveDigits(.object(bhdJob())), 3)
+        XCTAssertEqual(KhaytAPIClient.receivedAmount(10.342, digits: 3), 10.342, accuracy: 1e-9)
+        XCTAssertEqual(KhaytAPIClient.receivedAmount(0.002, digits: 3), 0.002, accuracy: 1e-9, "a fils left is payable")
+        XCTAssertEqual(KhaytAPIClient.receivedAmount(10.342, digits: 2), 10.34, accuracy: 1e-9)
+        XCTAssertEqual(KhaytAPIClient.receivedAmount(10.342, digits: 0), 10.34, accuracy: 1e-9, "two unless three")
+    }
+
     func testTheJobsDigits() {
         XCTAssertEqual(BookReader.orderDigits(bhdJob()), 3)
         XCTAssertEqual(BookReader.orderDigits(["moneyDigits": .number(2)]), 2)
