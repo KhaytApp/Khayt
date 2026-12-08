@@ -4017,6 +4017,9 @@ extension Shop {
 
     /// The address a phone is told, while the server is up.
     var lanURL: String? {
+        #if DEBUG
+        if let pretend = Self.pretendLanURL { return pretend }
+        #endif
         guard let server = lanServer, server.running, let running = lanRunning else { return nil }
         let host = running.bindLan ? (LanServer.lanIPv4() ?? "127.0.0.1") : "127.0.0.1"
         return "http://\(host):\(server.port)/"
@@ -4025,6 +4028,13 @@ extension Shop {
     /// What the snapshot runner shows instead of asking a server that is not
     /// running there (the website's screenshots). Nil in the app, always.
     nonisolated(unsafe) static var pretendSlicerAddresses: [String]?
+
+    #if DEBUG
+    /// The help screenshots' address for "Pair a phone" (`SnapshotHelp`):
+    /// a TEST-NET documentation address (RFC 5737), never a real one. DEBUG
+    /// only, and nil except while that one slot is photographed.
+    nonisolated(unsafe) static var pretendLanURL: String?
+    #endif
 
     /// The addresses a SLICER is given, best first, while the server is on
     /// the network: this Mac's Bonjour name (`Workshop-Mac.local`), which a

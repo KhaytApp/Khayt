@@ -9957,7 +9957,7 @@ public actor KhaytEngine {
                            settings: [String: JSONValue] = [:], language: String = "en",
                            counter: [String: JSONValue] = [:], year: Int? = nil,
                            book: [JSONValue] = [], tax: TaxProfile? = nil,
-                           digits: Int? = nil) throws -> CreditIssued {
+                           digits: Int? = nil, stampInvoice: Bool = false) throws -> CreditIssued {
         // #3119/#3122: `tax` is the tax the INVOICE was issued with (its
         // issued settings' profile, whose `digits` are the job's); the note's
         // VAT is split in it and stamped (`note.vat`). `digits` is the job's,
@@ -9976,6 +9976,10 @@ public actor KhaytEngine {
           + " if (number) opts.number = number;"
           + " if (tax) opts.tax = tax; if (ARG12 != null) opts.digits = ARG12;"
           + " var r = R.creditNote(o, opts);"
+          // An invoice from before stamps is stamped once its first note is
+          // issued (lib/invoice-document.js stampInvoiceTax; held, not
+          // stamped, on lost settings; a stamped job is left as it is).
+          + " if (r.ok && ARG13) KhaytInvoiceDocument.stampInvoiceTax(o, s);"
           + " return { ok: r.ok, error: r.error || null, order: o, note: r.note || null,"
           + "   number: r.ok ? number : null,"
           + "   counter: r.ok && number ? { cnNumNext: c.cnNumNext, cnNumYear: c.cnNumYear } : null,"
@@ -9984,7 +9988,8 @@ public actor KhaytEngine {
             [order, .number(amount), .string(reason), .string(StoreWriter.iso(now)), .string(id),
              .object(ruleSettings(settings)), .string(language), kept,
              .object(counter), year.map { .number(Double($0)) } ?? .null, .array(book),
-             try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null],
+             try tax.map(Self.json) ?? .null, digits.map { .number(Double($0)) } ?? .null,
+             .bool(stampInvoice)],
             as: CreditIssued.self)
     }
 
@@ -10003,7 +10008,11 @@ public actor KhaytEngine {
     public func creditNoteHtml(order: JSONValue, note: JSONValue, settings: [String: JSONValue],
                                language: String, shopName: String, currencySymbol: String,
                                invoiceNumber: String, jobRef: String, clientName: String,
-                               clientSub: String, today: String, reprint: Bool = false) throws -> InvoiceDocument {
+                               clientSub: String, today: String, reprint: Bool = false,
+                               tax: TaxProfile? = nil, digits: Int? = nil, qr: CreditNoteQr? = nil,
+                               qrSvg: String = "", qrProblem: String? = nil,
+                               vatNumber: String = "", shopAddress: String = "",
+                               facts: CreditNoteFactsAsk? = nil) throws -> InvoiceDocument {
         ensureLocale(language)
         if case .string(let second)? = settings["invoiceSecondLang"] { ensureLocale(second) }
         // The second language a note KEPT at issue may not be today's.
@@ -10014,7 +10023,13 @@ public actor KhaytEngine {
              .object(["shopName": .string(shopName), "currencySymbol": .string(currencySymbol),
                       "invoiceNumber": .string(invoiceNumber), "jobRef": .string(jobRef),
                       "clientName": .string(clientName), "clientSub": .string(clientSub),
-                      "today": .string(today), "reprint": .bool(reprint)])],
+                      "today": .string(today), "reprint": .bool(reprint),
+                      "taxProfile": try tax.map(Self.json) ?? .null,
+                      "digits": digits.map { .number(Double($0)) } ?? .null,
+                      "qr": try qr.map(Self.json) ?? .null, "qrSvg": .string(qrSvg),
+                      "qrProblem": qrProblem.map(JSONValue.string) ?? .null,
+                      "vatNumber": .string(vatNumber), "shopAddress": .string(shopAddress),
+                      "facts": try facts.map(Self.json) ?? .null])],
             as: InvoiceDocument.self)
     }
 
@@ -18284,15 +18299,43 @@ private let CREDIT_NOTE_SCRIPT = """
   var logo = (typeof settings.bizLogo === 'string' && settings.bizLogo.indexOf('data:image/') === 0)
     ? settings.bizLogo : '';
   var dates = globalThis.KhaytPrintDate;
-  return KhaytInvoiceReversal.creditNoteHtml(order, note, {
+  var R = KhaytInvoiceReversal;
+  var tax = x.taxProfile || undefined, qr = x.qr || undefined, qrSvg = x.qrSvg || '';
+  var qrProblem = x.qrProblem || null, vatNumber = x.vatNumber || '', shopAddress = x.shopAddress || '';
+  // WHAT THE PAPER SAYS, worked out here when the host asks (#3119, `facts`),
+  // in this one crossing: whether the note carries a stamp lib reads
+  // (stampedFigures), what it reverses in the invoice's tax, and its ZATCA
+  // QR. A note without a usable stamp prints as it was given: the total
+  // alone, no seller VAT number or address, no QR. The QR's image is drawn
+  // by the host in place of the marker.
+  var facts = null, F = x.facts;
+  if (F) {
+    var st = R.stampedFigures(note && note.vat, note && note.amount);
+    var figures = R.creditNoteFigures(order, note, tax, x.digits == null ? undefined : x.digits);
+    var q = { show: false };
+    if (st && !F.noQr) {
+      q = R.creditNoteQr(order, note, { settings: F.qrSettings || settings, sellerName: F.sellerName,
+        vatNumber: F.vatNumber, figures: figures });
+    }
+    facts = { stamped: !!st, figures: figures, qr: q };
+    if (!st) { tax = undefined; vatNumber = ''; shopAddress = ''; }
+    qr = q.show ? q : undefined;
+    if (q.show && q.ok) qrSvg = '<!--khayt-cn-qr-->';
+    else if (q.show) qrProblem = (q.missing || []).map(function (k) { return say(language, k); }).join(' · ');
+  }
+  var doc = R.creditNoteHtml(order, note, {
     t: function (k, v) { return say(language, k, v); },
     i18n: { current: language, tIn: function (l, k, v) { return say(l, k, v); } },
     escapeHtml: esc,
-    // At the job's digits (#3136 review): lib/tax.js formatAt at orderDigits,
-    // as the invoice it reverses prints; two when the rule is not loaded.
+    // At the digits the figures were worked out at when the host says
+    // (#3122); else the job's (#3136 review: lib/tax.js formatAt at
+    // orderDigits, as the invoice it reverses prints); two when neither.
     fmtMoney: function (n) {
       var v = +n, T = globalThis.KhaytTax;
       v = isFinite(v) ? v : 0;
+      if (typeof x.digits === 'number' && x.digits >= 0 && x.digits <= 4) {
+        return KhaytInvoiceReversal.roundAt(v, x.digits).toFixed(x.digits);
+      }
       if (T && typeof T.formatAt === 'function' && typeof T.orderDigits === 'function') {
         return T.formatAt(v, T.orderDigits(order, settings));
       }
@@ -18306,8 +18349,15 @@ private let CREDIT_NOTE_SCRIPT = """
     clientName: x.clientName, clientSub: x.clientSub, today: x.today,
     // "Print again": a note WITHOUT a snapshot says it is reprinted from
     // current details (#2977); a first print is never marked.
-    reprint: x.reprint === true
+    reprint: x.reprint === true,
+    // #3119: what the note reverses in the invoice's tax, and its QR (drawn by the host).
+    taxProfile: tax, digits: x.digits == null ? undefined : x.digits,
+    qr: qr, qrSvg: qrSvg, qrProblem: qrProblem,
+    // The seller as the invoice names them, for a note that kept no snapshot of its own.
+    vatNumber: vatNumber, shopAddress: shopAddress
   });
+  if (facts) doc.creditNote = facts;
+  return doc;
 })()
 """
 

@@ -539,6 +539,14 @@ final class Shop {
         productRows = rows
     }
 
+    #if DEBUG
+    /// Give the calculator saved presets, for the help screenshot run only.
+    /// The book on disk is not touched, and loading any book puts them back.
+    func pretendPresets(_ rows: [JSONValue]) {
+        presetRows = rows
+    }
+    #endif
+
     /// Empty the book's jobs, customers, shelf and catalogue, for the capture
     /// run's pictures of each screen with nothing on it. The book on disk is
     /// not touched, and loading any book puts everything back.

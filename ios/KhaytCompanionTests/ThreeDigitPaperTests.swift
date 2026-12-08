@@ -159,9 +159,29 @@ final class ThreeDigitPaperTests: XCTestCase {
         XCTAssertEqual(n["amount"], .number(12.345))
         let after = try await reader.reversalState(orderId: "B-1")
         XCTAssertEqual(after?.room, 0)
-        _ = id
-        // The paper's figures at the job's digits come with #3137's creditNoteHtml
-        // digits and lib creditNoteFigures rounding an untaxed note at them.
+        guard case .paper(let doc, _) = try await reader.creditNotePaper(orderId: "B-1", noteId: id, language: "en") else {
+            return XCTFail("no paper")
+        }
+        XCTAssertTrue(doc.html.contains("12.345"), "the note's paper at the fils")
+        XCTAssertFalse(doc.html.contains("12.35"), "never rounded to two")
+    }
+    /// A note issued before stamps (no snapshot, no VAT) on a BHD job reprints
+    /// at the job's digits: the paper is the total alone, to the fils.
+    func testAnUnstampedBHDNoteReprintsAtTheFils() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "bhdold-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var job = bhdJob()
+        job["creditNotes"] = .array([.object(["id": .string("CN-old"), "amount": .number(12.345), "reason": .string("x"),
+                                              "issuedAt": .string("2026-12-01T10:00:00.000Z")])])
+        let book = CompanionBook(directory: dir)
+        try book.replace(with: ["settings": .object(["bizEn": .string("Ward"), "currency": .string("BHD")]),
+                                "printLog": .array([.object(job)]), "clients": .array([]), "wasteLog": .array([])], scope: nil)
+        guard case .paper(let doc, _) = try await BookReader(book: book).creditNotePaper(orderId: "B-1", noteId: "CN-old", language: "en") else {
+            return XCTFail("refused")
+        }
+        XCTAssertTrue(doc.html.contains("12.345"), "the old note at the fils")
+        XCTAssertFalse(doc.html.contains("12.35<") || doc.html.contains("12.35 "), "never at two")
     }
     /// A proforma's digits are the job's own, never its stamp's: a job frozen
     /// at moneyDigits 3 with a pre-#3122 stamp is invoiced at two but its
