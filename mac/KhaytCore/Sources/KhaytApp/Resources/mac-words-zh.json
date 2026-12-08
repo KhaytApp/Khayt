@@ -4639,5 +4639,7 @@
  "mac.pinph_why_after": "它们仍在发送店主 PIN。用数字重新配对每部手机即可恢复。",
  "mac.ms_remove_q": "移除“{name}”？",
  "mac.ms_remove_warn": "此期的形式发票已于 {date} 发出，客户仍可能付款。仍要移除吗？",
- "mac.ms_remove": "移除"
+ "mac.ms_remove": "移除",
+ "mac.cloud_own_server": "使用我自己的服务器",
+ "mac.cloud_own_server_note": "仅适用于自行运行 Khayt Cloud 的店铺。保持关闭即使用 cloud.khaytapp.com。"
 }

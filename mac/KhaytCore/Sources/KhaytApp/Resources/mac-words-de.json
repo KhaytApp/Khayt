@@ -4639,5 +4639,7 @@
  "mac.pinph_why_after": "Sie senden weiterhin die PIN des Inhabers. Koppeln Sie jedes per Zahl, um es zurückzuholen.",
  "mac.ms_remove_q": "„{name}“ entfernen?",
  "mac.ms_remove_warn": "Für diesen Teil wurde am {date} eine Proforma verschickt. Der Kunde zahlt sie vielleicht noch. Trotzdem entfernen?",
- "mac.ms_remove": "Entfernen"
+ "mac.ms_remove": "Entfernen",
+ "mac.cloud_own_server": "Eigenen Server verwenden",
+ "mac.cloud_own_server_note": "Nur für eine Werkstatt mit eigener Khayt Cloud. Lass es aus, um cloud.khaytapp.com zu verwenden."
 }
