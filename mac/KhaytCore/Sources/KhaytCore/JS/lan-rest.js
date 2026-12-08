@@ -1084,12 +1084,14 @@
     }
     const paid = cents(Math.max(0, Number(before.paidAmount) || 0));
     const total = cents(paid + added);
-    const due = P.cashDue(before, { settings, orders: log }).cash;
+    // With the customers (#3159 review): a customer-currency job at its own digits, its carry counted.
+    const clients = list(cur, 'clients');
+    const due = P.cashDue(before, { settings, clients, orders: log }).cash;
     if (cents(total) > cents(due) + 0.005) {
       return { status: 409, body: { error: 'More than is owed on this job.', code: 'over_balance', balance: cents(Math.max(0, due - paid)) } };
     }
     const updated = deepCopy(before);
-    const r = P.recordPayment(updated, { amount: cents(total), method, paidAt: todayOf(ctx) }, { settings, today: todayOf(ctx), orders: log }) || {};
+    const r = P.recordPayment(updated, { amount: cents(total), method, paidAt: todayOf(ctx) }, { settings, clients, today: todayOf(ctx), orders: log }) || {};
     if (r.refused) {
       return { status: 409, body: { error: 'A payment plan already recorded more than this.', code: r.refused, floor: r.floor } };
     }

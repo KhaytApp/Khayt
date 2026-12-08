@@ -1,0 +1,1 @@
+- A printer with no camera on now says so on its card when a camera answers on it — the printer's own camera list, a Snapmaker U1's camera folder, or the usual addresses — with **Turn on** and **Not now**. It looks once per launch, only reads, and nothing changes until you press Turn on. Like the Mac since #3161.
