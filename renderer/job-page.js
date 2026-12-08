@@ -433,13 +433,15 @@
    * made of money paid after a void. It never moves money or calls a payment provider; the rule is
    * lib/order-payment.js recordRefundAfterVoid, and the voided invoice is not touched.
    */
-  function openRefundAfterVoid(id) {
+  function openRefundAfterVoid(id, amount) {
     const o = (global.printLog || []).find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
     if (!mayEditInvoicing()) return;
     const owed = OP.owedBackOf(o, global.printLog || []);
     if (!(owed > 0)) return;
+    // Opened from the payment sheet's "Refund now" (item 80 B) with exactly the difference; else all owed back.
+    const prefill = typeof amount === 'number' && amount > 0 ? Math.min(amount, owed) : owed;
     // The shop's own day, never UTC's (toISOString is yesterday before 3 am in Riyadh).
     const now = new Date();
     const today = typeof global.localDateStr === 'function' ? global.localDateStr()
@@ -449,7 +451,7 @@
       title: t('pav.refund_title'),
       saveLabel: t('pav.refund_save'),
       bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.refund_note'))}</p>
-        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="${amountStep(o)}" value="${escapeHtml(String(owed))}"></label>
+        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="${amountStep(o)}" value="${escapeHtml(String(prefill))}"></label>
         <label>${escapeHtml(t('pav.refund_date'))}<input type="date" id="pavDate" value="${escapeHtml(today)}"></label>
         <label>${escapeHtml(t('pav.refund_method'))}<select id="pavMethod">${methods.map((m) => `<option value="${m}">${escapeHtml(t('pay.method.' + m))}</option>`).join('')}</select></label>`,
       onSave(modal) {
@@ -661,5 +663,5 @@
     global.saveAll = wrapped;
   }
 
-  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage });
+  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage, openRecordRefund: openRefundAfterVoid });
 })(typeof window !== 'undefined' ? window : globalThis);

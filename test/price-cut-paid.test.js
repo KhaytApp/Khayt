@@ -172,3 +172,67 @@ test('#3141 re-check: confirming or applying a Tabby/Tamara payment never lowers
     }
   }
 });
+
+test('item 80 B: with askOverCap the price-cut save is ASKED (nothing changed); without it, refused as before; a plan stays refused', () => {
+  const V = require('./fixtures/price-cut-paid-vectors.json').vectors.filter((v) => v.via === 'sheet' && !v.received);
+  let asked = 0;
+  for (const v of V) {
+    if (v.refused === 'paid_above_bill' && !v.plan) {
+      assert.ok(v.asked && v.asked.ask === 'paid_above_bill' && v.asked.unchanged === true && v.asked.excess === v.excess, v.name);
+      asked++;
+    } else {
+      assert.equal(v.asked, null, v.name);
+    }
+  }
+  assert.ok(asked >= 8, 'the asked cases are in the file');
+  assert.ok(V.some((v) => v.plan && v.refused === 'paid_above_bill' && v.asked === null && v.askedRefused === 'paid_above_bill'), 'a plan stays refused with the flag');
+});
+
+test('item 80 B: Keep as owed back / Refund now replay (resolvePaidAboveBill), the refund exactly the difference, once per key', () => {
+  const V = require('./fixtures/price-cut-paid-vectors.json').vectors.filter((v) => v.choice);
+  assert.ok(V.length >= 6);
+  for (const v of V) {
+    const job = Object.assign({ id: 'J1', paidGross: true, status: 'completed', date: '2026-12-01' }, JSON.parse(JSON.stringify(v.job)));
+    const ctx = { settings: { currency: v.currency }, orders: [job], today: '2026-12-08', overpaidWrites: true };
+    const pay = { amount: v.typed, method: 'cash', paidAt: v.paidAt, key: 'manual:sheet:' + v.typed };
+    const res = P.resolvePaidAboveBill(job, pay, v.choice, ctx);
+    assert.ok(!res.refused, v.name);
+    if (v.choice === 'refund') {
+      assert.equal(res.refund, v.answer.refund, v.name);
+      if (!v.refundCancelled) assert.ok(!P.recordRefund(job, { amount: res.refund, at: '2026-12-08', method: 'cash' }, [job], ctx).refused);
+    } else {
+      assert.equal(res.refund, undefined);
+    }
+    if (v.choiceTwice) assert.equal(P.resolvePaidAboveBill(job, pay, v.choice, ctx).repeat, true);
+    assert.equal(job.paidAmount, v.answer.paidAfter, v.name);
+    assert.equal(job.paidAt, v.answer.paidAt, v.name);
+    assert.equal(P.owedBackOf(job, [job], ctx), v.answer.owedBack, v.name);
+  }
+  // No question, no answer: a save the rule would not cut is refused here (the sheet records it as usual).
+  const plain = { id: 'J2', price: 1000, paidAmount: 500, paidGross: true, status: 'completed' };
+  assert.equal(P.resolvePaidAboveBill(plain, { amount: 800, key: 'k' }, 'keep', { settings: { currency: 'SAR' }, orders: [plain] }).refused, 'no_question');
+  assert.equal(plain.paidAmount, 500);
+  assert.equal(P.resolvePaidAboveBill(plain, { amount: 800, key: 'k' }, 'maybe', {}).refused, 'bad_choice');
+});
+
+test('item 80 B: the desktop sheet asks with two buttons (Figma 257:151) and Refund now opens the refund sheet with exactly the difference', () => {
+  const of = read('renderer/order-flows.js');
+  assert.match(of, /refuseOverCap: true, askOverCap: true,/);
+  assert.match(of, /id="_payKeepOwed"/);
+  assert.match(of, /id="_payRefundNow"/);
+  assert.match(of, /if \(out\.ask === 'paid_above_bill'\) \{/);
+  assert.match(of, /PaymentRules\(\)\.resolvePaidAboveBill\(order, \{/);
+  assert.match(of, /openRecordRefund\(order\.id, res\.refund\)/);
+  assert.match(of, /draft\.priceCutChoice = null;/, 'a new figure is asked again');
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /function openRefundAfterVoid\(id, amount\)/);
+  assert.match(jp, /const prefill = typeof amount === 'number' && amount > 0 \? Math\.min\(amount, owed\) : owed;/);
+  assert.match(jp, /openRecordRefund: openRefundAfterVoid/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
+    const L = g.KhaytLocales[l];
+    for (const k of ['pay.price_below_paid_head', 'pay.price_below_paid_sub', 'pay.price_below_keep', 'pay.price_below_refund']) {
+      assert.ok(L[k] && L[k].includes('{excess}'), `${l} ${k}`);
+    }
+  }
+});
