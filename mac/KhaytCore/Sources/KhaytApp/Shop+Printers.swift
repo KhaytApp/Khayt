@@ -981,7 +981,15 @@ extension Shop {
         guard let cam = input["webcam"] else { return out }
         if let engine,
            let clean = try? await engine.sanitizeWebcam(cam, printerApi: input["printerApi"] ?? .object([:])) {
-            out["webcam"] = clean
+            // Only the fields the sheet SENT: `sanitizeWebcam` fills in every
+            // field (a stream of "", timelapse, cloud relay), and passing those
+            // on would read as "the shop cleared them" — the shared rule then
+            // could not tell a stream the sheet never offered from one wiped.
+            if case .object(let sent) = cam, case .object(let all) = clean {
+                out["webcam"] = .object(all.filter { sent[$0.key] != nil })
+            } else {
+                out["webcam"] = clean
+            }
         } else {
             out.removeValue(forKey: "webcam")
         }
