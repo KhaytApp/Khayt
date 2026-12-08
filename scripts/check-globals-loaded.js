@@ -123,6 +123,9 @@ const KNOWN_ABSENT = {
     // are Khayt's business feature; the drain's read is guarded, so Bed Ready
     // drains its deductions and webhooks and simply sends no customer update.
     ['KhaytCustomerUpdates', 'renderer/lan-owed-drain.js'],
+    // Tabby/Tamara are Khayt's business feature (payment links); the dashboard's read of the held
+    // payments is guarded, so Bed Ready lists none (#3141).
+    ['KhaytBnplConfirm', 'renderer/dashboard.js'],
     // Credit notes (#3075/#3086): Bed Ready is hobbyist-only and issues none. Both reads are guarded:
     // the duplicate-numbers screen groups by the stored number when the module is absent, and its
     // "New number" button does nothing, so the money code is deliberately not loaded there.

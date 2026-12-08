@@ -1233,14 +1233,14 @@ struct JobMoneyCard: View {
                 markupLine
             } else if let payment {
                 let overdue = JobDue.owingIsOverdue(owed: payment.owed, due: order.dueDate)
-                line(L10n.tr("job.money.price")) { Text(Money.text(payment.billed, currency)).foregroundStyle(KhaytDesign.ink) }
+                line(L10n.tr("job.money.price")) { Text(payment.shown(payment.billed, currency)).foregroundStyle(KhaytDesign.ink) }
                 creditLines
                 line(L10n.tr("job.money.paid")) {
-                    Text(payment.paid > 0 ? "− " + Money.text(payment.paid, currency) : Money.text(0, currency))
+                    Text(payment.paid > 0 ? "− " + payment.shown(payment.paid, currency) : payment.shown(0, currency))
                         .foregroundStyle(payment.paid > 0 ? KhaytDesign.done : KhaytDesign.ink)
                 }
                 line(overdue ? L10n.tr("job.money.owing_overdue") : L10n.tr("job.money.owing")) {
-                    Text(Money.text(payment.owed, currency))
+                    Text(payment.shown(payment.owed, currency))
                         .fontWeight(.semibold)
                         .foregroundStyle(overdue ? KhaytDesign.late : KhaytDesign.ink)
                 }
