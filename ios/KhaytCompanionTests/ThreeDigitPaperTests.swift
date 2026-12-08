@@ -20,7 +20,18 @@ final class ThreeDigitPaperTests: XCTestCase {
         XCTAssertEqual(BookReader.orderDigits(bhdJob()), 3)
         XCTAssertEqual(BookReader.orderDigits(["moneyDigits": .number(2)]), 2)
         XCTAssertEqual(BookReader.orderDigits([:]), 2)
-        XCTAssertEqual(BookReader.orderDigits(["invoiceTax": .object(["digits": .number(3)])]), 3)
+        // A usable stamp decides: with digits 3, three; issued before #3122
+        // (no digits), two — even on a job frozen at moneyDigits 3, as the
+        // desktop and the Mac read it. An unusable stamp falls to moneyDigits.
+        let stamp: [String: JSONValue] = ["name": .string("VAT"), "mode": .string("inclusive"), "registration": .string("VAT No."),
+                                          "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(10)])]),
+                                          "vatNumber": .string(""), "seller": .object(["bizEn": .string("Ward")])]
+        var three = stamp; three["digits"] = .number(3)
+        XCTAssertEqual(BookReader.orderDigits(["invoiceTax": .object(three)]), 3)
+        XCTAssertEqual(BookReader.orderDigits(["invoiceTax": .object(stamp), "moneyDigits": .number(3)]), 2,
+                       "a pre-#3122 stamp stays at two")
+        XCTAssertEqual(BookReader.orderDigits(["invoiceTax": .object(["digits": .number(3)]), "moneyDigits": .number(3)]), 3,
+                       "an unusable stamp: the job's own digits")
         XCTAssertEqual(BookReader.amount(12.345, digits: 3), "12.345")
         XCTAssertEqual(BookReader.amount(12.345), "12.35", "two, as before, by default")
     }

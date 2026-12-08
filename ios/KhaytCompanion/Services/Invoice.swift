@@ -262,9 +262,11 @@ extension BookReader {
     /// The job's money digits (#3122, lib/tax.js profileForOrder, the Mac's
     /// `orderDigits`): the issued stamp's when it says 3, else 3 for a job
     /// frozen at `moneyDigits: 3`, else two.
+    /// A usable stamp decides alone: one issued before #3122 (no `digits`)
+    /// stays at two even on a `moneyDigits: 3` job, as the desktop and the
+    /// Mac read it (`InvoiceTaxStamp.orderDigits`, natively).
     nonisolated static func orderDigits(_ order: [String: JSONValue]) -> Int {
-        if case .object(let st)? = order["invoiceTax"], st["digits"] == .number(3) { return 3 }
-        return order["moneyDigits"] == .number(3) ? 3 : 2
+        InvoiceTaxStamp.orderDigits(.object(order))
     }
 
     nonisolated static func number(_ v: JSONValue?) -> Double {
