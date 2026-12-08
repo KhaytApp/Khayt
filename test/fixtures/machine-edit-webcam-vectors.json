@@ -178,6 +178,77 @@
       }
     },
     {
+      "name": "a Crowsnest pair (still on :80, stream on :8080): editing the still keeps the stream",
+      "machine": {
+        "id": "MACH-1",
+        "name": "Big U1",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.68.56",
+          "port": 7125
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.68.56/webcam/?action=snapshot",
+          "streamUrl": "http://192.168.68.56:8080/?action=stream"
+        }
+      },
+      "input": {
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.68.56/webcam2/?action=snapshot"
+        }
+      },
+      "refused": null,
+      "webcam": {
+        "enabled": true,
+        "snapshotUrl": "http://192.168.68.56/webcam2/?action=snapshot",
+        "streamUrl": "http://192.168.68.56:8080/?action=stream",
+        "streamType": "mjpeg",
+        "flipH": false,
+        "flipV": false,
+        "rotate": 0,
+        "timelapse": "snapshot",
+        "cloudRelay": false
+      }
+    },
+    {
+      "name": "an RTSP camera with no still: setting a still keeps the RTSP address",
+      "machine": {
+        "id": "MACH-1",
+        "name": "Big U1",
+        "printerApi": {
+          "type": "moonraker",
+          "host": "192.168.68.56",
+          "port": 7125
+        },
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "",
+          "streamUrl": "rtsp://192.168.68.60/live",
+          "streamType": "rtsp"
+        }
+      },
+      "input": {
+        "webcam": {
+          "enabled": true,
+          "snapshotUrl": "http://192.168.68.56:7125/server/files/camera/monitor.jpg"
+        }
+      },
+      "refused": null,
+      "webcam": {
+        "enabled": true,
+        "snapshotUrl": "http://192.168.68.56:7125/server/files/camera/monitor.jpg",
+        "streamUrl": "rtsp://192.168.68.60/live",
+        "streamType": "rtsp",
+        "flipH": false,
+        "flipV": false,
+        "rotate": 0,
+        "timelapse": "snapshot",
+        "cloudRelay": false
+      }
+    },
+    {
       "name": "switched off: the address stays, the camera is off",
       "machine": {
         "id": "MACH-1",

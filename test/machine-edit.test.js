@@ -422,7 +422,7 @@ test('loaded spools typed by hand are cleaned by the shared rule, and kept by an
 // camera" → Save was ignored. The vectors are what the Mac replays.
 test('webcam: every story in machine-edit-webcam-vectors.json is what applyEdit writes', () => {
   const fx = require('./fixtures/machine-edit-webcam-vectors.json');
-  assert.ok(fx.vectors.length >= 9);
+  assert.ok(fx.vectors.length >= 11);
   for (const v of fx.vectors) {
     const m = JSON.parse(JSON.stringify(v.machine));
     const out = M.applyEdit(m, JSON.parse(JSON.stringify(v.input)), { settings: {} });

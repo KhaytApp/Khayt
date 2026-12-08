@@ -28,7 +28,7 @@ struct CameraSaveTests {
     func vectorsReplay() async throws {
         let engine = try KhaytEngine()
         let all = try Self.vectors()
-        #expect(all.count >= 9)
+        #expect(all.count >= 11)
         for v in all {
             let name = Shop.plainString(v["name"]) ?? "?"
             guard case .object(let input)? = v["input"], let machine = v["machine"] else { continue }
