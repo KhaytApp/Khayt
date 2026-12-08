@@ -1,0 +1,80 @@
+{
+  "about": "lib/webcam.js normalizeWebcamUrl: a camera address carrying credentials is refused (''), in every form a URL parser reads as credentials. Written by scripts/write-webcam-userinfo-vectors.js.",
+  "printerApi": {
+    "type": "moonraker",
+    "host": "192.168.68.56",
+    "port": 7125
+  },
+  "vectors": [
+    {
+      "input": "http://user:pw@192.168.68.56/webcam/?action=snapshot",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http:///user:pw@192.168.68.56/webcam/?action=snapshot",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http:////user:pw@192.168.68.56/webcam/",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http:\\\\user:pw@192.168.68.56/webcam/",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "HTTPS:///admin@192.168.68.56/snap.jpg",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "rtsp://user:pw@192.168.68.60/live",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http://\t/u:p@192.168.1.5/s.jpg",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http://\n/u:p@192.168.1.5/s.jpg",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http:/\r/u:p@192.168.1.5/s.jpg",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http://192.168.68.56/webcam/?action=snapshot",
+      "credentials": false,
+      "normalized": "http://192.168.68.56/webcam/?action=snapshot"
+    },
+    {
+      "input": "http://192.168.68.56:7125/server/files/camera/monitor.jpg",
+      "credentials": false,
+      "normalized": "http://192.168.68.56:7125/server/files/camera/monitor.jpg"
+    },
+    {
+      "input": "http://192.168.68.56/webcam/?user=a@b",
+      "credentials": false,
+      "normalized": "http://192.168.68.56/webcam/?user=a@b"
+    },
+    {
+      "input": "/webcam/?action=snapshot",
+      "credentials": false,
+      "normalized": "http://192.168.68.56/webcam/?action=snapshot"
+    },
+    {
+      "input": "rtsp://192.168.68.60/live",
+      "credentials": false,
+      "normalized": "rtsp://192.168.68.60/live"
+    }
+  ]
+}
