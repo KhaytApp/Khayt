@@ -79,7 +79,9 @@ test('1: a refused payment never marks a plan\'s instalment paid', () => {
 
 test('the desktop hosts: Tabby/Tamara and the portal pass received, and say the notice', () => {
   const r = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  assert.match(r('renderer/bnpl-watch.js'), /\{ today: localDateStr\(\), settings, received: true \}/);
+  // Tabby/Tamara record through lib/bnpl-confirm.js recordPaid (#3139), which passes received: true.
+  assert.match(r('renderer/bnpl-watch.js'), /KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),/);
+  assert.match(r('lib/bnpl-confirm.js'), /\{ today: today \|\| null, settings: c\.settings, orders: c\.orders, received: true \}/);
   assert.match(r('renderer/bnpl-watch.js'), /n\.type === 'paid_after_void'\)\) toast\(t\('inv\.paid_after_void'\)/);
   assert.match(r('renderer/integrations.js'), /n\.type === 'paid_after_void'\)\) toast\(t\('inv\.paid_after_void'\)/);
   assert.match(r('lib/portal-owner.js'), /settings: c\.settings, orders: c\.orders, received: true \}/);
