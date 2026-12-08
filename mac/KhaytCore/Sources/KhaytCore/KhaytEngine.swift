@@ -18444,6 +18444,12 @@ private let PAYMENT_SCRIPT = """
     refusedKey: said ? said.key : null,
     floor: typeof r.floor === 'number' && isFinite(r.floor) ? r.floor : null,
     cap: typeof r.cap === 'number' && isFinite(r.cap) ? r.cap : null,
+    // A price cut below what was paid (`paid_above_bill`, #3138): the figures
+    // its sentence names, in the job's currency, and whether a plan's words.
+    paid: typeof r.paid === 'number' && isFinite(r.paid) ? r.paid : null,
+    bill: typeof r.bill === 'number' && isFinite(r.bill) ? r.bill : null,
+    excess: typeof r.excess === 'number' && isFinite(r.excess) ? r.excess : null,
+    plan: r.plan === true,
     paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
   };
 })()

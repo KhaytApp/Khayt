@@ -937,6 +937,8 @@
   "pay.method.other": "Autre",
   "pay.modal_title": "Enregistrer un paiement",
   "pay.saved": "Paiement enregistré",
+  "pay.paid_above_bill": "Ce travail a été payé {paid}, mais depuis la baisse de son prix il ne peut plus recevoir que {bill}. L'enregistrement ferait disparaître {excess} sans trace, donc rien n'a été modifié. Saisissez {bill} comme payé et remboursez {excess}, ou remettez le prix.",
+  "pay.paid_above_bill_plan": "Ce travail a été payé {paid}, mais il ne peut plus recevoir que {bill}, et son échéancier a enregistré davantage. L'enregistrement ferait disparaître {excess} sans trace, donc rien n'a été modifié. Modifiez d'abord l'échéancier ou remettez le prix.",
   "pay.over_owed": "C'est plus que ce qui est dû ({cap}). Si le client a vraiment payé plus, enregistrez {cap} et gardez le reste comme dû au client, à rembourser ou reporter depuis la commande.",
   "pay.over_owed_head": "C'est plus que ce qui est dû ({cap}).",
   "pay.over_owed_sub": "Si le client a vraiment payé plus, enregistrez {cap} et gardez le reste comme dû au client, à rembourser ou reporter depuis la commande.",

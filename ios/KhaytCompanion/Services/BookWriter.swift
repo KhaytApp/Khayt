@@ -1039,18 +1039,72 @@ struct BookWriter {
         let billed: Double
         let cashDue: Double
         let paid: Double
-        var owed: Double { max(0, ((cashDue - paid) * 100).rounded() / 100) }
-        var status: String { paid >= cashDue - 0.005 ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        /// The job's currency's minor digits (a dinar's fils are 3, a yen has none).
+        var places: Int = 2
+        /// `manualCap(order).cap` (#3055): the most a typed total may be,
+        /// held in thousandths whatever the currency. Nil from a bridge that
+        /// did not say.
+        var cap: Double? = nil
+
+        private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
+
+        /// What is owed now beyond what is paid: `manualCap`'s `owedNow`, the
+        /// figure the rule refuses above. `cashDue` is rounded to cents, so a
+        /// dinar job read 0.005 owed after a full payment (#3142 Fable).
+        var owed: Double {
+            if let cap, cap.isFinite { return max(0, Self.milli(cap - paid)) }
+            return max(0, ((cashDue - paid) * 100).rounded() / 100)
+        }
+        /// lib's paid / partial / unpaid, read from `owed`.
+        var status: String { owed <= 0.0005 ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        /// What the job is due in all, as the sheet bills it: the cap, which is
+        /// what was paid plus what is owed now, else the cent figure.
+        var due: Double { cap.map { $0.isFinite ? $0 : cashDue } ?? cashDue }
+        /// "Paid in full", the sheet's opening figure: EXACTLY the cap, the
+        /// Mac's `PaymentSheet.paidInFull` keeping the exact Double. Never
+        /// rounded to the currency's digits: a yen job owing 211.6 opened on
+        /// 212 and a SAR job owing 149.935 on 149.94, both above the cap and
+        /// refused (#3142 Fable).
+        var paidInFull: Double { max(0, due) }
+        /// A figure as the sheet's box takes it: Western digits, at least the
+        /// currency's own places and as many more (up to the thousandths the
+        /// cap is held in) as it takes to write it exactly, so the box never
+        /// says more than the figure.
+        func typed(_ n: Double) -> String {
+            String(format: "%.\(shownPlaces(n))f", locale: Locale(identifier: "en_US_POSIX"), n.isFinite ? n : 0)
+        }
+        /// The places that write `n` exactly to the thousandth, never fewer
+        /// than the currency's own: 10.345 KWD, 211.6 JPY, 100.00 SAR.
+        func shownPlaces(_ n: Double) -> Int {
+            let exact = Self.milli(n.isFinite ? n : 0)
+            var p = max(0, min(places, 3))
+            while p < 3, abs((exact * pow(10.0, Double(p))).rounded() / pow(10.0, Double(p)) - exact) > 1e-9 { p += 1 }
+            return p
+        }
+        /// A figure on screen, written as exactly as the box writes it.
+        func shown(_ n: Double, _ currency: String?) -> String {
+            Money.text(n, currency, places: shownPlaces(n))
+        }
     }
 
-    /// `gross` and `cash` are `KhaytEngine.CashDue`'s figures.
-    static func paymentState(order: [String: JSONValue], gross: Double, cash: Double) -> PaymentState? {
+    /// The job's currency (else the shop's) minor digits, as
+    /// `lib/order-payment.js minorDigitsOf` reads them.
+    static func moneyPlaces(order: [String: JSONValue], settings: [String: JSONValue]) -> Int {
+        var currency = ""
+        if case .string(let c)? = order["currency"], !c.isEmpty { currency = c }
+        else if case .string(let c)? = settings["currency"] { currency = c }
+        return CurrencyDigits.minor(currency)
+    }
+
+    /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
+    static func paymentState(order: [String: JSONValue], gross: Double, cash: Double,
+                             cap: Double? = nil, places: Int = 2) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
         guard gross > 0 else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
-        return PaymentState(billed: gross, cashDue: cash, paid: paid)
+        return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap)
     }
 
     /// Record what a customer has paid, by the shop's own rule
@@ -1089,16 +1143,25 @@ struct BookWriter {
         let day = Self.localDay(now)
         let done = try await engine.recordPayment(order: order, amount: max(0, totalPaid), method: method,
                                                   paidAt: day, today: day, settings: settings,
-                                                  orders: rows)
+                                                  orders: rows,
+                                                  // Typed by hand on the sheet, as on the Mac's: above
+                                                  // what is owed is refused (#3055), and a price cut
+                                                  // below what was paid never drops money (#3138).
+                                                  refuseOverCap: true)
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read
         // from the shared catalogue in the app's language.
         if let code = done.refused {
-            let key = done.refusedKey ?? "pay.\(code)"
+            var key = done.refusedKey ?? "pay.\(code)"
+            // The full over_owed sentence tells the shop to "keep the rest as
+            // owed back", which this phone cannot do: its first sentence only,
+            // the cap named (#3142 Fable).
+            if key == "pay.over_owed" { key = "pay.over_owed_head" }
             let words = try? await engine.translations(language: L10n.engineLanguage)
             let english = words?[key] == nil ? try? await engine.translations(language: "en") : nil
-            throw Refusal.paymentRefused(code, words?[key] ?? english?[key] ?? key)
+            let sentence = words?[key] ?? english?[key] ?? key
+            throw Refusal.paymentRefused(code, Self.refusalSentence(sentence, done, settings: settings))
         }
         guard case .object(let paid) = done.order else { throw Refusal.noSuchOrder }
         try book.updateRecord(collection: "printLog", id: orderId) { record in
@@ -1106,6 +1169,30 @@ struct BookWriter {
                 record[key] = paid[key] ?? .null
             }
         }
+    }
+
+    /// The rule's refusal sentence with its figures filled in, as the Mac's
+    /// `throwIfRefused` fills them: {cap} (`over_owed`), {amount} (a plan's
+    /// floor), and {paid}, {bill}, {excess} (`paid_above_bill`, #3138). In the
+    /// JOB's currency at its minor digits (`lib/order-payment.js
+    /// minorDigitsOf`: the job's currency, else the shop's), so a dinar job
+    /// reads 0.345, never 0.35.
+    nonisolated static func refusalSentence(_ sentence: String, _ done: PaymentRecorded,
+                                            settings: [String: JSONValue]) -> String {
+        var currency: String?
+        if case .object(let o) = done.order, case .string(let c)? = o["currency"], !c.isEmpty { currency = c }
+        if currency == nil, case .string(let c)? = settings["currency"], !c.isEmpty { currency = c }
+        let places = CurrencyDigits.minor(currency ?? "")
+        var out = sentence
+        for (name, value) in [("cap", done.cap), ("amount", done.floor), ("paid", done.paid),
+                              ("bill", done.bill), ("excess", done.excess)] {
+            guard let value else { continue }
+            // Written exactly (never rounded up to the currency's places): a
+            // yen cap of 211.6 named as 212 is a figure Save refuses again.
+            let exact = PaymentState(billed: 0, cashDue: 0, paid: 0, places: places).shown(value, currency)
+            out = out.replacingOccurrences(of: "{\(name)}", with: exact)
+        }
+        return out
     }
 
     /// The Mac's list and order (`Shop.paymentMethods`, from
