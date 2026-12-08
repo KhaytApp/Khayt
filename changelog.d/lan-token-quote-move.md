@@ -1,0 +1,1 @@
+- **Security (Windows/Linux and Mac): an API token can no longer turn a quote into an order, or send a job back to quote.** Moving a job into or out of quote prices it and gives it an invoice number; a paired phone needs a manager's role for that, and a token now gets a 403 naming the scope. Tokens are also documented as unable to use the phone-only routes.

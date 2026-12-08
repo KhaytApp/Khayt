@@ -1,0 +1,45 @@
+{
+  "about": "lib/lan-rest.js orderPatch: an API token cannot move a job into or out of quote (#3154 review). Written by scripts/write-token-quote-move-vectors.js.",
+  "vectors": [
+    {
+      "name": "a token moves a quote to pending: refused, no invoice number",
+      "from": "quote",
+      "to": "pending",
+      "viaToken": true,
+      "status": 403,
+      "required": "quotes:write"
+    },
+    {
+      "name": "a token sends a job back to quote: 400, quote is not a status this route takes (so no token reaches it)",
+      "from": "pending",
+      "to": "quote",
+      "viaToken": true,
+      "status": 400,
+      "required": null
+    },
+    {
+      "name": "a token cancels a quote: 400, cancelled is not a status this route takes",
+      "from": "quote",
+      "to": "cancelled",
+      "viaToken": true,
+      "status": 400,
+      "required": null
+    },
+    {
+      "name": "a token moves an order along (pending to printing): allowed",
+      "from": "pending",
+      "to": "printing",
+      "viaToken": true,
+      "status": 200,
+      "required": null
+    },
+    {
+      "name": "not a token (a role-checked phone or the PIN) moves a quote to pending: allowed, numbered",
+      "from": "quote",
+      "to": "pending",
+      "viaToken": false,
+      "status": 200,
+      "required": null
+    }
+  ]
+}
