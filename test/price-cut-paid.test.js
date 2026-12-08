@@ -110,3 +110,36 @@ test('#3141 review: a job already paid in full moves no money and tells the shop
     for (const k of ['{service}', '{amount}', '{project}']) assert.ok(v.includes(k), `${l} ${k}`);
   }
 });
+
+test('#3141 re-check: a held payment is a lasting review item: the job page, the attention list, and its words', () => {
+  const jp = read('renderer/job-page.js');
+  assert.match(jp, /BC\.unappliedLinks \? BC\.unappliedLinks\(o\) : \[\]/);
+  assert.match(jp, /data-jp="bnpl-apply" data-link=/);
+  assert.match(jp, /data-jp="bnpl-same" data-link=/);
+  assert.match(jp, /settleUnapplied\(openId, b\.dataset\.link, b\.dataset\.jp === 'bnpl-apply'\)/);
+  assert.match(jp, /BC\.applyUnapplied\(o, linkId, today, \{ settings: global\.settings, orders: global\.printLog \|\| \[\], overpaidWrites: true \}\)/);
+  const A = require('../lib/attention.js');
+  const job = { id: 'J', project: 'P', status: 'completed', price: 1000, paidAmount: 1000 };
+  const { items } = A.selectAttention({ machines: [], orders: [], statusCache: {}, now: Date.now(), bnplUnapplied: [{ order: job, provider: 'tabby', amount: 1000 }] });
+  assert.ok(items.some((x) => x.kind === 'bnpl_unapplied' && x.id === 'J' && x.amount === 1000));
+  const dash = read('renderer/dashboard.js');
+  assert.equal((dash.match(/bnplUnapplied: bnplUnappliedOf\(/g) || []).length, 2, 'both renders pass it');
+  assert.match(dash, /a\.kind === 'bnpl_unapplied'/);
+  const w = read('renderer/bnpl-watch.js');
+  assert.match(w, /if \(!out\.unapplied\) \{\s*const name = [^\n]*\n\s*toast\(t\('bnpl\.confirmed'/, 'only the right notice');
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
+    const L = g.KhaytLocales[l];
+    for (const k of ['bnpl.unapplied_line', 'bnpl.apply', 'bnpl.same_payment', 'bnpl.applied', 'bnpl.dismissed', 'dash.attn_bnpl']) assert.ok(L[k], `${l} ${k}`);
+    for (const k of ['{service}', '{amount}']) assert.ok(L['bnpl.unapplied_line'].includes(k) && L['dash.attn_bnpl'].includes(k), `${l} ${k}`);
+  }
+});
+
+test('#3141 re-check: a link with no currency is worked to the job\'s currency, not two places', () => {
+  require('../lib/order-money.js');
+  const B = require('../lib/bnpl-confirm.js');
+  const job = { id: 'K', price: 10, currency: 'KWD', paidAmount: 0, paidGross: true, status: 'completed', date: '2026-12-01',
+    bnplLinks: [{ provider: 'tabby', id: 'pay_k', amount: 10.345, state: 'open' }] };
+  B.recordPaid(job, job.bnplLinks[0], '2026-12-08', { settings: { currency: 'KWD' }, orders: [job], overpaidWrites: true });
+  assert.equal(P.owedBackOf(job, [job], { settings: { currency: 'KWD' } }), 0.345);
+});

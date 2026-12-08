@@ -146,29 +146,30 @@
    * as before. At the currency's own digits (a Kuwaiti dinar's 0.345 is kept as 0.345). Returns
    * recordPayment's answer with `overpaid` (kept as owed back, 0 when none), and `repeat` / `unapplied`.
    */
-  function recordPaid(order, link, today, ctx) {
-    const c = ctx || {};
-    const P = global.KhaytOrderPayment;
-    if (!order || !link || !P || typeof P.recordPayment !== 'function') return { refused: 'unavailable', notices: [], effects: [], overpaid: 0 };
-    if (link.recordedAt) return { repeat: true, notices: [], effects: [], overpaid: 0 };
+  /** The digits a link's money is worked to: its own currency's, else the job's, else the shop's (#3141). */
+  function unitOf(order, link, c) {
     const Cur = global.KhaytCurrencies;
-    const digits = Cur && typeof Cur.minorDigits === 'function' ? Cur.minorDigits(link.currency || '') : 2;
-    const unit = Math.pow(10, Number.isInteger(digits) && digits >= 0 ? digits : 2);
+    const M = global.KhaytOrderMoney;
+    const code = (link && link.currency)
+      || (M && typeof M.orderCurrency === 'function' ? M.orderCurrency(order, { settings: c.settings || {}, clients: c.clients || [] }) : '')
+      || (c.settings && c.settings.currency) || '';
+    const d = Cur && typeof Cur.minorDigits === 'function' && code ? Cur.minorDigits(code) : 2;
+    return Math.pow(10, Number.isInteger(d) && d >= 0 ? d : 2);
+  }
+
+  /**
+   * Put a link's money on its job: what the job owes now onto it, the rest of THIS link's money kept as
+   * owed back under its key (keeps), or, without overpaidWrites, the money recorded as main always did.
+   * Shared by recordPaid and applyUnapplied, so both follow one rule.
+   */
+  function applyLinkMoney(order, link, today, c, P, keeps) {
+    const unit = unitOf(order, link, c);
     const half = 0.5 / unit;
     const round = (v) => Math.round(num(v) * unit) / unit;
     const pay = paymentFor(order, link, today);
-    const voided = typeof P.statusOf === 'function' && P.statusOf(order, c) === 'voided';
-    const keeps = c.overpaidWrites === true && !voided && typeof P.addOverpaid === 'function' && typeof P.manualCap === 'function';
     const paid = num(order.paidAmount);
     const amount = round(link.amount);
-    const mark = (extra) => Object.assign(link, { recordedAt: today || null, recordedAmount: amount }, extra || {});
     const owedNow = keeps ? num(P.manualCap(order, c).owedNow) : amount;
-    if (keeps && owedNow < half) {
-      // Nothing owed: no money moves; the shop decides (a double payment to refund, or settled otherwise).
-      mark({ unapplied: true });
-      return { unapplied: true, overpaid: 0, effects: [{ type: 'save' }, { type: 'render' }],
-        notices: [{ type: 'bnpl_already_paid', key: 'bnpl.already_paid', amount }] };
-    }
     const toJob = keeps ? Math.min(amount, round(owedNow)) : amount;
     const r = P.recordPayment(order, Object.assign({}, pay, { amount: round(paid + toJob) }),
       { today: today || null, settings: c.settings, orders: c.orders, received: true }) || {};
@@ -180,9 +181,74 @@
     let overpaid = 0;
     if (keeps && excessRaw > half && excess > 0
       && P.addOverpaid(order, { key: `bnpl:${link.provider}:${link.id}`, at: today || null, amount: excess, method: pay.method })) overpaid = excess;
-    mark();
     const notices = (r.notices || []).concat(overpaid > 0 ? [{ type: 'overpaid', key: 'pay.overpaid', amount: overpaid }] : []);
     return Object.assign({}, r, { overpaid, notices });
+  }
+
+  function recordPaid(order, link, today, ctx) {
+    const c = ctx || {};
+    const P = global.KhaytOrderPayment;
+    if (!order || !link || !P || typeof P.recordPayment !== 'function') return { refused: 'unavailable', notices: [], effects: [], overpaid: 0 };
+    if (link.recordedAt) return { repeat: true, notices: [], effects: [], overpaid: 0 };
+    const unit = unitOf(order, link, c);
+    const amount = Math.round(num(link.amount) * unit) / unit;
+    const voided = typeof P.statusOf === 'function' && P.statusOf(order, c) === 'voided';
+    const keeps = c.overpaidWrites === true && !voided && typeof P.addOverpaid === 'function' && typeof P.manualCap === 'function';
+    const mark = (extra) => Object.assign(link, { recordedAt: today || null, recordedAmount: amount }, extra || {});
+    if (keeps && num(P.manualCap(order, c).owedNow) < 0.5 / unit) {
+      // Nothing owed: no money moves. The link stays a REVIEW ITEM until the shop applies it to the job
+      // or says it was the same payment (unappliedLinks, applyUnapplied, dismissUnapplied).
+      mark({ unapplied: true });
+      return { unapplied: true, overpaid: 0, effects: [{ type: 'save' }, { type: 'render' }],
+        notices: [{ type: 'bnpl_already_paid', key: 'bnpl.already_paid', amount }] };
+    }
+    const out = applyLinkMoney(order, link, today, c, P, keeps);
+    mark();
+    return out;
+  }
+
+  /**
+   * The job's links recorded with NO money moved (the job was already paid) that the shop has not yet
+   * applied or dismissed: a lasting review item on the job's money panel and in the attention list (#3141
+   * review), never a link left off the book in silence.
+   */
+  function unappliedLinks(order) {
+    const list = order && Array.isArray(order.bnplLinks) ? order.bnplLinks : [];
+    return list.filter((l) => l && l.unapplied === true && !l.dismissedAt && !l.appliedAt);
+  }
+
+  /**
+   * APPLY an unapplied link to its job now, by the same rule as recordPaid: what the job owes now onto it,
+   * the rest of the link's money owed back to the customer (so a real double payment ends up owed back,
+   * to refund). Clears `unapplied` and marks `appliedAt`. Once: a link already applied or dismissed changes
+   * nothing (`repeat`). Without overpaidWrites a link above what is owed is refused (`over_owed`), never cut.
+   */
+  function applyUnapplied(order, linkId, today, ctx) {
+    const c = ctx || {};
+    const P = global.KhaytOrderPayment;
+    const link = unappliedLinks(order).find((l) => String(l.id) === String(linkId));
+    if (!link) return { repeat: true, notices: [], effects: [], overpaid: 0 };
+    if (!P || typeof P.recordPayment !== 'function') return { refused: 'unavailable', notices: [], effects: [], overpaid: 0 };
+    const voided = typeof P.statusOf === 'function' && P.statusOf(order, c) === 'voided';
+    const keeps = c.overpaidWrites === true && !voided && typeof P.addOverpaid === 'function' && typeof P.manualCap === 'function';
+    if (!keeps && !voided && typeof P.manualCap === 'function') {
+      const unit = unitOf(order, link, c);
+      if (num(link.amount) > num(P.manualCap(order, c).owedNow) + 0.5 / unit) {
+        return { refused: 'over_owed', notices: [{ type: 'refused', key: 'pay.over_owed' }], effects: [], overpaid: 0 };
+      }
+    }
+    const out = applyLinkMoney(order, link, today, c, P, keeps);
+    delete link.unapplied;
+    link.appliedAt = today || null;
+    return out;
+  }
+
+  /** "It was the same payment": the link is marked `dismissedAt` and NO money moves. Once. */
+  function dismissUnapplied(order, linkId, now) {
+    const link = unappliedLinks(order).find((l) => String(l.id) === String(linkId));
+    if (!link) return { repeat: true, effects: [] };
+    link.dismissedAt = now || null;
+    return { ok: true, effects: [{ type: 'save' }, { type: 'render' }] };
   }
 
   /** Mark a link after a check. Returns the link (mutated) for convenience. */
@@ -252,7 +318,7 @@
     return out;
   }
 
-  const api = { WATCH_DAYS, TAMARA_AUTO_CAPTURE_DAYS, linkRecord, addLink, linksToCheck, nextStep, paymentFor, recordPaid, settle,
+  const api = { WATCH_DAYS, TAMARA_AUTO_CAPTURE_DAYS, linkRecord, addLink, linksToCheck, nextStep, paymentFor, recordPaid, unappliedLinks, applyUnapplied, dismissUnapplied, settle,
     tabbyBase, linksToCapture, captureShipping };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (global) global.KhaytBnplConfirm = api;

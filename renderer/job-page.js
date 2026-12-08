@@ -156,7 +156,16 @@
         <b>${escapeHtml(t('jp.mismatch_line', { amount: String(m.amount), paid: m.paidIn, job: m.currency || '?' }))}</b>
         <div class="jp-actions"><button type="button" class="btn small" data-jp="mm-dismiss" data-i="${i}">${escapeHtml(t('jp.mismatch_dismiss'))}</button></div>
       </div>`).join('');
-    return mismatch + pav + row(t('jp.price'), money(o, +o.price || 0))
+    // Tabby/Tamara payments confirmed on a job that was already paid in full: NO money moved, so each
+    // stays here until the shop applies it to the job or says it was the same payment (#3141,
+    // lib/bnpl-confirm.js unappliedLinks).
+    const BC = global.KhaytBnplConfirm;
+    const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => `<div class="jp-pav" role="alert">
+        <b>${escapeHtml(t('bnpl.unapplied_line', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', amount: money(o, +l.amount || 0) }))}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.apply'))}</button>
+          <button type="button" class="btn small" data-jp="bnpl-same" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.same_payment'))}</button></div>
+      </div>`).join('');
+    return mismatch + bnplHeld + pav + row(t('jp.price'), money(o, +o.price || 0))
       + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
       + carryRow
       + row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : ''))
@@ -392,6 +401,34 @@
   }
 
   /**
+   * A Tabby/Tamara payment held off the job (#3141): Apply records it now, by recordPaid's rule (what the
+   * job owes onto it, the rest owed back); "It was the same payment" marks it and moves no money.
+   */
+  function settleUnapplied(id, linkId, apply) {
+    const o = byId(id);
+    const BC = global.KhaytBnplConfirm;
+    if (!o || !BC || !mayEditInvoicing()) return;
+    // The shop's own day, never UTC's (as openRefundAfterVoid).
+    const now = new Date();
+    const today = typeof global.localDateStr === 'function' ? global.localDateStr()
+      : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (apply) {
+      const out = BC.applyUnapplied(o, linkId, today, { settings: global.settings, orders: global.printLog || [], overpaidWrites: true });
+      if (out.repeat || out.refused) return;
+      if (typeof global.runPaymentEffects === 'function') global.runPaymentEffects(o, out.effects);
+      else if (typeof global.saveAll === 'function') global.saveAll();
+      if (out.overpaid > 0) global.toast(t('pay.overpaid', { amount: money(o, out.overpaid) }), 'warning', 12000);
+      else global.toast(t('bnpl.applied'), 'success');
+    } else {
+      const out = BC.dismissUnapplied(o, linkId, new Date().toISOString());
+      if (!out.ok) return;
+      if (typeof global.saveAll === 'function') global.saveAll();
+      global.toast(t('bnpl.dismissed'), 'success');
+    }
+    render();
+  }
+
+  /**
    * "Record a refund you made…" (Figma 220:151, Dev Hub): RECORDS a refund the shop has already
    * made of money paid after a void. It never moves money or calls a payment provider; the rule is
    * lib/order-payment.js recordRefundAfterVoid, and the voided invoice is not touched.
@@ -551,6 +588,7 @@
     if (b.dataset.jp === 'pav-carry') { openCarryPicker(openId); return; }
     if (b.dataset.jp === 'pav-fix') { fixCarryExcess(openId); return; }
     if (b.dataset.jp === 'mm-dismiss') { dismissMismatch(openId, +b.dataset.i); return; }
+    if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }
     if (b.dataset.jp === 'pav-uncarry') { const j = byId(openId); if (j && mayEditInvoicing()) uncarry(j); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
     if (b.dataset.jp === 'outside') { b.closest('details')?.removeAttribute('open'); global.openPrintedOutside(openId); return; }
