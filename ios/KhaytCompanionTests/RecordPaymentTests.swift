@@ -57,10 +57,18 @@ final class RecordPaymentTests: XCTestCase {
         XCTAssertEqual(try order()["paymentStatus"], .string("partial"))
     }
 
-    func testAnOverpaymentIsCappedAtTheBill() async throws {
+    /// Typed above the bill on the sheet: REFUSED with what is owed, never
+    /// clamped to the bill and saved (#3055, as the Mac's sheet; #3138).
+    func testAnOverpaymentIsRefusedNotCapped() async throws {
         try open()
-        try await record(150)
-        XCTAssertEqual(try order()["paidAmount"], .number(100))
+        do {
+            try await record(150)
+            XCTFail("150 on a 100 job was saved")
+        } catch BookWriter.Refusal.paymentRefused(let code, let words) {
+            XCTAssertEqual(code, "over_owed")
+            XCTAssertTrue(words.contains("100.00"), words)
+        }
+        XCTAssertEqual(try order()["paidAmount"], .number(0), "nothing written")
     }
 
     /// A shop that adds 15% on top bills 115 for a 100 job: 100 is a part payment.

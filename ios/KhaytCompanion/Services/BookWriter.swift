@@ -1089,7 +1089,11 @@ struct BookWriter {
         let day = Self.localDay(now)
         let done = try await engine.recordPayment(order: order, amount: max(0, totalPaid), method: method,
                                                   paidAt: day, today: day, settings: settings,
-                                                  orders: rows)
+                                                  orders: rows,
+                                                  // Typed by hand on the sheet, as on the Mac's: above
+                                                  // what is owed is refused (#3055), and a price cut
+                                                  // below what was paid never drops money (#3138).
+                                                  refuseOverCap: true)
         // REFUSED: nothing written, and never "saved". Today the rule refuses a
         // total below what the job's payment plan records as paid
         // (`plan_recorded`, #2572); the sheet shows the rule's words, read
@@ -1098,7 +1102,8 @@ struct BookWriter {
             let key = done.refusedKey ?? "pay.\(code)"
             let words = try? await engine.translations(language: L10n.engineLanguage)
             let english = words?[key] == nil ? try? await engine.translations(language: "en") : nil
-            throw Refusal.paymentRefused(code, words?[key] ?? english?[key] ?? key)
+            let sentence = words?[key] ?? english?[key] ?? key
+            throw Refusal.paymentRefused(code, Self.refusalSentence(sentence, done, settings: settings))
         }
         guard case .object(let paid) = done.order else { throw Refusal.noSuchOrder }
         try book.updateRecord(collection: "printLog", id: orderId) { record in
@@ -1106,6 +1111,27 @@ struct BookWriter {
                 record[key] = paid[key] ?? .null
             }
         }
+    }
+
+    /// The rule's refusal sentence with its figures filled in, as the Mac's
+    /// `throwIfRefused` fills them: {cap} (`over_owed`), {amount} (a plan's
+    /// floor), and {paid}, {bill}, {excess} (`paid_above_bill`, #3138). In the
+    /// JOB's currency at its minor digits (`lib/order-payment.js
+    /// minorDigitsOf`: the job's currency, else the shop's), so a dinar job
+    /// reads 0.345, never 0.35.
+    nonisolated static func refusalSentence(_ sentence: String, _ done: PaymentRecorded,
+                                            settings: [String: JSONValue]) -> String {
+        var currency: String?
+        if case .object(let o) = done.order, case .string(let c)? = o["currency"], !c.isEmpty { currency = c }
+        if currency == nil, case .string(let c)? = settings["currency"], !c.isEmpty { currency = c }
+        let places = CurrencyDigits.minor(currency ?? "")
+        var out = sentence
+        for (name, value) in [("cap", done.cap), ("amount", done.floor), ("paid", done.paid),
+                              ("bill", done.bill), ("excess", done.excess)] {
+            guard let value else { continue }
+            out = out.replacingOccurrences(of: "{\(name)}", with: Money.text(value, currency, places: places))
+        }
+        return out
     }
 
     /// The Mac's list and order (`Shop.paymentMethods`, from
