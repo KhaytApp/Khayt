@@ -286,6 +286,19 @@ function bodyOf(body) {
 }
 const given = (o, k) => own(o, k) && o[k] !== null && o[k] !== undefined;
 
+/**
+ * A quote still waiting for its customer: in the quote column, or held On hold
+ * with its quote attached and no yes recorded. The same rule as
+ * lib/order-new.js awaitingApproval (test/device-roles.test.js holds the two
+ * together); copied, not required, because this module loads alone on every
+ * host. A held quote moved on by status was a quote moved on unnumbered and
+ * unaccepted (#3166 review).
+ */
+function awaitingQuote(j) {
+  if (j.status === 'quote') return true;
+  return j.status === 'on_hold' && !!j.hasQuote && !j.quoteAcceptedAt && !j.clientApprovedAt;
+}
+
 /** The scope this exact request needs (see allowsRequest). */
 function requiredScopeFor(path, method, body, job) {
   const base = requiredScope(path, method);
@@ -298,7 +311,7 @@ function requiredScopeFor(path, method, body, job) {
   if (segs.length === 1) return b.status === 'quote' ? 'quote:write' : base;   // create
   if (given(b, 'status')) {
     const j = job && typeof job === 'object' ? job : null;
-    if (!j || j.status === 'quote' || b.status === 'quote') return 'quote:write';
+    if (!j || awaitingQuote(j) || b.status === 'quote') return 'quote:write';
   }
   return base;
 }
@@ -340,7 +353,7 @@ const DEFAULT_ROLE = 'operator';
 function allowsDevice(device, path, method) { return allows(roleOf(device), path, method); }
 
 const api = Object.freeze({ ROLES, SCOPES, BY_ROLE, DEFAULT_ROLE, ROUTES, roleOf, scopesFor, requiredScope, allows, allowsDevice,
-  requiredScopeFor, allowsRequest, allowsDeviceRequest, grantable, settableRoles });
+  requiredScopeFor, allowsRequest, allowsDeviceRequest, grantable, settableRoles, awaitingQuote });
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (root) root.KhaytDeviceRoles = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

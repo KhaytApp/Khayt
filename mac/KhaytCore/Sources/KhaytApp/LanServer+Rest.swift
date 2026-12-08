@@ -137,13 +137,23 @@ extension LanServer {
         }
         if let (id, rest) = Self.restSegment(path, under: "/api/orders/") {
             if rest.isEmpty && m == "PATCH" {
-                return await restWrite(request, "orderPatch") { [.string(id), $0, self.restContext()] }
+                // `viaToken`: the shared rule refuses a token's move into or
+                // out of quote (pricing, an invoice number) — #3154 review.
+                let viaToken = request.tokenScoped
+                return await restWrite(request, "orderPatch") { [.string(id), $0, self.restContext(viaToken: viaToken)] }
             }
             // ── THE MANAGER PHONE'S ROUTES (manager-routes-contract.md) ──
             // Gated by `lib/device-roles.js` in `pinGate`, decided by
             // `lib/lan-rest.js`. The actor is the verified device, for the
             // payment's audit line; never anything the body says.
             if m == "POST" {
+                // A token is refused these by scope before it gets here
+                // (`orders:manage`, which no token can hold — #3154); and as
+                // the bed-clear route does, a route for signed phones refuses
+                // a token itself too, so a later scope change cannot open it.
+                if ["payment", "shared", "ship", "shipped"].contains(rest), request.tokenScoped {
+                    return .json(403, #"{"ok":false,"reason":"device-key-required"}"#)
+                }
                 switch rest {
                 case "payment":
                     let actor = await restActor(request)
@@ -200,7 +210,7 @@ extension LanServer {
     /// tracking link, 16 for the quote approval and 4 for the id tag. With
     /// `tokens.id` present, `orderCreate` tags the id from those bytes rather
     /// than from `rand`, as it does on the desktop.
-    func restContext(withTokens: Bool = false, actor: JSONValue? = nil) -> JSONValue {
+    func restContext(withTokens: Bool = false, actor: JSONValue? = nil, viaToken: Bool = false) -> JSONValue {
         let now = host.now()
         var ctx: [String: JSONValue] = [
             "nowMs": .number((now.timeIntervalSince1970 * 1000).rounded()),
@@ -213,6 +223,7 @@ extension LanServer {
             ctx["tokens"] = .object(["tracking": bytes(16), "quoteApproval": bytes(16), "id": bytes(4)])
         }
         if let actor { ctx["actor"] = actor }
+        if viaToken { ctx["viaToken"] = .bool(true) }
         return .object(ctx)
     }
 
@@ -779,6 +790,7 @@ extension Shop {
         let body: JSONValue = .object(["ok": .bool(true), "order": .object([
             "id": job["id"] ?? .string(id), "status": job["status"] ?? .null,
             "quoteAcceptedAt": job["quoteAcceptedAt"] ?? .null,
+            "invoiceNumber": job["invoiceNumber"] ?? job["invoiceNum"] ?? .null,
         ])])
         return LanRestApplied(outcome: KhaytEngine.LanRestOutcome(status: 200, body: body,
                                                                   store: .object(lanRestBook(from: root))),
