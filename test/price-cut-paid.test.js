@@ -1,0 +1,68 @@
+'use strict';
+/**
+ * #3109: a price cut below what was paid never drops the money in silence on a re-save of the Record
+ * payment sheet (lib/order-payment.js recordPayment, `paid_above_bill`).
+ */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const ROOT = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+require('../lib/tax.js');
+require('../lib/currencies.js');
+require('../lib/order-money.js');
+const P = require('../lib/order-payment.js');
+
+test('the vectors are what the rule says (regenerate with scripts/write-price-cut-paid-vectors.js)', () => {
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts/write-price-cut-paid-vectors.js'), '--check'], { stdio: 'pipe' });
+});
+
+test('the issue\'s own case: paid 1150, price 1000, re-saved at 1150 is refused and nothing is lost', () => {
+  const job = { id: 'J', price: 1000, paidAmount: 1150, paidGross: true, status: 'completed', date: '2026-12-01' };
+  const r = P.recordPayment(job, { amount: 1150, method: 'cash', paidAt: '2026-12-08' },
+    { settings: { currency: 'SAR' }, orders: [job], today: '2026-12-08', refuseOverCap: true, overpaidWrites: true });
+  assert.equal(r.refused, 'paid_above_bill');
+  assert.deepEqual([r.paid, r.bill, r.excess], [1150, 1000, 150]);
+  assert.equal(job.paidAmount, 1150, 'the money paid is still on the job');
+});
+
+test('the sheet says so in every language, and changes nothing', () => {
+  const s = read('renderer/order-flows.js');
+  assert.match(s, /if \(out\.refused === 'paid_above_bill'\) \{\s*toast\(t\(out\.plan \? 'pay\.paid_above_bill_plan' : 'pay\.paid_above_bill', \{ paid: fmtPay\(out\.paid\), bill: fmtPay\(out\.bill\), excess: fmtPay\(out\.excess\) \}\), 'error', 15000\);\s*return false;/);
+  // Said BEFORE Save too, by the same rule, and Save is off.
+  assert.match(s, /const cut = live && P\.paidAboveBill \? P\.paidAboveBill\(order, draft\.paidAmount, \{ settings, orders: printLog,\s*refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft\.keepExcess === true \}\) : null;/);
+  assert.match(s, /if \(save\) save\.disabled = over \|\| between \|\| !!cut;/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
+    for (const key of ['pay.paid_above_bill', 'pay.paid_above_bill_plan']) {
+      const v = g.KhaytLocales[l][key];
+      assert.ok(v, `${l} ${key}`);
+      for (const k of ['{paid}', '{bill}', '{excess}']) assert.ok(v.includes(k), `${l} ${key} ${k}`);
+    }
+  }
+});
+
+test('review 1: kept owed-back money does not hide the loss (price 900, 1000 paid, 150 kept, re-saved at 1150)', () => {
+  for (const key of ['manual:old', 'portal:pay_1']) {
+    const job = { id: 'J', price: 900, paidAmount: 1000, paidGross: true, status: 'completed', date: '2026-12-01', paymentMethod: 'cash', paidAt: '2026-12-01',
+      overpaid: { receipts: [{ key, amount: 150, at: '2026-12-01' }] } };
+    const before = JSON.stringify(job);
+    const c = { settings: { currency: 'SAR' }, orders: [job], today: '2026-12-08', refuseOverCap: true, overpaidWrites: true };
+    const r = P.recordPayment(job, { amount: 1150, method: 'card', paidAt: '2026-12-01' }, c);
+    assert.equal(r.refused, 'paid_above_bill', key);
+    assert.equal(r.excess, 100);
+    assert.equal(JSON.stringify(job), before, 'nothing changed');
+    assert.deepEqual(P.paidAboveBill(job, 1150, c), { paid: 1000, bill: 900, excess: 100, plan: false }, 'the sheet warns with the same figures');
+  }
+});
+
+test('review 7: a payment plan\'s floor is at the currency\'s digits', () => {
+  const job = { id: 'K', price: 20, currency: 'KWD', paidAmount: 10.345, paidGross: true, status: 'completed', date: '2026-12-01',
+    instalmentBase: 0, instalments: [{ amount: 10.345, paid: true, recorded: true }] };
+  const r = P.recordPayment(job, { amount: 10.341, method: 'cash', paidAt: '2026-12-08' }, { settings: { currency: 'KWD' }, orders: [job], today: '2026-12-08' });
+  assert.equal(r.refused, 'plan_recorded');
+  assert.equal(r.floor, 10.345, 'not cut to 10.35 or 10.34');
+});

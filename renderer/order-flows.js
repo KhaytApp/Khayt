@@ -1448,8 +1448,15 @@ function openPaymentModal(orderId) {
     // so a figure there is allowed (the lib's rule, #3097 re-review N4).
     const shrinks = m.paidBefore < m.cap - half && keptMine > 0 && draft.paidAmount - m.cap - (keptBack - keptMine) > -half;
     const between = live && draft.paidAmount > m.cap + half && rest <= -half && !shrinks;
-    box.hidden = !(over || between);
-    if (over) {
+    // A save that would drop money already paid (a price cut or a carry below what was paid, #3109): said
+    // BEFORE Save, by the rule the save refuses with (lib/order-payment.js paidAboveBill), and Save off.
+    const cut = live && P.paidAboveBill ? P.paidAboveBill(order, draft.paidAmount, { settings, orders: printLog,
+      refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft.keepExcess === true }) : null;
+    box.hidden = !(over || between || cut);
+    if (cut) {
+      box.innerHTML = `<b>${escapeHtml(t(cut.plan ? 'pay.paid_above_bill_plan' : 'pay.paid_above_bill',
+        { paid: fmtPay(cut.paid), bill: fmtPay(cut.bill), excess: fmtPay(cut.excess) }))}</b>`;
+    } else if (over) {
       box.innerHTML = `<b>${escapeHtml(t('pay.over_owed_head', { cap: fmtPay(m.cap) }))}</b>`
         + `<span>${escapeHtml(t('pay.over_owed_sub', { cap: fmtPay(m.cap) }))}</span>`
         // The second way out (Dev Hub, Dec 7; Figma 229:151): record the cap and keep the rest as owed back.
@@ -1468,7 +1475,7 @@ function openPaymentModal(orderId) {
           ? t('pay.below_kept_sub', { total: fmtPay(m.cap + keptBack), cap: fmtPay(m.cap) })
           : t('pay.below_kept_sub_portal', { total: fmtPay(m.cap + keptBack) }))}</span>`;
     }
-    if (save) save.disabled = over || between;
+    if (save) save.disabled = over || between || !!cut;
   }
   // ONE key for this sheet: saving it twice keeps the excess once (the lib dedupes on it).
   const sheetKey = 'manual:' + ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -1541,6 +1548,12 @@ function openPaymentModal(orderId) {
         draft.keepExcess = false;
         toast(t('pay.over_owed', { cap: fmtPay(out.cap) }), 'error', 12000);
         showOver(modal);
+        return false;
+      }
+      // Paid more than the job now bills (a price cut, #3109): refused, nothing changed. Saving would have
+      // dropped what the customer paid above the bill, with no refund and nothing owed back.
+      if (out.refused === 'paid_above_bill') {
+        toast(t(out.plan ? 'pay.paid_above_bill_plan' : 'pay.paid_above_bill', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }), 'error', 15000);
         return false;
       }
       if (out.repeat) return true;   // the same save again: nothing changed, nothing to send

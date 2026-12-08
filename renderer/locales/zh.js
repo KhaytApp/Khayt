@@ -937,6 +937,8 @@
   "pay.method.other": "其他",
   "pay.modal_title": "记录付款",
   "pay.saved": "付款已记录",
+  "pay.paid_above_bill": "此工单已付 {paid}，但价格下调后现在最多只能收 {bill}。保存会在没有任何记录的情况下丢掉 {excess}，因此未做任何更改。请将已付金额填为 {bill} 并退还 {excess}，或者把价格改回去。",
+  "pay.paid_above_bill_plan": "此工单已付 {paid}，但现在最多只能收 {bill}，而其付款计划记录的金额更多。保存会在没有任何记录的情况下丢掉 {excess}，因此未做任何更改。请先修改付款计划，或者把价格改回去。",
   "pay.over_owed": "超过了应付金额（{cap}）。如果客户确实多付了，请记录 {cap}，并将其余部分保留为应退款项，可在订单页面退款或转到其他订单。",
   "pay.over_owed_head": "超过了应付金额（{cap}）。",
   "pay.over_owed_sub": "如果客户确实多付了，请记录 {cap}，并将其余部分保留为应退款项，可在订单页面退款或转到其他订单。",

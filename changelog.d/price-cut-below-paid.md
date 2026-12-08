@@ -1,0 +1,1 @@
+- Payments: if you lower a job's price below what the customer has already paid, saving the payment again no longer quietly drops the difference. Khayt stops and tells you how much was paid, what the job now bills and the difference, so you can refund it or put the price back.

@@ -396,6 +396,14 @@ public struct PaymentRecorded: Decodable, Sendable {
     /// The most a payment typed by hand may make the job paid (`over_owed`,
     /// #3055): what was paid plus what is still owed, in the job's currency.
     public var cap: Double? = nil
+    /// A price cut below what was paid (`paid_above_bill`, #3138): what the job
+    /// was paid, the most it can take now, and what the save would have
+    /// dropped, in the job's currency; `plan` when a payment plan's recorded
+    /// rows set the floor (the rule then says `pay.paid_above_bill_plan`).
+    public var paid: Double? = nil
+    public var bill: Double? = nil
+    public var excess: Double? = nil
+    public var plan: Bool? = nil
     /// Money already received was recorded on a voided or credited invoice,
     /// and the job flagged `paidAfterVoid`: the shop refunds or re-invoices.
     public var paidAfterVoid: Bool? = nil

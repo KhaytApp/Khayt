@@ -1324,6 +1324,18 @@ extension Shop {
             let currency = asObject(done.order).flatMap { plainString($0["currency"]) } ?? shopCurrencyOf(settings)
             params["cap"] = .string(Money.text(cap, currency))
         }
+        // A price cut below what was paid (`paid_above_bill`, #3138): the
+        // sentence names {paid}, {bill} and {excess}. In the JOB's currency, at
+        // its minor digits: lib/order-payment.js `minorDigitsOf` (the job's
+        // currency, else the shop's, through `KhaytCurrencies.minorDigits`), so
+        // a dinar job reads 0.345, not 0.35.
+        if done.paid != nil || done.bill != nil || done.excess != nil {
+            let currency = asObject(done.order).flatMap { plainString($0["currency"]) } ?? shopCurrencyOf(settings)
+            let digits = CurrencyDigits.minor(currency)
+            for (name, value) in [("paid", done.paid), ("bill", done.bill), ("excess", done.excess)] {
+                if let value { params[name] = .string(Money.text(value, currency, digits: digits)) }
+            }
+        }
         let fallback = words.callIt("mac.payment_refused")
         let sentence = done.refusedKey.map { key -> String in
             let said = words.callIt(key, fallback: fallback)

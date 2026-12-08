@@ -1,0 +1,545 @@
+{
+  "about": "lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` \"paid_above_bill\" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan's recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. A case with `knownBug` pins today's wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.",
+  "vectors": [
+    {
+      "name": "paid 1150, the price cut to 1000, the sheet re-saved at 1150: refused, nothing changed",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "the same, asking to keep the excess as owed back: still refused (what the difference becomes is not decided here)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": true,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "the same on an app without overpaid money kept (overpaidWrites off, the Mac until its port): refused",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": false,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "typed above what was paid (1200): the over-owed rule's, which names its own cap (1150); re-saving that is then refused here",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1200,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "over_owed",
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "lowered, but not to the bill (1100 of 1150 paid, 1000 billed): refused, 100 would be dropped",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1100,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 100,
+      "bill": 1000,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "lowered to the new bill on purpose (1000): recorded",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1000,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1000,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "lowered below the bill on purpose (900): recorded",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 900,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 900,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "tax on top, not cut: 1000 + 15% is 1150 billed, re-saving 1150 is recorded",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "tax on top, cut to 900 (1035 billed) with 1150 paid: refused, 115 would be dropped",
+      "job": {
+        "price": 900,
+        "paidAmount": 1150
+      },
+      "tax": {
+        "name": "VAT",
+        "mode": "exclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 115,
+      "bill": 1035,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "credit-noted, not cut (1150 billed, 100 credited, 1150 paid): re-saving its own figure is recorded, as before",
+      "job": {
+        "price": 1150,
+        "paidAmount": 1150,
+        "creditNotes": [
+          {
+            "id": "cn",
+            "amount": 100
+          }
+        ]
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "KNOWN BUG #3139: money RECEIVED (a Tabby/Tamara payment, as renderer/bnpl-watch.js records it) above a cut bill is not refused (it cannot be) and its excess is LOST, not kept as owed back. Pinned so the fix flips it",
+      "job": {
+        "price": 1000,
+        "paidAmount": 0
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": 3139,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": true,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1000,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "owed-back money kept on the sheet (150, manual), price cut to 900 with 1000 paid, re-saved at the prefilled 1150 with a new date: refused, 100 would be dropped and the 150 stays owed back",
+      "job": {
+        "price": 900,
+        "paidAmount": 1000,
+        "paymentMethod": "cash",
+        "paidAt": "2026-12-01",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "manual:old",
+              "amount": 150,
+              "at": "2026-12-01"
+            }
+          ]
+        }
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 100,
+      "bill": 900,
+      "plan": false,
+      "paidAfter": 1000,
+      "owedBack": 150,
+      "unchanged": true
+    },
+    {
+      "name": "the same with the 150 kept from the portal: refused, 100 would be dropped",
+      "job": {
+        "price": 900,
+        "paidAmount": 1000,
+        "paymentMethod": "cash",
+        "paidAt": "2026-12-01",
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "portal:pay_1",
+              "amount": 150,
+              "at": "2026-12-01"
+            }
+          ]
+        }
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 100,
+      "bill": 900,
+      "plan": false,
+      "paidAfter": 1000,
+      "owedBack": 150,
+      "unchanged": true
+    },
+    {
+      "name": "a carry of 200 from a voided job onto a 1100 job with 900 paid, then the price cut to 1000, re-saved at 900: recorded. A carry never drops cash: it counts only up to what the job still owes (100 now), and the rest returns to owed back on the voided job",
+      "job": {
+        "price": 1100,
+        "paidAmount": 900
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 200,
+      "cutTo": 1000,
+      "knownBug": null,
+      "typed": 900,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 900,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "a gift card (100) on a 1000 bill, 1000 paid, re-saved: recorded (the bill is not below what was paid; the gift card is its own rule)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1000,
+        "giftCardDiscount": 100
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1000,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1000,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "a payment plan recorded 1150, price cut to 1000, re-saved at 1150: refused with the plan's words (edit the plan or put the price back)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150,
+        "instalmentBase": 0,
+        "instalments": [
+          {
+            "amount": 1150,
+            "paid": true,
+            "recorded": true
+          }
+        ]
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "plan": true,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "the same plan, lowered to 1000 as the plain message would advise: the plan's floor refuses it (plan_recorded), so the plan's words name the way out",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150,
+        "instalmentBase": 0,
+        "instalments": [
+          {
+            "amount": 1150,
+            "paid": true,
+            "recorded": true
+          }
+        ]
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1000,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "plan_recorded",
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "tax included (15%), price cut to 1000 with 1150 paid, re-saved: refused, 150 would be dropped",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": {
+        "name": "VAT",
+        "mode": "inclusive",
+        "registration": "VAT No.",
+        "rates": [
+          {
+            "id": "vat",
+            "label": "VAT",
+            "percent": 15
+          }
+        ]
+      },
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 150,
+      "bill": 1000,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "a Kuwaiti dinar job (three digits): 10.345 paid, price cut to 10.000, re-saved: refused, 0.345 would be dropped",
+      "job": {
+        "price": 10,
+        "paidAmount": 10.345,
+        "currency": "KWD"
+      },
+      "tax": null,
+      "currency": "KWD",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 10.345,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "paid_above_bill",
+      "excess": 0.345,
+      "bill": 10,
+      "plan": false,
+      "paidAfter": 10.345,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "a voided job is not this rule's: what was paid is owed back by the void",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150,
+        "voidedAt": "2026-12-02T10:00:00Z"
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "typed": 1150,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": "voided",
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "paidAfter": 1150,
+      "owedBack": 1150,
+      "unchanged": true
+    }
+  ]
+}

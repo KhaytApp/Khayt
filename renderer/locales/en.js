@@ -937,6 +937,8 @@
   "pay.method.other": "Other",
   "pay.modal_title": "Record payment",
   "pay.saved": "Payment recorded",
+  "pay.paid_above_bill": "This job was paid {paid}, but it can only take {bill} now that its price was lowered. Saving would drop {excess} with no record of it, so nothing was changed. Enter {bill} as paid and refund the {excess}, or put the price back.",
+  "pay.paid_above_bill_plan": "This job was paid {paid}, but it can only take {bill} now, and its payment plan has recorded more than that. Saving would drop {excess} with no record of it, so nothing was changed. Edit the payment plan or put the price back first.",
   "pay.over_owed": "That's more than is owed ({cap}). If the customer really paid more, record {cap} and keep the rest as owed back, to refund or carry from the job.",
   "pay.over_owed_head": "That's more than is owed ({cap}).",
   "pay.over_owed_sub": "If the customer really paid more, record {cap} and keep the rest as owed back, to refund or carry from the job.",
