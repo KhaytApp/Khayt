@@ -293,7 +293,7 @@ final class Shop {
             job.heldBnpl.map { l -> DashboardFacts.Item in
                 var item = DashboardFacts.Item(severity: "warn", kind: "bnpl_unapplied", id: job.id, name: job.project)
                 item.variant = words.callIt("dash.attn_bnpl", [
-                    "name": .string(job.project.isEmpty ? job.id : job.project), "service": .string(l.service),
+                    "name": .string(job.project.isEmpty ? job.reference : job.project), "service": .string(l.service),
                     "amount": .string(Money.text(l.amount, job.currency))])
                 return item
             }
