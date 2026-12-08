@@ -84,3 +84,30 @@ struct CreditNoteDigitsTests {
         #expect(note["amount"] == .number(115))
     }
 }
+
+extension LibraryEditPerfTests {
+    @Test("an unstamped 12.345 note on a three-digit job reprints 12.345 on the Mac's paper, not 12.350")
+    func unstampedNoteReprintsAtTheJobsDigits() async throws {
+        var book = PerfBook.synthesize(models: 1)
+        book["settings"] = .object(["currency": .string("BHD"), "bizEn": .string("Al-Athar")])
+        book["printLog"] = .array([.object([
+            "id": .string("a1b2c3"), "project": .string("Bracket"), "status": .string("completed"),
+            "date": .string("2026-12-01"), "price": .number(20), "currency": .string("BHD"),
+            "moneyDigits": .number(3), "invoiceNumber": .string("INV-2026-0001"),
+            // As an older app wrote it: no `vat`, no snapshot.
+            "creditNotes": .array([.object(["id": .string("n0"), "number": .string("CN-2026-0001"),
+                                            "reason": .string("x"), "issuedAt": .string("2026-12-02T10:00:00Z"),
+                                            "amount": .number(12.345)])]),
+        ])])
+        try await withPerfBook(book) { shop, _ in
+            let row = try #require(shop.orderRow("a1b2c3"))
+            guard case .object(let o) = row, case .array(let notes)? = o["creditNotes"] else {
+                Issue.record("no note"); return
+            }
+            await shop.showCreditNote("a1b2c3", note: notes[0], reprint: true)
+            let html = try #require(shop.creditPaper?.document.html)
+            #expect(html.contains("12.345"), "printed at the fils")
+            #expect(!html.contains("12.350") && !html.contains("12.35<") && !html.contains("12.35 "), "never at two digits")
+        }
+    }
+}

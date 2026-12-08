@@ -338,7 +338,10 @@ extension Shop {
             order: row, note: note, settings: settingsDict, language: words.language,
             shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber,
             jobRef: c.jobRef, clientName: c.clientName,
-            clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint) else {
+            clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint,
+            // At the job's digits (#3136 re-review): an unstamped 12.345 note on
+            // a fils job reprints 12.345, never 12.350.
+            digits: InvoiceTaxStamp.orderDigits(row)) else {
             moveProblem = words.callIt("mac.no_document"); return
         }
         creditPaper = CreditPaperRequest(document: doc, number: CreditNotes.number(jobId: job.id, note: note),
