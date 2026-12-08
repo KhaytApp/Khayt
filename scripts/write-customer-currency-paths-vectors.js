@@ -81,13 +81,20 @@ function terms() {
 
 function build() {
   const out = {
-    about: 'The paths that work out what a job owes, each with the customers (`clients`) and without (`withoutClients`, the bug), #3156/#3159 reviews. The book: a SAR shop (settings.currency SAR), customer C1 in KWD, job J1 with no currency of its own (so KWD), price 1000.345, and V1 (C1, voided, 200 paid) whose 200 is carried onto J1 (lib/order-payment.js carryAfterVoid). portal: lib/portal-refresh.js dueFor on J1 unpaid ({ kind, minor, code }: 800.345 KWD is 800345 fils). lanPayment: lib/lan-rest.js orderPayment adding 800.345 to J1 unpaid (with the customers it settles the job; without, it is rounded to the shop\'s SAR cents, 800.35, and the job reads partial: the carry is not counted). priceEdit: lib/order-edit.js adjustPrice on J1 paid 800.345, the stored status re-derived. statement: lib/shop-documents.js statementLedger for a job paid to under half a minor unit (closes on 0, no adjust line). terms: lib/payment-terms.js overdue with the settings passed in (a KWD job one fils short is overdue). Written by scripts/write-customer-currency-paths-vectors.js.',
+    about: 'The paths that work out what a job owes, each with the customers (`clients`) and without (`withoutClients`, the bug), #3156/#3159 reviews. The book: a SAR shop (settings.currency SAR), customer C1 in KWD, job J1 with no currency of its own (so KWD), price 1000.345, and V1 (C1, voided, 200 paid) whose 200 is carried onto J1 (lib/order-payment.js carryAfterVoid). portal: lib/portal-refresh.js dueFor on J1 unpaid ({ kind, minor, code }: 800.345 KWD is 800345 fils). lanPayment: lib/lan-rest.js orderPayment adding 800.345 to J1 unpaid (with the customers it settles the job; without, it is rounded to the shop\'s SAR cents, 800.35, and the job reads partial: the carry is not counted). priceEdit: lib/order-edit.js adjustPrice on J1 paid 800.345, the stored status re-derived. statement: lib/shop-documents.js statementLedger for a job paid to under half a minor unit (closes on 0, no adjust line). statementNotFolded: the remainder is NOT folded onto the payment line when the job is not paid by the rule (orderOwedRaw > 0) or the unrounded lines do not net to under half a unit (a real cent over is said as over); the payment line shows the payment as rounded. terms: lib/payment-terms.js overdue with the settings passed in (a KWD job one fils short is overdue). Written by scripts/write-customer-currency-paths-vectors.js.',
     portal: { clients: portal(true), withoutClients: portal(false) },
     lanPayment: { clients: lanPayment(true, 800.345), withoutClients: lanPayment(false, 800.345) },
     priceEdit: { clients: priceEdit(true), withoutClients: priceEdit(false) },
     statement: [
       Object.assign({ name: 'SAR 1059.406 paid 1059.40151: settled; the cent of line rounding rides on the payment line', price: 1059.406, paid: 1059.40151, currency: 'SAR' }, statement(1059.406, 1059.40151, 'SAR')),
       Object.assign({ name: 'JPY 1155.64 due, paid 1155.458: under half a yen short, settled, no adjust line', price: 1155.64, paid: 1155.458, currency: 'JPY' }, statement(1155.64, 1155.458, 'JPY')),
+    ],
+    // NOT folded (#3164 review): the remainder is said when the job is not paid by the rule, or when
+    // the UNROUNDED lines do not already net to under half a unit. The payment line shows the payment.
+    statementNotFolded: [
+      Object.assign({ name: 'SAR 100 paid 100.01: a real cent paid over is said as over 0.01', price: 100, paid: 100.01, currency: 'SAR' }, statement(100, 100.01, 'SAR')),
+      Object.assign({ name: 'SAR 1059.406 paid 1059.4015: 0.0045 still owed (partial), the remainder stays an adjust line', price: 1059.406, paid: 1059.4015, currency: 'SAR' }, statement(1059.406, 1059.4015, 'SAR')),
+      Object.assign({ name: 'KWD 10.349 paid 10.345: 4 fils still owed (partial), the payment line is not moved', price: 10.349, paid: 10.345, currency: 'KWD' }, statement(10.349, 10.345, 'KWD')),
     ],
     terms: terms(),
   };
@@ -98,6 +105,11 @@ function build() {
   for (const s of out.statement) {
     if (s.closing !== 0 || s.lines.some((l) => l.kind === 'adjust')) throw new Error('statement: ' + JSON.stringify(s));
   }
+  const pay = (s) => s.lines.find((l) => l.kind === 'payment');
+  const [over, partial, fils] = out.statementNotFolded;
+  if (!over.lines.some((l) => l.kind === 'over' && l.amount === 0.01) || pay(over).amount !== -100.01) throw new Error('not folded (over): ' + JSON.stringify(over));
+  if (!partial.lines.some((l) => l.kind === 'adjust') || pay(partial).amount !== -1059.4) throw new Error('not folded (partial): ' + JSON.stringify(partial));
+  if (pay(fils).amount !== -Math.round(10.345 * 100) / 100) throw new Error('not folded (fils): ' + JSON.stringify(fils));
   if (out.terms.overdue !== true) throw new Error('terms');
   return out;
 }
