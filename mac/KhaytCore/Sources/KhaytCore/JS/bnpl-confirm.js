@@ -177,15 +177,18 @@
     // link's own money is kept, owed back.
     let r = { notices: [], effects: [{ type: 'save' }, { type: 'render' }] };
     if (toJob >= half) {
-      const snapshot = { paidAmount: order.paidAmount, paymentStatus: order.paymentStatus, paidAt: order.paidAt, paymentMethod: order.paymentMethod,
-        paymentLog: order.paymentLog, paidGross: order.paidGross };
+      // The whole job, deeply: recordPayment pushes onto arrays in place (the payment log), so a shallow
+      // copy would keep the row it wrote (#3141 approval note).
+      const snapshot = JSON.parse(JSON.stringify(order));
       r = P.recordPayment(order, Object.assign({}, pay, { amount: round(paid + toJob) }),
         { today: today || null, settings: c.settings, orders: c.orders, received: true }) || {};
-      // A GUARD, never expected to fire: a confirmed payment never LOWERS what the job holds. If the cap
-      // ever would, the job is put back exactly as it was and the whole link is kept owed back instead.
+      // A GUARD: a confirmed payment never LOWERS what the job holds (on an app without overpaidWrites a
+      // job already paid above its bill would be capped). If the cap would, the job is put back EXACTLY as
+      // it was and the link is HELD for the shop to review (`held`), its money moved nowhere.
       if (num(order.paidAmount) < paid - half) {
+        for (const k of Object.keys(order)) delete order[k];
         Object.assign(order, snapshot);
-        r = { notices: [], effects: [{ type: 'save' }, { type: 'render' }] };
+        return { held: true, overpaid: 0, notices: [], effects: [{ type: 'save' }, { type: 'render' }] };
       }
     }
     // Only what THIS link brought: what it added to the job, and the rest of its own money above the
@@ -218,6 +221,12 @@
         notices: [{ type: 'bnpl_already_paid', key: 'bnpl.already_paid', amount }] };
     }
     const out = applyLinkMoney(order, link, today, c, P, keeps);
+    if (out.held) {
+      // Recording it would have lowered what the job holds: held for review, as an already-paid job's.
+      mark({ unapplied: true });
+      return { unapplied: true, overpaid: 0, effects: out.effects,
+        notices: [{ type: 'bnpl_already_paid', key: 'bnpl.already_paid', amount }] };
+    }
     mark();
     return out;
   }
@@ -253,6 +262,7 @@
       }
     }
     const out = applyLinkMoney(order, link, today, c, P, keeps);
+    if (out.held) return { refused: 'would_lower', notices: [], effects: [], overpaid: 0 };   // still held, nothing changed
     delete link.unapplied;
     link.appliedAt = today || null;
     return out;

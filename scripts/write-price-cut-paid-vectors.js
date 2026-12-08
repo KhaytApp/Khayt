@@ -73,6 +73,9 @@ const CASES = [
     job: { price: 1000, paidAmount: 1150 }, typed: 100, via: 'bnpl', paid: 1150, owedBack: 0, unapplied: true },
   { name: 'a Kuwaiti dinar link of 10.345 on a 10.000 bill: 10.000 onto the job and 0.345 owed back, to the fils',
     job: { price: 10, paidAmount: 0, currency: 'KWD' }, currency: 'KWD', typed: 10.345, via: 'bnpl', paid: 10, owedBack: 0.345 },
+  { name: 'overpaidWrites off (the Mac until its port), a job paid 1150 on a 1000 bill, a 100 link confirmed: recording it would lower the job to 1000, so the job is left EXACTLY as it was (no log row) and the link is held for review',
+    job: { price: 1000, paidAmount: 1150, paymentMethod: 'cash', paidAt: '2026-12-01', paymentLog: [{ at: '2026-12-01', amount: 1150, method: 'cash' }] },
+    typed: 100, via: 'bnpl', overpaidWrites: false, paid: 1150, owedBack: 0, unapplied: true, unchangedJob: true },
   { name: 'on an app that does not keep overpaid money yet (overpaidWrites off): recorded exactly as before',
     job: { price: 1000, paidAmount: 0 }, typed: 1150, via: 'bnpl', overpaidWrites: false, paid: 1000, owedBack: 0 },
   { name: 'owed-back money kept on the sheet (150, manual), price cut to 900 with 1000 paid, re-saved at the prefilled 1150 with a new date: refused, 100 would be dropped and the 150 stays owed back',
@@ -117,6 +120,7 @@ function run(c) {
   const link = { provider: 'tabby', id: 'pay_tabby_1', amount: c.typed, currency: c.currency || 'SAR', state: 'open' };
   if (c.via === 'bnpl') job.bnplLinks = [link];   // on the job, as renderer/bnpl-watch.js holds it
   const bnpl = () => B.recordPaid(job, link, '2026-12-08', { settings, orders: book, overpaidWrites: c.overpaidWrites !== false });
+  const jobBefore = JSON.stringify(Object.assign({}, job, { bnplLinks: undefined }));
   const r = (c.via === 'bnpl' ? bnpl()
     : P.recordPayment(job, { amount: c.typed, method: 'cash', paidAt: '2026-12-08', key: 'manual:sheet:' + c.typed }, ctx)) || {};
   // Confirmed twice: the job owes nothing more, so nothing more goes onto it, and the owed-back money is
@@ -142,6 +146,7 @@ function run(c) {
       if (!act().repeat || JSON.stringify(job) !== before3) throw new Error(`${c.name}: the second ${c.action} changed the job`);
     }
   }
+  if (c.unchangedJob && JSON.stringify(Object.assign({}, job, { bnplLinks: undefined })) !== jobBefore) throw new Error(`${c.name}: the job changed`);
   let second = null;
   if (c.twice) {
     const before2 = JSON.stringify(job);

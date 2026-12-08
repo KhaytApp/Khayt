@@ -818,6 +818,46 @@
       "unchanged": false
     },
     {
+      "name": "overpaidWrites off (the Mac until its port), a job paid 1150 on a 1000 bill, a 100 link confirmed: recording it would lower the job to 1000, so the job is left EXACTLY as it was (no log row) and the link is held for review",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150,
+        "paymentMethod": "cash",
+        "paidAt": "2026-12-01",
+        "paymentLog": [
+          {
+            "at": "2026-12-01",
+            "amount": 1150,
+            "method": "cash"
+          }
+        ]
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "via": "bnpl",
+      "twice": false,
+      "after": null,
+      "action": null,
+      "actionTwice": false,
+      "keepsRecord": false,
+      "typed": 100,
+      "keepExcess": false,
+      "overpaidWrites": false,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "unapplied": true,
+      "acted": null,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
       "name": "on an app that does not keep overpaid money yet (overpaidWrites off): recorded exactly as before",
       "job": {
         "price": 1000,
