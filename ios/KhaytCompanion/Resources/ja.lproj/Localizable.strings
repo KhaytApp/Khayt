@@ -11,7 +11,7 @@
 "connection.connected" = "接続済み";
 "connection.unreachable" = "デスクトップに接続できません";
 "connection.moved" = "Macが新しいアドレスで応答しました";
-"connection.moved.line" = "%@ に移動するのは、お店のMacである場合のみにしてください。移動するとPINが送信されます。";
+"connection.moved.line" = "%@ に移動するのは、お店のMacである場合のみにしてください。もう一度ペアリングするまで、何も送信されません。";
 "connection.moved.use" = "移動";
 "connection.moved.not_now" = "今はしない";
 "connection.unauthorized" = "LAN PINが正しくありません";
@@ -542,6 +542,7 @@
 "settings.holds" = "このiPhoneに保存されている内容";
 "settings.mac_in_reach" = "Macに接続可能";
 "settings.mac_away" = "Macに接続できません";
+"settings.mac_unproven" = "このアドレスでMacが応答していますが、お店のMacであることはまだ確認されていません。";
 "settings.mac_away_since" = "Macに接続できません · 帳簿は%@時点のものです";
 "settings.from_book" = "帳簿で作業中";
 "settings.not_sent" = "未送信: %@。";
@@ -1171,9 +1172,9 @@
 "care.part.resin_tank" = "レジンタンク";
 "care.part.ipa" = "イソプロピルアルコール (L)";
 "pair.again.title" = "このiPhoneをもう一度ペアリング";
-"pair.again.line" = "Macにもう一度つなぐにはオーナーPINを入力してください。iPhoneが自動で送信することはありません。";
+"pair.again.line" = "Macに接続するには番号でもう一度ペアリングしてください。それまで何も送信されません。";
 "pair.again.button" = "もう一度ペアリング";
-"pair.again.body" = "Macの「設定」→「オンライン」にあるオーナーPIN。ペアリングのためにこのアドレスへ一度だけ送信され、その後iPhoneから削除されます。";
+"pair.again.body" = "このMacは番号でペアリングできません。Macの「設定」→「オンライン」にあるオーナーPINを、ペアリングのためにこのアドレスへ一度だけ送信し、その後iPhoneから削除します。";
 "pair.phone_name" = "このiPhoneの名前";
 "pair.phone_name.foot" = "Macのペアリング済み端末の一覧に表示される名前です。端末を見分けるのに使います。";
 "cloud.read_only" = "閲覧専用のサインイン";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "最近の同期";
 "state.paired" = "ペアリング済み";
 "state.away" = "圏外";
+"state.unproven" = "未確認";
 "state.not_paired" = "未ペアリング";
 "state.signed_in" = "サインイン済み";
 "state.needs_sign_in" = "サインインが必要";

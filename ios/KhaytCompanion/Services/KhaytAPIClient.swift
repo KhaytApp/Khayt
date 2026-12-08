@@ -4058,6 +4058,11 @@ final class KhaytAPIClient: ObservableObject {
                              contentType: String, headers: [String: String]) async throws -> (Data, URLResponse) {
         let url = try makeURL(path: path)
         guard requiresPin else { return try await send(url, method: method, body: body, auth: .none, contentType: contentType, headers: headers) }
+        // Moved by hand to an address not proved yet: no request that needs
+        // the phone's credentials goes there, signed or not (#3149 Fable, 1).
+        if settings.moveUnproven, !(await proveTheMove()) {
+            throw KhaytAPIError.transport(URLError(.userAuthenticationRequired))
+        }
         guard let device = usableDevice else { return try await send(url, method: method, body: body, auth: .pin, contentType: contentType, headers: headers) }
 
         // This request's nonce, kept: a signed refusal (#2643) is signed over it.
@@ -4187,8 +4192,27 @@ final class KhaytAPIClient: ObservableObject {
     /// The enrolment, while the identity that signed it is still the pinned one.
     private var usableDevice: DeviceKey.Credential? {
         guard let device = settings.device, !device.identityKey.isEmpty,
-              device.identityKey == settings.macIdentityKey else { return nil }
+              device.identityKey == settings.macIdentityKey, !settings.moveUnproven else { return nil }
         return device
+    }
+
+    /// When the moved-to address was last asked to prove the pinned key.
+    private var lastMoveProof: Date?
+
+    /// After a move by hand (`moveUnproven`): ask the new address for
+    /// `/api/proof` against the pinned key, at most every 30 s. Proven, the
+    /// phone signs again and "Pair again" clears; not, nothing signed goes.
+    func proveTheMove(now: Date = Date()) async -> Bool {
+        guard settings.moveUnproven else { return true }
+        let key = settings.macIdentityKey
+        guard !key.isEmpty else { return false }
+        if let last = lastMoveProof, now.timeIntervalSince(last) < 30 { return false }
+        lastMoveProof = now
+        guard await proves(host: settings.host, port: settings.port, key: key),
+              settings.macIdentityKey == key else { return false }
+        settings.moveUnproven = false
+        settings.needsPairAgain = false
+        return true
     }
 
     /// The Mac's clock minus this phone's, once the Mac has said (`device-clock`).

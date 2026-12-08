@@ -11,7 +11,7 @@
 "connection.connected" = "Conectado";
 "connection.unreachable" = "Ordenador no disponible";
 "connection.moved" = "Tu Mac ha respondido desde una dirección nueva";
-"connection.moved.line" = "Cambia a %@ solo si es el Mac de tu taller. Al cambiar, se le envía tu PIN.";
+"connection.moved.line" = "Cambia a %@ solo si es el Mac de tu taller. No se le envía nada hasta que vuelvas a emparejar.";
 "connection.moved.use" = "Cambiar";
 "connection.moved.not_now" = "Ahora no";
 "connection.unauthorized" = "PIN de red local incorrecto";
@@ -542,6 +542,7 @@
 "settings.holds" = "Lo que guarda este iPhone";
 "settings.mac_in_reach" = "Mac al alcance";
 "settings.mac_away" = "Mac ausente";
+"settings.mac_unproven" = "Un Mac responde en esta dirección, pero aún no ha demostrado que sea el tuyo.";
 "settings.mac_away_since" = "Mac ausente · el libro está a fecha de %@";
 "settings.from_book" = "Trabajando desde el libro";
 "settings.not_sent" = "No enviado: %@.";
@@ -1171,9 +1172,9 @@
 "care.part.resin_tank" = "Tanque de resina";
 "care.part.ipa" = "Alcohol isopropílico (litro)";
 "pair.again.title" = "Vuelve a emparejar este iPhone";
-"pair.again.line" = "Escribe el PIN del propietario para volver a llegar al Mac. El iPhone nunca lo envía por su cuenta.";
+"pair.again.line" = "Vuelve a emparejar por número para llegar al Mac. No se le envía nada hasta entonces.";
 "pair.again.button" = "Emparejar de nuevo";
-"pair.again.body" = "El PIN del propietario de Ajustes → En línea en el Mac. Se envía una vez, a esta dirección, para emparejar, y luego se borra del iPhone.";
+"pair.again.body" = "Este Mac no puede emparejar por número. El PIN del propietario de Ajustes → En línea en el Mac se envía una vez, a esta dirección, para emparejar, y luego se borra del iPhone.";
 "pair.phone_name" = "Nombre de este iPhone";
 "pair.phone_name.foot" = "Así aparece este iPhone en la lista de teléfonos emparejados del Mac, para distinguirlos.";
 "cloud.read_only" = "Sesión de solo lectura";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Últimas sincronizaciones";
 "state.paired" = "Emparejado";
 "state.away" = "Fuera de alcance";
+"state.unproven" = "Sin comprobar";
 "state.not_paired" = "Sin emparejar";
 "state.signed_in" = "Sesión iniciada";
 "state.needs_sign_in" = "Hay que iniciar sesión";

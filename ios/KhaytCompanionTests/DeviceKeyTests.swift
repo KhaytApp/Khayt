@@ -108,6 +108,7 @@ final class DeviceKeyTests: XCTestCase {
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.macIdentityKey, s.device)
         StubMac.reset()
         ConnectionSettings.resetPinPairingRetired()
+        s.moveUnproven = false
     }
 
     override func tearDown() {
@@ -115,6 +116,7 @@ final class DeviceKeyTests: XCTestCase {
         let s = ConnectionSettings()
         s.host = saved.host; s.port = saved.port; s.pin = saved.pin; s.isPaired = saved.paired; s.isSampleShop = saved.sample
         s.macIdentityKey = saved.identity; s.device = saved.device; s.signedOutByMac = false; s.needsPairAgain = false
+        s.moveUnproven = false; s.deviceRole = nil
         StubMac.reset()
         ConnectionSettings.resetPinPairingRetired()
     }
@@ -219,6 +221,95 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertEqual(result, .retired)
         XCTAssertTrue(s.pairsByNumberOnly)
         XCTAssertFalse(s.offerPairByNumber)
+    }
+
+    /// A keyed phone moved by hand keeps its device key and role (#3149),
+    /// but sends nothing signed, and nothing from its outbox, until the new
+    /// address proves the pinned key (#3149 Fable, 1): an impostor's plain 200
+    /// never clears "Pair again".
+    func testAKeyedPhoneMovedByHandSendsNothingSignedUntilTheAddressProvesTheKey() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        let device = try XCTUnwrap(s.device)
+        s.deviceRole = "manager"
+        let health = ConnectionHealth(api: api, settings: s)
+        StubMac.proof = .forged
+        StubMac.seen = []
+        health.offerMove(to: MacAddress(host: "khayt-stub.invalid", port: 3300))
+        await health.acceptMove()
+        XCTAssertEqual(s.device, device, "the device key survives the move")
+        XCTAssertEqual(s.deviceRole, "manager", "and its role (Fable, 4)")
+        XCTAssertTrue(s.moveUnproven)
+        XCTAssertFalse(s.maySendToThisMac, "the outbox waits for the proof")
+        _ = try? await api.lanRequest(path: "/api/queue", method: "GET")
+        XCTAssertFalse(StubMac.seen.isEmpty)
+        XCTAssertTrue(StubMac.seen.allSatisfy { !$0.signedOK && $0.pin == nil },
+                      "nothing signed, no PIN: \(StubMac.seen.map(\.path))")
+        XCTAssertTrue(StubMac.seen.contains { $0.path == "/api/proof" }, "the key was asked for")
+        XCTAssertFalse(StubMac.seen.contains { $0.path == "/api/queue" }, "no credentialed route was asked")
+        XCTAssertTrue(s.needsPairAgain, "an impostor cannot clear Pair again")
+        XCTAssertFalse(PairAgainSheet.asksForPin(pairsByNumberOnly: false, noNumberRoute: false), "the number first")
+        XCTAssertFalse(PairAgainSheet.mayFallBackToPin(hasDeviceKey: true), "a keyed phone never falls back to the PIN")
+
+        // The real Mac at the new address: proved, signed again, Pair again cleared.
+        StubMac.proof = .genuine
+        let proved = await api.proveTheMove(now: Date().addingTimeInterval(60))
+        XCTAssertTrue(proved)
+        XCTAssertFalse(s.moveUnproven)
+        XCTAssertFalse(s.needsPairAgain)
+        XCTAssertTrue(s.maySendToThisMac || s.pullBeforeSend)
+        StubMac.seen = []
+        _ = try await api.lanRequest(path: "/api/queue", method: "GET")
+        XCTAssertEqual(StubMac.seen.first?.signedOK, true, "signed again once proved")
+    }
+
+    /// A PIN typed in Settings while a move waits on its proof (#3149 Fable
+    /// re-check, 1): it lets go of nothing, clears no flag, and goes nowhere.
+    /// And the Settings field is not shown then at all.
+    func testAPinTypedDuringAnUnprovenMoveChangesNothingAndIsNotSent() async throws {
+        let s = pairedSettings()
+        let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
+        _ = await api.enrolDevice(name: "Test iPhone")
+        let device = try XCTUnwrap(s.device)
+        let key = s.macIdentityKey
+        let health = ConnectionHealth(api: api, settings: s)
+        StubMac.proof = .forged
+        health.offerMove(to: MacAddress(host: "khayt-stub.invalid", port: 3300))
+        await health.acceptMove()
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: !s.macIdentityKey.isEmpty,
+                                                    moveUnproven: s.moveUnproven, needsPairAgain: s.needsPairAgain))
+        StubMac.seen = []
+        s.pin = "87654321"
+        XCTAssertEqual(s.macIdentityKey, key, "the pinned key stays")
+        XCTAssertEqual(s.device, device, "the device stays")
+        XCTAssertTrue(s.moveUnproven, "the move still waits on its proof")
+        _ = try? await api.lanRequest(path: "/api/queue", method: "GET")
+        await health.refresh()
+        XCTAssertTrue(StubMac.seen.allSatisfy { $0.pin == nil && !$0.signedOK },
+                      "no PIN and nothing signed: \(StubMac.seen.map(\.path))")
+        XCTAssertEqual(s.macIdentityKey, key, "no impostor key pinned")
+        s.pin = ""
+    }
+
+    /// The Settings PIN field: only before any Mac key is pinned, and never
+    /// while a move or "Pair again" waits.
+    func testTheSettingsPinFieldOnlyBeforeAKeyIsPinned() {
+        XCTAssertTrue(SettingsMacPage.showsPinField(keyPinned: false, moveUnproven: false, needsPairAgain: false))
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: true, moveUnproven: false, needsPairAgain: false))
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: false, moveUnproven: true, needsPairAgain: false))
+        XCTAssertFalse(SettingsMacPage.showsPinField(keyPinned: false, moveUnproven: false, needsPairAgain: true))
+        XCTAssertEqual(SettingsState.mac(paired: true, inReach: true, unproven: true), .unproven)
+        XCTAssertEqual(SettingsState.unproven.tone, .waiting)
+    }
+
+    /// The PIN form: only for a Mac with no number route, in a pairing never
+    /// told it pairs by number, and only for a phone with no device key.
+    func testPairAgainAsksForThePinOnlyForAnOlderMac() {
+        XCTAssertFalse(PairAgainSheet.asksForPin(pairsByNumberOnly: false, noNumberRoute: false))
+        XCTAssertTrue(PairAgainSheet.asksForPin(pairsByNumberOnly: false, noNumberRoute: true))
+        XCTAssertFalse(PairAgainSheet.asksForPin(pairsByNumberOnly: true, noNumberRoute: true))
+        XCTAssertTrue(PairAgainSheet.mayFallBackToPin(hasDeviceKey: false))
     }
 
     /// The flag belongs to the pairing, not to an address (review item 1): a
