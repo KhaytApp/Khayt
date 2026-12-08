@@ -815,6 +815,90 @@ function openHeadLink(machineId, head) {
   });
 }
 
+// ── "A camera answers on this printer" (Mac #3161; Figma 258:151) ──────────────
+//
+// A printer in service, with a printer connection and no camera on, is asked ONCE per launch, quietly,
+// whether a camera answers on it: main's hub:webcam-discover runs lib/webcam.js discoverySteps on the
+// printer's own pinned host, read-only. What answers (and is not the saved camera, and was not put off
+// with Not now) is OFFERED on the card. Nothing switches on until the shop presses Turn on, which saves
+// the camera as the machine editor's Detect → Save does. Not now is remembered on this computer for that
+// printer and camera address.
+const _camLooked = new Set();
+const _camFound = {};
+const CAM_NOT_NOW_KEY = 'khayt.cameraNotNow';
+function camNotNow() {
+  try { const a = JSON.parse(localStorage.getItem(CAM_NOT_NOW_KEY) || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (_) { return new Set(); }
+}
+function mayTurnOnCamera() {
+  return !(typeof operatorCan === 'function') || operatorCan('inventory', 'edit');
+}
+function camLookable(m) {
+  const MS = typeof KhaytMachineStatus !== 'undefined' ? KhaytMachineStatus : null;
+  const api = m && m.printerApi;
+  return !!(m && (!MS || MS.inService(m)) && !(typeof KhaytWebcam !== 'undefined' && KhaytWebcam.hasCamera(m))
+    && api && api.type && api.type !== 'none' && String(api.host || '').trim() && mayTurnOnCamera());
+}
+function camFoundHtml(id) {
+  return `<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;">
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">${escapeHtml(t('cam.found_none'))}</div>
+    <div style="font-weight:600;font-size:13px;">${escapeHtml(t('cam.found_title'))}</div>
+    <div style="font-size:12px;color:var(--text-muted);margin:2px 0 8px;">${escapeHtml(t('cam.found_note'))}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn small primary" data-act="cam-found-on" data-id="${escapeHtml(id)}">${escapeHtml(t('cam.found_turn_on'))}</button>
+      <button class="btn small" data-act="cam-found-not-now" data-id="${escapeHtml(id)}">${escapeHtml(t('cam.found_not_now'))}</button>
+    </div></div>`;
+}
+function drawCamFound(id) {
+  const el = document.querySelector(`[data-cam-found="${CSS.escape(id)}"]`);
+  if (!el) return;
+  if (_camFound[id]) { el.innerHTML = camFoundHtml(id); el.hidden = false; } else { el.innerHTML = ''; el.hidden = true; }
+}
+async function lookForCameras() {
+  if (!window.hubAPI || typeof window.hubAPI.webcamDiscover !== 'function') return;
+  for (const m of (Array.isArray(machines) ? machines : [])) {
+    if (!m || !m.id || _camLooked.has(m.id) || !camLookable(m)) continue;
+    // Marked BEFORE the await: a redraw while it runs must not start a second look.
+    _camLooked.add(m.id);
+    const r = await window.hubAPI.webcamDiscover({ machineId: m.id }).catch(() => null);
+    const found = r && r.ok && r.found && r.found.snapshotUrl ? r.found : null;
+    if (!found || r.kind === 'same') continue;
+    if (camNotNow().has(`${m.id}|${found.snapshotUrl}`)) continue;
+    _camFound[m.id] = found;
+    drawCamFound(m.id);
+  }
+}
+/** Turn on: the found still saved on the machine, switched on, as the editor's Detect → Save would. */
+function turnOnFoundCamera(id) {
+  const found = _camFound[id];
+  const i = machines.findIndex((x) => x && x.id === id);
+  if (!found || i < 0 || !mayTurnOnCamera()) return;
+  const m = machines[i];
+  // Through lib/machine-edit.js applyEdit, the Mac's own save: sanitizeWebcam against the printer, and
+  // the stale-stream rule (an old stream on the OLD still's origin, a U1's dead :8080 pair, is dropped
+  // when no stream is sent; a stream on its own address, or rtsp, is kept).
+  const cam = { snapshotUrl: found.snapshotUrl, enabled: true };
+  if (found.streamUrl) cam.streamUrl = found.streamUrl;
+  const next = { ...m, webcam: m.webcam && typeof m.webcam === 'object' ? { ...m.webcam } : m.webcam };
+  if (typeof KhaytMachineEdit === 'undefined') return;
+  const out = KhaytMachineEdit.applyEdit(next, { webcam: cam }, {});
+  if (out && out.refused) return;
+  machines[i] = next;
+  delete _camFound[id];
+  saveAll();
+  renderMachines();
+  toast(t('cam.found_on_done'), 'success');
+}
+/** Not now: this camera address is not offered again for this printer, on this computer. */
+function notNowFoundCamera(id) {
+  const found = _camFound[id];
+  if (!found) return;
+  const set = camNotNow();
+  set.add(`${id}|${found.snapshotUrl}`);
+  try { localStorage.setItem(CAM_NOT_NOW_KEY, JSON.stringify([...set].sort())); } catch (_) { /* best effort */ }
+  delete _camFound[id];
+  drawCamFound(id);
+}
+
 function renderMachines() {
   const list = $('#machinesList');
   if (!list) return;
@@ -927,10 +1011,12 @@ function renderMachines() {
         <div class="mach-cam" data-cam="${escapeHtml(m.id)}" style="margin-top:8px;position:relative;width:160px;height:120px;background:var(--bg-elev);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;">
           <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(t('cam.loading') || 'Camera…')}</span>
         </div>` : ''}
+        ${(!retired && camLookable(m)) ? `<div class="mach-cam-found" data-cam-found="${escapeHtml(m.id)}" style="flex-basis:100%;"${_camFound[m.id] ? '' : ' hidden'}>${_camFound[m.id] ? camFoundHtml(m.id) : ''}</div>` : ''}
       </div>`;
   }).join('');
   renderMachineNeeds();
   renderMachineHeads();
+  lookForCameras();
   // The support link opens in the shop's browser, not in the app window.
   // Wired here rather than in the markup because the list is rebuilt on every
   // render and an inline handler would be a CSP violation in this renderer.
@@ -2734,6 +2820,8 @@ function machineWearRate(m) {
     renderMachineDropdown,
     refreshMachineCameras,
     openMachineEditor,
+    turnOnFoundCamera,
+    notNowFoundCamera,
     logNozzleChange,
     deleteMachine,
     unretireMachine,

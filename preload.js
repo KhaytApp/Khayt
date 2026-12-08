@@ -279,6 +279,7 @@ const hubAPI = {
   themesRead:      (o)    => ipcRenderer.invoke('hub:themes-read', o),
   themesRemove:    (o)    => ipcRenderer.invoke('hub:themes-remove', o),
   webcamProbe: (o)        => ipcRenderer.invoke('hub:webcam-probe', o),
+  webcamDiscover: (o)     => ipcRenderer.invoke('hub:webcam-discover', o),
   // Quit handshake: main asks the renderer to flush its debounced save before exiting.
   launchGate:           (lang) => ipcRenderer.invoke('hub:launch-gate', String(lang || '')),
   launchGateAccept:     () => ipcRenderer.invoke('hub:launch-gate-accept'),
