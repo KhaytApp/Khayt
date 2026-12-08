@@ -1,1 +1,0 @@
-- Mac: the camera chosen in a machine's settings is now saved. Taking "Found a camera" and saving left the camera off; a Snapmaker U1 kept an old address that nothing answers. Open the printer's settings once and take the camera again.

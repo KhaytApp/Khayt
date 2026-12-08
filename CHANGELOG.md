@@ -10765,6 +10765,8 @@ This release pairs phones by number: the phone and the Mac show the same 6-digit
 
 ### Fixed
 
+- Mac: the camera chosen in a machine's settings is now saved. Taking "Found a camera" and saving left the camera off; a Snapmaker U1 kept an old address that nothing answers. Open the printer's settings once and take the camera again.
+
 - Payments: a job paid in full no longer shows as "partial" because of a rounding speck. A job with a credit note or a gift card could come out a fraction of a cent short. A job is now paid when what is left is under half of the smallest coin (half a halala, half a yen). A whole cent still owed still shows as partial. Prices in yen with tax on top, paid the amount shown, now read as paid.
 
 - Mac: a credit note is issued in the tax its invoice was issued in, and prints the seller's VAT number and address, the Net / VAT / Total block and its ZATCA QR, as the desktop and the iPhone print it. Settings seen lost never stamp a note or its invoice at 0%.
