@@ -58,6 +58,8 @@ const CASES = [
     job: { price: 1000, paidAmount: 1150, instalmentBase: 0, instalments: [{ amount: 1150, paid: true, recorded: true }] }, typed: 1150, refused: 'paid_above_bill', excess: 150, plan: true },
   { name: 'the same plan, lowered to 1000 as the plain message would advise: the plan\'s floor refuses it (plan_recorded), so the plan\'s words name the way out',
     job: { price: 1000, paidAmount: 1150, instalmentBase: 0, instalments: [{ amount: 1150, paid: true, recorded: true }] }, typed: 1000, refused: 'plan_recorded', excess: null },
+  { name: 'a payment plan with nothing recorded (no paid rows), price cut to 1000 with 1150 paid, re-saved: refused with the plain words (the plan is not what blocks lowering to the bill)',
+    job: { price: 1000, paidAmount: 1150, instalmentBase: 0, instalments: [{ amount: 1150, paid: false }] }, typed: 1150, refused: 'paid_above_bill', excess: 150, plan: false },
   { name: 'tax included (15%), price cut to 1000 with 1150 paid, re-saved: refused, 150 would be dropped',
     job: { price: 1000, paidAmount: 1150 }, tax: { name: 'VAT', mode: 'inclusive', registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] }, typed: 1150, refused: 'paid_above_bill', excess: 150 },
   { name: 'a Kuwaiti dinar job (three digits): 10.345 paid, price cut to 10.000, re-saved: refused, 0.345 would be dropped',
