@@ -1,0 +1,238 @@
+{
+  "about": "lib/kpi-rows.js kpiRows (each row's `revenue`, the host's money(o).revenue being the job's price) and lib/top-lists.js topClients (the client's `revenue`), #3123: net of each job's OWN tax, its invoice stamp `invoiceTax` (lib/tax.js profileForOrder) when it has one, else `now` (the shop's settings today). `job` is the job as stored, its stamp made by lib/invoice-document.js stampInvoiceTax with the settings it was issued under. Written by scripts/write-issued-tax-revenue-vectors.js.",
+  "vectors": [
+    {
+      "name": "issued tax-inclusive at 15% (115 is 100 net), the shop now at 20%: still 100, not 95.83",
+      "now": {
+        "currency": "SAR",
+        "vat": "300000000000003",
+        "bizEn": "Synthetic Print Shop",
+        "addrEn": "Riyadh",
+        "enableVat": true,
+        "vatRate": 20,
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "job": {
+        "id": "J1",
+        "price": 115,
+        "paidAmount": 115,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-11-10",
+        "clientId": "C1",
+        "project": "Synthetic part",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "vatNumber": "300000000000003",
+          "seller": {
+            "bizEn": "Synthetic Print Shop",
+            "addrEn": "Riyadh"
+          }
+        }
+      },
+      "kpiRevenue": 100,
+      "topRevenue": 100
+    },
+    {
+      "name": "never issued (no stamp), the shop at 20% inclusive: 120 is 100 net by today's tax",
+      "now": {
+        "currency": "SAR",
+        "vat": "300000000000003",
+        "bizEn": "Synthetic Print Shop",
+        "addrEn": "Riyadh",
+        "enableVat": true,
+        "vatRate": 20,
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "job": {
+        "id": "J1",
+        "price": 120,
+        "paidAmount": 120,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-11-10",
+        "clientId": "C1",
+        "project": "Synthetic part"
+      },
+      "kpiRevenue": 100,
+      "topRevenue": 100
+    },
+    {
+      "name": "issued tax-exclusive at 15% (the price IS the net), the shop now at 20% exclusive: 100",
+      "now": {
+        "currency": "SAR",
+        "vat": "300000000000003",
+        "bizEn": "Synthetic Print Shop",
+        "addrEn": "Riyadh",
+        "enableVat": true,
+        "vatRate": 20,
+        "tax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 20
+            }
+          ]
+        }
+      },
+      "job": {
+        "id": "J1",
+        "price": 100,
+        "paidAmount": 100,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-11-10",
+        "clientId": "C1",
+        "project": "Synthetic part",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "exclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "vatNumber": "300000000000003",
+          "seller": {
+            "bizEn": "Synthetic Print Shop",
+            "addrEn": "Riyadh"
+          }
+        }
+      },
+      "kpiRevenue": 100,
+      "topRevenue": 100
+    },
+    {
+      "name": "issued tax-inclusive at 15%, the shop has since switched tax off: still 100 net (the 15 was tax)",
+      "now": {
+        "currency": "SAR",
+        "vat": "300000000000003",
+        "bizEn": "Synthetic Print Shop",
+        "addrEn": "Riyadh",
+        "enableVat": false,
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": []
+        }
+      },
+      "job": {
+        "id": "J1",
+        "price": 115,
+        "paidAmount": 115,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-11-10",
+        "clientId": "C1",
+        "project": "Synthetic part",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15,
+              "compound": false
+            }
+          ],
+          "vatNumber": "300000000000003",
+          "seller": {
+            "bizEn": "Synthetic Print Shop",
+            "addrEn": "Riyadh"
+          }
+        }
+      },
+      "kpiRevenue": 100,
+      "topRevenue": 100
+    },
+    {
+      "name": "issued with no tax, the shop now at 15% inclusive: the whole 115 is revenue",
+      "now": {
+        "currency": "SAR",
+        "vat": "300000000000003",
+        "bizEn": "Synthetic Print Shop",
+        "addrEn": "Riyadh",
+        "enableVat": true,
+        "vatRate": 15,
+        "tax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [
+            {
+              "id": "vat",
+              "label": "VAT",
+              "percent": 15
+            }
+          ]
+        }
+      },
+      "job": {
+        "id": "J1",
+        "price": 115,
+        "paidAmount": 115,
+        "paidGross": true,
+        "status": "completed",
+        "date": "2026-11-10",
+        "clientId": "C1",
+        "project": "Synthetic part",
+        "invoiceTax": {
+          "name": "VAT",
+          "mode": "inclusive",
+          "registration": "VAT No.",
+          "rates": [],
+          "vatNumber": "300000000000003",
+          "seller": {
+            "bizEn": "Synthetic Print Shop",
+            "addrEn": "Riyadh"
+          }
+        }
+      },
+      "kpiRevenue": 115,
+      "topRevenue": 115
+    }
+  ]
+}
