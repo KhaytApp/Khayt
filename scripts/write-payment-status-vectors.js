@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * Shared vectors for lib/order-payment.js statusOf: a job is paid when what was paid (cash, a gift card,
+ * a carry) is within HALF a minor unit of the job's currency of what is due (#3142 review). The sums are
+ * floats, so a job paid in full could come out 6e-14 short and read "partial". A whole cent (a fils, a
+ * yen) still owed is still partial. The Mac and the iPhone replay these.
+ *
+ *   node scripts/write-payment-status-vectors.js          write test/fixtures/payment-status-vectors.json
+ *   node scripts/write-payment-status-vectors.js --check  exit 1 if the file is not what the rule says
+ */
+const fs = require('fs');
+const path = require('path');
+require('../lib/tax.js');
+require('../lib/currencies.js');
+require('../lib/order-money.js');
+const P = require('../lib/order-payment.js');
+
+const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'payment-status-vectors.json');
+const tax = (mode) => ({ name: 'VAT', mode, registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] });
+
+// `strictWas`: what the old strict comparison (paid >= due) answered, so a port can see which cases moved.
+const CASES = [
+  { name: 'SAR 453 + 15% with a 23 credit note, paid 494.50 in full: paid (strictly it was 6e-14 short, partial)',
+    job: { price: 453, paidAmount: 494.5, creditNotes: [{ amount: 23, date: '2026-12-01' }] }, tax: 'exclusive', status: 'paid', strictWas: 'partial' },
+  { name: 'SAR 1670.94 with a 167.09 gift card, paid 1503.85: paid (strictly it was float-short, partial)',
+    job: { price: 1670.94, paidAmount: 1503.85, giftCardDiscount: 167.09 }, status: 'paid', strictWas: 'partial' },
+  { name: 'SAR 100, paid 99.99: one halala still owed, partial',
+    job: { price: 100, paidAmount: 99.99 }, status: 'partial', strictWas: 'partial' },
+  { name: 'SAR 100, paid 100: paid',
+    job: { price: 100, paidAmount: 100 }, status: 'paid', strictWas: 'paid' },
+  { name: 'SAR 100, paid 0: unpaid',
+    job: { price: 100, paidAmount: 0 }, status: 'unpaid', strictWas: 'unpaid' },
+  { name: 'SAR 100 + 15%, paid 114.99: one halala of the tax still owed, partial',
+    job: { price: 100, paidAmount: 114.99 }, tax: 'exclusive', status: 'partial', strictWas: 'partial' },
+  { name: 'KWD 10.000, paid 9.999: one fils still owed, partial (half a fils, not half a cent)',
+    job: { price: 10, paidAmount: 9.999, currency: 'KWD' }, status: 'partial', strictWas: 'partial' },
+  { name: 'KWD 10.000, paid 10.000: paid',
+    job: { price: 10, paidAmount: 10, currency: 'KWD' }, status: 'paid', strictWas: 'paid' },
+  { name: 'JPY 2967 + 15% is 3412.05 unrounded, paid the ¥3412 shown: paid (strictly partial, and the 0.05 yen could never be paid)',
+    job: { price: 2967, paidAmount: 3412, currency: 'JPY' }, tax: 'exclusive', status: 'paid', strictWas: 'partial' },
+  { name: 'JPY 4 + 15% is 4.60, paid 4: more than half a yen still owed, partial',
+    job: { price: 4, paidAmount: 4, currency: 'JPY' }, tax: 'exclusive', status: 'partial', strictWas: 'partial' },
+  { name: 'JPY 1870 + 15% is 2150.50, paid 2150: EXACTLY half a yen short is still partial (it shows as 2151 owed)',
+    job: { price: 1870, paidAmount: 2150, currency: 'JPY' }, tax: 'exclusive', status: 'partial', strictWas: 'partial' },
+  { name: 'JPY 1000, paid 999: one yen still owed, partial',
+    job: { price: 1000, paidAmount: 999, currency: 'JPY' }, status: 'partial', strictWas: 'partial' },
+];
+
+function run(c) {
+  const job = Object.assign({ id: 'J', paidGross: true, status: 'completed', date: '2026-12-01' }, JSON.parse(JSON.stringify(c.job)));
+  const currency = job.currency || 'SAR';
+  const ctx = { settings: { currency, tax: c.tax ? tax(c.tax) : undefined } };
+  const status = P.statusOf(job, ctx);
+  if (status !== c.status) throw new Error(`${c.name}: ${status}, the case is for ${c.status}`);
+  // The old rule, to show which cases moved: the same sums, compared strictly.
+  const raw = P.cashDueRaw(job, ctx);
+  const due = Math.max(0, raw.gross - raw.credited);
+  const paid = (+job.paidAmount || 0) + (+job.giftCardDiscount || 0) + raw.carried;
+  const strict = due <= 0 ? 'paid' : paid <= 0 ? 'unpaid' : paid >= due ? 'paid' : 'partial';
+  if (strict !== c.strictWas) throw new Error(`${c.name}: strictly ${strict}, the case says ${c.strictWas}`);
+  return { status };
+}
+
+function build() {
+  return {
+    about: 'lib/order-payment.js statusOf, #3142 review: paid when cash + gift card + carry reaches what is due (the bill, tax on top when `tax` is "exclusive" at 15%, less credit notes) to LESS than half a minor unit of the job\'s currency (SAR 0.005, KWD 0.0005, JPY 0.5); exactly half short is partial. `job` is the job (paidGross true, status completed; SAR unless `currency` is given), `status` the answer. `strictWas` is what the old strict comparison answered, so a port can see which cases moved. Written by scripts/write-payment-status-vectors.js.',
+    vectors: CASES.map((c) => Object.assign({ name: c.name, job: c.job, currency: c.job.currency || 'SAR', tax: c.tax || null, strictWas: c.strictWas }, run(c))),
+  };
+}
+
+const text = JSON.stringify(build(), null, 2) + '\n';
+if (process.argv.includes('--check')) {
+  const now = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+  if (now !== text) { console.error('test/fixtures/payment-status-vectors.json is not what the rule says: run node scripts/write-payment-status-vectors.js'); process.exit(1); }
+} else {
+  fs.writeFileSync(OUT, text);
+  console.log('wrote', path.relative(path.join(__dirname, '..'), OUT));
+}
