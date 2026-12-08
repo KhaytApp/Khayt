@@ -967,7 +967,7 @@ extension Shop {
                 orders: Self.rows(root, "printLog"),
                 // Typed by hand in the Record payment sheet: above what is
                 // owed is refused, never silently kept as overpaid (#3055).
-                refuseOverCap: true)
+                refuseOverCap: true, clients: Self.rows(root, "clients"))
             // Refused by the rule: nothing is written, and the shop is told why.
             try Self.throwIfRefused(done, words: self.words, settings: settings)
 
@@ -1311,6 +1311,15 @@ extension Shop {
     /// A payment the rule refused, as the refusal the write path shows: the
     /// rule's own words (`refusedKey`, with the floor as `{amount}` when it
     /// gives one), else a plain "not recorded". Nothing is written.
+    /// The currency a refusal names its figures in: the one the rule worked
+    /// the job in (`orderCurrency`, its customer's when the job has none),
+    /// else the job's own, else the shop's.
+    static func refusalCurrency(_ done: PaymentRecorded, settings: [String: JSONValue]) -> String {
+        if let c = done.currency, !c.isEmpty { return c }
+        if let c = asObject(done.order).flatMap({ plainString($0["currency"]) }), !c.isEmpty { return c }
+        return shopCurrencyOf(settings)
+    }
+
     static func throwIfRefused(_ done: PaymentRecorded, words: Words,
                                settings: [String: JSONValue]) throws {
         guard let code = done.refused else { return }
@@ -1320,9 +1329,10 @@ extension Shop {
             params["floor"] = .number(floor)
         }
         if let cap = done.cap {
-            // In the JOB's currency: the cap is what this job is billed.
-            let currency = asObject(done.order).flatMap { plainString($0["currency"]) } ?? shopCurrencyOf(settings)
-            params["cap"] = .string(Money.text(cap, currency))
+            // In the job's currency, at its minor digits (#3142 review): the cap
+            // is what this job is billed, and a dinar job's 10.345 read 10.35.
+            let currency = Self.refusalCurrency(done, settings: settings)
+            params["cap"] = .string(Money.text(cap, currency, digits: CurrencyDigits.minor(currency)))
         }
         // A price cut below what was paid (`paid_above_bill`, #3138): the
         // sentence names {paid}, {bill} and {excess}. In the JOB's currency, at
@@ -1330,7 +1340,7 @@ extension Shop {
         // currency, else the shop's, through `KhaytCurrencies.minorDigits`), so
         // a dinar job reads 0.345, not 0.35.
         if done.paid != nil || done.bill != nil || done.excess != nil {
-            let currency = asObject(done.order).flatMap { plainString($0["currency"]) } ?? shopCurrencyOf(settings)
+            let currency = Self.refusalCurrency(done, settings: settings)
             let digits = CurrencyDigits.minor(currency)
             for (name, value) in [("paid", done.paid), ("bill", done.bill), ("excess", done.excess)] {
                 if let value { params[name] = .string(Money.text(value, currency, digits: digits)) }

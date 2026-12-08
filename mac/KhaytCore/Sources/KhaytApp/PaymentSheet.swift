@@ -44,6 +44,9 @@ struct PaymentSheet: View {
     /// card or a credit note has already taken off it.
     private var cashDue: Double { due?.cash ?? price }
     private var currency: String { job?.currency ?? "SAR" }
+    /// The currency's own minor digits (#3142 review): a dinar's cap of
+    /// 10.345 is shown as 10.345, not 10.35, as the phone shows it.
+    private var digits: Int { CurrencyDigits.minor(currency) }
     /// The most this sheet may save as the TOTAL paid (`manualCap`, #3055):
     /// the rule recordPayment's refuseOverCap refuses above, read with the
     /// same crossing as `due`. Nil until the engine has answered.
@@ -67,7 +70,7 @@ struct PaymentSheet: View {
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     Text(shop.words.callIt("common.total")).foregroundStyle(.secondary)
-                    Text(Money.text(price, currency)).monospacedDigit()
+                    Text(Money.text(price, currency, digits: digits)).monospacedDigit()
                 }
                 GridRow {
                     Text(shop.words.callIt("pay.amount_paid")).foregroundStyle(.secondary)
@@ -126,7 +129,7 @@ struct PaymentSheet: View {
             // promised it would not: a 500 job with a 100 gift card and 400
             // typed read "Owed 100", and saved as settled.
             if let job {
-                Text(shop.words.callIt("flow.owed") + " " + Money.text(max(0, cashDue - amount), currency))
+                Text(shop.words.callIt("flow.owed") + " " + Money.text(max(0, cashDue - amount), currency, digits: digits))
                     .font(.callout)
                     .foregroundStyle(cashDue - amount > 0.005 ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
@@ -142,9 +145,9 @@ struct PaymentSheet: View {
             // rest, and Save is off until it is within.
             if over, let cap {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Money.text(cap, currency))]))
+                    Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Money.text(cap, currency, digits: digits))]))
                         .font(.callout.weight(.medium))
-                    Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Money.text(cap, currency))]))
+                    Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Money.text(cap, currency, digits: digits))]))
                         .font(.caption)
                 }
                 .foregroundStyle(Khayt.late)
@@ -153,7 +156,7 @@ struct PaymentSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Khayt.late.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             } else if let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount, bill: price) {
-                Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency))]))
+                Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency, digits: digits))]))
                     .font(.caption).foregroundStyle(note.warns ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -185,7 +188,7 @@ struct PaymentSheet: View {
         .task(id: subject.id) { due = await shop.cashDue(subject.id); asked = true }
         .askFirst($clearing,
                   title: { shop.words.callIt("mac.clear_payment_q",
-                                             ["amount": .string(Money.text($0.paidAmount, currency)),
+                                             ["amount": .string(Money.text($0.paidAmount, currency, digits: digits)),
                                               "name": .string($0.project)]) },
                   message: { _ in shop.words.callIt("mac.clear_payment_note") + " "
                                   + shop.words.callIt("mac.undo_after") },

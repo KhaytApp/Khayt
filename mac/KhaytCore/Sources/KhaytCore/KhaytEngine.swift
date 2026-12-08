@@ -17426,17 +17426,6 @@ public actor KhaytEngine {
 
     // MARK: - Money received
 
-    /// Whether this order counts as paid, partly paid or unpaid.
-    ///
-    /// The stored `paymentStatus` field is an answer that was true when it was
-    /// written. This is the answer now, by the rule every report reads it with.
-    /// `orders`: the whole book, so a carry onto the job counts as paid
-    /// (#2981). Empty: no carry counts.
-    public func paymentStatus(of order: JSONValue, orders: [JSONValue] = []) throws -> String {
-        try runtime.call2("KhaytOrderPayment.statusOf(ARG0, {orders: ARG1})",
-                          [order, .array(orders)], as: String.self)
-    }
-
     /// Where recording a payment would reach outside the shop's own book.
     ///
     /// Ask before writing anything, for the same reason a status change does: a
@@ -17460,13 +17449,15 @@ public actor KhaytEngine {
                               paidAt: String, today: String,
                               settings: [String: JSONValue] = [:],
                               received: Bool = false, orders: [JSONValue] = [],
-                              refuseOverCap: Bool = false) throws -> PaymentRecorded {
+                              refuseOverCap: Bool = false,
+                              clients: [JSONValue] = []) throws -> PaymentRecorded {
         // `refuseOverCap`: a payment TYPED BY HAND above what is owed is refused
         // (`over_owed`, with the cap), as the desktop's Record payment sheet
         // does (#3055). Money a provider confirmed is never refused for it.
         try runtime.call2(PAYMENT_SCRIPT,
                           [order, .number(amount), .string(method), .string(paidAt), .string(today),
-                           .object(settings), .bool(received), .array(orders), .bool(refuseOverCap)],
+                           .object(settings), .bool(received), .array(orders), .bool(refuseOverCap),
+                           .array(clients)],
                           as: PaymentRecorded.self)
     }
 
@@ -18391,7 +18382,11 @@ private let PAYMENT_SCRIPT = """
   var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
                                           { today: today, settings: settings, received: ARG6 === true,
                                             // The book: a carry onto this job counts as paid (#2981).
-                                            orders: book, refuseOverCap: ARG8 === true });
+                                            orders: book, refuseOverCap: ARG8 === true,
+                                            // The customers: a job with no currency of its own is
+                                            // in its customer's (lib/order-money.js orderCurrency),
+                                            // so its cap and digits are that currency's (#3142).
+                                            clients: ARG9 || [] });
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -18421,6 +18416,12 @@ private let PAYMENT_SCRIPT = """
     excess: typeof r.excess === 'number' && isFinite(r.excess) ? r.excess : null,
     plan: r.plan === true,
     paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
+    // The currency the rule worked this job in (lib/order-money.js
+    // orderCurrency: the job's, else its customer's, else the shop's), so the
+    // refusal names its figures at THAT currency's digits (#3142 review).
+    currency: (globalThis.KhaytOrderMoney && typeof KhaytOrderMoney.orderCurrency === 'function')
+      ? KhaytOrderMoney.orderCurrency(order, { settings: settings, clients: ARG9 || [], orders: book })
+      : (order.currency || settings.currency || null),
   };
 })()
 """

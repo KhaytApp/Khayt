@@ -642,7 +642,7 @@ extension Shop {
         if args.count > 1, case .object(let b) = args[1], case .string(let m)? = b["method"] { method = m }
         let done = try await engine.recordPayment(order: before, amount: total, method: method,
                                                   paidAt: day, today: day, settings: settings,
-                                                  orders: rows(root, "printLog"))
+                                                  orders: rows(root, "printLog"), clients: rows(root, "clients"))
         guard let asked = done.webhookEffects, !asked.isEmpty else { return (done, []) }
         let clientName = await emailClientName(for: asObject(after) ?? [:], in: rows(root, "clients"))
         let currency = await shopCurrencyOf(settings)
