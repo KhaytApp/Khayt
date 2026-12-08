@@ -10708,6 +10708,8 @@ This release pairs phones by number: the phone and the Mac show the same 6-digit
 
 - **Security (Windows/Linux and Mac): the plate picture Khayt adds to a sliced job is at most four sizes.** The sizes come from the G-code, which a 3MF project can set, and each one was drawn and written into the file. A crafted setting could ask for tens of thousands and stall Khayt. Now at most four sizes are made, and at most two megapixels between them. Slicers ask for one to three.
 
+- **Mac: a website quote request is never put on a customer by itself.** Anybody can type a customer's email into a quote form, and the Mac used to file the request on that customer, whose email then received the quote. A request that gives a customer's email or phone now goes on a customer of its own, and the job asks "Looks like Sara?" with Link and Keep separate. Link moves the quote onto the customer and removes the extra customer if nothing else uses it. Link starts chosen only when both the email and the phone are that customer's, and still has to be pressed. No automatic follow-up goes out for the request until you choose. Store orders are matched as before. The same as the desktop.
+
 ### Added
 
 - **Mac: set the printer webhook token in Settings ▸ Online.** Until now only the desktop could set the token a printer sends to report a print starting, finishing or being cancelled, so a shop with only a Mac couldn't use printer webhooks. Generate makes a random 32-character token, a token shorter than 16 characters isn't saved, and a short token already set on the desktop is pointed out. Copy removes the token from the clipboard after a minute.
@@ -10778,8 +10780,6 @@ This release pairs phones by number: the phone and the Mac show the same 6-digit
 - Mac: an expense can no longer be added on a day inside a VAT return you have already filed, or on a date that is not a real day, as the desktop already refuses. This covers the Spending screen, a paired phone's capture, a repair logged "also as an expense", a purchase order's delivery, and a recurring expense's Add. Each says why in the desktop's words, and nothing is written.
 
 - Mac: a change from a phone over the local network, made from an older copy of a job, is now refused instead of replacing the Mac's copy, so a payment recorded on the Mac meanwhile is never lost to a void or credit made on the phone (phones that can handle the refusal).
-
-- **Mac: a website quote request is never put on a customer by itself.** Anybody can type a customer's email into a quote form, and the Mac used to file the request on that customer, whose email then received the quote. A request that gives a customer's email or phone now goes on a customer of its own, and the job asks "Looks like Sara?" with Link and Keep separate. Link moves the quote onto the customer and removes the extra customer if nothing else uses it. Link starts chosen only when both the email and the phone are that customer's, and still has to be pressed. No automatic follow-up goes out for the request until you choose. Store orders are matched as before. The same as the desktop.
 
 - Mac: typing a library search no longer stalls the window. The window's sheets and dialogs were wrapped around everything in it, so every model tile a search brought on screen was built under some eighty of them; they now hang beside the content. On a 17,794-model library a keystroke's layout went from 1.2–1.6 s to about 0.4 s.
 
