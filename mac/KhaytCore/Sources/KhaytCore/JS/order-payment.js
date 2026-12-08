@@ -232,6 +232,19 @@
       // changes here. A host without that sheet (the Mac and the iPhone until theirs ship) keeps getting
       // the refusal below. A payment plan's recorded rows stay a plain refusal: they are records of their own.
       if (cut && c.askOverCap === true && !cut.plan) {
+        // A figure between what is owed and the kept total is refused below_kept whatever the answer
+        // (resolvePaidAboveBill's own rule): refused HERE, before the question, so the shop is never asked
+        // something its answer cannot settle (#3150 follow-up). Nothing changed.
+        if (c.overpaidWrites === true && c.keepExcessAsOwedBack !== true) {
+          const halfK = 0.5 / Math.pow(10, minorDigitsOf(order, c));
+          const keptK = milli(overpaidReceipts(order).reduce((sum, x) => sum + numberOf(x && x.amount), 0));
+          const capK = manualCap(order, c).cap;
+          const TK = Math.max(0, numberOf(p.amount));
+          if (TK > capK + halfK && TK < capK + keptK - halfK) {
+            return { refused: 'below_kept', cap: capK, kept: keptK,
+              notices: [{ type: 'refused', key: 'pay.below_kept_head', cap: capK, kept: keptK }], effects: [] };
+          }
+        }
         return Object.assign({ ask: 'paid_above_bill' }, cut, {
           notices: [Object.assign({ type: 'ask', key: 'pay.price_below_paid' }, cut)],
           effects: [],
@@ -840,11 +853,16 @@
     }
     // THE FIGURE THE SHOP WAS ASKED ABOUT (#3150 review 3): if the difference is not what the sheet showed
     // (the price moved again since), nothing is written and the sheet asks again with the new one.
-    if (typeof p.excess === 'number' && Math.abs(r(cut.excess) - r(p.excess)) >= half) return no('changed', { excess: r(cut.excess) });
+    // Required (#3150 follow-up): an answer that does not say which difference it answers is treated as a
+    // different one, so the sheet asks again with the figure; nothing is written on a guess.
+    if (typeof p.excess !== 'number' || !Number.isFinite(p.excess) || Math.abs(r(cut.excess) - r(p.excess)) >= half) {
+      return no('changed', { excess: r(cut.excess) });
+    }
 
     const T = Math.max(0, numberOf(p.amount));
     const paidBefore = numberOf(order.paidAmount);
     const paidAtBefore = order.paidAt;
+    const statusBefore = statusOf(order, c);
     const keptBefore = milli(receipts.reduce((sum, x) => sum + numberOf(x && x.amount), 0));
     const { cap } = manualCap(order, c);
     // Between what is owed and the kept total: the kept money is taken back only by lowering to what is
@@ -883,7 +901,9 @@
       return no('would_lose');
     }
     const effects = [{ type: 'save' }, { type: 'render' }, { type: 'accounting' }, { type: 'republish_portal' }];
-    if (order.paymentStatus === 'paid') effects.push({ type: 'order_webhook', event: 'paid' });
+    // Only when it BECAME paid (#3150 follow-up): a job already paid whose price was cut is not paid again,
+    // and a second 'paid' webhook would tell the shop's other systems it was.
+    if (order.paymentStatus === 'paid' && statusBefore !== 'paid') effects.push({ type: 'order_webhook', event: 'paid' });
     return Object.assign({ notices: [{ type: 'kept_owed_back', key: 'pay.kept_owed_back', amount: excess }], effects,
       kept: excess }, extra >= half ? { keptExtra: extra } : {}, choice === 'refund' ? { refund: excess } : {});
   }

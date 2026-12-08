@@ -259,9 +259,55 @@ function run(c) {
   return out;
 }
 
+// #3150 FOLLOW-UPS, each on a SAR job (paidGross, completed, no tax) on the desktop's sheet (askOverCap,
+// overpaidWrites): `kept` money already owed back under a `manual:` key when given.
+//  - noRepeatWebhook: a job ALREADY paid whose price was cut is answered "keep": no 'paid' order_webhook;
+//  - belowKeptUpFront: a figure between what is owed and the kept total is refused below_kept by
+//    recordPayment, BEFORE the question (main asked it, and the answer was then refused);
+//  - excessRequired: an answer that does not carry the figure asked about is refused `changed`, nothing
+//    written, with the figure now (`excessNow`).
+function followups() {
+  const ctxOf = (book) => ({ today: '2026-12-08', settings: { currency: 'SAR' }, clients: [], orders: book, refuseOverCap: true,
+    overpaidWrites: true, askOverCap: true });
+  const jobOf = (j) => Object.assign({ id: 'J', status: 'completed', date: '2026-12-01', paidGross: true, paidAt: '2026-12-02', paymentMethod: 'cash' }, j);
+  const out = {};
+  {
+    const job = jobOf({ price: 850, paidAmount: 1000, paymentStatus: 'paid' });
+    const book = [job];
+    const pay = { amount: 1000, method: 'cash', paidAt: '2026-12-08', key: 'manual:sheet:1000' };
+    const a = P.recordPayment(job, pay, ctxOf(book));
+    if (a.ask !== 'paid_above_bill') throw new Error('noRepeatWebhook: not asked');
+    const res = P.resolvePaidAboveBill(job, Object.assign({}, pay, { excess: a.excess }), 'keep', Object.assign(ctxOf(book), { askOverCap: false }));
+    const hooks = (res.effects || []).filter((e) => e.type === 'order_webhook');
+    if (hooks.length) throw new Error('noRepeatWebhook: ' + JSON.stringify(hooks));
+    out.noRepeatWebhook = { job: { price: 850, paidAmount: 1000, paymentStatus: 'paid' }, typed: 1000, choice: 'keep',
+      statusAfter: job.paymentStatus, kept: res.kept, webhooks: hooks.length };
+  }
+  {
+    const job = jobOf({ price: 900, paidAmount: 1000, paymentStatus: 'paid',
+      overpaid: { receipts: [{ key: 'manual:sheet:1150', at: '2026-12-02', amount: 150, method: 'cash', total: 1150 }], refunds: [] } });
+    const book = [job];
+    const before = JSON.stringify(job);
+    const a = P.recordPayment(job, { amount: 1050, method: 'cash', paidAt: '2026-12-08', key: 'manual:sheet:1050' }, ctxOf(book));
+    if (a.refused !== 'below_kept' || a.ask || JSON.stringify(job) !== before) throw new Error('belowKeptUpFront: ' + JSON.stringify(a));
+    out.belowKeptUpFront = { job: { price: 900, paidAmount: 1000, kept: 150 }, typed: 1050, refused: a.refused, cap: a.cap, kept: a.kept, asked: false, unchanged: true };
+  }
+  {
+    const job = jobOf({ price: 850, paidAmount: 1000, paymentStatus: 'paid' });
+    const book = [job];
+    const before = JSON.stringify(job);
+    const res = P.resolvePaidAboveBill(job, { amount: 1000, method: 'cash', paidAt: '2026-12-08', key: 'manual:sheet:1000' }, 'keep',
+      Object.assign(ctxOf(book), { askOverCap: false }));
+    if (res.refused !== 'changed' || JSON.stringify(job) !== before) throw new Error('excessRequired: ' + JSON.stringify(res));
+    out.excessRequired = { job: { price: 850, paidAmount: 1000 }, typed: 1000, choice: 'keep', excessSent: null, refused: res.refused, excessNow: res.excess, unchanged: true };
+  }
+  return out;
+}
+
 function build() {
   return {
     about: 'lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` "paid_above_bill" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan\'s recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` "bnpl" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time, which must change nothing: the link is recorded once); it is never refused, and what is above what the job owes is `owedBack`. `unapplied`: the job owed nothing, so no money moved; the link stays a review item (lib/bnpl-confirm.js unappliedLinks) until the shop acts. `after` then changes the job, and `action` is the shop\'s answer: "apply" (applyUnapplied: what the job owes now onto it, the rest owed back) or "dismiss" (dismissUnapplied: it was the same payment, no money moves); `actionTwice` presses it again, which must change nothing. Item 80 B: every sheet case is also run with `ctx.askOverCap` (the desktop\'s sheet): `asked` is `{ ask: "paid_above_bill", excess, bill, unchanged }` where the case is refused `paid_above_bill` (a payment plan\'s floor stays refused, `askedRefused`), null otherwise; without the flag the answer is the refusal, as before. `choice` ("keep" or "refund") then answers it with lib/order-payment.js resolvePaidAboveBill on that copy: `answer` is the job after (`paidAfter`, `paidAt`, `owedBack`) and `refund` (exactly the excess, for the host\'s Record refund sheet), recorded with recordRefund unless `refundCancelled`; `choiceTwice` answers again, which must change nothing. The answer carries the figure asked about (`excess`: `asked.excess`, or `askedExcess`); `cutAgainTo` moves the price after the question, and a different difference is refused `changed` with nothing written (`answer.refused`, `answer.excessNow`). Paid + kept never goes down, except to a figure typed lower on purpose. `paidAt` is the sheet\'s date. A case with `knownBug` pins today\'s wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.',
+    followups: followups(),
     vectors: CASES.map((c) => Object.assign({ name: c.name, job: c.job, tax: c.tax || null, currency: c.currency || 'SAR', carry: c.carry || 0, cutTo: c.cutTo == null ? null : c.cutTo,
       knownBug: c.knownBug || null, via: c.via || 'sheet', twice: c.twice === true,
       after: c.after || null, action: c.action || null, actionTwice: c.actionTwice === true, keepsRecord: c.keepsRecord === true, typed: c.typed,
