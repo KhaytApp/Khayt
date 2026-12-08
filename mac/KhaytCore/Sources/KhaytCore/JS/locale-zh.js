@@ -4536,6 +4536,7 @@
   "bnpl.copy_link": "复制链接",
   "bnpl.share_wa": "通过WhatsApp分享",
   "bnpl.link_generated": "支付链接已生成",
+  "bnpl.already_paid": "{service} 显示 {project} 已支付 {amount}，但该工单此前已全额付清，因此未记录任何款项。请检查是否重复付款：退款给客户，或与 {service} 结算。",
   "bnpl.confirmed": "已收到“{project}”的 {service} 付款并已记录。",
   "bnpl.confirm_failed": "{service}：无法完成“{project}”的付款：{error}。Khayt 会重试；你也可以在 {service} 后台完成。",
   "bnpl.capture_failed": "Tamara：无法确认“{project}”的发货：{error}。Khayt 会重试；Tamara 也会在付款 21 天后自动确认。",

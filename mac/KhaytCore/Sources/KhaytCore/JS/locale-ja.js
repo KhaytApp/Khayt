@@ -4536,6 +4536,7 @@
   "bnpl.copy_link": "リンクをコピー",
   "bnpl.share_wa": "WhatsAppで共有",
   "bnpl.link_generated": "支払いリンクを生成しました",
+  "bnpl.already_paid": "{service} によると {project} に {amount} が支払われましたが、このジョブは既に全額支払い済みのため、何も記録していません。二重払いを確認してください。顧客に返金するか、{service} と精算してください。",
   "bnpl.confirmed": "「{project}」の {service} 支払いを受け取り、記録しました。",
   "bnpl.confirm_failed": "{service}: 「{project}」の支払いを完了できませんでした: {error}。Khayt が再試行します。{service} のポータルで完了することもできます。",
   "bnpl.capture_failed": "Tamara: 「{project}」の発送を確定できませんでした: {error}。Khayt が再試行します。Tamara も支払いの 21 日後に自動で確定します。",

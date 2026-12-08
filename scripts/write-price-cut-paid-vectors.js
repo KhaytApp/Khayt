@@ -45,10 +45,20 @@ const CASES = [
     job: { price: 1150, paidAmount: 1150, creditNotes: [{ id: 'cn', amount: 100 }] }, typed: 1150, paid: 1150 },
   { name: 'a Tabby/Tamara payment (a link made for 1150) on a job whose price was cut to 1000: 1000 goes onto the job and the 150 above the bill is OWED BACK to the customer, never lost (#3139, lib/bnpl-confirm.js recordPaid)',
     job: { price: 1000, paidAmount: 0 }, typed: 1150, via: 'bnpl', paid: 1000, owedBack: 150 },
-  { name: 'the same payment checked twice (the watch runs again): kept once',
+  { name: 'the same payment confirmed twice (the watch runs again, or another computer): the link is recorded once, the second changes nothing',
     job: { price: 1000, paidAmount: 0 }, typed: 1150, via: 'bnpl', twice: true, paid: 1000, owedBack: 150 },
   { name: 'a Tabby payment within the bill: all of it onto the job, nothing owed back',
     job: { price: 1000, paidAmount: 400 }, typed: 600, via: 'bnpl', paid: 1000, owedBack: 0 },
+  { name: 'within the bill, confirmed twice: nothing more is added and nothing is owed back (#3141 review: it invented 600)',
+    job: { price: 1000, paidAmount: 400 }, typed: 600, via: 'bnpl', twice: true, paid: 1000, owedBack: 0 },
+  { name: 'a link for the whole job, confirmed twice: paid 1000, nothing owed back (#3141 review: it invented 1000)',
+    job: { price: 1000, paidAmount: 0 }, typed: 1000, via: 'bnpl', twice: true, paid: 1000, owedBack: 0 },
+  { name: 'a job already paid in full by hand, its link then confirmed: NO money moves, nothing owed back, and the shop is told to check for a double payment (unapplied)',
+    job: { price: 1000, paidAmount: 1000 }, typed: 1000, via: 'bnpl', paid: 1000, owedBack: 0, unapplied: true },
+  { name: 'a job paid 1150 on a 1000 bill before the link: nothing owed now, so no money moves (the earlier 150 is not put under the link\'s key)',
+    job: { price: 1000, paidAmount: 1150 }, typed: 100, via: 'bnpl', paid: 1150, owedBack: 0, unapplied: true },
+  { name: 'a Kuwaiti dinar link of 10.345 on a 10.000 bill: 10.000 onto the job and 0.345 owed back, to the fils',
+    job: { price: 10, paidAmount: 0, currency: 'KWD' }, currency: 'KWD', typed: 10.345, via: 'bnpl', paid: 10, owedBack: 0.345 },
   { name: 'on an app that does not keep overpaid money yet (overpaidWrites off): recorded exactly as before',
     job: { price: 1000, paidAmount: 0 }, typed: 1150, via: 'bnpl', overpaidWrites: false, paid: 1000, owedBack: 0 },
   { name: 'owed-back money kept on the sheet (150, manual), price cut to 900 with 1000 paid, re-saved at the prefilled 1150 with a new date: refused, 100 would be dropped and the 150 stays owed back',
@@ -90,15 +100,20 @@ function run(c) {
     overpaidWrites: c.overpaidWrites !== false, keepExcessAsOwedBack: c.keepExcess === true };
   if (c.received) { ctx.received = true; delete ctx.refuseOverCap; }
   // `via: 'bnpl'`: a confirmed Tabby payment of `typed` (the link's amount), as renderer/bnpl-watch.js records it.
-  const link = { provider: 'tabby', id: 'pay_tabby_1', amount: c.typed, currency: 'SAR', state: 'open' };
+  const link = { provider: 'tabby', id: 'pay_tabby_1', amount: c.typed, currency: c.currency || 'SAR', state: 'open' };
   const bnpl = () => B.recordPaid(job, link, '2026-12-08', { settings, orders: book, overpaidWrites: c.overpaidWrites !== false });
   const r = (c.via === 'bnpl' ? bnpl()
     : P.recordPayment(job, { amount: c.typed, method: 'cash', paidAt: '2026-12-08', key: 'manual:sheet:' + c.typed }, ctx)) || {};
   // Confirmed twice: the job owes nothing more, so nothing more goes onto it, and the owed-back money is
   // not kept a second time (its key is the link's).
-  if (c.twice) bnpl();
+  let second = null;
+  if (c.twice) {
+    const before2 = JSON.stringify(job);
+    second = bnpl();
+    if (!second.repeat || JSON.stringify(job) !== before2) throw new Error(`${c.name}: the second confirmation changed the job`);
+  }
   const out = { refused: r.refused || null, excess: r.excess == null ? null : r.excess, bill: r.bill == null ? null : r.bill,
-    plan: r.plan === true,
+    plan: r.plan === true, unapplied: r.unapplied === true,
     paidAfter: job.paidAmount, owedBack: P.owedBackOf(job, book, ctx), unchanged: JSON.stringify(job) === before };
   if (c.plan !== undefined && out.plan !== c.plan) throw new Error(`${c.name}: plan ${out.plan}`);
   if (c.refused) {
@@ -112,13 +127,14 @@ function run(c) {
     if (out.refused) throw new Error(`${c.name}: refused (${out.refused})`);
     if (out.paidAfter !== c.paid) throw new Error(`${c.name}: paid ${out.paidAfter}, the case is for ${c.paid}`);
     if (c.owedBack !== undefined && out.owedBack !== c.owedBack) throw new Error(`${c.name}: owed back ${out.owedBack}, the case is for ${c.owedBack}`);
+    if (c.via === 'bnpl' && out.unapplied !== (c.unapplied === true)) throw new Error(`${c.name}: unapplied ${out.unapplied}`);
   }
   return out;
 }
 
 function build() {
   return {
-    about: 'lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` "paid_above_bill" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan\'s recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` "bnpl" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time); it is never refused, and what is above what the job owes is `owedBack`. A case with `knownBug` pins today\'s wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.',
+    about: 'lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` "paid_above_bill" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan\'s recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` "bnpl" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time, which must change nothing: the link is recorded once); it is never refused, and what is above what the job owes is `owedBack`. `unapplied`: the job owed nothing, so no money moved and the shop is told to check for a double payment. A case with `knownBug` pins today\'s wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.',
     vectors: CASES.map((c) => Object.assign({ name: c.name, job: c.job, tax: c.tax || null, currency: c.currency || 'SAR', carry: c.carry || 0, cutTo: c.cutTo == null ? null : c.cutTo,
       knownBug: c.knownBug || null, via: c.via || 'sheet', twice: c.twice === true, typed: c.typed,
       keepExcess: c.keepExcess === true, overpaidWrites: c.overpaidWrites !== false, received: c.received === true }, run(c))),

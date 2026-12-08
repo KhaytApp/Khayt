@@ -4536,6 +4536,7 @@
   "bnpl.copy_link": "Link kopieren",
   "bnpl.share_wa": "Über WhatsApp teilen",
   "bnpl.link_generated": "Zahlungslink generiert",
+  "bnpl.already_paid": "{service} meldet {amount} bezahlt für {project}, der Auftrag war aber bereits voll bezahlt, daher wurde nichts erfasst. Prüfen Sie auf eine Doppelzahlung: Erstatten Sie dem Kunden, oder klären Sie es mit {service}.",
   "bnpl.confirmed": "{service}-Zahlung für „{project}“ erhalten und erfasst.",
   "bnpl.confirm_failed": "{service}: Die Zahlung für „{project}“ konnte nicht abgeschlossen werden: {error}. Khayt versucht es erneut; Sie können sie auch im {service}-Portal abschließen.",
   "bnpl.capture_failed": "Tamara: Der Versand von „{project}“ konnte nicht bestätigt werden: {error}. Khayt versucht es erneut; Tamara bestätigt ihn 21 Tage nach der Zahlung auch selbst.",

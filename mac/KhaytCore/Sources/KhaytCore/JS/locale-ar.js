@@ -4543,6 +4543,7 @@
   "bnpl.copy_link": "نسخ الرابط",
   "bnpl.share_wa": "مشاركة عبر واتساب",
   "bnpl.link_generated": "تم إنشاء رابط الدفع",
+  "bnpl.already_paid": "تقول {service} إنه دُفع {amount} لـ {project}، لكن المهمة مدفوعة بالكامل مسبقًا، لذلك لم يُسجَّل شيء. تحقّق من وجود دفع مكرر: أعد المبلغ للعميل، أو سوِّه مع {service}.",
   "bnpl.confirmed": "تم استلام دفعة {service} لـ «{project}» وتسجيلها.",
   "bnpl.confirm_failed": "{service}: تعذّر إتمام دفعة «{project}»: {error}. سيحاول خيط مجددًا، ويمكنك إتمامها من بوابة {service}.",
   "bnpl.capture_failed": "تمارا: تعذّر تأكيد شحن «{project}»: {error}. سيحاول خيط مجددًا، وتؤكّده تمارا تلقائيًا بعد ٢١ يومًا من الدفع.",

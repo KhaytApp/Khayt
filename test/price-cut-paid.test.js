@@ -80,3 +80,33 @@ test('#3139: the BNPL watch records through recordPaid, keeping what is above th
   assert.equal(P.owedBackOf(job, [job], { settings: { currency: 'SAR' } }), 150);
   assert.ok(out.notices.some((n) => n.key === 'pay.overpaid' && n.amount === 150));
 });
+
+test('#3141 review: the same link confirmed on two computers converges, and a synced copy re-checked changes nothing', () => {
+  const B = require('../lib/bnpl-confirm.js');
+  const base = { id: 'J', price: 1000, paidAmount: 0, paidGross: true, status: 'completed', date: '2026-12-01',
+    bnplLinks: [{ provider: 'tabby', id: 'pay_1', amount: 1150, currency: 'SAR', state: 'open' }] };
+  const ctx = (o) => ({ settings: { currency: 'SAR' }, orders: [o], overpaidWrites: true });
+  const a = JSON.parse(JSON.stringify(base));
+  const b = JSON.parse(JSON.stringify(base));
+  B.recordPaid(a, a.bnplLinks[0], '2026-12-08', ctx(a));
+  B.recordPaid(b, b.bnplLinks[0], '2026-12-08', ctx(b));
+  assert.deepEqual(a, b, 'each computer writes the same job');
+  // Whichever copy sync keeps, the next watch run on it is a repeat: nothing moves.
+  const merged = JSON.parse(JSON.stringify(a));
+  const before = JSON.stringify(merged);
+  const again = B.recordPaid(merged, merged.bnplLinks[0], '2026-12-09', ctx(merged));
+  assert.equal(again.repeat, true);
+  assert.equal(JSON.stringify(merged), before);
+  assert.equal(P.owedBackOf(merged, [merged], ctx(merged)), 150);
+});
+
+test('#3141 review: a job already paid in full moves no money and tells the shop, in every language', () => {
+  const w = read('renderer/bnpl-watch.js');
+  assert.match(w, /if \(out\.unapplied\) toast\(t\('bnpl\.already_paid', \{ service:/);
+  for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
+    const g = {}; new Function('globalThis', 'window', read(`renderer/locales/${l}.js`))(g, g);
+    const v = g.KhaytLocales[l]['bnpl.already_paid'];
+    assert.ok(v, l);
+    for (const k of ['{service}', '{amount}', '{project}']) assert.ok(v.includes(k), `${l} ${k}`);
+  }
+});

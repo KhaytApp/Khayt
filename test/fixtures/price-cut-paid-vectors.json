@@ -1,5 +1,5 @@
 {
-  "about": "lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` \"paid_above_bill\" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan's recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` \"bnpl\" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time); it is never refused, and what is above what the job owes is `owedBack`. A case with `knownBug` pins today's wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.",
+  "about": "lib/order-payment.js recordPayment on the hand-typed Record payment sheet (ctx.refuseOverCap; ctx.overpaidWrites on unless the case says false; ctx.received for the portal case), #3109. `job` is the job before the save (paidGross true, status completed, SAR, no tax unless `tax` is given), `typed` the figure saved. `refused` \"paid_above_bill\" carries `excess` (what the save would have dropped: the figure typed, at or below what was paid, less the bill net of carries) and `bill` (the most the job can take in cash now: the bill less any carry onto it), `plan` (a payment plan's recorded rows set a floor: the app says pay.paid_above_bill_plan), and the job is `unchanged`. `carry` builds a voided job V1 (500 paid) and carries that much onto the job (carryAfterVoid); `cutTo`, when given, is the price the job is cut to after that. `via` \"bnpl\" is a confirmed Tabby payment of `typed` (lib/bnpl-confirm.js recordPaid, the link `{ provider: tabby, id: pay_tabby_1 }`, `twice` confirming it a second time, which must change nothing: the link is recorded once); it is never refused, and what is above what the job owes is `owedBack`. `unapplied`: the job owed nothing, so no money moved and the shop is told to check for a double payment. A case with `knownBug` pins today's wrong answer for that issue, so its fix flips it. Written by scripts/write-price-cut-paid-vectors.js.",
   "vectors": [
     {
       "name": "paid 1150, the price cut to 1000, the sheet re-saved at 1150: refused, nothing changed",
@@ -22,6 +22,7 @@
       "excess": 150,
       "bill": 1000,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -47,6 +48,7 @@
       "excess": 150,
       "bill": 1000,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -72,6 +74,7 @@
       "excess": 150,
       "bill": 1000,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -97,6 +100,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -122,6 +126,7 @@
       "excess": 100,
       "bill": 1000,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -147,6 +152,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 0,
       "unchanged": false
@@ -172,6 +178,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 900,
       "owedBack": 0,
       "unchanged": false
@@ -208,6 +215,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": false
@@ -244,6 +252,7 @@
       "excess": 115,
       "bill": 1035,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -275,6 +284,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": false
@@ -300,12 +310,13 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 150,
       "unchanged": false
     },
     {
-      "name": "the same payment checked twice (the watch runs again): kept once",
+      "name": "the same payment confirmed twice (the watch runs again, or another computer): the link is recorded once, the second changes nothing",
       "job": {
         "price": 1000,
         "paidAmount": 0
@@ -325,6 +336,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 150,
       "unchanged": false
@@ -350,8 +362,140 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "within the bill, confirmed twice: nothing more is added and nothing is owed back (#3141 review: it invented 600)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 400
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "via": "bnpl",
+      "twice": true,
+      "typed": 600,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "unapplied": false,
+      "paidAfter": 1000,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "a link for the whole job, confirmed twice: paid 1000, nothing owed back (#3141 review: it invented 1000)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 0
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "via": "bnpl",
+      "twice": true,
+      "typed": 1000,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "unapplied": false,
+      "paidAfter": 1000,
+      "owedBack": 0,
+      "unchanged": false
+    },
+    {
+      "name": "a job already paid in full by hand, its link then confirmed: NO money moves, nothing owed back, and the shop is told to check for a double payment (unapplied)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1000
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "via": "bnpl",
+      "twice": false,
+      "typed": 1000,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "unapplied": true,
+      "paidAfter": 1000,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "a job paid 1150 on a 1000 bill before the link: nothing owed now, so no money moves (the earlier 150 is not put under the link's key)",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1150
+      },
+      "tax": null,
+      "currency": "SAR",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "via": "bnpl",
+      "twice": false,
+      "typed": 100,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "unapplied": true,
+      "paidAfter": 1150,
+      "owedBack": 0,
+      "unchanged": true
+    },
+    {
+      "name": "a Kuwaiti dinar link of 10.345 on a 10.000 bill: 10.000 onto the job and 0.345 owed back, to the fils",
+      "job": {
+        "price": 10,
+        "paidAmount": 0,
+        "currency": "KWD"
+      },
+      "tax": null,
+      "currency": "KWD",
+      "carry": 0,
+      "cutTo": null,
+      "knownBug": null,
+      "via": "bnpl",
+      "twice": false,
+      "typed": 10.345,
+      "keepExcess": false,
+      "overpaidWrites": true,
+      "received": false,
+      "refused": null,
+      "excess": null,
+      "bill": null,
+      "plan": false,
+      "unapplied": false,
+      "paidAfter": 10,
+      "owedBack": 0.345,
       "unchanged": false
     },
     {
@@ -375,6 +519,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 0,
       "unchanged": false
@@ -411,6 +556,7 @@
       "excess": 100,
       "bill": 900,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 150,
       "unchanged": true
@@ -447,6 +593,7 @@
       "excess": 100,
       "bill": 900,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 150,
       "unchanged": true
@@ -472,6 +619,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 900,
       "owedBack": 0,
       "unchanged": false
@@ -498,6 +646,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1000,
       "owedBack": 0,
       "unchanged": false
@@ -531,6 +680,7 @@
       "excess": 150,
       "bill": 1000,
       "plan": true,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -564,6 +714,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -600,6 +751,7 @@
       "excess": 150,
       "bill": 1000,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 0,
       "unchanged": true
@@ -626,6 +778,7 @@
       "excess": 0.345,
       "bill": 10,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 10.345,
       "owedBack": 0,
       "unchanged": true
@@ -652,6 +805,7 @@
       "excess": null,
       "bill": null,
       "plan": false,
+      "unapplied": false,
       "paidAfter": 1150,
       "owedBack": 1150,
       "unchanged": true

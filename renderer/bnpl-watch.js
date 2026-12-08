@@ -56,6 +56,8 @@ async function checkBnplLinks() {
           { settings, orders: printLog, overpaidWrites: true });
         runPaymentEffects(order, out.effects);   // saves, renders, receipt email, webhooks, accounting
         if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtOrderPrice(out.overpaid, order) }), 'warning', 12000);
+        // The job was already paid in full: nothing was moved; the shop checks for a double payment (#3141).
+        if (out.unapplied) toast(t('bnpl.already_paid', { service: live.provider === 'tamara' ? 'Tamara' : 'Tabby', amount: fmtOrderPrice(+live.amount || 0, order), project: order.project || jobRef(order) }), 'warning', 15000);
         if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
         const name = link.provider === 'tamara' ? 'Tamara' : 'Tabby';
         toast(t('bnpl.confirmed', { service: name, project: order.project || jobRef(order) }), 'success', 6000);
