@@ -790,6 +790,7 @@ extension Shop {
         let body: JSONValue = .object(["ok": .bool(true), "order": .object([
             "id": job["id"] ?? .string(id), "status": job["status"] ?? .null,
             "quoteAcceptedAt": job["quoteAcceptedAt"] ?? .null,
+            "invoiceNumber": job["invoiceNumber"] ?? job["invoiceNum"] ?? .null,
         ])])
         return LanRestApplied(outcome: KhaytEngine.LanRestOutcome(status: 200, body: body,
                                                                   store: .object(lanRestBook(from: root))),

@@ -781,6 +781,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         // written over with the window's stale copy and lost for good.
         // No flush first: a pending save would write that stale copy back.
         const statusBefore = printLog[idx].status;
+        // The invoice counter, when the approval numbered the quote in its own
+        // write (lib/lan-rest.js orderApprove): this window's copy must move
+        // with it, or its next number repeats the one just given.
+        for (const [k, v] of Object.entries((payload.settingsChanged && typeof payload.settingsChanged === 'object') ? payload.settingsChanged : {})) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          settings[k] = v;
+        }
         (async () => {
           try { await mergeOrderFromDisk(id, { flush: false }); } catch (e) {
             console.warn('[lan] could not re-read the order:', e && e.message);

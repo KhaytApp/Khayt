@@ -18,10 +18,13 @@ struct TokenQuoteMoveTests {
         let engine = try KhaytEngine()
         for case .object(let v) in rows {
             let name = JSSemantics.text(v["name"])
+            var job: [String: JSONValue] = ["id": .string("J1"), "project": .string("Lamp"), "status": v["from"] ?? .null,
+                                            "price": .number(500), "paidAmount": .number(0), "date": .string("2026-12-01")]
+            // A held quote's own fields (hasQuote, quoteAcceptedAt), as the vector gives them.
+            if case .object(let extra)? = v["extra"] { job.merge(extra) { _, new in new } }
             let store: JSONValue = .object([
                 "settings": .object(["currency": .string("SAR"), "invoicePrefix": .string("INV-")]),
-                "printLog": .array([.object(["id": .string("J1"), "project": .string("Lamp"), "status": v["from"] ?? .null,
-                                             "price": .number(500), "paidAmount": .number(0), "date": .string("2026-12-01")])]),
+                "printLog": .array([.object(job)]),
                 "clients": .array([]),
             ])
             var ctx: [String: JSONValue] = ["nowMs": .number(1_796_731_200_000)]

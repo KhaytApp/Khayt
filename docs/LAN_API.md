@@ -41,10 +41,13 @@ Authorization: Bearer khayt_<random>
 * Using a token outside its scopes returns **403** `{"error":"insufficient_scope","required":"orders:write"}` —
   never a silent no-op. A read token can never write.
 * **What no token can do**, whatever its scopes: the manager phone's routes
-  (`POST /api/orders/:id/payment`, `/shared`, `/ship`, `/shipped`) need `orders:manage`, and moving a job into or
-  out of `quote` (`PATCH /api/orders/:id` with `status`) needs `quotes:write`. Neither scope can be granted to a
-  token: they are a paired phone's, checked against its role (a manager's `quote:write`). Both answer **403**
-  `insufficient_scope` with the scope named, like `machines:write` for printer commands.
+  (`POST /api/orders/:id/payment`, `/shared`, `/ship`, `/shipped`) need `orders:manage`, and no token can change
+  a quote's status by `PATCH /api/orders/:id`: into or out of `quote`, or on from a quote held On hold that the
+  customer has not accepted, needs `quotes:write`. Neither scope can be granted to a token: they are a paired
+  phone's, checked against its role (a manager's `quote:write`). Both answer **403** `insufficient_scope` with
+  the scope named, like `machines:write` for printer commands. A customer's yes goes only through
+  `POST /api/orders/:id/approve` (`orders:write`), which records the acceptance (`quoteAcceptedAt`) and gives the
+  invoice its number in the same write.
 * **No token writes machines.** A write under `/v1/machines/…` (marking care done or deferred, any
   `POST`/`PATCH`/`PUT`/`DELETE`) needs `machines:write`, which is not in the list above and cannot be
   granted, so every token is refused with `403 {"error":"insufficient_scope","required":"machines:write"}`.
