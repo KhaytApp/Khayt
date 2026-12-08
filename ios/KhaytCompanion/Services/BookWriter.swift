@@ -1051,12 +1051,21 @@ struct BookWriter {
         /// What is owed now beyond what is paid: `manualCap`'s `owedNow`, the
         /// figure the rule refuses above. `cashDue` is rounded to cents, so a
         /// dinar job read 0.005 owed after a full payment (#3142 Fable).
-        var owed: Double {
+        /// Shown as 0 once the job reads paid: a yen job due 3412.05 and paid
+        /// the 3412 shown owes nothing anyone can pay (#3145).
+        var owed: Double { isPaid ? 0 : shortBy }
+        private var shortBy: Double {
             if let cap, cap.isFinite { return max(0, Self.milli(cap - paid)) }
             return max(0, ((cashDue - paid) * 100).rounded() / 100)
         }
-        /// lib's paid / partial / unpaid, read from `owed`.
-        var status: String { owed <= 0.0005 ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        /// lib's `statusOf` (#3145): paid when what is left is STRICTLY under
+        /// half a minor unit of the job's currency (SAR 0.005, KWD 0.0005,
+        /// JPY 0.5). Exactly half short is still partial.
+        private var isPaid: Bool {
+            shortBy < 0.5 / pow(10.0, Double(max(0, min(places, 3)))) - 1e-9
+        }
+        /// lib's paid / partial / unpaid.
+        var status: String { isPaid ? "paid" : paid > 0 ? "partial" : "unpaid" }
         /// What the job is due in all, as the sheet bills it: the cap, which is
         /// what was paid plus what is owed now, else the cent figure.
         var due: Double { cap.map { $0.isFinite ? $0 : cashDue } ?? cashDue }
