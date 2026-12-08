@@ -1045,6 +1045,11 @@ struct BookWriter {
         /// held in thousandths whatever the currency. Nil from a bridge that
         /// did not say.
         var cap: Double? = nil
+        /// lib's own `statusOf` (`CashDue.status`), which judges the unrounded
+        /// sums: the cap is held in thousandths, so SAR 100.0046 paid 100 read
+        /// 0.005 short here and partial where lib (and the book) said paid
+        /// (#3145 review). Nil from a bridge that did not say.
+        var libStatus: String? = nil
 
         private static func milli(_ n: Double) -> Double { (n * 1000).rounded() / 1000 }
 
@@ -1056,16 +1061,19 @@ struct BookWriter {
         var owed: Double { isPaid ? 0 : shortBy }
         private var shortBy: Double {
             if let cap, cap.isFinite { return max(0, Self.milli(cap - paid)) }
-            return max(0, ((cashDue - paid) * 100).rounded() / 100)
+            return max(0, Self.milli(cashDue - paid))
         }
         /// lib's `statusOf` (#3145): paid when what is left is STRICTLY under
         /// half a minor unit of the job's currency (SAR 0.005, KWD 0.0005,
         /// JPY 0.5). Exactly half short is still partial.
+        /// Lib's answer when the bridge gave it; else the same rule on the
+        /// figures held here.
         private var isPaid: Bool {
-            shortBy < 0.5 / pow(10.0, Double(max(0, min(places, 3)))) - 1e-9
+            if let libStatus { return libStatus == "paid" }
+            return shortBy < 0.5 / pow(10.0, Double(max(0, min(places, 3)))) - 1e-9
         }
         /// lib's paid / partial / unpaid.
-        var status: String { isPaid ? "paid" : paid > 0 ? "partial" : "unpaid" }
+        var status: String { isPaid ? "paid" : libStatus ?? (paid > 0 ? "partial" : "unpaid") }
         /// What the job is due in all, as the sheet bills it: the cap, which is
         /// what was paid plus what is owed now, else the cent figure.
         var due: Double { cap.map { $0.isFinite ? $0 : cashDue } ?? cashDue }
@@ -1107,13 +1115,13 @@ struct BookWriter {
 
     /// `gross`, `cash` and `cap` are `KhaytEngine.CashDue`'s figures.
     static func paymentState(order: [String: JSONValue], gross: Double, cash: Double,
-                             cap: Double? = nil, places: Int = 2) -> PaymentState? {
+                             cap: Double? = nil, places: Int = 2, status: String? = nil) -> PaymentState? {
         // A voided or credited job is not collected, and a free one never was.
         if order["voidedAt"].map({ $0 != .null }) == true || order["creditedAt"].map({ $0 != .null }) == true { return nil }
         guard gross > 0 else { return nil }
         var paid = 0.0
         if case .number(let n)? = order["paidAmount"] { paid = n }
-        return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap)
+        return PaymentState(billed: gross, cashDue: cash, paid: paid, places: places, cap: cap, libStatus: status)
     }
 
     /// Record what a customer has paid, by the shop's own rule

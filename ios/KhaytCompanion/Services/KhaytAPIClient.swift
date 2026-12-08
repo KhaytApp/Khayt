@@ -2849,7 +2849,7 @@ final class KhaytAPIClient: ObservableObject {
         guard let engine = try? await reader.sharedEngine(),
               let due = try? await engine.cashDue(order: .object(order), settings: settings, orders: rows) else { return nil }
         return BookWriter.paymentState(order: order, gross: due.gross, cash: due.cash, cap: due.cap,
-                                       places: BookWriter.moneyPlaces(order: order, settings: settings))
+                                       places: BookWriter.moneyPlaces(order: order, settings: settings), status: due.status)
     }
 
     /// The margin a job was priced at (`lib/order-edit.js marginOf`), from

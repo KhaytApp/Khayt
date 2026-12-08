@@ -14293,6 +14293,10 @@ public actor KhaytEngine {
         /// refuses above. Unrounded to cents (a dinar's fils count), and never
         /// below what is already paid. Nil from a bridge that did not say.
         public var cap: Double? = nil
+        /// lib's `statusOf` for the same order and context (#3145): paid when
+        /// what is left is under half a minor unit, judged on the UNROUNDED
+        /// sums. Nil from a bridge that did not say.
+        public var status: String? = nil
     }
 
     /// The payment sheet's figures: what is billed, and what is already paid
@@ -14301,7 +14305,7 @@ public actor KhaytEngine {
     public func cashDue(order: JSONValue, settings: [String: JSONValue],
                         orders: [JSONValue] = []) throws -> CashDue {
         try runtime.call2("(function (o, ctx) { var P = KhaytOrderPayment, r = P.cashDue(o, ctx);"
-                        + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; return r; })"
+                        + " if (P.manualCap) r.cap = P.manualCap(o, ctx).cap; r.status = P.statusOf(o, ctx); return r; })"
                         + "(ARG0, {settings: ARG1, orders: ARG2})",
                           [order, .object(settings), .array(orders)], as: CashDue.self)
     }
