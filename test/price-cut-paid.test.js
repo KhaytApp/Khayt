@@ -66,3 +66,17 @@ test('review 7: a payment plan\'s floor is at the currency\'s digits', () => {
   assert.equal(r.refused, 'plan_recorded');
   assert.equal(r.floor, 10.345, 'not cut to 10.35 or 10.34');
 });
+
+test('#3139: the BNPL watch records through recordPaid, keeping what is above the bill as owed back', () => {
+  const w = read('renderer/bnpl-watch.js');
+  assert.match(w, /const out = KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, orders: printLog, overpaidWrites: true \}\);/);
+  assert.match(w, /if \(out\.overpaid > 0\) toast\(t\('pay\.overpaid'/);
+  assert.doesNotMatch(w, /recordPayment\(order,\s*KhaytBnplConfirm\.paymentFor/, 'the old path that cut the excess is gone');
+  const B = require('../lib/bnpl-confirm.js');
+  const job = { id: 'J', price: 1000, paidAmount: 0, paidGross: true, status: 'completed', date: '2026-12-01' };
+  const out = B.recordPaid(job, { provider: 'tamara', id: 'ord_1', amount: 1150 }, '2026-12-08', { settings: { currency: 'SAR' }, orders: [job], overpaidWrites: true });
+  assert.equal(job.paidAmount, 1000);
+  assert.equal(out.overpaid, 150);
+  assert.equal(P.owedBackOf(job, [job], { settings: { currency: 'SAR' } }), 150);
+  assert.ok(out.notices.some((n) => n.key === 'pay.overpaid' && n.amount === 150));
+});
