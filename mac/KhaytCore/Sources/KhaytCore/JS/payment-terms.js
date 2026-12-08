@@ -164,7 +164,7 @@
    * caller holds the money rule and the currencies. Left out, the shared
    * payment rule is asked when it is loaded, else the stored `paymentStatus`.
    */
-  function overdue(order, customer, today, settled) {
+  function overdue(order, customer, today, settled, settings) {
     if (!owesAtAll(order)) return false;
     let done = settled;
     if (typeof done !== 'boolean') {
@@ -172,7 +172,10 @@
       done = (P && typeof P.isOutstanding === 'function')
         // The job's own currency (its customer's when it says none) and the shop's tax, so "paid" is
         // judged at the right digits, as statusOf is everywhere else (#3145 review).
-        ? !P.isOutstanding(order, { settings: (global.settings && typeof global.settings === 'object') ? global.settings : {},
+        // `settings` passed in by the caller (#3156 review: global.settings is the desktop window's alone; the
+        // Mac's engine and a test have none), the desktop's global only when the caller gave none.
+        ? !P.isOutstanding(order, { settings: (settings && typeof settings === 'object') ? settings
+          : ((global.settings && typeof global.settings === 'object') ? global.settings : {}),
           clients: customer ? [customer] : [] })
         : order.paymentStatus === 'paid';
     }
