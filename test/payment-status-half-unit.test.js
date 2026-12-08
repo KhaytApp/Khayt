@@ -16,13 +16,52 @@ test('payment-status vectors are what the rule says (--check)', () => {
   execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'write-payment-status-vectors.js'), '--check'], { stdio: 'pipe' });
 });
 
-test('payment-status vectors replay: float noise is paid, a whole unit owed is partial', () => {
+test('payment-status vectors replay: float noise is paid, a whole unit owed is partial, a paid job owes nothing', () => {
+  const M = require('../lib/order-money.js');
   for (const v of V.vectors) {
     const job = Object.assign({ id: 'J', paidGross: true, status: 'completed', date: '2026-12-01' }, JSON.parse(JSON.stringify(v.job)));
-    const ctx = { settings: { currency: v.currency, tax: v.tax ? tax(v.tax) : undefined } };
+    const settings = { currency: v.shop, tax: v.tax ? tax(v.tax) : undefined };
+    const book = [job];
+    if (v.carry) {
+      const donor = { id: 'V1', price: v.carry, paidAmount: v.carry, paidGross: true, status: 'completed', date: '2026-11-20', clientId: job.clientId,
+        voidedAt: '2026-11-25T10:00:00Z', paidAtVoid: v.carry };
+      book.push(donor);
+      P.carryAfterVoid(donor, job, { id: 'carry_1', amount: v.carry, at: '2026-12-02' }, { settings, clients: v.clients, orders: book });
+    }
+    const ctx = { settings, clients: v.clients, orders: book };
     assert.equal(P.statusOf(job, ctx), v.status, v.name);
+    assert.equal(Math.round(M.orderOwedRaw(job, ctx) * 1000) / 1000, v.owed, v.name);
+    assert.equal(P.manualCap(job, ctx).owedNow, v.owedNow, v.name);
   }
   assert.ok(V.vectors.some((v) => v.strictWas === 'partial' && v.status === 'paid'), 'the float cases are in the file');
+  assert.ok(V.vectors.some((v) => v.withoutClients && v.withoutClients.status !== v.status), 'the customer-currency case is in the file');
+});
+
+test('#3147 review: the desktop passes its customers wherever it records a payment or reads what is owed', () => {
+  const fs = require('fs');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const of = read('renderer/order-flows.js');
+  assert.equal((of.match(/settings, orders: printLog/g) || []).length, 0, 'every order-flows money ctx carries clients');
+  assert.ok((of.match(/settings, clients, orders: printLog/g) || []).length >= 6);
+  assert.match(read('renderer/bnpl-watch.js'), /KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),\s*\{ settings, clients: typeof clients !== 'undefined' \? clients : \[\], orders: printLog, overpaidWrites: true \}\)/);
+  assert.match(read('lib/bnpl-confirm.js'), /\{ today: today \|\| null, settings: c\.settings, clients: c\.clients, orders: c\.orders, received: true \}/);
+  assert.match(read('renderer/app-helpers.js'), /rules\.statusOf\(order, \{[^}]*clients: \(typeof clients !== 'undefined'\) \? clients : undefined \}\)/);
+  const jp = read('renderer/job-page.js');
+  assert.doesNotMatch(jp, /settings: global\.settings(?!, clients)/, 'job page ctx carries clients');
+  assert.doesNotMatch(jp, /OP\.(owedBackOf|carryExcessOf|carriesToUndo)\(o, (book|global\.printLog \|\| \[\])\)/, 'owed back is read with the ctx');
+  for (const f of ['renderer/analytics.js', 'renderer/logs.js']) {
+    assert.doesNotMatch(read(f), /owedBackOf\((o|log), printLog\)/, `${f}: owed back with the ctx`);
+  }
+  assert.match(read('lib/bnpl-requests.js'), /M\.orderOwedRaw\(o, \{ settings, clients: c\.clients, orders: c\.orders \}\)/);
+});
+
+test('#3145 review: payment terms judge paid at the job\'s own digits (its customer\'s currency)', () => {
+  require('../lib/payment-terms.js');
+  const T = globalThis.KhaytPaymentTerms;
+  const customer = { id: 'C', currency: 'KWD', paymentTermsDays: 30 };
+  // One fils short is still owed: read at two digits, half a cent would have called it paid.
+  const job = { id: 'J', price: 10, paidAmount: 9.999, paidGross: true, status: 'completed', date: '2026-10-01', clientId: 'C' };
+  assert.equal(T.overdue(job, customer, '2026-12-08'), true);
 });
 
 test('half a unit moves nothing else: every answer that changed was within half a minor unit of due', () => {

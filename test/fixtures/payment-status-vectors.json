@@ -1,5 +1,5 @@
 {
-  "about": "lib/order-payment.js statusOf, #3142 review: paid when cash + gift card + carry reaches what is due (the bill, tax on top when `tax` is \"exclusive\" at 15%, less credit notes) to LESS than half a minor unit of the job's currency (SAR 0.005, KWD 0.0005, JPY 0.5); exactly half short is partial. `job` is the job (paidGross true, status completed; SAR unless `currency` is given), `status` the answer. `strictWas` is what the old strict comparison answered, so a port can see which cases moved. Written by scripts/write-payment-status-vectors.js.",
+  "about": "lib/order-payment.js statusOf, #3142 review: paid when cash + gift card + carry reaches what is due (the bill, tax on top when `tax` is \"exclusive\" at 15%, less credit notes) to LESS than half a minor unit of the job's currency (SAR 0.005, KWD 0.0005, JPY 0.5); exactly half short is partial. `job` is the job (paidGross true, status completed; SAR unless `currency` is given), `status` the answer. `strictWas` is what the old strict comparison answered, so a port can see which cases moved. `owed` is lib/order-money.js orderOwedRaw and `owedNow` lib/order-payment.js manualCap: under half a unit is 0 in both, so a paid job owes nothing anywhere. `shop` is the shop's currency and `clients` the customers passed in ctx: a job with no `currency` is in its customer's; `withoutClients` is the answer when they are not passed. `carry` builds a voided job V1 of the same customer, that much paid, and carries it onto the job (carryAfterVoid). Written by scripts/write-payment-status-vectors.js.",
   "vectors": [
     {
       "name": "SAR 453 + 15% with a 23 credit note, paid 494.50 in full: paid (strictly it was 6e-14 short, partial)",
@@ -14,9 +14,14 @@
         ]
       },
       "currency": "SAR",
+      "shop": "SAR",
+      "clients": [],
+      "carry": 0,
       "tax": "exclusive",
       "strictWas": "partial",
-      "status": "paid"
+      "status": "paid",
+      "owed": 0,
+      "owedNow": 0
     },
     {
       "name": "SAR 1670.94 with a 167.09 gift card, paid 1503.85: paid (strictly it was float-short, partial)",
@@ -26,9 +31,14 @@
         "giftCardDiscount": 167.09
       },
       "currency": "SAR",
+      "shop": "SAR",
+      "clients": [],
+      "carry": 0,
       "tax": null,
       "strictWas": "partial",
-      "status": "paid"
+      "status": "paid",
+      "owed": 0,
+      "owedNow": 0
     },
     {
       "name": "SAR 100, paid 99.99: one halala still owed, partial",
@@ -37,9 +47,14 @@
         "paidAmount": 99.99
       },
       "currency": "SAR",
+      "shop": "SAR",
+      "clients": [],
+      "carry": 0,
       "tax": null,
       "strictWas": "partial",
-      "status": "partial"
+      "status": "partial",
+      "owed": 0.01,
+      "owedNow": 0.01
     },
     {
       "name": "SAR 100, paid 100: paid",
@@ -48,9 +63,14 @@
         "paidAmount": 100
       },
       "currency": "SAR",
+      "shop": "SAR",
+      "clients": [],
+      "carry": 0,
       "tax": null,
       "strictWas": "paid",
-      "status": "paid"
+      "status": "paid",
+      "owed": 0,
+      "owedNow": 0
     },
     {
       "name": "SAR 100, paid 0: unpaid",
@@ -59,9 +79,14 @@
         "paidAmount": 0
       },
       "currency": "SAR",
+      "shop": "SAR",
+      "clients": [],
+      "carry": 0,
       "tax": null,
       "strictWas": "unpaid",
-      "status": "unpaid"
+      "status": "unpaid",
+      "owed": 100,
+      "owedNow": 100
     },
     {
       "name": "SAR 100 + 15%, paid 114.99: one halala of the tax still owed, partial",
@@ -70,9 +95,14 @@
         "paidAmount": 114.99
       },
       "currency": "SAR",
+      "shop": "SAR",
+      "clients": [],
+      "carry": 0,
       "tax": "exclusive",
       "strictWas": "partial",
-      "status": "partial"
+      "status": "partial",
+      "owed": 0.01,
+      "owedNow": 0.01
     },
     {
       "name": "KWD 10.000, paid 9.999: one fils still owed, partial (half a fils, not half a cent)",
@@ -82,9 +112,14 @@
         "currency": "KWD"
       },
       "currency": "KWD",
+      "shop": "KWD",
+      "clients": [],
+      "carry": 0,
       "tax": null,
       "strictWas": "partial",
-      "status": "partial"
+      "status": "partial",
+      "owed": 0.001,
+      "owedNow": 0.001
     },
     {
       "name": "KWD 10.000, paid 10.000: paid",
@@ -94,9 +129,14 @@
         "currency": "KWD"
       },
       "currency": "KWD",
+      "shop": "KWD",
+      "clients": [],
+      "carry": 0,
       "tax": null,
       "strictWas": "paid",
-      "status": "paid"
+      "status": "paid",
+      "owed": 0,
+      "owedNow": 0
     },
     {
       "name": "JPY 2967 + 15% is 3412.05 unrounded, paid the ¥3412 shown: paid (strictly partial, and the 0.05 yen could never be paid)",
@@ -106,9 +146,14 @@
         "currency": "JPY"
       },
       "currency": "JPY",
+      "shop": "JPY",
+      "clients": [],
+      "carry": 0,
       "tax": "exclusive",
       "strictWas": "partial",
-      "status": "paid"
+      "status": "paid",
+      "owed": 0,
+      "owedNow": 0
     },
     {
       "name": "JPY 4 + 15% is 4.60, paid 4: more than half a yen still owed, partial",
@@ -118,9 +163,14 @@
         "currency": "JPY"
       },
       "currency": "JPY",
+      "shop": "JPY",
+      "clients": [],
+      "carry": 0,
       "tax": "exclusive",
       "strictWas": "partial",
-      "status": "partial"
+      "status": "partial",
+      "owed": 0.6,
+      "owedNow": 0.6
     },
     {
       "name": "JPY 1870 + 15% is 2150.50, paid 2150: EXACTLY half a yen short is still partial (it shows as 2151 owed)",
@@ -130,9 +180,58 @@
         "currency": "JPY"
       },
       "currency": "JPY",
+      "shop": "JPY",
+      "clients": [],
+      "carry": 0,
       "tax": "exclusive",
       "strictWas": "partial",
-      "status": "partial"
+      "status": "partial",
+      "owed": 0.5,
+      "owedNow": 0.5
+    },
+    {
+      "name": "JPY 100.49 due (87.38 + 15%), paid 100: paid, and nothing is owed: no 0.49 balance, pay link or cash cap (#3145 review)",
+      "job": {
+        "price": 87.38,
+        "paidAmount": 100,
+        "currency": "JPY"
+      },
+      "currency": "JPY",
+      "shop": "JPY",
+      "clients": [],
+      "carry": 0,
+      "tax": "exclusive",
+      "strictWas": "partial",
+      "status": "paid",
+      "owed": 0,
+      "owedNow": 0
+    },
+    {
+      "name": "a SAR shop, a KWD customer, a job with no currency of its own (so in KWD, the customer's): 1000.345 with 200 carried in KWD from a voided job and 800.345 paid: paid, nothing owed. Worked in the shop's SAR instead (no clients passed) the carry is ignored and 200 is owed (#3147 review)",
+      "job": {
+        "price": 1000.345,
+        "paidAmount": 800.345,
+        "clientId": "C1"
+      },
+      "currency": "SAR",
+      "shop": "SAR",
+      "clients": [
+        {
+          "id": "C1",
+          "name": "Kuwait buyer",
+          "currency": "KWD"
+        }
+      ],
+      "carry": 200,
+      "tax": null,
+      "strictWas": "paid",
+      "status": "paid",
+      "owed": 0,
+      "owedNow": 0,
+      "withoutClients": {
+        "status": "partial",
+        "owed": 200
+      }
     },
     {
       "name": "JPY 1000, paid 999: one yen still owed, partial",
@@ -142,9 +241,14 @@
         "currency": "JPY"
       },
       "currency": "JPY",
+      "shop": "JPY",
+      "clients": [],
+      "carry": 0,
       "tax": null,
       "strictWas": "partial",
-      "status": "partial"
+      "status": "partial",
+      "owed": 1,
+      "owedNow": 1
     }
   ]
 }

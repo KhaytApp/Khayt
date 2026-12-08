@@ -13,8 +13,8 @@ const fs = require('fs');
 const path = require('path');
 require('../lib/tax.js');
 require('../lib/currencies.js');
-require('../lib/order-money.js');
 const P = require('../lib/order-payment.js');
+const M = require('../lib/order-money.js');
 
 const OUT = path.join(__dirname, '..', 'test', 'fixtures', 'payment-status-vectors.json');
 const tax = (mode) => ({ name: 'VAT', mode, registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: 15 }] });
@@ -43,14 +43,29 @@ const CASES = [
     job: { price: 4, paidAmount: 4, currency: 'JPY' }, tax: 'exclusive', status: 'partial', strictWas: 'partial' },
   { name: 'JPY 1870 + 15% is 2150.50, paid 2150: EXACTLY half a yen short is still partial (it shows as 2151 owed)',
     job: { price: 1870, paidAmount: 2150, currency: 'JPY' }, tax: 'exclusive', status: 'partial', strictWas: 'partial' },
+  { name: 'JPY 100.49 due (87.38 + 15%), paid 100: paid, and nothing is owed: no 0.49 balance, pay link or cash cap (#3145 review)',
+    job: { price: 87.38, paidAmount: 100, currency: 'JPY' }, tax: 'exclusive', status: 'paid', strictWas: 'partial' },
+  { name: 'a SAR shop, a KWD customer, a job with no currency of its own (so in KWD, the customer\'s): 1000.345 with 200 carried in KWD from a voided job and 800.345 paid: paid, nothing owed. Worked in the shop\'s SAR instead (no clients passed) the carry is ignored and 200 is owed (#3147 review)',
+    job: { price: 1000.345, paidAmount: 800.345, clientId: 'C1' }, shop: 'SAR', clients: [{ id: 'C1', name: 'Kuwait buyer', currency: 'KWD' }], carry: 200,
+    status: 'paid', strictWas: 'paid' },
   { name: 'JPY 1000, paid 999: one yen still owed, partial',
     job: { price: 1000, paidAmount: 999, currency: 'JPY' }, status: 'partial', strictWas: 'partial' },
 ];
 
 function run(c) {
   const job = Object.assign({ id: 'J', paidGross: true, status: 'completed', date: '2026-12-01' }, JSON.parse(JSON.stringify(c.job)));
-  const currency = job.currency || 'SAR';
-  const ctx = { settings: { currency, tax: c.tax ? tax(c.tax) : undefined } };
+  const settings = { currency: c.shop || job.currency || 'SAR', tax: c.tax ? tax(c.tax) : undefined };
+  const clients = c.clients || [];
+  const book = [job];
+  if (c.carry) {
+    // A voided job of the same customer, its money carried onto this one (carryAfterVoid), the book holding both.
+    const donor = { id: 'V1', price: c.carry, paidAmount: c.carry, paidGross: true, status: 'completed', date: '2026-11-20', clientId: job.clientId,
+      voidedAt: '2026-11-25T10:00:00Z', paidAtVoid: c.carry };
+    book.push(donor);
+    const k = P.carryAfterVoid(donor, job, { id: 'carry_1', amount: c.carry, at: '2026-12-02' }, { settings, clients, orders: book });
+    if (k.refused) throw new Error(`${c.name}: the carry was refused (${k.refused})`);
+  }
+  const ctx = { settings, clients, orders: book };
   const status = P.statusOf(job, ctx);
   if (status !== c.status) throw new Error(`${c.name}: ${status}, the case is for ${c.status}`);
   // The old rule, to show which cases moved: the same sums, compared strictly.
@@ -59,13 +74,22 @@ function run(c) {
   const paid = (+job.paidAmount || 0) + (+job.giftCardDiscount || 0) + raw.carried;
   const strict = due <= 0 ? 'paid' : paid <= 0 ? 'unpaid' : paid >= due ? 'paid' : 'partial';
   if (strict !== c.strictWas) throw new Error(`${c.name}: strictly ${strict}, the case says ${c.strictWas}`);
-  return { status };
+  const m3 = (n) => Math.round(n * 1000) / 1000;
+  const out = { status, owed: m3(M.orderOwedRaw(job, ctx)), owedNow: P.manualCap(job, ctx).owedNow };
+  if (status === 'paid' && (out.owed !== 0 || out.owedNow !== 0)) throw new Error(`${c.name}: paid, yet ${out.owed} owed / ${out.owedNow} owed now`);
+  if (c.clients) {
+    // Without the customers (the desktop before #3147's review): the job is read in the shop's currency.
+    const bare = { settings, orders: book };
+    out.withoutClients = { status: P.statusOf(job, bare), owed: m3(M.orderOwedRaw(job, bare)) };
+  }
+  return out;
 }
 
 function build() {
   return {
-    about: 'lib/order-payment.js statusOf, #3142 review: paid when cash + gift card + carry reaches what is due (the bill, tax on top when `tax` is "exclusive" at 15%, less credit notes) to LESS than half a minor unit of the job\'s currency (SAR 0.005, KWD 0.0005, JPY 0.5); exactly half short is partial. `job` is the job (paidGross true, status completed; SAR unless `currency` is given), `status` the answer. `strictWas` is what the old strict comparison answered, so a port can see which cases moved. Written by scripts/write-payment-status-vectors.js.',
-    vectors: CASES.map((c) => Object.assign({ name: c.name, job: c.job, currency: c.job.currency || 'SAR', tax: c.tax || null, strictWas: c.strictWas }, run(c))),
+    about: 'lib/order-payment.js statusOf, #3142 review: paid when cash + gift card + carry reaches what is due (the bill, tax on top when `tax` is "exclusive" at 15%, less credit notes) to LESS than half a minor unit of the job\'s currency (SAR 0.005, KWD 0.0005, JPY 0.5); exactly half short is partial. `job` is the job (paidGross true, status completed; SAR unless `currency` is given), `status` the answer. `strictWas` is what the old strict comparison answered, so a port can see which cases moved. `owed` is lib/order-money.js orderOwedRaw and `owedNow` lib/order-payment.js manualCap: under half a unit is 0 in both, so a paid job owes nothing anywhere. `shop` is the shop\'s currency and `clients` the customers passed in ctx: a job with no `currency` is in its customer\'s; `withoutClients` is the answer when they are not passed. `carry` builds a voided job V1 of the same customer, that much paid, and carries it onto the job (carryAfterVoid). Written by scripts/write-payment-status-vectors.js.',
+    vectors: CASES.map((c) => Object.assign({ name: c.name, job: c.job, currency: c.job.currency || c.shop || 'SAR', shop: c.shop || c.job.currency || 'SAR',
+      clients: c.clients || [], carry: c.carry || 0, tax: c.tax || null, strictWas: c.strictWas }, run(c))),
   };
 }
 
