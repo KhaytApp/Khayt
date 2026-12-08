@@ -57,6 +57,52 @@ struct InvoiceAmountDigitsTests {
     }
 }
 
+extension InvoiceAmountDigitsTests {
+    @Test("every milestone story's proforma prints its line, VAT and total as the fixture says, at the job's digits")
+    func milestoneProformas() async throws {
+        let engine = try KhaytEngine()
+        let words = Words()
+        await words.load("en", engine: engine)
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "test/fixtures/three-digit-vectors.json")
+        guard case .object(let file) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
+              case .array(let stories)? = file["milestones"] else { Issue.record("no milestones"); return }
+        #expect(stories.count >= 4)
+        for case .object(let s) in stories {
+            guard case .string(let currency)? = s["currency"], case .string(let mode)? = s["mode"],
+                  case .number(let percent)? = s["percent"], case .number(let price)? = s["price"],
+                  case .number(let amount)? = s["amount"], case .object(let paper)? = s["paper"] else { continue }
+            let name = { if case .string(let n)? = s["name"] { return n }; return "?" }()
+            let settings: [String: JSONValue] = [
+                "currency": .string(currency), "enableVat": .bool(true), "vatRate": .number(percent),
+                "tax": .object(["name": .string("VAT"), "mode": .string(mode), "registration": .string("VAT No."),
+                                "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(percent)])])]),
+                "bizEn": .string("Al-Athar"),
+            ]
+            var row: [String: JSONValue] = ["id": .string("J1"), "project": .string("Bracket"), "status": .string("pending"),
+                                            "price": .number(price), "currency": .string(currency), "date": .string("2026-12-01")]
+            if let md = s["moneyDigits"], md != .null { row["moneyDigits"] = md }
+            let part = Milestone(id: "M1", label: "Deposit", percentage: 50, amount: amount, issuedAt: nil, dueDate: nil)
+            let digits = InvoiceTaxStamp.liveDigits(.object(row))
+            let paperIn = Invoice.Ingredients(
+                row: .object(row), settings: settings, clients: [],
+                // The job's currency in the table, as the app hands it (Invoice.currencyTable).
+                currencies: [currency: .object(["symbol": .string(currency), "pos": .string("after")])],
+                language: "en",
+                sellerName: "Al-Athar", sellerAddress: "", sellerFields: [:], price: price,
+                subtotal: price, taxTotal: 0, vatRate: percent, timestamp: "2026-12-01",
+                proforma: true, milestone: part, digits: digits)
+            let doc = try #require(await Invoice.document(paperIn, engine: engine, words: words), Comment(rawValue: name))
+            for key in ["line", "vat", "total"] {
+                guard case .string(let want)? = paper[key] else { continue }
+                #expect(doc.html.contains(want), Comment(rawValue: "\(name): \(key) \(want) not printed"))
+            }
+        }
+    }
+}
+
 extension KhaytEngine {
     /// Test-only: lib/tax.js `formatAt`, the printed form of a money figure.
     func formatAtForTests(_ n: Double, digits: Int) throws -> String {

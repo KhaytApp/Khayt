@@ -122,6 +122,20 @@ struct InvoiceCardSplitStampTests {
             #expect(quotePaper.digits == 3, "a quote's own moneyDigits")
             #expect(abs(quotePaper.taxTotal - 1.122) < 1e-9, "quote vat \(quotePaper.taxTotal)")
         }
+        // A proforma is not issued (#3136 re-review): a job stamped at three but
+        // with no moneyDigits of its own prints its proforma at two, as the
+        // desktop does, while its invoice keeps the stamp's three.
+        var stampedOnly = book
+        if case .array(var o)? = stampedOnly["printLog"], case .object(var j) = o[0] {
+            j["moneyDigits"] = nil; o[0] = .object(j); stampedOnly["printLog"] = .array(o)
+        }
+        try await withPerfBook(stampedOnly) { shop, _ in
+            let job = try #require(shop.orders.first { $0.id == "a1b2d1" })
+            let invoice = try #require(await Invoice.ingredients(for: job, shop: shop))
+            let proforma = try #require(await Invoice.ingredients(for: job, shop: shop, proforma: true))
+            #expect(invoice.digits == 3)
+            #expect(proforma.digits == 2)
+        }
         // Two-digit money is printed as it always was.
         #expect(Invoice.amount(12.5) == "12.50")
         #expect(Invoice.amount(12.5, digits: 2) == "12.50")

@@ -44,6 +44,15 @@ public enum InvoiceTaxStamp {
         return o["moneyDigits"] == .number(3) ? 3 : 2
     }
 
+    /// A job's digits read as NOT issued — `lib/tax.js liveProfileForOrder`:
+    /// its own frozen `moneyDigits` (exactly 3, else 2), never its stamp. For a
+    /// proforma, which is not an issued invoice, so the Mac and the desktop
+    /// agree even on a job that also carries a stamp.
+    public static func liveDigits(_ order: JSONValue?) -> Int {
+        guard case .object(let o)? = order else { return 2 }
+        return o["moneyDigits"] == .number(3) ? 3 : 2
+    }
+
     /// The tax a job's invoice was ISSUED with, as the `TaxProfile` the
     /// engine's credit-note wrapper takes (#3119/#3122): its stamp's profile,
     /// digits included, read natively. Nil when the job has no usable stamp.

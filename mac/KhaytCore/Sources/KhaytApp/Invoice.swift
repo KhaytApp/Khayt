@@ -58,7 +58,9 @@ enum Invoice {
         // At the JOB's digits (#3122, `orderDigits`): a three-digit job (BHD,
         // KWD, …) is split and printed to the fils — its stamp's digits, or for
         // a quote or proforma its own frozen `moneyDigits` — never at two.
-        let digits = InvoiceTaxStamp.orderDigits(row)
+        // A proforma is not issued: the job's own moneyDigits only, as the
+        // desktop reads it (#3136 re-review), never a stamp it may also carry.
+        let digits = proforma ? InvoiceTaxStamp.liveDigits(row) : InvoiceTaxStamp.orderDigits(row)
         let money = await shop.taxSplit(job.price, settings: drawn, digits: digits)
         // THE MOMENT, not the day. ZATCA's tag 3 is the invoice's date AND
         // time; this passed `job.date`, "2026-07-02", where Khayt passes the

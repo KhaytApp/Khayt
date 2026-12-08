@@ -18102,7 +18102,13 @@ private let INVOICE_SCRIPT = """
   // three for a fils job (its stamp's, else its frozen moneyDigits), two
   // otherwise — as the desktop's invoiceHtml prints every figure.
   var T = globalThis.KhaytTax;
-  var jobDigits = T && typeof T.orderDigits === 'function' ? T.orderDigits(order, settings) : 2;
+  // A proforma is not issued: the job's own digits (liveProfileForOrder), as
+  // its milestone split is worked and as the desktop prints it (#3136
+  // re-review); an issued invoice its stamp's (orderDigits).
+  var jobDigits = !T ? 2
+    : (money && money.proforma && typeof T.liveProfileForOrder === 'function')
+      ? T.taxDigits(T.liveProfileForOrder(order, settings))
+      : (typeof T.orderDigits === 'function' ? T.orderDigits(order, settings) : 2);
   function money2(n) {
     var v = +n;
     if (T && typeof T.formatAt === 'function') return T.formatAt(isFinite(v) ? v : 0, jobDigits);

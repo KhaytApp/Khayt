@@ -81,6 +81,14 @@ struct InvoiceTaxStampNativeTests {
             let js = try await engine.orderDigitsForTests(.object(order))
             #expect(InvoiceTaxStamp.orderDigits(.object(order)) == js, Comment(rawValue: "orderDigits \(order)"))
         }
+        // liveDigits (a proforma's, #3136 re-review) is lib's live profile's digits: moneyDigits only.
+        for order: [String: JSONValue] in [[:], ["moneyDigits": .number(3)], ["moneyDigits": .number(2)],
+                                           ["moneyDigits": .string("3")],
+                                           ["moneyDigits": .number(3), "invoiceTax": .object(Self.good)],
+                                           ["invoiceTax": .object(Self.good.merging(["digits": .number(3)]) { $1 })]] {
+            let js = try await engine.liveDigitsForTests(.object(order))
+            #expect(InvoiceTaxStamp.liveDigits(.object(order)) == js, Comment(rawValue: "liveDigits \(order)"))
+        }
         // A usable stamp issued before #3122 (no digits) stays at two, even on a three-digit job.
         var old = Self.good
         old["digits"] = nil
@@ -240,6 +248,11 @@ extension KhaytEngine {
     /// stamps natively.
     func issuedProfileForTests(_ stamp: JSONValue) throws -> JSONValue {
         try runtime.call2("KhaytTax.issuedProfile(ARG0)", [stamp], as: JSONValue.self)
+    }
+
+    /// Test-only: lib's digits for a job read as not issued (`liveProfileForOrder`).
+    func liveDigitsForTests(_ order: JSONValue) throws -> Int {
+        try runtime.call2("KhaytTax.taxDigits(KhaytTax.liveProfileForOrder(ARG0, {}))", [order], as: Int.self)
     }
 
     /// Test-only: the bundled `KhaytTax.orderDigits` (#3122), with no settings.
