@@ -1,1 +1,0 @@
-- **Connectors (not switched on yet): the maker's own privacy policy and terms.** A connector can now name its maker's privacy policy and terms, and the Mac shows both links before you agree to what it sends. A connector reviewed before this says its maker gave none, and keeps working. From now on Khayt signs no connector without them.

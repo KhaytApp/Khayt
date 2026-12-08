@@ -76,6 +76,24 @@ test('requiredScope maps path + method to the needed scope', () => {
   assert.equal(T.requiredScope('/v1/status', 'GET'), null, 'public status needs no scope');
 });
 
+test('the manager phone\'s job actions are in no token\'s scope (Mac beta.45 review)', () => {
+  // A payment, quote shared, ship and shipped are a signed phone's, checked against its role; a token
+  // skips the role check, so an orders:write token could have recorded money. They ask for
+  // orders:manage, which no token holds.
+  assert.equal(T.isValidScope('orders:manage'), false, 'no token can be granted it');
+  for (const prefix of ['/v1', '/api']) {
+    for (const action of ['payment', 'shared', 'ship', 'shipped']) {
+      assert.equal(T.requiredScope(`${prefix}/orders/INV-1/${action}`, 'POST'), 'orders:manage', `${prefix} ${action}`);
+      assert.equal(T.requiredScope(`${prefix}/orders/INV-1/${action}/`, 'POST'), 'orders:manage', `${prefix} ${action}/`);
+    }
+  }
+  // Everything else on a job is as it was.
+  assert.equal(T.requiredScope('/v1/orders/INV-1', 'PATCH'), 'orders:write');
+  assert.equal(T.requiredScope('/v1/orders/INV-1/payment', 'GET'), 'orders:read', 'reading is not acting');
+  assert.equal(T.requiredScope('/v1/orders/INV-1/payments-history', 'POST'), 'orders:write', 'only those four names');
+  assert.equal(T.requiredScope('/v1/orders', 'POST'), 'orders:write');
+});
+
 test('the phone-only routes are in no scope, so a token never stands in for the PIN there', () => {
   // The Mac's printer commands and expense route take a signed, enrolled phone
   // and ask only that the device header is present once the PIN gate has

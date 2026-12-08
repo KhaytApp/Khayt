@@ -1,1 +1,0 @@
-- **Khayt opens faster with a big data file.** Before the window appeared, it read the whole data file up to three times to check whether you're offline and whether crash reports are on. It now reads it once, and works out the offline answer once.

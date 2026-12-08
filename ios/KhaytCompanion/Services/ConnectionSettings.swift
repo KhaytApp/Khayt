@@ -119,7 +119,10 @@ final class ConnectionSettings: ObservableObject {
             // A new PIN may be a new Mac: pin its key again from there. Not
             // when the PIN is let go BECAUSE the phone enrolled — see
             // `dropPinAfterEnrolment`.
-            if pin != oldValue, !droppingPin { macIdentityKey = ""; device = nil }
+            // Never while a move waits on its proof (#3149 Fable, 1): letting
+            // the key and device go would clear `moveUnproven` and let the
+            // next poll pin an impostor's key and send it this PIN.
+            if pin != oldValue, !droppingPin, !moveUnproven { macIdentityKey = ""; device = nil }
             if !pin.isEmpty { signedOutByMac = false; needsPairAgain = false }
         }
     }
@@ -158,6 +161,8 @@ final class ConnectionSettings: ObservableObject {
     @Published var device: DeviceKey.Credential? {
         didSet {
             guard device != oldValue else { return }
+            // A new enrolment (or none) is not the kept one the move waits on.
+            if moveUnproven { moveUnproven = false }
             // A role is the Mac's grant to THIS enrolment: gone with it.
             if device == nil, deviceRole != nil { deviceRole = nil }
             if let device, let json = try? JSONEncoder().encode(device) {
@@ -409,9 +414,17 @@ final class ConnectionSettings: ObservableObject {
     @Published var bookMacIdentity: String = UserDefaults.standard.string(forKey: "khayt.bookMacIdentity") ?? "" {
         didSet { UserDefaults.standard.set(bookMacIdentity, forKey: "khayt.bookMacIdentity") }
     }
+    /// Moved by hand to an address that has not proved it holds the pinned
+    /// Mac key (#3149 Fable, 1): nothing signed and nothing from the outbox
+    /// goes there until `/api/proof` passes at it. A plain 200 proves nothing
+    /// on the LAN's http. Cleared by that proof, or by any new enrolment.
+    @Published var moveUnproven: Bool = UserDefaults.standard.bool(forKey: "khayt.moveUnproven") {
+        didSet { UserDefaults.standard.set(moveUnproven, forKey: "khayt.moveUnproven") }
+    }
+
     /// Whether a send may go to the Mac paired now (sync audit P1b).
     var maySendToThisMac: Bool {
-        !pullBeforeSend || (!macIdentityKey.isEmpty && macIdentityKey == bookMacIdentity)
+        !moveUnproven && (!pullBeforeSend || (!macIdentityKey.isEmpty && macIdentityKey == bookMacIdentity))
     }
 
     func forgetMac(keepShop: Bool) {

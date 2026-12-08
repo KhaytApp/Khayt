@@ -134,7 +134,8 @@ final class RecordPaymentTests: XCTestCase {
 
     /// Short of the cap by a fils or a sen is partial on the phone, as in lib.
     func testShortOfTheCapIsPartial() async throws {
-        for (cur, price, typed) in [("KWD", 10.342, 10.34), ("JPY", 1357.4, 1357.0)] {
+        // At least half a unit short (#3145): two fils, and a whole yen.
+        for (cur, price, typed) in [("KWD", 10.342, 10.34), ("JPY", 1357.4, 1356.0)] {
             try open(settings: ["currency": .string(cur)], extra: ["price": .number(price), "currency": .string(cur)])
             try await record(typed)
             XCTAssertEqual(try order()["paymentStatus"], .string("partial"), cur)
@@ -142,6 +143,17 @@ final class RecordPaymentTests: XCTestCase {
             XCTAssertEqual(state.status, "partial", cur)
             XCTAssertEqual(state.owed, price - typed, accuracy: 0.0005, cur)
         }
+    }
+
+    /// Less than half a yen short is paid (#3145): owed reads 0, and the
+    /// job is paid in the book too.
+    func testUnderHalfAUnitShortIsPaid() async throws {
+        try open(settings: ["currency": .string("JPY")], extra: ["price": .number(1357.4), "currency": .string("JPY")])
+        try await record(1357.0)
+        XCTAssertEqual(try order()["paymentStatus"], .string("paid"))
+        let state = try await sheetState(["currency": .string("JPY")])
+        XCTAssertEqual(state.status, "paid")
+        XCTAssertEqual(state.owed, 0)
     }
 
     /// For two-digit currencies too, the box never says more than the cap:

@@ -1,1 +1,0 @@
-- **Fixed (Windows/Linux): with two Khayt windows open, a phone's move no longer sends its customer message twice.** A window that had not drained the move itself took it for one a save had lost, and sent it again from the move. Khayt now decides this once for every window. A restore, or main's own writes, can also no longer be undone by a save queued right behind them.

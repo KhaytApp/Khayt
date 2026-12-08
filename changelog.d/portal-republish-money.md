@@ -1,1 +1,0 @@
-- Customer portal: the customer's page now updates as soon as what a job owes changes (a payment you type in or clear, a void, a credit note, a new price, discount or shipping cost), and a quote's deposit stops being asked for the day after the quote expires. A quote's deposit is never more than what is still owed.

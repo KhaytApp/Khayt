@@ -11,7 +11,7 @@
 "connection.connected" = "Conectado";
 "connection.unreachable" = "Computador inacessível";
 "connection.moved" = "Seu Mac respondeu em um novo endereço";
-"connection.moved.line" = "Mude para %@ somente se for o Mac da sua oficina. A mudança envia seu PIN a ele.";
+"connection.moved.line" = "Mude para %@ somente se for o Mac da sua oficina. Nada é enviado a ele até você parear novamente.";
 "connection.moved.use" = "Mudar";
 "connection.moved.not_now" = "Agora não";
 "connection.unauthorized" = "PIN da rede local incorreto";
@@ -542,6 +542,7 @@
 "settings.holds" = "O que este iPhone guarda";
 "settings.mac_in_reach" = "Mac ao alcance";
 "settings.mac_away" = "Mac ausente";
+"settings.mac_unproven" = "Um Mac responde neste endereço, mas ainda não provou que é o seu.";
 "settings.mac_away_since" = "Mac ausente · o livro está em %@";
 "settings.from_book" = "Trabalhando com o livro";
 "settings.not_sent" = "Não enviado: %@.";
@@ -1171,9 +1172,9 @@
 "care.part.resin_tank" = "Tanque de resina";
 "care.part.ipa" = "Álcool isopropílico (litro)";
 "pair.again.title" = "Pareie este iPhone novamente";
-"pair.again.line" = "Digite o PIN do proprietário para alcançar o Mac novamente. O iPhone nunca o envia sozinho.";
+"pair.again.line" = "Pareie novamente por número para chegar ao Mac. Nada é enviado a ele até lá.";
 "pair.again.button" = "Parear novamente";
-"pair.again.body" = "O PIN do proprietário em Ajustes → Online no Mac. É enviado uma vez, para este endereço, para parear — e depois apagado do iPhone.";
+"pair.again.body" = "Este Mac não pareia por número. O PIN do proprietário em Ajustes → Online no Mac é enviado uma vez, a este endereço, para parear — e depois apagado do iPhone.";
 "pair.phone_name" = "Nome deste iPhone";
 "pair.phone_name.foot" = "É assim que o Mac mostra este iPhone na lista de telefones pareados, para diferenciá-los.";
 "cloud.read_only" = "Login somente leitura";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Últimas sincronizações";
 "state.paired" = "Pareado";
 "state.away" = "Fora de alcance";
+"state.unproven" = "Não comprovado";
 "state.not_paired" = "Não pareado";
 "state.signed_in" = "Conectado";
 "state.needs_sign_in" = "Precisa entrar";

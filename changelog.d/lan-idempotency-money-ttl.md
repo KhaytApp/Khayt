@@ -1,1 +1,0 @@
-- **A phone payment retried after an app restart is no longer recorded twice.** The Mac and the Windows app now remember a payment's or expense's retry key for 48 hours instead of 10 minutes, so a retry that arrives later still gets the first answer back.

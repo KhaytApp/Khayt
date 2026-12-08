@@ -1,1 +1,0 @@
-- Mac: a payment through the customer portal for the same amount you already typed in by hand, within three days, is no longer quietly treated as the same payment. The Mac asks "Same payment, or another one?" — on a banner, in a list, and on the job — and records it only when you answer. Owners, and managers with invoicing, see the question.

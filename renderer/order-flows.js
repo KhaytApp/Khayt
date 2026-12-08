@@ -1365,7 +1365,7 @@ function openPaymentModal(orderId) {
   const fmtPay = (v) => (typeof fmtMoneyMinor === 'function' ? fmtMoneyMinor(v, payCode) : String(v));
   // A first payment starts at what is owed now, never above it (a credit note or gift card lowers it).
   if (!(+order.paidAmount > 0) && typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.manualCap) {
-    draft.paidAmount = Math.min(draft.paidAmount, KhaytOrderPayment.manualCap(order, { settings, orders: printLog }).cap);
+    draft.paidAmount = Math.min(draft.paidAmount, KhaytOrderPayment.manualCap(order, { settings, clients, orders: printLog }).cap);
   }
   // The box is what the customer paid IN ALL: the job's paid plus what is kept as owed back (every
   // overpaid receipt, the portal's too), so a plain re-save keeps it and only lowering takes it back
@@ -1437,7 +1437,7 @@ function openPaymentModal(orderId) {
     const save = modal.querySelector('[data-act="save"]');   // the form modal's Save (renderer/shell.js)
     const P = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment : null;
     if (!box || !P || !P.manualCap) return;
-    const m = P.manualCap(order, { settings, orders: printLog });
+    const m = P.manualCap(order, { settings, clients, orders: printLog });
     const half = 0.5 / Math.pow(10, payDigits);
     const live = !order.voidedAt && !order.creditedAt;
     // Above the cap AND above what is kept: new money over the bill (the keep button).
@@ -1450,7 +1450,7 @@ function openPaymentModal(orderId) {
     const between = live && draft.paidAmount > m.cap + half && rest <= -half && !shrinks;
     // A save that would drop money already paid (a price cut or a carry below what was paid, #3109): said
     // BEFORE Save, by the rule the save refuses with (lib/order-payment.js paidAboveBill), and Save off.
-    const cut = live && P.paidAboveBill ? P.paidAboveBill(order, draft.paidAmount, { settings, orders: printLog,
+    const cut = live && P.paidAboveBill ? P.paidAboveBill(order, draft.paidAmount, { settings, clients, orders: printLog,
       refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft.keepExcess === true }) : null;
     box.hidden = !(over || between || cut);
     if (cut && !cut.plan) {
@@ -1556,7 +1556,7 @@ function openPaymentModal(orderId) {
         // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
         // less what a carry covers. The sheet's second button asks to keep the rest as owed back
         // (keepExcessAsOwedBack, Dec 7); this app keeps overpaid money (overpaidWrites).
-      }, { today: localDateStr(), settings, orders: printLog, refuseOverCap: true, askOverCap: true,
+      }, { today: localDateStr(), settings, clients, orders: printLog, refuseOverCap: true, askOverCap: true,
         keepExcessAsOwedBack: draft.keepExcess === true, overpaidWrites: true });
       if (out.refused === 'below_kept') {
         toast(t('pay.below_kept_head', { kept: fmtPay(out.kept) }), 'error', 12000);
@@ -1618,7 +1618,7 @@ function clearPayment(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
   // The book, so an excess this job kept as owed back is checked against refunds and carries (lib rule).
-  runPaymentEffects(order, PaymentRules().clearPayment(order, { settings, orders: printLog }).effects);
+  runPaymentEffects(order, PaymentRules().clearPayment(order, { settings, clients, orders: printLog }).effects);
 }
 
 /** The payment rules, however this file happens to be loaded. */
@@ -2579,7 +2579,7 @@ function openOrderEditor(orderId) {
         discountPct: draft.discountPct,
         shippingCost: draft.shippingCost,
         extraLines: draft.extraLines,
-      }, { settings, orders: printLog });
+      }, { settings, clients, orders: printLog });
       // A typed total is the last word, after the arithmetic above. The shared
       // rule writes it, how the price was reached, and what follows for the
       // money — lib/order-edit.js.

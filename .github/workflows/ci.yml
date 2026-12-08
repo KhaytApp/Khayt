@@ -761,3 +761,4 @@ jobs:
           name: mac-test-crash-reports
           path: crash-reports
           if-no-files-found: ignore
+          retention-days: 3

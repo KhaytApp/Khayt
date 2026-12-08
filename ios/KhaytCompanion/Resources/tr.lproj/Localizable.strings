@@ -11,7 +11,7 @@
 "connection.connected" = "Bağlı";
 "connection.unreachable" = "Masaüstüne ulaşılamıyor";
 "connection.moved" = "Mac’iniz yeni bir adresten yanıt verdi";
-"connection.moved.line" = "Yalnızca bu dükkânınızın Mac’iyse %@ adresine geçin. Geçmek PIN’inizi gönderir.";
+"connection.moved.line" = "Yalnızca bu dükkânınızın Mac’iyse %@ adresine geçin. Yeniden eşleyene kadar ona hiçbir şey gönderilmez.";
 "connection.moved.use" = "Geç";
 "connection.moved.not_now" = "Şimdi Değil";
 "connection.unauthorized" = "LAN PIN’i yanlış";
@@ -542,6 +542,7 @@
 "settings.holds" = "Bu telefonda olanlar";
 "settings.mac_in_reach" = "Mac erişilebilir";
 "settings.mac_away" = "Mac uzakta";
+"settings.mac_unproven" = "Bu adreste bir Mac yanıt veriyor, ancak sizin Mac’iniz olduğunu henüz kanıtlamadı.";
 "settings.mac_away_since" = "Mac uzakta · defter %@ itibarıyla";
 "settings.from_book" = "Defterden çalışılıyor";
 "settings.not_sent" = "Gönderilmedi: %@.";
@@ -1171,9 +1172,9 @@
 "care.part.resin_tank" = "Reçine tankı";
 "care.part.ipa" = "İzopropil alkol (litre)";
 "pair.again.title" = "Bu telefonu yeniden eşleyin";
-"pair.again.line" = "Mac’e yeniden ulaşmak için sahip PIN’ini yazın. Telefon onu asla kendiliğinden göndermez.";
+"pair.again.line" = "Mac’e ulaşmak için numarayla yeniden eşleyin. O zamana kadar ona hiçbir şey gönderilmez.";
 "pair.again.button" = "Yeniden eşle";
-"pair.again.body" = "Mac’te Ayarlar → Çevrimiçi’deki sahip PIN’i. Eşlemek için bu adrese bir kez gönderilir, sonra telefondan silinir.";
+"pair.again.body" = "Bu Mac numarayla eşleyemiyor. Mac’te Ayarlar → Çevrimiçi’deki sahip PIN’i eşlemek için bu adrese bir kez gönderilir, sonra telefondan silinir.";
 "pair.phone_name" = "Bu telefonun adı";
 "pair.phone_name.foot" = "Mac’in eşlenmiş telefonlar listesinde bu telefonun görünen adı; telefonları ayırt etmenizi sağlar.";
 "cloud.read_only" = "Salt okunur oturum";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Son eşitlemeler";
 "state.paired" = "Eşleşti";
 "state.away" = "Erişilemiyor";
+"state.unproven" = "Doğrulanmadı";
 "state.not_paired" = "Eşleşmedi";
 "state.signed_in" = "Oturum açık";
 "state.needs_sign_in" = "Oturum açılmalı";

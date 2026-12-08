@@ -4,7 +4,9 @@
  * Shared vectors for #3123: the dashboard's KPI revenue (lib/kpi-rows.js kpiRows) and the top lists
  * (lib/top-lists.js topClients) take the tax out of each job with THAT JOB's tax: the tax its invoice
  * was issued with (`invoiceTax`, lib/tax.js profileForOrder), and today's settings only for a job
- * with no stamp. A rate change never re-nets the jobs before it. The Mac and the iPhone replay these.
+ * with no stamp. A rate change never re-nets the jobs before it. The Mac replays these through its
+ * bundled modules (mac/KhaytCore/Tests/KhaytCoreTests/IssuedTaxRevenueVectorTests.swift); there is no
+ * iPhone replay yet.
  *
  *   node scripts/write-issued-tax-revenue-vectors.js          write test/fixtures/issued-tax-revenue-vectors.json
  *   node scripts/write-issued-tax-revenue-vectors.js --check  exit 1 if the file is not what the rule says

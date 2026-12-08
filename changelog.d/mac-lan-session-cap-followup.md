@@ -1,1 +1,0 @@
-- **Mac:** the LAN intake form allows each device 20 sessions, counted by its own address, so the phones on the shop's Wi-Fi no longer share one allowance. Customers reaching the Mac through a tunnel are limited only by the overall cap. A right PIN or slicer key no longer resets the count of wrong guesses from its network.

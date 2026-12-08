@@ -1,3 +1,0 @@
-- Payments: a job paid above its bill now says so at the top of its Money card ("SAR 50.00 came in above the bill"), with Record refund… and Carry to a job…, the same as after a void. A job that was voided and also overpaid shows both in one card.
-- Payments: the Record payment sheet no longer cuts an amount above what is owed. It keeps what you typed, says the figure owed and how to handle the rest, and Save waits until the amount is within it.
-- Payments: an online payment in another currency is cleared from the alert as soon as the same payment is recorded, and Khayt keeps checking the job's page after you dismiss one until the job is paid, so a later correct payment still comes in.

@@ -11,7 +11,7 @@
 "connection.connected" = "Connected";
 "connection.unreachable" = "Desktop unreachable";
 "connection.moved" = "Your Mac answered at a new address";
-"connection.moved.line" = "Move to %@ only if this is your shop’s Mac. Moving sends it your PIN.";
+"connection.moved.line" = "Move to %@ only if this is your shop’s Mac. Nothing is sent to it until you pair again.";
 "connection.moved.use" = "Move";
 "connection.moved.not_now" = "Not now";
 "connection.unauthorized" = "Wrong LAN PIN";
@@ -542,6 +542,7 @@
 "settings.holds" = "What this phone holds";
 "settings.mac_in_reach" = "Mac in reach";
 "settings.mac_away" = "Mac away";
+"settings.mac_unproven" = "A Mac answers at this address, but it hasn’t proved it’s yours yet.";
 "settings.mac_away_since" = "Mac away · the book is as of %@";
 "settings.from_book" = "Working from the book";
 "settings.not_sent" = "Not sent: %@.";
@@ -1171,9 +1172,9 @@
 "care.part.resin_tank" = "Resin tank";
 "care.part.ipa" = "Isopropyl alcohol (litre)";
 "pair.again.title" = "Pair this phone again";
-"pair.again.line" = "Type the owner PIN to reach the Mac again. The phone never sends it by itself.";
+"pair.again.line" = "Pair again by number to reach the Mac. Nothing is sent to it until you do.";
 "pair.again.button" = "Pair again";
-"pair.again.body" = "The owner PIN from Settings → Online on the Mac. It is sent once, to this address, to pair — then deleted from the phone.";
+"pair.again.body" = "This Mac can’t pair by number. The owner PIN from Settings → Online on the Mac is sent once, to this address, to pair — then deleted from the phone.";
 "pair.phone_name" = "This phone’s name";
 "pair.phone_name.foot" = "How the Mac lists this phone among its paired phones, so you can tell them apart.";
 "cloud.read_only" = "Read-only sign-in";
@@ -1416,6 +1417,7 @@
 "settings.diag.syncs" = "Last syncs";
 "state.paired" = "Paired";
 "state.away" = "Away";
+"state.unproven" = "Not proved";
 "state.not_paired" = "Not paired";
 "state.signed_in" = "Signed in";
 "state.needs_sign_in" = "Needs sign-in";

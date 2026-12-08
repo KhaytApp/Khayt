@@ -56,7 +56,7 @@ test('the sheet: one key per opening, the second button only when there is somet
   // Through the modal's own Save (one save at a time), never a second path that could double up.
   assert.match(src, /draft\.keepExcess = true;\s*if \(save\) \{ save\.disabled = false; save\.click\(\); \}/);
   assert.match(src, /if \(out\.repeat\) return true;/);
-  assert.match(src, /clearPayment\(order, \{ settings, orders: printLog \}\)/, 'Clear payment checks refunds and carries against the book');
+  assert.match(src, /clearPayment\(order, \{ settings, clients, orders: printLog \}\)/, 'Clear payment checks refunds and carries against the book');
 });
 
 test('the words: the sub-line no longer promises a refund nothing could record, in all nine languages', () => {

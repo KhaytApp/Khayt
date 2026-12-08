@@ -1,1 +1,0 @@
-- Customer portal: a job priced in another currency now shows that currency's symbol on the customer's page. A euro job in a riyal shop read "80.00 SAR"; it now reads "80.00 €". The amounts were already right; only the symbol was the shop's.

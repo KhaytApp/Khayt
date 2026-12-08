@@ -1,2 +1,0 @@
-- iPhone: on a phone also signed in to Khayt Cloud, edits the owner took on the Mac no longer look undone on the phone until the cloud catches up. The phone now reads the Mac's copy when the owner decides.
-- iPhone: "still saving a change while it synced" is now said in your language, and covers changes going out as well as coming in.

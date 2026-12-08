@@ -1,2 +1,0 @@
-- Mac: typing a library search no longer stalls the window. The window's sheets and dialogs were wrapped around everything in it, so every model tile a search brought on screen was built under some eighty of them; they now hang beside the content. On a 17,794-model library a keystroke's layout went from 1.2–1.6 s to about 0.4 s.
-- Mac tests: a perf harness book can no longer reach the shop's printers, cameras, cloud or Keychain — loading it starts nothing outside the process, and a book that still says how to reach a machine is refused.

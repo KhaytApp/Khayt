@@ -1,2 +1,0 @@
-- **(Maintainers)** iPhone: connectors stay hidden until launch day. Before the launch switch, a release build shows no connector list, button or field, and sends nothing, even when the Mac puts a connector in the book.
-- **(Maintainers)** iPhone: code comments now say that the version the shop agreed to keeps running when an update asks for more, and that Khayt Cloud stores settings sealed but never hands them down to a device.

@@ -1,1 +1,0 @@
-- **Mac: a test now keeps the phone's edits from being silently dropped.** It reads both of the iPhone app's writers, including the customer and job fields set by connectors, and fails if the Mac would drop any collection the phone writes.

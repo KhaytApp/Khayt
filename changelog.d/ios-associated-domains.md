@@ -1,1 +1,0 @@
-- iPhone: the app is now set up to open khaytapp.com links (for NFC spool tags, once the website side is live).

@@ -43,6 +43,14 @@ const CASES = [
   ['/v1/machines/care/m-1/defer', 'POST', 'machines:write'],
   ['/v1/machines/m-1', 'PATCH', 'machines:write'],
   ['/v1/machines/m-1', 'DELETE', 'machines:write'],
+  // The manager phone's job actions: a signed phone's, role-checked; orders:manage, which no token
+  // holds, so an orders:write token never records money or ships (Mac beta.45 review).
+  ['/v1/orders/ord-1/payment', 'POST', 'orders:manage'],
+  ['/v1/orders/ord-1/shared', 'POST', 'orders:manage'],
+  ['/v1/orders/ord-1/ship', 'POST', 'orders:manage'],
+  ['/v1/orders/ord-1/shipped', 'POST', 'orders:manage'],
+  ['/api/orders/ord-1/payment', 'POST', 'orders:manage'],
+  ['/v1/orders/ord-1/payment', 'GET', 'orders:read'],
   // Not a token collection: no scope, so the request goes on to the PIN check (never a bypass).
   ['/v1/expense', 'POST', null],
   ['/v1/status', 'GET', null],
@@ -58,6 +66,7 @@ function build() {
   });
   for (const v of vectors) {
     if (v.required === 'machines:write' && Object.values(v.allowed).some(Boolean)) throw new Error(`${v.method} ${v.path}: some token may write machines`);
+    if (v.required === 'orders:manage' && Object.values(v.allowed).some(Boolean)) throw new Error(`${v.method} ${v.path}: some token may act for a manager phone`);
   }
   return {
     about: 'lib/api-token-scopes.js requiredScope(path, method) and hasScope, for the desktop and Mac LAN servers. '

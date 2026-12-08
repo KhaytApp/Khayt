@@ -1,1 +1,0 @@
-- iPhone (Arabic): the shop is called «الورشة» throughout, as on the Mac and the desktop (36 strings, including the notification alerts).

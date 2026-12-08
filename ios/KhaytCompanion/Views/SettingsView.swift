@@ -166,7 +166,7 @@ struct SettingsView: View {
             return OutboundGate.shared.isShopOffline ? .on : .off
         case .mac:
             return SettingsState.mac(paired: settings.isPaired && settings.isConfigured,
-                                     inReach: health.macInReach, sampleShop: settings.isSampleShop)
+                                     inReach: health.macInReach, unproven: settings.moveUnproven, sampleShop: settings.isSampleShop)
         case .cloud:
             return SettingsState.cloud(signedIn: api.cloud != nil, needsSignIn: api.cloudNeedsSignIn)
         case .connectors:
@@ -232,6 +232,9 @@ extension ConnectionSettings {
 /// setting's state.
 enum SettingsState: Equatable {
     case paired, away, notPaired, sampleShop
+    /// Moved by hand to an address that has not proved the pinned Mac key
+    /// (`moveUnproven`): something answers, but it may not be the Mac.
+    case unproven
     case signedIn, needsSignIn
     case on, off
     case count(Int)
@@ -239,8 +242,9 @@ enum SettingsState: Equatable {
     enum Tone { case good, waiting, neutral }
 
     /// The sample shop has no Mac, so it is never "Paired".
-    static func mac(paired: Bool, inReach: Bool, sampleShop: Bool = false) -> SettingsState {
+    static func mac(paired: Bool, inReach: Bool, unproven: Bool = false, sampleShop: Bool = false) -> SettingsState {
         if sampleShop { return .sampleShop }
+        if paired, unproven { return .unproven }
         return !paired ? .notPaired : (inReach ? .paired : .away)
     }
 
@@ -252,6 +256,7 @@ enum SettingsState: Equatable {
         switch self {
         case .paired: return L10n.tr("state.paired")
         case .away: return L10n.tr("state.away")
+        case .unproven: return L10n.tr("state.unproven")
         case .notPaired: return L10n.tr("state.not_paired")
         case .sampleShop: return L10n.tr("sample.banner")
         case .signedIn: return L10n.tr("state.signed_in")
@@ -265,7 +270,7 @@ enum SettingsState: Equatable {
     var tone: Tone {
         switch self {
         case .paired, .signedIn, .on: return .good
-        case .needsSignIn: return .waiting
+        case .needsSignIn, .unproven: return .waiting
         case .away, .notPaired, .sampleShop, .off, .count: return .neutral
         }
     }
@@ -573,9 +578,13 @@ struct SettingsShopPage: View {
     /// The connection, said once: green when the Mac is in reach, quiet when it
     /// is away and the phone has its book, red only when it has neither.
     private var connectionCard: some View {
-        let tone = health.macInReach ? KhaytDesign.done : (api.holdsBook ? KhaytDesign.note : KhaytDesign.late)
+        let proved = health.macInReach && !settings.moveUnproven
+        let tone = proved ? KhaytDesign.done : (api.holdsBook ? KhaytDesign.note : KhaytDesign.late)
         let headline: String
-        if health.macInReach {
+        if settings.moveUnproven, settings.isPaired {
+            // macAnswers() is unauthenticated: an answer is not the Mac.
+            headline = L10n.tr("settings.mac_unproven")
+        } else if health.macInReach {
             headline = L10n.tr("settings.mac_in_reach")
         } else if let asOf = api.bookAsOf {
             headline = L10n.format("settings.mac_away_since", asOf.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))
@@ -669,7 +678,7 @@ struct SettingsMacPage: View {
                 SettingsPieces.row(settings.macAddress ?? L10n.tr("settings.host"),
                                    last: !showConnection) {
                     SettingsStateChip(state: SettingsState.mac(paired: settings.isPaired && settings.isConfigured,
-                                                               inReach: health.macInReach, sampleShop: settings.isSampleShop))
+                                                               inReach: health.macInReach, unproven: settings.moveUnproven, sampleShop: settings.isSampleShop))
                     Image(systemName: showConnection ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold)).foregroundStyle(KhaytDesign.note)
                 }
@@ -687,8 +696,16 @@ struct SettingsMacPage: View {
                     }
                     // A port is part of an address, written as the IP beside it is: Western digits.
                     Stepper(String(format: L10n.tr("settings.port"), locale: Locale(identifier: "en_US_POSIX"), settings.port), value: $settings.port, in: 1024...65535)
-                    SecureField(L10n.tr("settings.pin"), text: $settings.pin)
-                        .pinEntry()
+                    // Only before a Mac key is pinned (#3149 Fable): a PIN typed
+                    // here goes out in clear on the next poll, to wherever the
+                    // phone points. With a key pinned, a move unproven, or
+                    // "Pair again" showing, the phone pairs again instead.
+                    if Self.showsPinField(keyPinned: !settings.macIdentityKey.isEmpty,
+                                          moveUnproven: settings.moveUnproven,
+                                          needsPairAgain: settings.needsPairAgain) {
+                        SecureField(L10n.tr("settings.pin"), text: $settings.pin)
+                            .pinEntry()
+                    }
                     Button {
                         Task { await testConnection() }
                     } label: {
@@ -781,6 +798,12 @@ struct SettingsMacPage: View {
     /// The dialog's destructive button: says what it deletes when edits are
     /// waiting, so nobody taps "Sign out" and loses them unawares.
     /// `unsent` nil: the count could not be read, which is not "nothing".
+    /// The Settings PIN field, only while no Mac key is pinned and the phone
+    /// is not waiting on a move or "Pair again" (#3149 Fable, 1).
+    static func showsPinField(keyPinned: Bool, moveUnproven: Bool, needsPairAgain: Bool) -> Bool {
+        !keyPinned && !moveUnproven && !needsPairAgain
+    }
+
     static func signOutLabel(unsent: Int?) -> String {
         guard let unsent, unsent > 0 else { return L10n.tr("settings.unpair") }
         return L10n.count("settings.unpair.delete_n", unsent)
