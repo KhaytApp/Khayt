@@ -1,1 +1,0 @@
-- Mac: an expense can no longer be added on a day inside a VAT return you have already filed, or on a date that is not a real day, as the desktop already refuses. This covers the Spending screen, a paired phone's capture, a repair logged "also as an expense", a purchase order's delivery, and a recurring expense's Add. Each says why in the desktop's words, and nothing is written.

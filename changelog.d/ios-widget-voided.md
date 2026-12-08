@@ -1,1 +1,0 @@
-- A voided invoice no longer counts as revenue anywhere outside the P&L (End of Day, the dashboard, the digest, the iPhone widget): the shop's money rule leaves it out once, for every reader. A credited job still counts, less its credit notes.

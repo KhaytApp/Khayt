@@ -1,2 +1,0 @@
-- Mac: the sample shop no longer names real organisations among its made-up customers. "KAUST Prototyping Lab" is now "Dune Prototyping Lab" (مختبر الكثبان للنماذج), and "Red Sea Global" is now "Coastal Resorts Co." (شركة منتجعات الساحل).
-- Mac: the phone-pairing hints no longer offer the LAN PIN. A new phone pairs by number only, a phone with an older Khayt is told to update first, and a phone paired earlier with the PIN keeps working until the PIN changes.

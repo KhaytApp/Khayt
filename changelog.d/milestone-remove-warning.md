@@ -1,1 +1,0 @@
-- Payment milestones: removing a milestone now asks first, as the phone and the Mac do. If its proforma already went out, Khayt warns that the customer may still pay it and names the day it was sent, with Cancel as the default button.

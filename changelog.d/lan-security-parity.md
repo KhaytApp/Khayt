@@ -1,1 +1,0 @@
-- Local network: a storefront or carrier webhook with no secret set now answers like a wrong signature; a printer that fails to answer returns one fixed sentence; and the right API token, slicer key or printer token (16 characters or more) still works while wrong guesses from the same network are being blocked.

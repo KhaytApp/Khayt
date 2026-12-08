@@ -1,1 +1,0 @@
-- **Prusa MK4S names its PrusaSlicer preset.** The single-tool MK4S profile now names "Original Prusa MK4S 0.4 nozzle", as the MMU3 and XL profiles do.

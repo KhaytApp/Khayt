@@ -1,1 +1,0 @@
-- Invoices: the Hijri date beside the issue date is now the right day on computers west of UTC (it printed one day early there).

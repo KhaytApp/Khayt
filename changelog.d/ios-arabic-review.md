@@ -1,1 +1,0 @@
-- iPhone (Arabic): 24 string fixes from the Arabic review, among them the queue now «الطابور», "Mark shipped" as an action, VAT you can reclaim, the right Mac screens named, and feminine verbs for the printer. Menu paths use ← throughout. Desktop and Mac: the bed-adhesion failure type now reads «ضعف الالتصاق بالمنصّة».

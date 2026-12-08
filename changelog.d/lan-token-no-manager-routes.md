@@ -1,1 +1,0 @@
-- **Mac (security): an API token can no longer record a payment, mark a quote shared, ship or mark a job shipped.** Those are a paired phone's actions, checked against its role. A token with "write jobs" could reach them because a token skips the role check; they now ask for a permission no token can be given, as machine changes already do.

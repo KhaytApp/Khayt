@@ -1,3 +1,0 @@
-- iPhone: an edit you make offline is no longer silently lost, or able to overwrite a payment, when the Mac changed the same record at the same time. The Mac decides, and a lost edit is named.
-- iPhone: changes from one shop are never sent to another shop's Mac. The sample shop won't open over unsent changes. "Use this shop instead" counts what it deletes.
-- iPhone: an answer from the Mac that can't be read no longer counts changes as delivered.

@@ -1,1 +1,0 @@
-- iPhone: a job paid to within half of the currency's smallest coin now shows as paid, the same as the Mac and desktop apps. For example, a yen job due ¥3,412.05 and paid ¥3,412 shows nothing owed, and Record payment is no longer offered for it.

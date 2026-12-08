@@ -1,1 +1,0 @@
-- iPhone: unpairing (Sign out) now also deletes the alerts' list of job numbers and stages, and forgets the shop's address on the network, its name and this phone's name in it; they stayed until the app was deleted.

@@ -1,1 +1,0 @@
-- Mac: removing a milestone whose proforma went out now warns first, naming the day it went out, because the customer may still pay it; Cancel stays the default. The question says "Remove", in the iPhone's words.

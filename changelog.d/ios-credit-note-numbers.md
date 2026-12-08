@@ -1,1 +1,0 @@
-- iPhone: a credit note now gets its own number, CN-{year}-{seq4}, as on the Mac and the desktop. The number is printed on the note and used in the file name. A shared credit note is marked as sent, so it is never renumbered.
