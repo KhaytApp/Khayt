@@ -204,7 +204,9 @@ extension Shop {
         // A look before the write: most checks find nothing new, and a write
         // that changes nothing still takes the book's lock.
         guard let peek = try? await engine.bnplApplyCheck(
-            order: .object(raw), provider: link.provider, id: link.id, result: r, today: today, at: at)
+            order: .object(raw), provider: link.provider, id: link.id, result: r, today: today, at: at,
+            settings: settingsDict, orders: orderRows, clients: clientRows,
+            overpaidWrites: Self.bnplOverpaidWrites)
         else { return }
         let name = link.provider == "tamara" ? "Tamara" : "Tabby"
         let project = Self.plainString(raw["project"]).flatMap { $0.isEmpty ? nil : $0 }
@@ -226,6 +228,9 @@ extension Shop {
         let keptNotices = moveNotices
         var outcome = ""
         var afterVoid = false
+        var unapplied = false
+        var overpaid = 0.0
+        var linkAmount = 0.0
         var owed: [KhaytEngine.WebhookDelivery] = []
         var mail: OrderEmail?
         // Not on Undo: putting the link back to open would have the next look
@@ -235,41 +240,45 @@ extension Shop {
                                           undoable: false) { order, engine, root in
             let settings = Self.settings(root)
             let clients = Self.rows(root, "clients")
+            // The money is recorded in the same crossing, by lib/bnpl-confirm.js
+            // recordPaid (#3141): what the job owes now onto it, the rest of
+            // THIS link's money owed back to the customer (order.overpaid),
+            // and a job already paid in full moves no money and holds the link
+            // for review (Apply / It was the same payment). Never capped at the
+            // bill and dropped (#3139), once per link.
             let checked = try await engine.bnplApplyCheck(
-                order: order, provider: link.provider, id: link.id, result: r, today: today, at: at)
+                order: order, provider: link.provider, id: link.id, result: r, today: today, at: at,
+                settings: settings, orders: Self.rows(root, "printLog"), clients: clients,
+                overpaidWrites: Self.bnplOverpaidWrites)
             outcome = checked.outcome
-            guard checked.outcome == "paid", let pay = checked.payment else {
+            guard checked.outcome == "paid", let done = checked.recorded else {
                 return OneOrderEdit(order: checked.order)
             }
-            // The same question `recordPayment` asks before keeping money.
-            let reaches = (try? await engine.paymentOutbound(
-                order: checked.order, settings: settings, clients: clients)) ?? []
-            let cannotSend = await Self.channelsThisAppCannotSend(reaches, settings: settings, engine: engine)
-            if !cannotSend.isEmpty {
-                throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend))
+            linkAmount = Self.bnplLinkAmount(checked.order, provider: link.provider, id: link.id)
+            unapplied = done.unapplied == true
+            overpaid = done.overpaid ?? 0
+            let moved = !unapplied && done.repeat != true
+            // The same question `recordPayment` asks before keeping money —
+            // only when money moved: a held link sends nothing.
+            if moved {
+                let reaches = (try? await engine.paymentOutbound(
+                    order: done.order, settings: settings, clients: clients)) ?? []
+                let cannotSend = await Self.channelsThisAppCannotSend(reaches, settings: settings, engine: engine)
+                if !cannotSend.isEmpty {
+                    throw MoveRefused(sentence: self.words.outboundRefusal(cannotSend))
+                }
             }
             // The provider has the customer's money: RECEIVED. On an invoice
             // voided since the link was made it is recorded and flagged, never
             // refused (#2960) — refusing would drop money already taken.
-            let done = try await engine.recordPayment(
-                order: checked.order, amount: pay.amount, method: pay.method,
-                paidAt: pay.paidAt ?? today, today: today, settings: settings, received: true,
-                orders: Self.rows(root, "printLog"), clients: clients)
             afterVoid = done.paidAfterVoid == true
             try Self.throwIfRefused(done, words: self.words, settings: settings)
-            if let asked = done.webhookEffects, !asked.isEmpty {
-                owed = (try? await engine.webhookDeliveries(
-                    order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
-                    shopName: Self.plainString(settings["bizEn"])
-                        ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
-                    clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:], in: clients),
-                    currency: Self.shopCurrencyOf(settings),
-                    at: ISO8601DateFormatter().string(from: Date()),
-                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+            if moved { owed = await Self.bnplWebhooks(done, settings: settings, clients: clients, engine: engine) }
+            if moved {
+                mail = await Self.paymentEmail(
+                    after: done, settings: settings, clients: clients, engine: engine,
+                    statusLabel: self.words.callIt("mac.payment_received_label"))
             }
-            mail = await Self.paymentEmail(
-                after: done, settings: settings, clients: clients, engine: engine,
-                statusLabel: self.words.callIt("mac.payment_received_label"))
             return OneOrderEdit(order: done.order)
         }
         // Quiet: a refused write (a channel this app cannot send on) leaves the
@@ -277,11 +286,106 @@ extension Shop {
         guard wrote else { moveProblem = keptProblem; moveNotices = keptNotices; return }
         moveNotices = keptNotices
         guard outcome == "paid" else { return }
-        moveNotices.append(words.callIt("bnpl.confirmed", ["service": .string(name), "project": .string(project)]))
+        let code = link.currency.flatMap { $0.isEmpty ? nil : $0 }
+            ?? Self.plainString(raw["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? currency
+        if unapplied {
+            // Already paid in full: nothing moved, the link waits on the job
+            // and in Needs attention for Apply or "It was the same payment".
+            moveNotices.append(words.callIt("bnpl.already_paid", [
+                "service": .string(name), "project": .string(project),
+                "amount": .string(Money.text(linkAmount, code, digits: CurrencyDigits.minor(code)))]))
+        } else {
+            moveNotices.append(words.callIt("bnpl.confirmed", ["service": .string(name), "project": .string(project)]))
+        }
+        if overpaid > 0.0005 {
+            moveNotices.append(words.callIt("pay.overpaid", [
+                "amount": .string(Money.text(overpaid, code, digits: CurrencyDigits.minor(code)))]))
+        }
         if afterVoid { moveNotices.append(words.callIt("inv.paid_after_void")) }
         if let mail { await post(mail) }
         if !owed.isEmpty { await fire(owed) }
         await republishPortalIfPublished(link.orderId)
+    }
+
+    /// "Apply to this job" on a held Tabby/Tamara payment (#3141): what the
+    /// job owes now onto it, the rest owed back (lib/bnpl-confirm.js
+    /// `applyUnapplied`, refused `over_owed` / `would_lower` with nothing
+    /// changed). Invoicing's, as the desktop's `settleUnapplied`.
+    func applyHeldBnpl(_ id: Order.ID, linkId: String) async {
+        guard permitted("invoicing", "edit") else { return }
+        let today = Self.localDay()
+        var overpaid = 0.0
+        var currencyCode = currency
+        var owed: [KhaytEngine.WebhookDelivery] = []
+        let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.apply"),
+                                          as: .person("invoicing", "edit")) { order, engine, root in
+            let settings = Self.settings(root)
+            let clients = Self.rows(root, "clients")
+            let out = try await engine.bnplApplyHeld(
+                order: order, linkId: linkId, today: today, settings: settings,
+                orders: Self.rows(root, "printLog"), clients: clients, overpaidWrites: Self.bnplOverpaidWrites)
+            // Already applied or dismissed (another computer): nothing to do.
+            // Refused (`would_lower`; `over_owed` only without overpaidWrites):
+            // still held, nothing changed. Gone: applied or dismissed already.
+            guard out.outcome == "applied", let done = out.recorded else {
+                throw MoveRefused(sentence: self.words.callIt(
+                    out.outcome == "refused" ? "mac.bnpl_apply_refused" : "mac.bnpl_settled"))
+            }
+            overpaid = done.overpaid ?? 0
+            if let c = done.currency, !c.isEmpty { currencyCode = c }
+            owed = await Self.bnplWebhooks(done, settings: settings, clients: clients, engine: engine)
+            return OneOrderEdit(order: done.order)
+        }
+        guard wrote else { return }
+        moveNotices = [overpaid > 0.0005
+            ? words.callIt("pay.overpaid", ["amount": .string(Money.text(overpaid, currencyCode,
+                                                                          digits: CurrencyDigits.minor(currencyCode)))])
+            : words.callIt("bnpl.applied")]
+        if !owed.isEmpty { await fire(owed) }
+        await republishPortalIfPublished(id)
+    }
+
+    /// "It was the same payment": the held link is marked and NO money moves
+    /// (native `BnplHeld.dismiss`, lib/bnpl-confirm.js `dismissUnapplied`).
+    func dismissHeldBnpl(_ id: Order.ID, linkId: String) async {
+        guard permitted("invoicing", "edit") else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.same_payment"),
+                                          as: .person("invoicing", "edit")) { order, _, _ in
+            guard let out = BnplHeld.dismiss(order, linkId: linkId, now: now) else {
+                throw MoveRefused(sentence: self.words.callIt("mac.bnpl_settled"))
+            }
+            return OneOrderEdit(order: out, republish: false)
+        }
+        if wrote { moveNotices = [words.callIt("bnpl.dismissed")] }
+    }
+
+    /// The webhooks a recorded pay-later payment owes (a check that moved
+    /// money, or Apply on a held link): one place, so both answer alike.
+    nonisolated static func bnplWebhooks(_ done: PaymentRecorded, settings: [String: JSONValue],
+                                         clients: [JSONValue], engine: KhaytEngine) async -> [KhaytEngine.WebhookDelivery] {
+        guard let asked = done.webhookEffects, !asked.isEmpty else { return [] }
+        return (try? await engine.webhookDeliveries(
+            order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
+            shopName: plainString(settings["bizEn"]) ?? plainString(settings["bizAr"]) ?? "Khayt",
+            clientName: emailClientName(for: asObject(done.order) ?? [:], in: clients),
+            currency: shopCurrencyOf(settings),
+            at: ISO8601DateFormatter().string(from: Date()),
+            nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+    }
+
+    /// The BNPL path keeps money above the bill as owed back (#3141, Dev Hub
+    /// Dec 8): dropping it was #3139, and the Mac shows owed-back money. The
+    /// portal's own path stays on `overpaidWrites` until its screens are in.
+    nonisolated static let bnplOverpaidWrites = true
+
+    /// A link's own amount, from the job as written.
+    nonisolated static func bnplLinkAmount(_ order: JSONValue, provider: String, id: String) -> Double {
+        guard case .object(let o) = order, case .array(let links)? = o["bnplLinks"] else { return 0 }
+        for case .object(let l) in links where l["provider"] == .string(provider) && l["id"] == .string(id) {
+            if case .number(let n)? = l["amount"] { return n }
+        }
+        return 0
     }
 
     /// Tamara: capture each authorised order whose job has gone out

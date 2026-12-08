@@ -287,11 +287,22 @@ final class Shop {
             return DashboardFacts.Item(severity: "warn", kind: "portal", id: id,
                                        name: Self.plainString(o["project"]))
         }
-        guard !portal.isEmpty else { return attn }
+        // Tabby/Tamara payments held off a job already paid (#3141, the
+        // rule's `bnpl_unapplied`, placed before `portal` as selectAttention does).
+        let held = orders.flatMap { job in
+            job.heldBnpl.map { l -> DashboardFacts.Item in
+                var item = DashboardFacts.Item(severity: "warn", kind: "bnpl_unapplied", id: job.id, name: job.project)
+                item.variant = words.callIt("dash.attn_bnpl", [
+                    "name": .string(job.project.isEmpty ? job.reference : job.project), "service": .string(l.service),
+                    "amount": .string(Money.text(l.amount, job.currency))])
+                return item
+            }
+        }
+        guard !portal.isEmpty || !held.isEmpty else { return attn }
         var items = attn.items
         let at = items.firstIndex { $0.kind == "order" } ?? items.count
-        items.insert(contentsOf: portal, at: at)
-        return DashboardFacts.Attention(count: attn.count + portal.count, items: items)
+        items.insert(contentsOf: held + portal, at: at)
+        return DashboardFacts.Attention(count: attn.count + held.count + portal.count, items: items)
     }
 
     /// Has the cloud refused this job's customer page for good?

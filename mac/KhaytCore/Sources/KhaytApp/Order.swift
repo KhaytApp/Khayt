@@ -97,6 +97,16 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// Portal payments left UNRECORDED because they said another currency
     /// than the job's, still waiting (`PortalMismatches.unresolved`, #3055).
     var mismatches: [PortalMismatches.Mismatch] = []
+    /// Tabby/Tamara payments confirmed on a job already paid in full: NO money
+    /// moved, each waits for Apply or "It was the same payment" (#3141,
+    /// `BnplHeld.links`).
+    var heldBnpl: [HeldBnpl] = []
+    struct HeldBnpl: Hashable, Sendable {
+        let provider: String
+        let id: String
+        let amount: Double
+        var service: String { provider == "tamara" ? "Tamara" : "Tabby" }
+    }
     var carryProblem: String? = nil
     let paidAmount: Double
     let costBasis: Double
@@ -258,7 +268,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         case fromStock
         case nonBusiness
         case voidedAt, creditedAt, paidAfterVoid
-        case overpaid, portalPayments
+        case overpaid, portalPayments, bnplLinks
         case instalments, instalmentBase
         case invoiceNumber, invoiceNum
         case materialDrawn
@@ -407,6 +417,13 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
         }
         // Mismatched-currency portal payments still waiting: the native rule
         // over just the fields it reads.
+        if let links = try? c.decodeIfPresent(JSONValue.self, forKey: .bnplLinks) {
+            heldBnpl = BnplHeld.links(.object(["bnplLinks": links])).map { l in
+                var amount = 0.0
+                if case .number(let n)? = l["amount"] { amount = n }
+                return HeldBnpl(provider: JSSemantics.text(l["provider"]), id: JSSemantics.text(l["id"]), amount: amount)
+            }
+        }
         if let seen = try? c.decodeIfPresent(JSONValue.self, forKey: .portalPayments) {
             var o: [String: JSONValue] = ["portalPayments": seen, "status": .string(status)]
             if voided { o["voidedAt"] = .bool(true) }

@@ -17771,6 +17771,9 @@ public actor KhaytEngine {
         /// For `failed`: a STEP failed (authorise / capture) — money waiting on
         /// the shop, worth saying, unlike a network blip.
         public let stepFailed: Bool?
+        /// For `paid` and an applied held link: the payment as recorded, the
+        /// same answer a typed payment gives (webhooks, refusal, owed back).
+        public var recorded: PaymentRecorded? = nil
         public struct Payment: Decodable, Sendable, Equatable {
             public let amount: Double
             public let method: String
@@ -17778,23 +17781,37 @@ public actor KhaytEngine {
         }
     }
 
+    /// A check's answer written onto the job: the provider's state, and on
+    /// `paid` the money recorded by lib/bnpl-confirm.js `recordPaid` (#3141),
+    /// in this one crossing. `overpaidWrites`: money above what the job owes
+    /// is kept as owed back (`order.overpaid`), and a job already paid in full
+    /// moves no money and holds the link for review (`unapplied`), never a
+    /// payment capped at the bill.
     public func bnplApplyCheck(order: JSONValue, provider: String, id: String, result: BnplResult,
-                               today: String, at: String) throws -> BnplChecked {
-        try runtime.call2("""
-            (function (order, provider, id, r, today, at) {
-              var live = (order.bnplLinks || []).find(function (l) { return l && l.provider === provider && l.id === id; });
-              if (!live || live.state !== 'open') return { outcome: 'gone', order: order };
-              if (!r || !r.ok) return { outcome: 'failed', order: order, stepFailed: !!(r && r.remoteStatus) };
-              if (r.state === 'paid') {
-                KhaytBnplConfirm.settle(live, 'paid', r.remoteStatus, at);
-                if (r.step === 'authorised') live.authorisedAt = live.checkedAt;   // Tamara's 21 days run from here
-                return { outcome: 'paid', order: order, payment: KhaytBnplConfirm.paymentFor(order, live, today) };
-              }
-              if (r.state === 'closed') { KhaytBnplConfirm.settle(live, 'closed', r.remoteStatus, at); return { outcome: 'closed', order: order }; }
-              if (live.remoteStatus !== r.remoteStatus) { KhaytBnplConfirm.settle(live, 'open', r.remoteStatus, at); return { outcome: 'status', order: order }; }
-              return { outcome: 'same', order: order };
-            })(ARG0, ARG1, ARG2, ARG3, ARG4, ARG5)
-            """, [order, .string(provider), .string(id), result.json, .string(today), .string(at)],
+                               today: String, at: String, settings: [String: JSONValue] = [:],
+                               orders: [JSONValue] = [], clients: [JSONValue] = [],
+                               overpaidWrites: Bool = true) throws -> BnplChecked {
+        try bnpl("check", order: order, provider: provider, id: id, result: result.json, today: today, at: at,
+                 settings: settings, orders: orders, clients: clients, overpaidWrites: overpaidWrites)
+    }
+
+    /// APPLY a held link to its job now (`applyUnapplied`): what the job owes
+    /// onto it, the rest of the link's money owed back. `recorded.refused`
+    /// says `over_owed` or `would_lower` and nothing changed; outcome `repeat`
+    /// for a link already applied or dismissed.
+    public func bnplApplyHeld(order: JSONValue, linkId: String, today: String,
+                              settings: [String: JSONValue] = [:], orders: [JSONValue] = [],
+                              clients: [JSONValue] = [], overpaidWrites: Bool = true) throws -> BnplChecked {
+        try bnpl("apply", order: order, provider: "", id: linkId, result: .null, today: today, at: today,
+                 settings: settings, orders: orders, clients: clients, overpaidWrites: overpaidWrites)
+    }
+
+    private func bnpl(_ mode: String, order: JSONValue, provider: String, id: String, result: JSONValue,
+                      today: String, at: String, settings: [String: JSONValue], orders: [JSONValue],
+                      clients: [JSONValue], overpaidWrites: Bool) throws -> BnplChecked {
+        try runtime.call2(BNPL_SCRIPT,
+            [order, .string(provider), .string(id), result, .string(today), .string(at),
+             .object(ruleSettings(settings)), .array(orders), .array(clients), .bool(overpaidWrites), .string(mode)],
             as: BnplChecked.self)
     }
 
@@ -18386,20 +18403,12 @@ private let QC_FAILURE_SCRIPT = """
 """
 
 /// Recording a payment, and what the order becomes.
-private let PAYMENT_SCRIPT = """
-(function () {
-  var order = ARG0, amount = ARG1, method = ARG2, paidAt = ARG3, today = ARG4;
-  // `received`: money already in hand (a provider confirmed it). On a voided
-  // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
-  var settings = ARG5 || {}, book = ARG7 || [];
-  var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
-                                          { today: today, settings: settings, received: ARG6 === true,
-                                            // The book: a carry onto this job counts as paid (#2981).
-                                            orders: book, refuseOverCap: ARG8 === true,
-                                            // The customers: a job with no currency of its own is
-                                            // in its customer's (lib/order-money.js orderCurrency),
-                                            // so its cap and digits are that currency's (#3142).
-                                            clients: ARG9 || [] });
+/// The answer a recorded payment gives the host (`PaymentRecorded`), from
+/// lib/order-payment.js recordPayment's result `r`: shared by PAYMENT_SCRIPT
+/// and the BNPL crossing (`BNPL_SCRIPT`, lib/bnpl-confirm.js recordPaid,
+/// #3141), so a confirmed Tabby/Tamara payment answers exactly as a typed one.
+private let PAYMENT_SHAPE_JS = """
+function khaytPaymentShape(order, r, settings, book, clients) {
   // WITH their arguments, exactly as a move carries them. `effects` keeps the
   // flat list of types — what happened — and this carries what has to be sent.
   var webhookEffects = [];
@@ -18429,13 +18438,68 @@ private let PAYMENT_SCRIPT = """
     excess: typeof r.excess === 'number' && isFinite(r.excess) ? r.excess : null,
     plan: r.plan === true,
     paidAfterVoid: (r.notices || []).some(function (n) { return n && n.type === 'paid_after_void'; }),
+    // lib/bnpl-confirm.js recordPaid (#3141): kept as owed back, and whether
+    // the link moved no money (already paid: held for review) or had been
+    // recorded before (a second check, or another computer's).
+    overpaid: typeof r.overpaid === 'number' && isFinite(r.overpaid) ? r.overpaid : 0,
+    unapplied: r.unapplied === true,
+    repeat: r.repeat === true,
     // The currency the rule worked this job in (lib/order-money.js
     // orderCurrency: the job's, else its customer's, else the shop's), so the
     // refusal names its figures at THAT currency's digits (#3142 review).
     currency: (globalThis.KhaytOrderMoney && typeof KhaytOrderMoney.orderCurrency === 'function')
-      ? KhaytOrderMoney.orderCurrency(order, { settings: settings, clients: ARG9 || [], orders: book })
+      ? KhaytOrderMoney.orderCurrency(order, { settings: settings, clients: clients, orders: book })
       : (order.currency || settings.currency || null),
   };
+}
+"""
+
+/// The Tabby/Tamara crossing (`renderer/bnpl-watch.js`, lib/bnpl-confirm.js):
+/// mode `check` writes a check's answer onto the job and, on `paid`, records
+/// the money with `recordPaid`; mode `apply` applies a held link
+/// (`applyUnapplied`). One crossing for both (the JS ceiling).
+private let BNPL_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
+  var order = ARG0, provider = ARG1, id = ARG2, r = ARG3, today = ARG4, at = ARG5;
+  var settings = ARG6 || {}, book = ARG7 || [], clients = ARG8 || [];
+  var ctx = { settings: settings, orders: book, clients: clients, overpaidWrites: ARG9 === true };
+  var B = KhaytBnplConfirm;
+  if (ARG10 === 'apply') {
+    var a = B.applyUnapplied(order, id, today, ctx);
+    if (a.repeat) return { outcome: 'repeat', order: order };
+    a.effects = a.effects || [];
+    return { outcome: a.refused ? 'refused' : 'applied', order: order, recorded: khaytPaymentShape(order, a, settings, book, clients) };
+  }
+  var live = (order.bnplLinks || []).find(function (l) { return l && l.provider === provider && l.id === id; });
+  if (!live || live.state !== 'open') return { outcome: 'gone', order: order };
+  if (!r || !r.ok) return { outcome: 'failed', order: order, stepFailed: !!(r && r.remoteStatus) };
+  if (r.state === 'paid') {
+    B.settle(live, 'paid', r.remoteStatus, at);
+    if (r.step === 'authorised') live.authorisedAt = live.checkedAt;   // Tamara's 21 days run from here
+    var pay = B.paymentFor(order, live, today);
+    var out = B.recordPaid(order, live, today, ctx);
+    out.effects = out.effects || [];
+    return { outcome: 'paid', order: order, payment: pay, recorded: khaytPaymentShape(order, out, settings, book, clients) };
+  }
+  if (r.state === 'closed') { B.settle(live, 'closed', r.remoteStatus, at); return { outcome: 'closed', order: order }; }
+  if (live.remoteStatus !== r.remoteStatus) { B.settle(live, 'open', r.remoteStatus, at); return { outcome: 'status', order: order }; }
+  return { outcome: 'same', order: order };
+})()
+"""
+
+private let PAYMENT_SCRIPT = "(function () {\n" + PAYMENT_SHAPE_JS + """
+  var order = ARG0, amount = ARG1, method = ARG2, paidAt = ARG3, today = ARG4;
+  // `received`: money already in hand (a provider confirmed it). On a voided
+  // invoice it is recorded and the job flagged `paidAfterVoid`, never refused.
+  var settings = ARG5 || {}, book = ARG7 || [];
+  var r = KhaytOrderPayment.recordPayment(order, { amount: amount, method: method, paidAt: paidAt },
+                                          { today: today, settings: settings, received: ARG6 === true,
+                                            // The book: a carry onto this job counts as paid (#2981).
+                                            orders: book, refuseOverCap: ARG8 === true,
+                                            // The customers: a job with no currency of its own is
+                                            // in its customer's (lib/order-money.js orderCurrency),
+                                            // so its cap and digits are that currency's (#3142).
+                                            clients: ARG9 || [] });
+  return khaytPaymentShape(order, r, settings, book, ARG9 || []);
 })()
 """
 
