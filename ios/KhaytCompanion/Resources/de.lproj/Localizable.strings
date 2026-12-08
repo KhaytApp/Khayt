@@ -11,7 +11,7 @@
 "connection.connected" = "Verbunden";
 "connection.unreachable" = "Desktop nicht erreichbar";
 "connection.moved" = "Dein Mac hat unter einer neuen Adresse geantwortet";
-"connection.moved.line" = "Nur zu %@ wechseln, wenn dies der Mac deines Shops ist. Beim Wechsel wird deine PIN gesendet.";
+"connection.moved.line" = "Nur zu %@ wechseln, wenn dies der Mac deines Shops ist. Es wird nichts gesendet, bis du erneut koppelst.";
 "connection.moved.use" = "Wechseln";
 "connection.moved.not_now" = "Nicht jetzt";
 "connection.unauthorized" = "Falsche LAN-PIN";

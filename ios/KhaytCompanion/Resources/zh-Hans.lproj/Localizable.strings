@@ -11,7 +11,7 @@
 "connection.connected" = "已连接";
 "connection.unreachable" = "无法连接桌面端";
 "connection.moved" = "你的 Mac 在新地址上响应";
-"connection.moved.line" = "仅当这是你店里的 Mac 时才切换到 %@。切换会发送你的 PIN。";
+"connection.moved.line" = "仅当这是你店里的 Mac 时才切换到 %@。重新配对之前，不会向它发送任何内容。";
 "connection.moved.use" = "切换";
 "connection.moved.not_now" = "暂不";
 "connection.unauthorized" = "LAN PIN 错误";

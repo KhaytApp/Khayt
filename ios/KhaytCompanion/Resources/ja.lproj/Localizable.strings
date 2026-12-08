@@ -11,7 +11,7 @@
 "connection.connected" = "接続済み";
 "connection.unreachable" = "デスクトップに接続できません";
 "connection.moved" = "Macが新しいアドレスで応答しました";
-"connection.moved.line" = "%@ に移動するのは、お店のMacである場合のみにしてください。移動するとPINが送信されます。";
+"connection.moved.line" = "%@ に移動するのは、お店のMacである場合のみにしてください。もう一度ペアリングするまで、何も送信されません。";
 "connection.moved.use" = "移動";
 "connection.moved.not_now" = "今はしない";
 "connection.unauthorized" = "LAN PINが正しくありません";

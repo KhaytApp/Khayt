@@ -11,7 +11,7 @@
 "connection.connected" = "متصل";
 "connection.unreachable" = "تعذر الوصول للكمبيوتر";
 "connection.moved" = "أجاب الماك من عنوان جديد";
-"connection.moved.line" = "انتقل إلى %@ فقط إن كان هذا ماك ورشتك. الانتقال يرسل إليه رمز PIN.";
+"connection.moved.line" = "انتقل إلى %@ فقط إن كان هذا ماك ورشتك. لا يُرسل إليه شيء حتى تربط الهاتف من جديد.";
 "connection.moved.use" = "انتقل";
 "connection.moved.not_now" = "ليس الآن";
 "connection.unauthorized" = "رمز PIN خاطئ";

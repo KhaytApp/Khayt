@@ -11,7 +11,7 @@
 "connection.connected" = "Connected";
 "connection.unreachable" = "Desktop unreachable";
 "connection.moved" = "Your Mac answered at a new address";
-"connection.moved.line" = "Move to %@ only if this is your shop’s Mac. Moving sends it your PIN.";
+"connection.moved.line" = "Move to %@ only if this is your shop’s Mac. Nothing is sent to it until you pair again.";
 "connection.moved.use" = "Move";
 "connection.moved.not_now" = "Not now";
 "connection.unauthorized" = "Wrong LAN PIN";

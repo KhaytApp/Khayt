@@ -11,7 +11,7 @@
 "connection.connected" = "Conectado";
 "connection.unreachable" = "Ordenador no disponible";
 "connection.moved" = "Tu Mac ha respondido desde una dirección nueva";
-"connection.moved.line" = "Cambia a %@ solo si es el Mac de tu taller. Al cambiar, se le envía tu PIN.";
+"connection.moved.line" = "Cambia a %@ solo si es el Mac de tu taller. No se le envía nada hasta que vuelvas a emparejar.";
 "connection.moved.use" = "Cambiar";
 "connection.moved.not_now" = "Ahora no";
 "connection.unauthorized" = "PIN de red local incorrecto";

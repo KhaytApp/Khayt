@@ -11,7 +11,7 @@
 "connection.connected" = "Conectado";
 "connection.unreachable" = "Computador inacessível";
 "connection.moved" = "Seu Mac respondeu em um novo endereço";
-"connection.moved.line" = "Mude para %@ somente se for o Mac da sua oficina. A mudança envia seu PIN a ele.";
+"connection.moved.line" = "Mude para %@ somente se for o Mac da sua oficina. Nada é enviado a ele até você parear novamente.";
 "connection.moved.use" = "Mudar";
 "connection.moved.not_now" = "Agora não";
 "connection.unauthorized" = "PIN da rede local incorreto";

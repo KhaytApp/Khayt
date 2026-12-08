@@ -11,7 +11,7 @@
 "connection.connected" = "Bağlı";
 "connection.unreachable" = "Masaüstüne ulaşılamıyor";
 "connection.moved" = "Mac’iniz yeni bir adresten yanıt verdi";
-"connection.moved.line" = "Yalnızca bu dükkânınızın Mac’iyse %@ adresine geçin. Geçmek PIN’inizi gönderir.";
+"connection.moved.line" = "Yalnızca bu dükkânınızın Mac’iyse %@ adresine geçin. Yeniden eşleyene kadar ona hiçbir şey gönderilmez.";
 "connection.moved.use" = "Geç";
 "connection.moved.not_now" = "Şimdi Değil";
 "connection.unauthorized" = "LAN PIN’i yanlış";

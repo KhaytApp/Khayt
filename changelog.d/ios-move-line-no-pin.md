@@ -1,0 +1,1 @@
+- iPhone: when your Mac answers at a new address, the prompt no longer says moving sends your PIN. It never did: moving sends nothing, and the phone asks you to pair again there.

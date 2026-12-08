@@ -11,7 +11,7 @@
 "connection.connected" = "Connecté";
 "connection.unreachable" = "Ordinateur injoignable";
 "connection.moved" = "Votre Mac a répondu à une nouvelle adresse";
-"connection.moved.line" = "Ne passez à %@ que s’il s’agit du Mac de votre atelier. Le changement lui envoie votre code PIN.";
+"connection.moved.line" = "Ne passez à %@ que s’il s’agit du Mac de votre atelier. Rien ne lui est envoyé tant que vous n’avez pas associé de nouveau cet iPhone.";
 "connection.moved.use" = "Passer";
 "connection.moved.not_now" = "Pas maintenant";
 "connection.unauthorized" = "Code PIN LAN incorrect";
