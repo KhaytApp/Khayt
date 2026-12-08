@@ -410,6 +410,12 @@ public struct PaymentRecorded: Decodable, Sendable {
     /// The currency the rule worked the job in (`orderCurrency`: the job's,
     /// else its customer's, else the shop's). Nil from a bridge that did not say.
     public var currency: String? = nil
+    /// lib/bnpl-confirm.js recordPaid (#3141): money kept as owed back.
+    public var overpaid: Double? = nil
+    /// The link moved no money: the job was already paid (held for review).
+    public var unapplied: Bool? = nil
+    /// The link had been recorded before: nothing changed.
+    public var `repeat`: Bool? = nil
 }
 
 /// A job handed over, or a job that was not ready to be.
