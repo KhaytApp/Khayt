@@ -599,7 +599,7 @@ extension Shop {
             // there is no book to net (#2981).
             let done = try await engine.recordPayment(order: job, amount: amount, method: "other",
                                                       paidAt: day, today: day, settings: settingsNow,
-                                                      orders: [])
+                                                      orders: [], clients: clients)
             // A new web order has no plan to refuse against; if the rule ever
             // refuses, the order is filed unpaid rather than marked paid.
             if done.refused == nil { job = done.order }
