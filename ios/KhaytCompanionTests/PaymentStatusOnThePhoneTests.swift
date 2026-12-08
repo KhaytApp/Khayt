@@ -84,10 +84,6 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
         let cases: [([String: JSONValue], String, String?)] = [
             (["price": .number(2967), "paidAmount": .number(3412), "currency": .string("JPY")], "JPY", "exclusive"),
             (["price": .number(100.004), "paidAmount": .number(100)], "SAR", nil),
-            // Rounded to the cap's thousandths these read exactly half short;
-            // unrounded they are under it, and lib says paid (#3145 review).
-            (["price": .number(100.0046), "paidAmount": .number(100)], "SAR", nil),
-            (["price": .number(2150.4996), "paidAmount": .number(2150), "currency": .string("JPY")], "JPY", nil),
         ]
         for (job, cur, tax) in cases {
             let (state, lib) = try await Self.phone(job, currency: cur, tax: tax, engine: engine)
@@ -95,6 +91,25 @@ final class PaymentStatusOnThePhoneTests: XCTestCase {
             let s = try XCTUnwrap(state, cur)
             XCTAssertEqual(s.status, "paid", cur)
             XCTAssertEqual(s.owed, 0, cur)
+        }
+    }
+
+    /// lib `underHalfUnit` (#3156) rounds what is short to a grid finer than
+    /// the currency (thousandths for SAR and JPY) before comparing it with
+    /// half a unit. 0.0046 riyal and 0.4996 yen round to exactly half: still
+    /// owed, and the sheet asks for that half unit.
+    func testShortRoundingToExactlyHalfAUnitIsStillOwed() async throws {
+        let engine = try Self.sharedEngine.get()
+        let cases: [([String: JSONValue], String, Double)] = [
+            (["price": .number(100.0046), "paidAmount": .number(100)], "SAR", 0.005),
+            (["price": .number(2150.4996), "paidAmount": .number(2150), "currency": .string("JPY")], "JPY", 0.5),
+        ]
+        for (job, cur, owed) in cases {
+            let (state, lib) = try await Self.phone(job, currency: cur, tax: nil, engine: engine)
+            XCTAssertEqual(lib, "partial", cur)
+            let s = try XCTUnwrap(state, cur)
+            XCTAssertEqual(s.status, "partial", cur)
+            XCTAssertEqual(s.owed, owed, accuracy: 1e-9, cur)
         }
     }
 
