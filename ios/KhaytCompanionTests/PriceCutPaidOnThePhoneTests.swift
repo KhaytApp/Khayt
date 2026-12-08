@@ -44,6 +44,9 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
     static let needsOverpaidWrites: Set<String> = [
         "owed-back money kept on the sheet (150, manual), price cut to 900 with 1000 paid, re-saved at the prefilled 1150 with a new date: refused, 100 would be dropped and the 150 stays owed back",
         "the same with the 150 kept from the portal: refused, 100 would be dropped",
+        // Item 80 B (#3150): kept money on the sheet, and keep-excess, both need overpaid money.
+        "item 80 B review 1: 150 already kept owed back on the sheet, price cut to 900 with 1000 paid, re-saved at the prefilled 1150, Keep: paid 900, and BOTH the 150 and the new 100 stay owed back (250). It took the 150 back",
+        "item 80 B review 2: price cut to 900 with 1000 paid, 1200 typed with \"keep the rest\" (keep-excess), Keep: paid 900, 100 + 200 owed back (300), nothing dropped. It dead-ended (no_question)",
     ]
 
     /// Every vector in the file. The count grows (#3140, #3141), so the tests
@@ -193,7 +196,7 @@ final class PriceCutPaidOnThePhoneTests: XCTestCase {
                 let raw = try XCTUnwrap(words[key], "\(lang) \(key)")
                 let said = BookWriter.refusalSentence(raw, done, settings: settings)
                 XCTAssertFalse(said.contains("{") || said.contains("}"), "\(lang) \(v.name): \(said)")
-                let places = v.currency == "KWD" ? 3 : 2
+                let places = v.currency == "KWD" ? 3 : (v.currency == "JPY" ? 0 : 2)   // yen has no minor unit (#3150)
                 for figure in [done.paid, done.bill, done.excess] {
                     let f = try XCTUnwrap(figure, v.name)
                     XCTAssertTrue(said.contains(Money.figure(f, places: places)), "\(lang) \(v.name): \(said)")
