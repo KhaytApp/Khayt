@@ -404,8 +404,13 @@ extension Shop {
                             engine: KhaytEngine, reprint: Bool) async -> InvoiceDocument? {
         // The seller the note KEPT at issue, else the invoice's as issued.
         var kept: [String: JSONValue] = [:]
-        if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k }
+        var hasSnapshot = false
+        if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
         let seller = Self.plainString(kept["shopName"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.shopName
+        // A note with NO snapshot (issued before #2977) was printed with the
+        // shop's name of the day, and the Mac printed today's: its reprint
+        // keeps that name, as the phone's does, not the stamped invoice's
+        // (Fable on #3146). A note with one prints what it kept.
         let vatNumber = Self.plainString(kept["vatNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.vatNumber
         // Whether the note was issued with its QR (`zatcaQr`): a reprint follows
         // the paper given, not today's switch; a note from before the mark
@@ -416,7 +421,8 @@ extension Shop {
                                      noQr: kept["zatcaQr"] == .string("0"))
         guard var doc = try? await engine.creditNoteHtml(
             order: row, note: note, settings: c.settings, language: words.language,
-            shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber,
+            shopName: hasSnapshot ? c.shopName : shopName, currencySymbol: c.symbol,
+            invoiceNumber: c.invoiceNumber,
             jobRef: c.jobRef, clientName: c.clientName,
             clientSub: c.clientSub, today: Self.creditNoteDay(note) ?? Self.localDay(), reprint: reprint,
             tax: c.tax, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else { return nil }

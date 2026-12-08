@@ -44,8 +44,14 @@ public enum InvoiceTaxStamp {
     /// LOST (`settingsLostAt` truthy, #3135). A tax worked out from anything
     /// else would be 0% for good, so a credit note is then issued unstamped
     /// and its invoice held (`stampInvoiceTax`).
+    ///
+    /// Judged on the settings the rule is handed (`ruleSettings`: without the
+    /// logo and the library blocks, Fable on #3146): counters plus a logo are
+    /// counters alone to the rule, and must be to this guard too, or the note
+    /// would be stamped at 0% while the invoice stays unstamped.
     public static func settingsAreTheShops(_ settings: [String: JSONValue]) -> Bool {
-        guard settings.keys.contains(where: { !counterKeys.contains($0) }) else { return false }
+        let ignored = counterKeys.union(KhaytEngine.heavySettings)
+        guard settings.keys.contains(where: { !ignored.contains($0) }) else { return false }
         return !JSSemantics.truthy(settings["settingsLostAt"])
     }
 

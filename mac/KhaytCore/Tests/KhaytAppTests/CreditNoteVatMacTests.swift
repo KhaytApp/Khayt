@@ -215,4 +215,52 @@ extension LibraryEditPerfTests {
             #expect(f.percent == 15 && f.vat == 15 && f.net == 100, "15% of 115 inclusive, not today's 5%")
         }
     }
+
+    @Test("counters plus a logo are counters alone: the note is issued unstamped, never at 0%")
+    func creditNoteOnCountersAndALogo() async throws {
+        let engine = try KhaytEngine()
+        #expect(!InvoiceTaxStamp.settingsAreTheShops(["invNumNext": .number(4), "bizLogo": .string("data:image/png;base64,AA==")]))
+        #expect(InvoiceTaxStamp.settingsAreTheShops(["invNumNext": .number(4), "bizEn": .string("Athar")]))
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["invNumNext": .number(4), "cnNumNext": .number(2),
+                                    "bizLogo": .string("data:image/png;base64,AA==")])
+        root["printLog"] = .array([.object(["id": .string("a1b2c3"), "project": .string("Bracket"), "price": .number(115),
+                                            "currency": .string("SAR"), "status": .string("completed"),
+                                            "date": .string("2026-11-28")])])
+        let out = try await Shop.applyCredit(&root, id: "a1b2c3", amount: 50, reason: "x", engine: engine,
+                                             now: Date(), noteId: "n0", nothing: "none", gone: "gone",
+                                             issued: ["shopName": "Athar"], language: "en", year: 2026)
+        guard case .object(let note)? = out.note, case .object(let o)? = Self.list(root["printLog"]).first else {
+            Issue.record("no note"); return
+        }
+        #expect(note["vat"] == nil, "not stamped at 0%")
+        #expect(o["invoiceTax"] == nil, "and the invoice not stamped from a logo")
+    }
+
+    @Test("a note with no snapshot on a stamped invoice reprints the shop's name of today, as the Mac printed it")
+    func legacyNoteReprintsTodaysName() async throws {
+        let stamp: JSONValue = .object(["name": .string("VAT"), "mode": .string("inclusive"), "registration": .string(""),
+                                        "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(15)])]),
+                                        "vatNumber": .string("300000000000003"),
+                                        "seller": .object(["bizEn": .string("Old Athar Name")])])
+        var root = PerfBook.synthesize(models: 1)
+        root["settings"] = .object(["currency": .string("SAR"), "bizEn": .string("New Athar Name")])
+        root["printLog"] = .array([.object([
+            "id": .string("a1b2c3"), "project": .string("Bracket"), "price": .number(115), "currency": .string("SAR"),
+            "status": .string("completed"), "date": .string("2026-11-28"), "invoiceTax": stamp,
+            "creditNotes": .array([.object(["id": .string("n0"), "number": .string("CN-2026-0001"), "reason": .string("x"),
+                                            "issuedAt": .string("2026-12-01T10:00:00Z"), "amount": .number(50)])]),
+        ])])
+        try await withPerfBook(root) { shop, _ in
+            let row = try #require(shop.orderRow("a1b2c3"))
+            guard case .object(let o) = row, case .array(let notes)? = o["creditNotes"] else { Issue.record("no note"); return }
+            let c = try #require(await shop.creditNoteContext("a1b2c3"))
+            let eng = try #require(shop.engine)
+            let doc = try #require(await shop.creditNoteDocument(row: row, note: notes[0], context: c,
+                                                                 engine: eng, reprint: true))
+            #expect(doc.html.contains("New Athar Name"), "today's name, as the Mac printed it")
+            #expect(!doc.html.contains("Old Athar Name"), "never the stamped name on a note that kept none")
+        }
+    }
 }
+
