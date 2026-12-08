@@ -4637,5 +4637,7 @@
  "mac.pinph_why_after": "まだオーナーPINを送っています。数字でペアリングし直すと使えるようになります。",
  "mac.ms_remove_q": "「{name}」を削除しますか？",
  "mac.ms_remove_warn": "この分割のプロフォーマは {date} に送付済みです。顧客がまだ支払う可能性があります。それでも削除しますか？",
- "mac.ms_remove": "削除"
+ "mac.ms_remove": "削除",
+ "mac.cloud_own_server": "自分のサーバーを使う",
+ "mac.cloud_own_server_note": "独自の Khayt Cloud を運用しているショップのみ。cloud.khaytapp.com を使うにはオフのままにしてください。"
 }
