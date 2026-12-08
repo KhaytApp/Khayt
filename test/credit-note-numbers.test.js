@@ -49,7 +49,12 @@ test('the journal books each note under the number it PRINTS (an old note: CN-<j
 
 test('the desktop numbers a note only when it can be issued, from the book', () => {
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /number: R\.creditRoom\(order, digits\) >= 1 \/ Math\.pow\(10, digits\) \? R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\) : undefined,/);
+  // Only when the note can be issued (no gap for a refused one), and from main's one allocator (#3166
+  // review); the shared rule on this window's copy only with no main at all.
+  assert.match(inv, /const canIssue = R\.creditRoom\(order, digits\) >= 1 \/ Math\.pow\(10, digits\);/);
+  assert.match(inv, /if \(canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers\(\)\) \{\s*try \{ cnNumber = \(await numbersFromMain\(\{ op: 'creditNote'/);
+  assert.match(inv, /\} else if \(canIssue\) \{\s*cnNumber = R\.allocateCreditNoteNumber\(settings, new Date\(\)\.getFullYear\(\), typeof printLog !== 'undefined' \? printLog : \[\]\);/);
+  assert.match(inv, /number: cnNumber,/);
   assert.equal(read('mac/KhaytCore/Sources/KhaytCore/JS/invoice-reversal.js'), read('lib/invoice-reversal.js'), 'the Mac runs this very file');
 });
 

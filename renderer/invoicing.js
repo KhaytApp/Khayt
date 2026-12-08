@@ -19,7 +19,7 @@ const Reversal = () => global.KhaytInvoiceReversal
    only applies the answer: the number, the job fields and the counters as written (its own copy of the
    counters is never the one a number is drawn from; lib/store-io.js keeps main's on every save).
    With no main at all (a unit test's page), the shared rule runs on this window's copy, as before. */
-const NUMBER_COUNTERS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear', 'invNumPrefix', 'invNumFormat'];
+const NUMBER_COUNTERS = ['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear', 'invNumPrefix', 'invNumFormat', 'cnNumNext', 'cnNumYear'];
 function hasMainNumbers() {
   return typeof window !== 'undefined' && !!(window.hubAPI && typeof window.hubAPI.numbers === 'function');
 }
@@ -1339,12 +1339,21 @@ async function generateCreditNote(order, creditAmount, reason) {
     vatNumber: String(S.vat || '').trim(),
     shopAddress: String(sellerField('addr') || '').trim(),
   };
+  // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), from main's one
+  // allocator (#3166 review), and only once the note can be issued, so a refused one uses no number.
+  const canIssue = R.creditRoom(order, digits) >= 1 / Math.pow(10, digits);
+  let cnNumber;
+  if (canIssue && typeof hasMainNumbers === 'function' && hasMainNumbers()) {
+    try { cnNumber = (await numbersFromMain({ op: 'creditNote', year: new Date().getFullYear() })).number; } catch (e) {
+      toast(t('num.alloc_failed'), 'error', 9000); return;
+    }
+  } else if (canIssue) {
+    cnNumber = R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []);
+  }
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits,
-    // Its OWN number from the shop's credit-note sequence (VAT: no two notes share one), only once
-    // the note can be issued, so a refused one uses no number.
-    number: R.creditRoom(order, digits) >= 1 / Math.pow(10, digits) ? R.allocateCreditNoteNumber(settings, new Date().getFullYear(), typeof printLog !== 'undefined' ? printLog : []) : undefined,
+    number: cnNumber,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
   if (stampAfter && !order.invoiceTax) InvoiceDocument().stampInvoiceTax(order, settings);

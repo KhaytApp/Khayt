@@ -2189,7 +2189,7 @@ function openDuplicateNumbers() {
         </div>
       </div>`);
   overlay.querySelector('#dupNumbersClose').addEventListener('click', () => overlay.remove());
-  overlay.querySelectorAll('.dupRenumberCn').forEach((btn) => btn.addEventListener('click', () => {
+  overlay.querySelectorAll('.dupRenumberCn').forEach((btn) => btn.addEventListener('click', async () => {
     const order = printLog.find((o) => o && o.id === btn.dataset.id);
     const note = order && (order.creditNotes || []).find((n) => n && String(n.id) === btn.dataset.note);
     if (!note) return;
@@ -2197,13 +2197,35 @@ function openDuplicateNumbers() {
     // Guarded: Bed Ready shares this file and has no credit notes (nor this module).
     const Rev = typeof KhaytInvoiceReversal !== 'undefined' ? KhaytInvoiceReversal : null;
     if (!Rev) return;
-    const r = Rev.renumberCreditNote(order, btn.dataset.note, settings, printLog);
-    if (!r.ok) { toast(t('dupnum.cn_out'), 'warning'); return; }
+    // Through main's one allocator (#3166 review): the new number is drawn in its write chain.
+    const viaMain = typeof hasMainNumbers === 'function' && hasMainNumbers();
+    let r;
+    if (viaMain) {
+      if (typeof flushSave === 'function') await flushSave();
+      try {
+        const m = await numbersFromMain({ op: 'renumberCreditNote', order: JSON.parse(JSON.stringify(order)), noteId: btn.dataset.note });
+        r = { ok: true, old: m.old, number: m.number, before: m.before, after: m.after };
+        note.number = m.number;
+      } catch (e) {
+        if (/^out$/.test(String(e && e.message))) { toast(t('dupnum.cn_out'), 'warning'); return; }
+        toast(t('num.alloc_failed'), 'error', 9000); return;
+      }
+    } else {
+      r = Rev.renumberCreditNote(order, btn.dataset.note, settings, printLog);
+      if (!r.ok) { toast(t('dupnum.cn_out'), 'warning'); return; }
+    }
     saveAll();
     overlay.remove();
     toast(t('dupnum.renumbered').replace(/\{old\}/g, r.old).replace('{new}', r.number), 'success', 12000, {
-      // A misclick is one Undo away: the old number back, and the counter as it was.
-      undo: () => { note.number = r.old; settings.cnNumYear = counter.cnNumYear; settings.cnNumNext = counter.cnNumNext; saveAll(); },
+      // A misclick is one Undo away: the old number back, and the counter as it was (main restores it
+      // only if no number was taken since).
+      undo: async () => {
+        note.number = r.old;
+        if (viaMain) {
+          try { await numbersFromMain({ op: 'undoCreditNoteRenumber', before: r.before, after: r.after }); } catch (_) { /* the counter stays: never back over a given number */ }
+        } else { settings.cnNumYear = counter.cnNumYear; settings.cnNumNext = counter.cnNumNext; }
+        saveAll();
+      },
     });
     if (KhaytInvoiceDocument.duplicateNumbers(printLog, settings).length) openDuplicateNumbers();
   }));

@@ -139,3 +139,50 @@ test('the window takes every number from main (source pins)', () => {
   // The customer's link numbers in its own write, both of its paths.
   assert.equal((read('lib/lan-server.js').match(/N\.ensureInvoiceNumber\(order, settingsNext, new Date\(\)\.getFullYear\(\), next\.printLog, next\.clients \|\| \[\]\)/g) || []).length, 2);
 });
+
+// ── CREDIT NOTES: ZATCA's one sequence, through the same allocator (Dev Hub, #3166 review) ──────────
+
+test('credit-note numbers: 30 asked at once are 30 different numbers, and a stale window save keeps the counter and each note\'s number', async () => {
+  const job = { id: 'J', status: 'completed', price: 1000, date: `${YEAR}-01-05`, creditNotes: [{ id: 'n1', amount: 10 }] };
+  const w = world({ settings: { cnNumNext: 1, cnNumYear: YEAR }, printLog: [job] });
+  try {
+    const windowBook = JSON.parse(JSON.stringify(w.disk()));   // read before any number was given
+    const got = await Promise.all(Array.from({ length: 30 }, () => w.numbers({ op: 'creditNote', year: YEAR })));
+    const nums = got.map((r) => r.number);
+    assert.equal(new Set(nums).size, 30, nums.join(','));
+    assert.equal(w.disk().settings.cnNumNext, 31);
+    // Main (one day a phone or the API) gives note n1 its number on disk; the window then saves its copy.
+    await w.io.updateStoreOnDisk((cur) => ({ ...cur, printLog: cur.printLog.map((o) => ({ ...o, creditNotes: [{ ...o.creditNotes[0], number: nums[0] }] })) }));
+    const merged = w.io.mergeStoreSecretsFromDisk(windowBook);
+    await w.io.atomicWriteStoreWith(() => { w.io.reconcileMainOwned(merged); return JSON.stringify(merged); });
+    assert.equal(w.disk().settings.cnNumNext, 31, 'the credit-note counter is not moved back');
+    assert.equal(w.disk().printLog[0].creditNotes[0].number, nums[0], 'the note keeps the number it was given');
+  } finally { w.done(); }
+});
+
+test('credit-note renumber and its undo: the undo puts the counter back only while no number was taken since', async () => {
+  const job = { id: 'J', status: 'completed', price: 1000, date: `${YEAR}-01-05`,
+    creditNotes: [{ id: 'a', amount: 10, number: `CN-${YEAR}-0001` }, { id: 'b', amount: 10, number: `CN-${YEAR}-0001` }] };
+  const w = world({ settings: { cnNumNext: 2, cnNumYear: YEAR }, printLog: [job] });
+  try {
+    const r = await w.numbers({ op: 'renumberCreditNote', order: job, noteId: 'b' });
+    assert.equal(r.ok, true);
+    assert.notEqual(r.number, `CN-${YEAR}-0001`);
+    const undone = await w.numbers({ op: 'undoCreditNoteRenumber', before: r.before, after: r.after });
+    assert.equal(undone.restored, true);
+    assert.equal(w.disk().settings.cnNumNext, r.before.cnNumNext);
+    // Renumber again, then another note takes a number: the undo must NOT put the counter back over it.
+    const r2 = await w.numbers({ op: 'renumberCreditNote', order: job, noteId: 'b' });
+    await w.numbers({ op: 'creditNote', year: YEAR });
+    const late = await w.numbers({ op: 'undoCreditNoteRenumber', before: r2.before, after: r2.after });
+    assert.equal(late.restored, false);
+    assert.ok(w.disk().settings.cnNumNext > r2.after.cnNumNext - 1, 'the counter stays past every number given');
+  } finally { w.done(); }
+});
+
+test('the window issues and renumbers credit notes through main (source pins)', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.match(read('renderer/invoicing.js'), /cnNumber = \(await numbersFromMain\(\{ op: 'creditNote'/);
+  assert.match(read('renderer/settings.js'), /numbersFromMain\(\{ op: 'renumberCreditNote'/);
+  assert.match(read('lib/store-io.js'), /const NUMBER_COUNTERS = \['invNumNext', 'invNumYear', 'quoteNumNext', 'quoteNumYear', 'cnNumNext', 'cnNumYear'\];/);
+});
