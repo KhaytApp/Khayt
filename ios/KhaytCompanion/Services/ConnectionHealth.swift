@@ -266,10 +266,14 @@ final class ConnectionHealth: ObservableObject {
         // from here rather than keep a key it could not prove. Except in a
         // pairing by number, or on a phone with a device key: the key is kept,
         // so only the same Mac can pair again there (review of #3104, B), and
-        // with it the device key (#3149): the real Mac answers its signed
-        // requests and the phone carries on; anything else gets no PIN.
-        let kept = settings.pairsByNumberOnly || settings.device != nil ? settings.macIdentityKey : ""
+        // with it the device key and its role (#3149). The phone carries on
+        // once the new address proves that key; until then nothing signed
+        // goes there (`moveUnproven`).
+        // The pinned key is kept whatever the phone holds (#3149 Fable, 3):
+        // a phone still on the PIN offers it only where that key is proved.
+        let kept = settings.macIdentityKey
         let keptDevice = settings.device
+        let keptRole = settings.deviceRole
         settings.macIdentityKey = ""
         // And no stored PIN goes there on trust: the address could not prove
         // it is the Mac, so the person types the PIN ("Pair again") or nothing
@@ -277,7 +281,12 @@ final class ConnectionHealth: ObservableObject {
         settings.pin = ""
         // After the PIN: letting a PIN go lets the pinned key go too (its didSet).
         if !kept.isEmpty { settings.macIdentityKey = kept }
-        if !kept.isEmpty, let keptDevice, keptDevice.identityKey == kept { settings.device = keptDevice }
+        if !kept.isEmpty, let keptDevice, keptDevice.identityKey == kept {
+            settings.device = keptDevice
+            settings.deviceRole = keptRole
+            // Nothing signed goes to the new address until it proves the key.
+            settings.moveUnproven = true
+        }
         settings.needsPairAgain = true
         lastIdentityTry = nil
         macMoved = nil

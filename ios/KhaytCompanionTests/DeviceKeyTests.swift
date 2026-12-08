@@ -108,6 +108,7 @@ final class DeviceKeyTests: XCTestCase {
         saved = (s.host, s.port, s.pin, s.isPaired, s.isSampleShop, s.macIdentityKey, s.device)
         StubMac.reset()
         ConnectionSettings.resetPinPairingRetired()
+        s.moveUnproven = false
     }
 
     override func tearDown() {
@@ -115,6 +116,7 @@ final class DeviceKeyTests: XCTestCase {
         let s = ConnectionSettings()
         s.host = saved.host; s.port = saved.port; s.pin = saved.pin; s.isPaired = saved.paired; s.isSampleShop = saved.sample
         s.macIdentityKey = saved.identity; s.device = saved.device; s.signedOutByMac = false; s.needsPairAgain = false
+        s.moveUnproven = false; s.deviceRole = nil
         StubMac.reset()
         ConnectionSettings.resetPinPairingRetired()
     }
@@ -221,21 +223,45 @@ final class DeviceKeyTests: XCTestCase {
         XCTAssertFalse(s.offerPairByNumber)
     }
 
-    /// A keyed phone moved by hand keeps its device key (#3149): the move
-    /// clears no key it cannot prove, and "Pair again" opens on the number,
-    /// never on a PIN form that would let the key go.
-    func testAKeyedPhoneMovedByHandKeepsItsDeviceKeyAndPairsAgainByNumber() async throws {
+    /// A keyed phone moved by hand keeps its device key and role (#3149),
+    /// but sends nothing signed, and nothing from its outbox, until the new
+    /// address proves the pinned key (#3149 Fable, 1): an impostor's plain 200
+    /// never clears "Pair again".
+    func testAKeyedPhoneMovedByHandSendsNothingSignedUntilTheAddressProvesTheKey() async throws {
         let s = pairedSettings()
         let api = KhaytAPIClient(settings: s, protocols: [StubMac.self], withBook: false)
         _ = await api.enrolDevice(name: "Test iPhone")
         let device = try XCTUnwrap(s.device)
+        s.deviceRole = "manager"
         let health = ConnectionHealth(api: api, settings: s)
+        StubMac.proof = .forged
+        StubMac.seen = []
         health.offerMove(to: MacAddress(host: "khayt-stub.invalid", port: 3300))
         await health.acceptMove()
-        XCTAssertTrue(s.needsPairAgain)
         XCTAssertEqual(s.device, device, "the device key survives the move")
+        XCTAssertEqual(s.deviceRole, "manager", "and its role (Fable, 4)")
+        XCTAssertTrue(s.moveUnproven)
+        XCTAssertFalse(s.maySendToThisMac, "the outbox waits for the proof")
+        _ = try? await api.lanRequest(path: "/api/queue", method: "GET")
+        XCTAssertFalse(StubMac.seen.isEmpty)
+        XCTAssertTrue(StubMac.seen.allSatisfy { !$0.signedOK && $0.pin == nil },
+                      "nothing signed, no PIN: \(StubMac.seen.map(\.path))")
+        XCTAssertTrue(StubMac.seen.contains { $0.path == "/api/proof" }, "the key was asked for")
+        XCTAssertFalse(StubMac.seen.contains { $0.path == "/api/queue" }, "no credentialed route was asked")
+        XCTAssertTrue(s.needsPairAgain, "an impostor cannot clear Pair again")
         XCTAssertFalse(PairAgainSheet.asksForPin(pairsByNumberOnly: false, noNumberRoute: false), "the number first")
         XCTAssertFalse(PairAgainSheet.mayFallBackToPin(hasDeviceKey: true), "a keyed phone never falls back to the PIN")
+
+        // The real Mac at the new address: proved, signed again, Pair again cleared.
+        StubMac.proof = .genuine
+        let proved = await api.proveTheMove(now: Date().addingTimeInterval(60))
+        XCTAssertTrue(proved)
+        XCTAssertFalse(s.moveUnproven)
+        XCTAssertFalse(s.needsPairAgain)
+        XCTAssertTrue(s.maySendToThisMac || s.pullBeforeSend)
+        StubMac.seen = []
+        _ = try await api.lanRequest(path: "/api/queue", method: "GET")
+        XCTAssertEqual(StubMac.seen.first?.signedOK, true, "signed again once proved")
     }
 
     /// The PIN form: only for a Mac with no number route, in a pairing never

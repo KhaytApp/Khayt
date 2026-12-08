@@ -32,7 +32,7 @@ struct PairAgainSheet: View {
         } else {
             PairingView(onDone: { dismiss() },
                         onNoNumberRoute: Self.mayFallBackToPin(hasDeviceKey: settings.device != nil)
-                            ? { noNumberRoute = true } : nil)
+                            ? { await offerThePin() } : nil)
         }
     }
 
@@ -40,6 +40,18 @@ struct PairAgainSheet: View {
     /// never in a pairing that was told it pairs by number.
     static func asksForPin(pairsByNumberOnly: Bool, noNumberRoute: Bool) -> Bool {
         !pairsByNumberOnly && noNumberRoute
+    }
+
+    /// "No such route" is unsigned: anything on the Wi-Fi can say it to ask
+    /// for the PIN. So a phone that pinned the Mac's key before the move
+    /// offers the PIN form only where that key is proved (#3149 Fable, 3).
+    /// With no key pinned (an older desktop never gave one) it stays the
+    /// accepted limit the Jan 4 2027 follow-up removes.
+    private func offerThePin() async -> Bool {
+        let key = settings.macIdentityKey
+        if !key.isEmpty, !(await api.proves(host: settings.host, port: settings.port, key: key)) { return false }
+        noNumberRoute = true
+        return true
     }
 
     /// A phone with a device key never falls back to the PIN: setting a PIN
