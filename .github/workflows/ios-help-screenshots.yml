@@ -104,5 +104,5 @@ jobs:
         with:
           name: help-screenshots-iphone
           path: ${{ runner.temp }}/help-screenshots-iphone
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: error

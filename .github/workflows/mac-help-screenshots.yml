@@ -145,5 +145,5 @@ jobs:
         with:
           name: help-screenshots-mac
           path: ${{ runner.temp }}/help-screenshots-mac
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: error
