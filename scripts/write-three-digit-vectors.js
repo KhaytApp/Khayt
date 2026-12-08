@@ -194,9 +194,42 @@ function payRun(c) {
   return { digits, due, paid: job.paidAmount, owed, status: job.paymentStatus, logged: log.map((e) => e.amount) };
 }
 
+// A MILESTONE PROFORMA (#3136 re-review): one part of a job asked for on its own, split in the job's live
+// tax at its frozen digits (lib/tax.js liveProfileForOrder), printed by lib/invoice-document.js invoiceHtml.
+// The page's rows must be that split, and its total the pay QR's amount (renderer/invoicing.js).
+const MS_CASES = [
+  { name: 'BHD, a new job (moneyDigits 3), 10% on top: the 50% milestone of 144.631 is 72.316 + 7.232 = 79.548', currency: 'BHD', moneyDigits: 3, mode: 'exclusive', price: 144.631, amount: 72.316 },
+  { name: 'BHD, a new job, 10% included: 72.316 with 6.574 in it', currency: 'BHD', moneyDigits: 3, mode: 'inclusive', price: 144.631, amount: 72.316 },
+  { name: 'BHD, a job from before #3122 (no moneyDigits): at two, as always', currency: 'BHD', mode: 'exclusive', price: 144.631, amount: 72.316 },
+  { name: 'SAR, 15% on top: at two', currency: 'SAR', mode: 'exclusive', price: 1000, amount: 333.33, percent: 15 },
+];
+
+function msRun(c) {
+  const CUR = require('../lib/currencies.js').CURRENCIES;
+  require('../lib/invoice-language.js');
+  require('../lib/content-languages.js');
+  const settings = { bizEn: 'S', vat: '300000000000003', currency: c.currency,
+    tax: { name: 'VAT', mode: c.mode, registration: 'VAT No.', rates: [{ id: 'vat', label: 'VAT', percent: c.percent || 10 }] } };
+  const order = Object.assign({ id: 'J1', jobNumber: 'J1', project: 'P', price: c.price, status: 'pending', date: '2026-11-10', parts: [] },
+    c.moneyDigits ? { moneyDigits: c.moneyDigits } : {});
+  const digits = c.moneyDigits === 3 ? 3 : 2;
+  const t = T.computeTax(c.amount, T.liveProfileForOrder(order, settings));
+  const paper = { line: T.formatAt(c.amount, digits), vat: T.formatAt(t.taxTotal, digits), total: T.formatAt(t.total, digits) };
+  const ms = { label: 'Deposit', percentage: 50, amount: c.amount, total: c.price };
+  const h = D.invoiceHtml(order, { settings, clients: [], CURRENCIES: CUR, fmtMoney: (n) => T.formatAt(n, digits), proforma: true, milestone: ms,
+    total: '0', vatAmount: '0', subtotal: '0', subtotalShown: '0', vatRate: c.percent || 10 });
+  const html = typeof h === 'string' ? h : (h.html || '');
+  const rows = [...html.matchAll(/<span class="v">\s*([^<]*)/g)].map((x) => x[1].trim());
+  for (const want of [paper.vat, paper.total]) {
+    if (!rows.some((r) => r === want || r.startsWith(want + ' '))) throw new Error(`${c.name}: the page does not print ${want} (${JSON.stringify(rows)})`);
+  }
+  if (Math.abs(T.roundTo(t.subtotal + t.taxTotal, digits) - t.total) > 1e-9) throw new Error(`${c.name}: the rows do not add up`);
+  return { digits, paper };
+}
+
 function build() {
   return {
-    about: 'lib/tax.js computeTax at the job\'s digits (#3122). A job\'s digits come from the JOB alone: its stamp\'s `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer\'s settings. `issue`: "stamp" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), "oldStamp" (a stamp from before #3122: no `digits`), "none" (not numbered). `notes` are issued in order in the invoice\'s tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job\'s currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `paper` is what every printed paper and page says for the job (lib/tax.js formatAt at its digits). `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. Written by scripts/write-three-digit-vectors.js.',
+    about: 'lib/tax.js computeTax at the job\'s digits (#3122). A job\'s digits come from the JOB alone: its stamp\'s `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer\'s settings. `issue`: "stamp" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), "oldStamp" (a stamp from before #3122: no `digits`), "none" (not numbered). `notes` are issued in order in the invoice\'s tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job\'s currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `paper` is what every printed paper and page says for the job (lib/tax.js formatAt at its digits). `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. `milestones`: a milestone proforma\'s line, VAT and total as its page prints them (the job\'s live tax at its frozen digits), which is also the desktop pay QR\'s amount. Written by scripts/write-three-digit-vectors.js.',
     vectors: CASES.map((c) => {
       const out = run(c);
       return { name: c.name, currency: c.currency, moneyDigits: c.moneyDigits || null, issue: c.issue, price: c.price, tax: c.tax,
@@ -204,6 +237,8 @@ function build() {
         journal: out.journal, vatReturn: out.vatReturn, owed: out.owed, paper: out.paper };
     }),
     payments: PAY_CASES.map((c) => Object.assign({ name: c.name, path: c.path, method: c.method || null, moneyDigits: c.old ? null : 3 }, payRun(c))),
+    milestones: MS_CASES.map((c) => Object.assign({ name: c.name, currency: c.currency, moneyDigits: c.moneyDigits || null, mode: c.mode,
+      percent: c.percent || 10, price: c.price, amount: c.amount }, msRun(c))),
   };
 }
 

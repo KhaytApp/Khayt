@@ -1,5 +1,5 @@
 {
-  "about": "lib/tax.js computeTax at the job's digits (#3122). A job's digits come from the JOB alone: its stamp's `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer's settings. `issue`: \"stamp\" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), \"oldStamp\" (a stamp from before #3122: no `digits`), \"none\" (not numbered). `notes` are issued in order in the invoice's tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job's currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `paper` is what every printed paper and page says for the job (lib/tax.js formatAt at its digits). `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. Written by scripts/write-three-digit-vectors.js.",
+  "about": "lib/tax.js computeTax at the job's digits (#3122). A job's digits come from the JOB alone: its stamp's `digits` (3, or none: two), else its frozen `moneyDigits` (3, or none: two); never the reading computer's settings. `issue`: \"stamp\" (numbered and stamped now, lib/invoice-document.js stampInvoiceTax, which writes `digits: 3` from `moneyDigits`), \"oldStamp\" (a stamp from before #3122: no `digits`), \"none\" (not numbered). `notes` are issued in order in the invoice's tax (`stamped`), or written unstamped as an older app did; `rest` is the room left. Replayed invoice → notes → journal (in the job's currency) → VAT return (lib/vat-return.js boxes, on what is left of the price) → owed (lib/order-payment.js cashDue.cash less what was paid); a full credit leaves nothing anywhere. `paper` is what every printed paper and page says for the job (lib/tax.js formatAt at its digits). `payments`: a BHD job (12.345 + 5% on top) paid in full by each way a payment is recorded (the desktop sheet in cash or by card, a LAN manager, the portal): nothing owed, paid, and the payment log says the amount paid. `milestones`: a milestone proforma's line, VAT and total as its page prints them (the job's live tax at its frozen digits), which is also the desktop pay QR's amount. Written by scripts/write-three-digit-vectors.js.",
   "vectors": [
     {
       "name": "BHD, a job created after #3122 (moneyDigits 3), 10% included: invoiced at the fils, then credited in two stamped notes",
@@ -779,6 +779,68 @@
       "logged": [
         12.96
       ]
+    }
+  ],
+  "milestones": [
+    {
+      "name": "BHD, a new job (moneyDigits 3), 10% on top: the 50% milestone of 144.631 is 72.316 + 7.232 = 79.548",
+      "currency": "BHD",
+      "moneyDigits": 3,
+      "mode": "exclusive",
+      "percent": 10,
+      "price": 144.631,
+      "amount": 72.316,
+      "digits": 3,
+      "paper": {
+        "line": "72.316",
+        "vat": "7.232",
+        "total": "79.548"
+      }
+    },
+    {
+      "name": "BHD, a new job, 10% included: 72.316 with 6.574 in it",
+      "currency": "BHD",
+      "moneyDigits": 3,
+      "mode": "inclusive",
+      "percent": 10,
+      "price": 144.631,
+      "amount": 72.316,
+      "digits": 3,
+      "paper": {
+        "line": "72.316",
+        "vat": "6.574",
+        "total": "72.316"
+      }
+    },
+    {
+      "name": "BHD, a job from before #3122 (no moneyDigits): at two, as always",
+      "currency": "BHD",
+      "moneyDigits": null,
+      "mode": "exclusive",
+      "percent": 10,
+      "price": 144.631,
+      "amount": 72.316,
+      "digits": 2,
+      "paper": {
+        "line": "72.32",
+        "vat": "7.23",
+        "total": "79.55"
+      }
+    },
+    {
+      "name": "SAR, 15% on top: at two",
+      "currency": "SAR",
+      "moneyDigits": null,
+      "mode": "exclusive",
+      "percent": 15,
+      "price": 1000,
+      "amount": 333.33,
+      "digits": 2,
+      "paper": {
+        "line": "333.33",
+        "vat": "50.00",
+        "total": "383.33"
+      }
     }
   ]
 }
