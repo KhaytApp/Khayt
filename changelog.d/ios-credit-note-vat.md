@@ -1,0 +1,2 @@
+- iPhone: a credit note gives back the VAT its invoice charged, at the invoice's own rate, and its paper shows the shop's VAT number and address, the amount before VAT, the VAT and the total, with the ZATCA QR when the shop uses it.
+- iPhone: an invoice reprinted after the shop changed its VAT rate, VAT number or name shows what was on the original.
