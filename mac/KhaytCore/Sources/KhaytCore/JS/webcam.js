@@ -53,12 +53,27 @@
       const path = v.startsWith('/') ? v : '/' + v;
       out = `${scheme}://${bare}${path}`;
     }
-    return hasUserinfo(out) ? '' : out;
+    // The input too: `http:\\user:pw@host` is not `scheme://`, so it would be
+    // joined onto the printer as a path and keep the password in the book.
+    return hasUserinfo(out) || hasUserinfo(v) ? '' : out;
   }
 
-  /** Does this absolute URL carry `user[:pass]@` before its host? */
+  /**
+   * Does this absolute URL carry `user[:pass]@` before its host?
+   *
+   * Asked three ways, because the plain `scheme://user@host` check missed the
+   * forms a URL parser still reads as credentials (Fable on #3158): for http,
+   * https and the other special schemes, extra or back slashes are skipped, so
+   * `http:///user:pw@host` and `http:\\user:pw@host` are `http://user:pw@host`.
+   */
   function hasUserinfo(url) {
-    return /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(String(url || ''));
+    const s = String(url || '');
+    if (/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(s)) return true;
+    try {
+      const u = new URL(s);
+      if (u.username || u.password) return true;
+    } catch (e) { /* not a URL the parser reads: the pattern below decides */ }
+    return /^(https?|rtsp):[\\/]*[^\\/?#]*@/i.test(s);
   }
 
   /**
