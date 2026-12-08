@@ -208,6 +208,13 @@ struct MachineCard: View {
             // have completely different fixes, so this offers the one that
             // applies to a moved lease.
             if shop.looksUnreachable(machine.id), machine.inService { relocateRow }
+            // ── A CAMERA THAT ANSWERS, NOT SWITCHED ON (Figma p43) ─────────
+            // Offered, never switched on by itself: Turn on saves it the way
+            // the sheet's "Found a camera" does.
+            if !machine.hasCamera, machine.inService, shop.cameraFound[machine.id] != nil { cameraFoundRow }
+        }
+        .task(id: machine.id) {
+            if shop.wantsCameraLook(machine) { await shop.lookForCamera(machine) }
         }
         .contextMenu {
                 if shop.canMoveJobs {
@@ -272,6 +279,28 @@ struct MachineCard: View {
         case "mac": "mac.moved_why_mac"
         default: nil
         }
+    }
+
+    private var cameraFoundRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // Plain, not the attention colour: nothing is wrong (Dev Hub).
+            Text(shop.words.callIt("mac.cam_card_none"))
+                .font(.caption).foregroundStyle(.secondary)
+            Text(shop.words.callIt("mac.cam_card_found")).font(.callout).foregroundStyle(.primary)
+            Text(shop.words.callIt("mac.cam_card_note"))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button(shop.words.callIt("mac.cam_card_turn_on")) {
+                    Task { await shop.turnOnFoundCamera(machine) }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!shop.canMoveJobs)
+                Button(shop.words.callIt("mac.moved_not_now")) { shop.declineFoundCamera(machine) }
+            }
+            .controlSize(.small)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var relocateRow: some View {

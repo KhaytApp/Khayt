@@ -1,0 +1,1 @@
+- Mac: when a printer's camera answers but is not switched on (a Snapmaker U1 on stock firmware, for example), its card on Machines says "A camera answers on this printer", with **Turn on** and **Not now**. Khayt only looks, once per launch, on the printer's own address. Nothing is switched on until you press Turn on, and Not now is not asked again for that camera.
