@@ -103,7 +103,10 @@ extension BookReader {
         // THE JOB'S DIGITS (#3122, lib/tax.js profileForOrder): three for a
         // job worked to the fils (its stamp's, else `moneyDigits: 3`), else
         // two. The split and every figure printed are at them.
-        let digits = Self.orderDigits(order)
+        // A proforma is not issued: its digits are the job's own
+        // (`moneyDigits`), never a stamp's (`InvoiceTaxStamp.liveDigits`, lib
+        // liveProfileForOrder), as the desktop and the Mac draw one.
+        let digits = proforma ? InvoiceTaxStamp.liveDigits(row) : Self.orderDigits(order)
         let profile = (try? await engine.taxProfile(settings: settings)).map {
             TaxProfile(name: $0.name, mode: $0.mode, registration: $0.registration, rates: $0.rates,
                        digits: $0.digits ?? (digits == 3 ? 3 : nil))

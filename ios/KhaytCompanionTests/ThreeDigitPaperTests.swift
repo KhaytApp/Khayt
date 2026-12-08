@@ -163,4 +163,29 @@ final class ThreeDigitPaperTests: XCTestCase {
         // The paper's figures at the job's digits come with #3137's creditNoteHtml
         // digits and lib creditNoteFigures rounding an untaxed note at them.
     }
+    /// A proforma's digits are the job's own, never its stamp's: a job frozen
+    /// at moneyDigits 3 with a pre-#3122 stamp is invoiced at two but its
+    /// proforma is at three, as the desktop and the Mac draw them.
+    func testAProformaIsAtTheJobsOwnDigits() async throws {
+        let stamp: JSONValue = .object(["name": .string("VAT"), "mode": .string("inclusive"), "registration": .string("VAT No."),
+                                        "rates": .array([.object(["id": .string("vat"), "label": .string("VAT"), "percent": .number(10)])]),
+                                        "vatNumber": .string(""), "seller": .object(["bizEn": .string("Ward")])])
+        let job = bhdJob(["invoiceTax": stamp])
+        XCTAssertEqual(BookReader.orderDigits(job), 2)
+        XCTAssertEqual(InvoiceTaxStamp.liveDigits(.object(job)), 3)
+        let dir = FileManager.default.temporaryDirectory.appending(path: "bhdpf-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let book = CompanionBook(directory: dir)
+        // In work, stamped before #3122: its invoice reads two, its proforma three.
+        var quote = job
+        quote["status"] = .string("printing")
+        try book.replace(with: ["settings": .object(["bizEn": .string("Ward"), "currency": .string("BHD")]),
+                                "printLog": .array([.object(quote)]), "clients": .array([])], scope: nil)
+        if case .paper(let doc, _) = try await BookReader(book: book).invoice(orderId: "B-1", language: "en", proforma: true) {
+            XCTAssertTrue(doc.html.contains("12.345"), "the proforma at the fils")
+        } else {
+            XCTFail("no proforma")
+        }
+    }
 }
