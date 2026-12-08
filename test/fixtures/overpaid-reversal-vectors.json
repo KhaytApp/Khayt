@@ -18,7 +18,7 @@
         "refunds": [],
         "reversals": [
           {
-            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150",
+            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
             "at": "2026-12-08",
             "amount": 150,
             "of": "manual:s1:1150",
@@ -29,7 +29,7 @@
       "owedBack": 0,
       "reversals": [
         {
-          "key": "rev:taken_back:manual:s1:1150:2026-12-08:150",
+          "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
           "at": "2026-12-08",
           "amount": 150,
           "of": "manual:s1:1150",
@@ -96,7 +96,7 @@
         "refunds": [],
         "reversals": [
           {
-            "key": "rev:cleared:manual:s1:1150:2026-12-08:150",
+            "key": "rev:cleared:manual:s1:1150:2026-12-08:150:150",
             "at": "2026-12-08",
             "amount": 150,
             "of": "manual:s1:1150",
@@ -107,7 +107,7 @@
       "owedBack": 0,
       "reversals": [
         {
-          "key": "rev:cleared:manual:s1:1150:2026-12-08:150",
+          "key": "rev:cleared:manual:s1:1150:2026-12-08:150:150",
           "at": "2026-12-08",
           "amount": 150,
           "of": "manual:s1:1150",
@@ -174,7 +174,7 @@
         "refunds": [],
         "reversals": [
           {
-            "key": "rev:shrunk:manual:s1:1150:2026-12-08:100",
+            "key": "rev:shrunk:manual:s1:1150:2026-12-08:150:100",
             "at": "2026-12-08",
             "amount": 100,
             "of": "manual:s1:1150",
@@ -185,7 +185,7 @@
       "owedBack": 50,
       "reversals": [
         {
-          "key": "rev:shrunk:manual:s1:1150:2026-12-08:100",
+          "key": "rev:shrunk:manual:s1:1150:2026-12-08:150:100",
           "at": "2026-12-08",
           "amount": 100,
           "of": "manual:s1:1150",
@@ -252,14 +252,14 @@
         "refunds": [],
         "reversals": [
           {
-            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150",
+            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
             "at": "2026-12-08",
             "amount": 150,
             "of": "manual:s1:1150",
             "why": "taken_back"
           },
           {
-            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150",
+            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
             "at": "2026-12-08",
             "amount": 150,
             "of": "manual:s1:1150",
@@ -270,7 +270,7 @@
       "owedBack": 0,
       "reversals": [
         {
-          "key": "rev:taken_back:manual:s1:1150:2026-12-08:150",
+          "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
           "at": "2026-12-08",
           "amount": 150,
           "of": "manual:s1:1150",
@@ -321,6 +321,36 @@
       ]
     }
   ],
+  "doubleShrink": {
+    "name": "price raised +20 twice on 2026-12-08, the sheet re-saved at 1150 each time: two reversals of 20; Customer Credit 110 = owed back; Cash 1150",
+    "paidAfter": 1040,
+    "owedBack": 110,
+    "reversals": [
+      {
+        "key": "rev:shrunk:manual:s1:1150:2026-12-08:150:20",
+        "at": "2026-12-08",
+        "amount": 20,
+        "of": "manual:s1:1150",
+        "why": "shrunk"
+      },
+      {
+        "key": "rev:shrunk:manual:s1:1150:2026-12-08:130:20",
+        "at": "2026-12-08",
+        "amount": 20,
+        "of": "manual:s1:1150",
+        "why": "shrunk"
+      }
+    ],
+    "customerCredit": 110,
+    "cash": 1150
+  },
+  "keyReusedAfterClear": {
+    "name": "cleared on 2026-12-08, then the SAME sheet key saved again at 1150 with keep-the-rest: refused key_reused, nothing written",
+    "refused": "key_reused",
+    "unchanged": true,
+    "paidAfter": 0,
+    "owedBack": 0
+  },
   "legacy": {
     "name": "an older book whose receipt was removed before this stays as it is",
     "overpaid": null,

@@ -322,6 +322,12 @@
             const key = p.key == null ? '' : String(p.key);
             if (!key.startsWith('manual:')) return { refused: 'no_key', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
             const same = receipts.find((r) => String(r.key) === key);
+            // A key whose receipt was fully reversed (Clear payment, a take-back) still holds that receipt,
+            // its day and `gross` (#3108): a new receipt cannot be written under it, so the WHOLE save is
+            // refused, never saved without the money it means to keep (#3171 review 2).
+            if (!same && keyHeld(order, key)) {
+              return { refused: 'key_reused', cap, notices: [{ type: 'refused', key: 'pay.over_owed', cap }], effects: [] };
+            }
             if (same) {
               if (typeof same.total === 'number' && Math.abs(same.total - T) < half) {
                 return { notices: [], effects: [], overpaid: 0, repeat: true };   // the same save again
@@ -652,6 +658,12 @@
   // and the excess over the bill), one receipt per key: deduped on write (addOverpaid) and on read.
 
 
+  /** Is `key` held by any overpaid receipt, a fully reversed one (amount 0) included? */
+  function keyHeld(order, key) {
+    const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
+    return !!(key && op && Array.isArray(op.receipts) && op.receipts.some((r) => r && String(r.key) === String(key)));
+  }
+
   /** The overpaid receipts that count: one per key, in the order written. */
   function overpaidReceipts(order) {
     const op = order && order.overpaid && typeof order.overpaid === 'object' ? order.overpaid : null;
@@ -717,7 +729,10 @@
     const left = milli(numberOf(r.amount) - amount);
     receipts[i] = Object.assign({}, r, { amount: left > 0.0005 ? left : 0 },
       typeof r.gross === 'number' && Number.isFinite(r.gross) ? {} : { gross: milli(numberOf(r.amount)) });
-    const key = 'rev:' + why + ':' + String(r.key == null ? '' : r.key) + ':' + (at || '') + ':' + amount;
+    // Unique per correction, the same on every device: the receipt's amount BEFORE this cut is in it, so
+    // two equal cuts on one day (a price raised +20 twice: 150 → 130 → 110) are two reversals, never one
+    // (#3171 review 1), while the same correction written by two devices is still one.
+    const key = 'rev:' + why + ':' + String(r.key == null ? '' : r.key) + ':' + (at || '') + ':' + milli(numberOf(r.amount)) + ':' + amount;
     if (reversals.some((x) => x && String(x.key) === key)) return;
     reversals.push({ key, at: at || null, amount, of: r.key == null ? null : r.key, why });
   }
@@ -928,6 +943,9 @@
     // NEW money typed above the bill and the kept total, with the sheet's "keep the rest" (keep-excess):
     // kept as owed back too, under the sheet's own key, as recordPayment would.
     const extra = c.overpaidWrites === true && c.keepExcessAsOwedBack === true ? r(T - cap - keptBefore) : 0;
+    // The same rule as recordPayment (#3171 review 2): the new excess cannot be kept under a key a
+    // reversed receipt holds, so the answer is refused whole, nothing written.
+    if (extra >= half && p.key != null && String(p.key).startsWith('manual:') && keyHeld(order, String(p.key))) return no('key_reused');
     const snapshot = JSON.parse(JSON.stringify(order));
 
     // WRITTEN AT THE BILL DIRECTLY (#3150 review 1): recordPayment at the bill would take back the sheet's

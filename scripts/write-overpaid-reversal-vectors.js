@@ -14,7 +14,9 @@
  * Every story starts from the same job: SAR, price 1000, no tax, finished 2026-11-05, and the sheet saves
  * 1150 on 2026-11-05 with "keep the rest" (paid 1000, 150 kept as owed back). The generator asserts, for
  * every story: the journal balances; the rows dated in November are exactly the rows before the
- * correction (nothing restated); and what is owed back is what the story says.
+ * correction (nothing restated); and what is owed back is what the story says. `doubleShrink`: two equal
+ * cuts of one receipt on one day are two reversals (the key holds the amount before each cut).
+ * `keyReusedAfterClear`: a key a reversed receipt holds keeps nothing again; the save is refused whole.
  *
  *   node scripts/write-overpaid-reversal-vectors.js          write test/fixtures/overpaid-reversal-vectors.json
  *   node scripts/write-overpaid-reversal-vectors.js --check  exit 1 if the file is not what the rule says
@@ -89,6 +91,39 @@ function run(s) {
   return { name: s.name, paidAfter: job.paidAmount, overpaid: job.overpaid, owedBack, reversals: revs, journalOverpaidRows: rows, cashFlow: flow(job) };
 }
 
+// #3171 review 1: two EQUAL corrections of one receipt on one day are two reversals (the key holds the
+// receipt's amount before each cut), and the journal agrees with what is kept.
+function doubleShrink() {
+  const { job, book } = start();
+  for (const price of [1020, 1040]) {
+    job.price = price;
+    const r = P.recordPayment(job, { amount: 1150, method: 'cash', paidAt: '2026-12-08', key: 'manual:s' + price + ':1150' }, ctxAt(book, '2026-12-08'));
+    if (r.refused) throw new Error('doubleShrink: ' + r.refused);
+  }
+  const revs = P.overpaidReversals(job);
+  const all = journalRowsFor(job, { orders: book, settings, clients: [], currency: 'SAR', today: '2026-12-31' });
+  const bal = (acct) => Math.round(all.filter((x) => x[4] === acct).reduce((s, x) => s + (+x[5] || 0) - (+x[6] || 0), 0) * 100) / 100;
+  const owedBack = P.owedBackOf(job, book, { settings });
+  if (revs.length !== 2 || owedBack !== 110 || -bal('Customer Credit') !== owedBack || bal('Cash / Bank') !== 1150) {
+    throw new Error('doubleShrink: ' + JSON.stringify({ revs, owedBack, cc: bal('Customer Credit'), cash: bal('Cash / Bank') }));
+  }
+  return { name: 'price raised +20 twice on 2026-12-08, the sheet re-saved at 1150 each time: two reversals of 20; Customer Credit 110 = owed back; Cash 1150',
+    paidAfter: job.paidAmount, owedBack, reversals: revs, customerCredit: -bal('Customer Credit'), cash: bal('Cash / Bank') };
+}
+
+// #3171 review 2: a sheet key whose receipt was fully reversed (Clear payment) cannot keep money again:
+// the whole save is refused, nothing written (never paid without the money it means to keep).
+function keyReusedAfterClear() {
+  const { job, book } = start();
+  P.clearPayment(job, { today: '2026-12-08', settings, clients: [], orders: book });
+  const before = JSON.stringify(job);
+  const r = P.recordPayment(job, { amount: 1150, method: 'cash', paidAt: '2026-12-09', key: 'manual:s1:1150' },
+    Object.assign(ctxAt(book, '2026-12-09'), { keepExcessAsOwedBack: true }));
+  if (r.refused !== 'key_reused' || JSON.stringify(job) !== before) throw new Error('keyReusedAfterClear: ' + JSON.stringify(r));
+  return { name: 'cleared on 2026-12-08, then the SAME sheet key saved again at 1150 with keep-the-rest: refused key_reused, nothing written',
+    refused: r.refused, unchanged: true, paidAfter: job.paidAmount, owedBack: P.owedBackOf(job, book, { settings }) };
+}
+
 function legacy() {
   // An older book: the take-back removed the receipt (spliced), with no gross and no reversal. It stays
   // as it is: nothing to book, and the reading is the one main gave.
@@ -101,6 +136,8 @@ function build() {
   return {
     about: 'lib/order-payment.js corrections of the sheet\'s kept money as dated reversals (#3108 phase 1): `why` cleared | taken_back | shrunk; each story starts from SAR price 1000 saved at 1150 with keep-the-rest on 2026-11-05 (paid 1000, 150 owed back), corrects on 2026-12-08, and gives the job\'s `overpaid` after, owedBack, the reversals that count (one per key), the journal\'s Overpaid/Refund rows (lib/journal-rows.js) and cash flow for 2026-11..12 (lib/cash-flow.js). The receipt keeps its day and its `gross`; `amount` is what is still kept. November is never restated. Journal: cleared/taken_back Dr Customer Credit / Cr Cash; shrunk the same rows, because the job\'s payment row already books the raised price as cash on Accounts Receivable (net: Customer Credit to AR, no cash). Cash flow: cleared/taken_back are paidOut in December; shrunk comes off December\'s collected. Written by scripts/write-overpaid-reversal-vectors.js.',
     stories: STORIES.map(run),
+    doubleShrink: doubleShrink(),
+    keyReusedAfterClear: keyReusedAfterClear(),
     legacy: legacy(),
   };
 }
