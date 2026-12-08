@@ -37,6 +37,21 @@
       "normalized": ""
     },
     {
+      "input": "http://\t/u:p@192.168.1.5/s.jpg",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http://\n/u:p@192.168.1.5/s.jpg",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
+      "input": "http:/\r/u:p@192.168.1.5/s.jpg",
+      "credentials": true,
+      "normalized": ""
+    },
+    {
       "input": "http://192.168.68.56/webcam/?action=snapshot",
       "credentials": false,
       "normalized": "http://192.168.68.56/webcam/?action=snapshot"

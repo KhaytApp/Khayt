@@ -17,7 +17,7 @@ struct WebcamUserinfoTests {
               case .array(let rows)? = root["vectors"], let api = root["printerApi"] else {
             Issue.record("no vectors"); return
         }
-        #expect(rows.count >= 11)
+        #expect(rows.count >= 14)
         let engine = try KhaytEngine()
         for case .object(let v) in rows {
             let input = JSSemantics.text(v["input"])

@@ -8,7 +8,7 @@ const W = require('../lib/webcam.js');
 const fx = require('./fixtures/webcam-userinfo-vectors.json');
 
 test('every camera address in webcam-userinfo-vectors.json is refused or kept as the file says', () => {
-  assert.ok(fx.vectors.length >= 11);
+  assert.ok(fx.vectors.length >= 14);
   for (const v of fx.vectors) {
     assert.equal(W.normalizeWebcamUrl(v.input, fx.printerApi), v.normalized, v.input);
     assert.equal(W.normalizeWebcamUrl(v.input, fx.printerApi) === '', v.credentials, v.input);
