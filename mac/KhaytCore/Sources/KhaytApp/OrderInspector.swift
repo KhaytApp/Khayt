@@ -441,6 +441,31 @@ struct JobDetail: View {
                     }
                 }
             }
+            // Tabby/Tamara payments confirmed on a job that was already paid in
+            // full (#3141): NO money moved, so each stays here until the shop
+            // applies it or says it was the same payment. The desktop's line
+            // and buttons (renderer/job-page.js bnplHeld).
+            ForEach(job.heldBnpl, id: \.self) { l in
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(shop.words.callIt("bnpl.unapplied_line", [
+                        "service": .string(l.service), "amount": .string(Money.text(l.amount, job.currency)),
+                    ]), systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Khayt.late)
+                    .fixedSize(horizontal: false, vertical: true)
+                    if shop.canReverseInvoices {
+                        HStack(spacing: 8) {
+                            Button(shop.words.callIt("bnpl.apply")) {
+                                Task { await shop.applyHeldBnpl(job.id, linkId: l.id) }
+                            }
+                            Button(shop.words.callIt("bnpl.same_payment")) {
+                                Task { await shop.dismissHeldBnpl(job.id, linkId: l.id) }
+                            }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
             // ONE block for everything owed back (Figma p38 A, the desktop's
             // `moneyHtml`): after a void or credit note its lines; money paid
             // ABOVE the bill (`overpaid`, #3055) its own line, on a live job or

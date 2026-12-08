@@ -175,8 +175,9 @@ public struct DashboardFacts: Decodable, Sendable {
         public let grams: Double?
         /// The gram figure the nozzle was measured against.
         public let threshold: Double?
-        /// The shop's own name for a spool's colour.
-        public let variant: String?
+        /// The shop's own name for a spool's colour; on a row this app adds
+        /// (`bnpl_unapplied`), the desktop's sentence for it.
+        public var variant: String?
 
         /// An item this app adds beside the rule's (a customer page the cloud
         /// refused, `kind: portal`): the fields of other kinds left nil.

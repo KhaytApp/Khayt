@@ -650,6 +650,7 @@ enum NeedsAttentionAction {
         case "nozzle": "wrench.adjustable"
         case "stock": "circle.dashed"
         case "portal": "exclamationmark.icloud"
+        case "bnpl_unapplied": "creditcard.trianglebadge.exclamationmark"
         default: "clock.badge.exclamationmark"
         }
     }
@@ -757,6 +758,7 @@ private struct NeedsAttention: View {
         /// refused, the desktop's sentence about it (dash.attn_portal).
         private var title: String {
             let name = item.name.flatMap { $0.isEmpty ? nil : $0 } ?? item.id
+            if item.kind == "bnpl_unapplied", let said = item.variant { return said }
             return item.kind == "portal" ? shop.words.callIt("dash.attn_portal", ["name": .string(name)]) : name
         }
 

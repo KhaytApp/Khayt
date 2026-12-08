@@ -316,6 +316,67 @@ extension Shop {
         await republishPortalIfPublished(link.orderId)
     }
 
+    /// "Apply to this job" on a held Tabby/Tamara payment (#3141): what the
+    /// job owes now onto it, the rest owed back (lib/bnpl-confirm.js
+    /// `applyUnapplied`, refused `over_owed` / `would_lower` with nothing
+    /// changed). Invoicing's, as the desktop's `settleUnapplied`.
+    func applyHeldBnpl(_ id: Order.ID, linkId: String) async {
+        guard permitted("invoicing", "edit") else { return }
+        let today = Self.localDay()
+        var overpaid = 0.0
+        var currencyCode = currency
+        var owed: [KhaytEngine.WebhookDelivery] = []
+        let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.apply"),
+                                          as: .person("invoicing", "edit")) { order, engine, root in
+            let settings = Self.settings(root)
+            let clients = Self.rows(root, "clients")
+            let out = try await engine.bnplApplyHeld(
+                order: order, linkId: linkId, today: today, settings: settings,
+                orders: Self.rows(root, "printLog"), clients: clients, overpaidWrites: Self.bnplOverpaidWrites)
+            // Already applied or dismissed (another computer): nothing to do.
+            // Refused (`would_lower`; `over_owed` only without overpaidWrites):
+            // still held, nothing changed. Gone: applied or dismissed already.
+            guard out.outcome == "applied", let done = out.recorded else {
+                throw MoveRefused(sentence: self.words.callIt(
+                    out.outcome == "refused" ? "mac.bnpl_apply_refused" : "mac.bnpl_settled"))
+            }
+            overpaid = done.overpaid ?? 0
+            if let c = done.currency, !c.isEmpty { currencyCode = c }
+            if let asked = done.webhookEffects, !asked.isEmpty {
+                owed = (try? await engine.webhookDeliveries(
+                    order: done.order, effects: asked, settings: DevConnectors.withDev(settings),
+                    shopName: Self.plainString(settings["bizEn"]) ?? Self.plainString(settings["bizAr"]) ?? "Khayt",
+                    clientName: Self.emailClientName(for: Self.asObject(done.order) ?? [:], in: clients),
+                    currency: Self.shopCurrencyOf(settings),
+                    at: ISO8601DateFormatter().string(from: Date()),
+                    nowMs: Date().timeIntervalSince1970 * 1000)) ?? []
+            }
+            return OneOrderEdit(order: done.order)
+        }
+        guard wrote else { return }
+        moveNotices = [overpaid > 0.0005
+            ? words.callIt("pay.overpaid", ["amount": .string(Money.text(overpaid, currencyCode,
+                                                                          digits: CurrencyDigits.minor(currencyCode)))])
+            : words.callIt("bnpl.applied")]
+        if !owed.isEmpty { await fire(owed) }
+        await republishPortalIfPublished(id)
+    }
+
+    /// "It was the same payment": the held link is marked and NO money moves
+    /// (native `BnplHeld.dismiss`, lib/bnpl-confirm.js `dismissUnapplied`).
+    func dismissHeldBnpl(_ id: Order.ID, linkId: String) async {
+        guard permitted("invoicing", "edit") else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        let wrote = await writeToOneOrder(id, named: words.callIt("bnpl.same_payment"),
+                                          as: .person("invoicing", "edit")) { order, _, _ in
+            guard let out = BnplHeld.dismiss(order, linkId: linkId, now: now) else {
+                throw MoveRefused(sentence: self.words.callIt("mac.bnpl_settled"))
+            }
+            return OneOrderEdit(order: out, republish: false)
+        }
+        if wrote { moveNotices = [words.callIt("bnpl.dismissed")] }
+    }
+
     /// The BNPL path keeps money above the bill as owed back (#3141, Dev Hub
     /// Dec 8): dropping it was #3139, and the Mac shows owed-back money. The
     /// portal's own path stays on `overpaidWrites` until its screens are in.
