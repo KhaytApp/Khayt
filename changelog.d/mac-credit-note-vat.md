@@ -1,0 +1,1 @@
+- Mac: a credit note is issued in the tax its invoice was issued in, and prints the seller's VAT number and address, the Net / VAT / Total block and its ZATCA QR, as the desktop and the iPhone print it. Settings seen lost never stamp a note or its invoice at 0%.
