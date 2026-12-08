@@ -44,6 +44,9 @@ struct PaymentSheet: View {
     /// card or a credit note has already taken off it.
     private var cashDue: Double { due?.cash ?? price }
     private var currency: String { job?.currency ?? "SAR" }
+    /// The currency's own minor digits (#3142 review): a dinar's cap of
+    /// 10.345 is shown as 10.345, not 10.35, as the phone shows it.
+    private var digits: Int { CurrencyDigits.minor(currency) }
     /// The most this sheet may save as the TOTAL paid (`manualCap`, #3055):
     /// the rule recordPayment's refuseOverCap refuses above, read with the
     /// same crossing as `due`. Nil until the engine has answered.
@@ -67,7 +70,7 @@ struct PaymentSheet: View {
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     Text(shop.words.callIt("common.total")).foregroundStyle(.secondary)
-                    Text(Money.text(price, currency)).monospacedDigit()
+                    Text(Money.text(price, currency, digits: digits)).monospacedDigit()
                 }
                 GridRow {
                     Text(shop.words.callIt("pay.amount_paid")).foregroundStyle(.secondary)
@@ -79,7 +82,7 @@ struct PaymentSheet: View {
                     HStack(spacing: 4) {
                         // The currency's own digits: a dinar's fils (3), a yen's none.
                         TextField("", value: $amount, format: .number.locale(Money.digits)
-                            .precision(.fractionLength(0...CurrencyDigits.minor(currency))))
+                            .precision(.fractionLength(0...Self.fieldPlaces(cap: cap, currency: currency))))
                             .textFieldStyle(.roundedBorder)
                             .monospacedDigit()
                             .focused($focused)
@@ -126,7 +129,7 @@ struct PaymentSheet: View {
             // promised it would not: a 500 job with a 100 gift card and 400
             // typed read "Owed 100", and saved as settled.
             if let job {
-                Text(shop.words.callIt("flow.owed") + " " + Money.text(max(0, cashDue - amount), currency))
+                Text(shop.words.callIt("flow.owed") + " " + Money.text(max(0, cashDue - amount), currency, digits: digits))
                     .font(.callout)
                     .foregroundStyle(cashDue - amount > 0.005 ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
@@ -142,9 +145,9 @@ struct PaymentSheet: View {
             // rest, and Save is off until it is within.
             if over, let cap {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Money.text(cap, currency))]))
+                    Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Self.exactly(cap, currency))]))
                         .font(.callout.weight(.medium))
-                    Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Money.text(cap, currency))]))
+                    Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Self.exactly(cap, currency))]))
                         .font(.caption)
                 }
                 .foregroundStyle(Khayt.late)
@@ -153,7 +156,7 @@ struct PaymentSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Khayt.late.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
             } else if let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount, bill: price) {
-                Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency))]))
+                Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency, digits: digits))]))
                     .font(.caption).foregroundStyle(note.warns ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -185,7 +188,7 @@ struct PaymentSheet: View {
         .task(id: subject.id) { due = await shop.cashDue(subject.id); asked = true }
         .askFirst($clearing,
                   title: { shop.words.callIt("mac.clear_payment_q",
-                                             ["amount": .string(Money.text($0.paidAmount, currency)),
+                                             ["amount": .string(Money.text($0.paidAmount, currency, digits: digits)),
                                               "name": .string($0.project)]) },
                   message: { _ in shop.words.callIt("mac.clear_payment_note") + " "
                                   + shop.words.callIt("mac.undo_after") },
@@ -227,6 +230,21 @@ struct PaymentSheet: View {
     /// refused above (`manualCap`, #3098 review): `cash` comes rounded to
     /// cents, so a dinar job owing 10.125 offered 10.13, over its own cap, and
     /// Save was off after pressing the button.
+    /// The box's places: the currency's own, and as many more as it takes to
+    /// hold the cap exactly (#3147 review). A yen job owing 211.6 showed 212 and
+    /// a SAR job owing 149.935 showed 149.94, and Return re-read the box as that,
+    /// above the cap, so Save was refused.
+    static func fieldPlaces(cap: Double?, currency: String) -> Int {
+        let minor = CurrencyDigits.minor(currency)
+        guard let cap, cap.isFinite else { return minor }
+        return max(minor, CurrencyDigits.exactPlaces(cap, minor: minor))
+    }
+
+    /// A cap named exactly, as the box holds it.
+    static func exactly(_ n: Double, _ currency: String) -> String {
+        Money.text(n, currency, digits: CurrencyDigits.exactPlaces(n, minor: CurrencyDigits.minor(currency)))
+    }
+
     static func paidInFull(due: KhaytEngine.CashDue?, recorded: Double, currency: String = "SAR") -> Double? {
         guard let figure = due?.cash, figure.isFinite else { return nil }
         var full = CurrencyDigits.round(max(0, figure), currency)

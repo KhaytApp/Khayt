@@ -1,0 +1,1 @@
+- Mac: the Record payment sheet and its refusals show a dinar job's money at three decimals (a cap of 10.345, not 10.35), and a job with no currency of its own is worked in its customer's, as on the desktop.

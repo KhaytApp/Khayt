@@ -407,6 +407,9 @@ public struct PaymentRecorded: Decodable, Sendable {
     /// Money already received was recorded on a voided or credited invoice,
     /// and the job flagged `paidAfterVoid`: the shop refunds or re-invoices.
     public var paidAfterVoid: Bool? = nil
+    /// The currency the rule worked the job in (`orderCurrency`: the job's,
+    /// else its customer's, else the shop's). Nil from a bridge that did not say.
+    public var currency: String? = nil
 }
 
 /// A job handed over, or a job that was not ready to be.
