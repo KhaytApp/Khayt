@@ -116,9 +116,9 @@ jobs:
     # SDK. `macos-latest` (macos-26) tops out at Xcode 26.6 / iOS 26.5; GitHub's
     # `xcode-27` image (public preview) has Xcode 27.0 as default and iOS 27.0
     # simulators.
-    # On the laptop runner (LAPTOP_RUNNER_IOS == 'true', queue and main only;
-    # see the Mac job in ci.yml) the build uses the laptop's own Xcode.
-    runs-on: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && fromJSON('["self-hosted","macOS","khayt-laptop"]') || 'xcode-27' }}
+    # GitHub-hosted only: no self-hosted runner on a public repository (the
+    # laptop option of #2877 is gone, Dec 9).
+    runs-on: xcode-27
     # This job runs PR and merge-queue code: contents: read only. Deleting the
     # DerivedData entries a main push replaces needs actions: write, so that is
     # the `prune-derived-data` job below, which runs on main pushes alone.
@@ -131,7 +131,7 @@ jobs:
     # image carries it (27A9275), the same build the TestFlight uploads use.
     # Tests still run on the iOS 27.0 simulator, the app's minimum.
     env:
-      DEVELOPER_DIR: ${{ (vars.LAPTOP_RUNNER_IOS == 'true' && github.event_name != 'pull_request') && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.1.app/Contents/Developer' }}
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
