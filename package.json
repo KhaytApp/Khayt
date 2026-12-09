@@ -12,6 +12,9 @@
   "scripts": {
     "lint": "node scripts/lint-syntax.js && node scripts/check-locale-files.js",
     "i18n:extract": "node scripts/extract-i18n-locales.js",
+    "locales:sort": "node scripts/locales.js sort",
+    "locales:add": "node scripts/locales.js add",
+    "locales:rebase": "node scripts/locales.js rebase",
     "branches:stale": "node scripts/list-stale-branches.mjs",
     "check": "npm run lint && npm test",
     "test": "node --test test/*.test.js",
