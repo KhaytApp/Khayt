@@ -79,33 +79,61 @@ const env = JSON.parse(sealedBook.body.toString('utf8'));
 const reSign = (bodyStr, status = 200) => ({ body: Buffer.from(bodyStr, 'utf8'), replyMac: S.replyMac(Buffer.from(KEY, 'base64'), NONCE, status, Buffer.from(bodyStr, 'utf8')) });
 
 const PHONE = [
-  { name: 'a sealed book, asked: accept', target: '/api/store?seal=1', status: 200, asked: true, ...sealedBook, want: { verdict: 'accept', sealed: true, book: BOOK } },
-  { name: 'sealed settings, asked: accept', target: '/api/store/settings?seal=1', status: 200, asked: true, ...answer({ sealed: true, target: '/api/store/settings?seal=1', status: 200, plaintext: SETTINGS }), want: { verdict: 'accept', sealed: true, book: SETTINGS } },
-  { name: 'an empty object, sealed: accept', target: '/api/store?seal=1', status: 200, asked: true, ...answer({ sealed: true, target: '/api/store?seal=1', status: 200, plaintext: '{}' }), want: { verdict: 'accept', sealed: true, book: '{}' } },
-  { name: 'an Arabic shop name, sealed: accept (utf-8)', target: '/api/store?seal=1', status: 200, asked: true, ...answer({ sealed: true, target: '/api/store?seal=1', status: 200, plaintext: BOOK_AR }), want: { verdict: 'accept', sealed: true, book: BOOK_AR } },
-  { name: 'a shipped phone (no seal asked): the plain book, signed: accept', target: '/api/store', status: 200, asked: false, ...answer({ sealed: false, target: '/api/store', status: 200, plaintext: BOOK }), want: { verdict: 'accept', sealed: false, book: BOOK } },
-  { name: 'a 401, signed, not sealed: a signed refusal', target: '/api/store?seal=1', status: 401, asked: true, ...answer({ sealed: false, target: '/api/store?seal=1', status: 401, plaintext: '{"error":"device-revoked"}' }), want: { verdict: 'refusal' } },
+  { name: 'a sealed book, asked: accept', target: '/api/store?seal=1', status: 200, ...sealedBook, want: { verdict: 'accept', sealed: true, book: BOOK } },
+  { name: 'sealed settings, asked: accept', target: '/api/store/settings?seal=1', status: 200, ...answer({ sealed: true, target: '/api/store/settings?seal=1', status: 200, plaintext: SETTINGS }), want: { verdict: 'accept', sealed: true, book: SETTINGS } },
+  { name: 'an empty object, sealed: accept', target: '/api/store?seal=1', status: 200, ...answer({ sealed: true, target: '/api/store?seal=1', status: 200, plaintext: '{}' }), want: { verdict: 'accept', sealed: true, book: '{}' } },
+  { name: 'an Arabic shop name, sealed: accept (utf-8)', target: '/api/store?seal=1', status: 200, ...answer({ sealed: true, target: '/api/store?seal=1', status: 200, plaintext: BOOK_AR }), want: { verdict: 'accept', sealed: true, book: BOOK_AR } },
+  { name: 'a shipped phone (no seal asked): the plain book, signed: accept', target: '/api/store', status: 200, ...answer({ sealed: false, target: '/api/store', status: 200, plaintext: BOOK }), want: { verdict: 'accept', sealed: false, book: BOOK } },
+  { name: 'a 401, signed, not sealed: a signed refusal', target: '/api/store?seal=1', status: 401, ...answer({ sealed: false, target: '/api/store?seal=1', status: 401, plaintext: '{"error":"device-revoked"}' }), want: { verdict: 'refusal' } },
   // Downgrade: the phone asked and must never take the book in the clear.
-  { name: 'DOWNGRADE: asked, a plain JSON 200 with a valid reply MAC → refuse', target: '/api/store?seal=1', status: 200, asked: true, ...reSign(BOOK), want: { verdict: 'refuse', reason: 'not-sealed' } },
-  { name: 'DOWNGRADE: the envelope with its reply MAC removed → refuse', target: '/api/store?seal=1', status: 200, asked: true, body: sealedBook.body, replyMac: '', want: { verdict: 'refuse', reason: 'unsigned' } },
-  { name: 'DOWNGRADE: a plain book, unsigned, to a shipped phone → refuse (sign always)', target: '/api/store', status: 200, asked: false, body: Buffer.from(BOOK, 'utf8'), replyMac: '', want: { verdict: 'refuse', reason: 'unsigned' } },
+  { name: 'DOWNGRADE: asked, a plain JSON 200 with a valid reply MAC → refuse', target: '/api/store?seal=1', status: 200, ...reSign(BOOK), want: { verdict: 'refuse', reason: 'not-sealed' } },
+  { name: 'DOWNGRADE: the envelope with its reply MAC removed → refuse', target: '/api/store?seal=1', status: 200, body: sealedBook.body, replyMac: '', want: { verdict: 'refuse', reason: 'unsigned' } },
+  { name: 'DOWNGRADE: a plain book, unsigned, to a shipped phone → refuse (sign always)', target: '/api/store', status: 200, body: Buffer.from(BOOK, 'utf8'), replyMac: '', want: { verdict: 'refuse', reason: 'unsigned' } },
   // Tamper: re-signed so only the seal can catch it (a path that could re-sign holds the key anyway; these pin the opener).
-  { name: 'TAMPER: one bit of the ciphertext → refuse', target: '/api/store?seal=1', status: 200, asked: true, ...reSign(JSON.stringify({ ...env, ct: flip(env.ct, 3) })), want: { verdict: 'refuse', reason: 'does-not-open' } },
-  { name: 'TAMPER: one bit of the tag → refuse', target: '/api/store?seal=1', status: 200, asked: true, ...reSign(JSON.stringify({ ...env, ct: flip(env.ct, Buffer.from(env.ct, 'base64').length - 1) })), want: { verdict: 'refuse', reason: 'does-not-open' } },
-  { name: 'TAMPER: the iv → refuse', target: '/api/store?seal=1', status: 200, asked: true, ...reSign(JSON.stringify({ ...env, nonce: flip(env.nonce, 0) })), want: { verdict: 'refuse', reason: 'does-not-open' } },
-  { name: 'REPLAY: an envelope sealed for another request nonce → refuse', target: '/api/store?seal=1', status: 200, asked: true, nonceOverride: 'fedcba9876543210fedcba9876543210', ...answer({ sealed: true, target: '/api/store?seal=1', status: 200, plaintext: BOOK }), want: { verdict: 'refuse', reason: 'unsigned' } },
-  { name: 'REPLAY: the book sealed for /api/store/settings offered for /api/store → refuse', target: '/api/store?seal=1', status: 200, asked: true, ...reSign(answer({ sealed: true, target: '/api/store/settings?seal=1', status: 200, plaintext: SETTINGS }).body.toString('utf8')), want: { verdict: 'refuse', reason: 'does-not-open' } },
-  { name: 'ANOTHER DEVICE: sealed under another device key → refuse', target: '/api/store?seal=1', status: 200, asked: true,
+  { name: 'TAMPER: one bit of the ciphertext → refuse', target: '/api/store?seal=1', status: 200, ...reSign(JSON.stringify({ ...env, ct: flip(env.ct, 3) })), want: { verdict: 'refuse', reason: 'does-not-open' } },
+  { name: 'TAMPER: one bit of the tag → refuse', target: '/api/store?seal=1', status: 200, ...reSign(JSON.stringify({ ...env, ct: flip(env.ct, Buffer.from(env.ct, 'base64').length - 1) })), want: { verdict: 'refuse', reason: 'does-not-open' } },
+  { name: 'TAMPER: the iv → refuse', target: '/api/store?seal=1', status: 200, ...reSign(JSON.stringify({ ...env, nonce: flip(env.nonce, 0) })), want: { verdict: 'refuse', reason: 'does-not-open' } },
+  { name: 'REPLAY: an envelope sealed for another request nonce → refuse', target: '/api/store?seal=1', status: 200, nonceOverride: 'fedcba9876543210fedcba9876543210', ...answer({ sealed: true, target: '/api/store?seal=1', status: 200, plaintext: BOOK }), want: { verdict: 'refuse', reason: 'unsigned' } },
+  { name: 'REPLAY: the book sealed for /api/store/settings offered for /api/store → refuse', target: '/api/store?seal=1', status: 200, ...reSign(answer({ sealed: true, target: '/api/store/settings?seal=1', status: 200, plaintext: SETTINGS }).body.toString('utf8')), want: { verdict: 'refuse', reason: 'does-not-open' } },
+  { name: 'ANOTHER DEVICE: sealed under another device key → refuse', target: '/api/store?seal=1', status: 200,
     ...reSign(S.seal({ deviceKey: OTHER_KEY, method: 'GET', target: '/api/store?seal=1', nonce: NONCE, status: 200, plaintext: BOOK, iv: IV }).toString('utf8')), want: { verdict: 'refuse', reason: 'does-not-open' } },
-  { name: 'ANOTHER STATUS: sealed as a 200, offered as a 203 → refuse', target: '/api/store?seal=1', status: 203, asked: true,
+  { name: 'ANOTHER STATUS: sealed as a 200, offered as a 203 → refuse', target: '/api/store?seal=1', status: 203,
     ...reSign(sealedBook.body.toString('utf8'), 203), want: { verdict: 'refuse', reason: 'status' } },
+  // Re-signed, so only the opener can catch them (Dev Hub #3204 review 6).
+  { name: 'REPLAY, re-signed: an envelope sealed for another request nonce, the reply MAC valid for this one → does not open', target: '/api/store?seal=1', status: 200,
+    ...reSign(S.seal({ deviceKey: KEY, method: 'GET', target: '/api/store?seal=1', nonce: 'fedcba9876543210fedcba9876543210', status: 200, plaintext: BOOK, iv: IV }).toString('utf8')),
+    want: { verdict: 'refuse', reason: 'does-not-open' } },
+  { name: 'ANOTHER STATUS, re-signed: sealed with 203 in its AAD, delivered as a signed 200 → does not open', target: '/api/store?seal=1', status: 200,
+    ...reSign(S.seal({ deviceKey: KEY, method: 'GET', target: '/api/store?seal=1', nonce: NONCE, status: 203, plaintext: BOOK, iv: IV }).toString('utf8')),
+    want: { verdict: 'refuse', reason: 'does-not-open' } },
+  // Standard padded base64 only (review 3): Swift reads nothing else.
+  { name: 'BASE64URL ct (re-signed) → not an envelope', target: '/api/store?seal=1', status: 200,
+    ...reSign(JSON.stringify({ ...env, ct: Buffer.from(env.ct, 'base64').toString('base64url') })), want: { verdict: 'refuse', reason: 'not-sealed' } },
+  { name: 'UNPADDED ct (re-signed) → not an envelope', target: '/api/store?seal=1', status: 200,
+    ...reSign(JSON.stringify({ ...env, ct: env.ct.replace(/=+$/, '') })), want: { verdict: 'refuse', reason: 'not-sealed' } },
+  // Byte lengths (review 2): a reply MAC of non-ASCII text, as many characters as a real one, is refused, never thrown on.
+  { name: 'a non-ASCII reply MAC of the same length → refuse unsigned (no throw)', target: '/api/store?seal=1', status: 200,
+    body: sealedBook.body, replyMac: 'é'.repeat(sealedBook.replyMac.length), want: { verdict: 'refuse', reason: 'unsigned' } },
+  // Asked is read from the target (review 4): ?seal=1 with a plain signed book is refused whatever else is claimed.
+  { name: 'a bad seal in the phone\'s own target → refuse', target: '/api/store?seal=1&seal=1', status: 200, ...reSign(BOOK), want: { verdict: 'refuse', reason: 'bad-request' } },
 ].map((c) => {
   const nonce = c.nonceOverride || NONCE;
-  const got = S.phoneVerdict({ deviceKey: KEY, method: 'GET', target: c.target, nonce, status: c.status, replyMacHeader: c.replyMac, body: c.body, asked: c.asked });
+  const got = S.phoneVerdict({ deviceKey: KEY, method: 'GET', target: c.target, nonce, status: c.status, replyMacHeader: c.replyMac, body: c.body });
   const want = c.want;
   for (const k of Object.keys(want)) if (got[k] !== want[k]) throw new Error(`${c.name}: ${k} ${JSON.stringify(got[k])}`);
-  return { name: c.name, method: 'GET', target: c.target, nonce, status: c.status, asked: c.asked,
-    body: c.body.toString('utf8'), replyMac: c.replyMac, verdict: got };
+  // Each part spelled out (review 7): Swift's JSONEncoder escapes '/' and orders keys its own way, so
+  // the Mac matches the bytes of the iv, the ciphertext, the tag and the AAD, not the JSON text.
+  let envelope = null;
+  try {
+    const e = JSON.parse(c.body.toString('utf8'));
+    if (e && e.v === 1 && typeof e.ct === 'string' && typeof e.nonce === 'string') {
+      const box = Buffer.from(e.ct, 'base64');
+      envelope = { iv: e.nonce, ciphertext: box.subarray(0, Math.max(0, box.length - 16)).toString('base64'), tag: box.subarray(Math.max(0, box.length - 16)).toString('base64') };
+    }
+  } catch (_) { /* plain JSON or not JSON */ }
+  return { name: c.name, method: 'GET', target: c.target, nonce, status: c.status, asked: S.sealFlag(c.target, true) === 'sealed',
+    aad: S.aad({ method: 'GET', target: c.target, nonce, status: c.status }),
+    body: c.body.toString('utf8'), envelope, replyMac: c.replyMac, verdict: got };
 });
 
 const text = JSON.stringify({

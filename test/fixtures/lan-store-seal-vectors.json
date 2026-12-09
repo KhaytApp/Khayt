@@ -160,7 +160,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
       "replyMac": "6bT3lTH5ncuaG+Deu80PeI2uQKXQocDF0LZ7yLh7pbQ=",
       "verdict": {
         "verdict": "accept",
@@ -175,7 +181,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store/settings?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7HZewPdsTl43IowPlnyo4Dk=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7A==",
+        "tag": "dl7A92xOXjcijA+WfKjgOQ=="
+      },
       "replyMac": "j2OvmYXtdyavF60tAoBwicCT+BPoZX1kJ5NjTrM05uY=",
       "verdict": {
         "verdict": "accept",
@@ -190,7 +202,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aUcOUCYsO2Or5goohkZEOxhY\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aUc=",
+        "tag": "DlAmLDtjq+YKKIZGRDsYWA=="
+      },
       "replyMac": "h+lxJZHi6EFvYgP4gckiSHphqYyaAOVx80+DRLE32VU=",
       "verdict": {
         "verdict": "accept",
@@ -205,7 +223,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh7hLz+LOj1YZVEVM+vfSXMcTqC5f5ICcXue3vA7RvzWgqI4NftMksMWOLIwdHC9y1SxmdK8KYFDG1bypkL\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh7hLz+LOj1YZVEVM+vfSXMcTqC5f5ICcXue3vA7RvzWgqI4NftMksMWOLIwdE=",
+        "tag": "wvctUsZnSvCmBQxtW8qZCw=="
+      },
       "replyMac": "oj7M8re04J34IhxKWcLB9zx+eT0Ki3qSwtMUfTLye+w=",
       "verdict": {
         "verdict": "accept",
@@ -220,7 +244,9 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": false,
+      "aad": "khayt-seal-v1\nGET\n/api/store\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
       "replyMac": "uah0mPNxsTctiIcmshGnorAaE98m6bS69Mc/7pRrdxY=",
       "verdict": {
         "verdict": "accept",
@@ -235,7 +261,9 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 401,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n401",
       "body": "{\"error\":\"device-revoked\"}",
+      "envelope": null,
       "replyMac": "P5XT8A81yLWXzGjfncz9YXxtoagT5iXSP/O6f9Ochu0=",
       "verdict": {
         "verdict": "refusal"
@@ -248,7 +276,9 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
       "replyMac": "uah0mPNxsTctiIcmshGnorAaE98m6bS69Mc/7pRrdxY=",
       "verdict": {
         "verdict": "refuse",
@@ -262,7 +292,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
       "replyMac": "",
       "verdict": {
         "verdict": "refuse",
@@ -276,7 +312,9 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": false,
+      "aad": "khayt-seal-v1\nGET\n/api/store\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
       "replyMac": "",
       "verdict": {
         "verdict": "refuse",
@@ -290,7 +328,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4kqHkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4kqHkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
       "replyMac": "C/0LoLJUpJ7SbKoP2/3X1tzvaJZwFz5U1r1+Nlngd40=",
       "verdict": {
         "verdict": "refuse",
@@ -304,7 +348,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvA=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8A=="
+      },
       "replyMac": "LxB+H2iTqvcmGMNmlx0/MWWjQK1xk24zPNqbl8ORDsU=",
       "verdict": {
         "verdict": "refuse",
@@ -318,7 +368,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AQECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AQECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
       "replyMac": "wnMzg58SGBVKsuZPira778KnrtxcCU/WzX5zMI9uNp4=",
       "verdict": {
         "verdict": "refuse",
@@ -332,7 +388,13 @@
       "nonce": "fedcba9876543210fedcba9876543210",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\nfedcba9876543210fedcba9876543210\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
       "replyMac": "6bT3lTH5ncuaG+Deu80PeI2uQKXQocDF0LZ7yLh7pbQ=",
       "verdict": {
         "verdict": "refuse",
@@ -346,7 +408,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7HZewPdsTl43IowPlnyo4Dk=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh7iaf6C+f/d5VEDaywOAvIVzqdovBQSGkU0a92Orp4QPB8eAEX7A==",
+        "tag": "dl7A92xOXjcijA+WfKjgOQ=="
+      },
       "replyMac": "j2OvmYXtdyavF60tAoBwicCT+BPoZX1kJ5NjTrM05uY=",
       "verdict": {
         "verdict": "refuse",
@@ -360,7 +428,13 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 200,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"6gdAJ/aCz9ReGbpjue6jawwH8t3f7jlHsEz9+/Feo4Rh99NQrFpcMxb7Wpe9YtnvcsTM/4hu9YIqhFQ0LteiYPTCgTJWgQ8tHS7ykbwVR4NUStAyzywDGfs=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "6gdAJ/aCz9ReGbpjue6jawwH8t3f7jlHsEz9+/Feo4Rh99NQrFpcMxb7Wpe9YtnvcsTM/4hu9YIqhFQ0LteiYPTCgTJWgQ8tHQ==",
+        "tag": "LvKRvBVHg1RK0DLPLAMZ+w=="
+      },
       "replyMac": "7Gujumolt6vcW25D4c2TuzjsNl1TTzXzOTutsfGUh28=",
       "verdict": {
         "verdict": "refuse",
@@ -374,11 +448,133 @@
       "nonce": "0123456789abcdef0123456789abcdef",
       "status": 203,
       "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n203",
       "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
       "replyMac": "jzrnCBIRsIPCYOQ8oq5RP9x01tuJep5WE/6AhFcGOYQ=",
       "verdict": {
         "verdict": "refuse",
         "reason": "status"
+      }
+    },
+    {
+      "name": "REPLAY, re-signed: an envelope sealed for another request nonce, the reply MAC valid for this one → does not open",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybdMh/1IVdqZRta8k1PpchvY=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "0yH/UhV2plG1ryTU+lyG9g=="
+      },
+      "replyMac": "yS6spTopyB9wKojIx23jDhqRo3DnstE4HoGDWIqG0nQ=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "ANOTHER STATUS, re-signed: sealed with 203 in its AAD, delivered as a signed 200 → does not open",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybadGRoYNbvlv94wROVIIjHQ=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "p0ZGhg1u+W/3jBE5UgiMdA=="
+      },
+      "replyMac": "HKgcYaP0zu9Gk5EiZnJLw9nF+1n0HV+xkSJ/Tp6VLtU=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "does-not-open"
+      }
+    },
+    {
+      "name": "BASE64URL ct (re-signed) → not an envelope",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb-fC6eBXmlsf5eCWwUyql9e_lrSuJSZH8X4vbT9DqE29-vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO-XCS8ACNL2tGvE\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "JCewA+pq7TB26T+VF4HrYz+IYXP56VUqI+arSVQDZec=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "not-sealed"
+      }
+    },
+    {
+      "name": "UNPADDED ct (re-signed) → not an envelope",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "DnwNseu+hZAE1o/ZLWD2cRlHmfS6XeTlnufAu9ruUMg=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "not-sealed"
+      }
+    },
+    {
+      "name": "a non-ASCII reply MAC of the same length → refuse unsigned (no throw)",
+      "method": "GET",
+      "target": "/api/store?seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": true,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"v\":1,\"alg\":\"A256GCM\",\"nonce\":\"AAECAwQFBgcICQoL\",\"ct\":\"aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybccfC86aO+XCS8ACNL2tGvE=\"}",
+      "envelope": {
+        "iv": "AAECAwQFBgcICQoL",
+        "ciphertext": "aRh4k6HkMcr9dZVEdJb+fC6eBXmlsf5eCWwUyql9e/lrSuJSZH8X4vbT9DqE29+vJwTPPHqZtcIR6VtsjsraNToL8PcsGQ4ybQ==",
+        "tag": "xx8Lzpo75cJLwAI0va0a8Q=="
+      },
+      "replyMac": "éééééééééééééééééééééééééééééééééééééééééééé",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "unsigned"
+      }
+    },
+    {
+      "name": "a bad seal in the phone's own target → refuse",
+      "method": "GET",
+      "target": "/api/store?seal=1&seal=1",
+      "nonce": "0123456789abcdef0123456789abcdef",
+      "status": 200,
+      "asked": false,
+      "aad": "khayt-seal-v1\nGET\n/api/store?seal=1&seal=1\n0123456789abcdef0123456789abcdef\n200",
+      "body": "{\"printLog\":[{\"id\":\"J1\",\"price\":100}],\"settings\":{\"shopName\":\"Al-Athar\"}}",
+      "envelope": null,
+      "replyMac": "uah0mPNxsTctiIcmshGnorAaE98m6bS69Mc/7pRrdxY=",
+      "verdict": {
+        "verdict": "refuse",
+        "reason": "bad-request"
       }
     }
   ]

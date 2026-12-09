@@ -25,8 +25,15 @@ test('seal vectors: the flag table, the signed target, and every phone verdict r
   }
   for (const p of SV.phone) {
     const got = S.phoneVerdict({ deviceKey: SV.deviceKey, method: p.method, target: p.target, nonce: p.nonce, status: p.status,
-      replyMacHeader: p.replyMac, body: Buffer.from(p.body, 'utf8'), asked: p.asked });
+      replyMacHeader: p.replyMac, body: Buffer.from(p.body, 'utf8') });
     assert.deepEqual(got, p.verdict, p.name);
+    // Each part spelled out matches the body (the Mac compares bytes, not JSON text).
+    assert.equal(p.aad, S.aad({ method: p.method, target: p.target, nonce: p.nonce, status: p.status }), p.name);
+    if (p.envelope) {
+      const e = JSON.parse(p.body);
+      assert.equal(Buffer.concat([Buffer.from(p.envelope.ciphertext, 'base64'), Buffer.from(p.envelope.tag, 'base64')]).toString('base64'),
+        Buffer.from(e.ct, 'base64').toString('base64'), p.name);
+    }
   }
   assert.equal(S.sealKey(SV.deviceKey).toString('base64'), SV.sealKey);
   assert.doesNotThrow(() => execFileSync(process.execPath, [path.join(ROOT, 'scripts/write-lan-store-seal-vectors.js'), '--check']));
@@ -57,9 +64,9 @@ before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'khayt-nonce-')); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function server(keyPath, ms) {
+function server(keyPath, ms, opts = {}) {
   let t = ms;
-  const devs = Devices.createLanDevices({ fs, keyPath, now: () => t, newKeyPair: fixedPair, newDeviceId: () => V.deviceId, nonceFlushMs: 5 });
+  const devs = Devices.createLanDevices({ fs, keyPath, now: () => t, newKeyPair: fixedPair, newDeviceId: () => V.deviceId, nonceFlushMs: 5, ...opts });
   return { devs, at: (x) => { t = x; } };
 }
 function req(time, nonce) {
@@ -70,48 +77,65 @@ function req(time, nonce) {
     'x-khayt-mac': Devices.requestMac(b(V.key), canonical) } };
 }
 
-test('a request answered before a restart is refused after it (its nonce was written beside the keys)', async () => {
+test('a request answered before a restart is refused after it: its nonce is on disk BEFORE the ok', () => {
   const keyPath = path.join(tmp, 'a.key');
-  const one = server(keyPath, T0 * 1000);
+  // No timer flush at all (Dev Hub's probe): only the fsync'd log can remember it.
+  const one = server(keyPath, T0 * 1000, { nonceFlushMs: 1e9 });
   one.devs.enrol({ publicKey: V.phonePublic, name: 'Phone', pin: PIN, sign: () => 'sig' });
-  const r = req(T0 + 10, '00112233445566778899aabbccddeeff');
-  one.at((T0 + 10) * 1000);
+  // A phone whose clock runs 40 s ahead: stamped T0+40, answered at T0.
+  const r = req(T0 + 40, '00112233445566778899aabbccddeeff');
   assert.deepEqual(one.devs.verify(r), { ok: true, deviceId: V.deviceId });
-  await sleep(30);   // the flush
-  const file = JSON.parse(fs.readFileSync(`${keyPath}.nonces`, 'utf8'));
-  assert.ok(file.nonces[V.deviceId]['00112233445566778899aabbccddeeff'], 'written beside the keys');
-  assert.equal(fs.statSync(`${keyPath}.nonces`).mode & 0o777, 0o600, 'owner-only');
-  // The app restarts (a new instance on the same files), started BEFORE the request's time so only
-  // the persisted nonce can catch the replay.
+  assert.match(fs.readFileSync(`${keyPath}.nonces.log`, 'utf8'), /00112233445566778899aabbccddeeff/, 'in the log before the answer');
+  assert.equal(fs.statSync(`${keyPath}.nonces.log`).mode & 0o777, 0o600, 'owner-only');
+  // The app restarts at T0+5 with nothing flushed.
   const two = server(keyPath, (T0 + 5) * 1000);
-  two.at((T0 + 20) * 1000);
   assert.deepEqual(two.devs.verify(r), { ok: false, reason: 'device-replay' }, 'replayed after the restart: refused');
-  // A fresh nonce from the live phone still passes.
-  assert.deepEqual(two.devs.verify(req(T0 + 20, 'ffeeddccbbaa99887766554433221100')), { ok: true, deviceId: V.deviceId });
+  assert.deepEqual(two.devs.verify(req(T0 + 5, 'ffeeddccbbaa99887766554433221100')), { ok: true, deviceId: V.deviceId }, 'a fresh nonce passes');
 });
 
-test('a request signed before this server started is answered device-clock (the never-flushed nonce)', () => {
+test('flushNonces (the timer and quit) compacts the log into the snapshot; both are read back', () => {
   const keyPath = path.join(tmp, 'b.key');
-  const one = server(keyPath, T0 * 1000);
+  const one = server(keyPath, T0 * 1000, { nonceFlushMs: 1e9 });
   one.devs.enrol({ publicKey: V.phonePublic, name: 'Phone', pin: PIN, sign: () => 'sig' });
-  // Restarted at T0+60: a request stamped T0+30 (inside the 120 s skew) was signed before it.
-  const two = server(keyPath, (T0 + 60) * 1000);
-  const got = two.devs.verify(req(T0 + 30, 'aabbccddeeff00112233445566778899'));
-  assert.equal(got.reason, 'device-clock');
-  assert.equal(got.now, T0 + 60, 'with the server time, so the phone re-syncs');
-  assert.equal(two.devs.verify(req(T0 + 60, 'aabbccddeeff00112233445566778899')).ok, true, 're-signed with the time now: in');
+  assert.equal(one.devs.verify(req(T0, 'aabbccddeeff00112233445566778899')).ok, true);
+  one.devs.flushNonces();
+  assert.equal(fs.readFileSync(`${keyPath}.nonces.log`, 'utf8'), '', 'the log is emptied into the snapshot');
+  const snap = JSON.parse(fs.readFileSync(`${keyPath}.nonces`, 'utf8'));
+  assert.ok(snap.nonces[V.deviceId].aabbccddeeff00112233445566778899);
+  assert.equal(one.devs.verify(req(T0 + 1, '11111111111111111111111111111111')).ok, true, 'and the next one goes to the log');
+  const two = server(keyPath, (T0 + 2) * 1000);
+  assert.equal(two.devs.verify(req(T0, 'aabbccddeeff00112233445566778899')).reason, 'device-replay', 'from the snapshot');
+  assert.equal(two.devs.verify(req(T0 + 1, '11111111111111111111111111111111')).reason, 'device-replay', 'from the log');
 });
 
-test('expired nonces are dropped when read back, and a garbled file is ignored', async () => {
+test('a nonce that cannot be written is refused, never answered unrecorded', () => {
   const keyPath = path.join(tmp, 'c.key');
+  const broken = Object.assign({}, fs, { fsyncSync: () => { throw Object.assign(new Error('EIO'), { code: 'EIO' }); } });
+  let t = T0 * 1000;
+  const devs = Devices.createLanDevices({ fs: broken, keyPath, now: () => t, newKeyPair: fixedPair, newDeviceId: () => V.deviceId, nonceFlushMs: 1e9 });
+  devs.enrol({ publicKey: V.phonePublic, name: 'Phone', pin: PIN, sign: () => 'sig' });
+  assert.equal(devs.verify(req(T0, '22222222222222222222222222222222')).ok, false);
+});
+
+test('expired nonces are dropped when read back, and a garbled snapshot or log line is ignored', () => {
+  const keyPath = path.join(tmp, 'd.key');
   const one = server(keyPath, T0 * 1000);
   one.devs.enrol({ publicKey: V.phonePublic, name: 'Phone', pin: PIN, sign: () => 'sig' });
   fs.writeFileSync(`${keyPath}.nonces`, JSON.stringify({ v: 1, nonces: { [V.deviceId]: {
     '0000000000000000000000000000000a': (T0 - 1) * 1000, '0000000000000000000000000000000b': (T0 + 999) * 1000 } } }));
+  fs.writeFileSync(`${keyPath}.nonces.log`, `garbage line\n${V.deviceId} 0000000000000000000000000000000d ${(T0 + 999) * 1000}\n`);
   const two = server(keyPath, T0 * 1000);
   assert.equal(two.devs.verify(req(T0, '0000000000000000000000000000000a')).ok, true, 'expired: forgotten');
-  assert.equal(two.devs.verify(req(T0, '0000000000000000000000000000000b')).reason, 'device-replay', 'live: kept');
+  assert.equal(two.devs.verify(req(T0, '0000000000000000000000000000000b')).reason, 'device-replay', 'live in the snapshot: kept');
+  assert.equal(two.devs.verify(req(T0, '0000000000000000000000000000000d')).reason, 'device-replay', 'live in the log: kept');
   fs.writeFileSync(`${keyPath}.nonces`, 'not json');
+  fs.writeFileSync(`${keyPath}.nonces.log`, '');
   const three = server(keyPath, T0 * 1000);
-  assert.equal(three.devs.verify(req(T0, '0000000000000000000000000000000c')).ok, true, 'a garbled file stops nothing');
+  assert.equal(three.devs.verify(req(T0, '0000000000000000000000000000000c')).ok, true, 'a garbled snapshot stops nothing');
+});
+
+test('main.js compacts the nonce log when the app quits', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8');
+  assert.match(main, /app\.on\('will-quit', \(\) => \{ try \{ if \(_lanDevicesStore\) _lanDevicesStore\.flushNonces\(\); \}/);
+  assert.match(main, /lanDevices: lanDevicesStore\(\),/);
 });

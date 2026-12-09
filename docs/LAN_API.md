@@ -722,9 +722,9 @@ The sealed body is the connector envelope `{"v":1,"alg":"A256GCM","nonce","ct"}`
 AES-256-GCM under `HKDF-SHA256(device key, empty salt, "khayt-seal-v1")`, with the
 AAD `"khayt-seal-v1\n" + METHOD + "\n" + target + "\n" + request nonce + "\n" + status`,
 so an old sealed book cannot answer a new request. The reply MAC is over the
-envelope bytes. A phone that asked refuses anything else. The rule and its
+envelope bytes. A phone that asked refuses anything else, and never retries without `seal=1` (no fallback). The rule and its
 vectors: `lib/lan-store-seal.js`, `test/fixtures/lan-store-seal-vectors.json`
-(the Mac and the iPhone implement it in CryptoKit).
+(the Mac and the iPhone implement it in CryptoKit). Base64 is standard and padded; nothing else is read.
 
 ### `GET /api/store/settings`
 

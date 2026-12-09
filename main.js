@@ -5229,6 +5229,21 @@ function mfRun(op, args) {
 }
 
 app.on('will-quit', () => { try { mfClient.dispose(); } catch (_) {} });
+// Per-phone keys (lib/lan-devices.js), made once. Every accepted request nonce is already on disk
+// (an fsync'd log) before it is answered; quitting compacts that log into the snapshot (#3151).
+let _lanDevicesStore = null;
+function lanDevicesStore() {
+  if (!_lanDevicesStore) {
+    _lanDevicesStore = require('./lib/lan-devices').createLanDevices({
+      fs,
+      keyPath: path.join(app.getPath('userData'), 'khayt-lan-devices.key'),
+      seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
+      unseal: (b) => safeStorage.decryptString(b),
+    });
+  }
+  return _lanDevicesStore;
+}
+app.on('will-quit', () => { try { if (_lanDevicesStore) _lanDevicesStore.flushNonces(); } catch (_) { /* the log keeps them */ } });
 app.on('will-quit', () => { try { releaseStoreOwnership(); } catch (_) {} });
 
 /**
@@ -6082,12 +6097,7 @@ registerLanServer({
   }),
   // Per-phone keys, so a phone sends the PIN once and signs every request
   // after it (lib/lan-devices.js). Beside the identity key, out of the book.
-  lanDevices: require('./lib/lan-devices').createLanDevices({
-    fs,
-    keyPath: path.join(app.getPath('userData'), 'khayt-lan-devices.key'),
-    seal: (s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : null),
-    unseal: (b) => safeStorage.decryptString(b),
-  }),
+  lanDevices: lanDevicesStore(),
   // The library's own folders, so a paired phone can price a model without
   // the file leaving this computer. Rehydrate fetches back a tiered model.
   printLibrary: { itemDir: printLibItemDir, rehydrate: printLibRehydrate },
