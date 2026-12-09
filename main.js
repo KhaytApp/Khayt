@@ -2827,7 +2827,8 @@ registerPaymentLinks({ ipcMain, resolveStoreSecret });
 // on disk, which the window flushes before it asks.
 registerQuotePayLink({ ipcMain, crypto, readBook: () => readStoreDecryptedFromDisk(), updateStoreOnDisk });
 // One allocator for invoice and quote numbers, inside the write chain (#3166 review): lib/main/invoice-numbers.js.
-require('./lib/main/invoice-numbers.js').registerInvoiceNumbers({ ipcMain, updateStoreOnDisk });
+require('./lib/main/invoice-numbers.js').registerInvoiceNumbers({ ipcMain, updateStoreOnDisk,
+  bookExists: () => fs.existsSync(dataFilePath()) });
 // Pay link v2 (switched off unless KHAYT_PAYLINK_V2=1): this computer's own
 // Ed25519 key and the shop's keys on Khayt Cloud — lib/main/quote-link-keys-ipc.js.
 // The cloud address and token are read from the book here, never from the window.

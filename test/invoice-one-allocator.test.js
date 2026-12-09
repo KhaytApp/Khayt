@@ -135,7 +135,7 @@ test('the window takes every number from main (source pins)', () => {
   assert.match(read('renderer/order-flows.js'), /allocated,\n  \}\);/);
   assert.match(read('renderer/job-sheet.js'), /allocated: allocated \|\| null,/);
   assert.match(read('preload.js'), /numbers: \(req\) => ipcRenderer\.invoke\('hub:numbers', req\)/);
-  assert.match(read('main.js'), /registerInvoiceNumbers\(\{ ipcMain, updateStoreOnDisk \}\)/);
+  assert.match(read('main.js'), /registerInvoiceNumbers\(\{ ipcMain, updateStoreOnDisk,\s*bookExists:/);
   // The customer's link numbers in its own write, both of its paths.
   assert.equal((read('lib/lan-server.js').match(/N\.ensureInvoiceNumber\(order, settingsNext, new Date\(\)\.getFullYear\(\), next\.printLog, next\.clients \|\| \[\]\)/g) || []).length, 2);
 });

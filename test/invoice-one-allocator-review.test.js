@@ -135,22 +135,38 @@ test('re-check: ensure unmarks a pendingNumber job it numbers; a restored quote 
   } finally { y.done(); }
 });
 
-test('#3178 E2E: a book not yet on disk is saved from the window, then the number asked again (a fresh install)', async () => {
-  // Main refuses a book it cannot read: no settings on disk yet.
+test('#3178 E2E: NO book yet is answered by the window saving first; a book that exists but cannot be read is never written over', async () => {
+  const { registerInvoiceNumbers } = require('../lib/main/invoice-numbers.js');
+  const handlerFor = (w) => {
+    let handler = null;
+    registerInvoiceNumbers({ ipcMain: { handle: (_n, fn) => { handler = fn; } }, updateStoreOnDisk: w.io.updateStoreOnDisk,
+      bookExists: () => fs.existsSync(w.io.dataFilePath()) });
+    return handler;
+  };
+  // A fresh install: no book file at all → no_book_yet; the window's save lands; the same ask numbers.
   const fresh = world({});
   try {
-    const { registerInvoiceNumbers } = require('../lib/main/invoice-numbers.js');
-    let handler = null;
-    registerInvoiceNumbers({ ipcMain: { handle: (_n, fn) => { handler = fn; } }, updateStoreOnDisk: fresh.io.updateStoreOnDisk });
+    fs.rmSync(fresh.io.dataFilePath(), { force: true });
+    const handler = handlerFor(fresh);
     const first = await handler(null, { op: 'invoices', count: 2 });
-    assert.equal(first.ok, false);
-    assert.equal(first.error, 'store_unreadable');
-    // The window's save lands; the same ask now numbers.
+    assert.deepEqual([first.ok, first.error], [false, 'no_book_yet']);
     fs.writeFileSync(fresh.io.dataFilePath(), JSON.stringify({ settings: { invNumNext: 1, invNumYear: YEAR }, printLog: [] }));
     const again = await handler(null, { op: 'invoices', count: 2 });
     assert.equal(again.ok, true);
     assert.equal(again.numbers.length, 2);
   } finally { fresh.done(); }
+  // A CORRUPT book on disk (half written): store_unreadable, nothing written, its bytes unchanged.
+  const corrupt = world({});
+  try {
+    const bytes = '{"settings": {"invNumNext": 7, "invNumYe';
+    fs.writeFileSync(corrupt.io.dataFilePath(), bytes);
+    const out = await handlerFor(corrupt)(null, { op: 'invoices', count: 2 });
+    assert.deepEqual([out.ok, out.error], [false, 'store_unreadable'], 'not no_book_yet: the window must not save over it');
+    assert.equal(fs.readFileSync(corrupt.io.dataFilePath(), 'utf8'), bytes, 'the corrupt book is untouched');
+  } finally { corrupt.done(); }
+  // The window saves its copy ONLY on no_book_yet.
   const src = read('renderer/invoicing.js');
-  assert.match(src, /r\.error === 'store_unreadable' && typeof flushSave === 'function'\) \{\s*await flushSave\(\);\s*r = await window\.hubAPI\.numbers\(req\);/);
+  assert.match(src, /r\.error === 'no_book_yet' && typeof flushSave === 'function'\) \{\s*await flushSave\(\);\s*r = await window\.hubAPI\.numbers\(req\);/);
+  assert.doesNotMatch(src, /r\.error === 'store_unreadable' && typeof flushSave/);
+  assert.match(read('main.js'), /bookExists: \(\) => fs\.existsSync\(dataFilePath\(\)\)/);
 });

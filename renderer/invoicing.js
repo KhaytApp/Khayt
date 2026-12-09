@@ -25,10 +25,10 @@ function hasMainNumbers() {
 }
 async function numbersFromMain(req) {
   let r = await window.hubAPI.numbers(req);
-  // A book not yet on disk (a fresh install, before this window's first save lands): main refuses to
-  // write a book it cannot read (store_unreadable). The window's own copy is saved first, then asked
-  // once more, so the first job or split on a new computer is numbered, never refused (#3178 E2E).
-  if (r && r.ok === false && r.error === 'store_unreadable' && typeof flushSave === 'function') {
+  // NO BOOK YET (a fresh install, before this window's first save lands): the window's own copy is
+  // saved first, then asked once more, so the first job or split on a new computer is numbered (#3178
+  // E2E). Only then: a book that EXISTS but cannot be read (store_unreadable) is never saved over.
+  if (r && r.ok === false && r.error === 'no_book_yet' && typeof flushSave === 'function') {
     await flushSave();
     r = await window.hubAPI.numbers(req);
   }
