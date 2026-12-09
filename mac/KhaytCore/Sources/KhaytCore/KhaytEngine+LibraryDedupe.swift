@@ -10,27 +10,21 @@ extension KhaytEngine {
     public static let libraryDedupeKeys = ["printFiles", "printLog", "products", "settings"]
 
     /// `apply(store, { keepId, deleteIds, bringAcross }, { linkedElsewhere })`:
-    /// `{ ok:true, store, removed, undo, plan }` or `{ ok:false, code, ids?,
-    /// conflicts? }`.
-    public func libraryDedupeApply(store: [String: JSONValue], keepId: String, deleteIds: [String],
+    /// `{ ok:true, store, removed, journal, plan }` or `{ ok:false, code, ids?, conflicts? }`.
+    /// Native since the port (`LibraryDedupe`, held to library-dedupe-vectors.json).
+    public static func libraryDedupeApply(store: [String: JSONValue], keepId: String, deleteIds: [String],
                                    bringAcross: Bool, linkedElsewhere: [String]) throws -> JSONValue {
-        try runtime.call2("""
-            globalThis.KhaytLibraryDedupe.apply(ARG0, { keepId: ARG1, deleteIds: ARG2, bringAcross: ARG3 },
-                                                 { linkedElsewhere: ARG4 })
-            """,
-            [.object(store), .string(keepId), .array(deleteIds.map(JSONValue.string)), .bool(bringAcross),
-             .array(linkedElsewhere.map(JSONValue.string))],
-            as: JSONValue.self)
+        LibraryDedupe.apply(store, choice: .object(["keepId": .string(keepId), "deleteIds": .array(deleteIds.map(JSONValue.string)),
+                                                    "bringAcross": .bool(bringAcross)]),
+                            ctx: .object(["linkedElsewhere": .array(linkedElsewhere.map(JSONValue.string))]))
     }
 
     /// `restore(store, applied, ids)`: the book with ONLY what the merge
     /// changed put back, each deleted copy under the id `ids` gives it.
-    /// `{ store, ids }`.
-    public func libraryDedupeRestore(store: [String: JSONValue], applied: JSONValue,
+    /// `{ store, ids, listingStayed }`.
+    public static func libraryDedupeRestore(store: [String: JSONValue], applied: JSONValue,
                                      ids: [String: String]) throws -> JSONValue {
-        try runtime.call2("globalThis.KhaytLibraryDedupe.restore(ARG0, ARG1, ARG2)",
-                          [.object(store), applied, .object(ids.mapValues(JSONValue.string))],
-                          as: JSONValue.self)
+        LibraryDedupe.restore(store, applied: applied, ids: ids)
     }
 
     /// The suggested choice for a group: Same file keeps the most used copy;
@@ -40,14 +34,13 @@ extension KhaytEngine {
         public let deleteIds: [String]
     }
 
-    public func libraryDedupeSuggest(store: [String: JSONValue], ids: [String], kind: String,
+    public static func libraryDedupeSuggest(store: [String: JSONValue], ids: [String], kind: String,
                                      uses: [String: (prints: Int, jobs: Int)],
                                      linkedElsewhere: [String]) throws -> DedupeSuggestion {
         var u: [String: JSONValue] = [:]
         for (id, n) in uses { u[id] = .object(["prints": .number(Double(n.prints)), "jobs": .number(Double(n.jobs))]) }
-        return try runtime.call2("globalThis.KhaytLibraryDedupe.suggest(ARG0, ARG1, ARG2, ARG3, { linkedElsewhere: ARG4 })",
-                                 [.object(store), .array(ids.map(JSONValue.string)), .string(kind), .object(u),
-                                  .array(linkedElsewhere.map(JSONValue.string))],
-                                 as: DedupeSuggestion.self)
+        let s = LibraryDedupe.suggest(store, ids: ids.map(JSONValue.string), kind: kind, uses: u,
+                                      ctx: .object(["linkedElsewhere": .array(linkedElsewhere.map(JSONValue.string))]))
+        return DedupeSuggestion(keepId: s.keepId, deleteIds: s.deleteIds)
     }
 }

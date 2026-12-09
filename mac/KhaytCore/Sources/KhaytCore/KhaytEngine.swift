@@ -497,10 +497,6 @@ public actor KhaytEngine {
         // to "is this paid" instead of the three that had drifted apart — the
         // smallest of which was the one that WROTE the field the others read.
         "order-payment",
-        // Library duplicates: keep one copy of a model, delete the others and
-        // relink every job, quote and product that used them — one rule for
-        // the Mac, the desktop and the phone (Library Health's compare, Dec 3).
-        "library-dedupe",
         // The Hijri (Umm al-Qura) date an invoice prints beside its issue
         // date. INVOICE_SCRIPT handed the document an empty string instead, so
         // the "Show Hijri date" switch — on by default — printed nothing here.

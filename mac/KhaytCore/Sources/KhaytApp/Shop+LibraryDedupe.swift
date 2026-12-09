@@ -123,7 +123,7 @@ extension Shop {
                 for key in KhaytEngine.libraryDedupeKeys {
                     book[key] = root[key] ?? (key == "settings" ? .object([:]) : .array([]))
                 }
-                let out = try await engine.libraryDedupeApply(store: book, keepId: keep, deleteIds: delete,
+                let out = try KhaytEngine.libraryDedupeApply(store: book, keepId: keep, deleteIds: delete,
                                                               bringAcross: bringAcross, linkedElsewhere: elsewhere)
                 guard case .object(let o) = out, o["ok"] == .bool(true), case .object(let next)? = o["store"] else {
                     throw Self.refusal(out)
@@ -317,7 +317,7 @@ extension Shop {
                 for key in KhaytEngine.libraryDedupeKeys {
                     book[key] = root[key] ?? (key == "settings" ? .object([:]) : .array([]))
                 }
-                guard case .object(let o) = try await engine.libraryDedupeRestore(store: book, applied: merge.applied, ids: ids),
+                guard case .object(let o) = try KhaytEngine.libraryDedupeRestore(store: book, applied: merge.applied, ids: ids),
                       case .object(let next)? = o["store"] else { throw MergeRefused(code: "restore_failed") }
                 listingStayed = o["listingStayed"] == .bool(true)
                 for key in KhaytEngine.libraryDedupeKeys { if let v = next[key] { root[key] = v } }

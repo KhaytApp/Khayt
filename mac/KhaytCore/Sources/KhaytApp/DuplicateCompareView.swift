@@ -272,7 +272,7 @@ extension Shop {
             if let d = file.createdAt?.date { o["addedAt"] = .string(ISO8601DateFormatter().string(from: d)) }
             return .object(o)
         }
-        return try? await engine.libraryDedupeSuggest(store: ["printFiles": .array(models)], ids: ids, kind: "sameFile",
+        return try? KhaytEngine.libraryDedupeSuggest(store: ["printFiles": .array(models)], ids: ids, kind: "sameFile",
                                                       uses: uses, linkedElsewhere: linkedElsewhere)
     }
 }
