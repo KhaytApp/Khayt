@@ -149,12 +149,21 @@ function redeem(card, order, ctx) {
   let amount;       // off the job's debt, in the job's currency
   let cardAmount;   // off the card, in the shop's currency
   if (!cur || cur === base) {
-    amount = Math.min(balance, owed);
+    // At the shop's digits, as the balance is (#3208 review 1): a yen shop's 22,732.5 owed on a 50,000
+    // card left 27,267.5, half a yen no one can hold.
+    amount = at(Math.min(balance, owed), digitsOf(base));
     cardAmount = amount;
   } else {
+    // A rate MISSING is refused; a genuine 1:1 one is a rate (#3208 review 3). The job's own saved rate
+    // for its own code, else Settings' for the code, as orderToBase reads them.
+    const saved = Number(order.fxRate);
+    const set = Number(c.settings && c.settings.exchangeRates && c.settings.exchangeRates[cur]);
+    const hasRate = (String(order.currency || '').toUpperCase() === cur && Number.isFinite(saved) && saved > 0)
+      || (Number.isFinite(set) && set > 0);
+    if (!hasRate) return { ok: false, reason: 'giftCardNoRate' };
     const owedBase = num(m.orderToBase(owed, order, mctx));
     const rate = owedBase / owed;
-    if (!(rate > 0) || !Number.isFinite(rate) || Math.abs(rate - 1) < 1e-12) return { ok: false, reason: 'giftCardNoRate' };
+    if (!(rate > 0) || !Number.isFinite(rate)) return { ok: false, reason: 'giftCardNoRate' };
     const bd = digitsOf(base);
     const jd = digitsOf(cur);
     const owedOnCard = at(owedBase, bd);

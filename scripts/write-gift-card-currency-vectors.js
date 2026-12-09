@@ -26,16 +26,19 @@ const CASES = [
   { name: 'a job in its customer\'s currency (no currency of its own), at Settings\' rate', balance: 500, order: job({ price: 100, clientId: 'c1' }), clients: [{ id: 'c1', currency: 'USD' }] },
   { name: 'a dinar job with a 100 KWD credit note: the card pays what is still owed (300 KWD = 3660 SAR)', balance: 5000, order: job({ price: 400, currency: 'KWD', fxRate: 12.2, creditNotes: [{ id: 'n', amount: 100 }] }), clients: [] },
   { name: 'a foreign job with no rate anywhere: refused, never read 1:1', balance: 500, order: job({ price: 400, currency: 'GBP' }), clients: [] },
+  { name: 'a genuine 1:1 rate (an AED job saved at 1): a rate, not missing', balance: 500, order: job({ price: 200, currency: 'AED', fxRate: 1 }), clients: [] },
 ];
+// A yen SHOP (#3208 review 1): 22,732.5 owed on a 50,000 card leaves whole yen on the card.
+CASES.push({ name: 'a yen shop, 22732.5 owed: the card falls by whole yen', balance: 50000, order: job({ price: 22732.5 }), clients: [], shop: { currency: 'JPY' } });
 const vectors = CASES.map((c) => {
   const card = { code: 'GIFT', balance: c.balance, initialBalance: c.balance, redeemedOrders: [] };
-  const r = GC.redeem(card, c.order, { today: '2026-12-09', now: '2026-12-09T09:00:00Z', settings: SHOP, orders: [c.order], clients: c.clients });
+  const r = GC.redeem(card, c.order, { today: '2026-12-09', now: '2026-12-09T09:00:00Z', settings: c.shop || SHOP, orders: [c.order], clients: c.clients });
   const out = r.ok
     ? { ok: true, amount: r.amount, cardAmount: r.cardAmount, cardBalance: r.card.balance, giftCardDiscount: r.order.giftCardDiscount,
         redeemed: r.card.redeemedOrders[r.card.redeemedOrders.length - 1],
-        owedAfter: Math.round(M.orderOwedRaw(Object.assign({}, c.order, r.order), { settings: SHOP, clients: c.clients }) * 1000) / 1000 }
+        owedAfter: Math.round(M.orderOwedRaw(Object.assign({}, c.order, r.order), { settings: c.shop || SHOP, clients: c.clients }) * 1000) / 1000 }
     : { ok: false, reason: r.reason };
-  return { name: c.name, settings: SHOP, balance: c.balance, order: c.order, clients: c.clients, out };
+  return { name: c.name, settings: c.shop || SHOP, balance: c.balance, order: c.order, clients: c.clients, out };
 });
 // The card and the debt fall by the same value: card units vs the debt's credit at the job's rate.
 for (const v of vectors) {
