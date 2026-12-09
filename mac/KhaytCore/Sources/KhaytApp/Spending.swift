@@ -408,8 +408,8 @@ struct Waste: View {
         let shown: [WasteEntry]
         /// `KhaytFailedPrintCost.totals` over the shown rows — the one
         /// definition of the three costs, the same one `WhereFailuresCost`
-        /// groups by, so this total and those groups cannot disagree.
-        @State private var totals: KhaytEngine.FailedCostTotals?
+        /// groups by, so this total and those groups cannot disagree. Asked by `Summary`.
+        let totals: KhaytEngine.FailedCostTotals?
 
         var body: some View {
             Group {
@@ -435,14 +435,13 @@ struct Waste: View {
                     }
                 }
             }
-            .task(id: shown) { await sum() }
         }
 
-        private func sum() async {
-            guard let engine = shop.engine else { totals = nil; return }
+        static func load(_ shop: Shop, shown: [WasteEntry]) async -> KhaytEngine.FailedCostTotals? {
+            guard let engine = shop.engine else { return nil }
             let ids = Set(shown.map(\.id))
             let log = shop.wasteRows.filter { Shop.recordId($0).map(ids.contains) ?? false }
-            totals = try? await engine.failedCostTotals(wasteLog: log)
+            return try? await engine.failedCostTotals(wasteLog: log)
         }
     }
 
@@ -539,8 +538,8 @@ struct Waste: View {
                                                  : AnyShapeStyle(Khayt.done))
                         }
                     }
-                    TopOrders(shop: shop, shown: shown)
-                    TrueCost(shop: shop, shown: shown)
+                    TopOrders(shop: shop, rows: topOrders)
+                    TrueCost(shop: shop, shown: shown, totals: trueCost)
                     WhereFailuresCost(shop: shop, shown: shown)
                     let counts = Dictionary(grouping: shown, by: \.failureType).mapValues(\.count)
                     if !counts.isEmpty {
@@ -558,9 +557,18 @@ struct Waste: View {
                 trend = try? await engine.wasteTrend(wasteLog: shop.wasteRows, now: Date(), months: 6, named: 3)
             }
             .task(id: Asked(period: shop.period, shown: shop.shownWaste)) { await divide() }
+            // Loaded HERE, on a view that is always drawn, and handed down: a .task on the child's
+            // `Group { if … }` never ran while the `if` was false, which it always was before the load,
+            // so the section never appeared (TaskOnEmptyViewTests; measured in TaskAnchorTests).
+            .task(id: shop.shownWaste) {
+                topOrders = await TopOrders.load(shop, shown: shop.shownWaste)
+                trueCost = await TrueCost.load(shop, shown: shop.shownWaste)
+            }
         }
 
         @State private var share: KhaytEngine.WasteShare?
+        @State private var topOrders: [KhaytEngine.WasteOrder] = []
+        @State private var trueCost: KhaytEngine.FailedCostTotals?
         private struct Asked: Hashable { let period: Period; let shown: [WasteEntry] }
 
         private func divide() async {
@@ -577,8 +585,15 @@ struct Waste: View {
     /// Only for somebody who may see the jobs; a row opens its job.
     struct TopOrders: View {
         let shop: Shop
-        let shown: [WasteEntry]
-        @State private var rows: [KhaytEngine.WasteOrder] = []
+        /// Asked by `Summary` (see there for why not here).
+        let rows: [KhaytEngine.WasteOrder]
+
+        static func load(_ shop: Shop, shown: [WasteEntry]) async -> [KhaytEngine.WasteOrder] {
+            guard let engine = shop.engine else { return [] }
+            let ids = Set(shown.map(\.id))
+            let log = shop.wasteRows.filter { Shop.recordId($0).map(ids.contains) ?? false }
+            return (try? await engine.wasteTopOrders(log, limit: 5)) ?? []
+        }
 
         var body: some View {
             Group {
@@ -599,12 +614,6 @@ struct Waste: View {
                         }
                     }
                 }
-            }
-            .task(id: shown) {
-                guard let engine = shop.engine else { rows = []; return }
-                let ids = Set(shown.map(\.id))
-                let log = shop.wasteRows.filter { Shop.recordId($0).map(ids.contains) ?? false }
-                rows = (try? await engine.wasteTopOrders(log, limit: 5)) ?? []
             }
         }
     }
