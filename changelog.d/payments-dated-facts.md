@@ -1,0 +1,1 @@
+- Payments are now dated facts in the accounting export and the cash flow. Each payment is booked on the day it was received, and clearing or lowering a payment is booked on the day you make the change, so a month you already exported is never rewritten. The customer statement shows a cleared payment as "Payment cleared".
