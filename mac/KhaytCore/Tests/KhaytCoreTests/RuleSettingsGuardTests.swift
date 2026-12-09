@@ -100,7 +100,7 @@ struct RuleSettingsGuardTests {
         "invoiceSummary", "invoicesToChase", "leadTimeSnapshot", "linkedReprint", "locationPl",
         "loyalty", "machineProfit", "moveJob", "newWasteEntry", "ntfyRequest", "openOrders",
         "operatorPerformance", "operatorTime", "orderEmail", "outbound", "owedRaw",
-        "partBreakdown", "partCost", "paymentOutbound", "paymentPlan", "platform", "platformFeeLines",
+        "partBreakdown", "partCost", "paymentOutbound", "platform", "platformFeeLines",
         "pluginAgreeUpdate", "pluginApplyIndex", "pluginPhoneRecord", "pluginRevertUpdate",
         "pluginRunnable", "pluginSetSwitch", "pluginUpdateFetches", "portalPayload",
         "portalRecordPayment", "portalRefresh", "portalUndoPayment", "powerByMachine",
