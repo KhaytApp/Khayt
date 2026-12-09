@@ -1,0 +1,8 @@
+/* "Duplicates · n" beside Library Health, and a card's "Compare →" (Mac file page 44, frame F). */
+.pf-dups-btn { border-color: color-mix(in srgb, var(--warn, #b45309) 45%, transparent); color: var(--warn, #b45309);
+  background: color-mix(in srgb, var(--warn, #b45309) 9%, transparent); gap: 6px; }
+.pf-dups-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--warn, #b45309); color: #fff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-dup-compare { all: unset; cursor: pointer; color: var(--accent, #2563eb); font-size: 11px; }
+.pf-dup-compare:hover, .pf-dup-compare:focus-visible { text-decoration: underline; }
+.pf-hg-list li.is-focus { background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent); border-radius: 6px; padding-inline: 6px; }
