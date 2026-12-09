@@ -41,7 +41,35 @@ enum SampleShop {
         return settings.merging(["mode": .string(mode)]) { _, new in new }
     }
 
-    static func book(now: Date = Date(), mode: String? = nil) -> [String: JSONValue] {
+    /// The sample's job and customer names in Arabic. A sample shop opened
+    /// in Arabic read «ورشة تجريبية» over English jobs ("Planter"), Dev Hub,
+    /// Dec 9. Written in the language the app is in when the sample opens.
+    static let arabicNames: [String: String] = [
+        "Drone arm set": "طقم ذراع طائرة مسيّرة", "Cable clips": "مشابك كابلات",
+        "Aligner trays": "قوالب تقويم أسنان", "Phone stand": "حامل جوال",
+        "Terrain tiles": "بلاطات تضاريس", "Enclosure lid": "غطاء صندوق",
+        "Bracket v3": "حامل تثبيت v3", "Trophy bases": "قواعد كؤوس",
+        "Prototype housing": "غلاف نموذج أولي", "Planter": "أصيص نباتات",
+        "Gear housing": "غلاف تروس", "Crown models": "نماذج تيجان أسنان",
+        "Dice tower": "برج نرد",
+        "Acme Robotics": "أكمي للروبوتات", "Northside Dental": "عيادة نورث سايد للأسنان",
+        "Maya Chen": "مايا تشن", "Tabletop Guild": "نادي ألعاب الطاولة", "Omar Haddad": "عمر حداد",
+    ]
+
+    static func book(now: Date = Date(), mode: String? = nil,
+                     language: String = L10n.engineLanguage) -> [String: JSONValue] {
+        let arabic = language == "ar"
+        func named(_ s: String) -> String { arabic ? (arabicNames[s] ?? s) : s }
+        /// A customer in Arabic: the resolved `name` the app shows first, and
+        /// `nameAr`, beside the English `nameEn` the desk keeps.
+        func localised(_ clients: [JSONValue]) -> [JSONValue] {
+            guard arabic else { return clients }
+            return clients.map { v in
+                guard case .object(var c) = v, case .string(let en)? = c["nameEn"], let ar = arabicNames[en] else { return v }
+                c["name"] = .string(ar); c["nameAr"] = .string(ar)
+                return .object(c)
+            }
+        }
         let cal = Calendar(identifier: .gregorian)
         let f = DateFormatter()
         f.calendar = cal; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
@@ -51,8 +79,8 @@ enum SampleShop {
                    placed: Int, due: Int?, price: Double, paid: Double, material: String, qty: Int,
                    machine: (String, String)? = nil, extra: [String: JSONValue] = [:]) -> JSONValue {
             var o: [String: JSONValue] = [
-                "id": .string(id), "status": .string(status), "project": .string(project),
-                "client": .string(client), "clientId": .string(clientId), "date": day(placed),
+                "id": .string(id), "status": .string(status), "project": .string(named(project)),
+                "client": .string(named(client)), "clientId": .string(clientId), "date": day(placed),
                 "price": .number(price), "paidAmount": .number(paid), "material": .string(material),
                 "parts": .array([.object(["qty": .number(Double(qty))])]), "priority": .bool(false),
                 "rev": .number(1),
@@ -154,14 +182,14 @@ enum SampleShop {
                                  "deferUntilHours": .null,
                                  "deferUntilAt": .string(StoreWriter.iso(now.addingTimeInterval(3 * 86_400)))]),
             ]),
-            "clients": .array([
+            "clients": .array(localised([
                 .object(["id": .string("C-1"), "nameEn": .string("Acme Robotics"), "phone": .string("+15555550101"), "rev": .number(1),
                          "plugins": .object([lamhaId: .object(["city": .string("Riyadh")])])]),
                 .object(["id": .string("C-2"), "nameEn": .string("Northside Dental"), "email": .string("lab@example.com"), "rev": .number(1)]),
                 .object(["id": .string("C-3"), "nameEn": .string("Maya Chen"), "phone": .string("+15555550142"), "rev": .number(1)]),
                 .object(["id": .string("C-4"), "nameEn": .string("Tabletop Guild"), "rev": .number(1)]),
                 .object(["id": .string("C-5"), "nameEn": .string("Omar Haddad"), "rev": .number(1)]),
-            ]),
+            ])),
             "printLog": .array([
                 order("S-1041", "printing", "Drone arm set", "Acme Robotics", "C-1", placed: -3, due: 1, price: 180, paid: 90, material: "PETG", qty: 4, machine: x1c),
                 order("S-1042", "printing", "Cable clips", "Tabletop Guild", "C-4", placed: -2, due: 2, price: 45, paid: 0, material: "PLA", qty: 40, machine: mk4),

@@ -87,11 +87,8 @@ struct CataloguePicture: View {
     let dataURI: String
     let side: CGFloat
 
-    private var image: UIImage? {
-        guard let comma = dataURI.firstIndex(of: ","), dataURI.hasPrefix("data:image/"),
-              let data = Data(base64Encoded: String(dataURI[dataURI.index(after: comma)...])) else { return nil }
-        return UIImage(data: data)
-    }
+    /// Decoded once (`ThumbnailCache`), never on every render.
+    private var image: UIImage? { ThumbnailCache.image(dataURI: dataURI) }
 
     var body: some View {
         ZStack {
