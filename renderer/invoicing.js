@@ -24,7 +24,14 @@ function hasMainNumbers() {
   return typeof window !== 'undefined' && !!(window.hubAPI && typeof window.hubAPI.numbers === 'function');
 }
 async function numbersFromMain(req) {
-  const r = await window.hubAPI.numbers(req);
+  let r = await window.hubAPI.numbers(req);
+  // A book not yet on disk (a fresh install, before this window's first save lands): main refuses to
+  // write a book it cannot read (store_unreadable). The window's own copy is saved first, then asked
+  // once more, so the first job or split on a new computer is numbered, never refused (#3178 E2E).
+  if (r && r.ok === false && r.error === 'store_unreadable' && typeof flushSave === 'function') {
+    await flushSave();
+    r = await window.hubAPI.numbers(req);
+  }
   if (!r || !r.ok) throw new Error((r && r.error) || 'numbers_failed');
   for (const k of NUMBER_COUNTERS) if (r.counters && r.counters[k] !== undefined) settings[k] = r.counters[k];
   return r;

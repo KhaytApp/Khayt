@@ -134,3 +134,23 @@ test('re-check: ensure unmarks a pendingNumber job it numbers; a restored quote 
     assert.equal(y.disk().settings.invNumNext, 900);
   } finally { y.done(); }
 });
+
+test('#3178 E2E: a book not yet on disk is saved from the window, then the number asked again (a fresh install)', async () => {
+  // Main refuses a book it cannot read: no settings on disk yet.
+  const fresh = world({});
+  try {
+    const { registerInvoiceNumbers } = require('../lib/main/invoice-numbers.js');
+    let handler = null;
+    registerInvoiceNumbers({ ipcMain: { handle: (_n, fn) => { handler = fn; } }, updateStoreOnDisk: fresh.io.updateStoreOnDisk });
+    const first = await handler(null, { op: 'invoices', count: 2 });
+    assert.equal(first.ok, false);
+    assert.equal(first.error, 'store_unreadable');
+    // The window's save lands; the same ask now numbers.
+    fs.writeFileSync(fresh.io.dataFilePath(), JSON.stringify({ settings: { invNumNext: 1, invNumYear: YEAR }, printLog: [] }));
+    const again = await handler(null, { op: 'invoices', count: 2 });
+    assert.equal(again.ok, true);
+    assert.equal(again.numbers.length, 2);
+  } finally { fresh.done(); }
+  const src = read('renderer/invoicing.js');
+  assert.match(src, /r\.error === 'store_unreadable' && typeof flushSave === 'function'\) \{\s*await flushSave\(\);\s*r = await window\.hubAPI\.numbers\(req\);/);
+});
