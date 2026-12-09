@@ -933,7 +933,9 @@ function exportAccountingCSV() {
   // void, money after a void as the customer's credit, refunds of it, and a carry onto this job with
   // its later adjustment), so every job balances and Customer Credit / A/R net to what the book says.
   printLog.filter(o => KhaytOrderStatus.isFinished(o)).forEach(o => {
-    const profile = KhaytTax.profileFromSettings(settings);
+    // The job's own tax, as its invoice was issued (lib/tax.js profileForOrder, #3120): today's split
+    // booked 1000 + 15% as 1200 of receivable after a move to 20%, while 1150 is owed.
+    const profile = KhaytTax.profileForOrder(o, settings);
     for (const r of KhaytJournalRows.journalRowsFor(o, {
       orders: printLog, settings, clients, currency: rowCur(o), today: localDateStr(),
       docText: escapeHtml, jobRef,
@@ -1692,8 +1694,14 @@ function applyPortalResponse(order, items, pubToken, opts) {
 function recordPortalDepositFrom(items, pubToken, order) {
   if (typeof KhaytPortalOwner === 'undefined' || !KhaytPortalOwner.recordPortalPayment) return;
   const out = KhaytPortalOwner.recordPortalPayment(items, pubToken, order,
-    { today: localDateStr(), settings, clients });
+    // overpaidWrites: this app keeps money received above the bill as owed back (order.overpaid).
+    { today: localDateStr(), settings, clients, orders: printLog, overpaidWrites: true });
   if (out.outcome === 'none' || out.outcome === 'already') return;
+  if (out.outcome === 'currency_mismatch') {
+    // Nothing recorded, the payment left for the owner to sort out; said once, not on every look.
+    if (!out.repeat) { saveAll(); toast(t('pay.currency_mismatch', { paid: out.paidIn, job: out.currency || '?' }), 'warning', 15000); }
+    return;
+  }
   // In the job's own currency: the portal asked for the job's own figures.
   const code = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
     ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
@@ -1701,6 +1709,8 @@ function recordPortalDepositFrom(items, pubToken, order) {
   if (out.outcome === 'recorded') {
     runPaymentEffects(order, out.effects.filter((e) => e.type !== 'toast_saved'));
     if ((out.notices || []).some((n) => n && n.type === 'paid_after_void')) toast(t('inv.paid_after_void'), 'warning', 12000);
+    // More came in than the bill: the rest is owed back to the customer (lib/order-payment.js overpaid).
+    if (out.overpaid > 0) toast(t('pay.overpaid', { amount: fmtMoneyIn(out.overpaid, code) }), 'warning', 12000);
     // Undo for the one case the rule cannot see: the same deposit typed in by
     // hand more than a few days apart. The note stays, marked undone, so no
     // later check records it again.
@@ -1708,13 +1718,20 @@ function recordPortalDepositFrom(items, pubToken, order) {
       undo: () => {
         const back = KhaytPortalOwner.undoPortalPayment(order, out.key,
           { settings, clients, orders: printLog, now: new Date().toISOString() });
-        if (!back.ok) return;
+        if (!back.ok) {
+          if (back.refused === 'already_refunded') toast(t('pay.undo_refunded'), 'error', 9000);
+          return;
+        }
         saveAll();
         if (typeof renderLogs === 'function') renderLogs();
         if (typeof renderKanban === 'function') renderKanban();
         toast(t('cloud.portal_deposit_undone', { amount }), 'info', 5000);
       },
     });
+  } else if (out.outcome === 'overpaid') {
+    // A confirmed second payment on a job that owed nothing: all of it is owed back.
+    runPaymentEffects(order, out.effects);
+    toast(t('pay.overpaid', { amount }), 'warning', 12000);
   } else {
     saveAll();
     const key = out.outcome === 'matched' ? 'cloud.portal_deposit_matched'

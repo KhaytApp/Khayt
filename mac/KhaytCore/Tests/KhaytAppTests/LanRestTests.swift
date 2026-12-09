@@ -82,6 +82,29 @@ struct LanRestTests {
         #expect(owner.status == 200)
     }
 
+    @Test("a token never records a payment, marks a quote shared, ships or marks shipped (beta.45 review)")
+    func tokenCannotDoManagerActions() async throws {
+        let bench = try await Bench(rest: true)
+        defer { bench.stop() }
+        // A job-creating automation token: orders:write, the scope these routes used to ask for.
+        let token = Self.withToken(bench, scopes: ["orders:read", "orders:write"])
+        let before = bench.book.value
+        for action in ["payment", "shared", "ship", "shipped"] {
+            for prefix in ["/v1", "/api"] {
+                let reply = try await bench.send("POST", "\(prefix)/orders/ORD-1/\(action)",
+                                                 body: Self.json(#"{"amount":100,"method":"cash"}"#),
+                                                 headers: Self.bearer(token))
+                #expect(reply.status == 403, Comment(rawValue: "\(prefix) \(action): \(reply.status) \(reply.text)"))
+                #expect(reply.text.contains("insufficient_scope") && reply.text.contains("orders:manage"),
+                        Comment(rawValue: "\(prefix) \(action): \(reply.text)"))
+            }
+        }
+        #expect(bench.book.value == before, "nothing written")
+        // The same token still creates a job.
+        let made = try await bench.send("POST", "/api/orders", body: Self.json(#"{"project":"X"}"#), headers: Self.bearer(token))
+        #expect(made.status == 200 || made.status == 201, Comment(rawValue: made.text))
+    }
+
     @Test("a token opens only its scopes, and never a route outside the scope model")
     func scopes() async throws {
         let bench = try await Bench(rest: true)

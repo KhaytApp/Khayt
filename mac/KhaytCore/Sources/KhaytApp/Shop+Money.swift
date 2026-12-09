@@ -660,6 +660,9 @@ extension Shop {
             // the difference between "this needs you when you have a moment"
             // and "this has failed".
             (words.callIt("mac.sync_retrying"), "exclamationmark.icloud", .attention)
+        case .needsSignIn:
+            // Not "trying again": nothing is, until the shop signs in.
+            (words.callIt("mac.sync_sign_in"), "person.crop.circle.badge.exclamationmark", .attention)
         }
     }
 
@@ -961,7 +964,10 @@ extension Shop {
             let done = try await engine.recordPayment(
                 order: order, amount: amount, method: method,
                 paidAt: Self.localDay(paidAt), today: Self.localDay(), settings: settings,
-                orders: Self.rows(root, "printLog"))
+                orders: Self.rows(root, "printLog"),
+                // Typed by hand in the Record payment sheet: above what is
+                // owed is refused, never silently kept as overpaid (#3055).
+                refuseOverCap: true, clients: Self.rows(root, "clients"))
             // Refused by the rule: nothing is written, and the shop is told why.
             try Self.throwIfRefused(done, words: self.words, settings: settings)
 
@@ -1062,9 +1068,11 @@ extension Shop {
     func editJob(_ id: Order.ID, fields: [String: JSONValue], nonBusiness: Bool? = nil) async -> Bool {
         guard permitted("orders", "edit") else { return false }
         return await writeToOneOrder(id, named: words.callIt("mac.edit_job"), as: .person("orders", "edit")) { order, engine, root in
-            OneOrderEdit(order: try await Self.jobEdited(order, fields: fields, nonBusiness: nonBusiness,
-                                                         settings: Self.settings(root), engine: engine,
-                                                         now: Date(), editId: Self.uid("edit")))
+            let owes = Flag()
+            let out = try await Self.jobEdited(order, fields: fields, nonBusiness: nonBusiness,
+                                               settings: Self.settings(root), engine: engine,
+                                               now: Date(), editId: Self.uid("edit"), republish: owes)
+            return OneOrderEdit(order: out, republish: owes.on)
         }
     }
 
@@ -1075,13 +1083,16 @@ extension Shop {
     /// write path finds no change, stamps nothing and syncs nothing.
     static func jobEdited(_ order: JSONValue, fields: [String: JSONValue], nonBusiness: Bool?,
                           settings: [String: JSONValue], engine: KhaytEngine,
-                          now: Date, editId: String) async throws -> JSONValue {
+                          now: Date, editId: String, republish: Flag? = nil) async throws -> JSONValue {
         var out = order
         if !fields.isEmpty {
             // The shop's settings, so a typed price caps the payment at the
             // new price plus its tax and paid/partial is read from that gross.
-            out = try await engine.editJob(order: out, fields: fields, settings: settings,
-                                           now: now, editId: editId).order
+            let edited = try await engine.editJob(order: out, fields: fields, settings: settings,
+                                                  now: now, editId: editId)
+            out = edited.order
+            // Price, discount or shipping moved: the page and its `due` follow (#85).
+            if edited.republish == true { republish?.on = true }
         }
         if let nonBusiness { out = try await engine.setNonBusiness(out, on: nonBusiness) }
         return out
@@ -1300,6 +1311,15 @@ extension Shop {
     /// A payment the rule refused, as the refusal the write path shows: the
     /// rule's own words (`refusedKey`, with the floor as `{amount}` when it
     /// gives one), else a plain "not recorded". Nothing is written.
+    /// The currency a refusal names its figures in: the one the rule worked
+    /// the job in (`orderCurrency`, its customer's when the job has none),
+    /// else the job's own, else the shop's.
+    static func refusalCurrency(_ done: PaymentRecorded, settings: [String: JSONValue]) -> String {
+        if let c = done.currency, !c.isEmpty { return c }
+        if let c = asObject(done.order).flatMap({ plainString($0["currency"]) }), !c.isEmpty { return c }
+        return shopCurrencyOf(settings)
+    }
+
     static func throwIfRefused(_ done: PaymentRecorded, words: Words,
                                settings: [String: JSONValue]) throws {
         guard let code = done.refused else { return }
@@ -1307,6 +1327,27 @@ extension Shop {
         if let floor = done.floor {
             params["amount"] = .string(Money.text(floor, shopCurrencyOf(settings)))
             params["floor"] = .number(floor)
+        }
+        if let cap = done.cap {
+            // In the job's currency, at its minor digits (#3142 review): the cap
+            // is what this job is billed, and a dinar job's 10.345 read 10.35.
+            let currency = Self.refusalCurrency(done, settings: settings)
+            // EXACTLY (#3147 review): a yen cap of 211.6 said as 212 is a
+            // figure Save refuses again.
+            params["cap"] = .string(Money.text(cap, currency,
+                                               digits: CurrencyDigits.exactPlaces(cap, minor: CurrencyDigits.minor(currency))))
+        }
+        // A price cut below what was paid (`paid_above_bill`, #3138): the
+        // sentence names {paid}, {bill} and {excess}. In the JOB's currency, at
+        // its minor digits: lib/order-payment.js `minorDigitsOf` (the job's
+        // currency, else the shop's, through `KhaytCurrencies.minorDigits`), so
+        // a dinar job reads 0.345, not 0.35.
+        if done.paid != nil || done.bill != nil || done.excess != nil {
+            let currency = Self.refusalCurrency(done, settings: settings)
+            let digits = CurrencyDigits.minor(currency)
+            for (name, value) in [("paid", done.paid), ("bill", done.bill), ("excess", done.excess)] {
+                if let value { params[name] = .string(Money.text(value, currency, digits: digits)) }
+            }
         }
         let fallback = words.callIt("mac.payment_refused")
         let sentence = done.refusedKey.map { key -> String in
@@ -1665,12 +1706,17 @@ extension Shop {
     /// plan with rows marked collected (`lib/order-payment.js` says why), and
     /// the sentence tells the shop to untick them first.
     func clearPayment(_ id: Order.ID) async {
-        let wrote = await writeToOneOrder(id, named: words.callIt("mac.clear_payment"), as: .person("invoicing", "edit")) { order, engine, _ in
-            let out = try await engine.clearPayment(order: order)
+        let wrote = await writeToOneOrder(id, named: words.callIt("mac.clear_payment"), as: .person("invoicing", "edit")) { order, engine, root in
+            // The book: a kept excess that was carried to another job is never deleted (#3097 review).
+            let out = try await engine.clearPayment(order: order, orders: Self.rows(root, "printLog"))
             // A voided or credited invoice (#2981 read): what was paid there
             // is owed back, so clearing it would erase that debt.
             if out.refused == "voided" {
                 throw MoveRefused(sentence: self.words.callIt("pay.clear_voided"))
+            }
+            // Part of what the job kept above its bill as owed back was refunded or carried (#3097).
+            if out.refused == "owed_back_moved" {
+                throw MoveRefused(sentence: self.words.callIt("pay.clear_owed_back_moved"))
             }
             if out.refused != nil {
                 throw MoveRefused(sentence: self.words.callIt("pay.clear_plan_first"))
@@ -1705,6 +1751,7 @@ extension Shop {
         }
 
         var undo: [ChangedRecord] = []
+        var republish = false
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
@@ -1712,6 +1759,7 @@ extension Shop {
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
                 undo = []  // the book moved and this runs again: one entry, not two
+                republish = false
                 let orders = Self.rows(root, "printLog")
                 guard let target = orders.first(where: { Self.recordId($0) == id }) else {
                     throw MoveRefused(sentence: self.words.callIt("mac.move_gone"))
@@ -1721,6 +1769,11 @@ extension Shop {
                 let actor = self.actor(for: gate)
                 let edit = try await change(target, engine, root)
                 Self.write(&root, "printLog", changed: [edit.order], before: orders, into: &undo)
+                // The rule asked, OR what the job is billed moved: every sheet
+                // that writes one job (Job, Order details, Recalculate…)
+                // republishes the way the desktop's editor does (#3067 review 1).
+                republish = !undo.isEmpty
+                    && (edit.republish || Self.moneyOf(target) != Self.moneyOf(edit.order))
                 // The shared rules ask for this and it is the app's to write. A
                 // handover that reached the book but not the log would be the
                 // one status change a shop most often has to explain later,
@@ -1734,6 +1787,8 @@ extension Shop {
             // check record the payment all over again.
             if undoable { registerMoveUndo(undo, named: actionName) }
             await load(source)
+            // The rule's `republish_portal`, honoured once the write has landed.
+            if republish { await republishPortalIfPublished(id) }
             return true
         } catch let refusal as MoveRefused {
             moveProblem = refusal.sentence
@@ -1748,7 +1803,34 @@ extension Shop {
     struct OneOrderEdit {
         let order: JSONValue
         var activity: String? = nil
+        /// The rule's `republish_portal`: the customer's page (and the `due`
+        /// the cloud matches payments against) must be put up again (#85).
+        var republish = false
     }
+
+    /// What a job is billed, as the desktop's order editor compares it before
+    /// and after a save (`renderer/order-flows.js` moneyOf): price, discount,
+    /// shipping, extra lines, gift card, currency. A change republishes the
+    /// customer's page, whose `due` is built from these.
+    nonisolated static func moneyOf(_ order: JSONValue) -> [JSONValue] {
+        guard case .object(let o) = order else { return [] }
+        func orNull(_ v: JSONValue?) -> JSONValue { v ?? .null }
+        // `o.giftCardDiscount || 0` and `o.currency || null`: falsy reads as the default.
+        let gift: JSONValue = {
+            switch o["giftCardDiscount"] {
+            case .number(let n)? where n != 0: return .number(n)
+            case .string(let s)? where !s.isEmpty: return .string(s)
+            default: return .number(0)
+            }
+        }()
+        let currency: JSONValue = { if case .string(let s)? = o["currency"], !s.isEmpty { return .string(s) }; return .null }()
+        return [orNull(o["price"]), orNull(o["discountPct"]), orNull(o["shippingCost"]),
+                orNull(o["extraLines"]), gift, currency]
+    }
+
+    /// A flag a static rule sets for its caller. A write closure reruns when
+    /// the book moves, so the caller resets it on each pass.
+    final class Flag: @unchecked Sendable { var on = false }
 
     // MARK: - Money an old defect took off the book
 
@@ -1908,7 +1990,7 @@ extension Shop {
     func cashDue(_ id: Order.ID) async -> KhaytEngine.CashDue? {
         guard let engine,
               let raw = orderRows.first(where: { Self.recordId($0) == id }) else { return nil }
-        return try? await engine.cashDue(order: raw, settings: settingsDict, orders: orderRows)
+        return try? await engine.cashDue(order: raw, settings: settingsDict, orders: orderRows, clients: clientRows)
     }
 
     func owedOn(_ id: Order.ID) async -> Double? {

@@ -28,12 +28,34 @@ enum Invoice {
     /// parts — without opening a book to get one.
     static func html(for job: Order, shop: Shop, proforma: Bool = false,
                      milestone: Milestone? = nil) async -> InvoiceDocument? {
+        guard let engine = shop.engine,
+              let paper = await ingredients(for: job, shop: shop, proforma: proforma, milestone: milestone)
+        else { return nil }
+        return await document(paper, engine: engine, words: shop.words)
+    }
+
+    /// The paper `html` draws, gathered from the shop.
+    ///
+    /// AN ISSUED INVOICE IS DRAWN AS ISSUED (#3120): the tax profile, the VAT
+    /// number and the seller's name and address stamped on the job when its
+    /// number was given (`order.invoiceTax`), laid over today's settings
+    /// (`InvoiceTaxStamp.issuedSettings`, natively) — so a reprint after the
+    /// shop changed its rate, its mode, its VAT number or its name says what
+    /// the customer's copy says. Every ingredient below (the split, the rate,
+    /// the seller block, and in `document` the ZATCA readiness and QR and the
+    /// summary) reads those settings. A proforma is not issued, and a job with
+    /// no usable stamp (issued before stamps, or synced garbage) draws live.
+    static func ingredients(for job: Order, shop: Shop, proforma: Bool = false,
+                            milestone: Milestone? = nil) async -> Ingredients? {
         guard let engine = shop.engine else { return nil }
-        // The tax split, by the shop's own rule. A shop with no tax
-        // registration has nothing to split: the whole price is what it keeps,
-        // and the document prints no tax line.
-        let money = await shop.taxSplit(job.price)
         let row = shop.orderRow(job.id) ?? .object([:])
+        let live = shop.settingsDict
+        let issued = proforma ? nil : InvoiceTaxStamp.issuedSettings(order: row, settings: live)
+        let drawn = issued ?? live
+        // The tax split, by the rule the invoice is drawn with. A shop with no
+        // tax registration has nothing to split: the whole price is what it
+        // keeps, and the document prints no tax line.
+        let money = await shop.taxSplit(job.price, settings: drawn)
         // THE MOMENT, not the day. ZATCA's tag 3 is the invoice's date AND
         // time; this passed `job.date`, "2026-07-02", where Khayt passes the
         // order's `timestamp`. The order's own stamp when it has one, its day
@@ -43,24 +65,30 @@ enum Invoice {
         if case .object(let fields) = row, let ts = Shop.plainString(fields["timestamp"]), !ts.isEmpty {
             stamp = ts
         }
-        let paper = Ingredients(
+        // An issued invoice's seller is the stamp's, and only the stamp's: a
+        // stamp with no seller name gives "", never today's name — the
+        // desktop then refuses the ZATCA QR (no seller), and a QR or
+        // readiness check carrying a name the invoice was not issued under
+        // would say something the customer's copy does not.
+        let sellerName = issued == nil ? shop.shopName
+            : (await Shop.shopName(from: drawn, engine: engine, language: shop.words.language) ?? "")
+        return Ingredients(
             row: row,
-            settings: shop.settingsDict,
+            settings: drawn,
             clients: shop.clientRows,
             orders: shop.orderRows,
             currencies: currencyTable(shop),
             language: shop.words.language,
-            sellerName: shop.shopName,
-            sellerAddress: shop.shopAddress,
-            sellerFields: shop.shopDocumentFields,
+            sellerName: sellerName,
+            sellerAddress: ShopFields.value("addr", drawn),
+            sellerFields: ShopFields.document(drawn),
             price: job.price,
             subtotal: money?.subtotal ?? job.price,
             taxTotal: money?.taxTotal ?? 0,
-            vatRate: await shop.taxPercent(),
+            vatRate: await shop.taxPercent(settings: drawn),
             timestamp: stamp,
             proforma: proforma,
             milestone: proforma ? milestone : nil)
-        return await document(paper, engine: engine, words: shop.words)
     }
 
     /// What the document is built from.
@@ -100,6 +128,36 @@ enum Invoice {
         var milestone: Milestone? = nil
     }
 
+    /// The job card's "Shop keeps" and tax lines (OrderInspector, JobPage).
+    struct CardMoney: Equatable, Sendable {
+        let split: TaxSplit
+        /// The tax's name and its whole rule (the hover), from the settings
+        /// the job's invoice was issued with; nil for an unstamped job, which
+        /// reads the shop's own (`shop.taxName`, `shop.taxSummary`).
+        var taxName: String? = nil
+        var taxSummary: String? = nil
+    }
+
+    /// The card's money: the split, name and rule the invoice was ISSUED with
+    /// when the job carries a usable stamp (#3120), so the card, a reprint and
+    /// what is owed (`figures.due`, which the shared money rules already read
+    /// stamp-first) never disagree after the shop changes its rate. Today's
+    /// otherwise, as before. An issued tax with no positive rate (an
+    /// unregistered shop's job) gives none, as an unregistered shop does:
+    /// inventing a zero-rate line would imply a registration there was not.
+    /// The stamp is read natively; only the trimmed tax settings cross
+    /// (`taxProfile`'s `ruleSettings`), never the logo.
+    static func cardSplit(for job: Order, shop: Shop) async -> CardMoney? {
+        guard let row = shop.orderRow(job.id),
+              let issued = InvoiceTaxStamp.issuedSettings(order: row, settings: shop.settingsDict) else {
+            return await shop.taxSplit(job.price).map { CardMoney(split: $0) }
+        }
+        guard let split = await shop.taxSplit(job.price, settings: issued) else { return nil }
+        return CardMoney(split: split,
+                         taxName: await shop.nameTax(.object(issued)),
+                         taxSummary: await shop.describeTax(.object(issued)))
+    }
+
     /// The document itself.
     static func document(_ paper: Ingredients, engine: KhaytEngine,
                          words: Words) async -> InvoiceDocument? {
@@ -127,14 +185,14 @@ enum Invoice {
             } else if case .refused(let why)? = riyals {
                 qrProblem = words.zatcaRefusal(why)
             } else if case .amounts(let total, let vat)? = riyals,
-                let payload = try? await engine.zatcaPayload(
+                let tag = await zatcaQrTag(
+                engine: engine,
                 sellerName: paper.sellerName,
                 vatNumber: Shop.plainString(paper.settings["vat"]) ?? "",
                 timestamp: paper.timestamp,
                 total: Self.amount(total),
-                vatAmount: Self.amount(vat)),
-                let image = qrImage(payload) {
-                qrSvg = "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
+                vatAmount: Self.amount(vat)) {
+                qrSvg = tag
             } else {
                 qrProblem = words.callIt("inv.qr_failed")
             }
@@ -177,6 +235,17 @@ enum Invoice {
     /// Two decimals, the way an invoice states money.
     static func amount(_ n: Double) -> String {
         String(format: "%.2f", n.isFinite ? n : 0)
+    }
+
+    /// The ZATCA Phase 1 QR as the paper's `<img>`: the shared TLV payload
+    /// (`zatcaPayload`) drawn by CoreImage. One place for the invoice and the
+    /// credit note (#3132). Nil when either step fails.
+    static func zatcaQrTag(engine: KhaytEngine, sellerName: String, vatNumber: String, timestamp: String,
+                           total: String, vatAmount: String) async -> String? {
+        guard let payload = try? await engine.zatcaPayload(sellerName: sellerName, vatNumber: vatNumber,
+                                                           timestamp: timestamp, total: total, vatAmount: vatAmount),
+              let image = qrImage(payload) else { return nil }
+        return "<img src=\"\(image)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
     }
 
     /// The QR itself, as a data URL.

@@ -386,5 +386,85 @@
 			<string>%d Änderungen warten auf den Mac</string>
 		</dict>
 	</dict>
+	<key>pair.sample.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung auf diesem iPhone wurde nicht zugestellt. Melde dich zuerst in den Einstellungen ab, um den Beispielshop zu öffnen.</string>
+			<key>other</key>
+			<string>%d Änderungen auf diesem iPhone wurden nicht zugestellt. Melde dich zuerst in den Einstellungen ab, um den Beispielshop zu öffnen.</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.delete_n</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Ersetzen und 1 Änderung löschen</string>
+			<key>other</key>
+			<string>Ersetzen und %d Änderungen löschen</string>
+		</dict>
+	</dict>
+	<key>cloud.adopt.unsent</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung auf diesem iPhone wurde nicht zugestellt. Das Ersetzen des Shops löscht sie.</string>
+			<key>other</key>
+			<string>%d Änderungen auf diesem iPhone wurden nicht zugestellt. Das Ersetzen des Shops löscht sie.</string>
+		</dict>
+	</dict>
+	<key>expense.waiting_check</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Ausgabe wartet auf die Prüfung durch den Mac</string>
+			<key>other</key>
+			<string>%d Ausgaben warten auf die Prüfung durch den Mac</string>
+		</dict>
+	</dict>
+	<key>sync.pending</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>1 Änderung auf diesem iPhone wartet auf den Mac.</string>
+			<key>other</key>
+			<string>%d Änderungen auf diesem iPhone warten auf den Mac.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

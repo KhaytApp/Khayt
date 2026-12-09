@@ -1,1 +1,0 @@
-- **Bambu Lab H2D names its Bambu Studio preset.** The H2D profile now names "Bambu Lab H2D 0.4 nozzle", like the other Bambu printers.

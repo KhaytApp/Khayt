@@ -323,8 +323,23 @@ function openMilestoneInvoices(orderId) {
           });
         });
         wrap.querySelectorAll('[data-mi-del]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            order.milestoneInvoices.splice(+btn.dataset['mi-del'] ?? +btn.getAttribute('data-mi-del'), 1);
+          btn.addEventListener('click', async () => {
+            const i = +btn.getAttribute('data-mi-del');
+            const m = order.milestoneInvoices[i];
+            if (!m) return;
+            // ASKED FIRST, as the phone and the Mac ask (#3096 Milestones.removal; lib/payment-reminder.js
+            // milestoneRemoval): "Remove “X”?" — and for a part whose proforma went out, a warning that
+            // names the day, with Cancel the default. It removed on the click, unasked.
+            const verdict = KhaytPaymentReminder.milestoneRemoval(m);
+            const name = m.label || '—';
+            const day = verdict.warn ? (typeof formatPrintDate === 'function' ? formatPrintDate(verdict.warn) : verdict.warn) : '';
+            const ok = await confirmModal(verdict.warn ? t('ms.remove_warn', { day }) : '', {
+              title: t('ms.remove_q', { name }), okText: t('ms.remove_confirm'), danger: true, focusCancel: !!verdict.warn,
+            });
+            if (!ok) return;
+            const at = order.milestoneInvoices.indexOf(m);
+            if (at < 0) return;
+            order.milestoneInvoices.splice(at, 1);
             saveAll(); refresh();
           });
         });

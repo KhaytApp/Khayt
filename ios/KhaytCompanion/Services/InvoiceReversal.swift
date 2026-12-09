@@ -100,7 +100,7 @@ extension BookWriter {
     @discardableResult
     func voidInvoice(orderId: String, reason: String, logWaste: Bool, engine: KhaytEngine,
                      wasteNote: String, refused: String, now: Date = Date()) async throws -> Reversed? {
-        try await reverse(orderId) { order in
+        try await reverse(orderId) { order, _ in
             let out = try await engine.voidInvoice(order, reason: reason, now: now, logWaste: logWaste,
                                                    wasteId: Self.lanId("W", now: now), today: Self.localDay(now),
                                                    wasteNote: wasteNote)
@@ -128,10 +128,10 @@ extension BookWriter {
     /// against the job as it is now (after the Mac's copy came down), so a
     /// typed 40 is never silently issued as 30, nor issued twice.
     func issueCreditNote(orderId: String, amount: Double, reason: String, engine: KhaytEngine,
-                         nothingLeft: String, seenRoom: Double? = nil,
+                         nothingLeft: String, seenRoom: Double? = nil, language: String = "en",
                          now: Date = Date()) async throws -> (note: JSONValue?, written: Reversed?) {
         var issued: JSONValue?
-        let written = try await reverse(orderId) { order in
+        let written = try await reverse(orderId) { order, store in
             if case .object(let o) = order {
                 if let v = o["voidedAt"], v != .null { throw CreditChanged.voided }
                 guard InvoiceReversalState.hasInvoice(o) else { throw CreditChanged.noInvoice }
@@ -140,11 +140,72 @@ extension BookWriter {
                 let room = try await engine.creditRoom(order)
                 if abs(room - seenRoom) > 0.005 { throw CreditChanged.room(room) }
             }
+            // Numbered as the desktop and the Mac number it (#3075, #3086):
+            // the next CN-{year}-{seq4} past every number in the book. The
+            // shop's counter is read from settings but not written there:
+            // settings are the Mac's on this phone (a pull replaces them
+            // whole, nothing here writes under them), so the number lives on
+            // the note itself, which syncs, and the next allocation, here or
+            // on the Mac, moves past it. Two shared numbers are found and the
+            // unprinted one renumbered (`renumberCreditNote`).
+            var counter: [String: JSONValue] = [:]
+            if case .object(let s)? = store["settings"] {
+                for k in ["cnNumNext", "cnNumYear"] { if let v = s[k] { counter[k] = v } }
+            }
+            var orders: [JSONValue] = []
+            if case .array(let rows)? = store["printLog"] { orders = rows }
+            // AS ISSUED (#2977, #3119): what the paper says about whom and
+            // what, and the seller and VAT of the invoice it reverses, kept on
+            // the note so a reprint is this paper; and what it reverses split
+            // in the invoice's own tax (`issuedSettings`), stamped on the note.
+            var live: [String: JSONValue] = [:]
+            if case .object(let st)? = store["settings"] { live = st }
+            let context = await BookReader.creditNoteContext(store: store, row: order, engine: engine, language: language)
+            // The tax is worked out only from settings that are the shop's
+            // (`lib/invoice-document.js invoiceTaxOf`'s rule): from none, or
+            // from the numbering counters alone, a note would be stamped at
+            // 0% for good. Such a note is issued unstamped, as before. A
+            // bridge failure refuses the note rather than leave it unstamped.
+            // An invoice STAMPED at issue carries its own tax: that is used
+            // whatever today's settings are (lost ones included). Only an
+            // unstamped invoice reads today's, and only real ones.
+            var tax: TaxProfile?
+            if let context, context.fromStamp || BookReader.settingsLoaded(live) {
+                tax = try await engine.taxProfile(settings: context.settings)
+            }
+            // A note issued without a tax keeps no seller VAT number or
+            // address: its paper is the total alone, and stays so.
+            let snapshot = context?.snapshot(withSeller: tax != nil)
+            let zatca = live["enableZatca"] == .bool(true)
             let out = try await engine.creditNote(order, amount: amount, reason: reason, now: now,
-                                                  id: Self.creditNoteId(now))
+                                                  id: Self.creditNoteId(now), issued: snapshot,
+                                                  settings: live, language: language, counter: counter,
+                                                  year: Self.bookYear(now), book: orders, tax: tax,
+                                                  stampInvoice: true)
             guard out.ok else { throw ReversalRefused(sentence: nothingLeft) }
-            issued = out.note
-            return (out.order, nil)
+            // Whether the paper was issued with its ZATCA QR, kept on the
+            // snapshot, so a reprint follows the paper given and not today's
+            // switch (`zatcaQr`, "1" or "0"). Only from the shop's own
+            // settings: with them lost, the switch is unknown, and a "0" would
+            // keep the QR off this note for good (#3137 review). Unmarked, its
+            // reprint follows the shop's switch, as a note from before the mark.
+            var written = out.order
+            var note = out.note
+            if snapshot != nil, BookReader.settingsLoaded(live),
+               case .object(var job) = out.order, case .array(var list)? = job["creditNotes"],
+               case .object(var made)? = list.last, case .object(var kept)? = made["issued"] {
+                kept["zatcaQr"] = .string(zatca && tax != nil ? "1" : "0")
+                made["issued"] = .object(kept)
+                list[list.count - 1] = .object(made)
+                job["creditNotes"] = .array(list)
+                written = .object(job)
+                note = .object(made)
+            }
+            issued = note
+            // An invoice issued before stamps was stamped in the same call
+            // (`stampInvoice`), with the tax this note was worked out in, so
+            // every later note and what is owed read one tax.
+            return (written, nil)
         }
         return (issued, written)
     }
@@ -186,6 +247,10 @@ extension BookWriter {
     }
 
 
+    /// The book's year for a note issued now: the shop's day, as every
+    /// other date the phone writes.
+    nonisolated static func bookYear(_ now: Date = Date()) -> Int { Int(BookWriter.localDay(now).prefix(4)) ?? 1970 }
+
     /// `'CN-' + Date.now().toString(36)`, the id the desktop and the Mac give a note.
     nonisolated static func creditNoteId(_ now: Date = Date()) -> String {
         "CN-" + String(Int(now.timeIntervalSince1970 * 1000), radix: 36)
@@ -197,14 +262,14 @@ extension BookWriter {
     /// `setOrderStatus`), otherwise worked out again.
     @discardableResult
     private func reverse(_ orderId: String,
-                         _ change: (JSONValue) async throws -> (order: JSONValue, waste: JSONValue?)) async throws -> Reversed? {
+                         _ change: (JSONValue, [String: JSONValue]) async throws -> (order: JSONValue, waste: JSONValue?)) async throws -> Reversed? {
         struct Moved: Error {}
         for _ in 0..<5 {
             let store = try book.read()
             guard case .array(var rows)? = store["printLog"],
                   let at = rows.firstIndex(where: { if case .object(let o) = $0, o["id"] == .string(orderId) { return true }; return false })
             else { throw Refusal.noSuchOrder }
-            let (changed, waste) = try await change(rows[at])
+            let (changed, waste) = try await change(rows[at], store)
             guard case .object(var job) = changed, changed != rows[at] else { return nil }
             StoreWriter.stamp(&job)
             let before = rows[at]
@@ -259,37 +324,156 @@ extension BookReader {
               case .array(let notes)? = order["creditNotes"],
               let note = notes.first(where: { if case .object(let n) = $0, n["id"] == .string(noteId) { return true }; return false })
         else { return .refused(.missing) }
-        var settings: [String: JSONValue] = [:]
-        if case .object(let st)? = store["settings"] { settings = st }
         let engine = try sharedEngine()
-        var invoiceNumber = Self.text(order["jobNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? orderId
-        if (try? await engine.invoiceNumberOwed(order: row, settings: settings)) == false,
-           let n = try? await engine.documentNumber(order: row, settings: settings) {
-            invoiceNumber = n
-        }
-        let code = Self.text(order["currency"]).flatMap { $0.isEmpty ? nil : $0 }
-            ?? Self.text(settings["currency"]) ?? ""
-        let symbol = ((try? await engine.currencies()) ?? [:])[code]?.symbol ?? code
-        var name = Self.text(order["client"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        var sub = ""
-        if let cid = Self.text(order["clientId"]), case .array(let clients)? = store["clients"],
-           case .object(let client)? = clients.first(where: { if case .object(let c) = $0, c["id"] == .string(cid) { return true }; return false }) {
-            if name.isEmpty { name = Self.text(client["name"]) ?? "" }
-            sub = [Self.text(client["phone"]), Self.text(client["email"])].compactMap { $0 }.filter { !$0.isEmpty }
-                .joined(separator: " · ")
-        }
-        if name.isEmpty {
-            name = (try? await engine.translations(language: language))?["inv.walk_in"] ?? L10n.tr("reversal.walk_in")
-        }
-        let jobRef = Self.text(order["jobNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? orderId
-        guard let doc = try? await engine.creditNoteHtml(
-            order: row, note: note, settings: settings, language: language,
-            shopName: await Self.shopName(settings, engine: engine, language: language),
-            currencySymbol: symbol, invoiceNumber: invoiceNumber, jobRef: jobRef,
-            clientName: name, clientSub: sub, today: Self.noteDay(note)) else {
+        guard let c = await Self.creditNoteContext(store: store, row: row, engine: engine, language: language) else {
             return .refused(.failed)
         }
-        return .paper(doc, filename: Self.invoiceFilename(number: "CN-" + jobRef, project: Self.text(order["project"])))
+        // The seller the note KEPT at issue, else the invoice's as issued.
+        var kept: [String: JSONValue] = [:]
+        var hasSnapshot = false
+        if case .object(let n) = note, case .object(let k)? = n["issued"] { kept = k; hasSnapshot = true }
+        let seller = Self.text(kept["shopName"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.shopName
+        let vatNumber = Self.text(kept["vatNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? c.vatNumber
+        // Whether the note was issued with its ZATCA QR (`zatcaQr`): a
+        // reprint follows the paper given, not today's switch; a note from
+        // before the mark follows today's.
+        var qrSettings = c.settings
+        if kept["zatcaQr"] == .string("1") { qrSettings["enableZatca"] = .bool(true) }
+        // What the paper says is worked out by the shared rule in the one
+        // call that draws it (`facts`): stamped as lib reads a stamp, so a
+        // note without one prints as it was given (the total alone, no VAT
+        // number, no QR), and its QR, Phase 1, refused like the invoice's
+        // when a tag cannot be filled.
+        let ask = CreditNoteFactsAsk(sellerName: seller, vatNumber: vatNumber, qrSettings: qrSettings,
+                                     noQr: kept["zatcaQr"] == .string("0"))
+        guard var doc = try? await engine.creditNoteHtml(
+            order: row, note: note, settings: c.settings, language: language,
+            shopName: c.shopName, currencySymbol: c.symbol, invoiceNumber: c.invoiceNumber, jobRef: c.jobRef,
+            clientName: hasSnapshot ? c.clientName : c.legacyClientName, clientSub: c.clientSub, today: Self.noteDay(note),
+            tax: c.tax, vatNumber: c.vatNumber, shopAddress: c.shopAddress, facts: ask) else {
+            return .refused(.failed)
+        }
+        if doc.html.contains(CreditNotePrint.qrMarker) {
+            var image = ""
+            if let f = doc.creditNote?.qr.fields,
+               let payload = try? await engine.zatcaPayload(sellerName: f.sellerName, vatNumber: f.vatNumber,
+                                                           timestamp: f.timestamp, total: f.total, vatAmount: f.vatAmount),
+               let png = Self.qrImage(payload) {
+                image = "<img src=\"\(png)\" width=\"120\" height=\"120\" alt=\"ZATCA\">"
+            } else {
+                // The code could not be drawn: said where it goes, as the invoice says it.
+                let words = (try? await engine.translations(language: language)) ?? [:]
+                func esc(_ t: String) -> String {
+                    t.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+                        .replacingOccurrences(of: ">", with: "&gt;")
+                }
+                image = "<div style=\"font-size:11px;color:#b91c1c;padding:18px 8px;line-height:1.5;\"><strong>"
+                    + esc(words["inv.qr_not_compliant"] ?? "inv.qr_not_compliant") + "</strong><br>"
+                    + esc(words["inv.qr_failed"] ?? "inv.qr_failed") + "</div>"
+            }
+            doc = InvoiceDocument(html: doc.html.replacingOccurrences(of: CreditNotePrint.qrMarker, with: image),
+                                  arabicNumerals: doc.arabicNumerals, selector: doc.selector)
+        }
+        // The note's own number names the file; CN-<job> only for a note from
+        // before numbers (as `creditNoteNumber` prints it).
+        var printed: String?
+        if case .object(let n) = note { printed = Self.text(n["number"]).flatMap { $0.isEmpty ? nil : $0 } }
+        let number = printed ?? "CN-" + c.jobRef
+        return .paper(doc, filename: Self.invoiceFilename(number: number, project: Self.text(order["project"])))
+    }
+
+    /// What a credit note says about whom and what, and the invoice it
+    /// reverses AS ISSUED (the Mac's `CreditNoteContext`, plus #3119's seller
+    /// and tax): what it is printed with, and — on the day it is issued —
+    /// what is frozen onto it (`snapshot`, `note.issued`).
+    struct CreditNoteContext: Sendable {
+        var symbol: String, invoiceNumber: String, jobRef: String
+        var clientName: String, clientSub: String, project: String, shopName: String
+        /// The invoice's VAT number and seller address, as issued.
+        var vatNumber: String, shopAddress: String
+        /// The settings the invoice is drawn with (`issuedSettings`), and its tax.
+        var settings: [String: JSONValue]
+        var tax: TaxProfile?
+        /// The invoice carries a usable stamp of its own (`invoiceTax`).
+        var fromStamp: Bool
+        /// The customer as the phone printed a note with no snapshot before
+        /// #3137 (the job's `client` text, else the linked client's `name`,
+        /// else walk-in), so such a note reprints as it was given.
+        var legacyClientName: String
+
+        /// `note.issued` as the desktop writes it, less what the shared rule
+        /// adds itself (title, second language, invoice date). Plain text:
+        /// the rule escapes a snapshot's when it prints it. `withSeller`:
+        /// the VAT number and address too, for a note issued in a tax.
+        func snapshot(withSeller: Bool) -> [String: String] {
+            var s = ["clientName": clientName, "clientSub": clientSub, "invoiceNumber": invoiceNumber,
+                     "jobRef": jobRef, "currencySymbol": symbol, "project": project, "shopName": shopName]
+            if withSeller { s["vatNumber"] = vatNumber; s["shopAddress"] = shopAddress }
+            return s.filter { !$0.value.isEmpty }
+        }
+    }
+
+    nonisolated static func creditNoteContext(store: [String: JSONValue], row: JSONValue, engine: KhaytEngine,
+                                              language: String) async -> CreditNoteContext? {
+        guard case .object(let order) = row else { return nil }
+        var live: [String: JSONValue] = [:]
+        if case .object(let st)? = store["settings"] { live = st }
+        let stamp = InvoiceTaxStamp.issuedSettings(order: row, settings: live)
+        let issued = stamp ?? live
+        let orderId = text(order["id"]) ?? ""
+        let jobRef = text(order["jobNumber"]).flatMap { $0.isEmpty ? nil : $0 } ?? orderId
+        var invoiceNumber = jobRef
+        if (try? await engine.invoiceNumberOwed(order: row, settings: live)) == false,
+           let n = try? await engine.documentNumber(order: row, settings: live) {
+            invoiceNumber = n
+        }
+        let code = text(order["currency"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(live["currency"]) ?? ""
+        let symbol = ((try? await engine.currencies()) ?? [:])[code]?.symbol ?? code
+        // The customer, as the invoice names them and as the desktop and the
+        // Mac freeze it (`Shop.creditNoteClientName`): the linked client's
+        // name in the shop's language, else the job's project, else walk-in.
+        // It syncs on the note, so every app reprints this one.
+        var linked = ""
+        var sub = ""
+        var legacy = text(order["client"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let cid = text(order["clientId"]), case .array(let clients)? = store["clients"],
+           case .object(let client)? = clients.first(where: { if case .object(let c) = $0, c["id"] == .string(cid) { return true }; return false }) {
+            let en = (text(client["nameEn"]).flatMap { $0.isEmpty ? nil : $0 } ?? text(client["name"]) ?? "").trimmingCharacters(in: .whitespaces)
+            let ar = (text(client["nameAr"]) ?? "").trimmingCharacters(in: .whitespaces)
+            linked = language == "ar" ? (ar.isEmpty ? en : ar) : (en.isEmpty ? ar : en)
+            if legacy.isEmpty { legacy = text(client["name"]) ?? "" }
+            sub = [text(client["phone"]), text(client["email"])].compactMap { $0 }.filter { !$0.isEmpty }
+                .joined(separator: " · ")
+        }
+        let project = (text(order["project"]) ?? "").trimmingCharacters(in: .whitespaces)
+        var name = linked.isEmpty ? project : linked
+        let walkIn = (try? await engine.translations(language: language))?["inv.walk_in"] ?? L10n.tr("reversal.walk_in")
+        if name.isEmpty { name = walkIn }
+        if legacy.isEmpty { legacy = walkIn }
+        let read = (try? await engine.shopText("addr", settings: issued, language: language)) ?? ""
+        let address = read.isEmpty ? ShopFields.value("addr", issued) : read
+        return CreditNoteContext(
+            symbol: symbol, invoiceNumber: invoiceNumber, jobRef: jobRef, clientName: name, clientSub: sub,
+            project: text(order["project"]) ?? "",
+            shopName: await shopName(issued, engine: engine, language: language),
+            vatNumber: (text(issued["vat"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+            shopAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
+            settings: issued, tax: try? await engine.taxProfile(settings: issued),
+            fromStamp: stamp != nil, legacyClientName: legacy)
+    }
+
+    /// Settings that are the shop's (`lib/invoice-document.js invoiceTaxOf`'s
+    /// rule): not absent, not the numbering counters alone, and not settings
+    /// the app saw LOST (`settingsLostAt`, #3135) — a tax from those would be
+    /// 0% for good. Then a note is issued unstamped and the invoice is held
+    /// (`invoiceTaxHeld`, by the lib's `stampInvoiceTax`), drawn live until
+    /// its first note with real settings stamps it.
+    nonisolated static func settingsLoaded(_ settings: [String: JSONValue]) -> Bool {
+        if let lost = settings["settingsLostAt"], lost != .null, lost != .bool(false), lost != .string(""), lost != .number(0) {
+            return false
+        }
+        let counters: Set<String> = ["invNumNext", "invNumYear", "quoteNumNext", "quoteNumYear", "cnNumNext", "cnNumYear"]
+        return settings.keys.contains { !counters.contains($0) }
     }
 
     /// The day the note was issued, in the shop's day — never today's: a
@@ -358,7 +542,7 @@ extension KhaytAPIClient {
             try await withTheMac { book, engine in
                 let out = try await BookWriter(book: book).issueCreditNote(orderId: orderId, amount: amount, reason: reason,
                                                                            engine: engine, nothingLeft: L10n.tr("reversal.credit.nothing_left"),
-                                                                           seenRoom: seenRoom)
+                                                                           seenRoom: seenRoom, language: L10n.contentLanguage)
                 note = out.note
                 return out.written
             }
@@ -443,7 +627,60 @@ extension KhaytAPIClient {
 
     func creditNotePaper(orderId: String, noteId: String) async -> InvoiceBuild {
         guard let reader, holdsBookOnDisk else { return .refused(.missing) }
+        // A note carried by a split has no number of its own yet: it takes
+        // one at its first print (`CreditNotes.ensure`, #3086).
+        try? await numberCarriedCreditNote(orderId: orderId, noteId: noteId)
         return (try? await reader.creditNotePaper(orderId: orderId, noteId: noteId, language: L10n.contentLanguage))
             ?? .refused(.failed)
+    }
+
+    /// A carried note (a split's share, with no number) numbered at its first
+    /// print, in the same write as the job, by the shared rule.
+    func numberCarriedCreditNote(orderId: String, noteId: String, now: Date = Date()) async throws {
+        guard let book, mayReverseInvoices(settings) else { return }
+        for _ in 0..<5 {
+            let store = try book.read()
+            guard case .array(var rows)? = store["printLog"],
+                  let at = rows.firstIndex(where: { if case .object(let o) = $0, o["id"] == .string(orderId) { return true }; return false }),
+                  Self.creditNoteHasNoNumber(rows[at], noteId: noteId) else { return }
+            var counter: [String: JSONValue] = [:]
+            if case .object(let s)? = store["settings"] {
+                for k in ["cnNumNext", "cnNumYear"] { if let v = s[k] { counter[k] = v } }
+            }
+            // Native (KhaytCore `CreditNotes.ensure`, held to the lib by
+            // NativeCreditNumberTests): no engine hop.
+            let out = CreditNotes.ensure(order: rows[at], noteId: noteId, counter: counter,
+                                         year: BookWriter.bookYear(now), book: rows)
+            guard out.ok, case .object(var job) = out.order, out.order != rows[at] else { return }
+            StoreWriter.stamp(&job)
+            rows[at] = .object(job)
+            var next = store
+            next["printLog"] = .array(rows)
+            if try book.swap(from: store, to: next) { return }
+        }
+    }
+
+    nonisolated static func creditNoteHasNoNumber(_ order: JSONValue, noteId: String) -> Bool {
+        guard case .object(let o) = order, case .array(let notes)? = o["creditNotes"],
+              case .object(let n)? = notes.first(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false })
+        else { return false }
+        if case .string(let s)? = n["number"], !s.isEmpty { return false }
+        return true
+    }
+
+    /// The note has left the shop (shared as a PDF): stamped `sentAt`, once,
+    /// so it is never renumbered (#3075's rule: a printed or sent note keeps
+    /// its number; `renumberCreditNote` refuses it).
+    func markCreditNoteSent(orderId: String, noteId: String, now: Date = Date()) {
+        guard let book, mayReverseInvoices(settings) else { return }
+        try? book.updateRecord(collection: "printLog", id: orderId) { job in
+            guard case .array(var notes)? = job["creditNotes"],
+                  let at = notes.firstIndex(where: { if case .object(let x) = $0, x["id"] == .string(noteId) { return true }; return false }),
+                  case .object(var note) = notes[at], note["sentAt"] == nil || note["sentAt"] == .null else { return }
+            note["sentAt"] = .string(StoreWriter.iso(now))
+            notes[at] = .object(note)
+            job["creditNotes"] = .array(notes)
+        }
+        Task { await deliverPending() }
     }
 }

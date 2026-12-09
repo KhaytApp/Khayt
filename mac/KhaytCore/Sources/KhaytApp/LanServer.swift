@@ -135,6 +135,16 @@ final class LanServer {
         /// the book cannot be written, which the customer is told is OUR
         /// failure, not theirs.
         var record: (JSONValue) async throws -> Void = { _ in throw CocoaError(.fileWriteUnknown) }
+        /// A phone sent the owner PIN on a request (item 67): its address and
+        /// the app build its User-Agent named, for the owner's list.
+        var pinPhoneSeen: (@MainActor (_ address: String, _ build: String?) -> Void)? = nil
+        /// The date phones on the PIN must pair by number by, as the Shop
+        /// stamped it at start (#3106 review 3): never a live book read, so a
+        /// settings save or a sync between starts cannot move it.
+        var pinPhonesUntil: String? = nil
+        /// A signed request was answered from this address: a phone there has
+        /// paired by number, and leaves the list.
+        var signedPhoneSeen: (@MainActor (_ address: String) -> Void)? = nil
         /// The id an entry is minted with — the Node server's `uniqueLanId`.
         var mintId: () -> String = { LanServer.uniqueId("intake") }
         /// Random bytes for a session token, hex. Injectable for a test.
@@ -324,6 +334,9 @@ final class LanServer {
         /// An API token was presented, verified, and holds the scope this
         /// route needs (`LanServer+Rest`). Set by the server, never the wire.
         var tokenScoped = false
+        /// The verified token's own name (and id), for the audit actor when
+        /// `tokenScoped`. Set by the server, never the wire.
+        var tokenName: String? = nil
         /// A connector's file upload, judged and verified at its head
         /// (`LanServer+Connector`): the SHA-256 of the bytes actually spooled.
         /// Set by the server, never the wire.
@@ -373,6 +386,27 @@ final class LanServer {
     private var submits: [String: KhaytEngine.LanFailures] = [:]
     private var surveys: [String: KhaytEngine.LanFailures] = [:]
     private var estimates: [String: KhaytEngine.LanFailures] = [:]
+    /// A device id, FROM ONE ADDRESS, whose signature failed on a large body
+    /// after its head passed without one (LAN audit, Dec 6, item 5; review
+    /// HIGH-1): the large-upload head checks only that the id is enrolled, so
+    /// a sniffed id could send big bodies that fail only once read.
+    ///
+    /// Keyed by the id AND the full address (`headStrikeKey`), so a stranger
+    /// forging the owner's id strikes only their own address, never the
+    /// phone's. Counted only for a body over `maxBody`, which can reach the
+    /// full check only through a passed head, never for a bare request that
+    /// failed for want of headers. Cleared when that id from that address
+    /// verifies in full. Two in ten minutes and that pair's large heads are
+    /// answered 429 (`device-busy`). The phone does not retry it by itself:
+    /// it shows the refusal and the person tries again. What matters is that
+    /// it is never `device-auth`, which the phone reads as "pair again".
+    var headStrikes: [String: (count: Int, since: Date)] = [:]
+    nonisolated static let headStrikeLimit = 2
+    /// A random key drawn once per launch, signed under when a webhook has no
+    /// secret, so a refusal costs the same either way. Never accepted.
+    nonisolated static let launchKey: String = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+    nonisolated static func headStrikeKey(_ id: String, _ remote: String) -> String { id + "|" + remote }
+    nonisolated static let headStrikeWindow: TimeInterval = 600
     /// Wrong slicer API keys, by visitor — their own bucket, so a slicer with
     /// a stale key cannot lock the owner's phone out of the PIN.
     var slicerFailures: [String: KhaytEngine.LanFailures] = [:]
@@ -1276,6 +1310,13 @@ final class LanServer {
 
     func respond(to request: Request) async -> Response {
         var response = await route(request)
+        // ── PHONES STILL ON THE PIN (item 67) ──────────────────────────
+        //
+        // Every answer to a PIN-only phone says by when it must pair by
+        // number, success or refusal, during the grace and after it.
+        if PinPhoneGrace.isPinOnlyPhone(request.headers), pinPairingRetired, let until = pinPhonesUntil {
+            response.headers[PinPhoneGrace.header] = until
+        }
         // Set for every response, JSON included, whatever the route did.
         let security = (try? await host.engine.lanSecurityHeaders()) ?? [:]
         for (name, value) in security where response.headers[name] == nil { response.headers[name] = value }
@@ -1380,6 +1421,14 @@ final class LanServer {
             guard Self.hostIsLocal(request.headers["host"]) else {
                 return .json(421, #"{"error":"host-not-local"}"#)
             }
+            // ── PHONES PAIR BY NUMBER: THE PIN PATH IS RETIRED (item 48 B) ──
+            //
+            // Answered before the window, the PIN, or any count is looked at:
+            // the same 410 for a right PIN, a wrong one, none, or a locked-out
+            // address, so it says nothing about the PIN, and nothing is enrolled.
+            // test/fixtures/pin-pairing-retired-vectors.json, shared with the
+            // desktop and read by the phone.
+            if pinPairingRetired { return .json(410, Self.pinPairingRetiredBody) }
             guard host.pairing?.isOpen() == true else { return .json(403, LanPairingWindow.closedBody) }
             if let refused = await pinGate(request) { return refused }
             // Re-asked: another phone may have paired, or the clock run out,
@@ -2040,7 +2089,9 @@ final class LanServer {
             let escaped = (try? String(decoding: JSONEncoder().encode(error), as: UTF8.self)) ?? "\"Invalid request\""
             return .open(Int(outcome.status ?? 400), "{\"error\":\(escaped)}")
         }
-        do { try await host.record(entry) } catch {
+        do { try await host.record(entry) } catch is IntakeFull {
+            return .open(503, #"{"error":"The shop is not taking new requests right now. Please try again later."}"#)
+        } catch {
             return .open(500, #"{"error":"The shop could not record your request right now. Please try again shortly."}"#)
         }
         return .open(200, #"{"ok":true}"#)
@@ -2079,11 +2130,34 @@ final class LanServer {
         if probe.headers["x-khayt-pin"] != nil || LanDevices.isSigned(probe.headers) {
             return await pinGate(probe, headOnly: true).map(Self.openToAnyOrigin)
         }
-        if hasIntakeToken(probe) { return nil }
         let limits = try? await host.engine.lanIntakeLimits()
-        return hasSession(probe, now: host.now(), sessionMs: limits?.SESSION_MS ?? 14_400_000)
-            ? nil : .open(401, #"{"error":"Unauthorized"}"#)
+        guard hasIntakeToken(probe) || hasSession(probe, now: host.now(), sessionMs: limits?.SESSION_MS ?? 14_400_000) else {
+            return .open(401, #"{"error":"Unauthorized"}"#)
+        }
+        // The visitor's hourly allowance, LOOKED AT from the head and not
+        // spent (the route spends it): a visitor already at the limit is
+        // refused before 32 MB is read (LAN audit, Dec 6, item 5).
+        if estimatesSpent(probe, now: host.now()) { return .open(429, #"{"error":"Too many estimates — try again later"}"#) }
+        return nil
     }
+
+    /// `POST /api/devices` once phones pair by number: the shared fixture's body.
+    nonisolated static let pinPairingRetiredBody =
+        #"{"reason":"pin-pairing-retired","error":"This computer pairs phones by number only."}"#
+
+    /// Pairing a phone with the PIN is retired whenever pairing by number is
+    /// on for this server: one switch, so a developer who turns the code
+    /// path off gets the PIN path back rather than no way to pair at all.
+    /// A server with no code-pairing window wired cannot pair by number, so
+    /// it keeps the PIN path too.
+    var pinPairingRetired: Bool {
+        guard let window = host.phonePairing else { return false }
+        return window.enabledHere ?? LanConnectorPairing.phoneCodeEnabled
+    }
+
+    /// The date phones on the PIN must pair by number by: the Shop's stamp,
+    /// held for this server's life (#3106 review 3).
+    var pinPhonesUntil: String? { host.pinPhonesUntil }
 
     /// An owner route's refusal, readable by the intake page's origin like
     /// every other intake answer.
@@ -2099,10 +2173,72 @@ final class LanServer {
         return !provided.isEmpty && Self.constantTimeEqual(provided, host.intakeToken)
     }
 
+    /// The most intake sessions held at once.
+    nonisolated static let maxIntakeSessions = 500
+    /// The most intake sessions one visitor (`throttleKey`, its full on-link
+    /// address) holds at once. Loopback is exempt (see `grantSession`).
+    nonisolated static let maxSessionsPerVisitor = 20
+
+    /// The sessions with room made for one more from `ip` (see `grantSession`).
+    nonisolated static func makingRoom(_ sessions: [String: (created: Date, ip: String)], for ip: String,
+                                       onLink: [LanOnLink.Prefix] = LanOnLink.prefixes())
+        -> [String: (created: Date, ip: String)] {
+        var out = sessions
+        // Per visitor first: one address keeps at most `maxSessionsPerVisitor`,
+        // its own oldest going, so it cannot push everyone else's out.
+        //
+        // By its FULL on-link address (`throttleKey`), not its /64 (#3103
+        // re-check): every phone on the shop's Wi-Fi shares fe80::/64, so a
+        // /64 cap made all of them one visitor that one device could empty.
+        // Loopback has no per-visitor cap at all: a tunnel or proxy on this
+        // Mac brings every customer in from 127.0.0.1 or ::1, so it is not one
+        // visitor; only the global cap bounds it. The interfaces are read once
+        // (`onLink`), not once per stored session.
+        if !isLoopback(ip) {
+            let visitor = throttleKey(ip, onLink: onLink)
+            let mine = out.filter { throttleKey($0.value.ip, onLink: onLink) == visitor }
+            if mine.count >= maxSessionsPerVisitor,
+               let oldest = mine.min(by: { $0.value.created < $1.value.created })?.key {
+                out.removeValue(forKey: oldest)
+            }
+        }
+        // At the global cap, the oldest session of the /64 holding the most
+        // goes: a stranger minting addresses fills only its own prefix.
+        if out.count >= maxIntakeSessions {
+            let byVisitor = Dictionary(grouping: out, by: { guessKey($0.value.ip) })
+            if let biggest = byVisitor.max(by: { $0.value.count < $1.value.count })?.value,
+               let oldest = biggest.min(by: { $0.value.created < $1.value.created })?.key {
+                out.removeValue(forKey: oldest)
+            }
+        }
+        return out
+    }
+
+
+    /// The most intake-form requests waiting at once; past it the form is
+    /// refused (503) until the shop works through them (LAN audit, Dec 6).
+    nonisolated static let maxWaitingFromIntake = 500
+
+    /// Requests the intake form left in the waiting list and nobody has
+    /// taken yet (`lib/lan-intake.js`: `source: 'intake_form'`, `status: 'active'`).
+    nonisolated static func waitingFromIntake(_ list: [JSONValue]) -> Int {
+        list.reduce(0) { n, row in
+            guard case .object(let o) = row, o["source"] == .string("intake_form"), o["status"] == .string("active") else { return n }
+            return n + 1
+        }
+    }
+
+    /// The intake form is full: refused, nothing written.
+    struct IntakeFull: Error {}
+
     private func grantSession(ip: String, now: Date, sessionMs: Double) -> String {
         // Sessions only ever expired when their own token came back; sweep on
         // grant, as the Node server learned to.
         sessions = sessions.filter { now.timeIntervalSince($0.value.created) * 1000 <= sessionMs }
+        // Capped (LAN audit, Dec 6): a visitor rotating addresses could
+        // otherwise grow the map without bound inside one session lifetime.
+        // The oldest go first.
+        sessions = Self.makingRoom(sessions, for: ip)
         let token = host.token()
         sessions[token] = (created: now, ip: ip)
         return token
@@ -2341,6 +2477,25 @@ final class LanServer {
     /// `readRequest`, which asks the off switch and the session from the head
     /// before it reads (it did not, until the Oct 2026 review); a body under a
     /// megabyte is read first, as every route's is, and refused here.
+    /// The shop's own ceiling on estimates per visitor per hour.
+    func estimatesPerHour() -> Int {
+        var perHour = 12
+        if case .object(let settings)? = host.store()["settings"],
+           case .object(let lan)? = settings["lanApi"], case .object(let cfg)? = lan["intakeQuote"],
+           let typed = Shop.plainNumber(cfg["hourlyLimit"]), typed >= 1 {
+            // Clamped as a Double first: `Int(1e20)` traps, and this runs on a
+            // request anyone on the shop's Wi-Fi can make.
+            perHour = typed.isFinite ? Int(min(10_000, typed)) : 10_000
+        }
+        return perHour
+    }
+
+    /// This visitor has used its hourly allowance: looked at, not spent.
+    func estimatesSpent(_ request: Request, now: Date) -> Bool {
+        guard let rec = estimates[Self.throttleKey(request.remote)] else { return false }
+        return rec.resetAt > now.timeIntervalSince1970 * 1000 && rec.count >= Double(estimatesPerHour())
+    }
+
     private func estimate(_ request: Request, store: JSONValue) async -> Response {
         let engine = host.engine
         let now = host.now()
@@ -2356,15 +2511,7 @@ final class LanServer {
         guard owner || hasSession(request, now: now, sessionMs: limits?.SESSION_MS ?? 14_400_000) || hasIntakeToken(request) else {
             return .open(401, #"{"error":"Unauthorized"}"#)
         }
-        // The shop's own ceiling on estimates per visitor per hour.
-        var perHour = 12
-        if case .object(let settings)? = host.store()["settings"],
-           case .object(let lan)? = settings["lanApi"], case .object(let cfg)? = lan["intakeQuote"],
-           let typed = Shop.plainNumber(cfg["hourlyLimit"]), typed >= 1 {
-            // Clamped as a Double first: `Int(1e20)` traps, and this runs on a
-            // request anyone on the shop's Wi-Fi can make.
-            perHour = typed.isFinite ? Int(min(10_000, typed)) : 10_000
-        }
+        let perHour = estimatesPerHour()
         // The owner's own phone is not a visitor: its quotes do not spend a
         // customer's hourly allowance. The PIN lockout and `maxMeasuring`
         // still bound it.
@@ -2792,7 +2939,7 @@ final class LanServer {
     /// `lib/storefront-webhook.js`, the rule the Node server runs.
     private func storefrontHook(_ request: Request, source: String) async -> Response {
         let now = host.now()
-        let key = Self.throttleKey(request.remote) + ":wh:" + source
+        let key = Self.guessKey(request.remote) + ":wh:" + source
         let record = webhookFailures[key]
         // THE SIGNATURE IS JUDGED BEFORE THE LOCKOUT. A storefront or a carrier
         // reaches this Mac through a proxy or tunnel the shop runs, so every
@@ -2803,14 +2950,17 @@ final class LanServer {
         // passes whatever the lockout says; only a request that FAILS it is
         // throttled and counted.
         let lockedOut = (try? await host.engine.lanIsLockedOut(record, now: now)) == true
-        guard let secret = host.storefrontSecrets[source], !secret.isEmpty else {
-            if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
-            let name = source == "salla" ? "Salla" : "Zid"
-            return .json(403, #"{"error":"\#(name) webhook secret not configured in LAN settings"}"#)
-        }
+        // No secret set answers as a wrong signature, and is counted as one
+        // (LAN audit, Dec 6, item 6): before auth a stranger learns nothing
+        // of what this shop set up. Never an HMAC under an empty key.
+        let secret = host.storefrontSecrets[source] ?? ""
+        // Unset: an HMAC under this launch's own random key, then refused, so
+        // the time taken does not say whether a secret is set (review item 5).
+        let signingKey = secret.isEmpty ? Self.launchKey : secret
         let header = source == "salla" ? "x-salla-signature" : "x-zid-signature"
         let provided = request.headers[header] ?? ""
-        guard Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: secret)) else {
+        let signed = Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: signingKey))
+        guard signed, !secret.isEmpty else {
             if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) {
                 webhookFailures[key] = bumped
@@ -2872,7 +3022,7 @@ final class LanServer {
     /// `lib/carrier-webhook.js`.
     private func carrierHook(_ request: Request, carrier: String) async -> Response {
         let now = host.now()
-        let key = Self.throttleKey(request.remote) + ":wh:" + carrier
+        let key = Self.guessKey(request.remote) + ":wh:" + carrier
         let record = webhookFailures[key]
         // THE SIGNATURE IS JUDGED BEFORE THE LOCKOUT. A storefront or a carrier
         // reaches this Mac through a proxy or tunnel the shop runs, so every
@@ -2883,12 +3033,12 @@ final class LanServer {
         // passes whatever the lockout says; only a request that FAILS it is
         // throttled and counted.
         let lockedOut = (try? await host.engine.lanIsLockedOut(record, now: now)) == true
-        guard let secret = host.carrierSecrets[carrier], !secret.isEmpty else {
-            if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
-            return .json(403, #"{"error":"Carrier webhook secret not configured in Shipping settings"}"#)
-        }
+        // No secret set answers as a wrong signature (LAN audit, Dec 6, item 6).
+        let secret = host.carrierSecrets[carrier] ?? ""
+        let signingKey = secret.isEmpty ? Self.launchKey : secret
         let provided = request.headers["x-khayt-signature"] ?? request.headers["x-signature"] ?? ""
-        guard Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: secret)) else {
+        let signed = Self.constantTimeEqual(provided, Self.webhookSignature(request.body, secret: signingKey))
+        guard signed, !secret.isEmpty else {
             if lockedOut { return .json(429, #"{"error":"Too many attempts — try again in 1 minute"}"#) }
             if let bumped = try? await host.engine.lanBumpFailure(record, now: now) {
                 webhookFailures[key] = bumped
@@ -3210,7 +3360,7 @@ final class LanServer {
             } catch .closed {
                 return .json(403, LanConnectorPairing.closedBody)
             } catch .busy {
-                return .json(409, LanConnectorPairing.busyBody)
+                return .json(409, LanConnectorPairing.phoneBusyBody)
             } catch {
                 return .json(400, #"{"error":"commit"}"#)
             }
@@ -3308,11 +3458,30 @@ final class LanServer {
         }
         if let refused = connectorRefusal(request.headers, path: Self.routePath(request.path)) { return refused }
         if formPin == nil, LanDevices.isSigned(request.headers) {
+            if headOnly, let id = request.headers["x-khayt-device"],
+               let s = headStrikes[Self.headStrikeKey(id, request.remote)],
+               host.now().timeIntervalSince(s.since) < Self.headStrikeWindow, s.count >= Self.headStrikeLimit {
+                return .json(429, #"{"reason":"device-busy","error":"Too many failed uploads from here — try again later"}"#)
+            }
             let verdict = host.devices.verify(headers: request.headers, method: request.method,
                                               target: request.target.isEmpty ? request.path : request.target,
                                               body: request.body, pin: host.pin,
                                               now: host.now(), headOnly: headOnly)
             guard verdict == .pass else {
+                if !headOnly, request.body.count > Self.maxBody, verdict == .refused("device-auth", now: nil),
+                   let id = request.headers["x-khayt-device"], host.devices.rulesRecord(id) != nil {
+                    // An enrolled id whose signature is wrong on a body that
+                    // came in through a head check: a strike for that address.
+                    let now = host.now()
+                    let key = Self.headStrikeKey(id, request.remote)
+                    var s = headStrikes[key] ?? (0, now)
+                    if now.timeIntervalSince(s.since) >= Self.headStrikeWindow { s = (0, now) }
+                    s.count += 1
+                    headStrikes[key] = s
+                    if headStrikes.count > 1000 {
+                        headStrikes = headStrikes.filter { now.timeIntervalSince($0.value.since) < Self.headStrikeWindow }
+                    }
+                }
                 var refusal = Response.json(401, LanDevices.body(verdict))
                 // ── "YOU ARE SIGNED OUT" IS SIGNED ───────────────────────
                 //
@@ -3332,12 +3501,27 @@ final class LanServer {
                 }
                 return refusal
             }
+            // Verified in full: this id from this address has no strikes.
+            if !headOnly, let id = request.headers["x-khayt-device"] {
+                headStrikes.removeValue(forKey: Self.headStrikeKey(id, request.remote))
+            }
             // The key is good: now what this PHONE's role opens (C9). On a
             // large-upload HEAD the MAC was not checked (there is no body
             // yet), so a refusal is NOT signed: a sniffed device id must not
             // get answers signed for a nonce of its choosing (whole-server
             // audit MED-1, Dec 2). The route signs once the body verifies.
+            if !headOnly { let remote = request.remote; await MainActor.run { host.signedPhoneSeen?(remote) } }
             return await roleRefusal(request, sign: !headOnly)
+        }
+        // After the grace (item 67), a phone still sending the PIN is told to
+        // pair by number BEFORE the PIN is read or counted: the same 401
+        // whatever PIN it sent, and nothing added to any lockout.
+        if formPin == nil, pinPairingRetired,
+           case .refuse(let pairBy) = PinPhoneGrace.verdict(headers: request.headers, now: host.now(),
+                                                           until: pinPhonesUntil) {
+            var refused = Response.json(401, PinPhoneGrace.body(pairBy: pairBy))
+            refused.headers[PinPhoneGrace.header] = pairBy
+            return refused
         }
         let provided = (formPin ?? Self.pinProvided(request)).trimmingCharacters(in: .whitespaces)
         // Under the counter lock: see `lockCounters`.
@@ -3379,7 +3563,7 @@ final class LanServer {
                 sweepFailures(now: now)
                 return .json(401, #"{"error":"Unauthorized"}"#)
             }
-            failures.removeValue(forKey: key)
+            // A right PIN does NOT clear the count (see below).
             return nil
         }
         if (try? await host.engine.lanIsLockedOut(record, now: now)) == true {
@@ -3407,8 +3591,17 @@ final class LanServer {
             sweepFailures(now: now)
             return .json(401, #"{"error":"Unauthorized"}"#)
         }
-        failures.removeValue(forKey: key)
+        // A right PIN does NOT clear its /64's count (#3103 follow-up, Dev Hub
+        // Dec 7): the PIN is the lowest-entropy secret, and with guesses counted
+        // per /64 a genuine phone's right PIN on the same prefix would keep
+        // resetting a guesser's count. The count only expires; an owner who
+        // mistyped twice carries those two for a minute.
         throttleTrips = 0
+        if formPin == nil, PinPhoneGrace.isPinOnlyPhone(request.headers) {
+            let remote = request.remote
+            let build = PinPhoneGrace.build(fromUserAgent: request.headers["user-agent"])
+            await MainActor.run { host.pinPhoneSeen?(remote, build) }
+        }
         return nil
     }
 
@@ -3636,7 +3829,18 @@ final class LanServer {
     /// `throttleKey`. A phone owns its whole /64 of SLAAC addresses and can
     /// mint link-local ones, so on the PIN path a full address is not one
     /// guesser. The owner's own phones sign and never reach this count.
-    nonisolated static func pinThrottleKey(_ remote: String) -> String {
+    nonisolated static func pinThrottleKey(_ remote: String) -> String { guessKey(remote) }
+
+    /// The key every count of WRONG GUESSES at a secret is kept under — the
+    /// PIN, an API token, a webhook signature, the printer webhook's token,
+    /// the slicer key: the address, and for ANY IPv6 address its /64, on-link
+    /// included (LAN audit, Dec 6). A device owns its whole /64 and can mint
+    /// link-local addresses, so a full address let a guesser rotate into a
+    /// fresh budget. A genuine device never fails these, so sharing a /64
+    /// costs nobody anything. The connection cap and the intake budgets stay
+    /// on `throttleKey`, where a shared /64 would throttle the shop's own
+    /// phones together (Oct 2026); they have whole-server caps beside them.
+    nonisolated static func guessKey(_ remote: String) -> String {
         let bare = String(remote.split(separator: "%", maxSplits: 1).first ?? "")
         guard bare.contains(":"), let v6 = IPv6Address(bare) else { return bare }
         if let v4 = v6.asIPv4 { return "\(v4)" }
@@ -3813,6 +4017,9 @@ extension Shop {
 
     /// The address a phone is told, while the server is up.
     var lanURL: String? {
+        #if DEBUG
+        if let pretend = Self.pretendLanURL { return pretend }
+        #endif
         guard let server = lanServer, server.running, let running = lanRunning else { return nil }
         let host = running.bindLan ? (LanServer.lanIPv4() ?? "127.0.0.1") : "127.0.0.1"
         return "http://\(host):\(server.port)/"
@@ -3821,6 +4028,13 @@ extension Shop {
     /// What the snapshot runner shows instead of asking a server that is not
     /// running there (the website's screenshots). Nil in the app, always.
     nonisolated(unsafe) static var pretendSlicerAddresses: [String]?
+
+    #if DEBUG
+    /// The help screenshots' address for "Pair a phone" (`SnapshotHelp`):
+    /// a TEST-NET documentation address (RFC 5737), never a real one. DEBUG
+    /// only, and nil except while that one slot is photographed.
+    nonisolated(unsafe) static var pretendLanURL: String?
+    #endif
 
     /// The addresses a SLICER is given, best first, while the server is on
     /// the network: this Mac's Bonjour name (`Workshop-Mac.local`), which a
@@ -3850,6 +4064,9 @@ extension Shop {
     }
 
     func startLanServer() async {
+        // The date phones on the PIN must pair by number by (item 67): set
+        // once, never moved later, before the server answers anyone.
+        await stampPinPhonesUntil()
         // A restart (a settings save) keeps an open pairing window; a start
         // that fails, or comes up on loopback, closes it below.
         stopLanServer(keepPairing: true)
@@ -3868,6 +4085,9 @@ extension Shop {
         host.pairing = lanPairing
         host.connectorPairing = lanConnectorPairing
         host.phonePairing = lanPhonePairing
+        host.pinPhoneSeen = { [weak self] address, build in self?.notePinPhone(address, build: build) }
+        host.signedPhoneSeen = { [weak self] address in self?.forgetPinPhone(address) }
+        host.pinPhonesUntil = pinPhonesStamp
         // "Show prices in OrcaSlicer": this Mac's, beside "Pair a slicer".
         host.connectorPrices = { LanConnectorPairing.pricesOn }
         host.slicePriceContext = { [weak self] in self?.slicePriceContext ?? .object([:]) }
@@ -4473,6 +4693,7 @@ extension Shop {
         try await StoreWriter.updateOffMain(build) { root in
             var list: [JSONValue] = []
             if case .array(let had)? = root["waitingList"] { list = had }
+            if LanServer.waitingFromIntake(list) >= LanServer.maxWaitingFromIntake { throw LanServer.IntakeFull() }
             list.append(entry)
             root["waitingList"] = .array(list)
         }
@@ -4852,9 +5073,19 @@ extension Shop {
     ///
     /// `opened` is the pane's own `lanForm` of what it opened with, so the
     /// fields nobody touched are kept as the book holds them (`RoundTrip`).
+    /// The printer webhook token in the book, opened; nil when there is none
+    /// or it cannot be opened (#104).
+    func openPrinterWebhookToken() async -> String? {
+        let lan = SettingsReader(settings: SettingsReader(settings: settingsDict).object("lanApi"))
+        let sealed = lan.text("webhookToken")
+        guard !sealed.isEmpty, let opened = try? await Secrets.open(sealed, for: source), !opened.isEmpty else { return nil }
+        return opened
+    }
+
     func saveLanSettings(enabled: Bool, port: Int, pin typed: String, bindLan: Bool,
                          intakeQuote: [String: JSONValue]? = nil,
                          storefrontSecrets typedSecrets: [String: String] = [:],
+                         printerWebhookToken typedToken: String = "",
                          opened: [String: JSONValue]?) async {
         var lan = Self.lanForm(enabled: enabled, port: port, bindLan: bindLan, intakeQuote: intakeQuote)
         let trimmed = typed.trimmingCharacters(in: .whitespaces)
@@ -4870,6 +5101,18 @@ extension Shop {
                   let field = LanServer.storefrontSecretField[platform] else { continue }
             do { lan[field] = .string(try await Secrets.seal(secret, for: build)) }
             catch { settingsProblem = ErrorText.plain(error); return }
+        }
+        // The printer webhook token (#104): the same key the desktop writes,
+        // sealed. Blank keeps what is stored; a short one is never written.
+        let token = typedToken.trimmingCharacters(in: .whitespaces)
+        if !token.isEmpty {
+            guard token.count >= LanServer.webhookTokenMinimum else {
+                settingsProblem = words.callIt("mac.ph_too_short"); return
+            }
+            if let build = source.build {
+                do { lan["webhookToken"] = .string(try await Secrets.seal(token, for: build)) }
+                catch { settingsProblem = ErrorText.plain(error); return }
+            }
         }
         await saveSettings(["lanApi": .object(lan)], opened: opened.map { ["lanApi": .object($0)] })
         // NOW, not on the next tick. The publisher runs ninety seconds after

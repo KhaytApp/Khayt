@@ -1,1 +1,0 @@
-- Privacy: the Mac now tells phones not to keep a copy of the shop data it sends over the local network (the book, jobs, customers), so it is never cached on the phone's disk.

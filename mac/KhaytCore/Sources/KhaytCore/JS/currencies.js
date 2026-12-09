@@ -74,7 +74,28 @@
     return n < 0 ? -whole : whole;
   }
 
-  const api = { CURRENCIES, MINOR_DIGITS, minorDigits, toMinor };
+  /**
+   * A money figure as the app SHOWS it, in `code`: EXACTLY the minor units it is recorded and charged
+   * as (toMinor, the one rounding rule: half away from zero on the double, as Swift's `.rounded()`),
+   * written at the currency's own digits. No second rounding of its own (Dev Hub, Dec 6: the shown
+   * figure must equal the recorded one). The symbol on its side (U+0020 between); the digits plain
+   * (no grouping, a dot for the decimal, a leading minus, none on zero); the same in every language:
+   * Arabic-Indic digits are a document setting applied to the printed page, never here. Not a number
+   * shows zero. Shared so the Mac's Money.text is held to test/fixtures/money-format-vectors.json.
+   */
+  function formatMoney(amount, code) {
+    const c = String(code || 'SAR').toUpperCase();
+    const d = minorDigits(c);
+    const cur = CURRENCIES[c] || { symbol: c, pos: 'after' };
+    const minor = toMinor(amount, c);
+    const m = minor === null ? 0 : minor;
+    // From the integer itself: no float divides back into a figure.
+    const digits = String(Math.abs(m)).padStart(d + 1, '0');
+    const text = (m < 0 ? '-' : '') + (d > 0 ? digits.slice(0, -d) + '.' + digits.slice(-d) : digits);
+    return cur.pos === 'before' ? `${cur.symbol} ${text}` : `${text} ${cur.symbol}`;
+  }
+
+  const api = { CURRENCIES, MINOR_DIGITS, minorDigits, toMinor, formatMoney };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytCurrencies = api;
 

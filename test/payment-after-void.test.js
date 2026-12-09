@@ -79,7 +79,9 @@ test('1: a refused payment never marks a plan\'s instalment paid', () => {
 
 test('the desktop hosts: Tabby/Tamara and the portal pass received, and say the notice', () => {
   const r = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  assert.match(r('renderer/bnpl-watch.js'), /\{ today: localDateStr\(\), settings, received: true \}/);
+  // Tabby/Tamara record through lib/bnpl-confirm.js recordPaid (#3139), which passes received: true.
+  assert.match(r('renderer/bnpl-watch.js'), /KhaytBnplConfirm\.recordPaid\(order, live, localDateStr\(\),/);
+  assert.match(r('lib/bnpl-confirm.js'), /\{ today: today \|\| null, settings: c\.settings, clients: c\.clients, orders: c\.orders, received: true \}/);
   assert.match(r('renderer/bnpl-watch.js'), /n\.type === 'paid_after_void'\)\) toast\(t\('inv\.paid_after_void'\)/);
   assert.match(r('renderer/integrations.js'), /n\.type === 'paid_after_void'\)\) toast\(t\('inv\.paid_after_void'\)/);
   assert.match(r('lib/portal-owner.js'), /settings: c\.settings, orders: c\.orders, received: true \}/);
@@ -160,13 +162,14 @@ test('the desktop screens (Figma 220:151): job page line and actions, Orders fla
   assert.match(jp, /data-jp="pav-refund">\$\{escapeHtml\(t\('jp\.pav_refund'\)\)\}/);
   assert.match(jp, /if \(b\.dataset\.jp === 'pav-reinvoice'\) \{ openReinvoiceAfterVoid\(openId\); return; \}/);
   assert.match(jp, /global\.duplicateOrder\(id\);/, 'New invoice: a fresh job from the same customer and parts');
-  assert.match(jp, /OP\.recordRefundAfterVoid\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}, global\.printLog \|\| \[\], \{ settings: global\.settings \}\)/);
+  // recordRefund hands a voided or credited job to recordRefundAfterVoid (paidAfterVoid, as before).
+  assert.match(jp, /OP\.recordRefund\(o, \{ amount: v\('#pavAmount'\), at: v\('#pavDate'\), method: v\('#pavMethod'\) \}, global\.printLog \|\| \[\], \{ settings: global\.settings, clients: global\.clients, orders: global\.printLog \|\| \[\] \}\)/);
   assert.doesNotMatch(jp.slice(jp.indexOf('function openRefundAfterVoid'), jp.indexOf("document.addEventListener('click'", jp.indexOf('function openRefundAfterVoid'))), /hubAPI|fetch\(|refundPayment|bnpl/i, 'records only: no provider, no money moved');
   const logs = r('renderer/logs.js');
-  assert.match(logs, /if \(logPayFilter === 'after_void'\) \{ if \(!\(globalThis\.KhaytOrderPayment && KhaytOrderPayment\.owedBackOf\(log, printLog\) > 0\)\) return false; \}/);
+  assert.match(logs, /if \(logPayFilter === 'after_void'\) \{ if \(!\(globalThis\.KhaytOrderPayment && KhaytOrderPayment\.owedBackOf\(log, printLog, \{ settings, clients \}\) > 0\)\) return false; \}/);
   assert.match(logs, /class="pav-pill">\$\{escapeHtml\(t\('log\.paid_after_void'\)\)\}/);
   assert.match(r('renderer/index.html'), /<option value="after_void" data-i18n="log\.paid_after_void">/);
-  assert.match(r('renderer/analytics.js'), /const backRows = OP && OP\.owedBackOf \? printLog\.filter\(\(o\) => o && \(OP\.owedBackOf\(o, printLog\) > 0 \|\| OP\.carryExcessOf\(o, printLog\) > 0\)\) : \[\];/);
+  assert.match(r('renderer/analytics.js'), /const backRows = OP && OP\.owedBackOf \? printLog\.filter\(\(o\) => o && \(OP\.owedBackOf\(o, printLog, \{ settings, clients \}\) > 0 \|\| OP\.carryExcessOf\(o, printLog, \{ settings, clients \}\) > 0\)\) : \[\];/);
   for (const l of ['en', 'ar', 'de', 'es', 'fr', 'ja', 'pt-BR', 'tr', 'zh']) {
     const s = r(`renderer/locales/${l}.js`);
     for (const k of ['jp.pav_line', 'jp.pav_refund', 'jp.pav_new_invoice', 'jp.owed_back', 'log.paid_after_void', 'an.owed_back', 'pav.refund_note', 'pav.bad_amount']) assert.ok(s.includes(`"${k}"`), l + ' ' + k);

@@ -1,0 +1,600 @@
+{
+  "_about": "scripts/write-payment-log-vectors.js: #3108 phase 2, payments as dated facts. The Mac and iPhone ports book the same rows and months.",
+  "stories": [
+    {
+      "name": "partial payments across months: 400 on 10 Oct, the rest (to 1000) on 20 Nov",
+      "currency": "SAR",
+      "correctionDay": "2026-11-20",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1000,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 600,
+            "method": "cash"
+          }
+        ]
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Cash / Bank",
+          400,
+          0
+        ],
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          400
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          600,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          600
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 400,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 600,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 0
+        }
+      ]
+    },
+    {
+      "name": "cleared: 400 on 10 Oct, 1000 by 20 Nov, Clear payment on 8 Dec; October and November stay",
+      "currency": "SAR",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 600,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -1000,
+            "method": null,
+            "why": "cleared"
+          }
+        ]
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Cash / Bank",
+          400,
+          0
+        ],
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          400
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          600,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          600
+        ],
+        [
+          "2026-12-08",
+          "Payment cleared: J",
+          "Accounts Receivable",
+          1000,
+          0
+        ],
+        [
+          "2026-12-08",
+          "Payment cleared: J",
+          "Cash / Bank",
+          0,
+          1000
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 400,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 600,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 1000
+        }
+      ]
+    },
+    {
+      "name": "lowered: 1000 on 20 Nov, the sheet saves 700 (dated 20 Nov) on 8 Dec; the 300 comes off on 8 Dec",
+      "currency": "SAR",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 1000,
+        "paidAmount": 700,
+        "paymentLog": [
+          {
+            "at": "2026-11-20",
+            "amount": 1000,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -300,
+            "method": "cash",
+            "why": "lowered"
+          }
+        ]
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          1000,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          1000
+        ],
+        [
+          "2026-12-08",
+          "Payment lowered: J",
+          "Accounts Receivable",
+          300,
+          0
+        ],
+        [
+          "2026-12-08",
+          "Payment lowered: J",
+          "Cash / Bank",
+          0,
+          300
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 0,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 1000,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 300
+        }
+      ]
+    },
+    {
+      "name": "price cut below paid: 1000 on 20 Nov, price cut to 800 on 8 Dec, 200 kept as owed back that day",
+      "currency": "SAR",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 800,
+        "paidAmount": 800,
+        "paymentLog": [
+          {
+            "at": "2026-11-20",
+            "amount": 1000,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -200,
+            "method": "cash",
+            "why": "price_cut"
+          }
+        ]
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          1000,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          1000
+        ],
+        [
+          "2026-12-08",
+          "Payment lowered with the price: J",
+          "Accounts Receivable",
+          200,
+          0
+        ],
+        [
+          "2026-12-08",
+          "Payment lowered with the price: J",
+          "Cash / Bank",
+          0,
+          200
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 0,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 1000,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 200,
+          "paidOut": 200
+        }
+      ]
+    },
+    {
+      "name": "void after partial payments: 400 Oct, 1000 by Nov, voided 8 Dec; the payments keep their days",
+      "currency": "SAR",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 1000,
+        "paidAmount": 1000,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 600,
+            "method": "cash"
+          }
+        ]
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Cash / Bank",
+          400,
+          0
+        ],
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          400
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          600,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          600
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 400,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 600,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 0
+        }
+      ]
+    },
+    {
+      "name": "mismatch: a path that sets paidAmount without the log; the rule before (one row on paidAt)",
+      "currency": "SAR",
+      "correctionDay": "2026-11-20",
+      "job": {
+        "price": 1000,
+        "paidAmount": 900,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          }
+        ]
+      },
+      "logUsed": false,
+      "paymentRows": [
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          900,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          900
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 0,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 900,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 0
+        }
+      ]
+    },
+    {
+      "name": "KWD (3 digits): 5.125 on 10 Oct, 10.355 by 20 Nov, cleared 8 Dec",
+      "currency": "KWD",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 10.355,
+        "paidAmount": 0,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 5.125,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 5.23,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -10.355,
+            "method": null,
+            "why": "cleared"
+          }
+        ]
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Cash / Bank",
+          5.125,
+          0
+        ],
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          5.125
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          5.23,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          5.23
+        ],
+        [
+          "2026-12-08",
+          "Payment cleared: J",
+          "Accounts Receivable",
+          10.355,
+          0
+        ],
+        [
+          "2026-12-08",
+          "Payment cleared: J",
+          "Cash / Bank",
+          0,
+          10.355
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 5.125,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 5.23,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 10.355
+        }
+      ]
+    },
+    {
+      "name": "JPY (no minor unit): 300 on 10 Oct, 1000 by 20 Nov, lowered to 800 on 8 Dec",
+      "currency": "JPY",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 1000,
+        "paidAmount": 800,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 300,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 700,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -200,
+            "method": "cash",
+            "why": "lowered"
+          }
+        ]
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Cash / Bank",
+          300,
+          0
+        ],
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          300
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          700,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          700
+        ],
+        [
+          "2026-12-08",
+          "Payment lowered: J",
+          "Accounts Receivable",
+          200,
+          0
+        ],
+        [
+          "2026-12-08",
+          "Payment lowered: J",
+          "Cash / Bank",
+          0,
+          200
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 300,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 700,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 200
+        }
+      ]
+    }
+  ]
+}

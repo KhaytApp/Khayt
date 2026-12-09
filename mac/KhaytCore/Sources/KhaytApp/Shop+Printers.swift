@@ -10,6 +10,11 @@ extension Shop {
 
     /// Ask the network what is on it. Owner-initiated, time-boxed, never a timer.
     func findPrinters() async -> [KhaytEngine.FoundPrinter] {
+        #if DEBUG
+        // The help screenshots' made-up printer (`SnapshotHelp`): no scan, and
+        // nothing remembered on this computer.
+        if let made = Self.pretendFound { return made }
+        #endif
         guard let engine else { return [] }
         let found = await finder.find(engine: engine)
         // Remembered on this computer for a few days, so a printer that was
@@ -17,6 +22,12 @@ extension Shop {
         await rememberFound(found)
         return found
     }
+
+    #if DEBUG
+    /// What `findPrinters` answers instead of scanning, for the help
+    /// screenshot run only. Nil everywhere else; a debug build only.
+    static var pretendFound: [KhaytEngine.FoundPrinter]?
+    #endif
 
     // MARK: - A printer that changed address
 
@@ -970,7 +981,15 @@ extension Shop {
         guard let cam = input["webcam"] else { return out }
         if let engine,
            let clean = try? await engine.sanitizeWebcam(cam, printerApi: input["printerApi"] ?? .object([:])) {
-            out["webcam"] = clean
+            // Only the fields the sheet SENT: `sanitizeWebcam` fills in every
+            // field (a stream of "", timelapse, cloud relay), and passing those
+            // on would read as "the shop cleared them" — the shared rule then
+            // could not tell a stream the sheet never offered from one wiped.
+            if case .object(let sent) = cam, case .object(let all) = clean {
+                out["webcam"] = .object(all.filter { sent[$0.key] != nil })
+            } else {
+                out["webcam"] = clean
+            }
         } else {
             out.removeValue(forKey: "webcam")
         }
@@ -1361,9 +1380,12 @@ extension Shop {
     }
 
     /// A price split into what the shop keeps and what it is only holding for
-    /// the tax authority. Computed by `lib/tax.js`, not here.
-    func taxSplit(_ amount: Double) async -> TaxSplit? {
-        guard let engine, case .object(let dict) = settingsValue else { return nil }
+    /// the tax authority. Computed by `lib/tax.js`, not here. `settings`: the
+    /// ones to split by instead of the shop's — an issued invoice's
+    /// (`InvoiceTaxStamp.issuedSettings`, #3120); only the tax keys cross.
+    func taxSplit(_ amount: Double, settings: [String: JSONValue]? = nil) async -> TaxSplit? {
+        guard let engine, let dict = settings ?? { if case .object(let d) = settingsValue { return d } else { return nil } }()
+        else { return nil }
         guard let profile = try? await engine.taxProfile(settings: dict), profile.isRegistered else { return nil }
         return try? await engine.computeTax(amount, profile: profile)
     }

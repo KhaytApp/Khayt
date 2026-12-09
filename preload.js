@@ -1,6 +1,30 @@
 // Preload — bridges a tiny, safe API to the renderer.
 const { contextBridge, ipcRenderer } = require('electron');
 
+/**
+ * EVERY lan-* event main sends the window (#3078 review: five were held and nine still dropped an
+ * event sent before the window listened). test/lan-boot-restore-safety.test.js fails when main
+ * sends a lan-* channel that is not here.
+ */
+const LAN_EVENTS = {
+  onLanSpoolAdded: 'lan-spool-added',
+  onLanSpoolUpdated: 'lan-spool-updated',
+  onLanSpoolDeleted: 'lan-spool-deleted',
+  onLanWasteLogged: 'lan-waste-logged',
+  onLanMachineBedCleared: 'lan-machine-bed-cleared',
+  onLanExpenseAdded: 'lan-expense-added',
+  onLanOrderPhotoAdded: 'lan-order-photo-added',
+  onLanOrderUpdated: 'lan-order-updated',
+  onLanOrderCreated: 'lan-order-created',
+  onLanWaitingUpdated: 'lan-waiting-updated',
+  onLanSurveySubmitted: 'lan-survey-submitted',
+  onLanStartFailed: 'lan-start-failed',
+  onLanKanbanAdvanced: 'lan-kanban-advanced',
+  onLanIntakeSubmitted: 'lan-intake-submitted',
+  onLanBookUpdated: 'lan-book-updated',
+};
+let lanEventsOverflowed = false;
+
 // Tag the document with the host platform so themes can adapt their chrome —
 // e.g. only macOS (hiddenInset, traffic lights at 16,16) needs a drag strip;
 // Windows/Linux have a native frame and shouldn't reserve that space.
@@ -93,6 +117,9 @@ const hubAPI = {
   revealBackupsFolder:() => ipcRenderer.invoke('hub:reveal-backups-folder'),
   listBackups:        () => ipcRenderer.invoke('hub:list-backups'),
   restoreBackup:      (backupPath) => ipcRenderer.invoke('hub:restore-backup', backupPath),
+  backupSummary:      (backupPath) => ipcRenderer.invoke('hub:backup-summary', backupPath),
+  restorePointSummary: (filename) => ipcRenderer.invoke('hub:restore-point-summary', filename),
+  restoreSnapshot:    (snapshot) => ipcRenderer.invoke('hub:restore-snapshot', snapshot),
   vaultLinksStatus:    () => ipcRenderer.invoke('hub:vault-links-status'),
   vaultShare:          (o) => ipcRenderer.invoke('hub:vault-share', o || {}),
   vaultBackup:         (recordIds) => ipcRenderer.invoke('hub:vault-backup', { recordIds }),
@@ -105,6 +132,7 @@ const hubAPI = {
   offsitePickFolder:   () => ipcRenderer.invoke('hub:offsite-pick-folder'),
   offsiteList:         () => ipcRenderer.invoke('hub:offsite-list'),
   offsiteRestore:      (name) => ipcRenderer.invoke('hub:offsite-restore', name),
+  offsiteSummary:      (name) => ipcRenderer.invoke('hub:offsite-summary', name),
   exportCsvBundle:    (files) => ipcRenderer.invoke('hub:export-csv-bundle', files),
   createRestorePoint: (opts) => ipcRenderer.invoke('hub:create-restore-point', opts),
   listRestorePoints:  () => ipcRenderer.invoke('hub:list-restore-points'),
@@ -251,6 +279,7 @@ const hubAPI = {
   themesRead:      (o)    => ipcRenderer.invoke('hub:themes-read', o),
   themesRemove:    (o)    => ipcRenderer.invoke('hub:themes-remove', o),
   webcamProbe: (o)        => ipcRenderer.invoke('hub:webcam-probe', o),
+  webcamDiscover: (o)     => ipcRenderer.invoke('hub:webcam-discover', o),
   // Quit handshake: main asks the renderer to flush its debounced save before exiting.
   launchGate:           (lang) => ipcRenderer.invoke('hub:launch-gate', String(lang || '')),
   launchGateAccept:     () => ipcRenderer.invoke('hub:launch-gate-accept'),
@@ -330,6 +359,8 @@ const hubAPI = {
   cloudSetPlan: (opts) => ipcRenderer.invoke('hub:cloud-set-plan', opts),
   cloudPutKeyset: (opts) => ipcRenderer.invoke('hub:cloud-put-keyset', opts),
   cloudUnlock: (opts) => ipcRenderer.invoke('hub:cloud-unlock', opts),
+  cloudRetoken: (opts) => ipcRenderer.invoke('hub:cloud-retoken', opts),
+  cloudRecover: (opts) => ipcRenderer.invoke('hub:cloud-recover', opts),
 
   // ── Organisations (multi-shop). docs/KHAYT-3.0-ORG-DATA-KEY.md ──────────────
   // The org key never crosses this bridge: it is created and held in the main
@@ -353,6 +384,9 @@ const hubAPI = {
   cloudLock: () => ipcRenderer.invoke('hub:cloud-lock'),
   cloudPush: (snapshot) => ipcRenderer.invoke('hub:cloud-push', snapshot),
   cloudPull: () => ipcRenderer.invoke('hub:cloud-pull'),
+  syncKeepLosses: (losses) => ipcRenderer.invoke('hub:sync-keep-losses', losses),
+  cloudCommitView: (pullId) => ipcRenderer.invoke('hub:cloud-commit-view', pullId),
+  cloudDiscardPull: (pullId) => ipcRenderer.invoke('hub:cloud-discard-pull', pullId),
   cloudAcceptRollback: () => ipcRenderer.invoke('hub:cloud-accept-rollback'),
   // Call after a restore or import replaces local state, so the next sync is a
   // cold pull + merge instead of a push of rolled-back records.
@@ -426,6 +460,12 @@ const hubAPI = {
   startLanServer: (config) => ipcRenderer.invoke('hub:start-lan-server', config),
   stopLanServer:  ()       => ipcRenderer.invoke('hub:stop-lan-server'),
   getLanUrl:      ()       => ipcRenderer.invoke('hub:get-lan-url'),
+  // Phones still on the PIN, and the date they must pair by number by (item 67; lib/lan-server.js).
+  lanPinPhones:   ()       => ipcRenderer.invoke('hub:lan-pin-phones'),
+  // { set, short, min } for the saved printer webhook token; never the token (lib/lan-server.js).
+  lanWebhookTokenState: () => ipcRenderer.invoke('hub:lan-webhook-token-state'),
+  // 32 random characters made in main (crypto.randomBytes), never in the window.
+  lanWebhookTokenGenerate: () => ipcRenderer.invoke('hub:lan-webhook-token-generate'),
   // Phone can't connect? (renderer/connect-help.js): which OS this is, and Windows' own firewall panel.
   platform: process.platform,
   openFirewallSettings: () => ipcRenderer.invoke('hub:open-firewall-settings'),
@@ -457,14 +497,6 @@ const hubAPI = {
   setSlicerUpload: (arg)       => ipcRenderer.invoke('hub:slicer-upload-set', arg),
   regenerateSlicerKey: ()      => ipcRenderer.invoke('hub:slicer-upload-regenerate'),
 
-  // iOS companion: live reload when phone adds a spool or changes an order
-  onLanSpoolAdded:      (() => { let _cb=null; ipcRenderer.on('lan-spool-added',      (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanSpoolUpdated:    (() => { let _cb=null; ipcRenderer.on('lan-spool-updated',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanSpoolDeleted:    (() => { let _cb=null; ipcRenderer.on('lan-spool-deleted',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanWasteLogged:     (() => { let _cb=null; ipcRenderer.on('lan-waste-logged',     (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanMachineBedCleared: (() => { let _cb=null; ipcRenderer.on('lan-machine-bed-cleared', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanExpenseAdded:    (() => { let _cb=null; ipcRenderer.on('lan-expense-added',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanOrderPhotoAdded: (() => { let _cb=null; ipcRenderer.on('lan-order-photo-added', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
   // Main noted filament used per head on a job after a U1 print (lib/main/head-actuals.js).
   onPrinterHeadActuals: (() => { let _cb=null; ipcRenderer.on('printer-head-actuals', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
   onPrinterTimelapse:   (() => { let _cb=null; ipcRenderer.on('printer-timelapse', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
@@ -478,14 +510,13 @@ const hubAPI = {
   lanOwedClaim: (id) => ipcRenderer.invoke('hub:lan-owed-claim', { id }),
   lanOwedFailed: (id, outcome) => ipcRenderer.invoke('hub:lan-owed-failed', { id, outcome }),
   lanOwedSendAgain: (id) => ipcRenderer.invoke('hub:lan-owed-send-again', { id }),
-  onLanOrderUpdated:    (() => { let _cb=null; ipcRenderer.on('lan-order-updated',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanOrderCreated:    (() => { let _cb=null; ipcRenderer.on('lan-order-created',    (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanWaitingUpdated:  (() => { let _cb=null; ipcRenderer.on('lan-waiting-updated',  (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanSurveySubmitted: (() => { let _cb=null; ipcRenderer.on('lan-survey-submitted', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
-  onLanStartFailed:     (() => { let _cb=null; ipcRenderer.on('lan-start-failed',     (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
+  // EVERY lan-* event main sends the window, held until it listens (LAN_EVENTS, below).
+  ...lanEventSubscribers(),
+  // True when more arrived before the window listened than are held: the window then reads the
+  // whole book from disk before it saves (renderer/app-boot.js).
+  lanEventsOverflowed: () => lanEventsOverflowed,
 
   // Printer webhook → Kanban auto-advance
-  onLanKanbanAdvanced: (() => { let _cb=null; ipcRenderer.on('lan-kanban-advanced', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
 
   // LAN Tunnel
   startTunnel:  (port, opts = {}) => ipcRenderer.invoke('hub:start-tunnel', { port, acknowledgedRisk: !!opts.acknowledgedRisk }),
@@ -525,9 +556,6 @@ const hubAPI = {
   // Telegram notifications
   sendTelegram: (opts) => ipcRenderer.invoke('hub:send-telegram', opts),
   sendNtfy:            (alert) => ipcRenderer.invoke('hub:send-ntfy', alert || {}),
-
-  // LAN events — intake form submissions
-  onLanIntakeSubmitted: (() => { let _cb=null; ipcRenderer.on('lan-intake-submitted', (_e,d)=>{ if(_cb) _cb(d); }); return cb=>{ _cb=cb; }; })(),
 
   // Auto-updater
   setUpdateOptions:     (opts)           => ipcRenderer.invoke('hub:set-update-options', opts),
@@ -585,6 +613,32 @@ for (const k of Object.keys(hubAPI)) {
     return r.then((v) => { const b = blockedOf(v); if (b) reportBlocked(b, k); return v; },
       (e) => { const b = blockedOf(e); if (b) reportBlocked(b, k); throw e; });
   };
+}
+
+/**
+ * A LAN write the window must hear (a phone's order, a waiting-list entry, a survey, a kanban move).
+ * The server can answer 201 before the window has registered its callback at boot, and an event
+ * sent then used to be dropped, so the window's next whole-book save erased the record (desktop audit
+ * item 3). Held here instead, at most 200, and handed over in order the moment the callback arrives.
+ */
+function heldUntilHeard(channel) {
+  let cb = null;
+  const held = [];
+  ipcRenderer.on(channel, (_e, d) => {
+    if (cb) cb(d);
+    else if (held.length < 200) held.push(d);
+    else lanEventsOverflowed = true;   // said, not silent (#3078 review)
+  });
+  return (fn) => {
+    cb = fn;
+    while (cb && held.length) cb(held.shift());
+  };
+}
+
+function lanEventSubscribers() {
+  const out = {};
+  for (const [name, channel] of Object.entries(LAN_EVENTS)) out[name] = heldUntilHeard(channel);
+  return out;
 }
 
 contextBridge.exposeInMainWorld('hubAPI', hubAPI);

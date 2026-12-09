@@ -85,7 +85,7 @@ test('a EUR job saved today puts its riyal value in tags 4 and 5', () => {
 
 test('both apps build the QR from qrAmounts, not from the job-currency figures', () => {
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /ZatcaQr\(\)\.qrAmounts\(order, settings, \{ total: _tax\.total, vatAmount: vatAmt \}\)/);
+  assert.match(inv, /ZatcaQr\(\)\.qrAmounts\(order, S, \{ total: _tax\.total, vatAmount: vatAmt \}\)/);
   assert.match(inv, /total: fmtMoney\(qrMoney\.total\), vatAmount: fmtMoney\(qrMoney\.vatAmount\)/);
   const mac = read('mac/KhaytCore/Sources/KhaytApp/Invoice.swift');
   assert.match(mac, /engine\.zatcaAmounts\(/);
@@ -212,7 +212,7 @@ test('Phase 2 refuses a job that is not in SAR; SAR passes', () => {
   assert.deepEqual(QR.phase2Currency({ currency: 'EUR', fxRate: 4 }, { currency: 'SAR' }),
     { ok: false, missing: ['inv.qr_phase2_foreign_currency'] });
   const inv = read('renderer/invoicing.js');
-  assert.match(inv, /const z2cur = z2on \? ZatcaQr\(\)\.phase2Currency\(order, settings\)/);
+  assert.match(inv, /const z2cur = z2on \? ZatcaQr\(\)\.phase2Currency\(order, S\)/);
   // The refusal joins the readiness check that throws before the Phase 2 build.
   const at = inv.indexOf('const z2cur');
   assert.ok(at > 0 && at < inv.indexOf("throw new Error('zatca-qr-not-ready')"));

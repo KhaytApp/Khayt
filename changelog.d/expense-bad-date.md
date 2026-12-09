@@ -1,2 +1,0 @@
-- Expenses: an expense whose date isn't a real date (for example 31 February, from an old or imported book) can no longer slip past the check that keeps filed VAT returns unchanged. Khayt asks you to set the date first: editing it to a valid date fixes it.
-- Expenses: a machine's maintenance entry that can't be added as an expense (its date is in a VAT return you've already filed) now says you can untick "Add as expense" to log the work on its own.

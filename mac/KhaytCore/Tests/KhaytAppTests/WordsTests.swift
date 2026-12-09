@@ -244,7 +244,9 @@ struct AssembledSentenceTests {
                                    "PrinterWatch.swift", "Secrets.swift", "LastWords.swift",
                                    // File-format readers. Their failures describe
                                    // a file, not a situation a shop is in.
-                                   "Mesh.swift", "Zip.swift", "ModelInfo.swift"]
+                                   "Mesh.swift", "Zip.swift", "ModelInfo.swift",
+                                   // The DEBUG-only help runner: notes for the website, not the app.
+                                   "SnapshotHelp.swift"]
         let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasSuffix(".swift") && !exempt.contains($0) }
 

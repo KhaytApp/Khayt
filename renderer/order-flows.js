@@ -1357,6 +1357,27 @@ function openPaymentModal(orderId) {
     paymentMethod: order.paymentMethod || 'cash',
     paidAt:        order.paidAt || localDateStr()
   };
+  // In the job's own currency, at its own digits (a dinar's fils, a yen's none).
+  const payCode = (typeof KhaytOrderMoney !== 'undefined' && KhaytOrderMoney.orderCurrency)
+    ? KhaytOrderMoney.orderCurrency(order, { settings, clients }) : settings.currency;
+  const payDigits = typeof KhaytCurrencies !== 'undefined' && KhaytCurrencies.minorDigits && payCode ? KhaytCurrencies.minorDigits(payCode) : 2;
+  const payStep = payDigits > 0 ? (1 / Math.pow(10, payDigits)).toFixed(payDigits) : '1';
+  const fmtPay = (v) => (typeof fmtMoneyMinor === 'function' ? fmtMoneyMinor(v, payCode) : String(v));
+  // A first payment starts at what is owed now, never above it (a credit note or gift card lowers it).
+  if (!(+order.paidAmount > 0) && typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.manualCap) {
+    draft.paidAmount = Math.min(draft.paidAmount, KhaytOrderPayment.manualCap(order, { settings, clients, orders: printLog }).cap);
+  }
+  // The box is what the customer paid IN ALL: the job's paid plus what is kept as owed back (every
+  // overpaid receipt, the portal's too), so a plain re-save keeps it and only lowering takes it back
+  // (lib/order-payment.js recordPayment, the keep-excess rule).
+  const keptBack = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidIn) ? KhaytOrderPayment.overpaidIn(order) : 0;
+  // The part of it this sheet kept itself (`manual:`): only that is taken back by lowering the figure.
+  const keptMine = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.overpaidReceipts)
+    ? KhaytOrderPayment.overpaidReceipts(order).filter((r) => String(r.key || '').startsWith('manual:'))
+      .reduce((sum, r) => sum + (+r.amount || 0), 0) : 0;
+  if (keptBack > 0 && +order.paidAmount > 0) {
+    draft.paidAmount = Math.round((+order.paidAmount + keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+  }
 
   const methodOptions = ['cash','mada','transfer','stcpay','applepay','visa','other']
     .map(m => `<option value="${m}" ${draft.paymentMethod === m ? 'selected' : ''}>${escapeHtml(t('pay.method.' + m))}</option>`)
@@ -1374,17 +1395,18 @@ function openPaymentModal(orderId) {
     const giftCredit = +order.giftCardDiscount || 0;
     const owed = outstandingAmount();
     return `
-      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPrice(giftCredit)}</p>` : ''}
+      ${keptBack > 0 ? `<p class="pay-kept-back" style="font-size:12px;color:var(--text-muted);margin:8px 0 0;">${escapeHtml(t('pay.kept_line', { kept: fmtPay(keptBack) }))}</p>` : ''}
+      ${giftCredit > 0 ? `<p class="pay-gift-credit" style="font-size:12px;color:var(--success);margin:8px 0 0;">🎁 ${escapeHtml(t('pay.gift_card_credit'))}: ${fmtPay(giftCredit)}</p>` : ''}
       <p class="pay-outstanding" style="font-size:12px;color:var(--text-muted);margin:${giftCredit > 0 ? '4' : '8'}px 0 0;">
-        ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPrice(owed)}</strong>
+        ${escapeHtml(t('pay.outstanding'))}: <strong>${fmtPay(owed)}</strong>
       </p>`;
   }
 
   const bodyHtml = `
     <div class="inline-pair">
       <div>
-        <label>${escapeHtml(t('pay.amount_paid'))} (${escapeHtml(currencySymbol())})</label>
-        <input type="number" data-f="paidAmount" min="0" max="${+order.price || 0}" step="0.01" value="${draft.paidAmount}">
+        <label>${escapeHtml(t('pay.amount_paid'))} (${escapeHtml(payCode || currencySymbol())})</label>
+        <input type="number" data-f="paidAmount" min="0" step="${payStep}" value="${draft.paidAmount}">
       </div>
       <div>
         <label>${escapeHtml(t('pay.payment_method'))}</label>
@@ -1400,12 +1422,80 @@ function openPaymentModal(orderId) {
       </div>
       <button type="button" class="btn small ghost" id="_payApplyGift" style="margin-bottom:1px;">${escapeHtml(t('applyGiftCard'))}</button>
     </div>
+    <div id="_payOver" class="pay-over" role="alert" hidden></div>
     <div id="_paySummary">${paySummaryHtml()}</div>
     <p style="font-size:11.5px; color:var(--text-muted); margin:10px 0 0;">
-      ${escapeHtml(jobRef(order))} · ${escapeHtml(order.project)} · ${fmtPrice(fullAmount)}
+      ${escapeHtml(jobRef(order))} · ${escapeHtml(order.project)} · ${fmtPay(fullAmount)}
     </p>
     ${depositNote}
   `;
+
+  // The sheet's own reading of the one cap rule (lib/order-payment.js manualCap): over it, the
+  // refusal names the figure owed (the bill less credit notes, gift cards and carries) and Save is off.
+  function showOver(modal) {
+    const box = modal.querySelector('#_payOver');
+    const save = modal.querySelector('[data-act="save"]');   // the form modal's Save (renderer/shell.js)
+    const P = typeof KhaytOrderPayment !== 'undefined' ? KhaytOrderPayment : null;
+    if (!box || !P || !P.manualCap) return;
+    const m = P.manualCap(order, { settings, clients, orders: printLog });
+    const half = 0.5 / Math.pow(10, payDigits);
+    const live = !order.voidedAt && !order.creditedAt;
+    // Above the cap AND above what is kept: new money over the bill (the keep button).
+    // Above the cap but below cap + kept: refused (below_kept): lower to the cap, or keep the total.
+    const rest = Math.round((draft.paidAmount - m.cap - keptBack) * Math.pow(10, payDigits)) / Math.pow(10, payDigits);
+    const over = live && draft.paidAmount > m.cap + half && rest >= half;
+    // After a RAISE (paid short of the cap) the sheet's kept money shrinks to what is above the new cap,
+    // so a figure there is allowed (the lib's rule, #3097 re-review N4).
+    const shrinks = m.paidBefore < m.cap - half && keptMine > 0 && draft.paidAmount - m.cap - (keptBack - keptMine) > -half;
+    const between = live && draft.paidAmount > m.cap + half && rest <= -half && !shrinks;
+    // A save that would drop money already paid (a price cut or a carry below what was paid, #3109): said
+    // BEFORE Save, by the rule the save refuses with (lib/order-payment.js paidAboveBill), and Save off.
+    const cut = live && P.paidAboveBill ? P.paidAboveBill(order, draft.paidAmount, { settings, clients, orders: printLog,
+      refuseOverCap: true, overpaidWrites: true, keepExcessAsOwedBack: draft.keepExcess === true }) : null;
+    box.hidden = !(over || between || cut);
+    if (cut && !cut.plan) {
+      // The price is now below what was paid (item 80, Turki's decision B; Figma 257:151): ASKED, not
+      // refused. Nothing changes until the shop picks. Both buttons go through the sheet's own Save.
+      box.innerHTML = `<b>${escapeHtml(t('pay.price_below_paid_head', { excess: fmtPay(cut.excess) }))}</b>`
+        + `<span>${escapeHtml(t('pay.price_below_paid_sub', { excess: fmtPay(cut.excess) }))}</span>`
+        + `<span style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">`
+        + `<button type="button" class="btn small" id="_payKeepOwed">${escapeHtml(t('pay.price_below_keep', { excess: fmtPay(cut.excess) }))}</button>`
+        + `<button type="button" class="btn small primary" id="_payRefundNow">${escapeHtml(t('pay.price_below_refund', { excess: fmtPay(cut.excess) }))}</button></span>`;
+      const pick = (choice) => (e) => {
+        modal.querySelectorAll('#_payKeepOwed, #_payRefundNow').forEach((b) => { b.disabled = true; });
+        draft.priceCutChoice = choice;
+        draft.priceCutExcess = cut.excess;   // the figure asked about: a different one is asked again
+        if (save) { save.disabled = false; save.click(); }
+      };
+      box.querySelector('#_payKeepOwed')?.addEventListener('click', pick('keep'));
+      box.querySelector('#_payRefundNow')?.addEventListener('click', pick('refund'));
+    } else if (cut) {
+      // A payment plan's recorded rows stay a plain refusal: they are records of their own.
+      box.innerHTML = `<b>${escapeHtml(t('pay.paid_above_bill_plan',
+        { paid: fmtPay(cut.paid), bill: fmtPay(cut.bill), excess: fmtPay(cut.excess) }))}</b>`;
+    } else if (over) {
+      box.innerHTML = `<b>${escapeHtml(t('pay.over_owed_head', { cap: fmtPay(m.cap) }))}</b>`
+        + `<span>${escapeHtml(t('pay.over_owed_sub', { cap: fmtPay(m.cap) }))}</span>`
+        // The second way out (Dev Hub, Dec 7; Figma 229:151): record the cap and keep the rest as owed back.
+        + `<button type="button" class="btn small" id="_payKeepExcess" style="margin-top:8px;align-self:flex-start;">${escapeHtml(t('pay.keep_excess', { cap: fmtPay(m.cap), rest: fmtPay(rest) }))}</button>`;
+      box.querySelector('#_payKeepExcess')?.addEventListener('click', (e) => {
+        // Through the sheet's own Save, which allows one save at a time.
+        e.currentTarget.disabled = true;
+        draft.keepExcess = true;
+        if (save) { save.disabled = false; save.click(); }
+      });
+    } else if (between) {
+      box.innerHTML = `<b>${escapeHtml(t('pay.below_kept_head', { kept: fmtPay(keptBack) }))}</b>`
+        // Only the sheet's own kept money is taken back by lowering; money that came in online above the
+        // bill is refunded or carried from the job page (N5).
+        + `<span>${escapeHtml(keptMine > 0
+          ? t('pay.below_kept_sub', { total: fmtPay(m.cap + keptBack), cap: fmtPay(m.cap) })
+          : t('pay.below_kept_sub_portal', { total: fmtPay(m.cap + keptBack) }))}</span>`;
+    }
+    if (save) save.disabled = over || between || !!cut;
+  }
+  // ONE key for this sheet: saving it twice keeps the excess once (the lib dedupes on it).
+  const sheetKey = 'manual:' + ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   openFormModal({
     title: t('pay.modal_title'),
@@ -1417,18 +1507,18 @@ function openPaymentModal(orderId) {
         input.addEventListener('input', () => {
           const rawVal = input.type === 'number' ? num(input.value, 0) : input.value;
           if (input.dataset.f === 'paidAmount') {
-            // The most cash the order can take in total: price + tax for a shop
-            // that adds it on top, less any credit or gift card
-            // (lib/order-payment.js cashDue). The field is the TOTAL paid.
-            const cap = (typeof KhaytOrderPayment !== 'undefined' && KhaytOrderPayment.cashDue)
-              ? KhaytOrderPayment.cashDue(order, { settings, orders: printLog }).cash
-              : (+order.price || 0);
-            draft.paidAmount = Math.min(Math.max(0, rawVal), cap);
+            // The field is the TOTAL paid. Above what is owed it is never cut in silence (Figma 223:175):
+            // the box keeps what was typed, says the figure owed, and Save waits until it is within.
+            draft.paidAmount = Math.max(0, rawVal);
+            draft.keepExcess = false;   // a new figure is asked about again
+            draft.priceCutChoice = null;
+            showOver(modal);
           } else {
             draft[input.dataset.f] = rawVal;
           }
         });
       });
+      showOver(modal);
       const refreshSummary = () => {
         const el = modal.querySelector('#_paySummary');
         if (el) el.innerHTML = paySummaryHtml();
@@ -1445,12 +1535,14 @@ function openPaymentModal(orderId) {
           if (draft.paidAmount > owed) draft.paidAmount = owed;
           const paidInput = modal.querySelector('[data-f="paidAmount"]');
           if (paidInput) paidInput.value = draft.paidAmount;
+          // A gift card lowers what is owed: the refusal and Save are read again against it.
+          showOver(modal);
           const codeInput = modal.querySelector('#_payGiftCode');
           if (codeInput) codeInput.value = '';
         }
       });
     },
-    async onSave() {
+    async onSave(modal) {
       // The status is DERIVED, by the same rule every report reads it with.
       // This used to work it out inline from gift cards alone, so a payment on
       // an order that had been part-credited was written as partial and read
@@ -1459,7 +1551,61 @@ function openPaymentModal(orderId) {
         amount: draft.paidAmount,
         method: draft.paymentMethod,
         paidAt: draft.paidAt,
-      }, { today: localDateStr(), settings, orders: printLog });   // the cap: price + tax, less what a carry covers
+        // One key per sheet AND figure: the same figure saved twice keeps once; another figure is its own.
+        key: `${sheetKey}:${draft.paidAmount}`,
+        // Above what is owed it is REFUSED, not quietly cut (Dev Hub, Dec 5): the cap is price + tax,
+        // less what a carry covers. The sheet's second button asks to keep the rest as owed back
+        // (keepExcessAsOwedBack, Dec 7); this app keeps overpaid money (overpaidWrites).
+      }, { today: localDateStr(), settings, clients, orders: printLog, refuseOverCap: true, askOverCap: true,
+        keepExcessAsOwedBack: draft.keepExcess === true, overpaidWrites: true });
+      if (out.refused === 'below_kept') {
+        toast(t('pay.below_kept_head', { kept: fmtPay(out.kept) }), 'error', 12000);
+        return false;
+      }
+      if (out.refused === 'over_owed' || out.refused === 'no_key' || out.refused === 'key_reused') {
+        draft.keepExcess = false;
+        toast(t('pay.over_owed', { cap: fmtPay(out.cap) }), 'error', 12000);
+        showOver(modal);
+        return false;
+      }
+      // The price is now below what was paid (item 80 B): asked, nothing changed. The shop's pick answers
+      // it: Keep as owed back, or Refund now (the refund sheet opens with exactly the difference; cancelling
+      // it leaves the money owed back).
+      if (out.ask === 'paid_above_bill') {
+        const choice = draft.priceCutChoice;
+        if (choice !== 'keep' && choice !== 'refund') { showOver(modal); return false; }
+        const res = PaymentRules().resolvePaidAboveBill(order, {
+          amount: draft.paidAmount, method: draft.paymentMethod, paidAt: draft.paidAt, key: `${sheetKey}:${draft.paidAmount}`,
+          excess: draft.priceCutExcess,
+        }, choice, { today: localDateStr(), settings, clients, orders: printLog, overpaidWrites: true,
+          keepExcessAsOwedBack: draft.keepExcess === true });
+        if (res.refused) {
+          draft.priceCutChoice = null;
+          // Each reason in its own words (#3150 review 4); the sheet stays open, asking again where it can.
+          const words = {
+            paid_above_bill: t('pay.paid_above_bill_plan', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }),
+            changed: t('pay.price_below_changed', { excess: fmtPay(res.excess) }),
+            below_kept: t('pay.below_kept_head', { kept: fmtPay(res.kept) }),
+            would_lose: t('pay.price_below_would_lose'),
+          };
+          toast(words[res.refused] || t('pay.price_below_changed', { excess: fmtPay(out.excess) }), 'error', 15000);
+          showOver(modal);
+          return false;
+        }
+        if (res.repeat) return true;
+        runPaymentEffects(order, res.effects);
+        toast(t('pay.kept_owed_back', { amount: fmtPay(res.kept) }), 'success', 10000);
+        if (res.refund > 0 && typeof openRecordRefund === 'function') setTimeout(() => openRecordRefund(order.id, res.refund), 0);
+        return true;
+      }
+      // Paid more than the job now bills (a price cut, #3109) on a payment plan: refused, nothing changed.
+      if (out.refused === 'paid_above_bill') {
+        toast(t(out.plan ? 'pay.paid_above_bill_plan' : 'pay.paid_above_bill', { paid: fmtPay(out.paid), bill: fmtPay(out.bill), excess: fmtPay(out.excess) }), 'error', 15000);
+        return false;
+      }
+      if (out.repeat) return true;   // the same save again: nothing changed, nothing to send
+      if (out.overpaid > 0) toast(t('pay.kept_owed_back', { amount: fmtPay(out.overpaid) }), 'success', 10000);
+      if (out.takenBack > 0) toast(t('pay.taken_back', { amount: fmtPay(out.takenBack) }), 'success', 8000);
       runPaymentEffects(order, out.effects);
       // Refused (below what the job's payment plan recorded): nothing changed,
       // the toast says why, and the dialog stays open to correct the figure.
@@ -1471,7 +1617,8 @@ function openPaymentModal(orderId) {
 function clearPayment(orderId) {
   const order = printLog.find(o => o.id === orderId);
   if (!order) return;
-  runPaymentEffects(order, PaymentRules().clearPayment(order).effects);
+  // The book, so an excess this job kept as owed back is checked against refunds and carries (lib rule).
+  runPaymentEffects(order, PaymentRules().clearPayment(order, { today: localDateStr(), settings, clients, orders: printLog }).effects);
 }
 
 /** The payment rules, however this file happens to be loaded. */
@@ -2432,7 +2579,7 @@ function openOrderEditor(orderId) {
         discountPct: draft.discountPct,
         shippingCost: draft.shippingCost,
         extraLines: draft.extraLines,
-      }, { settings, orders: printLog });
+      }, { settings, clients, orders: printLog });
       // A typed total is the last word, after the arithmetic above. The shared
       // rule writes it, how the price was reached, and what follows for the
       // money — lib/order-edit.js.
@@ -3342,14 +3489,24 @@ async function splitOrderAcrossMachines(orderId) {
       ...(order.fxRate != null ? { fxRate: order.fxRate } : {}),
       paidAmount: subPaid,
       paymentStatus: KhaytSplitOrder.paymentStatusFor(subPrice, subPaid),
+      // CARRIED, not issued: numbered from the tax sequence only when it is first printed or sent
+      // (lib/invoice-reversal.js ensureCreditNoteNumber), so no gap is left for a paper never issued.
       creditNotes: subCredit > 0
-        ? [{ id: uid('CN'), amount: subCredit, at: new Date().toISOString(), reason: `Carried from ${jobRef(order)}` }]
+        ? [{ id: uid('CN'), amount: subCredit, at: new Date().toISOString(), reason: `Carried from ${jobRef(order)}`, carried: true }]
         : [],
       materialDeducted: false,
       statusHistory: [{ status: 'pending', at: new Date().toISOString() }],
       invoiceNum: subInvoiceNum,
       invoiceNumber: subInvoiceNum,
     };
+    // ISSUED AS THE PARENT WAS (#3120 review): each part is the same sale, so it keeps the tax, the
+    // seller, the buyer and the kind its parent was invoiced with; only what the parent lacked (a job
+    // from before the stamp) is stamped now (lib/invoice-document.js stampInvoiceParty, once).
+    for (const k of ['invoiceTax', 'invoiceBuyer']) {
+      if (order[k] && typeof order[k] === 'object') subOrder[k] = JSON.parse(JSON.stringify(order[k]));
+    }
+    if (order.invoiceType) subOrder.invoiceType = order.invoiceType;
+    if (typeof stampIssuedInvoice === 'function') stampIssuedInvoice(subOrder);
     printLog.push(subOrder);
     subOrderIds.push(subId);
   }

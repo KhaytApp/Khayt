@@ -80,7 +80,7 @@ public enum ImportOnce {
         "consumables": ["stock", "qty", "quantity", "usageHistory"],
     ]
     public static let neverShown: [String] = ["id", "rev", "updatedAt", "createdAt", "paidAmount", "paymentStatus", "paidAt",
-        "paymentAudit", "paymentLog", "editHistory", "statusHistory", "invoiceNum", "invoiceNumber"]
+        "paymentAudit", "paymentLog", "editHistory", "statusHistory", "invoiceNum", "invoiceNumber", "invoiceTaxHeld"]
     public static let jobShownElsewhere: [String] = ["status", "machine", "priority", "client"]
     public static let mask = "__KHAYT_MASKED__"
     public static let customerMessages: [String] = ["email", "telegram", "whatsapp", "sms", "ensure_survey_token"]

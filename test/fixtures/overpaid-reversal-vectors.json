@@ -1,0 +1,372 @@
+{
+  "about": "lib/order-payment.js corrections of the sheet's kept money as dated reversals (#3108 phase 1): `why` cleared | taken_back | shrunk; each story starts from SAR price 1000 saved at 1150 with keep-the-rest on 2026-11-05 (paid 1000, 150 owed back), corrects on 2026-12-08, and gives the job's `overpaid` after, owedBack, the reversals that count (one per key), the journal's Overpaid/Refund rows (lib/journal-rows.js) and cash flow for 2026-11..12 (lib/cash-flow.js). The receipt keeps its day and its `gross`; `amount` is what is still kept. November is never restated. Journal: cleared/taken_back Dr Customer Credit / Cr Cash; shrunk the same rows, because the job's payment row already books the raised price as cash on Accounts Receivable (net: Customer Credit to AR, no cash). Cash flow: cleared/taken_back are paidOut in December; shrunk comes off December's collected. Written by scripts/write-overpaid-reversal-vectors.js.",
+  "stories": [
+    {
+      "name": "taken_back: the sheet lowered to 1000 on 2026-12-08; the 150 is reversed in December, November keeps its receipt",
+      "paidAfter": 1000,
+      "overpaid": {
+        "receipts": [
+          {
+            "key": "manual:s1:1150",
+            "at": "2026-11-05",
+            "amount": 0,
+            "method": "cash",
+            "total": 1150,
+            "gross": 150
+          }
+        ],
+        "refunds": [],
+        "reversals": [
+          {
+            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
+            "at": "2026-12-08",
+            "amount": 150,
+            "of": "manual:s1:1150",
+            "why": "taken_back"
+          }
+        ]
+      },
+      "owedBack": 0,
+      "reversals": [
+        {
+          "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
+          "at": "2026-12-08",
+          "amount": 150,
+          "of": "manual:s1:1150",
+          "why": "taken_back"
+        }
+      ],
+      "journalOverpaidRows": [
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 150,
+          "credit": 0
+        },
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 0,
+          "credit": 150
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 150,
+          "credit": 0
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 0,
+          "credit": 150
+        }
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-11",
+          "collected": 1150,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 150
+        }
+      ]
+    },
+    {
+      "name": "cleared: Clear payment on 2026-12-08; the 150 is reversed in December (the payment itself is phase 2)",
+      "paidAfter": 0,
+      "overpaid": {
+        "receipts": [
+          {
+            "key": "manual:s1:1150",
+            "at": "2026-11-05",
+            "amount": 0,
+            "method": "cash",
+            "total": 1150,
+            "gross": 150
+          }
+        ],
+        "refunds": [],
+        "reversals": [
+          {
+            "key": "rev:cleared:manual:s1:1150:2026-12-08:150:150",
+            "at": "2026-12-08",
+            "amount": 150,
+            "of": "manual:s1:1150",
+            "why": "cleared"
+          }
+        ]
+      },
+      "owedBack": 0,
+      "reversals": [
+        {
+          "key": "rev:cleared:manual:s1:1150:2026-12-08:150:150",
+          "at": "2026-12-08",
+          "amount": 150,
+          "of": "manual:s1:1150",
+          "why": "cleared"
+        }
+      ],
+      "journalOverpaidRows": [
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 150,
+          "credit": 0
+        },
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 0,
+          "credit": 150
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 150,
+          "credit": 0
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 0,
+          "credit": 150
+        }
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-11",
+          "collected": 1150,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 1150
+        }
+      ]
+    },
+    {
+      "name": "shrunk: price raised to 1100, the sheet saves 1150 on 2026-12-08; 100 of the 150 now pays the raise, 50 stays owed back",
+      "paidAfter": 1100,
+      "overpaid": {
+        "receipts": [
+          {
+            "key": "manual:s1:1150",
+            "at": "2026-11-05",
+            "amount": 50,
+            "method": "cash",
+            "total": 1150,
+            "gross": 150
+          }
+        ],
+        "refunds": [],
+        "reversals": [
+          {
+            "key": "rev:shrunk:manual:s1:1150:2026-12-08:150:100",
+            "at": "2026-12-08",
+            "amount": 100,
+            "of": "manual:s1:1150",
+            "why": "shrunk"
+          }
+        ]
+      },
+      "owedBack": 50,
+      "reversals": [
+        {
+          "key": "rev:shrunk:manual:s1:1150:2026-12-08:150:100",
+          "at": "2026-12-08",
+          "amount": 100,
+          "of": "manual:s1:1150",
+          "why": "shrunk"
+        }
+      ],
+      "journalOverpaidRows": [
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 150,
+          "credit": 0
+        },
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 0,
+          "credit": 150
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 100,
+          "credit": 0
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 0,
+          "credit": 100
+        }
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-11",
+          "collected": 1150,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 0
+        }
+      ]
+    },
+    {
+      "name": "the same reversal written twice (two devices, one correction) counts once",
+      "paidAfter": 1000,
+      "overpaid": {
+        "receipts": [
+          {
+            "key": "manual:s1:1150",
+            "at": "2026-11-05",
+            "amount": 0,
+            "method": "cash",
+            "total": 1150,
+            "gross": 150
+          }
+        ],
+        "refunds": [],
+        "reversals": [
+          {
+            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
+            "at": "2026-12-08",
+            "amount": 150,
+            "of": "manual:s1:1150",
+            "why": "taken_back"
+          },
+          {
+            "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
+            "at": "2026-12-08",
+            "amount": 150,
+            "of": "manual:s1:1150",
+            "why": "taken_back"
+          }
+        ]
+      },
+      "owedBack": 0,
+      "reversals": [
+        {
+          "key": "rev:taken_back:manual:s1:1150:2026-12-08:150:150",
+          "at": "2026-12-08",
+          "amount": 150,
+          "of": "manual:s1:1150",
+          "why": "taken_back"
+        }
+      ],
+      "journalOverpaidRows": [
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 150,
+          "credit": 0
+        },
+        {
+          "date": "2026-11-05",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 0,
+          "credit": 150
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Customer Credit",
+          "debit": 150,
+          "credit": 0
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "Overpaid",
+          "account": "Cash / Bank",
+          "debit": 0,
+          "credit": 150
+        }
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-11",
+          "collected": 1150,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 150
+        }
+      ]
+    }
+  ],
+  "doubleShrink": {
+    "name": "price raised +20 twice on 2026-12-08, the sheet re-saved at 1150 each time: two reversals of 20; Customer Credit 110 = owed back; Cash 1150",
+    "paidAfter": 1040,
+    "owedBack": 110,
+    "reversals": [
+      {
+        "key": "rev:shrunk:manual:s1:1150:2026-12-08:150:20",
+        "at": "2026-12-08",
+        "amount": 20,
+        "of": "manual:s1:1150",
+        "why": "shrunk"
+      },
+      {
+        "key": "rev:shrunk:manual:s1:1150:2026-12-08:130:20",
+        "at": "2026-12-08",
+        "amount": 20,
+        "of": "manual:s1:1150",
+        "why": "shrunk"
+      }
+    ],
+    "customerCredit": 110,
+    "cash": 1150
+  },
+  "keyReusedAfterClear": {
+    "name": "cleared on 2026-12-08, then the SAME sheet key saved again at 1150 with keep-the-rest: refused key_reused, nothing written",
+    "refused": "key_reused",
+    "unchanged": true,
+    "paidAfter": 0,
+    "owedBack": 0
+  },
+  "legacy": {
+    "name": "an older book whose receipt was removed before this stays as it is",
+    "overpaid": null,
+    "owedBack": 0,
+    "journalOverpaidRows": [],
+    "cashFlow": [
+      {
+        "month": "2026-11",
+        "collected": 1000,
+        "paidOut": 0
+      },
+      {
+        "month": "2026-12",
+        "collected": 0,
+        "paidOut": 0
+      }
+    ]
+  }
+}

@@ -1,1 +1,0 @@
-- **Mac: a spool linked to a printer head, or added from its tag, remembers the tag.** Snapmaker U1 spool tags are matched by their id first, so the next read finds the same spool even when the tag cannot be decoded. The Mac never recorded the id before.

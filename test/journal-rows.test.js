@@ -9,6 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Minor digits (KhaytCurrencies): a KWD case is computed to the fils, as the app does (#3107 sweep).
+require('../lib/currencies.js');
 const M = require('../lib/order-money.js');
 const P = require('../lib/order-payment.js');
 const { journalRowsFor } = require('../lib/journal-rows.js');

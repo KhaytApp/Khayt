@@ -21,6 +21,7 @@ final class StaleDeltaTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         book = CompanionBook(directory: dir)
         StaleMac.reset()
+        SyncGuardDefaults.reset()
         for key in [KhaytAPIClient.notKeptKey, KhaytAPIClient.notKeptNamesKey, KhaytAPIClient.notKeptNamesShopKey] { UserDefaults.standard.removeObject(forKey: key) }
         L10n.setLanguage(.en)
     }
@@ -373,7 +374,11 @@ final class StaleMac: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var store: Data?
     nonisolated(unsafe) static var replies: [(Int, String)] = []
     nonisolated(unsafe) static var posted: [String] = []
-    static func reset() { store = nil; replies = []; posted = [] }
+    /// Run as the delta route is answered: an edit made while a send is out.
+    nonisolated(unsafe) static var whileSending: (() -> Void)?
+    /// What `GET /api/store/settings` answers, when set.
+    nonisolated(unsafe) static var settingsBody: String?
+    static func reset() { store = nil; replies = []; posted = []; whileSending = nil; settingsBody = nil }
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -381,10 +386,13 @@ final class StaleMac: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         var status = 404, body = Data(#"{"error":"Not found"}"#.utf8)
         let path = request.url?.path ?? ""
-        if path == "/api/store", let store = Self.store {
+        if path == "/api/store/settings", let settings = Self.settingsBody {
+            status = 200; body = Data(settings.utf8)
+        } else if path == "/api/store", let store = Self.store {
             status = 200; body = store
         } else if path == "/api/store/deltas" {
             Self.posted.append(Self.bodyText(request))
+            if let edit = Self.whileSending { Self.whileSending = nil; edit() }
             let (s, b) = Self.replies.isEmpty ? (200, #"{"applied":0,"skipped":0,"removed":0,"dropped":0}"#) : Self.replies.removeFirst()
             status = s; body = Data(b.utf8)
         }

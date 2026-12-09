@@ -193,12 +193,16 @@
     order.priceSource = 'override';
     order.priceOverride = order.price;
     const paid = optional(order.paidAmount) || 0;
-    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, orders: ctx.orders } : { orders: ctx && ctx.orders };
+    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, clients: ctx.clients, orders: ctx.orders } : { clients: ctx && ctx.clients, orders: ctx && ctx.orders };
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
-    if (paid > billed) order.paidAmount = billed;
     const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : undefined;
+    // Logged as a lowering on the day of the edit (#3108 phase 2 review 1), never a silent cut.
+    if (paid > billed) {
+      if (Pay && typeof Pay.lowerPaid === 'function') Pay.lowerPaid(order, billed, ctx, 'price_cut');
+      else order.paidAmount = billed;
+    }
     if (Pay && typeof Pay.statusOf === 'function') {
       order.paymentStatus = Pay.statusOf(order, settingsCtx);
     } else {
@@ -387,12 +391,15 @@
     }
     if (typedSource) order.priceOverride = newPrice;
     // Billed, not priced: a shop that adds tax on top can hold price + tax.
-    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, orders: ctx.orders } : { orders: ctx && ctx.orders };
+    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, clients: ctx.clients, orders: ctx.orders } : { clients: ctx && ctx.clients, orders: ctx && ctx.orders };
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
-    if ((order.paidAmount || 0) > billed) order.paidAmount = billed;
     const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : undefined;
+    if ((order.paidAmount || 0) > billed) {
+      if (Pay && typeof Pay.lowerPaid === 'function') Pay.lowerPaid(order, billed, ctx, 'price_cut');
+      else order.paidAmount = billed;
+    }
     if (Pay && typeof Pay.statusOf === 'function') order.paymentStatus = Pay.statusOf(order, settingsCtx);
     return true;
   }
@@ -1349,7 +1356,7 @@
     }
 
     // ── The money guard ──
-    const settingsCtx = c.settings ? { settings: c.settings } : undefined;
+    const settingsCtx = c.settings ? { settings: c.settings, clients: c.clients } : undefined;
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(trial, settingsCtx) : trial.price;
@@ -1368,7 +1375,7 @@
   /** What the customer is billed for this job: the price, plus tax where the
    *  shop adds it on top (`order-money` orderGrossRaw). */
   function billedOf(order, ctx) {
-    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, orders: ctx.orders } : { orders: ctx && ctx.orders };
+    const settingsCtx = ctx && ctx.settings ? { settings: ctx.settings, clients: ctx.clients, orders: ctx.orders } : { clients: ctx && ctx.clients, orders: ctx && ctx.orders };
     const Money = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderMoney : undefined;
     return (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : (+order.price || 0);

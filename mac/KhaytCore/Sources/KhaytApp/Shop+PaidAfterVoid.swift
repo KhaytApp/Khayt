@@ -39,7 +39,8 @@ extension Shop {
                                           as: .person("invoicing", "edit")) { order, engine, root in
             let done = try await engine.recordRefundAfterVoid(
                 order: order, amount: amount, at: Self.localDay(day), method: method,
-                orders: Self.rows(root, "printLog"))
+                orders: Self.rows(root, "printLog"), settings: Self.settings(root),
+                clients: Self.rows(root, "clients"))
             // Refused by the rule: nothing is written, and the shop is told why
             // in the desktop's own words.
             if let refused = done.refused {
@@ -178,10 +179,44 @@ extension Shop {
                                                    orders: Self.rows(root, "printLog"),
                                                    now: ISO8601DateFormatter().string(from: Date()))
             guard out.removed != nil else { throw MoveRefused(sentence: self.words.callIt("pav.carry_bad")) }
-            return OneOrderEdit(order: out.order)
+            return OneOrderEdit(order: out.order, republish: out.republish == true)
         }
         if wrote { moveNotices = [words.callIt(notice)] }
         return wrote
+    }
+
+    /// OVERPAID money is kept (#3055): a portal payment above what the job
+    /// owes is recorded up to the bill and the rest kept as OWED BACK
+    /// (`order.overpaid`), and one in another currency is recorded as nothing
+    /// until it is settled or dismissed. Passed to the lib as
+    /// `ctx.overpaidWrites` on every portal payment. OFF until the screens
+    /// that show and settle it are in (the desktop's #3069 here); off, the
+    /// lib behaves exactly as it did before the rule (overpaid stories 16,
+    /// 22, 23, 28 pin that).
+    nonisolated static let overpaidWrites = false
+
+    /// The part of `overpaidWrites` that is on now (#3160 review, Dev Hub
+    /// option A): a portal payment ABOVE the bill in the job's own currency
+    /// (or naming none) keeps the excess as owed back instead of capping it at
+    /// the bill, as a Tabby/Tamara payment does. A payment in another currency
+    /// is decided as before; it waits for the whole flag (#90).
+    nonisolated static let portalOverpaidSameCurrency = true
+
+    /// "Dismiss: I'll handle it in Moyasar" (#3055, Figma p38 B2): the owner
+    /// takes a portal payment in another currency out of Khayt's hands. Its
+    /// note is stamped `dismissedAt` (native `PortalMismatches.dismiss`);
+    /// nothing is recorded and its key stays unconsumed, so the same payment
+    /// in the job's currency is still recorded when it comes. Undoable.
+    func dismissMismatch(_ id: Order.ID, _ m: PortalMismatches.Mismatch) async {
+        guard permitted("invoicing", "edit") else { return }
+        let now = ISO8601DateFormatter().string(from: Date())
+        let wrote = await writeToOneOrder(id, named: words.callIt("jp.mismatch_dismiss"),
+                                          as: .person("invoicing", "edit")) { order, _, _ in
+            let out = PortalMismatches.dismiss(order, key: m.key, amount: m.amount, paidIn: m.paidIn, now: now)
+            guard out.ok else { throw MoveRefused(sentence: self.words.callIt("jp.mismatch_dismiss")) }
+            return OneOrderEdit(order: out.order, republish: false)
+        }
+        if wrote { moveNotices = [words.callIt("jp.mismatch_dismissed")] }
     }
 
     /// Fix a voided job carried beyond what it owed back: the NEWEST carries
@@ -196,13 +231,14 @@ extension Shop {
         guard let build = source.build else { moveProblem = words.callIt("mac.move_sample"); return }
         var undo: [ChangedRecord] = []
         var removed = 0
+        var republish: [String] = []
         do {
             try await StoreWriter.update(
                 storeURL: build.storeURL,
                 owns: { StoreLock.weOwnIt(build) },
                 whoHasIt: { StoreLock.describe(StoreLock.verdict(for: build)) }
             ) { root in
-                undo = []; removed = 0   // the book moved and this runs again: one entry
+                undo = []; removed = 0; republish = []   // the book moved and this runs again: one entry
                 let book = Self.rows(root, "printLog")
                 guard let voided = book.first(where: { Self.recordId($0) == id }) else { return }
                 let settings = Self.settings(root)
@@ -213,7 +249,10 @@ extension Shop {
                 for jobId in try await engine.carriesToUndo(voided, orders: book) {
                     guard let job = book.first(where: { Self.recordId($0) == jobId }) else { continue }
                     let out = try await engine.removeCarry(job, settings: settings, orders: book, now: now)
-                    if out.removed != nil { changed.append(out.order); removed += 1 }
+                    if out.removed != nil {
+                        changed.append(out.order); removed += 1
+                        if out.republish == true { republish.append(jobId) }
+                    }
                 }
                 guard !changed.isEmpty else { return }
                 Self.write(&root, "printLog", changed: changed, before: book, into: &undo)
@@ -227,5 +266,7 @@ extension Shop {
         registerMoveUndo(undo, named: words.callIt("pav.carry_fix"))
         await load(source)
         moveNotices = [words.callIt("pav.carry_fixed")]
+        // Each job a carry came off owes more again: its page and `due` follow (#85).
+        for jobId in republish { await republishPortalIfPublished(jobId) }
     }
 }

@@ -1,1 +1,0 @@
-- **A phone sending a file that is too large is now told so.** The desktop's LAN server refused an oversized upload by resetting the connection while the phone was still sending. The phone usually reported a dropped connection instead of "too large". The refusal now always arrives, and the 1 MB limit is unchanged.

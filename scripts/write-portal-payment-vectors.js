@@ -20,6 +20,9 @@ process.env.TZ = 'UTC';
 const fs = require('fs');
 const path = require('path');
 require('../lib/tax.js');
+// The job currency's minor digits (KhaytCurrencies.minorDigits): without it every amount fell back to 2
+// digits, so a KWD case could not be written as the app computes it (Mac lane, #3099 review).
+require('../lib/currencies.js');
 require('../lib/order-money.js');
 require('../lib/order-payment.js');
 const P = require('../lib/portal-owner.js');
@@ -74,7 +77,7 @@ const CASES = [
   { name: 'another, but this payment is already on the job: already (once per key)', for: 'already', ask: false,
     order: byHand({ portalPayments: [{ key: 'ref:moyasar:pay_1', outcome: 'matched', amount: 300, recorded: 0, day: '2026-11-03' }] }),
     payment: paid(), ctx: { another: true } },
-  { name: 'another, but the job is settled: settled, not over-paid', for: 'settled', ask: true,
+  { name: 'another, but the job is settled: settled here (these vectors call it WITHOUT overpaidWrites, as the Mac does; the desktop\'s overpaid is in overpaid-vectors.json)', for: 'settled', ask: true,
     order: byHand({ paidAmount: 1150, depositAmount: 300, paymentStatus: 'paid' }), payment: paid({ amount: '300' }), ctx: { another: true } },
   { name: 'another is only the boolean true: "yes" is ignored, matched', for: 'matched', ask: true,
     order: byHand(), payment: paid(), ctx: { another: 'yes' } },
@@ -82,6 +85,78 @@ const CASES = [
     order: byHand({ paidAt: '2026-11-04' }), payment: paid({ at: 0 }) },
   { name: 'not paid: none', for: 'none', ask: false, order: quote(), payment: { status: 'pending', amount: '300' } },
 ];
+
+/**
+ * notePortalPaymentSame: the owner says "Same payment" (the money is already on the job). Each case
+ * runs `steps` in order on one job: `same` (notePortalPaymentSame), `undo` (undoPortalPayment) or
+ * `record` (recordPortalPayment), and states what each step is FOR.
+ */
+const KEY = 'ref:moyasar:pay_1';
+const SAME_CASES = [
+  { name: 'same, where the live rule would now RECORD it (the paid figure moved since the question): matched, no money added; a later look says already',
+    order: quote({ paidAmount: 0 }), payment: paid(),
+    steps: [{ step: 'same', for: 'matched' }, { step: 'record', for: 'already' }] },
+  { name: 'same on a job already noted under this key: refused already, nothing changed',
+    order: quote({ portalPayments: [{ key: KEY, outcome: 'recorded', amount: 300, recorded: 300, day: '2026-11-03' }], paidAmount: 300, paymentStatus: 'partial' }),
+    payment: paid(), steps: [{ step: 'same', for: 'already' }] },
+  { name: 'same over a currency mismatch note: the mismatch does not consume the key, so it is noted matched',
+    order: quote({ portalPayments: [{ key: KEY, outcome: 'currency_mismatch', amount: 300, recorded: 0, day: '2026-11-03', paidIn: 'USD' }] }),
+    payment: paid(), steps: [{ step: 'same', for: 'matched' }] },
+  { name: 'same on a payment not paid: refused not_paid',
+    order: quote(), payment: { status: 'pending', amount: '300', ref: 'moyasar:pay_1' }, steps: [{ step: 'same', for: 'not_paid' }] },
+  { name: 'same with no amount anywhere: refused no_amount',
+    order: quote({ cloudDeposit: 0 }), payment: paid({ amount: '' }), steps: [{ step: 'same', for: 'no_amount' }] },
+  { name: 'same, then UNDO: the note comes off (no money moves), and the next look records it',
+    order: quote({ paidAmount: 0 }), payment: paid(),
+    steps: [{ step: 'same', for: 'matched' }, { step: 'undo', for: 'unmatched' }, { step: 'record', for: 'recorded' }] },
+  { name: 'same under ANOTHER payment\'s key: refused bad_key (the key must be this payment\'s, as paymentKey gives it), nothing written',
+    order: quote({ paidAmount: 0 }), payment: paid(), key: 'ref:moyasar:pay_OTHER', steps: [{ step: 'same', for: 'bad_key' }] },
+  { name: 'same on a payment with no reference: its key is at:<token>:<ms> (the job\'s trackingToken), matched',
+    order: quote({ paidAmount: 0 }), payment: paid({ ref: '' }), key: 'at:tok1:' + AT, steps: [{ step: 'same', for: 'matched' }] },
+  { name: 'same on a payment with no reference under ANOTHER page\'s at: key: refused bad_key (the token is part of the key)',
+    order: quote({ paidAmount: 0 }), payment: paid({ ref: '' }), key: 'at:tokOTHER:' + AT, steps: [{ step: 'same', for: 'bad_key' }] },
+  { name: 'same twice: the second is refused already',
+    order: quote({ paidAmount: 0 }), payment: paid(), steps: [{ step: 'same', for: 'matched' }, { step: 'same', for: 'already' }] },
+  // The amount is the JOB's currency to its minor unit (Mac lane, #3099 review: the Mac's native noteSame
+  // has a digits table and an order-currency rule no vector held). `amount` states what it must be.
+  { name: 'same on a KWD job: the amount to the fils (12.3456 → 12.346)',
+    order: quote({ currency: 'KWD', price: 20, cloudDeposit: 0 }), payment: paid({ amount: '12.3456' }),
+    steps: [{ step: 'same', for: 'matched', amount: 12.346 }] },
+  { name: 'same on a JPY job: no minor unit (1500.6 → 1501)',
+    order: quote({ currency: 'JPY', price: 3000, cloudDeposit: 0 }), payment: paid({ amount: '1500.6' }),
+    steps: [{ step: 'same', for: 'matched', amount: 1501 }] },
+  { name: 'same on a job with NO currency of its own whose customer is in KWD: the customer\'s currency (12.3456 → 12.346)',
+    order: quote({ clientId: 'C-KW', price: 20, cloudDeposit: 0 }), payment: paid({ amount: '12.3456' }),
+    clients: [{ id: 'C-KW', name: 'Kuwait customer', currency: 'KWD' }],
+    steps: [{ step: 'same', for: 'matched', amount: 12.346 }] },
+];
+
+function buildSame() {
+  return SAME_CASES.map((c) => {
+    const order = clone(c.order);
+    const ctx = { settings: SETTINGS, clients: clone(c.clients || []), today: TODAY, now: '2026-11-04T09:00:00.000Z' };
+    const items = [{ token: 'tok1', kind: 'quote', action: null, payment: c.payment }];
+    const steps = c.steps.map((st) => {
+      let r; let got;
+      const key = c.key || KEY;
+      if (st.step === 'same') { r = P.notePortalPaymentSame(order, key, clone(c.payment), ctx); got = r.ok ? r.outcome : r.refused; }
+      else if (st.step === 'undo') { r = P.undoPortalPayment(order, key, ctx); got = r.unmatched ? 'unmatched' : (r.ok ? 'undone' : 'refused'); }
+      else if (st.step === 'record') { r = P.recordPortalPayment(clone(items), 'tok1', order, ctx); got = r.outcome; }
+      else throw new Error('step ' + st.step);
+      if (got !== st.for) throw new Error(`${c.name}: ${st.step} answered ${got}, the case is for ${st.for}`);
+      if (st.amount !== undefined && r.amount !== st.amount) throw new Error(`${c.name}: amount ${r.amount}, the case is for ${st.amount}`);
+      return { step: st.step, outcome: got, amount: r.amount === undefined ? null : r.amount,
+        after: pick(order, ['paidAmount', 'paymentStatus']), notes: clone(order.portalPayments || []) };
+    });
+    if (c.steps[0].step === 'same' && c.steps[0].for === 'matched' && +order.paidAmount !== +c.order.paidAmount
+      && !c.steps.some((s) => s.step === 'record' && s.for === 'recorded')) {
+      throw new Error(`${c.name}: "same" moved money`);
+    }
+    // `clients` only where a case has some, so the cases before it are byte for byte as they were.
+    return Object.assign({ name: c.name, key: c.key || KEY, settings: SETTINGS, order: c.order, payment: c.payment },
+      c.clients ? { clients: c.clients } : {}, { steps });
+  });
+}
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
@@ -109,7 +184,7 @@ function build() {
         outcome: r.outcome,
         amount: r.amount,
         key: r.key || '',
-        order: pick(order, ['paidAmount', 'paidAt', 'paymentStatus', 'paidAfterVoid']),
+        order: pick(order, ['paidAmount', 'paidAt', 'paymentStatus', 'paidAfterVoid', 'overpaid']),
         note: notes.length > (c.order.portalPayments || []).length ? notes[notes.length - 1] : null,
       },
     });
@@ -122,6 +197,8 @@ function build() {
       + '`another` is honoured only when it is the boolean true. `expect.note` is the entry appended to order.portalPayments, or null.',
     matchDays: 3,
     vectors: out,
+    // notePortalPaymentSame(order, key, payment, ctx): "Same payment" written as `matched`, no money.
+    noteSame: buildSame(),
   };
 }
 

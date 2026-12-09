@@ -151,6 +151,10 @@ struct MainTabView: View {
             }
         }
         .sheet(isPresented: $alertIntake) { IntakeView() }
+        .sheet(isPresented: $health.pairingAgain) { PairAgainSheet() }
+        .sheet(isPresented: $health.pairingByNumber) {
+            PairingView(onDone: { health.pairingByNumber = false })
+        }
         // After every sheet, so a job opened from an alert or a link hides the
         // customer too (a modifier reaches only what is inside it).
         .environment(\.hidesClients, settings.isFloorPhone)

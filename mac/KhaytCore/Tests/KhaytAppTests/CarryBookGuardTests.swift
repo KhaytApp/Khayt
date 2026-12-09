@@ -12,7 +12,9 @@ import KhaytCore
 struct CarryBookGuardTests {
 
     static let calls = ["owedRaw", "cashDue", "owedByOrder", "orderFigures", "billedAndPaidByOrder", "recordPayment",
-                        "paymentStatus"]
+                        "paymentStatus",
+                        // A pay-later payment is recorded inside the check (lib recordPaid, #3141).
+                        "bnplApplyCheck", "bnplApplyHeld"]
 
     /// Each `engine.<name>(` call's whole argument list, read to the matching
     /// parenthesis so a call broken over lines is read whole.

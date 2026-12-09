@@ -33,7 +33,14 @@
     const ms = Date.parse(String(iso).length === 10 ? iso + 'T00:00:00' : iso);
     return Number.isFinite(ms) ? new Date(ms).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' }) : '';
   };
-  const money = (o, n) => (typeof fmtMoneyIn === 'function' && o.currency ? fmtMoneyIn(n, o.currency) : fmtMoney(n));
+  // In the job's own currency at its own digits (a dinar's 10.125 is not 10.13: the rules compare
+  // to the fils, and a figure shown otherwise would be refused when typed back, #3069 review).
+  const money = (o, n) => {
+    const Money = global.KhaytOrderMoney;
+    const code = Money && Money.orderCurrency ? Money.orderCurrency(o, { settings: global.settings, clients: global.clients }) : o.currency;
+    if (typeof fmtMoneyMinor === 'function' && code) return fmtMoneyMinor(n, code);
+    return typeof fmtMoneyIn === 'function' && o.currency ? fmtMoneyIn(n, o.currency) : fmtMoney(n);
+  };
   const OWN_WORDS = { paid: 'jp.stage_paid', cancelled: 'jp.stage_cancelled', split: 'jp.stage_split' };
   const stageWord = (stage) => t(OWN_WORDS[stage] || ('queue.' + stage));
 
@@ -70,6 +77,31 @@
     return lines.join(' · ');
   }
 
+  /**
+   * Money that came in ABOVE the bill (order.overpaid, lib/order-payment.js), as Figma 223:154 says
+   * it: "SAR 50.00 came in above the bill (3 Nov 2026, online payment)." Empty when none.
+   */
+  function overpaidLine(o) {
+    const OP = global.KhaytOrderPayment;
+    const rc = OP && OP.overpaidReceipts ? OP.overpaidReceipts(o) : [];
+    if (!rc.length) return '';
+    const total = money(o, OP.overpaidIn(o));
+    if (rc.length > 1) {
+      return t('jp.overpaid_line_many', { amount: total, n: rc.length, date: day(rc.map((r) => r && r.at).filter(Boolean).sort().pop()) || '' });
+    }
+    const how = rc[0].method && rc[0].method !== 'portal' ? t('pay.method.' + rc[0].method) : t('jp.overpaid_online');
+    return t('jp.overpaid_line', { amount: total, date: day(rc[0].at) || '', how });
+  }
+
+  /** The amount box's step at the job currency's own digits (0.001 for a dinar, 1 for a yen). */
+  function amountStep(o) {
+    const Money = global.KhaytOrderMoney;
+    const Cur = global.KhaytCurrencies;
+    const code = Money && Money.orderCurrency ? Money.orderCurrency(o, { settings: global.settings, clients: global.clients }) : o.currency;
+    const d = Cur && Cur.minorDigits && code ? Cur.minorDigits(code) : 2;
+    return d > 0 ? (1 / Math.pow(10, d)).toFixed(d) : '1';
+  }
+
   function moneyHtml(o, steps) {
     const quote = steps.stage === 'quote';
     const paid = +o.paidAmount || 0;
@@ -91,16 +123,20 @@
     const OP = global.KhaytOrderPayment;
     const book = global.printLog || [];
     // What is still owed back NETS the carries live jobs point at (#2981: owedBackOf needs the book).
-    const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book) : 0;
-    const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book) : 0;
-    const pav = owedBack > 0 || excess > 0 ? `<div class="jp-pav" role="alert">
-        <b>${escapeHtml(pavLine(o))}</b>
-        ${owedBack > 0 ? `<span>${escapeHtml(t('jp.pav_sub'))}</span>` : ''}
+    const owedBack = OP && OP.owedBackOf ? OP.owedBackOf(o, book, { settings: global.settings, clients: global.clients }) : 0;
+    const excess = OP && OP.carryExcessOf ? OP.carryExcessOf(o, book, { settings: global.settings, clients: global.clients }) : 0;
+    // ONE card for everything owed back (Figma 223:151): after a void or credit note its line; money
+    // that came in ABOVE the bill (overpaid) its own line, on a live job (frame A) or beside the void's.
+    const reversed = !!(o.voidedAt || o.creditedAt);
+    const lines = [reversed ? pavLine(o) : '', overpaidLine(o)].filter(Boolean);
+    const pav = (owedBack > 0 || excess > 0) && lines.length ? `<div class="jp-pav" role="alert">
+        ${lines.map((l) => `<b>${escapeHtml(l)}</b>`).join('')}
+        ${owedBack > 0 ? `<span>${escapeHtml(t(reversed ? 'jp.pav_sub' : 'jp.overpaid_sub'))}</span>` : ''}
         ${excess > 0 ? `<span class="jp-pav-excess">${escapeHtml(t('pav.carry_excess', { amount: money(o, excess) }))}</span>` : ''}
         <div class="jp-actions">
           ${owedBack > 0 ? `<button type="button" class="btn small" data-jp="pav-refund">${escapeHtml(t('jp.pav_refund'))}</button>
           <button type="button" class="btn small" data-jp="pav-carry">${escapeHtml(t('pav.carry_btn'))}</button>
-          <button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}
+          ${reversed ? `<button type="button" class="btn small" data-jp="pav-reinvoice">${escapeHtml(t('jp.pav_new_invoice'))}</button>` : ''}` : ''}
           ${excess > 0 ? `<button type="button" class="btn small" data-jp="pav-fix">${escapeHtml(t('pav.carry_fix'))}</button>` : ''}</div>
       </div>` : '';
     // On the job money was carried ONTO: what COUNTS (lib/order-payment.js effectiveCarry), with its
@@ -112,7 +148,24 @@
     const carryRow = cf ? `<div class="jp-row is-muted"><span>${escapeHtml(t('pav.carried_from', { ref: fromJob ? jobRef(fromJob) : String(cf.jobId || '') }))}</span>
         <span class="jp-num">${escapeHtml(money(o, counts))} <button type="button" class="btn ghost small" data-jp="pav-uncarry">${escapeHtml(t('pav.carry_remove'))}</button></span></div>`
       + (problem ? `<p class="jp-note jp-pav-excess">${escapeHtml(t('pav.carry_cant_' + problem.reason, { amount: money(o, +cf.amount || 0), counts: money(o, problem.counts || 0) }))}</p>` : '') : '';
-    return pav + row(t('jp.price'), money(o, +o.price || 0))
+    // Online payments left UNRECORDED for a currency mismatch (lib/portal-owner.js), each with its
+    // "Dismiss: I'll handle it in Moyasar" (Figma 223:151, frame B's variant). Said until recorded or dismissed.
+    const PO = global.KhaytPortalOwner;
+    const mm = PO && PO.unresolvedMismatches ? PO.unresolvedMismatches(o) : [];
+    const mismatch = mm.map((m, i) => `<div class="jp-pav" role="alert">
+        <b>${escapeHtml(t('jp.mismatch_line', { amount: String(m.amount), paid: m.paidIn, job: m.currency || '?' }))}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="mm-dismiss" data-i="${i}">${escapeHtml(t('jp.mismatch_dismiss'))}</button></div>
+      </div>`).join('');
+    // Tabby/Tamara payments confirmed on a job that was already paid in full: NO money moved, so each
+    // stays here until the shop applies it to the job or says it was the same payment (#3141,
+    // lib/bnpl-confirm.js unappliedLinks).
+    const BC = global.KhaytBnplConfirm;
+    const bnplHeld = (BC && BC.unappliedLinks ? BC.unappliedLinks(o) : []).map((l) => `<div class="jp-pav" role="alert">
+        <b>${escapeHtml(t('bnpl.unapplied_line', { service: l.provider === 'tamara' ? 'Tamara' : 'Tabby', amount: money(o, +l.amount || 0) }))}</b>
+        <div class="jp-actions"><button type="button" class="btn small" data-jp="bnpl-apply" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.apply'))}</button>
+          <button type="button" class="btn small" data-jp="bnpl-same" data-link="${escapeHtml(String(l.id))}">${escapeHtml(t('bnpl.same_payment'))}</button></div>
+      </div>`).join('');
+    return mismatch + bnplHeld + pav + row(t('jp.price'), money(o, +o.price || 0))
       + row(t('jp.paid'), quote ? '—' : money(o, paid), 'is-muted')
       + carryRow
       + row(t('jp.owing'), quote ? '—' : money(o, steps.owed || 0), 'is-strong' + (!quote && steps.late && steps.owed > 0 ? ' is-late' : ''))
@@ -236,7 +289,7 @@
   }
 
   function pageHtml(o) {
-    const steps = NS().nextSteps(o, { settings, orders: printLog, today: localDateStr(), canWrite: true });
+    const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const ref = typeof jobRef === 'function' ? jobRef(o) : o.id;
     const sub = [clientName(o), o.dueDate ? t('jp.due', { date: day(o.dueDate) }) : '', o.material || ''].filter(Boolean).join(' · ');
     const blocked = [steps.primary, ...(steps.secondary || [])].find((s) => s && s.blocked);
@@ -327,7 +380,7 @@
   function runStep(code) {
     const o = byId(openId);
     if (!o) return;
-    const steps = NS().nextSteps(o, { settings, orders: printLog, today: localDateStr(), canWrite: true });
+    const steps = NS().nextSteps(o, { settings, clients, orders: printLog, today: localDateStr(), canWrite: true });
     const s = [steps.primary, ...(steps.secondary || [])].find((x) => x && x.code === code);
     if (!s || s.blocked) return;
     if (code === 'record_payment') { openPaymentModal(o.id); return; }
@@ -348,17 +401,47 @@
   }
 
   /**
+   * A Tabby/Tamara payment held off the job (#3141): Apply records it now, by recordPaid's rule (what the
+   * job owes onto it, the rest owed back); "It was the same payment" marks it and moves no money.
+   */
+  function settleUnapplied(id, linkId, apply) {
+    const o = byId(id);
+    const BC = global.KhaytBnplConfirm;
+    if (!o || !BC || !mayEditInvoicing()) return;
+    // The shop's own day, never UTC's (as openRefundAfterVoid).
+    const now = new Date();
+    const today = typeof global.localDateStr === 'function' ? global.localDateStr()
+      : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (apply) {
+      const out = BC.applyUnapplied(o, linkId, today, { settings: global.settings, clients: global.clients, orders: global.printLog || [], overpaidWrites: true });
+      if (out.repeat || out.refused) return;
+      if (typeof global.runPaymentEffects === 'function') global.runPaymentEffects(o, out.effects);
+      else if (typeof global.saveAll === 'function') global.saveAll();
+      if (out.overpaid > 0) global.toast(t('pay.overpaid', { amount: money(o, out.overpaid) }), 'warning', 12000);
+      else global.toast(t('bnpl.applied'), 'success');
+    } else {
+      const out = BC.dismissUnapplied(o, linkId, new Date().toISOString());
+      if (!out.ok) return;
+      if (typeof global.saveAll === 'function') global.saveAll();
+      global.toast(t('bnpl.dismissed'), 'success');
+    }
+    render();
+  }
+
+  /**
    * "Record a refund you made…" (Figma 220:151, Dev Hub): RECORDS a refund the shop has already
    * made of money paid after a void. It never moves money or calls a payment provider; the rule is
    * lib/order-payment.js recordRefundAfterVoid, and the voided invoice is not touched.
    */
-  function openRefundAfterVoid(id) {
+  function openRefundAfterVoid(id, amount) {
     const o = (global.printLog || []).find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
     if (!mayEditInvoicing()) return;
-    const owed = OP.owedBackOf(o, global.printLog || []);
+    const owed = OP.owedBackOf(o, global.printLog || [], { settings: global.settings, clients: global.clients });
     if (!(owed > 0)) return;
+    // Opened from the payment sheet's "Refund now" (item 80 B) with exactly the difference; else all owed back.
+    const prefill = typeof amount === 'number' && amount > 0 ? Math.min(amount, owed) : owed;
     // The shop's own day, never UTC's (toISOString is yesterday before 3 am in Riyadh).
     const now = new Date();
     const today = typeof global.localDateStr === 'function' ? global.localDateStr()
@@ -368,12 +451,13 @@
       title: t('pav.refund_title'),
       saveLabel: t('pav.refund_save'),
       bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.refund_note'))}</p>
-        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="0.01" value="${escapeHtml(String(owed))}"></label>
+        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavAmount" min="0" step="${amountStep(o)}" value="${escapeHtml(String(prefill))}"></label>
         <label>${escapeHtml(t('pav.refund_date'))}<input type="date" id="pavDate" value="${escapeHtml(today)}"></label>
         <label>${escapeHtml(t('pav.refund_method'))}<select id="pavMethod">${methods.map((m) => `<option value="${m}">${escapeHtml(t('pay.method.' + m))}</option>`).join('')}</select></label>`,
       onSave(modal) {
         const v = (s) => modal.querySelector(s) && modal.querySelector(s).value;
-        const out = OP.recordRefundAfterVoid(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings });
+        // recordRefund: a voided job's refund where it always went (paidAfterVoid), a live job's off its overpaid money.
+        const out = OP.recordRefund(o, { amount: v('#pavAmount'), at: v('#pavDate'), method: v('#pavMethod') }, global.printLog || [], { settings: global.settings, clients: global.clients, orders: global.printLog || [] });
         if (out.refused) { global.toast(t(out.refused === 'bad_amount' ? 'pav.bad_amount' : 'pav.nothing_owed', { amount: money(o, owed) }), 'error'); return false; }
         if (typeof global.saveAll === 'function') global.saveAll();
         global.toast(t('pav.refund_saved'), 'success');
@@ -414,7 +498,7 @@
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || typeof global.openFormModal !== 'function') return;
     if (!mayEditInvoicing()) return;
-    const owed = OP.owedBackOf(o, book);
+    const owed = OP.owedBackOf(o, book, { settings: global.settings, clients: global.clients });
     if (!(owed > 0)) return;
     const cur = (j) => (global.KhaytOrderMoney && global.KhaytOrderMoney.orderCurrency ? global.KhaytOrderMoney.orderCurrency(j, { settings: global.settings, clients: global.clients }) : j.currency) || '';
     const mine = cur(o);
@@ -430,11 +514,11 @@
       sizeLg: false,
       bodyHtml: `<p class="jp-note">${escapeHtml(t('pav.carry_note', { amount: money(o, owed) }))}</p>
         <label>${escapeHtml(t('pav.carry_to'))}<select id="pavCarryTo">${open.map((j) => `<option value="${escapeHtml(j.id)}">${escapeHtml(label(j))}</option>`).join('')}</select></label>
-        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavCarryAmount" min="0" step="0.01" value="${escapeHtml(String(owed))}"></label>`,
+        <label>${escapeHtml(t('pav.refund_amount'))}<input type="number" id="pavCarryAmount" min="0" step="${amountStep(o)}" value="${escapeHtml(String(owed))}"></label>`,
       onSave(modal) {
         const to = book.find((j) => j && j.id === modal.querySelector('#pavCarryTo').value);
         const tag = Array.from(global.crypto.getRandomValues(new Uint8Array(6)), (x) => x.toString(16).padStart(2, '0')).join('');
-        const out = OP.carryAfterVoid(o, to, { id: 'carry-' + tag, amount: modal.querySelector('#pavCarryAmount').value, at: global.localDateStr() },
+        const out = OP.carryOwedBack(o, to, { id: 'carry-' + tag, amount: modal.querySelector('#pavCarryAmount').value, at: global.localDateStr() },
           { orders: book, settings: global.settings, clients: global.clients });
         if (out.refused) {
           global.toast(t(out.notices && out.notices[0] ? out.notices[0].key : 'pav.carry_bad', { amount: money(o, owed), from: out.from || '', to: out.to || '' }), 'error');
@@ -452,7 +536,7 @@
   /** Take a carry off the job it was carried onto: the money is owed back again. With an undo. */
   function uncarry(job, msgKey) {
     const OP = global.KhaytOrderPayment;
-    const out = OP.removeCarry(job, { settings: global.settings, orders: global.printLog, now: new Date().toISOString() });
+    const out = OP.removeCarry(job, { settings: global.settings, clients: global.clients, orders: global.printLog, now: new Date().toISOString() });
     if (!out.removed) return;
     // Its effects (save, render, and republish: the job owes more again, and its portal page must say so).
     if (typeof global.runPaymentEffects === 'function') global.runPaymentEffects(job, out.effects);
@@ -460,8 +544,24 @@
     const removed = out.removed;
     global.toast(t(msgKey || 'pav.carry_removed'), 'success', 8000, {
       // Undone at once, so it never happened: the dated removal it wrote goes too.
-      undo: () => { const log = job.carriesRemoved; if (Array.isArray(log) && log.length && log[log.length - 1].id === removed.id) { log.pop(); if (!log.length) delete job.carriesRemoved; } job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings, orders: global.printLog }); if (typeof global.saveAll === 'function') global.saveAll(); if (typeof global.republishPortalIfPublished === 'function') global.republishPortalIfPublished(job.id); render(); },
+      undo: () => { const log = job.carriesRemoved; if (Array.isArray(log) && log.length && log[log.length - 1].id === removed.id) { log.pop(); if (!log.length) delete job.carriesRemoved; } job.carriedFrom = removed; job.paymentStatus = OP.statusOf(job, { settings: global.settings, clients: global.clients, orders: global.printLog }); if (typeof global.saveAll === 'function') global.saveAll(); if (typeof global.republishPortalIfPublished === 'function') global.republishPortalIfPublished(job.id); render(); },
     });
+    render();
+  }
+
+  /**
+   * "Dismiss: I'll handle it in Moyasar": the mismatch stops being SAID (the card and the attention bar
+   * let go). The watcher keeps checking the page while the job still owes money (watchAfterMismatch),
+   * so a later correct payment still arrives.
+   */
+  function dismissMismatch(id, i) {
+    const o = byId(id);
+    const PO = global.KhaytPortalOwner;
+    if (!o || !PO || !PO.dismissMismatch || !mayEditInvoicing()) return;
+    const m = PO.unresolvedMismatches(o)[i];
+    if (!m || !PO.dismissMismatch(o, m, { now: new Date().toISOString() }).ok) return;
+    if (typeof global.saveAll === 'function') global.saveAll();
+    global.toast(t('jp.mismatch_dismissed'), 'success');
     render();
   }
 
@@ -471,7 +571,7 @@
     const o = book.find((x) => x && x.id === id);
     const OP = global.KhaytOrderPayment;
     if (!o || !OP || !mayEditInvoicing()) return;
-    for (const job of OP.carriesToUndo(o, book)) uncarry(job, 'pav.carry_fixed');
+    for (const job of OP.carriesToUndo(o, book, { settings: global.settings, clients: global.clients })) uncarry(job, 'pav.carry_fixed');
   }
 
   document.addEventListener('click', (e) => {
@@ -489,6 +589,8 @@
     if (b.dataset.jp === 'pav-reinvoice') { openReinvoiceAfterVoid(openId); return; }
     if (b.dataset.jp === 'pav-carry') { openCarryPicker(openId); return; }
     if (b.dataset.jp === 'pav-fix') { fixCarryExcess(openId); return; }
+    if (b.dataset.jp === 'mm-dismiss') { dismissMismatch(openId, +b.dataset.i); return; }
+    if (b.dataset.jp === 'bnpl-apply' || b.dataset.jp === 'bnpl-same') { settleUnapplied(openId, b.dataset.link, b.dataset.jp === 'bnpl-apply'); return; }
     if (b.dataset.jp === 'pav-uncarry') { const j = byId(openId); if (j && mayEditInvoicing()) uncarry(j); return; }
     // Printed outside Khayt (page 29, frame 6): renderer/printed-outside-dialog.js.
     if (b.dataset.jp === 'outside') { b.closest('details')?.removeAttribute('open'); global.openPrintedOutside(openId); return; }
@@ -561,5 +663,5 @@
     global.saveAll = wrapped;
   }
 
-  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage });
+  Object.assign(global, { openJobPage, closeJobPage, refreshJobPage, openRecordRefund: openRefundAfterVoid });
 })(typeof window !== 'undefined' ? window : globalThis);

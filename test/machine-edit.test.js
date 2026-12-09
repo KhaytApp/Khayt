@@ -417,3 +417,26 @@ test('loaded spools typed by hand are cleaned by the shared rule, and kept by an
   ME.applyEdit(m, { loaded: [] });
   assert.deepEqual(m.loaded, []);
 });
+
+// The camera (Dec 8): applyEdit had no `webcam` branch, so the Mac's "Found a
+// camera" → Save was ignored. The vectors are what the Mac replays.
+test('webcam: every story in machine-edit-webcam-vectors.json is what applyEdit writes', () => {
+  const fx = require('./fixtures/machine-edit-webcam-vectors.json');
+  assert.ok(fx.vectors.length >= 11);
+  for (const v of fx.vectors) {
+    const m = JSON.parse(JSON.stringify(v.machine));
+    const out = M.applyEdit(m, JSON.parse(JSON.stringify(v.input)), { settings: {} });
+    assert.equal((out && out.refused) || null, v.refused, v.name);
+    assert.deepEqual(m.webcam === undefined ? null : m.webcam, v.webcam, v.name);
+  }
+});
+
+test('webcam: a U1 found on monitor.jpg is saved switched on, and the dead :8080 stream goes', () => {
+  const m = { id: 'M', printerApi: { type: 'moonraker', host: '192.168.68.56', port: 7125 },
+    webcam: { enabled: false, snapshotUrl: 'http://192.168.68.56:8080/?action=snapshot', streamUrl: 'http://192.168.68.56:8080/?action=stream' } };
+  M.applyEdit(m, { webcam: { enabled: true, snapshotUrl: 'http://192.168.68.56:7125/server/files/camera/monitor.jpg' } });
+  assert.equal(m.webcam.enabled, true);
+  assert.equal(m.webcam.snapshotUrl, 'http://192.168.68.56:7125/server/files/camera/monitor.jpg');
+  assert.equal(m.webcam.streamUrl, '');
+  assert.ok(require('../lib/webcam.js').hasCamera(m));
+});

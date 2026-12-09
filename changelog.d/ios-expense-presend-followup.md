@@ -1,1 +1,0 @@
-- iPhone: an expense is checked against filed VAT periods inside the same save that stores it. A receipt is no longer sent unchecked when the phone can't read its copy of the shop.

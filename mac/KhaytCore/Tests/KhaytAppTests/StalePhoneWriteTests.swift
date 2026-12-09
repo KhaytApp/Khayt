@@ -192,6 +192,38 @@ extension LibraryEditPerfTests {
         }
     }
 
+    /// Item 80 B on the phone: "Keep as owed back" (then "Refund now") writes
+    /// the job at its bill with the difference in `order.overpaid` and a row
+    /// in `paymentLog`. The owner's phone sends the whole job; nothing on the
+    /// way may drop either field, or the money kept for the customer is lost.
+    @Test("a phone's price-cut answer lands whole: order.overpaid (receipts and refunds) and paymentLog")
+    func phoneKeepsOwedBackOverTheRoute() async throws {
+        var root = PerfBook.synthesize(models: 0)
+        root["printLog"] = .array([Self.staleJob(rev: 8, payments: [Self.stalePayment])])
+        try await withPerfBook(root) { shop, url in
+            let (server, port) = try await Self.staleRealServer(shop)
+            defer { server.stop() }
+            let overpaid: JSONValue = .object([
+                "receipts": .array([.object(["key": .string("pricecut:manual:sheet:1150"), "amount": .number(150),
+                                             "at": .string("2026-12-08"), "method": .string("cash")])]),
+                "refunds": .array([.object(["amount": .number(150), "at": .string("2026-12-08"), "method": .string("cash")])]),
+            ])
+            let log: JSONValue = .array([.object(["at": .string("2026-12-08"), "from": .number(1150), "to": .number(1000),
+                                                  "method": .string("cash")])])
+            guard case .object(var job) = Self.staleJob(rev: 9, payments: [Self.stalePayment]) else { return }
+            job["price"] = .number(1000); job["paidAmount"] = .number(1000)
+            job["overpaid"] = overpaid; job["paymentLog"] = log
+            let delta: JSONValue = .object(["collection": .string("printLog"), "baseRev": .number(8), "record": .object(job)])
+            let sent = try await Self.staleSend(["deltas": .array([delta]), "tombstones": .array([]), "cursor": .null,
+                                                 "handlesStale": .bool(true)], port: port)
+            #expect(sent.status == 200 && String(decoding: sent.body, as: UTF8.self).contains(#""applied":1"#))
+            let landed = try Self.staleJobInBook(url)
+            #expect(landed["overpaid"] == overpaid, "owed-back money was dropped or changed on the way")
+            #expect(landed["paymentLog"] == log, "the payment log was dropped or changed on the way")
+            #expect(landed["paidAmount"] == .number(1000))
+        }
+    }
+
     @Test("only handlesStale: true refuses; absent, false or \"true\" folds as before, and the loss is still kept")
     func staleGatedOnTheCapability() async throws {
         for flag: JSONValue? in [nil, .bool(false), .string("true")] {

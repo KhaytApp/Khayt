@@ -68,7 +68,8 @@ test('Another, then Same on a second look: once per key — the second look is a
   assert.equal(P.recordPortalPayment(items, 'tok1', order, ctx).outcome, 'recorded');
   assert.equal(order.paidAmount, 600);
   assert.equal(order.portalPayments.at(-1).another, true, 'the note says a person called it another payment');
-  for (const x of V.vectors.filter((y) => y.ctx.another === true && y.expect.outcome !== 'recorded')) {
+  // noted on what it ADDED: recorded, or owed back as overpaid (#2981 rule)
+  for (const x of V.vectors.filter((y) => y.ctx.another === true && y.expect.outcome !== 'recorded' && y.expect.outcome !== 'overpaid')) {
     assert.ok(!x.expect.note || x.expect.note.another === undefined, x.name + ': another is noted only on what it recorded');
   }
   assert.equal(P.recordPortalPayment(items, 'tok1', order, Object.assign({}, ctx, { another: false })).outcome, 'already');

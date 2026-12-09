@@ -417,7 +417,7 @@ jobs:
         with:
           name: windows-store-msix
           path: build/*.appx
-          retention-days: 90
+          retention-days: 7
 
   # ── Microsoft Store submission ────────────────────────────────────────────
   #
@@ -689,6 +689,7 @@ jobs:
           path: |
             build/*.AppImage
             build/*.deb
+          retention-days: 7
 
   # ── Publish: upload Linux artifacts + mark release public ─────────────────
   publish:

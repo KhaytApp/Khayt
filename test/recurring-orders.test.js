@@ -315,12 +315,12 @@ function lifted(b) {
  * jobs so the rest can be compared exactly. The early pass already wrote all
  * three; the due-day pass wrote none of them, and that is the divergence.
  */
-function normalise(orders, clientsBefore) {
+function normalise(orders, clientsBefore, settingsBefore) {
   for (const o of orders) {
     if (!o.recurringCycle || o.date !== TODAY) continue;
     // Issued when it is made: the buyer's numbers as they were then (lib/order-new.js stampIssued,
-    // #2930 read), which the originals predate.
-    require('../lib/order-new').stampIssued(o, {}, clientsBefore);
+    // #2930 read), and the tax and seller the shop had then (#3120), which the originals predate.
+    require('../lib/order-new').stampIssued(o, settingsBefore || {}, clientsBefore);
     if (o.comments !== undefined && o.dueDate === o.recurringCycle) continue;   // the early pass's shape
     const rec = (clientsBefore.find(c => c.id === o.clientId) || {}).recurring || {};
     o.dueDate = o.recurringCycle;
@@ -338,7 +338,7 @@ test('the rule creates what the two originals created, over generated books', ()
     const now = lifted(b);
     assert.deepEqual(now.clients, was.clients, `seed ${seed}: the schedules moved differently`);
     assert.deepEqual(now.settings, was.settings, `seed ${seed}: the invoice counter differs`);
-    assert.deepEqual(now.printLog, normalise(was.printLog, b.clients), `seed ${seed}: the jobs differ`);
+    assert.deepEqual(now.printLog, normalise(was.printLog, b.clients, b.settings), `seed ${seed}: the jobs differ`);
     created += now.created.length; checked++;
   }
   assert.ok(created > 100, `only ${created} jobs created across ${checked} books — the generator is not reaching the rule`);

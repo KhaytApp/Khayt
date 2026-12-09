@@ -1,1 +1,0 @@
-- iPhone: tells the Mac it can handle the Mac's "changed since you last synced" answer, so the Mac only sends that answer to phones that can handle it.

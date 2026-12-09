@@ -52,6 +52,12 @@ struct PaperPage: View {
     let title: String
     /// What to say when the PDF cannot be made.
     let failure: String
+    /// The paper left the shop: a credit note is stamped sent, so it is
+    /// never renumbered. Called only when the share sheet says it COMPLETED
+    /// (sent, saved, printed), never for making the PDF or opening the page:
+    /// a note only looked at stays unprinted, so the #3086 duplicate rule can
+    /// still give it a new number.
+    var onShare: (() -> Void)? = nil
     let load: () async -> Loaded
 
     @StateObject private var paper = InvoicePaper()
@@ -59,6 +65,7 @@ struct PaperPage: View {
     @State private var file: URL?
     @State private var making = false
     @State private var warning: String?
+    @State private var sharing = false
 
     var body: some View {
         ZStack {
@@ -79,7 +86,9 @@ struct PaperPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                if let file {
+                if let file, onShare != nil {
+                    Button { sharing = true } label: { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
+                } else if let file {
                     ShareLink(item: file) { Label(L10n.tr("invoice.share"), systemImage: "square.and.arrow.up") }
                 } else if paper.drawn {
                     Button { Task { await makeFile() } } label: {
@@ -87,6 +96,15 @@ struct PaperPage: View {
                     }
                     .disabled(making)
                 }
+            }
+        }
+        .sheet(isPresented: $sharing) {
+            if let file {
+                ShareSheet(items: [file]) { _, completed in
+                    if completed { onShare?() }
+                    sharing = false
+                }
+                .presentationDetents([.medium, .large])
             }
         }
         .task { await show() }

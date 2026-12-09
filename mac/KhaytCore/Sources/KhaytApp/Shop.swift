@@ -275,7 +275,40 @@ final class Shop {
     var kpiRange = "month" {
         didSet { Task { await recomputeKpis() } }
     }
-    var attention: DashboardFacts.Attention? { facts?.attn }
+    /// Today's Needs attention: the shared rule's items, plus a row per job
+    /// whose customer page the cloud refused for good (`PortalRepublish
+    /// .pagesNotUpdated`, Figma p31 H 319:254). `lib/dashboard-facts.js` does
+    /// not forward the desktop's `portalNotUpdated`, so the rows are placed
+    /// here where `selectAttention` puts them: after the shelf, before late work.
+    var attention: DashboardFacts.Attention? {
+        guard let attn = facts?.attn else { return nil }
+        let portal = PortalRepublish.pagesNotUpdated(orderRows).compactMap { r -> DashboardFacts.Item? in
+            guard case .object(let o) = r, let id = Self.recordId(r) else { return nil }
+            return DashboardFacts.Item(severity: "warn", kind: "portal", id: id,
+                                       name: Self.plainString(o["project"]))
+        }
+        // Tabby/Tamara payments held off a job already paid (#3141, the
+        // rule's `bnpl_unapplied`, placed before `portal` as selectAttention does).
+        let held = orders.flatMap { job in
+            job.heldBnpl.map { l -> DashboardFacts.Item in
+                var item = DashboardFacts.Item(severity: "warn", kind: "bnpl_unapplied", id: job.id, name: job.project)
+                item.variant = words.callIt("dash.attn_bnpl", [
+                    "name": .string(job.project.isEmpty ? job.reference : job.project), "service": .string(l.service),
+                    "amount": .string(Money.text(l.amount, job.currency, digits: CurrencyDigits.minor(job.currency)))])
+                return item
+            }
+        }
+        guard !portal.isEmpty || !held.isEmpty else { return attn }
+        var items = attn.items
+        let at = items.firstIndex { $0.kind == "order" } ?? items.count
+        items.insert(contentsOf: held + portal, at: at)
+        return DashboardFacts.Attention(count: attn.count + held.count + portal.count, items: items)
+    }
+
+    /// Has the cloud refused this job's customer page for good?
+    func portalPageNotUpdated(_ id: Order.ID) -> Bool {
+        portalRecord(id)?["portalRepublishGaveUp"] == .bool(true)
+    }
     /// The ownership record this app holds, when the book was free to take.
     /// Nil means read-only: somebody else has it, or this is the sample.
     private(set) var ownership: StoreLock.Record?
@@ -517,6 +550,14 @@ final class Shop {
         productRows = rows
     }
 
+    #if DEBUG
+    /// Give the calculator saved presets, for the help screenshot run only.
+    /// The book on disk is not touched, and loading any book puts them back.
+    func pretendPresets(_ rows: [JSONValue]) {
+        presetRows = rows
+    }
+    #endif
+
     /// Empty the book's jobs, customers, shelf and catalogue, for the capture
     /// run's pictures of each screen with nothing on it. The book on disk is
     /// not touched, and loading any book puts everything back.
@@ -585,6 +626,19 @@ final class Shop {
     /// The model the shop has asked to delete, until it confirms or backs out.
     /// A question in the window's `WindowSheets`, so both shells can ask it.
     var pendingLibraryDelete: LibraryFile?
+    /// TESTS ONLY: false keeps the library's delete questions from being
+    /// presented while their plan task still runs. A test that hosts a real
+    /// window must never put "Delete… This cannot be undone" on anyone's
+    /// screen, a developer's or CI's (Dec 6). Nothing in the app sets it.
+    ///
+    /// Settable in DEBUG builds only. A release build has a constant `true`
+    /// that cannot be assigned at all, so a shipped app always asks before a
+    /// delete (`NoDestructiveDialogTests` also scans Sources for any assignment).
+    #if DEBUG
+    @ObservationIgnored var asksDeleteQuestions = true
+    #else
+    var asksDeleteQuestions: Bool { true }
+    #endif
     /// Several models chosen for deletion at once; asked about in one go.
     var pendingLibraryDeletes: [LibraryFile] = []
     /// What deleting the models in the open question would do — what stays
@@ -1097,6 +1151,7 @@ final class Shop {
     }
 
     private func loadOnce(_ next: Source, asOf pinned: Date?) async {
+        lastLoadReadBook = false
         let day = pinned ?? Date()
         clock = pinned
         // ANOTHER BOOK: its staff are not this one's. Closed until its levels
@@ -1433,6 +1488,7 @@ final class Shop {
                 fileRows = []
             }
             if case .array(let jobs)? = root["printLog"] { orderRows = jobs } else { orderRows = [] }
+            lastLoadReadBook = true
             await readSimpleFiling()
             if overtaken() { return }
             let twice = (try? await engine?.duplicateNumbers(orders: orderRows, settings: Self.settings(root))) ?? []
@@ -1812,6 +1868,7 @@ final class Shop {
             // What sync took and nobody has reviewed, from the copies on
             // disk — a relaunch does not count as having looked.
             reloadSyncLosses(for: next.build)
+            refreshPortalQuestions()
             refreshImportRequests()
             await readSlicers()
             if overtaken() { return }
@@ -1984,6 +2041,8 @@ final class Shop {
             job.carriedAmount = f.carriedAmount ?? 0
             job.carryProblem = f.problem
             job.paidBeforeVoid = f.paidBeforeVoid ?? 0
+            job.overpaidIn = f.overpaidIn ?? 0
+            job.overpaidRefunded = f.overpaidRefunded ?? 0
         }
     }
 
@@ -1995,6 +2054,8 @@ final class Shop {
         guard case .object(let o) = row else { return false }
         if case .object? = o["paidAfterVoid"] { return true }
         if case .object? = o["carriedFrom"] { return true }
+        // Received above the bill on a live job (#3055): owed back too.
+        if case .object(let op)? = o["overpaid"], case .array(let r)? = op["receipts"], !r.isEmpty { return true }
         func set(_ key: String) -> Bool {
             switch o[key] {
             case .string(let s)?: return !s.isEmpty
@@ -2300,6 +2361,11 @@ final class Shop {
     /// with Pair a phone; does nothing until the Mac has code pairing on.
     /// `var` only so a test can stand an enabled one here.
     var lanPhonePairing = LanConnectorPairing(flavor: .phone)
+    /// Phones seen sending the owner PIN on every request (item 67), newest first.
+    var lanPinPhones: [PinPhone] = []
+    /// `settings.lanApi.pinPhonesUntil` as stamped at the last LAN start; what
+    /// the server and Settings ▸ Online use (#3106 review 3).
+    var pinPhonesStamp: String?
     /// Slicer plugins paired with this Mac (`Shop+ConnectedApps`), as last read.
     var connectedApps: [LanDevices.Listed] = []
     /// What each polled printer needs from a person (`KhaytEngine.printerNeeds`),
@@ -2449,6 +2515,11 @@ final class Shop {
     // Stored for "A printer that changed address" (Shop+Printers.swift).
     /// Machines whose address appears to have moved, and where to.
     var relocations: [KhaytEngine.Relocation] = []
+    /// A camera that answers on a printer whose card shows none (Figma p43):
+    /// offered on the card, never switched on by itself. Asked once per launch
+    /// per printer (`cameraLooked`).
+    var cameraFound: [Machine.ID: CameraOffer] = [:]
+    @ObservationIgnored var cameraLooked: Set<Machine.ID> = []
     var relocateProblem: String?
     var relocateNote: String?
     /// True while the network is being asked where a quiet machine went.
@@ -3059,6 +3130,15 @@ final class Shop {
     /// the extra lines, the rush fee, the discount it was given — so it is
     /// handed the row, not the `Order`.
     var orderRows: [JSONValue] = []
+    /// The last load read the book's rows (#3099 re-check): what "this job
+    /// is gone" may be judged on. False while a load is under way and after
+    /// one that failed, so a book that did not load never looks empty.
+    var lastLoadReadBook = false
+    #if DEBUG
+    /// TESTS ONLY: run inside notePortalSame's write, to see the book and the
+    /// sidecar as they are while it is in flight.
+    @ObservationIgnored var portalSameDuringWriteForTests: (() -> Void)?
+    #endif
 
     /// The customers, as the book holds them.
     ///
@@ -3335,6 +3415,14 @@ final class Shop {
     // Stored for "Syncing without being asked" (Shop+Cloud.swift).
     /// What the sidebar says about sync.
     var syncStatus: AutoSync.Status = .off
+    /// The last cloud call was refused with 401: the shop must sign in again.
+    /// Set by `sendToCloud`, cleared by a sync that goes through or a sign-in.
+    var cloudNeedsSignIn = false
+    #if DEBUG
+    /// TESTS ONLY: what `autoSyncNow` runs in place of the real send, so a
+    /// refused sign-in can be driven without a network. Not in a release build.
+    @ObservationIgnored var sendToCloudForTests: ((Shop) async -> Void)?
+    #endif
 
     var syncTask: Task<Void, Never>?
     /// How many attempts have failed in a row, for the backoff.
@@ -3362,6 +3450,11 @@ final class Shop {
     /// Kept records already put back, so the sheet stops offering them.
     var syncLossesPutBack: Set<String> = []
 
+    /// Portal payments waiting for a person's answer (`PortalQuestions`).
+    var portalQuestions: [PortalQuestions.Entry] = []
+    var reviewingPortalQuestions = false
+    /// Questions being answered right now (by `Entry.id`).
+    @ObservationIgnored var portalAnswering: Set<String> = []
     /// "Import once" (item 12, `Shop+ImportRequests`): the requests phones
     /// handed this Mac that wait for the owner, read from the sidecar.
     var importWaiting: [ImportRequests.Entry] = []

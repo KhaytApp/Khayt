@@ -1,1 +1,0 @@
-- **Mac: new shops no longer start as ZATCA shops.** A new book now starts with ZATCA invoices off, as in the Windows app. In first-run setup, a shop using Saudi riyals is asked "My shop is VAT-registered in Saudi Arabia", unticked. Ticking it turns on ZATCA invoices and 15% VAT together. Shops in other currencies never get ZATCA.

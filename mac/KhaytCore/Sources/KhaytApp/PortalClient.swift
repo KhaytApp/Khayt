@@ -75,7 +75,7 @@ enum PortalClient {
               case .number(let minor)? = d["minor"], minor.isFinite, minor == minor.rounded(),
               minor > 0, minor <= 1e12,
               case .string(let code)? = d["code"],
-              code.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else { return nil }
+              code.range(of: "^[A-Z]{3}\\z", options: .regularExpression) != nil else { return nil }
         return .object(["kind": .string(kind), "minor": .number(minor), "code": .string(code)])
     }
 

@@ -45,17 +45,17 @@ struct RuleSettingsGuardTests {
     ///   estimateMesh, estimateMeshes   estimator
     ///   duplicateNumbers     quotePrefix
     ///   overhead             overheadPerHour, fixedCosts
-    ///   owedByOrder, billedAndPaidByOrder, orderFigures, revenueOutlook,
+    ///   owedByOrder, billedAndPaidByOrder, revenueOutlook,
     ///   cashFlow, tradeRevenue   currency, exchangeRates, and the tax keys
     ///   kpis                 those, and defaultPackagingCost
     ///   previewNewOrder      currency, exchangeRates, rushFeePct (lib/order-new.js
     ///                        previewTotal reads; it returns no settings)
     static let trimmed: Set<String> = [
-        "aiFeatures", "applyJobEdit", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
+        "aiFeatures", "applyJobEdit", "bnpl", "billedAndPaidByOrder", "carryAfterVoid", "carryFacts", "cashFlow", "catalogue", "chaseSwitches",
         "contentLanguages", "creditNote", "customerNames", "dashboardFacts", "defaultSlicer", "duplicateNumbers",
         "estimateMesh", "estimateMeshes", "inventoryUnits", "kpis", "lateOrders", "lowStock", "outboundAllowed", "outboundShopSwitch",
-        "lowStockWarning", "needsOrdering", "nozzleWear", "orderFigures", "orderNextSteps", "overhead",
-        "owedBackInBase", "owedByOrder", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
+        "lowStockWarning", "needsOrdering", "nozzleWear", "orderNextSteps", "overhead",
+        "owedBackInBase", "owedByOrder", "recordRefundAfterVoid", "removeCarry", "previewNewOrder", "revenueOutlook", "riskWhen", "shopText", "slicers", "taxProfile",
         "tradeRevenue",
     ]
 
