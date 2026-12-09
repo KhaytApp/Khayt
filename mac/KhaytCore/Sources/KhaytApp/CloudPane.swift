@@ -79,6 +79,11 @@ struct CloudPane: View {
                 }
             }
             CloudPlanSettings(shop: shop)
+            // Your shop's data and Delete this shop (cloud #267/#268, Figma page 45): a connected,
+            // unlocked shop only, since the requests carry its token.
+            if shop.cloudConnected, shop.cloudUnlocked, mayAct {
+                CloudDeletionSettings(shop: shop)
+            }
             OffsiteBackupSettings(shop: shop)
         }
         .formStyle(.grouped)

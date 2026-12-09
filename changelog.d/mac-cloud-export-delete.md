@@ -1,0 +1,1 @@
+- Mac: Settings ▸ Khayt Cloud can download what Khayt Cloud holds for your shop (or your own account, for a member), and the shop's owner can ask for the shop to be deleted in 14 days, see the date while it waits, and cancel it, as on the desktop and the web. Your book stays on your Mac either way.
