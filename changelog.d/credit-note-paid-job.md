@@ -1,0 +1,1 @@
+- Fixed: a credit note on a job that was already paid now keeps any amount above the new bill as owed back to the customer, ready to refund. Two credit notes that together cover the whole price now mark the invoice as fully credited, and the cash flow counts what was actually paid.

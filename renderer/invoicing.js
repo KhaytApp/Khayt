@@ -1397,6 +1397,8 @@ async function generateCreditNote(order, creditAmount, reason) {
   const out = R.creditNote(order, {
     amount: creditAmount, reason, now: new Date().toISOString(), id: 'CN-' + Date.now().toString(36), issued,
     tax: taxProfile, digits, settings,
+    // The whole book (#3191 review 2): what is due after a carry-in, in the customer's currency.
+    orders: typeof printLog !== 'undefined' ? printLog : [], clients: typeof clients !== 'undefined' ? clients : [],
     number: cnNumber,
   });
   if (!out.ok) { toast(t('cn.nothing_left'), 'warning'); return; }
