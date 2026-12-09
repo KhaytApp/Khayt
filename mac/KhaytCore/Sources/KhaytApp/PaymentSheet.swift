@@ -36,6 +36,11 @@ struct PaymentSheet: View {
     /// ONE key for this sheet (the desktop's `sheetKey`): saved twice, the excess is kept once (lib
     /// dedupes on it); each figure is its own (`key:figure`).
     @State private var sheetKey = "manual:" + UUID().uuidString
+    /// What the sheet OPENED at, captured once (the desktop's `const opening`): a sync that lands while
+    /// the sheet is open must not turn an untouched Save into a change (#3200 review 1).
+    @State private var openedAt: Double?
+    /// The job's money changed on another device while the sheet was open: the box was re-opened.
+    @State private var changedElsewhere = false
     @FocusState private var focused: Bool
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
@@ -66,7 +71,16 @@ struct PaymentSheet: View {
     private var held: Double { max(0, (job?.overpaidIn ?? 0) - (job?.overpaidRefunded ?? 0)) }
     /// What the sheet OPENED at (paid + kept still held): lib reads the save by its change from this
     /// (recordPayment `opening`, the delta rule, money fuzz r1), so an untouched save changes nothing.
-    private var opening: Double { PaymentSheetPreflight.opening(paid: job?.paidAmount ?? 0, keptBack: held, digits: digits) }
+    private var liveOpening: Double { PaymentSheetPreflight.opening(paid: job?.paidAmount ?? 0, keptBack: held, digits: digits) }
+    /// The opening the sheet passes: the one it OPENED at, never re-read from the job at Save.
+    private var opening: Double { openedAt ?? liveOpening }
+
+    /// The figure a save sends (#3200 review 2). With the cap known: the box, read by its change from the
+    /// opening. Without it (no engine answer): no opening is sent and lib reads the figure alone, so the
+    /// kept money in the box is left out (it is not paid) and the old ceiling applies.
+    static func saveFigure(typed: Double, held: Double, hasCap: Bool, cashDue: Double) -> Double {
+        hasCap ? max(0, typed) : min(max(0, typed - held), cashDue)
+    }
     /// What the sheet says before Save (Figma page 38: B, B3, B4, B5), by the same delta as the save.
     /// Nothing until the cap is known.
     private var preflight: PaymentSheetPreflight.State {
@@ -156,6 +170,11 @@ struct PaymentSheet: View {
             // It said `price − amount`, which is exactly what this comment
             // promised it would not: a 500 job with a 100 gift card and 400
             // typed read "Owed 100", and saved as settled.
+            if changedElsewhere {
+                Text(shop.words.callIt("mac.pay_job_changed"))
+                    .font(.caption).foregroundStyle(Khayt.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let job {
                 Text(shop.words.callIt("flow.owed") + " " + Money.text(max(0, cashDue - amount), currency, digits: digits))
                     .font(.callout)
@@ -248,6 +267,16 @@ struct PaymentSheet: View {
         .task(id: subject.id) { due = await shop.cashDue(subject.id); asked = true }
         // A new figure is asked about again (the desktop resets its confirm on every input).
         .onChange(of: amount) { lowerConfirmed = false }
+        // Another device changed what this job holds (paid, or kept money) while the sheet was open: the box
+        // re-opens at what is held NOW, the confirm is asked again, and the sheet says why (#3200 review 1).
+        .onChange(of: [job?.paidAmount ?? 0, held]) {
+            // Not this sheet's own save landing (the sheet closes on it), and only once it has opened.
+            guard openedAt != nil, !saving else { return }
+            openedAt = liveOpening
+            amount = liveOpening
+            lowerConfirmed = false
+            changedElsewhere = true
+        }
         .askFirst($clearing,
                   title: { shop.words.callIt("mac.clear_payment_q",
                                              ["amount": .string(Money.text($0.paidAmount, currency, digits: digits)),
@@ -266,7 +295,8 @@ struct PaymentSheet: View {
             // "they paid the rest", and a field that starts empty makes that a
             // retype rather than a correction.
             // ...and on what is HELD: money kept as owed back is in the box (the desktop's opening).
-            amount = opening
+            openedAt = liveOpening
+            amount = liveOpening
             if let m = job?.paymentMethod, Shop.paymentMethods.contains(m) { method = m }
             focused = true
         }
@@ -351,7 +381,7 @@ struct PaymentSheet: View {
         // 100 down to 1,050 on a re-save the rule allows (overpaid story 18).
         // Without an engine (no cap) the old ceiling stays: the CASH the
         // order can take, the bill less credit notes, gift cards and carries.
-        let paid = cap != nil ? max(0, amount) : min(max(0, amount), cashDue)
+        let paid = Self.saveFigure(typed: amount, held: held, hasCap: cap != nil, cashDue: cashDue)
         // With the cap known the save is read by its CHANGE from the opening (the delta rule); without an
         // engine (no cap) the old ceiling stays, and the figure rule with it.
         let open: Double? = cap != nil ? opening : nil

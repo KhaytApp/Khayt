@@ -4642,5 +4642,6 @@
  "mac.ms_remove_warn": "此期的形式发票已于 {date} 发出，客户仍可能付款。仍要移除吗？",
  "mac.ms_remove": "移除",
  "mac.cloud_own_server": "使用我自己的服务器",
- "mac.cloud_own_server_note": "仅适用于自行运行 Khayt Cloud 的店铺。保持关闭即使用 cloud.khaytapp.com。"
+ "mac.cloud_own_server_note": "仅适用于自行运行 Khayt Cloud 的店铺。保持关闭即使用 cloud.khaytapp.com。",
+ "mac.pay_job_changed": "此订单的付款已在其他设备上更改。金额现在显示当前持有的数额；请核对后再次保存。"
 }

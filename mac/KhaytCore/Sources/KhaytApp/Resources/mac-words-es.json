@@ -4642,5 +4642,6 @@
  "mac.ms_remove_warn": "El {date} se envió una proforma por esta parte. Puede que el cliente aún la pague. ¿Quitarla de todos modos?",
  "mac.ms_remove": "Quitar",
  "mac.cloud_own_server": "Usar mi propio servidor",
- "mac.cloud_own_server_note": "Solo para un taller con su propia Khayt Cloud. Déjalo desactivado para usar cloud.khaytapp.com."
+ "mac.cloud_own_server_note": "Solo para un taller con su propia Khayt Cloud. Déjalo desactivado para usar cloud.khaytapp.com.",
+ "mac.pay_job_changed": "El pago de este trabajo cambió en otro dispositivo. El importe muestra ahora lo que se tiene; revísalo y vuelve a guardar."
 }
