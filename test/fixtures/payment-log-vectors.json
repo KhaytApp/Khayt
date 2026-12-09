@@ -21,6 +21,35 @@
           }
         ]
       },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 1000,
+        "paymentStatus": "paid",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": "cash",
+        "paidAt": "2026-11-20",
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 600,
+            "method": "cash"
+          }
+        ]
+      },
       "logUsed": true,
       "paymentRows": [
         [
@@ -77,6 +106,41 @@
       "job": {
         "price": 1000,
         "paidAmount": 0,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 600,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -1000,
+            "method": null,
+            "why": "cleared"
+          }
+        ]
+      },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": null,
+        "paidAt": null,
         "paymentLog": [
           {
             "at": "2026-10-10",
@@ -180,6 +244,36 @@
           }
         ]
       },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 700,
+        "paymentStatus": "partial",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": "cash",
+        "paidAt": "2026-11-20",
+        "paymentLog": [
+          {
+            "at": "2026-11-20",
+            "amount": 1000,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -300,
+            "method": "cash",
+            "why": "lowered"
+          }
+        ]
+      },
       "logUsed": true,
       "paymentRows": [
         [
@@ -250,6 +344,47 @@
           }
         ]
       },
+      "record": {
+        "id": "J",
+        "price": 800,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 800,
+        "paymentStatus": "paid",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": "cash",
+        "paidAt": "2026-11-20",
+        "paymentLog": [
+          {
+            "at": "2026-11-20",
+            "amount": 1000,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -200,
+            "method": "cash",
+            "why": "price_cut"
+          }
+        ],
+        "overpaid": {
+          "receipts": [
+            {
+              "key": "pricecut:manual:cut:1000",
+              "at": "2026-12-08",
+              "amount": 200,
+              "method": "cash"
+            }
+          ],
+          "refunds": []
+        }
+      },
       "logUsed": true,
       "paymentRows": [
         [
@@ -319,6 +454,38 @@
           }
         ]
       },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 1000,
+        "paymentStatus": "paid",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": "cash",
+        "paidAt": "2026-11-20",
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 600,
+            "method": "cash"
+          }
+        ],
+        "voidedAt": "2026-12-08",
+        "paidAtVoid": 1000,
+        "paidAtVoidAt": "2026-11-20"
+      },
       "logUsed": true,
       "paymentRows": [
         [
@@ -383,6 +550,30 @@
           }
         ]
       },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 900,
+        "paymentStatus": "partial",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": "cash",
+        "paidAt": "2026-11-20",
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          }
+        ]
+      },
       "logUsed": false,
       "paymentRows": [
         [
@@ -425,6 +616,42 @@
       "job": {
         "price": 10.355,
         "paidAmount": 0,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 5.125,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 5.23,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -10.355,
+            "method": null,
+            "why": "cleared"
+          }
+        ]
+      },
+      "record": {
+        "id": "J",
+        "price": 10.355,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "currency": "KWD",
+        "paymentMethod": null,
+        "paidAt": null,
         "paymentLog": [
           {
             "at": "2026-10-10",
@@ -533,6 +760,42 @@
           }
         ]
       },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 800,
+        "paymentStatus": "partial",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "currency": "JPY",
+        "paymentMethod": "cash",
+        "paidAt": "2026-11-20",
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 300,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": 700,
+            "method": "cash"
+          },
+          {
+            "at": "2026-12-08",
+            "amount": -200,
+            "method": "cash",
+            "why": "lowered"
+          }
+        ]
+      },
       "logUsed": true,
       "paymentRows": [
         [
@@ -593,6 +856,289 @@
           "month": "2026-12",
           "collected": 0,
           "paidOut": 200
+        }
+      ]
+    },
+    {
+      "name": "void after a cleared payment: 400 on 10 Oct cleared on 20 Nov, voided 8 Dec; October in, November out",
+      "currency": "SAR",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 1000,
+        "paidAmount": 0,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": -400,
+            "method": null,
+            "why": "cleared"
+          }
+        ]
+      },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 0,
+        "paymentStatus": "unpaid",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": null,
+        "paidAt": null,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": -400,
+            "method": null,
+            "why": "cleared"
+          }
+        ],
+        "voidedAt": "2026-12-08",
+        "paidAtVoid": 0,
+        "paidAtVoidAt": null
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Cash / Bank",
+          400,
+          0
+        ],
+        [
+          "2026-10-10",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          400
+        ],
+        [
+          "2026-11-20",
+          "Payment cleared: J",
+          "Accounts Receivable",
+          400,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment cleared: J",
+          "Cash / Bank",
+          0,
+          400
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 400,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 0,
+          "paidOut": 400
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 0
+        }
+      ]
+    },
+    {
+      "name": "void after a lowering: 1000 on 20 Oct, lowered to 600 on 20 Nov, voided 8 Dec",
+      "currency": "SAR",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 1000,
+        "paidAmount": 600,
+        "paymentLog": [
+          {
+            "at": "2026-10-20",
+            "amount": 1000,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": -400,
+            "method": "cash",
+            "why": "lowered"
+          }
+        ]
+      },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 600,
+        "paymentStatus": "partial",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": "cash",
+        "paidAt": "2026-10-20",
+        "paymentLog": [
+          {
+            "at": "2026-10-20",
+            "amount": 1000,
+            "method": "cash"
+          },
+          {
+            "at": "2026-11-20",
+            "amount": -400,
+            "method": "cash",
+            "why": "lowered"
+          }
+        ],
+        "voidedAt": "2026-12-08",
+        "paidAtVoid": 600,
+        "paidAtVoidAt": "2026-10-20"
+      },
+      "logUsed": true,
+      "paymentRows": [
+        [
+          "2026-10-20",
+          "Payment for J",
+          "Cash / Bank",
+          1000,
+          0
+        ],
+        [
+          "2026-10-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          1000
+        ],
+        [
+          "2026-11-20",
+          "Payment lowered: J",
+          "Accounts Receivable",
+          400,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment lowered: J",
+          "Cash / Bank",
+          0,
+          400
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 1000,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 0,
+          "paidOut": 400
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 0
+        }
+      ]
+    },
+    {
+      "name": "void whose log does not add up (paidAmount set by hand): the rule before, one row on paidAtVoidAt",
+      "currency": "SAR",
+      "correctionDay": "2026-12-08",
+      "job": {
+        "price": 1000,
+        "paidAmount": 900,
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          }
+        ]
+      },
+      "record": {
+        "id": "J",
+        "price": 1000,
+        "status": "completed",
+        "date": "2026-10-01",
+        "paidGross": true,
+        "paidAmount": 900,
+        "paymentStatus": "partial",
+        "statusHistory": [
+          {
+            "status": "completed",
+            "at": "2026-10-01"
+          }
+        ],
+        "paymentMethod": "cash",
+        "paidAt": "2026-11-20",
+        "paymentLog": [
+          {
+            "at": "2026-10-10",
+            "amount": 400,
+            "method": "cash"
+          }
+        ],
+        "voidedAt": "2026-12-08",
+        "paidAtVoid": 900,
+        "paidAtVoidAt": "2026-11-20"
+      },
+      "logUsed": false,
+      "paymentRows": [
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Cash / Bank",
+          900,
+          0
+        ],
+        [
+          "2026-11-20",
+          "Payment for J",
+          "Accounts Receivable",
+          0,
+          900
+        ]
+      ],
+      "cashFlow": [
+        {
+          "month": "2026-10",
+          "collected": 0,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-11",
+          "collected": 900,
+          "paidOut": 0
+        },
+        {
+          "month": "2026-12",
+          "collected": 0,
+          "paidOut": 0
         }
       ]
     }

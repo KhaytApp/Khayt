@@ -8065,10 +8065,16 @@ public actor KhaytEngine {
             var opIn = typeof P.overpaidReceiptsGross === 'function' ? P.overpaidReceiptsGross(o) : P.overpaidReceipts(o);
             var opRev = typeof P.overpaidReversals === 'function' ? P.overpaidReversals(o) : [];
             var opOut = o && o.overpaid && Array.isArray(o.overpaid.refunds) ? o.overpaid.refunds : [];
-            // Row: [net, gross, k receipts, before, refunds, overpaid in, overpaid reversals,
-            //       receipts…, refunds…, overpaid receipts…, overpaid reversals…, overpaid refunds…]
+            // Row: [net, gross, k receipts, before, refunds, overpaid in, overpaid reversals, rate,
+            //       before (own), receipts…, refunds…, overpaid receipts…, overpaid reversals…,
+            //       overpaid refunds…]
+            // The order's rate into the shop's currency (orderToBase is one multiplication, so each
+            // payment-log entry converts exactly natively), and what was paid before a void in the job's
+            // own currency (the log is read in it): #129, payments as dated facts.
+            var factor = base(1);
+            var beforeOwn = Number(P.paidBeforeVoidOf(o)) || 0;
             var out = [isFinite(n) ? n : 0, isFinite(g) ? g : 0, receipts.length, before, pavRefunds.length, opIn.length,
-                       opRev.length];
+                       opRev.length, factor, isFinite(beforeOwn) ? beforeOwn : 0];
             receipts.forEach(function (rc) { out.push(base(rc && rc.amount)); });
             pavRefunds.forEach(function (rf) { out.push(base(rf && rf.amount)); });
             opIn.forEach(function (rc) { out.push(base(rc && rc.amount)); });
@@ -8086,7 +8092,7 @@ public actor KhaytEngine {
             let r = row.count > 4 ? Int(row[4]) : 0
             let j = row.count > 5 ? Int(row[5]) : 0
             let v = row.count > 6 ? Int(row[6]) : 0
-            let rest = Array(row.dropFirst(7))
+            let rest = Array(row.dropFirst(9))
             let receipts = Array(rest.prefix(k))
             let refunds = Array(rest.dropFirst(k).prefix(r))
             let opIn = Array(rest.dropFirst(k + r).prefix(j))
@@ -8100,6 +8106,8 @@ public actor KhaytEngine {
                                                receiptsIn: cut.map(\.receipts),
                                                refundsOut: cut.map(\.refunds),
                                                beforeIn: money.map { $0.count > 3 ? $0[3] : 0 },
+                                               beforeOwnIn: money.map { $0.count > 8 ? $0[8] : 0 },
+                                               toBaseFactor: money.map { $0.count > 7 ? $0[7] : 1 },
                                                overpaidIn: cut.map(\.opIn),
                                                overpaidReversed: cut.map(\.opRev),
                                                overpaidOut: cut.map(\.opOut),
