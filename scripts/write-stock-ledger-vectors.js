@@ -39,7 +39,7 @@ function expect(book, spools, opts) {
   for (const s of spools) {
     const st = L.spoolState(book, s, opts);
     out[s] = { dg: st.dg, latest: st.latest ? st.latest.id : null, frontier: st.frontier.map((r) => r.id),
-      counted: st.counted.map((r) => r.id).sort() };
+      ancestors: st.ancestors.map((r) => r.id), counted: st.counted.map((r) => r.id).sort() };
   }
   const fps = {};
   for (const r of book.stockMoves) if (!L.validate(r)) fps[r.id + '|' + r.by + '|' + r.n] = L.fingerprint(r);
@@ -149,10 +149,12 @@ function story(name, book, spools, opts) {
   const e1 = L.openings(empty([{ id: 'S1', weight: 1000 }]), { epochN: 1, epochId: 'e1' }, ctx(A, 1)).records;
   const e2 = L.openings(bk, { epochN: 2, epochId: 'e2' }, ctx(B, 1)).records;
   bk = merge(bk, e1.concat(e2));
-  story('switched on, off and on again: epoch 2\'s open (800) counts, epoch 1\'s is ignored', bk, ['S1']);
+  story('switched on, off and on again: the capability names epoch 2, its open (800) counts, epoch 1\'s is ignored', bk, ['S1'], { epoch: { epochN: 2, epochId: 'e2' } });
   story('the capability names epoch 1: its open (1000) counts', bk, ['S1'], { epoch: { epochN: 1, epochId: 'e1' } });
-  const tie = L.openings(empty([{ id: 'S1', weight: 700 }]), { epochN: 2, epochId: 'd2' }, ctx(C, 1)).records;
-  story('two switch-ons at once with the same epochN: the smaller epochId wins (d2, 700)', merge(bk, tie), ['S1']);
+  const guessed = { id: 'open|999999999|z|S1', kind: 'open', setTo: { spoolId: 'S1', dg: 0 }, covers: [], after: {}, by: C, n: 1,
+    localDate: '2026-12-09', at: '2026-12-09T12:00:00.000Z' };
+  story('a guessed epoch (open|999999999|z) is ignored: only the capability\'s epoch counts (#3176 review 5)', merge(bk, [guessed]), ['S1'], { epoch: { epochN: 2, epochId: 'e2' } });
+  story('no capability: no open counts at all, whatever epoch it names', merge(bk, [guessed]), ['S1']);
 }
 
 // 10. The switch-on covers Phase 1's records; one in flight across the switch counts after.
@@ -161,9 +163,10 @@ function story(name, book, spools, opts) {
   p1 = put(p1, L.spoolReceipt(p1, { spoolId: 'S1', uuid: 'r1', grams: 1000 }, ctx(A, 1)));
   p1 = put(p1, L.jobFinish(p1, { jobId: 'J9', draws: [{ spoolId: 'S1', grams: 120 }] }, ctx(A, 2)));
   const phoneOffline = L.jobFinish(p1, { jobId: 'J10', draws: [{ spoolId: 'S1', grams: 100 }] }, ctx(B, 1)).record;
+  const E1 = { epoch: { epochN: 1, epochId: 'e1' } };
   const on = merge(p1, L.openings(p1, { epochN: 1, epochId: 'e1' }, ctx(A, 3)).records);
-  story('the switch-on at 880 covers Phase 1\'s receipt and J9 (already in the 880): 880, nothing counted twice', on, ['S1']);
-  story('a phone\'s Phase 1 finish made offline before the switch arrives after it: it counts, 780', merge(on, [phoneOffline]), ['S1']);
+  story('the switch-on at 880 covers Phase 1\'s receipt and J9 (already in the 880): 880, nothing counted twice', on, ['S1'], E1);
+  story('a phone\'s Phase 1 finish made offline before the switch arrives after it: it counts, 780', merge(on, [phoneOffline]), ['S1'], E1);
 }
 
 // 11. A spool never weighed: no open; its records from zero.
@@ -172,7 +175,35 @@ function story(name, book, spools, opts) {
   bk = put(bk, L.spoolReceipt(bk, { spoolId: 'S2', uuid: 'r2', grams: 500 }, ctx(A, 1)));
   bk = put(bk, L.jobFinish(bk, { jobId: 'J11', draws: [{ spoolId: 'S2', grams: 50 }] }, ctx(A, 2)));
   bk = merge(bk, L.openings(bk, { epochN: 1, epochId: 'e1' }, ctx(A, 3)).records);
-  story('a spool with no amount gets no open: its receipt and print from zero, 450', bk, ['S2']);
+  story('a spool with no amount gets no open: its receipt and print from zero, 450', bk, ['S2'], { epoch: { epochN: 1, epochId: 'e1' } });
+}
+
+// 14. Coverage is carried through earlier weigh-ins (#3176 review 1).
+{
+  let bk = empty();
+  bk = put(bk, L.jobFinish(bk, { jobId: 'J14', draws: [{ spoolId: 'S1', grams: 19.7 }] }, ctx(A, 1)));
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 150.5, uuid: 'w1' }, ctx(A, 2)));
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 22.5, uuid: 'w2' }, ctx(A, 3)));
+  story('finish 19.7 → weigh-in 150.5 → weigh-in 22.5: the finish is covered by the FIRST weigh-in, so 22.5 (not 2.8)', bk, ['S1']);
+}
+{
+  let bk = empty([{ id: 'S1', weight: 800 }]);
+  bk = put(bk, L.spoolReceipt(bk, { spoolId: 'S1', uuid: 'r1', grams: 1000 }, ctx(A, 1)));
+  bk = put(bk, L.jobFinish(bk, { jobId: 'J15', draws: [{ spoolId: 'S1', grams: 200 }] }, ctx(A, 2)));
+  bk = merge(bk, L.openings(bk, { epochN: 1, epochId: 'e1' }, ctx(A, 3)).records);
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 790, uuid: 'w1' }, ctx(A, 4), { epoch: { epochN: 1, epochId: 'e1' } }));
+  story('receipt 1000, finish 200, switch-on at 800, weigh-in 790: 790 (the open\'s covers carry through), not 1590',
+    bk, ['S1'], { epoch: { epochN: 1, epochId: 'e1' } });
+}
+
+// 15. Ids are compared by UTF-16 code unit, never by canonical equivalence: é (U+00E9) and e + U+0301 are two spools.
+{
+  const nfc = 'é', nfd = 'é';
+  let bk = empty([{ id: nfc, weight: 100 }, { id: nfd, weight: 200 }]);
+  bk = put(bk, L.checkpoint(bk, { spoolId: nfc, grams: 100, uuid: 'c1' }, ctx(A, 1)));
+  bk = put(bk, L.checkpoint(bk, { spoolId: nfd, grams: 200, uuid: 'c2' }, ctx(A, 2)));
+  bk = put(bk, L.jobFinish(bk, { jobId: nfd + 'J', draws: [{ spoolId: nfd, grams: 5 }] }, ctx(A, 3)));
+  story('two spools whose ids are the same letter composed two ways stay two spools: 100 and 195', bk, [nfc, nfd]);
 }
 
 // 12. A draw on a spool this book doesn't hold is kept and ignored; an invalid record is dropped at read.
@@ -241,6 +272,12 @@ const validation = [
     after: {}, by: A, n: 1, localDate: '2026-12-09', at: '2026-12-09T10:00:00.000Z' }, reason: null },
   { name: 'an open with epoch 0', record: { id: 'open|0|e|S1', kind: 'open', setTo: { spoolId: 'S1', dg: 1 }, covers: [],
     after: {}, by: A, n: 1, localDate: '2026-12-09', at: '2026-12-09T10:00:00.000Z' }, reason: null },
+  { name: 'a pipe followed by a combining mark still splits the id (code units, not characters)',
+    record: { id: 'job|́J|finish|1', kind: 'job', jobId: '́J', transition: 'finish', seq: 1, draws: [{ spoolId: 'S1', dg: -1 }],
+      after: {}, by: A, n: 1, localDate: '2026-12-09', at: '2026-12-09T10:00:00.000Z' }, reason: null },
+  { name: 'a jobId composed differently from the one in the id is a different jobId',
+    record: { id: 'job|é|finish|1', kind: 'job', jobId: 'é', transition: 'finish', seq: 1, draws: [{ spoolId: 'S1', dg: -1 }],
+      after: {}, by: A, n: 1, localDate: '2026-12-09', at: '2026-12-09T10:00:00.000Z' }, reason: null },
 ].map((x) => Object.assign(x, { reason: L.validate(x.record) }));
 
 // Fold: arrival order never changes the outcome; a same record twice is one; a loser leaves one stub.
@@ -248,9 +285,12 @@ const f0 = empty();
 const fa = L.jobFinish(f0, { jobId: 'JF', draws: [{ spoolId: 'S1', grams: 5 }] }, ctx(A, 1)).record;
 const fb = L.jobFinish(f0, { jobId: 'JF', draws: [{ spoolId: 'S1', grams: 6 }] }, ctx(B, 1)).record;
 const bad = Object.assign(clone(fa), { n: -1 });
-const foldCases = [[fa, fb], [fb, fa], [fa, fa, fb, fb], [bad, fa]].map((incoming, i) => {
+const faOther = Object.assign(clone(fa), { after: { S1: 'checkpoint|S1|elsewhere' } });   // the same (by, n), another `after`
+const foldCases = [[fa, fb], [fb, fa], [fa, fa, fb, fb], [bad, fa], [fa, faOther], [faOther, fa]].map((incoming, i) => {
   const out = L.fold(f0, incoming);
-  return { name: ['a then b', 'b then a', 'each twice', 'an invalid one first'][i], book: f0, incoming,
+  return { name: ['a then b', 'b then a', 'each twice', 'an invalid one first',
+    'a reused (by, n) with another after, plain first: the same winner either way (#3176 review 2)',
+    'the same, the other first'][i], book: f0, incoming,
     expect: { moves: out.stockMoves.map((r) => r.id + '|' + r.by + '|' + r.n), stubs: out.stockSuperseded.map((s) => s.id),
       dropped: out.dropped } };
 });
@@ -263,10 +303,17 @@ const wbook = (() => {
   bk = put(bk, L.waste(bk, { wasteId: 'XW', draws: [{ spoolId: 'S1', grams: 3 }] }, ctx(A, 3)));
   return bk;
 })();
-const W = (name, fn, args, c, opts) => {
-  const res = L[fn].apply(null, [wbook].concat(args, [c], opts ? [opts] : []));
-  return { name, fn, args, ctx: c, opts: opts || null, expect: res };
+const W = (name, fn, args, c, opts, book) => {
+  const res = L[fn].apply(null, [book || wbook].concat(args, [c], opts ? [opts] : []));
+  return Object.assign({ name, fn, args, ctx: c, opts: opts || null }, book ? { book } : {}, { expect: res });
 };
+// A device that holds only return|2 of a job (its finishes never reached it).
+const onlyReturn2 = (() => {
+  const bk = empty();
+  bk.stockMoves.push({ id: 'job|JR|return|2', kind: 'job', jobId: 'JR', transition: 'return', seq: 2, after: {}, by: C, n: 4,
+    localDate: '2026-12-09', at: '2026-12-09T09:00:00.000Z' });
+  return bk;
+})();
 const writers = [
   W('a finish over two spools, the same spool twice merged, sorted, after per spool', 'jobFinish',
     [{ jobId: 'JN', draws: [{ spoolId: 'S2', grams: 5.04 }, { spoolId: 'S1', grams: 10 }, { spoolId: 'S2', grams: 1 }] }], ctx(B, 1)),
@@ -281,15 +328,21 @@ const writers = [
   W('a spool created with 750 g', 'spoolReceipt', [{ spoolId: 'S3', uuid: 'c1', grams: 750 }], ctx(B, 10)),
   W('a weigh-in covering the finish, the waste and the frontier', 'checkpoint', [{ spoolId: 'S1', grams: 987.25, uuid: 'w9' }], ctx(B, 11)),
   W('negative grams in a finish are refused', 'jobFinish', [{ jobId: 'JQ', draws: [{ spoolId: 'S1', grams: -1 }] }], ctx(B, 12)),
+  W('holding only return|2, a finish is finish|3: never a finish|2 the held return would negate (#3176 review 3)', 'jobFinish',
+    [{ jobId: 'JR', draws: [{ spoolId: 'S1', grams: 4 }] }], ctx(B, 13), null, onlyReturn2),
+  W('more than 1,000 kg in one finish: the writer refuses what its own rule would drop (#3176 review 4)', 'jobFinish',
+    [{ jobId: 'JB', draws: [{ spoolId: 'S1', grams: 1000000.1 }] }], ctx(B, 14)),
+  W('grams given as text are not an amount (#3176 review 9)', 'spoolReceipt', [{ spoolId: 'S4', uuid: 'c9', grams: ' ' }], ctx(B, 15)),
 ];
 
 const opening = (() => {
-  let bk = empty([{ id: 'S1', weight: 987.65 }, { id: 'S2' }, { id: 'S|3', weight: 5 }, { id: 'S4', weight: '' }]);
+  let bk = empty([{ id: 'S1', weight: 987.65 }, { id: 'S2' }, { id: 'S|3', weight: 5 }, { id: 'S4', weight: '' },
+    { id: 'S5', weight: ' ' }, { id: 'S6', weight: null }, { id: 'S7', weight: '12' }, { id: 'S8', weight: 2000000 }]);
   bk = put(bk, L.jobFinish(bk, { jobId: 'JO', draws: [{ spoolId: 'S1', grams: 12 }] }, ctx(A, 1)));
   bk.stockMoves.push({ id: 'job|JX|return|1', kind: 'job', jobId: 'JX', transition: 'return', seq: 1, after: {}, by: B, n: 1,
     localDate: '2026-12-09', at: '2026-12-09T12:00:00.000Z' });
   const c = ctx(A, 5);
-  return { name: 'the switch-on: S1 opens at 987.65 g covering JO (not JX\'s return, whose finish isn\'t held); S2 and S4 never weighed; S|3 refused',
+  return { name: 'the switch-on: S1 opens at 987.65 g covering JO (not JX\'s return, whose finish isn\'t held); S2, S4, S5 (" "), S6 (null) and S7 (text) never weighed; S|3 refused; S8 (2,000 kg) beyond the rule',
     book: bk, epoch: { epochN: 3, epochId: 'E3' }, ctx: c, expect: L.openings(bk, { epochN: 3, epochId: 'E3' }, c) };
 })();
 
@@ -309,16 +362,39 @@ const legacy = (() => {
 })();
 
 const checker = (() => {
-  let bk = empty([{ id: 'S1', weight: 1000 }, { id: 'S2', weight: 400 }, { id: 'S3', weight: 300 }]);
+  let bk = empty([{ id: 'S1', weight: 1000 }, { id: 'S2', weight: 400 }, { id: 'S3', weight: 300 }, { id: 'S4', weight: null }]);
   bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 1000, uuid: 'w0' }, ctx(A, 1)));
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S4', grams: 0, uuid: 'w4' }, ctx(A, 9)));
   bk = put(bk, L.jobFinish(bk, { jobId: 'JC', draws: [{ spoolId: 'S1', grams: 25 }] }, ctx(A, 2)));
   bk = put(bk, L.checkpoint(bk, { spoolId: 'S2', grams: 400, uuid: 'w1' }, ctx(A, 3)));
   const b0 = clone(bk);
   bk = merge(bk, [L.checkpoint(b0, { spoolId: 'S2', grams: 390, uuid: 'w2' }, ctx(B, 1)).record,
     L.checkpoint(b0, { spoolId: 'S2', grams: 410, uuid: 'w3' }, ctx(C, 1)).record]);
   bk.stockMoves.push({ id: 'nonsense', kind: 'job' });
-  return { name: 'S1 differs (975 worked out, 1000 synced); S2 has two concurrent weigh-ins; S3 has no checkpoint; one record dropped',
+  return { name: 'S1 differs (975 worked out, 1000 synced); S2 has two concurrent weigh-ins; S3 has no checkpoint (unweighed); S4 synced as null is not 0 g; one record dropped',
     book: bk, expect: L.check(bk) };
+})();
+
+// What a partial book (a phone's) must hold for a spool to read as the whole: the latest
+// checkpoint's ancestors come with it, or an old job's finish in the phone's scope counts again.
+const slices = (() => {
+  let bk = empty();
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 1000, uuid: 'w0' }, ctx(A, 1)));
+  bk = put(bk, L.jobFinish(bk, { jobId: 'JOLD', draws: [{ spoolId: 'S1', grams: 100 }] }, ctx(A, 2)));
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 900, uuid: 'w1' }, ctx(A, 3)));
+  bk = put(bk, L.checkpoint(bk, { spoolId: 'S1', grams: 850, uuid: 'w2' }, ctx(A, 4)));
+  bk = put(bk, L.waste(bk, { wasteId: 'XS', draws: [{ spoolId: 'S1', grams: 5 }] }, ctx(A, 5)));
+  const keep = L.keepFor(bk, 'S1');
+  const old = 'job|JOLD|finish|1';
+  const part = (ids) => ({ inventory: bk.inventory, stockSuperseded: bk.stockSuperseded,
+    stockMoves: bk.stockMoves.filter((r) => ids.includes(r.id)) });
+  const withAncestors = keep.concat([old]);
+  const without = [L.spoolState(bk, 'S1').latest.id, 'waste|XS', old];
+  return { name: 'weigh-ins at 1000, 900 (after JOLD) and 850, then waste 5: the whole reads 845; a phone holding keepFor plus JOLD reads 845; '
+      + 'one holding only the latest weigh-in plus JOLD would read 745',
+    book: bk, spool: 'S1', keep, wholeDg: L.remaining(bk, 'S1'),
+    partials: [{ ids: withAncestors, dg: L.remaining(part(withAncestors), 'S1') },
+               { ids: without, dg: L.remaining(part(without), 'S1') }] };
 })();
 
 const out = {
@@ -326,7 +402,7 @@ const out = {
     + 'Every app replays: rounding (grams→dg, half away from zero), fingerprints (canonical JSON + SHA-256), validation, fold, '
     + 'stories (per spool: dg, latest, frontier, counted; and every record\'s fp, keyed id|by|n), writers (exact records), '
     + 'the switch-on, legacy conversion and the checker. Written by scripts/write-stock-ledger-vectors.js.',
-  rounding, fingerprints, validation, fold: foldCases, stories, writerBook: wbook, writers, opening, legacy, checker,
+  rounding, fingerprints, validation, fold: foldCases, stories, writerBook: wbook, writers, opening, legacy, checker, slices,
 };
 const file = path.join(__dirname, '..', 'test', 'fixtures', 'stock-ledger-vectors.json');
 const text = JSON.stringify(out, null, 1) + '\n';

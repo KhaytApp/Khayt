@@ -51,6 +51,7 @@ test('stories: what is left on each spool, and why', () => {
       assert.equal(st.dg, want.dg, s.name);
       assert.equal(st.latest ? st.latest.id : null, want.latest, s.name);
       assert.deepEqual(st.frontier.map((r) => r.id), want.frontier, s.name);
+      assert.deepEqual(st.ancestors.map((r) => r.id), want.ancestors, s.name);
       assert.deepEqual(st.counted.map((r) => r.id).sort(), want.counted, s.name);
     }
   }
@@ -59,9 +60,22 @@ test('stories: what is left on each spool, and why', () => {
 test('writers: exactly the records the vectors hold, from the same book', () => {
   assert.ok(V.writerBook && V.writers.length >= 12);
   for (const w of V.writers) {
-    const res = L[w.fn].apply(null, [V.writerBook].concat(w.args, [w.ctx], w.opts ? [w.opts] : []));
+    const res = L[w.fn].apply(null, [w.book || V.writerBook].concat(w.args, [w.ctx], w.opts ? [w.opts] : []));
     assert.deepEqual(res, w.expect, w.name);
   }
+});
+
+test('a partial book holding keepFor reads as the whole; one without the ancestors does not', () => {
+  const s = V.slices;
+  assert.deepEqual(L.keepFor(s.book, s.spool), s.keep);
+  assert.equal(L.remaining(s.book, s.spool), s.wholeDg);
+  for (const p of s.partials) {
+    const part = { inventory: s.book.inventory, stockSuperseded: s.book.stockSuperseded,
+      stockMoves: s.book.stockMoves.filter((r) => p.ids.includes(r.id)) };
+    assert.equal(L.remaining(part, s.spool), p.dg);
+  }
+  assert.equal(s.partials[0].dg, s.wholeDg, 'keepFor plus an old job reads as the whole');
+  assert.notEqual(s.partials[1].dg, s.wholeDg, 'without the ancestors the old job counts again');
 });
 
 test('the switch-on, legacy conversion and the checker', () => {

@@ -630,6 +630,50 @@
     "at": "2026-12-09T10:00:00.000Z"
    },
    "reason": "bad_id"
+  },
+  {
+   "name": "a pipe followed by a combining mark still splits the id (code units, not characters)",
+   "record": {
+    "id": "job|́J|finish|1",
+    "kind": "job",
+    "jobId": "́J",
+    "transition": "finish",
+    "seq": 1,
+    "draws": [
+     {
+      "spoolId": "S1",
+      "dg": -1
+     }
+    ],
+    "after": {},
+    "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "n": 1,
+    "localDate": "2026-12-09",
+    "at": "2026-12-09T10:00:00.000Z"
+   },
+   "reason": null
+  },
+  {
+   "name": "a jobId composed differently from the one in the id is a different jobId",
+   "record": {
+    "id": "job|é|finish|1",
+    "kind": "job",
+    "jobId": "é",
+    "transition": "finish",
+    "seq": 1,
+    "draws": [
+     {
+      "spoolId": "S1",
+      "dg": -1
+     }
+    ],
+    "after": {},
+    "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "n": 1,
+    "localDate": "2026-12-09",
+    "at": "2026-12-09T10:00:00.000Z"
+   },
+   "reason": "id_fields"
   }
  ],
  "fold": [
@@ -662,7 +706,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:52:00.000Z"
+     "at": "2026-12-09T10:11:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -680,7 +724,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:53:00.000Z"
+     "at": "2026-12-09T10:12:00.000Z"
     }
    ],
    "expect": {
@@ -722,7 +766,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:53:00.000Z"
+     "at": "2026-12-09T10:12:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -740,7 +784,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:52:00.000Z"
+     "at": "2026-12-09T10:11:00.000Z"
     }
    ],
    "expect": {
@@ -782,7 +826,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:52:00.000Z"
+     "at": "2026-12-09T10:11:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -800,7 +844,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:52:00.000Z"
+     "at": "2026-12-09T10:11:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -818,7 +862,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:53:00.000Z"
+     "at": "2026-12-09T10:12:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -836,7 +880,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:53:00.000Z"
+     "at": "2026-12-09T10:12:00.000Z"
     }
    ],
    "expect": {
@@ -878,7 +922,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": -1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:52:00.000Z"
+     "at": "2026-12-09T10:11:00.000Z"
     },
     {
      "id": "job|JF|finish|1",
@@ -896,7 +940,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:52:00.000Z"
+     "at": "2026-12-09T10:11:00.000Z"
     }
    ],
    "expect": {
@@ -910,6 +954,130 @@
       "reason": "bad_n"
      }
     ]
+   }
+  },
+  {
+   "name": "a reused (by, n) with another after, plain first: the same winner either way (#3176 review 2)",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 1000
+     }
+    ],
+    "stockMoves": [],
+    "stockSuperseded": []
+   },
+   "incoming": [
+    {
+     "id": "job|JF|finish|1",
+     "kind": "job",
+     "jobId": "JF",
+     "transition": "finish",
+     "seq": 1,
+     "draws": [
+      {
+       "spoolId": "S1",
+       "dg": -50
+      }
+     ],
+     "after": {},
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 1,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:11:00.000Z"
+    },
+    {
+     "id": "job|JF|finish|1",
+     "kind": "job",
+     "jobId": "JF",
+     "transition": "finish",
+     "seq": 1,
+     "draws": [
+      {
+       "spoolId": "S1",
+       "dg": -50
+      }
+     ],
+     "after": {
+      "S1": "checkpoint|S1|elsewhere"
+     },
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 1,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:11:00.000Z"
+    }
+   ],
+   "expect": {
+    "moves": [
+     "job|JF|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1"
+    ],
+    "stubs": [
+     "job|JF|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1"
+    ],
+    "dropped": []
+   }
+  },
+  {
+   "name": "the same, the other first",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 1000
+     }
+    ],
+    "stockMoves": [],
+    "stockSuperseded": []
+   },
+   "incoming": [
+    {
+     "id": "job|JF|finish|1",
+     "kind": "job",
+     "jobId": "JF",
+     "transition": "finish",
+     "seq": 1,
+     "draws": [
+      {
+       "spoolId": "S1",
+       "dg": -50
+      }
+     ],
+     "after": {
+      "S1": "checkpoint|S1|elsewhere"
+     },
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 1,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:11:00.000Z"
+    },
+    {
+     "id": "job|JF|finish|1",
+     "kind": "job",
+     "jobId": "JF",
+     "transition": "finish",
+     "seq": 1,
+     "draws": [
+      {
+       "spoolId": "S1",
+       "dg": -50
+      }
+     ],
+     "after": {},
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 1,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:11:00.000Z"
+    }
+   ],
+   "expect": {
+    "moves": [
+     "job|JF|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1"
+    ],
+    "stubs": [
+     "job|JF|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1"
+    ],
+    "dropped": []
    }
   }
  ],
@@ -1011,6 +1179,7 @@
       "frontier": [
        "checkpoint|S1|w0"
       ],
+      "ancestors": [],
       "counted": [
        "job|J1|finish|1",
        "job|J1|finish|2",
@@ -1123,6 +1292,7 @@
       "frontier": [
        "checkpoint|S1|w0"
       ],
+      "ancestors": [],
       "counted": [
        "job|J1|finish|1",
        "job|J1|finish|2",
@@ -1201,6 +1371,7 @@
       "frontier": [
        "checkpoint|S1|w0"
       ],
+      "ancestors": [],
       "counted": [
        "job|J2|finish|1"
       ]
@@ -1309,6 +1480,7 @@
       "frontier": [
        "checkpoint|S1|w1"
       ],
+      "ancestors": [],
       "counted": [
        "job|J4|finish|1"
       ]
@@ -1397,6 +1569,9 @@
       "latest": "checkpoint|S1|w1",
       "frontier": [
        "checkpoint|S1|w1"
+      ],
+      "ancestors": [
+       "checkpoint|S1|w0"
       ],
       "counted": [
        "job|J5|finish|1"
@@ -1511,6 +1686,10 @@
       "frontier": [
        "checkpoint|S1|w2"
       ],
+      "ancestors": [
+       "checkpoint|S1|w0",
+       "checkpoint|S1|w1"
+      ],
       "counted": []
      }
     },
@@ -1624,6 +1803,9 @@
       "frontier": [
        "checkpoint|S1|forged"
       ],
+      "ancestors": [
+       "checkpoint|S1|w0"
+      ],
       "counted": [
        "job|J6|finish|1",
        "job|J7|finish|1"
@@ -1715,6 +1897,9 @@
       "frontier": [
        "checkpoint|S1|w2",
        "checkpoint|S1|w1"
+      ],
+      "ancestors": [
+       "checkpoint|S1|w0"
       ],
       "counted": []
      }
@@ -1828,6 +2013,11 @@
       "frontier": [
        "checkpoint|S1|w3"
       ],
+      "ancestors": [
+       "checkpoint|S1|w0",
+       "checkpoint|S1|w1",
+       "checkpoint|S1|w2"
+      ],
       "counted": []
      }
     },
@@ -1916,6 +2106,7 @@
       "frontier": [
        "checkpoint|S1|w0"
       ],
+      "ancestors": [],
       "counted": [
        "job|J8|finish|1",
        "job|J8|return|1"
@@ -2000,6 +2191,7 @@
       "frontier": [
        "checkpoint|S1|w0"
       ],
+      "ancestors": [],
       "counted": [
        "waste|X1",
        "waste|X2"
@@ -2014,7 +2206,7 @@
    }
   },
   {
-   "name": "switched on, off and on again: epoch 2's open (800) counts, epoch 1's is ignored",
+   "name": "switched on, off and on again: the capability names epoch 2, its open (800) counts, epoch 1's is ignored",
    "book": {
     "inventory": [
      {
@@ -2054,6 +2246,12 @@
     ],
     "stockSuperseded": []
    },
+   "opts": {
+    "epoch": {
+     "epochN": 2,
+     "epochId": "e2"
+    }
+   },
    "expect": {
     "spools": {
      "S1": {
@@ -2062,6 +2260,7 @@
       "frontier": [
        "open|2|e2|S1"
       ],
+      "ancestors": [],
       "counted": []
      }
     },
@@ -2126,6 +2325,7 @@
       "frontier": [
        "open|1|e1|S1"
       ],
+      "ancestors": [],
       "counted": []
      }
     },
@@ -2136,7 +2336,7 @@
    }
   },
   {
-   "name": "two switch-ons at once with the same epochN: the smaller epochId wins (d2, 700)",
+   "name": "a guessed epoch (open|999999999|z) is ignored: only the capability's epoch counts (#3176 review 5)",
    "book": {
     "inventory": [
      {
@@ -2174,18 +2374,98 @@
       "at": "2026-12-09T10:41:00.000Z"
      },
      {
-      "id": "open|2|d2|S1",
+      "id": "open|999999999|z|S1",
       "kind": "open",
       "setTo": {
        "spoolId": "S1",
-       "dg": 7000
+       "dg": 0
       },
       "covers": [],
       "after": {},
       "by": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:42:00.000Z"
+      "at": "2026-12-09T12:00:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 2,
+     "epochId": "e2"
+    }
+   },
+   "expect": {
+    "spools": {
+     "S1": {
+      "dg": 8000,
+      "latest": "open|2|e2|S1",
+      "frontier": [
+       "open|2|e2|S1"
+      ],
+      "ancestors": [],
+      "counted": []
+     }
+    },
+    "fps": {
+     "open|1|e1|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "10035a3a27555dc45534bbd263b6912289a749a1413978d446716b387b7f07f6",
+     "open|2|e2|S1|bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb|1": "ae62adb98d8c34dae2ff33ca8ad22cc24edc749d2b2ea7f1993aca0789807dc7",
+     "open|999999999|z|S1|cccccccc-cccc-4ccc-8ccc-cccccccccccc|1": "f51047bb04acdc1609a43901b12ccb88912dfd0f211dd193bbe44576569243f8"
+    }
+   }
+  },
+  {
+   "name": "no capability: no open counts at all, whatever epoch it names",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 800
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "open|1|e1|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 10000
+      },
+      "covers": [],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:40:00.000Z"
+     },
+     {
+      "id": "open|2|e2|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 8000
+      },
+      "covers": [],
+      "after": {},
+      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:41:00.000Z"
+     },
+     {
+      "id": "open|999999999|z|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 0
+      },
+      "covers": [],
+      "after": {},
+      "by": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T12:00:00.000Z"
      }
     ],
     "stockSuperseded": []
@@ -2193,18 +2473,17 @@
    "expect": {
     "spools": {
      "S1": {
-      "dg": 7000,
-      "latest": "open|2|d2|S1",
-      "frontier": [
-       "open|2|d2|S1"
-      ],
+      "dg": 0,
+      "latest": null,
+      "frontier": [],
+      "ancestors": [],
       "counted": []
      }
     },
     "fps": {
      "open|1|e1|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "10035a3a27555dc45534bbd263b6912289a749a1413978d446716b387b7f07f6",
      "open|2|e2|S1|bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb|1": "ae62adb98d8c34dae2ff33ca8ad22cc24edc749d2b2ea7f1993aca0789807dc7",
-     "open|2|d2|S1|cccccccc-cccc-4ccc-8ccc-cccccccccccc|1": "e2b4d9a51a1cc7003ddf9917c2be6f6361beb8d21306dbfecb16ececce48f205"
+     "open|999999999|z|S1|cccccccc-cccc-4ccc-8ccc-cccccccccccc|1": "f51047bb04acdc1609a43901b12ccb88912dfd0f211dd193bbe44576569243f8"
     }
    }
   },
@@ -2231,7 +2510,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:43:00.000Z"
+      "at": "2026-12-09T10:42:00.000Z"
      },
      {
       "id": "job|J9|finish|1",
@@ -2249,7 +2528,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 2,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:44:00.000Z"
+      "at": "2026-12-09T10:43:00.000Z"
      },
      {
       "id": "open|1|e1|S1",
@@ -2272,10 +2551,16 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 3,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:46:00.000Z"
+      "at": "2026-12-09T10:45:00.000Z"
      }
     ],
     "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 1,
+     "epochId": "e1"
+    }
    },
    "expect": {
     "spools": {
@@ -2285,6 +2570,7 @@
       "frontier": [
        "open|1|e1|S1"
       ],
+      "ancestors": [],
       "counted": []
      }
     },
@@ -2318,7 +2604,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:43:00.000Z"
+      "at": "2026-12-09T10:42:00.000Z"
      },
      {
       "id": "job|J9|finish|1",
@@ -2336,7 +2622,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 2,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:44:00.000Z"
+      "at": "2026-12-09T10:43:00.000Z"
      },
      {
       "id": "open|1|e1|S1",
@@ -2359,7 +2645,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 3,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:46:00.000Z"
+      "at": "2026-12-09T10:45:00.000Z"
      },
      {
       "id": "job|J10|finish|1",
@@ -2377,10 +2663,16 @@
       "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:45:00.000Z"
+      "at": "2026-12-09T10:44:00.000Z"
      }
     ],
     "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 1,
+     "epochId": "e1"
+    }
    },
    "expect": {
     "spools": {
@@ -2390,6 +2682,7 @@
       "frontier": [
        "open|1|e1|S1"
       ],
+      "ancestors": [],
       "counted": [
        "job|J10|finish|1"
       ]
@@ -2425,7 +2718,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:47:00.000Z"
+      "at": "2026-12-09T10:46:00.000Z"
      },
      {
       "id": "job|J11|finish|1",
@@ -2443,10 +2736,16 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 2,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:48:00.000Z"
+      "at": "2026-12-09T10:47:00.000Z"
      }
     ],
     "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 1,
+     "epochId": "e1"
+    }
    },
    "expect": {
     "spools": {
@@ -2454,6 +2753,7 @@
       "dg": 4500,
       "latest": null,
       "frontier": [],
+      "ancestors": [],
       "counted": [
        "job|J11|finish|1",
        "receipt|spool|S2|r2"
@@ -2463,6 +2763,311 @@
     "fps": {
      "receipt|spool|S2|r2|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "166ae26da9574267de070d72cc87aca2523ee037cb61e58cda8808dffbeecfa5",
      "job|J11|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "41c00125fe78a643f710014b5c7097b834108a91add82f53d73bfb0b8cd2f8ec"
+    }
+   }
+  },
+  {
+   "name": "finish 19.7 → weigh-in 150.5 → weigh-in 22.5: the finish is covered by the FIRST weigh-in, so 22.5 (not 2.8)",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 1000
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "job|J14|finish|1",
+      "kind": "job",
+      "jobId": "J14",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -197
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:49:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|w1",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 1505
+      },
+      "covers": [
+       {
+        "id": "job|J14|finish|1",
+        "fp": "d901ca35de728e4b30d9136ac8bb24d449b5b6341e58ea89beb133067a4e8620"
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 2,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:50:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|w2",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 225
+      },
+      "covers": [
+       {
+        "id": "checkpoint|S1|w1",
+        "fp": "e3c5faf61eea5a3206949cec88f8aea4ce28ea1d5f02fae6a2db1c080dd14de7"
+       }
+      ],
+      "after": {
+       "S1": "checkpoint|S1|w1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 3,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:51:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "expect": {
+    "spools": {
+     "S1": {
+      "dg": 225,
+      "latest": "checkpoint|S1|w2",
+      "frontier": [
+       "checkpoint|S1|w2"
+      ],
+      "ancestors": [
+       "checkpoint|S1|w1"
+      ],
+      "counted": []
+     }
+    },
+    "fps": {
+     "job|J14|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "d901ca35de728e4b30d9136ac8bb24d449b5b6341e58ea89beb133067a4e8620",
+     "checkpoint|S1|w1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "e3c5faf61eea5a3206949cec88f8aea4ce28ea1d5f02fae6a2db1c080dd14de7",
+     "checkpoint|S1|w2|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|3": "211432a35a1139ec6e2c41b3b269527cff2d3fb4eb1245afcf2b3fe397b529f3"
+    }
+   }
+  },
+  {
+   "name": "receipt 1000, finish 200, switch-on at 800, weigh-in 790: 790 (the open's covers carry through), not 1590",
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 800
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "receipt|spool|S1|r1",
+      "kind": "receipt",
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": 10000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:52:00.000Z"
+     },
+     {
+      "id": "job|J15|finish|1",
+      "kind": "job",
+      "jobId": "J15",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "S1",
+        "dg": -2000
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 2,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:53:00.000Z"
+     },
+     {
+      "id": "open|1|e1|S1",
+      "kind": "open",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 8000
+      },
+      "covers": [
+       {
+        "id": "job|J15|finish|1",
+        "fp": "7d2c37e98d711ded3513fb6fec28a829bf863f82a914cf5812769d02d66425ad"
+       },
+       {
+        "id": "receipt|spool|S1|r1",
+        "fp": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177"
+       }
+      ],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 3,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:54:00.000Z"
+     },
+     {
+      "id": "checkpoint|S1|w1",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "S1",
+       "dg": 7900
+      },
+      "covers": [
+       {
+        "id": "open|1|e1|S1",
+        "fp": "a3b474cbc074e8ce1811d1b9dc9a4a601b48f4e64564d089a34eddb1800723b8"
+       }
+      ],
+      "after": {
+       "S1": "open|1|e1|S1"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 4,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:55:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "opts": {
+    "epoch": {
+     "epochN": 1,
+     "epochId": "e1"
+    }
+   },
+   "expect": {
+    "spools": {
+     "S1": {
+      "dg": 7900,
+      "latest": "checkpoint|S1|w1",
+      "frontier": [
+       "checkpoint|S1|w1"
+      ],
+      "ancestors": [
+       "open|1|e1|S1"
+      ],
+      "counted": []
+     }
+    },
+    "fps": {
+     "receipt|spool|S1|r1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "85e1381acabdf3ed5545870a1d200892f87e3961fffbe725b4f26dae4a326177",
+     "job|J15|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "7d2c37e98d711ded3513fb6fec28a829bf863f82a914cf5812769d02d66425ad",
+     "open|1|e1|S1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|3": "a3b474cbc074e8ce1811d1b9dc9a4a601b48f4e64564d089a34eddb1800723b8",
+     "checkpoint|S1|w1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|4": "c1e516685fdf6674148a8d74b8538501c4bc96eddb43e7c40e6a8feb0005491c"
+    }
+   }
+  },
+  {
+   "name": "two spools whose ids are the same letter composed two ways stay two spools: 100 and 195",
+   "book": {
+    "inventory": [
+     {
+      "id": "é",
+      "weight": 100
+     },
+     {
+      "id": "é",
+      "weight": 200
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "checkpoint|é|c1",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "é",
+       "dg": 1000
+      },
+      "covers": [],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 1,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:56:00.000Z"
+     },
+     {
+      "id": "checkpoint|é|c2",
+      "kind": "checkpoint",
+      "setTo": {
+       "spoolId": "é",
+       "dg": 2000
+      },
+      "covers": [],
+      "after": {},
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 2,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:57:00.000Z"
+     },
+     {
+      "id": "job|éJ|finish|1",
+      "kind": "job",
+      "jobId": "éJ",
+      "transition": "finish",
+      "seq": 1,
+      "draws": [
+       {
+        "spoolId": "é",
+        "dg": -50
+       }
+      ],
+      "after": {
+       "é": "checkpoint|é|c2"
+      },
+      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "n": 3,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T10:58:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "expect": {
+    "spools": {
+     "é": {
+      "dg": 1000,
+      "latest": "checkpoint|é|c1",
+      "frontier": [
+       "checkpoint|é|c1"
+      ],
+      "ancestors": [],
+      "counted": []
+     },
+     "é": {
+      "dg": 1950,
+      "latest": "checkpoint|é|c2",
+      "frontier": [
+       "checkpoint|é|c2"
+      ],
+      "ancestors": [],
+      "counted": [
+       "job|éJ|finish|1"
+      ]
+     }
+    },
+    "fps": {
+     "checkpoint|é|c1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|1": "d5d754660e4d2804370d733bca142b624be8a773303049bfd2253510194b77dc",
+     "checkpoint|é|c2|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|2": "5ec37c97af51e7d5b2548a1777d87827af87185479343d64390e2b1a277a6420",
+     "job|éJ|finish|1|aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa|3": "b217f09da489970f0f0784033cf9e8b9ecee4153f3116bd3cfccc7e72eefd103"
     }
    }
   },
@@ -2488,7 +3093,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 1,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:50:00.000Z"
+      "at": "2026-12-09T10:59:00.000Z"
      },
      {
       "id": "job|J12|finish|1",
@@ -2512,7 +3117,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 2,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:51:00.000Z"
+      "at": "2026-12-09T10:10:00.000Z"
      },
      {
       "id": "job|J13|finish|1",
@@ -2543,6 +3148,7 @@
       "frontier": [
        "checkpoint|S1|w0"
       ],
+      "ancestors": [],
       "counted": [
        "job|J12|finish|1"
       ]
@@ -2608,6 +3214,9 @@
        "checkpoint|S1|ca",
        "checkpoint|S1|cb"
       ],
+      "ancestors": [
+       "checkpoint|S1|cb"
+      ],
       "counted": []
      }
     },
@@ -2642,7 +3251,7 @@
     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "n": 1,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:54:00.000Z"
+    "at": "2026-12-09T10:13:00.000Z"
    },
    {
     "id": "job|JW|finish|1",
@@ -2662,7 +3271,7 @@
     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "n": 2,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:55:00.000Z"
+    "at": "2026-12-09T10:14:00.000Z"
    },
    {
     "id": "waste|XW",
@@ -2680,7 +3289,7 @@
     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "n": 3,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:56:00.000Z"
+    "at": "2026-12-09T10:15:00.000Z"
    }
   ],
   "stockSuperseded": []
@@ -2712,7 +3321,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 1,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:57:00.000Z"
+    "at": "2026-12-09T10:16:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2738,7 +3347,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:57:00.000Z"
+     "at": "2026-12-09T10:16:00.000Z"
     }
    }
   },
@@ -2760,7 +3369,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 2,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:58:00.000Z"
+    "at": "2026-12-09T10:17:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2778,7 +3387,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 3,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:59:00.000Z"
+    "at": "2026-12-09T10:18:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2794,7 +3403,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 3,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:59:00.000Z"
+     "at": "2026-12-09T10:18:00.000Z"
     }
    }
   },
@@ -2808,7 +3417,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 4,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:10:00.000Z"
+    "at": "2026-12-09T10:19:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2834,7 +3443,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 5,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:11:00.000Z"
+    "at": "2026-12-09T10:20:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2852,7 +3461,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 5,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:11:00.000Z"
+     "at": "2026-12-09T10:20:00.000Z"
     }
    }
   },
@@ -2874,7 +3483,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 6,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:12:00.000Z"
+    "at": "2026-12-09T10:21:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2892,7 +3501,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 7,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:13:00.000Z"
+    "at": "2026-12-09T10:22:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2906,7 +3515,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 7,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:13:00.000Z"
+     "at": "2026-12-09T10:22:00.000Z"
     }
    }
   },
@@ -2931,7 +3540,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 8,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:14:00.000Z"
+    "at": "2026-12-09T10:23:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2952,7 +3561,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 8,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:14:00.000Z",
+     "at": "2026-12-09T10:23:00.000Z",
      "lot": "LOT-1"
     }
    }
@@ -2977,7 +3586,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 9,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:15:00.000Z"
+    "at": "2026-12-09T10:24:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -2999,7 +3608,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 10,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:16:00.000Z"
+    "at": "2026-12-09T10:25:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3016,7 +3625,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 10,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:16:00.000Z"
+     "at": "2026-12-09T10:25:00.000Z"
     }
    }
   },
@@ -3034,7 +3643,7 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 11,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:17:00.000Z"
+    "at": "2026-12-09T10:26:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3065,7 +3674,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 11,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:17:00.000Z"
+     "at": "2026-12-09T10:26:00.000Z"
     }
    }
   },
@@ -3087,7 +3696,120 @@
     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "n": 12,
     "localDate": "2026-12-09",
-    "at": "2026-12-09T10:18:00.000Z"
+    "at": "2026-12-09T10:27:00.000Z"
+   },
+   "opts": null,
+   "expect": {
+    "record": null,
+    "reason": "bad_draws"
+   }
+  },
+  {
+   "name": "holding only return|2, a finish is finish|3: never a finish|2 the held return would negate (#3176 review 3)",
+   "fn": "jobFinish",
+   "args": [
+    {
+     "jobId": "JR",
+     "draws": [
+      {
+       "spoolId": "S1",
+       "grams": 4
+      }
+     ]
+    }
+   ],
+   "ctx": {
+    "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "n": 13,
+    "localDate": "2026-12-09",
+    "at": "2026-12-09T10:28:00.000Z"
+   },
+   "opts": null,
+   "book": {
+    "inventory": [
+     {
+      "id": "S1",
+      "weight": 1000
+     }
+    ],
+    "stockMoves": [
+     {
+      "id": "job|JR|return|2",
+      "kind": "job",
+      "jobId": "JR",
+      "transition": "return",
+      "seq": 2,
+      "after": {},
+      "by": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "n": 4,
+      "localDate": "2026-12-09",
+      "at": "2026-12-09T09:00:00.000Z"
+     }
+    ],
+    "stockSuperseded": []
+   },
+   "expect": {
+    "record": {
+     "id": "job|JR|finish|3",
+     "kind": "job",
+     "jobId": "JR",
+     "transition": "finish",
+     "seq": 3,
+     "draws": [
+      {
+       "spoolId": "S1",
+       "dg": -40
+      }
+     ],
+     "after": {},
+     "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "n": 13,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:28:00.000Z"
+    }
+   }
+  },
+  {
+   "name": "more than 1,000 kg in one finish: the writer refuses what its own rule would drop (#3176 review 4)",
+   "fn": "jobFinish",
+   "args": [
+    {
+     "jobId": "JB",
+     "draws": [
+      {
+       "spoolId": "S1",
+       "grams": 1000000.1
+      }
+     ]
+    }
+   ],
+   "ctx": {
+    "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "n": 14,
+    "localDate": "2026-12-09",
+    "at": "2026-12-09T10:29:00.000Z"
+   },
+   "opts": null,
+   "expect": {
+    "record": null,
+    "reason": "bad_draws"
+   }
+  },
+  {
+   "name": "grams given as text are not an amount (#3176 review 9)",
+   "fn": "spoolReceipt",
+   "args": [
+    {
+     "spoolId": "S4",
+     "uuid": "c9",
+     "grams": " "
+    }
+   ],
+   "ctx": {
+    "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "n": 15,
+    "localDate": "2026-12-09",
+    "at": "2026-12-09T10:30:00.000Z"
    },
    "opts": null,
    "expect": {
@@ -3097,7 +3819,7 @@
   }
  ],
  "opening": {
-  "name": "the switch-on: S1 opens at 987.65 g covering JO (not JX's return, whose finish isn't held); S2 and S4 never weighed; S|3 refused",
+  "name": "the switch-on: S1 opens at 987.65 g covering JO (not JX's return, whose finish isn't held); S2, S4, S5 (\" \"), S6 (null) and S7 (text) never weighed; S|3 refused; S8 (2,000 kg) beyond the rule",
   "book": {
    "inventory": [
     {
@@ -3114,6 +3836,22 @@
     {
      "id": "S4",
      "weight": ""
+    },
+    {
+     "id": "S5",
+     "weight": " "
+    },
+    {
+     "id": "S6",
+     "weight": null
+    },
+    {
+     "id": "S7",
+     "weight": "12"
+    },
+    {
+     "id": "S8",
+     "weight": 2000000
     }
    ],
    "stockMoves": [
@@ -3133,7 +3871,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:19:00.000Z"
+     "at": "2026-12-09T10:31:00.000Z"
     },
     {
      "id": "job|JX|return|1",
@@ -3158,7 +3896,7 @@
    "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
    "n": 5,
    "localDate": "2026-12-09",
-   "at": "2026-12-09T10:20:00.000Z"
+   "at": "2026-12-09T10:32:00.000Z"
   },
   "expect": {
    "records": [
@@ -3179,7 +3917,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 5,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:20:00.000Z"
+     "at": "2026-12-09T10:32:00.000Z"
     }
    ],
    "skipped": [
@@ -3190,6 +3928,22 @@
     {
      "spoolId": "S4",
      "reason": "never_weighed"
+    },
+    {
+     "spoolId": "S5",
+     "reason": "never_weighed"
+    },
+    {
+     "spoolId": "S6",
+     "reason": "never_weighed"
+    },
+    {
+     "spoolId": "S7",
+     "reason": "never_weighed"
+    },
+    {
+     "spoolId": "S8",
+     "reason": "bad_setTo"
     },
     {
      "spoolId": "S|3",
@@ -3220,7 +3974,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:21:00.000Z"
+     "at": "2026-12-09T10:33:00.000Z"
     },
     {
      "id": "job|JL|finish|1",
@@ -3240,7 +3994,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 2,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:22:00.000Z"
+     "at": "2026-12-09T10:34:00.000Z"
     }
    ],
    "stockSuperseded": []
@@ -3249,7 +4003,7 @@
    "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
    "n": 3,
    "localDate": "2026-12-09",
-   "at": "2026-12-09T10:23:00.000Z"
+   "at": "2026-12-09T10:35:00.000Z"
   },
   "cases": [
    {
@@ -3298,7 +4052,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 3,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:23:00.000Z"
+      "at": "2026-12-09T10:35:00.000Z"
      },
      "checker": null,
      "reason": null
@@ -3337,7 +4091,7 @@
       "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "n": 3,
       "localDate": "2026-12-09",
-      "at": "2026-12-09T10:23:00.000Z"
+      "at": "2026-12-09T10:35:00.000Z"
      },
      "checker": null,
      "reason": null
@@ -3365,7 +4119,7 @@
   ]
  },
  "checker": {
-  "name": "S1 differs (975 worked out, 1000 synced); S2 has two concurrent weigh-ins; S3 has no checkpoint; one record dropped",
+  "name": "S1 differs (975 worked out, 1000 synced); S2 has two concurrent weigh-ins; S3 has no checkpoint (unweighed); S4 synced as null is not 0 g; one record dropped",
   "book": {
    "inventory": [
     {
@@ -3379,6 +4133,10 @@
     {
      "id": "S3",
      "weight": 300
+    },
+    {
+     "id": "S4",
+     "weight": null
     }
    ],
    "stockMoves": [
@@ -3394,7 +4152,21 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:24:00.000Z"
+     "at": "2026-12-09T10:36:00.000Z"
+    },
+    {
+     "id": "checkpoint|S4|w4",
+     "kind": "checkpoint",
+     "setTo": {
+      "spoolId": "S4",
+      "dg": 0
+     },
+     "covers": [],
+     "after": {},
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 9,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:37:00.000Z"
     },
     {
      "id": "job|JC|finish|1",
@@ -3414,7 +4186,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 2,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:25:00.000Z"
+     "at": "2026-12-09T10:38:00.000Z"
     },
     {
      "id": "checkpoint|S2|w1",
@@ -3428,7 +4200,7 @@
      "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
      "n": 3,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:26:00.000Z"
+     "at": "2026-12-09T10:39:00.000Z"
     },
     {
      "id": "checkpoint|S2|w2",
@@ -3449,7 +4221,7 @@
      "by": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:27:00.000Z"
+     "at": "2026-12-09T10:40:00.000Z"
     },
     {
      "id": "checkpoint|S2|w3",
@@ -3470,7 +4242,7 @@
      "by": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
      "n": 1,
      "localDate": "2026-12-09",
-     "at": "2026-12-09T10:28:00.000Z"
+     "at": "2026-12-09T10:41:00.000Z"
     },
     {
      "id": "nonsense",
@@ -3490,6 +4262,11 @@
      "spoolId": "S2",
      "derivedDg": 4100,
      "wireDg": 4000
+    },
+    {
+     "spoolId": "S4",
+     "derivedDg": 0,
+     "wireDg": null
     }
    ],
    "concurrent": [
@@ -3501,6 +4278,9 @@
      ]
     }
    ],
+   "unweighed": [
+    "S3"
+   ],
    "dropped": [
     {
      "id": "nonsense",
@@ -3508,5 +4288,145 @@
     }
    ]
   }
+ },
+ "slices": {
+  "name": "weigh-ins at 1000, 900 (after JOLD) and 850, then waste 5: the whole reads 845; a phone holding keepFor plus JOLD reads 845; one holding only the latest weigh-in plus JOLD would read 745",
+  "book": {
+   "inventory": [
+    {
+     "id": "S1",
+     "weight": 1000
+    }
+   ],
+   "stockMoves": [
+    {
+     "id": "checkpoint|S1|w0",
+     "kind": "checkpoint",
+     "setTo": {
+      "spoolId": "S1",
+      "dg": 10000
+     },
+     "covers": [],
+     "after": {},
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 1,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:42:00.000Z"
+    },
+    {
+     "id": "job|JOLD|finish|1",
+     "kind": "job",
+     "jobId": "JOLD",
+     "transition": "finish",
+     "seq": 1,
+     "draws": [
+      {
+       "spoolId": "S1",
+       "dg": -1000
+      }
+     ],
+     "after": {
+      "S1": "checkpoint|S1|w0"
+     },
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 2,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:43:00.000Z"
+    },
+    {
+     "id": "checkpoint|S1|w1",
+     "kind": "checkpoint",
+     "setTo": {
+      "spoolId": "S1",
+      "dg": 9000
+     },
+     "covers": [
+      {
+       "id": "checkpoint|S1|w0",
+       "fp": "364cbba8d7043e690ad19b5a10687304b01f749ac439f88931b3eb9356f95cc5"
+      },
+      {
+       "id": "job|JOLD|finish|1",
+       "fp": "0ec2c5a6664d41b711b63ef3ff02da382c2ea363487651a0c9fb18afcc279b18"
+      }
+     ],
+     "after": {
+      "S1": "checkpoint|S1|w0"
+     },
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 3,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:44:00.000Z"
+    },
+    {
+     "id": "checkpoint|S1|w2",
+     "kind": "checkpoint",
+     "setTo": {
+      "spoolId": "S1",
+      "dg": 8500
+     },
+     "covers": [
+      {
+       "id": "checkpoint|S1|w1",
+       "fp": "3af4aba775bf86a0e168e1a8f1145c6fa862050e3f45303d1e225308eabf4a7d"
+      }
+     ],
+     "after": {
+      "S1": "checkpoint|S1|w1"
+     },
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 4,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:45:00.000Z"
+    },
+    {
+     "id": "waste|XS",
+     "kind": "waste",
+     "wasteId": "XS",
+     "draws": [
+      {
+       "spoolId": "S1",
+       "dg": -50
+      }
+     ],
+     "after": {
+      "S1": "checkpoint|S1|w2"
+     },
+     "by": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "n": 5,
+     "localDate": "2026-12-09",
+     "at": "2026-12-09T10:46:00.000Z"
+    }
+   ],
+   "stockSuperseded": []
+  },
+  "spool": "S1",
+  "keep": [
+   "checkpoint|S1|w0",
+   "checkpoint|S1|w1",
+   "checkpoint|S1|w2",
+   "waste|XS"
+  ],
+  "wholeDg": 8450,
+  "partials": [
+   {
+    "ids": [
+     "checkpoint|S1|w0",
+     "checkpoint|S1|w1",
+     "checkpoint|S1|w2",
+     "waste|XS",
+     "job|JOLD|finish|1"
+    ],
+    "dg": 8450
+   },
+   {
+    "ids": [
+     "checkpoint|S1|w2",
+     "waste|XS",
+     "job|JOLD|finish|1"
+    ],
+    "dg": 7450
+   }
+  ]
  }
 }

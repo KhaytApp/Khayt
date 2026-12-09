@@ -8,13 +8,23 @@ import Foundation
 /// Every gram that goes on or off a spool is one append-only, synced record in
 /// `stockMoves`; a spool's remaining figure is worked out from them, never
 /// written. The design is ~/Khayt-proposals/stock-ledger-phased-plan.md,
-/// revision 5; section numbers (§x) are its. NOTHING CALLS THIS YET: Phase 0
-/// ships the rules, Phase 1 the writers, Phase 2 the readers and the switch.
+/// revision 5 (as amended by the #3176 review); section numbers (§x) are its.
+/// NOTHING CALLS THIS YET: Phase 0 ships the rules, Phase 1 the writers,
+/// Phase 2 the readers and the switch.
 ///
 /// Records are the book's own JSON (`JSONValue`), as the JavaScript rule reads
 /// them, so the two can be compared byte for byte: the fingerprint is SHA-256
 /// of the same canonical JSON (keys in UTF-16 order, strings escaped exactly as
 /// `JSON.stringify` escapes them). Amounts are integer DECI-grams.
+///
+/// IDS ARE COMPARED BY UTF-16 CODE UNIT, AS JAVASCRIPT DOES (#3176 review 8).
+/// Swift's `String ==`, its dictionary keys and `split` on a Character all
+/// treat canonically equivalent text as equal (é and e + U+0301), and a `|`
+/// followed by a combining mark is one Character. Here every id and spool id
+/// is keyed by `exact(_:)`, compared with `eq(_:_:)`, and split on the `|`
+/// scalar. (One limit stays: a `JSONValue` object can't hold two keys that
+/// Swift calls equal, so an `after` naming two spools whose ids differ only by
+/// normalisation would collapse; spool ids are generated ASCII.)
 public enum StockLedger {
 
     public static let kinds = ["job", "waste", "waste-undo", "receipt", "checkpoint", "open", "legacy"]
@@ -29,7 +39,14 @@ public enum StockLedger {
 
     /// `a < b` on strings: UTF-16 code units, as JavaScript compares.
     static func less(_ a: String, _ b: String) -> Bool { a.utf16.lexicographicallyPrecedes(b.utf16) }
-    static func cmp(_ a: String, _ b: String) -> Int { a == b ? 0 : (less(a, b) ? -1 : 1) }
+    static func cmp(_ a: String, _ b: String) -> Int { eq(a, b) ? 0 : (less(a, b) ? -1 : 1) }
+    /// `a === b` on strings: code unit for code unit, never canonical equivalence.
+    static func eq(_ a: String?, _ b: String?) -> Bool {
+        guard let a, let b else { return a == nil && b == nil }
+        return a.utf16.elementsEqual(b.utf16)
+    }
+    /// A dictionary / set key that is equal only when the code units are.
+    static func exact(_ s: String) -> String { s.utf16.map { String($0, radix: 16) }.joined(separator: ".") }
 
     static func str(_ v: JSONValue?) -> String? { if case .string(let s)? = v { return s }; return nil }
     static func obj(_ v: JSONValue?) -> Record? { if case .object(let o)? = v { return o }; return nil }
@@ -41,13 +58,18 @@ public enum StockLedger {
         guard case .number(let d)? = v, d.isFinite, d == d.rounded(.towardZero) else { return nil }
         return d
     }
+    static func hasPipe(_ s: String) -> Bool { s.unicodeScalars.contains("|") }
     /// A non-empty string holding no `|` (an id part).
     static func part(_ v: JSONValue?) -> String? {
-        guard let s = str(v), !s.isEmpty, !s.contains("|") else { return nil }
+        guard let s = str(v), !s.utf16.isEmpty, !hasPipe(s) else { return nil }
         return s
     }
-    static func part(_ s: String) -> Bool { !s.isEmpty && !s.contains("|") }
+    static func part(_ s: String) -> Bool { !s.utf16.isEmpty && !hasPipe(s) }
     static func dgOK(_ v: JSONValue?) -> Bool { integer(v).map { abs($0) <= maxDg } ?? false }
+    /// `obj[key]` by code units (an `after` map, keyed by spool id).
+    static func lookup(_ o: Record?, _ key: String) -> JSONValue? {
+        o?.first { eq($0.key, key) }?.value
+    }
 
     /// ASCII-only patterns, matched against the whole string (JavaScript's `^…$` without flags).
     static func whole(_ pattern: String, _ s: String) -> Bool {
@@ -116,7 +138,7 @@ public enum StockLedger {
     /// The event's content: never who wrote it, or when.
     public static func content(_ r: Record) -> JSONValue {
         var c: Record = [:]
-        c["kind"] = r["kind"] ?? nil
+        if let k = r["kind"] { c["kind"] = k }
         func pick(_ v: JSONValue, _ keys: [String]) -> JSONValue {
             guard case .object(let o) = v else { return .object([:]) }
             var out: Record = [:]
@@ -136,14 +158,18 @@ public enum StockLedger {
 
     public static func fingerprint(_ r: Record) -> String { sha256Hex(canonical(content(r))) }
 
-    /// The winner order for one id: smaller fingerprint, then smaller `by`, then smaller `n`. < 0: a wins.
+    static func afterText(_ r: Record) -> String { canonical(.object(obj(r["after"]) ?? [:])) }
+
+    /// The winner order for one id: smaller fingerprint, `by`, `n`, then the smaller canonical `after`
+    /// (#3176 review 2: a reused (by, n) with another `after` must not tie). < 0: a wins.
     static func order(_ a: Record, _ b: Record, _ fp: (Record) -> String) -> Int {
         let c = cmp(fp(a), fp(b))
         if c != 0 { return c }
         let d = cmp(str(a["by"]) ?? "undefined", str(b["by"]) ?? "undefined")
         if d != 0 { return d }
         let na = JSSemantics.number(a["n"]), nb = JSSemantics.number(b["n"])
-        return na < nb ? -1 : (na > nb ? 1 : 0)
+        if na != nb { return na < nb ? -1 : 1 }
+        return cmp(afterText(a), afterText(b))
     }
 
     // MARK: - Ids (§1.2)
@@ -155,9 +181,19 @@ public enum StockLedger {
         public var spoolId: String?, epochN: Int?, epochId: String?, updatedAt: String?, rev: Int?
     }
 
+    /// `id.split('|')`: on the `|` code unit, never on a Character (a `|` with a combining mark still splits).
+    static func pieces(_ id: String) -> [String] {
+        var out: [String] = [], cur: [UInt16] = []
+        for u in id.utf16 {
+            if u == 0x7c { out.append(String(decoding: cur, as: UTF16.self)); cur = [] } else { cur.append(u) }
+        }
+        out.append(String(decoding: cur, as: UTF16.self))
+        return out
+    }
+
     public static func parseId(_ id: String) -> ParsedId? {
-        let p = id.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-        if p.contains(where: { $0.isEmpty }) { return nil }
+        let p = pieces(id)
+        if p.contains(where: { $0.utf16.isEmpty }) { return nil }
         var x = ParsedId(kind: "")
         switch p[0] {
         case "job":
@@ -170,7 +206,7 @@ public enum StockLedger {
         case "receipt":
             guard p.count == 4 else { return nil }
             x.kind = "receipt"; x.uuid = p[3]
-            if p[1] == "spool" { x.spoolId = p[2] } else { x.poId = p[1]; x.lineId = p[2] }
+            if eq(p[1], "spool") { x.spoolId = p[2] } else { x.poId = p[1]; x.lineId = p[2] }
         case "checkpoint":
             guard p.count == 3 else { return nil }
             x.kind = "checkpoint"; x.spoolId = p[1]; x.uuid = p[2]
@@ -210,24 +246,24 @@ public enum StockLedger {
         guard let id = str(r["id"]), let p = parseId(id) else { return "bad_id" }
         if str(r["kind"]) != p.kind { return "kind_mismatch" }
         if p.kind == "job" {
-            if str(r["jobId"]) != p.jobId || str(r["transition"]) != p.transition { return "id_fields" }
+            if !eq(str(r["jobId"]), p.jobId) || !eq(str(r["transition"]), p.transition) { return "id_fields" }
             guard case .number(let s)? = r["seq"], s == Double(p.seq ?? -1) else { return "id_fields" }
         }
-        if p.kind == "waste" || p.kind == "waste-undo", str(r["wasteId"]) != p.wasteId { return "id_fields" }
-        if p.kind == "receipt", p.poId != nil, str(r["poId"]) != p.poId || str(r["lineId"]) != p.lineId { return "id_fields" }
+        if p.kind == "waste" || p.kind == "waste-undo", !eq(str(r["wasteId"]), p.wasteId) { return "id_fields" }
+        if p.kind == "receipt", p.poId != nil, !eq(str(r["poId"]), p.poId) || !eq(str(r["lineId"]), p.lineId) { return "id_fields" }
         if p.kind == "receipt", p.poId == nil, given(r["poId"]) || given(r["lineId"]) { return "id_fields" }
         let drawKind = p.kind == "waste" || p.kind == "receipt" || (p.kind == "job" && p.transition == "finish")
         if drawKind {
             guard let d = arr(r["draws"]), d.allSatisfy(drawOK) else { return "bad_draws" }
             if p.kind == "receipt", let s = p.spoolId,
-               !d.allSatisfy({ str(obj($0)?["spoolId"]) == s }) { return "bad_draws" }
+               !d.allSatisfy({ eq(str(obj($0)?["spoolId"]), s) }) { return "bad_draws" }
         } else if given(r["draws"]) {
             if !(arr(r["draws"])?.isEmpty ?? false) { return "bad_draws" }
         }
         if checkpointKinds.contains(p.kind) {
-            guard let s = obj(r["setTo"]), let sid = part(s["spoolId"]), dgOK(s["dg"]), sid == p.spoolId else { return "bad_setTo" }
+            guard let s = obj(r["setTo"]), let sid = part(s["spoolId"]), dgOK(s["dg"]), eq(sid, p.spoolId) else { return "bad_setTo" }
             guard let cv = arr(r["covers"]), cv.count <= coversCap, cv.allSatisfy({ e in
-                guard case .object(let o) = e, let i = str(o["id"]), !i.isEmpty, let f = str(o["fp"]), isHex64(f) else { return false }
+                guard case .object(let o) = e, let i = str(o["id"]), !i.utf16.isEmpty, let f = str(o["fp"]), isHex64(f) else { return false }
                 return true
             }) else { return "bad_covers" }
         } else {
@@ -235,7 +271,7 @@ public enum StockLedger {
             if given(r["covers"]) { return "bad_covers" }
         }
         guard let after = obj(r["after"]),
-              after.allSatisfy({ part($0.key) && !(str($0.value) ?? "").isEmpty }) else { return "bad_after" }
+              after.allSatisfy({ part($0.key) && !(str($0.value) ?? "").utf16.isEmpty }) else { return "bad_after" }
         guard let by = str(r["by"]), isUUID(by) else { return "bad_by" }
         guard let n = integer(r["n"]), n >= 1, n <= maxSafe else { return "bad_n" }
         guard let at = str(r["at"]), isISO(at) else { return "bad_at" }
@@ -246,13 +282,13 @@ public enum StockLedger {
     // MARK: - The folded ledger: one winner per id (§2.1, §3)
 
     public final class Index {
-        public private(set) var winners: [String: Record] = [:]
+        var winnersByKey: [String: Record] = [:]
         var order: [String] = []
         var stubs: [String: [Record]] = [:]
         public private(set) var dropped: [JSONValue] = []
         private var fps: [String: String] = [:]
 
-        /// The fingerprint of a WINNER, held once.
+        /// The fingerprint, held once per content.
         func fp(_ r: Record) -> String {
             let key = canonical(content(r))
             if let f = fps[key] { return f }
@@ -261,10 +297,12 @@ public enum StockLedger {
             return f
         }
 
+        func winner(_ id: String) -> Record? { winnersByKey[exact(id)] }
+
         public init(_ book: Record) {
             for s in arr(book["stockSuperseded"]) ?? [] {
                 guard case .object(let o) = s, let of = str(o["of"]) else { continue }
-                stubs[of, default: []].append(o)
+                stubs[exact(of), default: []].append(o)
             }
             for v in arr(book["stockMoves"]) ?? [] {
                 if let why = validate(v) {
@@ -272,15 +310,16 @@ public enum StockLedger {
                     continue
                 }
                 guard case .object(let r) = v, let id = str(r["id"]) else { continue }
-                if let have = winners[id] {
-                    if StockLedger.order(r, have, fp) < 0 { winners[id] = r }
+                let k = exact(id)
+                if let have = winnersByKey[k] {
+                    if StockLedger.order(r, have, fp) < 0 { winnersByKey[k] = r }
                 } else {
-                    winners[id] = r; order.append(id)
+                    winnersByKey[k] = r; order.append(k)
                 }
             }
         }
 
-        var all: [Record] { order.compactMap { winners[$0] } }
+        var all: [Record] { order.compactMap { winnersByKey[$0] } }
     }
 
     static func stub(_ r: Record) -> Record {
@@ -300,18 +339,19 @@ public enum StockLedger {
     public static func fold(_ book: Record, _ incoming: [JSONValue]) -> Folded {
         var moves = arr(book["stockMoves"]) ?? []
         var superseded = arr(book["stockSuperseded"]) ?? []
-        var stubIds = Set(superseded.compactMap { str(obj($0)?["id"]) })
+        var stubIds = Set(superseded.compactMap { str(obj($0)?["id"]).map(exact) })
         var at: [String: Int] = [:]
         var dropped: [JSONValue] = []
         var changed = false
         for (i, v) in moves.enumerated() where validate(v) == nil {
             guard case .object(let r) = v, let id = str(r["id"]) else { continue }
-            if let j = at[id], case .object(let have) = moves[j], order(r, have, fingerprint) >= 0 { continue }
-            at[id] = i
+            let k = exact(id)
+            if let j = at[k], case .object(let have) = moves[j], order(r, have, fingerprint) >= 0 { continue }
+            at[k] = i
         }
         func lose(_ r: Record) {
             let s = stub(r)
-            guard let sid = str(s["id"]), !stubIds.contains(sid) else { return }
+            guard let sid = str(s["id"]).map(exact), !stubIds.contains(sid) else { return }
             stubIds.insert(sid); superseded.append(.object(s)); changed = true
         }
         for v in incoming {
@@ -320,13 +360,13 @@ public enum StockLedger {
                 continue
             }
             guard case .object(let r) = v, let id = str(r["id"]) else { continue }
-            guard let i = at[id], case .object(let have) = moves[i] else {
-                at[id] = moves.count; moves.append(v); changed = true; continue
+            let k = exact(id)
+            guard let i = at[k], case .object(let have) = moves[i] else {
+                at[k] = moves.count; moves.append(v); changed = true; continue
             }
-            let same = str(r["by"]) == str(have["by"]) && JSSemantics.number(r["n"]) == JSSemantics.number(have["n"])
-                && fingerprint(r) == fingerprint(have)
-            if same { continue }
-            if order(r, have, fingerprint) < 0 { lose(have); moves[i] = v; changed = true } else { lose(r) }
+            let o = order(r, have, fingerprint)
+            if o == 0 { continue }
+            if o < 0 { lose(have); moves[i] = v; changed = true } else { lose(r) }
         }
         return Folded(stockMoves: moves, stockSuperseded: superseded, dropped: dropped, changed: changed)
     }
@@ -336,7 +376,7 @@ public enum StockLedger {
     static func isCheckpoint(_ r: Record) -> Bool { checkpointKinds.contains(str(r["kind"]) ?? "") }
     static func draws(_ r: Record) -> [Record] { (arr(r["draws"]) ?? []).compactMap(obj) }
     static func sumOn(_ r: Record, _ s: String) -> Double {
-        draws(r).reduce(0) { $0 + (str($1["spoolId"]) == s ? JSSemantics.number($1["dg"]) : 0) }
+        draws(r).reduce(0) { $0 + (eq(str($1["spoolId"]), s) ? JSSemantics.number($1["dg"]) : 0) }
     }
     static func setToSpool(_ r: Record) -> String? { str(obj(r["setTo"])?["spoolId"]) }
 
@@ -349,14 +389,14 @@ public enum StockLedger {
     }
 
     static func touches(_ r: Record, _ s: String, _ idx: Index) -> Bool {
-        if isCheckpoint(r) { return setToSpool(r) == s }
-        if let t = targetId(r) { return idx.winners[t].map { w in draws(w).contains { str($0["spoolId"]) == s } } ?? false }
-        return draws(r).contains { str($0["spoolId"]) == s }
+        if isCheckpoint(r) { return eq(setToSpool(r), s) }
+        if let t = targetId(r) { return idx.winner(t).map { w in draws(w).contains { eq(str($0["spoolId"]), s) } } ?? false }
+        return draws(r).contains { eq(str($0["spoolId"]), s) }
     }
 
     static func effect(_ r: Record, _ s: String, _ idx: Index) -> Double {
         if isCheckpoint(r) { return 0 }
-        if let t = targetId(r) { return idx.winners[t].map { -sumOn($0, s) } ?? 0 }
+        if let t = targetId(r) { return idx.winner(t).map { -sumOn($0, s) } ?? 0 }
         return sumOn(r, s)
     }
 
@@ -366,37 +406,33 @@ public enum StockLedger {
         public init(epochN: Int, epochId: String) { self.epochN = epochN; self.epochId = epochId }
     }
 
-    static func winningEpoch(_ idx: Index, _ given: Epoch?) -> Epoch? {
-        if let given { return given }
-        var best: Epoch?
-        for r in idx.all where str(r["kind"]) == "open" {
-            guard let p = parseId(str(r["id"]) ?? ""), let n = p.epochN, let e = p.epochId else { continue }
-            if best == nil || n > best!.epochN || (n == best!.epochN && less(e, best!.epochId)) { best = Epoch(epochN: n, epochId: e) }
-        }
-        return best
+    /// ONLY the capability's epoch counts (#3176 review 5): never one worked out from the records.
+    static func winningEpoch(_ given: Epoch?) -> Epoch? {
+        guard let given, given.epochN >= 1, part(given.epochId) else { return nil }
+        return given
     }
 
     static func isCheckpointFor(_ r: Record, _ s: String, _ epoch: Epoch?) -> Bool {
-        guard isCheckpoint(r), setToSpool(r) == s else { return false }
+        guard isCheckpoint(r), eq(setToSpool(r), s) else { return false }
         guard str(r["kind"]) == "open" else { return true }
         guard let epoch, let p = parseId(str(r["id"]) ?? "") else { return false }
-        return p.epochN == epoch.epochN && p.epochId == epoch.epochId
+        return p.epochN == epoch.epochN && eq(p.epochId, epoch.epochId)
     }
 
     static func coverHolds(_ e: Record, _ idx: Index) -> Bool {
         guard let id = str(e["id"]), let f = str(e["fp"]) else { return false }
-        if let w = idx.winners[id], idx.fp(w) == f { return true }
-        return (idx.stubs[id] ?? []).contains { str($0["fp"]) == f }
+        if let w = idx.winner(id), idx.fp(w) == f { return true }
+        return (idx.stubs[exact(id)] ?? []).contains { str($0["fp"]) == f }
     }
     static func covers(_ cp: Record, _ id: String, _ idx: Index) -> Bool {
         (arr(cp["covers"]) ?? []).contains { e in
             guard case .object(let o) = e else { return false }
-            return str(o["id"]) == id && coverHolds(o, idx)
+            return eq(str(o["id"]), id) && coverHolds(o, idx)
         }
     }
     static func before(_ c: Record, _ w: Record, _ s: String, _ idx: Index) -> Bool {
         let id = str(c["id"]) ?? ""
-        return str(obj(w["after"])?[s]) == id || covers(w, id, idx)
+        return eq(str(lookup(obj(w["after"]), s)), id) || covers(w, id, idx)
     }
 
     public struct SpoolState {
@@ -404,33 +440,67 @@ public enum StockLedger {
         public var dg: Double
         public var latest: Record?
         public var frontier: [Record]
+        /// Every checkpoint the latest one follows, directly or through another (sorted by id).
+        public var ancestors: [Record]
         public var counted: [Record]
     }
 
-    /// The latest checkpoint, the frontier, the records that count after it, and what is left (deci-grams).
+    /// The latest checkpoint, the frontier, its ancestors, the records that count after it, and what is
+    /// left (deci-grams). Coverage is carried through the ancestors (#3176 review 1).
     public static func spoolState(_ book: Record, _ s: String, epoch: Epoch? = nil, index: Index? = nil) -> SpoolState {
         let idx = index ?? Index(book)
-        let ep = winningEpoch(idx, epoch)
+        let ep = winningEpoch(epoch)
         let all = idx.all
         let cps = all.filter { isCheckpointFor($0, s, ep) }
-        var frontier = cps.filter { c in !cps.contains { w in str(w["id"]) != str(c["id"]) && before(c, w, s, idx) } }
+        var frontier = cps.filter { c in !cps.contains { w in !eq(str(w["id"]), str(c["id"])) && before(c, w, s, idx) } }
         if frontier.isEmpty, !cps.isEmpty { frontier = cps }
         frontier.sort { order($0, $1, idx.fp) < 0 }
         let latest = frontier.first
         var later = Set<String>()
+        var ancestors: [Record] = []
         if let L = latest {
-            later.insert(str(L["id"]) ?? "")
-            for x in cps where str(x["id"]) != str(L["id"]) && before(L, x, s, idx) { later.insert(str(x["id"]) ?? "") }
+            let lid = str(L["id"]) ?? ""
+            later.insert(exact(lid))
+            for x in cps where !eq(str(x["id"]), lid) && before(L, x, s, idx) { later.insert(exact(str(x["id"]) ?? "")) }
+            var seen: Set<String> = [exact(lid)]
+            var queue: [Record] = [L]
+            while !queue.isEmpty {
+                let w = queue.removeFirst()
+                for c in cps {
+                    let ck = exact(str(c["id"]) ?? "")
+                    guard !seen.contains(ck), before(c, w, s, idx) else { continue }
+                    seen.insert(ck); ancestors.append(c); queue.append(c)
+                }
+            }
+            ancestors.sort { less(str($0["id"]) ?? "", str($1["id"]) ?? "") }
         }
+        let coverers = latest.map { [$0] + ancestors } ?? []
         let counted = all.filter { r in
             guard !isCheckpoint(r), touches(r, s, idx) else { return false }
-            guard let L = latest else { return true }
-            if let a = str(obj(r["after"])?[s]), later.contains(a) { return true }
-            return !covers(L, str(r["id"]) ?? "", idx)
+            guard latest != nil else { return true }
+            if let a = str(lookup(obj(r["after"]), s)), later.contains(exact(a)) { return true }
+            let rid = str(r["id"]) ?? ""
+            return !coverers.contains { covers($0, rid, idx) }
         }
         let base = latest.map { JSSemantics.number(obj($0["setTo"])?["dg"]) } ?? 0
         let dg = base + counted.reduce(0) { $0 + effect($1, s, idx) }
-        return SpoolState(spoolId: s, dg: dg, latest: latest, frontier: frontier, counted: counted)
+        return SpoolState(spoolId: s, dg: dg, latest: latest, frontier: frontier, ancestors: ancestors, counted: counted)
+    }
+
+    /// What a PARTIAL book must hold for spool `s` to read as the whole: the latest checkpoint, its
+    /// ancestors, every record that counts after it, and the finish or waste each counted return negates.
+    public static func keepFor(_ book: Record, _ s: String, epoch: Epoch? = nil) -> [String] {
+        let idx = Index(book)
+        let st = spoolState(book, s, epoch: epoch, index: idx)
+        var ids: [String: String] = [:]
+        func add(_ id: String?) { if let id { ids[exact(id)] = id } }
+        add(st.latest.flatMap { str($0["id"]) })
+        for a in st.ancestors { add(str(a["id"])) }
+        for r in st.counted {
+            add(str(r["id"]))
+            if let t = targetId(r), idx.winner(t) != nil { add(t) }
+        }
+        return ids.values.sorted(by: less)
     }
 
     /// What is left on spool `s`, in deci-grams. Below zero is allowed: only the screen clamps.
@@ -440,10 +510,10 @@ public enum StockLedger {
 
     // MARK: - Writers: each returns (record, reason)
 
-    /// Grams to deci-grams, half away from zero (`Number(grams)` coercion, as the rule reads it).
+    /// Grams to deci-grams, half away from zero. Only a real, finite JSON NUMBER is an amount
+    /// (#3176 review 9: no `Number()` coercion of " " or null to 0 g).
     public static func toDg(_ grams: JSONValue?) -> Double? {
-        let g = JSSemantics.number(grams)
-        guard g.isFinite else { return nil }
+        guard case .number(let g)? = grams, g.isFinite else { return nil }
         let r = (abs(g) * 10 + 0.5 + 1e-9).rounded(.down)
         return r == 0 ? 0 : (g < 0 ? -r : r)
     }
@@ -461,16 +531,23 @@ public enum StockLedger {
 
     static func refuse(_ why: String) -> Written { Written(record: nil, reason: why) }
 
+    /// Every writer validates what it returns (#3176 review 4).
+    static func checked(_ record: JSONValue) -> Written {
+        if let why = validate(record) { return Written(record: nil, reason: why) }
+        return Written(record: record, reason: nil)
+    }
+
     /// A writer's draws merged per spool, zeros dropped, sorted. nil: a bad entry.
     static func normDraws(_ input: JSONValue?, sign: Double) -> [JSONValue]? {
-        var keys: [String] = [], sums: [String: Double] = [:]
+        var keys: [String] = [], names: [String: String] = [:], sums: [String: Double] = [:]
         for v in arr(input) ?? [] {
             guard case .object(let d) = v, let sid = part(d["spoolId"]), let dg = toDg(d["grams"]), dg >= 0 else { return nil }
-            if sums[sid] == nil { keys.append(sid) }
-            sums[sid, default: 0] += sign * dg
+            let k = exact(sid)
+            if sums[k] == nil { keys.append(k); names[k] = sid }
+            sums[k, default: 0] += sign * dg
         }
-        return keys.filter { sums[$0] != 0 }.sorted(by: less)
-            .map { .object(["spoolId": .string($0), "dg": .number(sums[$0]!)]) }
+        return keys.filter { sums[$0] != 0 }.sorted { less(names[$0]!, names[$1]!) }
+            .map { .object(["spoolId": .string(names[$0]!), "dg": .number(sums[$0]!)]) }
     }
 
     static func afterFor(_ book: Record, _ spools: [String], _ epoch: Epoch?, _ idx: Index) -> JSONValue {
@@ -484,7 +561,7 @@ public enum StockLedger {
 
     static func finishes(_ idx: Index, _ jobId: String) -> (finished: Set<Int>, returned: Set<Int>) {
         var f = Set<Int>(), r = Set<Int>()
-        for x in idx.all where str(x["kind"]) == "job" && str(x["jobId"]) == jobId {
+        for x in idx.all where str(x["kind"]) == "job" && eq(str(x["jobId"]), jobId) {
             guard let s = integer(x["seq"]) else { continue }
             if str(x["transition"]) == "finish" { f.insert(Int(s)) } else { r.insert(Int(s)) }
         }
@@ -493,17 +570,18 @@ public enum StockLedger {
 
     static func make(_ base: Record, _ ctx: Ctx) -> JSONValue { .object(base.merging(ctx.fields) { $1 }) }
 
-    /// A job's finish: one record over every spool it drew from; a no-op while an unreturned finish is held.
+    /// A job's finish: one record over every spool it drew from; a no-op while an unreturned finish is held;
+    /// `seq` = 1 + the highest seq of this job held, finish or return (#3176 review 3).
     public static func jobFinish(_ book: Record, _ input: JSONValue, _ ctx: Ctx, epoch: Epoch? = nil) -> Written {
         let idx = Index(book)
         guard case .object(let i) = input, let jobId = part(i["jobId"]) else { return refuse("bad_input") }
         let (finished, returned) = finishes(idx, jobId)
         if finished.contains(where: { !returned.contains($0) }) { return refuse("already_finished") }
         guard let d = normDraws(i["draws"], sign: -1) else { return refuse("bad_draws") }
-        let seq = returned.count + 1
-        return Written(record: make(["id": .string(Ids.finish(jobId, seq)), "kind": .string("job"), "jobId": .string(jobId),
-                                     "transition": .string("finish"), "seq": .number(Double(seq)), "draws": .array(d),
-                                     "after": afterFor(book, spoolsOf(d), epoch, idx)], ctx), reason: nil)
+        let seq = (finished.union(returned).max() ?? 0) + 1
+        return checked(make(["id": .string(Ids.finish(jobId, seq)), "kind": .string("job"), "jobId": .string(jobId),
+                             "transition": .string("finish"), "seq": .number(Double(seq)), "draws": .array(d),
+                             "after": afterFor(book, spoolsOf(d), epoch, idx)], ctx))
     }
 
     /// A job moved back from finished: returns the latest unreturned finish.
@@ -512,39 +590,39 @@ public enum StockLedger {
         guard let jobId = part(jobId) else { return refuse("bad_input") }
         let (finished, returned) = finishes(idx, jobId)
         guard let seq = finished.filter({ !returned.contains($0) }).max(),
-              let target = idx.winners[Ids.finish(jobId, seq)] else { return refuse("not_finished") }
-        return Written(record: make(["id": .string(Ids.ret(jobId, seq)), "kind": .string("job"), "jobId": .string(jobId),
-                                     "transition": .string("return"), "seq": .number(Double(seq)),
-                                     "after": afterFor(book, spoolsOf(arr(target["draws"]) ?? []), epoch, idx)], ctx), reason: nil)
+              let target = idx.winner(Ids.finish(jobId, seq)) else { return refuse("not_finished") }
+        return checked(make(["id": .string(Ids.ret(jobId, seq)), "kind": .string("job"), "jobId": .string(jobId),
+                             "transition": .string("return"), "seq": .number(Double(seq)),
+                             "after": afterFor(book, spoolsOf(arr(target["draws"]) ?? []), epoch, idx)], ctx))
     }
 
     public static func waste(_ book: Record, _ input: JSONValue, _ ctx: Ctx, epoch: Epoch? = nil) -> Written {
         let idx = Index(book)
         guard case .object(let i) = input, let w = part(i["wasteId"]) else { return refuse("bad_input") }
-        if idx.winners[Ids.waste(w)] != nil { return refuse("already_logged") }
+        if idx.winner(Ids.waste(w)) != nil { return refuse("already_logged") }
         guard let d = normDraws(i["draws"], sign: -1) else { return refuse("bad_draws") }
-        return Written(record: make(["id": .string(Ids.waste(w)), "kind": .string("waste"), "wasteId": .string(w), "draws": .array(d),
-                                     "after": afterFor(book, spoolsOf(d), epoch, idx)], ctx), reason: nil)
+        return checked(make(["id": .string(Ids.waste(w)), "kind": .string("waste"), "wasteId": .string(w), "draws": .array(d),
+                             "after": afterFor(book, spoolsOf(d), epoch, idx)], ctx))
     }
 
     public static func wasteUndo(_ book: Record, _ wasteId: JSONValue, _ ctx: Ctx, epoch: Epoch? = nil) -> Written {
         let idx = Index(book)
         guard let w = part(wasteId) else { return refuse("bad_input") }
-        guard let target = idx.winners[Ids.waste(w)] else { return refuse("no_waste") }
-        if idx.winners[Ids.wasteUndo(w)] != nil { return refuse("already_undone") }
-        return Written(record: make(["id": .string(Ids.wasteUndo(w)), "kind": .string("waste-undo"), "wasteId": .string(w),
-                                     "after": afterFor(book, spoolsOf(arr(target["draws"]) ?? []), epoch, idx)], ctx), reason: nil)
+        guard let target = idx.winner(Ids.waste(w)) else { return refuse("no_waste") }
+        if idx.winner(Ids.wasteUndo(w)) != nil { return refuse("already_undone") }
+        return checked(make(["id": .string(Ids.wasteUndo(w)), "kind": .string("waste-undo"), "wasteId": .string(w),
+                             "after": afterFor(book, spoolsOf(arr(target["draws"]) ?? []), epoch, idx)], ctx))
     }
 
     public static func receipt(_ book: Record, _ input: JSONValue, _ ctx: Ctx, epoch: Epoch? = nil) -> Written {
         let idx = Index(book)
-        guard case .object(let i) = input, let po = part(i["poId"]), po != "spool", let line = part(i["lineId"]),
+        guard case .object(let i) = input, let po = part(i["poId"]), !eq(po, "spool"), let line = part(i["lineId"]),
               let uuid = part(i["uuid"]) else { return refuse("bad_input") }
         guard let d = normDraws(i["draws"], sign: 1) else { return refuse("bad_draws") }
-        var r: Record = ["id": .string(Ids.receipt(po, line, uuid)), "kind": .string("receipt"), "poId": .string(po), "lineId": .string(line),
-                         "draws": .array(d), "after": afterFor(book, spoolsOf(d), epoch, idx)]
+        var r: Record = ["id": .string(Ids.receipt(po, line, uuid)), "kind": .string("receipt"), "poId": .string(po),
+                         "lineId": .string(line), "draws": .array(d), "after": afterFor(book, spoolsOf(d), epoch, idx)]
         if given(i["lot"]) { r["lot"] = .string(JSSemantics.text(i["lot"])) }
-        return Written(record: make(r, ctx), reason: nil)
+        return checked(make(r, ctx))
     }
 
     public static func spoolReceipt(_ book: Record, _ input: JSONValue, _ ctx: Ctx, epoch: Epoch? = nil) -> Written {
@@ -553,8 +631,8 @@ public enum StockLedger {
         guard let d = normDraws(.array([.object(["spoolId": .string(sid), "grams": i["grams"] ?? .null])]), sign: 1) else {
             return refuse("bad_draws")
         }
-        return Written(record: make(["id": .string(Ids.spoolReceipt(sid, uuid)), "kind": .string("receipt"), "draws": .array(d),
-                                     "after": afterFor(book, [sid], epoch, idx)], ctx), reason: nil)
+        return checked(make(["id": .string(Ids.spoolReceipt(sid, uuid)), "kind": .string("receipt"), "draws": .array(d),
+                             "after": afterFor(book, [sid], epoch, idx)], ctx))
     }
 
     static func coverEntry(_ r: Record, _ idx: Index) -> JSONValue {
@@ -571,22 +649,22 @@ public enum StockLedger {
         guard let dg = toDg(i["grams"]), abs(dg) <= maxDg else { return refuse("bad_amount") }
         let st = spoolState(book, sid, epoch: epoch, index: idx)
         var seen: [String: JSONValue] = [:]
-        for r in st.counted + st.frontier { if let id = str(r["id"]) { seen[id] = coverEntry(r, idx) } }
+        for r in st.counted + st.frontier { if let id = str(r["id"]) { seen[exact(id)] = coverEntry(r, idx) } }
         let cov = sortedById(Array(seen.values))
         if cov.count > coversCap { return refuse("covers_cap") }
         var after: Record = [:]
         if let L = st.latest { after[sid] = L["id"] ?? .null }
-        return Written(record: make(["id": .string(Ids.checkpoint(sid, uuid)), "kind": .string("checkpoint"),
-                                     "setTo": .object(["spoolId": .string(sid), "dg": .number(dg)]),
-                                     "covers": .array(cov), "after": .object(after)], ctx), reason: nil)
+        return checked(make(["id": .string(Ids.checkpoint(sid, uuid)), "kind": .string("checkpoint"),
+                             "setTo": .object(["spoolId": .string(sid), "dg": .number(dg)]),
+                             "covers": .array(cov), "after": .object(after)], ctx))
     }
 
     /// Every record whose effect on spool `s` is known: the opening and the LAN legacy conversion cover all of them.
     static func heldFor(_ idx: Index, _ s: String) -> [Record] {
         idx.all.filter { r in
-            if isCheckpoint(r) { return setToSpool(r) == s }
-            if let t = targetId(r) { return idx.winners[t].map { w in draws(w).contains { str($0["spoolId"]) == s } } ?? false }
-            return draws(r).contains { str($0["spoolId"]) == s }
+            if isCheckpoint(r) { return eq(setToSpool(r), s) }
+            if let t = targetId(r) { return idx.winner(t).map { w in draws(w).contains { eq(str($0["spoolId"]), s) } } ?? false }
+            return draws(r).contains { eq(str($0["spoolId"]), s) }
         }
     }
 
@@ -596,7 +674,7 @@ public enum StockLedger {
         public var reason: String?
     }
 
-    /// THE SWITCH-ON IS THE MIGRATION: an `open` per spool with an amount, covering every record of it held.
+    /// THE SWITCH-ON IS THE MIGRATION: an `open` per spool with a real amount, covering every record of it held.
     public static func openings(_ book: Record, _ epoch: Epoch?, _ ctx: Ctx) -> Openings {
         let idx = Index(book)
         guard let epoch, epoch.epochN >= 1, part(epoch.epochId) else { return Openings(records: [], skipped: [], reason: "bad_epoch") }
@@ -607,17 +685,20 @@ public enum StockLedger {
         for sp in spools {
             let sid = str(sp["id"])!
             guard part(sid) else { skipped.append(.object(["spoolId": .string(sid), "reason": .string("bad_spool_id")])); continue }
-            let w = sp["weight"]
-            let g = JSSemantics.number(w)
-            if w == nil || w == .null || w == .string("") || !g.isFinite {
+            guard let dg = toDg(sp["weight"]) else {
                 skipped.append(.object(["spoolId": .string(sid), "reason": .string("never_weighed")])); continue
             }
             let cov = sortedById(heldFor(idx, sid).map { coverEntry($0, idx) })
             if cov.count > coversCap { skipped.append(.object(["spoolId": .string(sid), "reason": .string("covers_cap")])); continue }
-            var c = ctx; c.n = n; n += 1
-            records.append(make(["id": .string(Ids.open(epoch.epochN, epoch.epochId, sid)), "kind": .string("open"),
-                                 "setTo": .object(["spoolId": .string(sid), "dg": .number(toDg(.number(g)) ?? 0)]),
-                                 "covers": .array(cov), "after": .object([:])], c))
+            var c = ctx; c.n = n
+            let made = checked(make(["id": .string(Ids.open(epoch.epochN, epoch.epochId, sid)), "kind": .string("open"),
+                                     "setTo": .object(["spoolId": .string(sid), "dg": .number(dg)]),
+                                     "covers": .array(cov), "after": .object([:])], c))
+            guard let rec = made.record else {
+                skipped.append(.object(["spoolId": .string(sid), "reason": .string(made.reason ?? "")])); continue
+            }
+            n += 1
+            records.append(rec)
         }
         return Openings(records: records, skipped: skipped, reason: nil)
     }
@@ -634,10 +715,11 @@ public enum StockLedger {
         guard case .object(let w) = write, let sid = part(w["spoolId"]), let updatedAt = part(w["updatedAt"]),
               let rev = integer(w["rev"]), rev >= 0, rev <= maxSafe else { return Legacy(record: nil, checker: nil, reason: "bad_input") }
         guard let dg = toDg(w["grams"]) else { return Legacy(record: nil, checker: nil, reason: "bad_amount") }
-        if w["baseGrams"] == nil || w["baseGrams"] == .null {
-            return Legacy(record: nil, checker: .object(["spoolId": .string(sid), "reason": .string("no_base"), "dg": .number(dg)]), reason: "no_base")
+        guard let baseDg = toDg(w["baseGrams"]) else {
+            return Legacy(record: nil, checker: .object(["spoolId": .string(sid), "reason": .string("no_base"), "dg": .number(dg)]),
+                          reason: "no_base")
         }
-        if toDg(w["baseGrams"]) == dg { return Legacy(record: nil, checker: nil, reason: "unchanged") }
+        if baseDg == dg { return Legacy(record: nil, checker: nil, reason: "unchanged") }
         let raw: [JSONValue]
         if let before = arr(w["coversBefore"]) {
             raw = before.compactMap { e in
@@ -649,11 +731,17 @@ public enum StockLedger {
         }
         let cov = sortedById(raw)
         if cov.count > coversCap {
-            return Legacy(record: nil, checker: .object(["spoolId": .string(sid), "reason": .string("covers_cap"), "dg": .number(dg)]), reason: "covers_cap")
+            return Legacy(record: nil, checker: .object(["spoolId": .string(sid), "reason": .string("covers_cap"), "dg": .number(dg)]),
+                          reason: "covers_cap")
         }
-        return Legacy(record: make(["id": .string(Ids.legacy(sid, updatedAt, Int(rev))), "kind": .string("legacy"),
-                                    "setTo": .object(["spoolId": .string(sid), "dg": .number(dg)]),
-                                    "covers": .array(cov), "after": .object([:])], ctx), checker: nil, reason: nil)
+        let made = checked(make(["id": .string(Ids.legacy(sid, updatedAt, Int(rev))), "kind": .string("legacy"),
+                                 "setTo": .object(["spoolId": .string(sid), "dg": .number(dg)]),
+                                 "covers": .array(cov), "after": .object([:])], ctx))
+        guard let rec = made.record else {
+            return Legacy(record: nil, checker: .object(["spoolId": .string(sid), "reason": .string(made.reason ?? ""), "dg": .number(dg)]),
+                          reason: made.reason)
+        }
+        return Legacy(record: rec, checker: nil, reason: nil)
     }
 
     // MARK: - The checker (§5)
@@ -661,12 +749,14 @@ public enum StockLedger {
     public struct Check {
         public var differs: [JSONValue]
         public var concurrent: [JSONValue]
+        /// Spools with no checkpoint at all: "Weigh this spool" (build plan §3.3).
+        public var unweighed: [JSONValue]
         public var dropped: [JSONValue]
     }
 
     public static func check(_ book: Record, epoch: Epoch? = nil) -> Check {
         let idx = Index(book)
-        var differs: [JSONValue] = [], concurrent: [JSONValue] = []
+        var differs: [JSONValue] = [], concurrent: [JSONValue] = [], unweighed: [JSONValue] = []
         let spools = (arr(book["inventory"]) ?? []).compactMap(obj).filter { part($0["id"]) != nil }
             .sorted { less(str($0["id"])!, str($1["id"])!) }
         for sp in spools {
@@ -676,12 +766,12 @@ public enum StockLedger {
                 let ids = st.frontier.compactMap { str($0["id"]) }.sorted(by: less).map(JSONValue.string)
                 concurrent.append(.object(["spoolId": .string(sid), "checkpoints": .array(ids)]))
             }
-            guard st.latest != nil else { continue }
+            guard st.latest != nil else { unweighed.append(.string(sid)); continue }
             let wire = toDg(sp["weight"])
             if wire == nil || wire! != st.dg {
                 differs.append(.object(["spoolId": .string(sid), "derivedDg": .number(st.dg), "wireDg": wire.map(JSONValue.number) ?? .null]))
             }
         }
-        return Check(differs: differs, concurrent: concurrent, dropped: idx.dropped)
+        return Check(differs: differs, concurrent: concurrent, unweighed: unweighed, dropped: idx.dropped)
     }
 }

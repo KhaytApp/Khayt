@@ -81,6 +81,7 @@ struct StockLedgerVectorTests {
                 #expect(st.dg == JSSemantics.number(ww["dg"]), name)
                 #expect(st.latest.map { Self.text($0["id"]) } == Self.reason(ww["latest"]), name)
                 #expect(st.frontier.map { Self.text($0["id"]) } == Self.list(ww["frontier"]).map(Self.text), name)
+                #expect(st.ancestors.map { Self.text($0["id"]) } == Self.list(ww["ancestors"]).map(Self.text), name)
                 #expect(st.counted.map { Self.text($0["id"]) }.sorted(by: StockLedger.less) == Self.list(ww["counted"]).map(Self.text), name)
             }
             for r in Self.list(book["stockMoves"]) where StockLedger.validate(r) == nil {
@@ -92,11 +93,12 @@ struct StockLedgerVectorTests {
     @Test("writers: exactly the records the rule writes, from the same book")
     func writers() throws {
         let v = try Self.vectors()
-        let book = Self.obj(v["writerBook"])
+        let shared = Self.obj(v["writerBook"])
         let writers = Self.list(v["writers"])
-        #expect(writers.count >= 12)
+        #expect(writers.count >= 15)
         for w in writers {
             let o = Self.obj(w), args = Self.list(o["args"]), c = Self.ctx(o["ctx"]), ep = Self.epoch(o["opts"])
+            let book = o["book"] == nil ? shared : Self.obj(o["book"])
             let a = args.first ?? .null
             let out: StockLedger.Written
             switch Self.text(o["fn"]) {
@@ -142,7 +144,24 @@ struct StockLedgerVectorTests {
         let out = StockLedger.check(Self.obj(ck["book"]))
         #expect(out.differs == Self.list(ckWant["differs"]))
         #expect(out.concurrent == Self.list(ckWant["concurrent"]))
+        #expect(out.unweighed == Self.list(ckWant["unweighed"]))
         #expect(out.dropped == Self.list(ckWant["dropped"]))
+    }
+
+    @Test("a partial book holding keepFor reads as the whole; without the latest weigh-in's ancestors it does not")
+    func slices() throws {
+        let s = Self.obj(try Self.vectors()["slices"])
+        let book = Self.obj(s["book"]), spool = Self.text(s["spool"])
+        #expect(StockLedger.keepFor(book, spool) == Self.list(s["keep"]).map(Self.text))
+        #expect(StockLedger.remaining(book, spool) == JSSemantics.number(s["wholeDg"]))
+        let partials = Self.list(s["partials"])
+        #expect(partials.count == 2)
+        for p in partials {
+            let po = Self.obj(p), ids = Set(Self.list(po["ids"]).map(Self.text))
+            var part = book
+            part["stockMoves"] = .array(Self.list(book["stockMoves"]).filter { ids.contains(Self.text(Self.obj($0)["id"])) })
+            #expect(StockLedger.remaining(part, spool) == JSSemantics.number(po["dg"]))
+        }
     }
 
     @Test("SHA-256 is SHA-256 (CryptoKit), and the canonical string escapes as JSON.stringify does")
