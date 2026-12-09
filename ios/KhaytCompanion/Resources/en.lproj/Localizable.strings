@@ -2062,3 +2062,19 @@
 "pav.refund_date" = "Refunded on";
 "pav.refund_method" = "Refunded by";
 "pav.refund_save" = "Record refund";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Only the owner or a manager can change the payment link.";
+"paylink.remove_q" = "Remove the payment link?";
+"paylink.remove_msg" = "Customers will no longer see Pay buttons on their page.";
+"paylink.failed" = "Khayt Cloud did not take the change. Try again.";
+"paylink.signed_out" = "The payment link lives on Khayt Cloud. Sign in to see or set it.";
+"paylink.sub" = "Pay buttons on your customer’s page";
+"paylink.title" = "Payment link";
+"paylink.url" = "Link";
+"paylink.label" = "Label (optional)";
+"paylink.note" = "Paste the https link from your payment provider. {amount} in the link is replaced by the amount due. Your customer's page shows Pay deposit, Pay balance or Pay beside it.";
+"paylink.saved" = "Saved.";
+"paylink.removed" = "Removed.";
+"paylink.remove" = "Remove";
+"paylink.save" = "Save";

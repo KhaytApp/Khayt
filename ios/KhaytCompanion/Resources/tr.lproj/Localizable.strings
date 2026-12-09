@@ -2062,3 +2062,19 @@
 "pav.refund_date" = "İade tarihi";
 "pav.refund_method" = "İade yöntemi";
 "pav.refund_save" = "İadeyi kaydet";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Ödeme bağlantısını yalnızca sahip veya bir yönetici değiştirebilir.";
+"paylink.remove_q" = "Ödeme bağlantısı kaldırılsın mı?";
+"paylink.remove_msg" = "Müşteriler sayfalarında artık Öde düğmelerini görmez.";
+"paylink.failed" = "Khayt Cloud değişikliği kabul etmedi. Tekrar deneyin.";
+"paylink.signed_out" = "Ödeme bağlantısı Khayt Cloud'da durur. Görmek veya ayarlamak için oturum açın.";
+"paylink.sub" = "Müşterinizin sayfasındaki Öde düğmeleri";
+"paylink.title" = "Ödeme bağlantısı";
+"paylink.url" = "Bağlantı";
+"paylink.label" = "Etiket (isteğe bağlı)";
+"paylink.note" = "Ödeme sağlayıcınızın https bağlantısını yapıştırın. Bağlantıdaki {amount}, ödenecek tutarla doldurulur. Müşteri sayfasında Kapora öde, Bakiyeyi öde veya Öde düğmesi görünür.";
+"paylink.saved" = "Kaydedildi.";
+"paylink.removed" = "Kaldırıldı.";
+"paylink.remove" = "Kaldır";
+"paylink.save" = "Kaydet";

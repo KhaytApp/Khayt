@@ -2062,3 +2062,19 @@
 "pav.refund_date" = "Remboursé le";
 "pav.refund_method" = "Remboursé par";
 "pav.refund_save" = "Enregistrer";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Seul le propriétaire ou un responsable peut modifier le lien de paiement.";
+"paylink.remove_q" = "Supprimer le lien de paiement ?";
+"paylink.remove_msg" = "Les clients ne verront plus les boutons Payer sur leur page.";
+"paylink.failed" = "Khayt Cloud n’a pas accepté la modification. Réessayez.";
+"paylink.signed_out" = "Le lien de paiement est sur Khayt Cloud. Connectez-vous pour le voir ou le définir.";
+"paylink.sub" = "Boutons Payer sur la page de votre client";
+"paylink.title" = "Lien de paiement";
+"paylink.url" = "Lien";
+"paylink.label" = "Libellé (facultatif)";
+"paylink.note" = "Collez le lien https de votre prestataire de paiement. {amount} dans le lien est remplacé par le montant dû. La page du client affiche Payer l’acompte, Payer le solde ou Payer.";
+"paylink.saved" = "Enregistré.";
+"paylink.removed" = "Supprimé.";
+"paylink.remove" = "Supprimer";
+"paylink.save" = "Enregistrer";

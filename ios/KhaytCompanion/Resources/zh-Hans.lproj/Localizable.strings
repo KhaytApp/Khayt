@@ -2062,3 +2062,19 @@
 "pav.refund_date" = "退款日期";
 "pav.refund_method" = "退款方式";
 "pav.refund_save" = "记录退款";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "只有店主或经理可以更改付款链接。";
+"paylink.remove_q" = "移除付款链接？";
+"paylink.remove_msg" = "客户的页面将不再显示付款按钮。";
+"paylink.failed" = "Khayt Cloud 未接受此更改。请重试。";
+"paylink.signed_out" = "付款链接保存在 Khayt Cloud 上。登录后即可查看或设置。";
+"paylink.sub" = "客户页面上的付款按钮";
+"paylink.title" = "付款链接";
+"paylink.url" = "链接";
+"paylink.label" = "标签(可选)";
+"paylink.note" = "粘贴您的支付服务商的 https 链接。链接中的 {amount} 会替换为应付金额。客户页面会显示“支付定金”“支付余款”或“支付”。";
+"paylink.saved" = "已保存。";
+"paylink.removed" = "已移除。";
+"paylink.remove" = "移除";
+"paylink.save" = "存储";

@@ -2062,3 +2062,19 @@
 "pav.refund_date" = "Erstattet am";
 "pav.refund_method" = "Erstattet per";
 "pav.refund_save" = "Erstattung erfassen";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "Nur der Inhaber oder ein Manager kann den Zahlungslink ändern.";
+"paylink.remove_q" = "Zahlungslink entfernen?";
+"paylink.remove_msg" = "Kunden sehen auf ihrer Seite keine Bezahlen-Schaltflächen mehr.";
+"paylink.failed" = "Khayt Cloud hat die Änderung nicht angenommen. Bitte erneut versuchen.";
+"paylink.signed_out" = "Der Zahlungslink liegt in Khayt Cloud. Melde dich an, um ihn zu sehen oder festzulegen.";
+"paylink.sub" = "Bezahlen-Schaltflächen auf der Seite deiner Kunden";
+"paylink.title" = "Zahlungslink";
+"paylink.url" = "Link";
+"paylink.label" = "Bezeichnung (optional)";
+"paylink.note" = "Füge den https-Link deines Zahlungsanbieters ein. {amount} im Link wird durch den fälligen Betrag ersetzt. Die Kundenseite zeigt daneben Anzahlung zahlen, Restbetrag zahlen oder Bezahlen.";
+"paylink.saved" = "Gespeichert.";
+"paylink.removed" = "Entfernt.";
+"paylink.remove" = "Entfernen";
+"paylink.save" = "Sichern";

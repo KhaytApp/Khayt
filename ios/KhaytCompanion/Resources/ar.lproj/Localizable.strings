@@ -2062,3 +2062,19 @@
 "pav.refund_date" = "تاريخ الاسترداد";
 "pav.refund_method" = "طريقة الاسترداد";
 "pav.refund_save" = "تسجيل الاسترداد";
+
+/* The shop’s payment link (iPhone parity phase 2; the Mac’s PayLinkSettings). */
+"paylink.role" = "لا يغيّر رابط الدفع إلا المالك أو المدير.";
+"paylink.remove_q" = "إزالة رابط الدفع؟";
+"paylink.remove_msg" = "لن يرى العملاء أزرار الدفع على صفحتهم بعد الآن.";
+"paylink.failed" = "لم يقبل سحابة خيط التغيير. حاول مرة أخرى.";
+"paylink.signed_out" = "رابط الدفع محفوظ على سحابة خيط. سجّل الدخول لرؤيته أو ضبطه.";
+"paylink.sub" = "أزرار الدفع على صفحة عميلك";
+"paylink.title" = "رابط الدفع";
+"paylink.url" = "الرابط";
+"paylink.label" = "التسمية (اختياري)";
+"paylink.note" = "الصق رابط https من مزوّد الدفع لديك. يُستبدل {amount} في الرابط بالمبلغ المستحق. تعرض صفحة العميل بجانبه «ادفع العربون» أو «ادفع المتبقي» أو «ادفع».";
+"paylink.saved" = "تم الحفظ.";
+"paylink.removed" = "تمت الإزالة.";
+"paylink.remove" = "إزالة";
+"paylink.save" = "حفظ";
