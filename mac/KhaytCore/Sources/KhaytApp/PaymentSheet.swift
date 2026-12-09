@@ -31,6 +31,11 @@ struct PaymentSheet: View {
     /// "Clear payment" pressed and not yet answered. It wiped what the
     /// customer paid in one click, from a sheet opened to RECORD a payment.
     @State private var clearing: Order?
+    /// "Yes, lower paid by …" pressed for the figure in the box (B4); a new figure is asked again.
+    @State private var lowerConfirmed = false
+    /// ONE key for this sheet (the desktop's `sheetKey`): saved twice, the excess is kept once (lib
+    /// dedupes on it); each figure is its own (`key:figure`).
+    @State private var sheetKey = "manual:" + UUID().uuidString
     @FocusState private var focused: Bool
 
     private var job: Order? { shop.orders.first { $0.id == subject.id } }
@@ -54,7 +59,30 @@ struct PaymentSheet: View {
     /// Typed above what the job owes now: refused with the figure, never cut
     /// in silence (Figma p38 B, the desktop's `showOver`). Not on a voided or
     /// credited job, which takes no payment this way at all.
-    private var over: Bool { Self.isOver(typed: amount, cap: cap, voided: job?.voided == true || job?.credited == true) }
+    private var over: Bool { if case .over = preflight { return true }; return false }
+
+    /// Money kept as owed back and still held (received above the bill, less what was refunded of it):
+    /// the box counts it, so a plain re-save keeps it and only lowering takes it back (#3097).
+    private var held: Double { max(0, (job?.overpaidIn ?? 0) - (job?.overpaidRefunded ?? 0)) }
+    /// What the sheet OPENED at (paid + kept still held): lib reads the save by its change from this
+    /// (recordPayment `opening`, the delta rule, money fuzz r1), so an untouched save changes nothing.
+    private var opening: Double { PaymentSheetPreflight.opening(paid: job?.paidAmount ?? 0, keptBack: held, digits: digits) }
+    /// What the sheet says before Save (Figma page 38: B, B3, B4, B5), by the same delta as the save.
+    /// Nothing until the cap is known.
+    private var preflight: PaymentSheetPreflight.State {
+        guard let cap, let job else { return .none }
+        return PaymentSheetPreflight.state(typed: amount, opening: opening, paidBefore: job.paidAmount, cap: cap,
+                                           keptBack: held, keptMine: job.overpaidMine, digits: digits,
+                                           live: !job.voided && !job.credited)
+    }
+    /// Save waits: over, below the kept money, or a take-back from paid not yet confirmed.
+    private var blocked: Bool {
+        switch preflight {
+        case .over, .belowKept: return true
+        case .lowersPaid: return !lowerConfirmed
+        case .none: return false
+        }
+    }
 
     /// The desktop's `showOver` test: above the cap by more than half a fil.
     static func isOver(typed: Double, cap: Double?, voided: Bool) -> Bool {
@@ -96,7 +124,7 @@ struct PaymentSheet: View {
                         // the bill is known (`paidInFull`): see there.
                         let full = Self.paidInFull(due: due, recorded: job?.paidAmount ?? 0, currency: currency)
                         Button(shop.words.callIt("mac.paid_in_full")) {
-                            if let full { amount = full }
+                            if let full { amount = full + held }
                         }
                         .controlSize(.small)
                         .fixedSize()
@@ -134,6 +162,10 @@ struct PaymentSheet: View {
                     .foregroundStyle(cashDue - amount > 0.005 ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .monospacedDigit()
                     .help(job.id)
+                if held > 0.0005 {
+                    Text(shop.words.callIt("pay.kept_line", ["kept": .string(Money.text(held, currency, digits: digits))]))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
 
             // THE BOX IS THE TOTAL PAID, and said so only in a code comment. A
@@ -143,19 +175,47 @@ struct PaymentSheet: View {
             // OVER WHAT IS OWED NOW (#3055, Figma p38 B): the box keeps what
             // was typed, the sheet names the figure owed and how to handle the
             // rest, and Save is off until it is within.
-            if over, let cap {
-                VStack(alignment: .leading, spacing: 4) {
+            if case .over(let rest) = preflight, let cap {
+                preflightBox {
                     Text(shop.words.callIt("pay.over_owed_head", ["cap": .string(Self.exactly(cap, currency))]))
                         .font(.callout.weight(.medium))
                     Text(shop.words.callIt("pay.over_owed_sub", ["cap": .string(Self.exactly(cap, currency))]))
                         .font(.caption)
+                    // THE SECOND WAY OUT (#3097, Figma 38 B3): record the cap and keep the rest as owed
+                    // back, under this sheet's own key, through the sheet's own save.
+                    Button(shop.words.callIt("pay.keep_excess", ["cap": .string(Self.exactly(cap, currency)),
+                                                                  "rest": .string(Money.text(rest, currency, digits: digits))])) {
+                        commit(keep: true)
+                    }
+                    .disabled(saving)
+                    .padding(.top, 4)
                 }
-                .foregroundStyle(Khayt.late)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Khayt.late.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-            } else if let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount, bill: price) {
+            } else if case .belowKept = preflight, let cap {
+                // B5: below the kept money that is not this sheet's own. Money that came in online above
+                // the bill is refunded or carried from the job page.
+                preflightBox {
+                    Text(shop.words.callIt("pay.below_kept_head", ["kept": .string(Money.text(held, currency, digits: digits))]))
+                        .font(.callout.weight(.medium))
+                    Text((job?.overpaidMine ?? 0) > 0.0005
+                         ? shop.words.callIt("pay.below_kept_sub", ["total": .string(Money.text(cap + held, currency, digits: digits)),
+                                                                     "cap": .string(Self.exactly(cap, currency))])
+                         : shop.words.callIt("pay.below_kept_sub_portal", ["total": .string(Money.text(cap + held, currency, digits: digits))]))
+                        .font(.caption)
+                }
+            } else if case .lowersPaid(let lowers, let stays) = preflight {
+                // B4: a take-back that reaches PAID is said with its figure and confirmed before Save.
+                preflightBox {
+                    Text(shop.words.callIt("pay.lowers_paid", ["amount": .string(Money.text(lowers, currency, digits: digits)),
+                                                                "kept": .string(Money.text(stays, currency, digits: digits))]))
+                        .font(.callout.weight(.medium))
+                    if !lowerConfirmed {
+                        Button(shop.words.callIt("pay.lowers_paid_confirm", ["amount": .string(Money.text(lowers, currency, digits: digits))])) {
+                            lowerConfirmed = true
+                        }
+                        .padding(.top, 4)
+                    }
+                }
+            } else if let note = Self.note(recorded: job?.paidAmount ?? 0, typed: amount - held, bill: price) {
                 Text(shop.words.callIt(note.key, ["amount": .string(Money.text(note.amount, currency, digits: digits))]))
                     .font(.caption).foregroundStyle(note.warns ? AnyShapeStyle(Khayt.attention) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
@@ -180,12 +240,14 @@ struct PaymentSheet: View {
                     // job's bare price, which on a shop adding tax on top is
                     // short by the tax, and the cap in `commit` would record
                     // a payment short by exactly that (Oct 2026 review).
-                    .disabled((!asked && shop.engine != nil) || over)
+                    .disabled((!asked && shop.engine != nil) || blocked)
             }
         }
         .padding(18)
         .frame(width: Self.width)
         .task(id: subject.id) { due = await shop.cashDue(subject.id); asked = true }
+        // A new figure is asked about again (the desktop resets its confirm on every input).
+        .onChange(of: amount) { lowerConfirmed = false }
         .askFirst($clearing,
                   title: { shop.words.callIt("mac.clear_payment_q",
                                              ["amount": .string(Money.text($0.paidAmount, currency, digits: digits)),
@@ -203,7 +265,8 @@ struct PaymentSheet: View {
             // Opens on what is already recorded, not on zero: the common edit is
             // "they paid the rest", and a field that starts empty makes that a
             // retype rather than a correction.
-            amount = job?.paidAmount ?? 0
+            // ...and on what is HELD: money kept as owed back is in the box (the desktop's opening).
+            amount = opening
             if let m = job?.paymentMethod, Shop.paymentMethods.contains(m) { method = m }
             focused = true
         }
@@ -262,11 +325,26 @@ struct PaymentSheet: View {
         return nil
     }
 
-    private func commit() {
+    /// The box the preflight speaks in (Figma page 38): the refusal's colours, the sheet's width.
+    private func preflightBox<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) { content() }
+            .foregroundStyle(Khayt.late)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Khayt.late.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    /// JS `String(n)`, so the key is the desktop's `${sheetKey}:${figure}` for the same figure.
+    static func jsNumber(_ n: Double) -> String { n == n.rounded() && abs(n) < 1e15 ? String(Int(n)) : String(n) }
+
+    private func commit() { commit(keep: false) }
+
+    /// `keep`: "Record {cap} and keep {rest} as owed back" (B3). Otherwise Save, which waits while the
+    /// preflight says over, below the kept money, or a take-back not yet confirmed (Return included).
+    private func commit(keep: Bool) {
         let id = subject.id
-        // Over what is owed now: nothing is saved (Return included); the
-        // sheet says why and Save is off (#3055). Never cut in silence.
-        guard !over else { return }
+        if keep { guard over else { return } } else { guard !blocked else { return } }
         // With the cap known, what was typed is what is saved: the rule
         // refuses above it, and a figure at or under it is the shop's. It was
         // cut to `cashDue` here, which also cut a job paid 1,150 and credited
@@ -274,6 +352,10 @@ struct PaymentSheet: View {
         // Without an engine (no cap) the old ceiling stays: the CASH the
         // order can take, the bill less credit notes, gift cards and carries.
         let paid = cap != nil ? max(0, amount) : min(max(0, amount), cashDue)
+        // With the cap known the save is read by its CHANGE from the opening (the delta rule); without an
+        // engine (no cap) the old ceiling stays, and the figure rule with it.
+        let open: Double? = cap != nil ? opening : nil
+        let key = sheetKey + ":" + Self.jsNumber(paid)
         let when = paidAt
         let how = method
         // The sheet closes when the payment is IN the book. It used to close
@@ -288,7 +370,8 @@ struct PaymentSheet: View {
         saving = true
         shop.moveProblem = nil
         Task {
-            let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when)
+            let wrote = await shop.recordPayment(id, amount: paid, method: how, paidAt: when,
+                                                 opening: open, key: key, keepExcess: keep)
             saving = false
             if wrote { shop.clearQuestion() }
         }

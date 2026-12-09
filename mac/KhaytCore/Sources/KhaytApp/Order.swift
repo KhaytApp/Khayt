@@ -88,6 +88,9 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
     /// never part of `paidAmount`.
     var overpaidIn: Double = 0
     var overpaidRefunded: Double = 0
+    /// The part of `overpaidIn` the Record payment sheet kept itself (`manual:` keys, #3097): only that
+    /// is taken back by lowering the sheet's figure (`PaymentSheetPreflight`).
+    var overpaidMine: Double = 0
     /// The overpaid receipts as the desktop's line says them
     /// (`overpaidReceipts`, one per key): how many, the latest day, and —
     /// with one — how it was paid (nil: online, the portal).
@@ -408,6 +411,7 @@ struct Order: Identifiable, Decodable, Hashable, Sendable {
                                                        case .number(let n)?: return String(n)
                                                        default: return "" } }()
                 if !key.isEmpty, !seen.insert(key).inserted { continue }
+                if key.hasPrefix("manual:") { overpaidMine += amount }
                 if case .string(let at)? = r["at"], !at.isEmpty { days.append(at) }
                 if case .string(let m)? = r["method"], !m.isEmpty { methods.append(m) } else { methods.append(nil) }
             }
