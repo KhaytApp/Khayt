@@ -1,0 +1,1 @@
+- Mac: a credit note records whether it was issued with its ZATCA QR by the same shared rule as the desktop and the iPhone; on settings that are not the shop's (lost, or the counters alone) the mark is left unset, as on the other two, instead of being written as "no QR".

@@ -9971,6 +9971,11 @@ public actor KhaytEngine {
           // shop's, so the note is worked out in today's tax, read here in
           // this one crossing rather than in a second one before it.
           + " if (ARG14 && !ARG11) opts.tax = KhaytTax.profileFromSettings(s);"
+          // The shop's settings, so the note keeps whether it was issued
+          // with its ZATCA QR (`issued.zatcaQr`, #3172), as the desktop and
+          // the phone write it. The rule leaves the mark unset when these
+          // are not the shop's (lost, or the counters alone).
+          + " opts.settings = s;"
           + " var r = R.creditNote(o, opts);"
           // An invoice from before stamps is stamped once its first note is
           // issued (lib/invoice-document.js stampInvoiceTax; held, not
