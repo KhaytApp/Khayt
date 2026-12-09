@@ -200,8 +200,8 @@
     const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : undefined;
     // A RAISE NEVER LOWERS PAID (money fuzz r7, Dec 9): a job already paid above its bill (a price cut on
     // another device) and now raised, but still below what was paid, keeps every unit it was paid; the
-    // excess stays above the bill, owed back as it was. Only a LOWERING is capped, and logged as one on
-    // the day of the edit (#3108 phase 2 review 1).
+    // excess stays in paid, above the bill (it is not made owed back here: that belongs where the cut
+    // landed). Only a LOWERING is capped, and logged as one on the day of the edit (#3108 phase 2 review 1).
     const was = optional(change && change.from);
     const raised = was !== null && +order.price > was;
     if (paid > billed && !raised) {

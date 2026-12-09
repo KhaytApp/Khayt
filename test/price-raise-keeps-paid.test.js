@@ -23,6 +23,15 @@ test('a raise that leaves the bill below what was paid keeps paid, and logs no c
   assert.equal(P.paymentLogFor(o).reduce((s, e) => s + e.amount, 0), 1150);
 });
 
+test('a raise through the terms (shipping added) keeps paid too: the repriceTerms path', () => {
+  const o = job();
+  const r = ED.applyJobEdit(o, { shippingCost: 100 }, { now: Date.parse('2026-12-09T09:00:00Z'), id: 'e3', settings, clients: [] });
+  assert.equal(r.ok, true);
+  assert.equal(o.price, 1100, 'repriced by the terms, not by a price key');
+  assert.equal(o.paidAmount, 1150);
+  assert.equal(o.paymentLog.length, 1);
+});
+
 test('a lowering is still capped at the bill and logged on the day of the edit (the rule before)', () => {
   const o = Object.assign(job(), { price: 1200, paidAmount: 1150 });
   ED.applyEdit(o, { price: 1000 }, { now: new Date(2026, 11, 9, 12).getTime(), id: 'e2', settings, clients: [] });
