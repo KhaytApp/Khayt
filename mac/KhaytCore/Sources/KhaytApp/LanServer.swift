@@ -3378,6 +3378,11 @@ final class LanServer {
         if host.trays != nil, scopes.contains("inventory:read") { can.append(.string("trays")) }
         // The owner's read-only views (`LanServer+OwnerViews`).
         if role == "owner" { can.append(.string("devices")); can.append(.string("slicer-prices")) }
+        // Sealed books (#3151): this Mac answers `/api/store?seal=1` sealed. A Mac before it ignores the
+        // flag and answers plain and unsigned, which a phone that asked refuses, so the phone asks only
+        // when this signed list says so (and, having seen it once from this Mac, keeps asking: a list
+        // without it later is a downgrade, not a reason to stop).
+        if scopes.contains("book:read") { can.append(.string("store-seal")) }
         let answer: JSONValue = .object(["deviceId": .string(id), "role": .string(role),
                                          "scopes": .array(scopes.map(JSONValue.string)),
                                          "can": .array(can)])

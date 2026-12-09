@@ -102,6 +102,17 @@ struct LanStoreSealServerTests {
         #expect(reply.status == 200 && reply.headers["x-khayt-reply-mac"] == nil && reply.headers["x-khayt-sealed"] == nil)
     }
 
+    @Test("the signed devices/self says store-seal to a role that reads the book, and only to one")
+    func advertised() async throws {
+        let bench = try await PhoneRolesTests.bench()
+        for (role, want) in [("owner", true), ("manager", true), ("operator", false), ("viewer", false)] {
+            let peer = try PhoneRolesTests.codePaired(bench.devices, role: role, name: role)
+            let (reply, nonce) = try await Self.ask(bench, peer, "/api/devices/self")
+            #expect(reply.status == 200 && Self.signed(reply, peer, nonce: nonce), Comment(rawValue: role))
+            #expect(((reply.json["can"] as? [String]) ?? []).contains("store-seal") == want, Comment(rawValue: role))
+        }
+    }
+
     @Test("a role refusal and the whole-book refusal stay signed and are never sealed")
     func refusalsSignedNotSealed() async throws {
         let bench = try await PhoneRolesTests.bench()

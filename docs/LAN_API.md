@@ -722,6 +722,11 @@ with nothing.
   HKDF-SHA256(device key, empty salt, `khayt-seal-v1`), bound to the method, the raw target, the
   request nonce and the status. `x-khayt-sealed: 1` is only a hint, covered by no MAC. Refusals are
   signed, never sealed.
+- **When to ask.** A Mac from before this ignores `seal=1` and answers plain and unsigned. So a phone
+  asks only once the **signed** `GET /api/devices/self` lists `"store-seal"` in `can`; it's sent to
+  any role holding `book:read`. Once a phone has seen it from a Mac, it keeps asking: a later list
+  without it is a downgrade, not a reason to stop. An mDNS TXT key would be unsigned, so it's not used
+  for this.
 - **The flag, raw.** The server takes every query parameter named exactly `seal` and compares its raw
   value, with no decoding:
   - none, or exactly one `seal=0`: plain;
