@@ -2997,6 +2997,8 @@
   "cl.stmt_line_credit": "إشعار دائن",
   "cl.stmt_line_payment": "دفعة",
   "cl.stmt_line_payment_combined": "دفعة (دفعات مجمّعة)",
+  "cl.stmt_line_payment_cleared": "أُلغيت الدفعة",
+  "cl.stmt_line_payment_lowered": "خُفّضت الدفعة",
   "cl.stmt_line_owed_back": "مدفوع قبل الإلغاء: مستحق الرد للعميل",
   "cl.stmt_line_carry": "مُرحّل من {ref}",
   "cl.stmt_line_void": "إلغاء الفاتورة",

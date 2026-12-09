@@ -1880,6 +1880,8 @@
   "cl.stmt_line_credit": "Alacak dekontu",
   "cl.stmt_line_payment": "Ödeme",
   "cl.stmt_line_payment_combined": "Ödeme (ödemeler birleştirildi)",
+  "cl.stmt_line_payment_cleared": "Ödeme silindi",
+  "cl.stmt_line_payment_lowered": "Ödeme azaltıldı",
   "cl.stmt_line_owed_back": "İptalden önce ödendi: müşteriye iade edilecek",
   "cl.stmt_line_carry": "{ref} faturasından aktarıldı",
   "cl.stmt_line_void": "Fatura iptal edildi",
