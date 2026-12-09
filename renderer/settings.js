@@ -1863,6 +1863,8 @@ function openCloudSignInAgain(c) {
       if (String(lr.shopId) !== String(c.shopId)) return say(t('cloud.signin_other_shop'));
       settings.cloud = Object.assign({}, settings.cloud, { token: lr.token, verified: !!lr.verified, role: lr.role || settings.cloud.role });
       saveAll();
+      // Signed in to THIS shop: it is there, so nothing remembered about its deletion stands (#3193).
+      if (window.KhaytCloudShopData) window.KhaytCloudShopData.forget(c);
       const rt = await window.hubAPI.cloudRetoken({ url: c.url, shopId: c.shopId, token: lr.token });
       if (rt && rt.ok) {
         if (window.KhaytCloudSync) await KhaytCloudSync.signedInAgain();
@@ -2455,6 +2457,15 @@ function cloudSyncDeps() {
     // cloud (hasUnsentChanges). Kept on this device only, never in the book: a value in the book
     // would be a change, and would push again.
     onSynced: (at) => { try { localStorage.setItem(syncedAtKey(), String(at)); } catch (e) { /* private mode */ } },
+    // A deletion waiting, or done (khayt-cloud #267/#268): its date and whether this device is read-only,
+    // kept on this device only (renderer/cloud-shop-data.js), never in the book.
+    deletion: window.KhaytCloudShopData ? window.KhaytCloudShopData.memoStore(() => settings.cloud || {}) : null,
+    // GET /v1/account/delete-shop: asked (never written) before a 401 is read as "deleted", and every 30
+    // minutes while paused, so a cancel made elsewhere resumes this device (#3193 review).
+    deletionStatus: () => {
+      const c = settings.cloud || {};
+      return window.hubAPI && window.hubAPI.cloudDeleteShopStatus ? window.hubAPI.cloudDeleteShopStatus({ url: c.url, shopId: c.shopId, token: c.token }) : null;
+    },
   };
 }
 
@@ -2649,6 +2660,12 @@ function wireCloudSyncStatusOnce() {
     const again = document.getElementById('btnCloudSignInAgain');
     if (again) again.style.display = signInAgain ? '' : 'none';
     if (signInAgain) badge.textContent = t('cloud.signin_needed');
+    // A shop waiting to be deleted (423), or deleted (401 after the date): said as that, once, in the
+    // block below the panel, never as "sign in again" (renderer/cloud-shop-data.js redraws it).
+    const delCode = s === 'error' && detail && (detail.code === 'SHOP_DELETING' || detail.code === 'SHOP_DELETED') ? detail.code : null;
+    if (delCode) badge.textContent = t(delCode === 'SHOP_DELETED' ? 'cloud.del.deleted' : 'cloud.del.readonly');
+    if (delCode && delCode !== lastDeletionCode && document.getElementById('cloudShopData')) renderCloudSettings();
+    lastDeletionCode = delCode;
     const why = signInAgain ? t('cloud.signin_why')
       : (detail && detail.code === 'CLOUD_WENT_BACKWARDS')
       ? (t('cloud.went_backwards') || 'The cloud copy is older than one this computer has already seen, so it was not applied. If you restored the cloud on purpose, trust the older copy.')
@@ -3468,6 +3485,20 @@ function clearPortalGiveUps() {
   }
 }
 
+let lastDeletionCode = null;   // the deletion code last drawn: a redraw only when it changes
+/**
+ * Sign this device out of Khayt Cloud: stop syncing, lock the session, keep everything local. The panel's
+ * Sign out asks first ("the cloud copy is kept"); the deleted screen's Disconnect calls this straight,
+ * since there is no cloud copy left to keep (#3193 review 3).
+ */
+async function signOutOfCloud() {
+  if (window.KhaytCloudSync) window.KhaytCloudSync.stop(); // halt background auto-sync
+  await window.hubAPI.cloudLock();
+  settings.cloud = Object.assign({}, settings.cloud, { enabled: false });
+  saveAll();
+  renderCloudSettings();
+  toast(t('cloud.disconnected') || 'Signed out', 'success');
+}
 function renderCloudSettings() {
   const el = $('#cloudSettingsSection');
   if (!el) return;
@@ -3516,6 +3547,7 @@ function renderCloudSettings() {
         <button id="btnCloudDisconnect" class="btn danger small">${escapeHtml(t('cloud.disconnect') || 'Sign out')}</button>
         <span id="cloudResult" style="font-size:12px;"></span>
       </div>
+      ${window.KhaytCloudShopData ? window.KhaytCloudShopData.html(c) : ''}
       ${(settings.cloud?.role || 'owner') === 'owner' ? `
       <!-- A shop id is shop_282eb707… — not something anyone puts on a card. -->
       <label style="margin-top:12px;">${escapeHtml(t('cloud.slug_label') || 'Public web address')}</label>
@@ -3715,6 +3747,7 @@ function renderCloudSettings() {
   });
 
   el.querySelector('#btnCloudSignInAgain')?.addEventListener('click', () => openCloudSignInAgain(c));
+  if (connected && window.KhaytCloudShopData) window.KhaytCloudShopData.wire(el, c, renderCloudSettings, { signOut: signOutOfCloud, signIn: () => openCloudSignInAgain(c) });
   // A forgotten sync passphrase: the recovery key opens the data and a new passphrase is set
   // (Figma page 225:151, frames B, B2 and C).
   el.querySelector('#btnCloudRecover')?.addEventListener('click', () => openCloudRecovery(c));
@@ -3918,12 +3951,7 @@ function renderCloudSettings() {
 
   el.querySelector('#btnCloudDisconnect')?.addEventListener('click', async () => {
     if (!(await confirmModal(t('cloud.disconnect_q') || 'Sign out of Khayt Cloud on this device? Local data stays; the cloud copy is kept.', { danger: true }))) return;
-    if (window.KhaytCloudSync) KhaytCloudSync.stop(); // halt background auto-sync
-    await window.hubAPI.cloudLock();
-    settings.cloud = Object.assign({}, settings.cloud, { enabled: false });
-    saveAll();
-    renderCloudSettings();
-    toast(t('cloud.disconnected') || 'Signed out', 'success');
+    await signOutOfCloud();
   });
 
   if (connected) showCloudPlan(c); // async; fills #cloudPlan if the server has billing on

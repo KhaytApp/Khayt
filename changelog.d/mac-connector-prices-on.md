@@ -1,0 +1,1 @@
+- Mac: the Khayt tab in OrcaSlicer can show the shop's price for a sliced plate, with the shop's tax ("incl. VAT 15%" or "+ VAT 15%"), as the desktop does. Off until you turn on "Show prices in OrcaSlicer" in Connected apps and give that slicer a price (or price and cost) grant.

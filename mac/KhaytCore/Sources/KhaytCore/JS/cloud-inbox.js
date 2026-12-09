@@ -33,6 +33,8 @@
   const APPEND_ONLY = Object.freeze([
     'loyaltyLedger', 'wasteLog', 'machMaintLog', 'envLogs',
     'shiftLogs', 'timeEntries', 'auditLog', '_auditLog',
+    // The stock ledger (item 14): carried as append-only from Phase 0.2; the winner fold is 0.3.
+    'stockMoves', 'stockSuperseded',
   ]);
 
   /**

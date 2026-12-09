@@ -78,6 +78,19 @@ const STORIES = [
     job: { currency: 'JPY', price: 1000 },
     setup: (o, b) => { pay(o, b, 300, '2026-10-10'); pay(o, b, 1000, '2026-11-20'); }, on: '2026-12-08',
     act: (o, b) => pay(o, b, 800, '2026-11-20', '2026-12-08') },
+  // A voided job's whole log is read even when it nets to 0 (#3181 review 2): the void never takes a past
+  // month's payment or clearing away (the Mac's CashFlow port replays these, #129).
+  { name: 'void after a cleared payment: 400 on 10 Oct cleared on 20 Nov, voided 8 Dec; October in, November out',
+    setup: (o, b) => { pay(o, b, 400, '2026-10-10'); const r = P.clearPayment(o, ctxAt(o, b, '2026-11-20')); if (r.refused) throw new Error(r.refused); },
+    on: '2026-12-08',
+    act: (o) => { o.voidedAt = '2026-12-08'; o.paidAtVoid = o.paidAmount; o.paidAtVoidAt = o.paidAt || null; } },
+  { name: 'void after a lowering: 1000 on 20 Oct, lowered to 600 on 20 Nov, voided 8 Dec',
+    setup: (o, b) => { pay(o, b, 1000, '2026-10-20'); pay(o, b, 600, '2026-10-20', '2026-11-20'); }, on: '2026-12-08',
+    act: (o) => { o.voidedAt = '2026-12-08'; o.paidAtVoid = o.paidAmount; o.paidAtVoidAt = o.paidAt; } },
+  { name: 'void whose log does not add up (paidAmount set by hand): the rule before, one row on paidAtVoidAt',
+    setup: (o, b) => { pay(o, b, 400, '2026-10-10'); }, on: '2026-12-08',
+    act: (o) => { o.paidAmount = 900; o.paidAt = '2026-11-20'; o.voidedAt = '2026-12-08'; o.paidAtVoid = 900; o.paidAtVoidAt = '2026-11-20'; },
+    fallback: true, fallbackVoid: true },
 ];
 
 function balancedByDay(rows, name) {
@@ -101,7 +114,7 @@ function run(s) {
   if (s.fallback) {
     // The rule before, exactly: one payment row for the cash, on paidAt.
     const pr = rows.filter((r) => r.kind === 'Payment');
-    if (P.paymentLogFor(o) || pr.length !== 2 || pr[0].date !== o.paidAt || pr[0].debit !== o.paidAmount) throw new Error(s.name + ': not the rule before');
+    if (P.paymentLogFor(o) || (!s.fallbackVoid && (pr.length !== 2 || pr[0].date !== o.paidAt || pr[0].debit !== o.paidAmount))) throw new Error(s.name + ': not the rule before');
   } else if (earlier(rows) !== earlier(before)) throw new Error(`${s.name}: a day before ${s.on} was restated:\n${earlier(before)}\n${earlier(rows)}`);
   const flow = flowOf(o);
   const month = s.on.slice(0, 7);
@@ -112,6 +125,8 @@ function run(s) {
     currency: o.currency || 'SAR',
     correctionDay: s.on,
     job: { price: o.price, paidAmount: o.paidAmount, paymentLog: o.paymentLog || null },
+    // The whole job as it stands, for a port that reads the cash flow from the record (the Mac's CashFlow).
+    record: JSON.parse(JSON.stringify(o)),
     logUsed: !!(P.paymentLogFor(o)),
     paymentRows: rows.filter((r) => r.kind === 'Payment').map((r) => [r.date, r.desc, r.account, r.debit, r.credit]),
     cashFlow: flow,

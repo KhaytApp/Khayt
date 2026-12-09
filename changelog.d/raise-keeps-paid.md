@@ -1,0 +1,1 @@
+- Fixed: raising a job's price no longer lowers what the customer has paid. A job paid more than its bill, after a price cut made on another device, keeps every unit it was paid when its price is raised again.

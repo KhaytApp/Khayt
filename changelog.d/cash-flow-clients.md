@@ -1,0 +1,1 @@
+- Fixed: the cash flow chart converts a job priced in its customer's currency at that currency. A Kuwaiti customer's 500 dinars now read as 6,100 riyals there, as they do in the journal, instead of 500.
