@@ -198,8 +198,13 @@
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
     const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : undefined;
-    // Logged as a lowering on the day of the edit (#3108 phase 2 review 1), never a silent cut.
-    if (paid > billed) {
+    // A RAISE NEVER LOWERS PAID (money fuzz r7, Dec 9): a job already paid above its bill (a price cut on
+    // another device) and now raised, but still below what was paid, keeps every unit it was paid; the
+    // excess stays above the bill, owed back as it was. Only a LOWERING is capped, and logged as one on
+    // the day of the edit (#3108 phase 2 review 1).
+    const was = optional(change && change.from);
+    const raised = was !== null && +order.price > was;
+    if (paid > billed && !raised) {
       if (Pay && typeof Pay.lowerPaid === 'function') Pay.lowerPaid(order, billed, ctx, 'price_cut');
       else order.paidAmount = billed;
     }
@@ -319,6 +324,7 @@
 
     // ── What the job was priced from ──
     const price = +order.price || 0;
+    const priceBefore = price;
     const agreed = Math.max(0, +order.agreedAmount || 0);
     const rushAmt = Math.max(0, +order.rushFeeAmount || +order.rushFee || 0);
     const typedSource = order.priceSource === 'override';
@@ -396,7 +402,8 @@
     const billed = (Money && typeof Money.orderGrossRaw === 'function')
       ? Money.orderGrossRaw(order, settingsCtx) : order.price;
     const Pay = typeof globalThis !== 'undefined' ? globalThis.KhaytOrderPayment : undefined;
-    if ((order.paidAmount || 0) > billed) {
+    // A raise never lowers paid (money fuzz r7); only a lowering is capped.
+    if ((order.paidAmount || 0) > billed && !(+order.price > priceBefore)) {
       if (Pay && typeof Pay.lowerPaid === 'function') Pay.lowerPaid(order, billed, ctx, 'price_cut');
       else order.paidAmount = billed;
     }
