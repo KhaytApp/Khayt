@@ -1037,7 +1037,7 @@
     costedShare, TOKEN_BYTES,
     allocateInvoice, allocateInvoiceNumber, allocateQuoteSeq, mintOrderId, jobRef, renumber, renumberSnapshot, undoRenumber, avgDailyWorkingHours,
     estimateDueDate, newOrder, previewTotal, canTake, componentsCost, jobCurrency, inShopCurrency, overheadHours, isAgreed,
-    invoiceNumberOwed, stampIssued, ensureInvoiceNumber, beganAsQuote, awaitingApproval,
+    invoiceNumberOwed, stampIssued, ensureInvoiceNumber, beganAsQuote, awaitingApproval, RENUMBER_FIELDS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KhaytOrderNew = api;

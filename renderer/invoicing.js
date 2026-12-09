@@ -38,6 +38,15 @@ async function nextInvoiceNumber() {
   saveAll();
   return result;
 }
+/** `n` invoice numbers at once, in one write of main's (a split's parts, a batch of recurring orders). */
+async function nextInvoiceNumbers(n) {
+  const count = Math.max(0, Math.floor(Number(n) || 0));
+  if (!count) return [];
+  if (hasMainNumbers()) return (await numbersFromMain({ op: 'invoices', count })).numbers.map((x) => x.number);
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(await nextInvoiceNumber());
+  return out;
+}
 /** The numbers a NEW job is built from, taken from main before the job exists (lib/order-new.js
  *  newOrder `ctx.allocated`). Null without main: newOrder then allocates as before. */
 async function allocateForNewJob(asQuote) {
@@ -54,6 +63,20 @@ async function allocateForNewJob(asQuote) {
  * has a number keeps it, so a re-read that failed, or two paths at once, never give it a second one.
  */
 const _ensuring = new Map();
+/**
+ * AT LAUNCH (and after a failed ask): every job the rule says is owed an invoice number and has none
+ * (lib/order-new.js invoiceNumberOwed: a quote that became an order) is numbered by main, once each.
+ */
+async function sweepUnnumbered() {
+  if (!hasMainNumbers()) return 0;
+  const N = OrderNew();
+  if (!N || typeof N.invoiceNumberOwed !== 'function') return 0;
+  const owed = (typeof printLog !== 'undefined' ? printLog : []).filter((o) => o && o.id != null
+    && !(o.invoiceNumber || o.invoiceNum) && N.invoiceNumberOwed(o, settings));
+  let n = 0;
+  for (const o of owed) { if (await ensureNumberOnDisk(o.id)) n++; }
+  return n;
+}
 function ensureNumberOnDisk(orderId) {
   if (!hasMainNumbers()) return Promise.resolve(null);
   const key = String(orderId);
@@ -61,7 +84,14 @@ function ensureNumberOnDisk(orderId) {
   const run = (async () => {
     try {
       if (typeof flushSave === 'function') await flushSave();
-      const r = await numbersFromMain({ op: 'ensure', orderId: key, year: new Date().getFullYear() });
+      // A FAILED ASK IS ASKED AGAIN (#3178 review 6): three tries a moment apart; still failing, the job
+      // is left for the launch sweep (sweepUnnumbered), never silently unnumbered for good.
+      let r = null, lastErr = null;
+      for (let attempt = 0; attempt < 3 && !r; attempt++) {
+        if (attempt) await new Promise((res) => setTimeout(res, 400 * attempt));
+        try { r = await numbersFromMain({ op: 'ensure', orderId: key }); } catch (e) { lastErr = e; }
+      }
+      if (!r) throw lastErr || new Error('numbers_failed');
       const order = (typeof printLog !== 'undefined' ? printLog : []).find((o) => o && String(o.id) === key);
       if (order && r.number && !(order.invoiceNumber || order.invoiceNum)) {
         for (const [k, v] of Object.entries(r.fields || {})) if (v !== undefined && order[k] === undefined) order[k] = v;
@@ -1528,6 +1558,8 @@ const BRAND_MARK_SVG = `<svg viewBox="300 110 424 760" xmlns="http://www.w3.org/
     nextInvoiceNumber,
     hasMainNumbers,
     numbersFromMain,
+    nextInvoiceNumbers,
+    sweepUnnumbered,
     allocateForNewJob,
     ensureNumberOnDisk,
     ensureOrderInvoiceNumber,

@@ -597,7 +597,15 @@
     }
 
     /** Take the job (or save it as a quote): newOrder, then the desktop's one way of recording a new job. */
+    // ONE AT A TIME (#3178 review 5): create awaits its number before it builds the job, so a double
+    // click (Save as quote, or Save) would make two. A press while one is being made does nothing.
+    let creating = false;
     async function create(asQuote) {
+      if (creating) return false;
+      creating = true;
+      try { return await createOnce(asQuote); } finally { creating = false; }
+    }
+    async function createOnce(asQuote) {
       if (!NEW().canTake(inputOf(asQuote)).ok) { refresh(); return false; }
       let allocated = null;
       try { allocated = typeof allocateForNewJob === 'function' ? await allocateForNewJob(asQuote) : null; } catch (e) {

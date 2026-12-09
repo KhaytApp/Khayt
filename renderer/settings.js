@@ -2263,8 +2263,9 @@ function openDuplicateNumbers() {
         if (viaMain) {
           try {
             const r = await numbersFromMain({ op: 'undoRenumber', order: JSON.parse(JSON.stringify(order)), before, after });
-            for (const k of Object.keys(r.fields || {})) order[k] = r.fields[k];
-            for (const k of ['renumberedFrom']) if (!(k in (r.fields || {}))) delete order[k];
+            // Every field renumber may change, back as it was (#3178 review 4): null is one the job did
+            // not have (its number was its jobNumber), so it goes.
+            for (const [k, v] of Object.entries(r.fields || {})) { if (v === null) delete order[k]; else order[k] = v; }
           } catch (e) { toast(t('num.alloc_failed'), 'error', 9000); return; }
         } else {
           KhaytOrderNew.undoRenumber(order, settings, before, after);
