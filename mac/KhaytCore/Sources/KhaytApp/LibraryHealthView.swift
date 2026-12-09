@@ -118,9 +118,10 @@ struct LibraryHealthView: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
             Task { await shop.checkLibraryHealth() }
         }
-        .sheet(item: $comparing) { compare in
+        // Through ShopSheets, which carries the shop's locale and calendar into the sheet (a sheet on
+        // macOS starts again from the Mac's locale).
+        .shopSheet(item: $comparing) { compare in
             DuplicateCompareView(shop: shop, compare: compare) { comparing = nil }
-                .environment(\.locale, shop.words.locale)
         }
         .confirmationDialog(w.callIt("mac.measure_online_q"), isPresented: $askMeasureOnline) {
             Button(w.callIt("mac.measure_online")) { Task { await shop.measureOnlineFromHealth() } }
